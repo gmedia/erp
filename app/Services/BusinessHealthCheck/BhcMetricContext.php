@@ -25,6 +25,12 @@ final class BhcMetricContext
 
     private const ZERO = '0.00';
 
+    public function __construct(
+        private readonly BhcOperationalMetricsQuery $operations = new BhcOperationalMetricsQuery,
+        private readonly BhcWorkforceMetricsQuery $workforce = new BhcWorkforceMetricsQuery,
+        private readonly BhcComplianceMetricsQuery $compliance = new BhcComplianceMetricsQuery,
+    ) {}
+
     public function build(
         int $companyId,
         ?int $branchId,
@@ -37,10 +43,12 @@ final class BhcMetricContext
         $remap = $this->comparisonRemap($rows);
         $t = array_fill_keys([
             'cash', 'ca', 'assets', 'openAssets', 'cl', 'liab', 'eqNet', 'pnlNet', 'rev', 'cogs', 'exp', 'dep', 'pay',
-            'cashIn', 'cashOut', 'cRev', 'cCogs', 'cExp', 'cCash', 'out90',
+            'cashIn', 'cashOut', 'cRev', 'cCogs', 'cExp', 'cCash', 'out90', 'pv',
         ], self::ZERO);
 
+        $tbDifference = self::ZERO;
         foreach ($rows as $r) {
+            $tbDifference = bcadd($tbDifference, (string) $r->end_net, 2);
             $this->classifyBalances($t, $r);
             $this->classifyPeriod($t, $r);
             $this->classifyComparison($t, $r, $remap[(int) $r->account_id] ?? null);
@@ -94,6 +102,9 @@ final class BhcMetricContext
             fixedAssetsGrossCost: $fixedGross,
             fixedAssetsNetBookValue: $fixedNet,
             budgetRevenueTarget: $branchId === null ? $this->budgetRevenueTarget($companyId, $periodStart, $periodEnd) : null,
+            operations: $this->operations->build($companyId, $branchId, $periodStart, $periodEnd, $t['pv']),
+            workforce: $this->workforce->build($companyId, $branchId, $periodStart, $periodEnd),
+            compliance: $this->compliance->build($companyId, $branchId, $periodStart, $periodEnd, $branchId === null ? $tbDifference : null),
         );
     }
 
@@ -281,6 +292,7 @@ final class BhcMetricContext
                 'cogs' => str_starts_with($code, '51') ? $amount : '0',
                 'dep' => $code === '53000' ? $amount : '0',
                 'pay' => ($code >= '52100' && $code <= '52130') ? $amount : '0',
+                'pv' => $code === '51200' ? $amount : '0',
             ]);
         }
     }

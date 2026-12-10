@@ -1,0 +1,154 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\BusinessHealthCheck;
+
+use App\DTOs\BusinessHealthCheck\BhcComplianceMetrics;
+use App\Models\TaxInvoice;
+use App\Models\WithholdingTaxSlip;
+use App\Support\Accounting\BcMath;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Query subledger D6 Kepatuhan & Tata Kelola (BHC-PR3, #1211): dokumen pajak tertunggak, ketepatan bayar tagihan
+ * pemasok, dan integritas buku besar. String DECIMAL + BCMath (tanpa float); semua filter ber-`company_id`/`branch_id`.
+ */
+final class BhcComplianceMetricsQuery
+{
+    /** Tagihan pemasok yang sah ditagih (bukan draft/dibatalkan/void). */
+    private const BILL_STATUSES = ['confirmed', 'partially_paid', 'paid', 'overdue'];
+
+    /**
+     * @param  string|null  $trialBalanceDifference  selisih debit - kredit dari query buku besar single-pass (hanya valid
+     *                                               pada laporan konsolidasi); null = hitung terpisah tingkat perusahaan
+     */
+    public function build(int $companyId, ?int $branchId, string $start, string $end, ?string $trialBalanceDifference = null): BhcComplianceMetrics
+    {
+        $monthStart = CarbonImmutable::parse($end)->startOfMonth()->toDateString();
+        [$billsDue, $billsOnTime] = $this->billTimeliness($companyId, $branchId, $start, $end);
+        $draftInvoices = $this->draftTaxInvoicesOverdue($companyId, $branchId, $end);
+        $slips = $this->unremittedSlips($companyId, $branchId, $end);
+
+        return new BhcComplianceMetrics(
+            draftTaxInvoicesOverdue: $draftInvoices,
+            unremittedWithholdingSlips: $slips,
+            taxDocumentCount: $this->taxDocumentCount($companyId, $branchId, $end),
+            billsDue: $billsDue,
+            billsPaidOnTime: $billsOnTime,
+            trialBalanceDifference: $trialBalanceDifference ?? $this->trialBalanceDifference($companyId, $end),
+            priorDraftJournalEntries: $this->priorJournalCount($companyId, $branchId, $monthStart, true),
+            priorJournalEntries: $this->priorJournalCount($companyId, $branchId, $monthStart, false),
+        );
+    }
+
+    /**
+     * Faktur Pajak berstatus draft yang akhir masa pajaknya (bulan/tahun) sudah lewat dari akhir periode analisis.
+     */
+    private function draftTaxInvoicesOverdue(int $companyId, ?int $branchId, string $end): int
+    {
+        $limit = CarbonImmutable::parse($end);
+
+        return (int) DB::table('tax_invoices as ti')
+            ->join('branches as b', 'b.id', '=', 'ti.branch_id')
+            ->whereRaw('COALESCE(ti.company_id, b.company_id) = ?', [$companyId])
+            ->when($branchId !== null, fn (Builder $q) => $q->where('ti.branch_id', $branchId))
+            ->where('ti.status', TaxInvoice::STATUS_DRAFT)
+            ->whereRaw('(ti.tax_period_year * 12 + ti.tax_period_month) < ?', [$limit->year * 12 + $limit->month])
+            ->count();
+    }
+
+    /**
+     * Bukti potong PPh yang dipotong (payable_withheld) dan belum diterbitkan/diekspor setelah jatuh tempo setor
+     * (tanggal 10 bulan berikutnya masa pajak) terlewati pada akhir periode.
+     */
+    private function unremittedSlips(int $companyId, ?int $branchId, string $end): int
+    {
+        return (int) DB::table('withholding_tax_slips as ws')
+            ->join('branches as b', 'b.id', '=', 'ws.branch_id')
+            ->whereRaw('COALESCE(ws.company_id, b.company_id) = ?', [$companyId])
+            ->when($branchId !== null, fn (Builder $q) => $q->where('ws.branch_id', $branchId))
+            ->where('ws.direction', WithholdingTaxSlip::DIRECTION_PAYABLE_WITHHELD)
+            ->whereIn('ws.status', [WithholdingTaxSlip::STATUS_DRAFT, WithholdingTaxSlip::STATUS_ISSUED])
+            ->whereRaw(
+                "STR_TO_DATE(CONCAT(ws.tax_period_year, '-', ws.tax_period_month, '-01'), '%Y-%c-%d') + INTERVAL 1 MONTH + INTERVAL 9 DAY < ?",
+                [$end],
+            )
+            ->count();
+    }
+
+    private function taxDocumentCount(int $companyId, ?int $branchId, string $end): int
+    {
+        $invoices = DB::table('tax_invoices as ti')
+            ->join('branches as b', 'b.id', '=', 'ti.branch_id')
+            ->whereRaw('COALESCE(ti.company_id, b.company_id) = ?', [$companyId])
+            ->when($branchId !== null, fn (Builder $q) => $q->where('ti.branch_id', $branchId))
+            ->where('ti.tax_date', '<=', $end)
+            ->count();
+        $slips = DB::table('withholding_tax_slips as ws')
+            ->join('branches as b', 'b.id', '=', 'ws.branch_id')
+            ->whereRaw('COALESCE(ws.company_id, b.company_id) = ?', [$companyId])
+            ->when($branchId !== null, fn (Builder $q) => $q->where('ws.branch_id', $branchId))
+            ->where('ws.slip_date', '<=', $end)
+            ->count();
+
+        return (int) $invoices + (int) $slips;
+    }
+
+    /**
+     * Tagihan pemasok jatuh tempo pada periode: tepat waktu bila lunas dan pelunasan terkonfirmasi terakhir
+     * bertanggal <= jatuh tempo.
+     *
+     * @return array{0: int, 1: int}
+     */
+    private function billTimeliness(int $companyId, ?int $branchId, string $start, string $end): array
+    {
+        $row = DB::table('supplier_bills as sb')
+            ->join('branches as b', 'b.id', '=', 'sb.branch_id')
+            ->whereRaw('COALESCE(sb.company_id, b.company_id) = ?', [$companyId])
+            ->when($branchId !== null, fn (Builder $q) => $q->where('sb.branch_id', $branchId))
+            ->whereIn('sb.status', self::BILL_STATUSES)
+            ->whereBetween('sb.due_date', [$start, $end])
+            ->selectRaw(
+                "COUNT(*) AS due,
+                COALESCE(SUM(CASE WHEN sb.status = 'paid' AND (
+                    SELECT MAX(app.payment_date) FROM ap_payment_allocations apa
+                    JOIN ap_payments app ON app.id = apa.ap_payment_id
+                    WHERE apa.supplier_bill_id = sb.id AND app.status IN ('confirmed', 'reconciled')
+                ) <= sb.due_date THEN 1 ELSE 0 END), 0) AS on_time",
+            )
+            ->first();
+
+        return [(int) $row?->due, (int) $row?->on_time];
+    }
+
+    /**
+     * Selisih total debit - kredit seluruh jurnal posted perusahaan s.d. akhir periode (neraca saldo; tingkat
+     * perusahaan karena kliring antar cabang dapat sah tidak berimbang per cabang).
+     */
+    private function trialBalanceDifference(int $companyId, string $end): string
+    {
+        $row = DB::table('journal_entry_lines as tbl')
+            ->join('journal_entries as je', 'je.id', '=', 'tbl.journal_entry_id')
+            ->where('je.status', 'posted')
+            ->where('je.company_id', $companyId)
+            ->where(fn ($q) => $q->whereNull('je.reference')->orWhere('je.reference', 'not like', 'OPENING-FY-%'))
+            ->where('je.entry_date', '<=', $end)
+            ->selectRaw('COALESCE(SUM(tbl.debit), 0) AS debit, COALESCE(SUM(tbl.credit), 0) AS credit')
+            ->first();
+
+        return BcMath::round(bcsub((string) $row?->debit, (string) $row?->credit, 4), 2);
+    }
+
+    private function priorJournalCount(int $companyId, ?int $branchId, string $monthStart, bool $draftOnly): int
+    {
+        return (int) DB::table('journal_entries as je')
+            ->where('je.company_id', $companyId)
+            ->when($branchId !== null, fn (Builder $q) => $q->where('je.branch_id', $branchId))
+            ->when($draftOnly, fn (Builder $q) => $q->where('je.status', 'draft'))
+            ->where('je.entry_date', '<', $monthStart)
+            ->count();
+    }
+}
