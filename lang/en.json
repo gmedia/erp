@@ -9267,6 +9267,7 @@
     "pos.terminal_access_denied": "You do not have access to operate this POS terminal.",
     "pos.pkce_invalid": "The POS sign-in session is invalid, expired, or already used.",
     "pos.unsynced_logout_requires_supervisor": "Unsynced transactions are pending. A different supervisor must authorize this sign-out.",
+    "pos.device_already_bound": "This terminal is already bound to a different device, or this device is already bound to another terminal.",
     "pos.shift_not_found": "The POS shift was not found for this terminal.",
     "pos.unit_mismatch": "The unit does not match the selected product.",
     "pos.upload_id_duplicate_batch": "Two different orders in one batch cannot use the same upload token.",
