@@ -184,6 +184,17 @@ test.describe.serial('POS Back-Office', () => {
         await expectResponseOk(await createResponse);
         await expect(createDialog).toBeHidden();
 
+        // Pagination (per_page=15) can hide the freshly created terminal; search
+        // for its unique code and wait for the filtered GET before locating the row.
+        await searchAndWaitForApi(
+            page,
+            page.getByPlaceholder('Search terminal code or name...'),
+            code,
+            (url) =>
+                url.includes('/api/pos/terminals') &&
+                new URL(url).searchParams.get('search') === code,
+        );
+
         const row = page.getByRole('row').filter({ hasText: code });
         await expect(row).toBeVisible();
         await expect(row).toContainText(initialName);
@@ -268,6 +279,16 @@ test.describe.serial('POS Back-Office', () => {
         await expectResponseOk(await approveResponse);
 
         await expect(confirm).toBeHidden();
+
+        // The dialog stays open and transitions in place to the closed Z-Report.
+        await expect(dialog).toContainText('Z-Report (closed)');
+        await expect(
+            dialog.getByRole('button', {
+                name: 'Approve Variance & Close Shift',
+            }),
+        ).toBeHidden();
+
+        await page.keyboard.press('Escape');
         await expect(dialog).toBeHidden();
         await expect(row).toContainText('Closed');
     });

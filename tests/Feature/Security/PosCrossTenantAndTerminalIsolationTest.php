@@ -365,6 +365,19 @@ describe('Anti-IDOR lintas perusahaan, cabang, dan terminal', function () {
         getJson('/api/pos/v1/shifts/' . $companyB['shift']->ulid, $headers)
             ->assertStatus(404);
 
+        patchJson('/api/pos/v1/shifts/' . $companyB['shift']->ulid, [
+            'client_idempotency_key' => 'pos-iso-close-' . str()->ulid(),
+            'counted_cash_amount' => '500000.00',
+        ], $headers)->assertStatus(404);
+
+        postJson('/api/pos/v1/cash-movements', [
+            'pos_shift_id' => $companyB['shift']->ulid,
+            'movement_type' => PosCashMovement::TYPE_CASH_DROP,
+            'amount' => '10000.00',
+            'counter_account_id' => $companyA['accounts']['11100']->id,
+            'client_idempotency_key' => 'pos-iso-mov-' . str()->ulid(),
+        ], $headers)->assertStatus(404);
+
         patchJson('/api/pos/v1/orders/' . $foreign['order']->ulid, [
             'items' => [['product_id' => $companyB['product']->id, 'quantity' => '1.00']],
         ], $headers)->assertStatus(404)->assertJsonPath('error_code', 'pos.resource_not_found');
@@ -393,7 +406,8 @@ describe('Anti-IDOR lintas perusahaan, cabang, dan terminal', function () {
             'upload_id' => (string) str()->ulid(),
         ], $headers)->assertStatus(404)->assertJsonPath('error_code', 'pos.resource_not_found');
 
-        expect(PosRefund::query()->count())->toBe(0);
+        expect(PosRefund::query()->count())->toBe(0)
+            ->and($companyB['shift']->fresh()->status)->toBe(PosShift::STATUS_OPEN);
     });
 
     test('pos_shift_id lintas perusahaan ditolak 422; konteks tetap terminal', function () {
@@ -542,6 +556,20 @@ describe('Anti-IDOR lintas perusahaan, cabang, dan terminal', function () {
             ->assertStatus(404)->assertJsonPath('error_code', 'pos.resource_not_found');
         getJson('/api/pos/v1/shifts/' . $shiftTwo->ulid, $headers)
             ->assertStatus(404);
+
+        patchJson('/api/pos/v1/shifts/' . $shiftTwo->ulid, [
+            'client_idempotency_key' => 'pos-iso-close-' . str()->ulid(),
+            'counted_cash_amount' => '500000.00',
+        ], $headers)->assertStatus(404);
+
+        postJson('/api/pos/v1/cash-movements', [
+            'pos_shift_id' => $shiftTwo->ulid,
+            'movement_type' => PosCashMovement::TYPE_CASH_DROP,
+            'amount' => '10000.00',
+            'counter_account_id' => $world['accounts']['11100']->id,
+            'client_idempotency_key' => 'pos-iso-mov-' . str()->ulid(),
+        ], $headers)->assertStatus(404);
+
         postJson('/api/pos/v1/orders/' . $foreign['order']->ulid . '/payments', [
             'payments' => [['method' => PosPayment::METHOD_CASH, 'amount' => '111000.00']],
         ], $headers)->assertStatus(404)->assertJsonPath('error_code', 'pos.resource_not_found');
@@ -558,11 +586,23 @@ describe('Anti-IDOR lintas perusahaan, cabang, dan terminal', function () {
             'rounding_step' => 0,
             'is_active' => true,
         ]);
+        $siblingHeaders = posIsoToken($world['cashier'], $siblingTerminal);
 
-        getJson(
-            '/api/pos/v1/shifts/' . $world['shift']->ulid,
-            posIsoToken($world['cashier'], $siblingTerminal),
-        )->assertStatus(404);
+        getJson('/api/pos/v1/shifts/' . $world['shift']->ulid, $siblingHeaders)
+            ->assertStatus(404);
+
+        patchJson('/api/pos/v1/shifts/' . $world['shift']->ulid, [
+            'client_idempotency_key' => 'pos-iso-close-' . str()->ulid(),
+            'counted_cash_amount' => '500000.00',
+        ], $siblingHeaders)->assertStatus(404);
+
+        postJson('/api/pos/v1/cash-movements', [
+            'pos_shift_id' => $world['shift']->ulid,
+            'movement_type' => PosCashMovement::TYPE_CASH_DROP,
+            'amount' => '10000.00',
+            'counter_account_id' => $world['accounts']['11100']->id,
+            'client_idempotency_key' => 'pos-iso-mov-' . str()->ulid(),
+        ], $siblingHeaders)->assertStatus(404);
 
         // Back-office: supervisor cabang satu tidak melihat/menyetujui shift cabang dua.
         $branchSupervisor = posIsoUser($world['branch'], [
@@ -576,11 +616,55 @@ describe('Anti-IDOR lintas perusahaan, cabang, dan terminal', function () {
         postJson('/api/pos/shifts/' . $shiftTwo->ulid . '/approve-variance')->assertStatus(404);
         getJson('/api/pos/shifts/' . $world['shift']->ulid)->assertOk();
 
-        expect($shiftTwo->fresh()->status)->toBe(PosShift::STATUS_OPEN);
+        expect($shiftTwo->fresh()->status)->toBe(PosShift::STATUS_OPEN)
+            ->and($world['shift']->fresh()->status)->toBe(PosShift::STATUS_OPEN);
     });
 });
 
 describe('Isolasi keras token pos:operate', function () {
+    test('token non-terminal (session SPA, token umum, token pos tanpa terminal) ditolak 403 di endpoint terminal', function () {
+        $world = posIsoWorld();
+        $endpoints = [
+            '/api/pos/v1/profile',
+            '/api/pos/v1/shifts',
+            '/api/pos/v1/orders',
+        ];
+
+        $generalToken = $world['supervisor']->createToken('erp-general', ['*']);
+        expect($generalToken->accessToken->pos_terminal_id)->toBeNull();
+
+        $generalHeaders = ['Authorization' => 'Bearer ' . $generalToken->plainTextToken];
+
+        foreach ($endpoints as $path) {
+            getJson($path, $generalHeaders)
+                ->assertStatus(403)
+                ->assertJsonPath('error_code', 'pos.token_scope_restricted');
+        }
+
+        app('auth')->forgetGuards();
+
+        $unboundToken = $world['cashier']->createToken('unbound-pos', ['pos:operate']);
+        expect($unboundToken->accessToken->pos_terminal_id)->toBeNull();
+
+        $unboundHeaders = ['Authorization' => 'Bearer ' . $unboundToken->plainTextToken];
+
+        foreach ($endpoints as $path) {
+            getJson($path, $unboundHeaders)
+                ->assertStatus(403)
+                ->assertJsonPath('error_code', 'pos.token_scope_restricted');
+        }
+
+        app('auth')->forgetGuards();
+
+        Sanctum::actingAs($world['supervisor'], ['*']);
+
+        foreach ($endpoints as $path) {
+            getJson($path)
+                ->assertStatus(403)
+                ->assertJsonPath('error_code', 'pos.token_scope_restricted');
+        }
+    });
+
     test('token kasir ditolak di endpoint umum, back-office POS, dan unggahan non-POS', function () {
         $world = posIsoWorld();
         $headers = posIsoToken($world['cashier'], $world['terminal']);
@@ -810,6 +894,63 @@ describe('Penegakan Segregation of Duties', function () {
                 ->where('source_type', PosShift::class)
                 ->where('source_id', $shift->id)
                 ->count())->toBe(0);
+    });
+
+    test('tablet bersama: kasir kedua menutup shift kasir pertama dan tidak dapat menyetujui variansnya sendiri', function () {
+        $world = posIsoWorld(['with_shift' => false]);
+        $cashierA = posIsoUser($world['branch'], [
+            'pos.operate',
+            'pos.shift.approve_variance',
+        ]);
+        $headersA = posIsoToken($cashierA, $world['terminal']);
+
+        postJson('/api/pos/v1/shifts', [
+            'opening_cash_amount' => '500000.00',
+            'counter_account_id' => $world['accounts']['11100']->id,
+            'client_idempotency_key' => 'pos-iso-handover-open-' . str()->ulid(),
+        ], $headersA)->assertCreated();
+
+        $shift = PosShift::query()
+            ->where('pos_terminal_id', $world['terminal']->id)
+            ->firstOrFail();
+
+        $cashierB = posIsoUser($world['branch'], [
+            'pos.operate',
+            'pos.shift.approve_variance',
+        ]);
+        $headersB = posIsoToken($cashierB, $world['terminal']);
+
+        patchJson('/api/pos/v1/shifts/' . $shift->ulid, [
+            'client_idempotency_key' => 'pos-iso-handover-' . str()->ulid(),
+            'counted_cash_amount' => '425000.00',
+        ], $headersB)->assertOk();
+
+        $shift = $shift->fresh();
+
+        expect($shift->status)->toBe(PosShift::STATUS_CLOSING_REVIEW)
+            ->and((int) $shift->cashier_user_id)->toBe((int) $cashierA->id)
+            ->and((int) $shift->closed_by_user_id)->toBe((int) $cashierB->id);
+
+        Sanctum::actingAs($cashierB);
+        postJson('/api/pos/shifts/' . $shift->ulid . '/approve-variance')
+            ->assertStatus(403)
+            ->assertJsonPath('error_code', 'pos.variance_self_approval_forbidden');
+
+        Sanctum::actingAs($cashierA);
+        postJson('/api/pos/shifts/' . $shift->ulid . '/approve-variance')
+            ->assertStatus(403)
+            ->assertJsonPath('error_code', 'pos.variance_self_approval_forbidden');
+
+        expect($shift->fresh()->status)->toBe(PosShift::STATUS_CLOSING_REVIEW);
+
+        Sanctum::actingAs($world['supervisor']);
+        postJson('/api/pos/shifts/' . $shift->ulid . '/approve-variance')->assertOk();
+
+        $shift->refresh();
+
+        expect($shift->status)->toBe(PosShift::STATUS_CLOSED)
+            ->and((int) $shift->approved_variance_by_user_id)->toBe((int) $world['supervisor']->id)
+            ->and((int) $shift->closed_by_user_id)->toBe((int) $cashierB->id);
     });
 
     test('void pesanan completed oleh kasir pembuatnya sendiri ditolak 403', function () {

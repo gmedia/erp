@@ -12,6 +12,7 @@ use App\Actions\Pos\OpenPosShiftAction;
 use App\Actions\Pos\ReconcilePosStockVarianceAction;
 use App\Actions\Pos\RefundPosOrderAction;
 use App\Actions\Pos\SyncOfflinePosOrderAction;
+use App\Actions\Pos\VoidPosOrderAction;
 use App\Models\Account;
 use App\Models\Branch;
 use App\Models\CoaVersion;
@@ -48,11 +49,14 @@ use Illuminate\Support\Facades\Hash;
  * stok, dan aturan SoD benar-benar dijalankan:
  * - Terminal utama memiliki shift `closed` lengkap dengan Z-Report + jurnal selisih kas, lalu satu
  *   shift `open` untuk transaksi berjalan.
- * - Terminal kedua menahan shift di `closing_review` karena selisih kas di atas ambang menunggu
- *   persetujuan supervisor berbeda user.
+ * - Terminal kedua memiliki shift pembuka `closed` dengan selisih kurang di atas ambang yang
+ *   disetujui supervisor berbeda user (jurnal Dr 52220 / Cr 11140), lalu shift `closing_review`
+ *   karena selisih kas berikutnya menunggu persetujuan.
+ * - Terminal ketiga `POS-JKT-03` tidak aktif dan belum terikat perangkat (stage terminal cadangan).
  * - Shift berjalan memuat pesanan Digunggung tunai & QRIS, B2B `standard_tax_invoice` tertaut
- *   Faktur Pajak, open bill, refund retur produk ber-SoD, serta antrean `PosStockVariance` pada
- *   status `pending_review`, `resolved_via_receipt`, dan `resolved_via_stocktake`.
+ *   Faktur Pajak, open bill, pesanan `cancelled` dan `voided`, refund retur produk ber-SoD, serta
+ *   antrean `PosStockVariance` pada status `pending_review`, `resolved_via_receipt`, dan
+ *   `resolved_via_stocktake`.
  *
  * Isolasi cabang & gudang: seluruh terminal demo memakai cabang `Jakarta Selatan` dan gudang toko
  * khusus `GERAI-JKT` (`Gudang Gerai Sudirman`). Gudang `MAIN` tidak pernah disentuh sehingga kartu
@@ -79,6 +83,8 @@ class DemoPosRetailSeeder extends Seeder
 
     private const TERMINAL_SECONDARY_CODE = 'POS-JKT-02';
 
+    private const TERMINAL_RESERVE_CODE = 'POS-JKT-03';
+
     /**
      * Cabang toko demo. Selaras `PayrollSampleDataSeeder::RUN_BRANCH_NAME`; fallback ke cabang
      * pertama bila data referensi tidak tersedia.
@@ -99,6 +105,10 @@ class DemoPosRetailSeeder extends Seeder
 
     private const SECONDARY_CLOSING_KEY = 'pos-jkt-02:shift:01:close';
 
+    private const SECONDARY_APPROVED_OPENING_KEY = 'pos-jkt-02:shift:00:open';
+
+    private const SECONDARY_APPROVED_CLOSING_KEY = 'pos-jkt-02:shift:00:close';
+
     /**
      * Nomor penyesuaian stok demo (W7-17: 6 digit < 900000). Rentang 0002xx sengaja dipilih agar
      * tidak pernah cocok dengan pola hapus-ulang `StockMovementSampleDataSeeder`.
@@ -107,7 +117,7 @@ class DemoPosRetailSeeder extends Seeder
 
     private const REPLENISHMENT_NUMBER = 'SA-%d-000202';
 
-    private const INITIAL_STOCK_MARKER = 'Stok awal rak gerai untuk demo POS ritel.';
+    private const INITIAL_STOCK_MARKER = 'Penyesuaian saldo awal stok rak gerai ritel.';
 
     private const REPLENISHMENT_MARKER = 'Penerimaan stok fisik susulan untuk rekonsiliasi selisih POS.';
 
@@ -131,6 +141,12 @@ class DemoPosRetailSeeder extends Seeder
      * Selisih kas shift kedua di atas ambang default (Rp50.000) sehingga menunggu persetujuan.
      */
     private const SECONDARY_SHORTAGE = '75000.00';
+
+    /**
+     * Selisih kurang shift pembuka terminal kedua, disetujui supervisor berbeda user sehingga
+     * `approveVariance` memposting jurnal Dr 52220 / Cr 11140.
+     */
+    private const SECONDARY_APPROVED_SHORTAGE = '60000.00';
 
     /**
      * Tanggal posting efektif (Y-m-d) seluruh dokumen demo pada run ini.
@@ -250,6 +266,18 @@ class DemoPosRetailSeeder extends Seeder
             false,
             $walkinCustomerId !== null ? (int) $walkinCustomerId : null,
         );
+        $this->ensureTerminal(
+            (int) $company->id,
+            (int) $branch->id,
+            (int) $warehouse->id,
+            $cashDrawerAccountId,
+            self::TERMINAL_RESERVE_CODE,
+            'Kasir Cadangan Gerai Sudirman',
+            false,
+            $walkinCustomerId !== null ? (int) $walkinCustomerId : null,
+            false,
+            false,
+        );
 
         $this->ensureInitialStock($warehouse, $cashier, $supervisor);
 
@@ -260,6 +288,7 @@ class DemoPosRetailSeeder extends Seeder
         }
 
         $this->seedClosedShift($primary, $cashier, $supervisor, $bankAccountId, $products);
+        $this->seedApprovedShortageShift($secondary, $cashier, $supervisor, $bankAccountId, $products);
         $this->seedClosingReviewShift($secondary, $cashier, $bankAccountId, $products);
         $this->seedCurrentShift($primary, $cashier, $supervisor, $bankAccountId, $products);
     }
@@ -518,6 +547,8 @@ class DemoPosRetailSeeder extends Seeder
         string $name,
         bool $requirePaymentProof,
         ?int $walkinCustomerId,
+        bool $isActive = true,
+        bool $bindDevice = true,
     ): PosTerminal {
         $terminal = PosTerminal::query()->firstOrNew([
             'company_id' => $companyId,
@@ -535,11 +566,15 @@ class DemoPosRetailSeeder extends Seeder
             'rounding_step' => 0,
             'receipt_header' => 'Terima kasih telah berbelanja di gerai kami.',
             'receipt_footer' => 'Barang dapat ditukar dalam 7 hari dengan struk asli.',
-            'is_active' => true,
+            'is_active' => $isActive,
         ]);
 
-        if ($terminal->device_identity_hash === null) {
-            $terminal->device_identity_hash = hash('sha256', 'pos-terminal:' . $companyId . ':' . $code);
+        if ($bindDevice) {
+            if ($terminal->device_identity_hash === null) {
+                $terminal->device_identity_hash = hash('sha256', 'pos-terminal:' . $companyId . ':' . $code);
+            }
+        } else {
+            $terminal->device_identity_hash = null;
         }
 
         $terminal->save();
@@ -602,12 +637,13 @@ class DemoPosRetailSeeder extends Seeder
         User $cashier,
         User $supervisor,
         array $items,
+        string $adjustmentType = 'initial_stock',
     ): void {
         $adjustment = StockAdjustment::query()->create([
             'adjustment_number' => $number,
             'warehouse_id' => (int) $warehouse->id,
             'adjustment_date' => $this->postingDate,
-            'adjustment_type' => 'initial_stock',
+            'adjustment_type' => $adjustmentType,
             'status' => 'approved',
             'notes' => $marker,
             'approved_by' => (int) $supervisor->id,
@@ -633,6 +669,30 @@ class DemoPosRetailSeeder extends Seeder
 
         app(StockPostingService::class)->postStockAdjustment($adjustment);
         app(PostStockAdjustmentJournalAction::class)->execute($adjustment);
+
+        // `postStockAdjustment()` merebuild saldo berurutan `moved_at`, sehingga saldo posted bisa
+        // berbeda dari prakiraan `currentStock()` saat baris dibuat. Selaraskan item dengan movement
+        // posted agar `quantity_before`/`quantity_after` identik pada seed pertama dan kedua.
+        $adjustment->load('items');
+
+        foreach ($adjustment->items as $item) {
+            $balanceAfter = StockMovement::query()
+                ->where('reference_type', StockAdjustment::class)
+                ->where('reference_id', (int) $adjustment->id)
+                ->where('source_line_id', (int) $item->id)
+                ->value('balance_after');
+
+            if ($balanceAfter === null) {
+                continue;
+            }
+
+            $balanceAfter = bcadd((string) $balanceAfter, '0', 2);
+
+            $item->forceFill([
+                'quantity_after' => $balanceAfter,
+                'quantity_before' => bcsub($balanceAfter, (string) $item->quantity_adjusted, 2),
+            ])->save();
+        }
     }
 
     private function productUnitCost(Product $product): string
@@ -723,6 +783,64 @@ class DemoPosRetailSeeder extends Seeder
             self::PRIMARY_OVERAGE,
             false,
             $day->copy()->setTime(11, 30),
+            $supervisor,
+        );
+    }
+
+    /**
+     * Shift pembuka terminal kedua: selisih kurang di atas ambang, disetujui supervisor berbeda
+     * user sehingga `approveVariance` berjalan dan memposting jurnal Dr 52220 / Cr 11140.
+     *
+     * @param  list<Product>  $products
+     */
+    private function seedApprovedShortageShift(
+        PosTerminal $terminal,
+        User $cashier,
+        User $supervisor,
+        int $bankAccountId,
+        array $products,
+    ): void {
+        $day = Carbon::parse($this->postingDate);
+
+        $exists = PosShift::query()
+            ->where('company_id', $terminal->company_id)
+            ->where('client_idempotency_key', self::SECONDARY_APPROVED_OPENING_KEY)
+            ->exists();
+
+        if (! $exists && PosShift::query()
+            ->where('pos_terminal_id', (int) $terminal->id)
+            ->whereIn('status', [PosShift::STATUS_OPEN, PosShift::STATUS_CLOSING_REVIEW])
+            ->exists()) {
+            return;
+        }
+
+        $shift = $this->ensureShift(
+            $terminal,
+            self::SECONDARY_APPROVED_OPENING_KEY,
+            $cashier,
+            $bankAccountId,
+            '400000.00',
+            'Shift pembuka gerai',
+            $day->copy()->setTime(6, 30),
+        );
+
+        $order = $this->ensureOrder($terminal, self::SECONDARY_APPROVED_OPENING_KEY . ':order:01', [
+            'transacted_at' => $day->copy()->setTime(6, 45)->format('Y-m-d H:i:s'),
+            'items' => $this->itemsFromProducts($products, [0 => '1.00']),
+        ], $cashier);
+
+        if ($order->status === PosOrder::STATUS_OPEN_BILL) {
+            $this->payCash($terminal, $order, $cashier);
+        }
+
+        $this->closeShift(
+            $terminal,
+            $shift,
+            $cashier,
+            self::SECONDARY_APPROVED_CLOSING_KEY,
+            self::SECONDARY_APPROVED_SHORTAGE,
+            true,
+            $day->copy()->setTime(7, 30),
             $supervisor,
         );
     }
@@ -834,6 +952,9 @@ class DemoPosRetailSeeder extends Seeder
                 'Selisih fisik sudah diserap hasil stock opname gudang.',
             );
         }
+
+        $this->seedCancelledOrder($terminal, $cashier, $products[0], $day);
+        $this->seedVoidedOrder($terminal, $cashier, $supervisor, $products[1] ?? $products[0], $day);
     }
 
     private function seedB2bOrder(PosTerminal $terminal, User $cashier, Product $product, Carbon $day): void
@@ -904,6 +1025,68 @@ class DemoPosRetailSeeder extends Seeder
                 'quantity' => (string) $item->quantity,
             ]],
         ], $cashier, $supervisor);
+    }
+
+    private function seedCancelledOrder(PosTerminal $terminal, User $cashier, Product $product, Carbon $day): void
+    {
+        $order = $this->ensureOrder($terminal, self::PRIMARY_CURRENT_KEY . ':order:07', [
+            'transacted_at' => $day->copy()->setTime(12, 35)->format('Y-m-d H:i:s'),
+            'items' => [['product_id' => (int) $product->id, 'quantity' => '1.00']],
+            'notes' => 'Pesanan dibatalkan pelanggan sebelum pembayaran.',
+        ], $cashier);
+
+        if ($order->status !== PosOrder::STATUS_OPEN_BILL) {
+            return;
+        }
+
+        $reason = 'Pelanggan membatalkan pesanan sebelum pembayaran';
+
+        if (class_exists(VoidPosOrderAction::class)) {
+            app(VoidPosOrderAction::class)->execute($terminal, $order, ['reason' => $reason], $cashier, null);
+
+            return;
+        }
+
+        $order->forceFill([
+            'status' => PosOrder::STATUS_CANCELLED,
+            'voided_by_user_id' => (int) $cashier->id,
+            'void_reason' => $reason,
+        ])->save();
+    }
+
+    private function seedVoidedOrder(
+        PosTerminal $terminal,
+        User $cashier,
+        User $supervisor,
+        Product $product,
+        Carbon $day,
+    ): void {
+        $order = $this->ensureOrder($terminal, self::PRIMARY_CURRENT_KEY . ':order:08', [
+            'transacted_at' => $day->copy()->setTime(12, 40)->format('Y-m-d H:i:s'),
+            'items' => [['product_id' => (int) $product->id, 'quantity' => '1.00']],
+        ], $cashier);
+
+        $reason = 'Kesalahan input kuantitas pesanan oleh kasir';
+
+        if (class_exists(VoidPosOrderAction::class)) {
+            if ($order->status === PosOrder::STATUS_OPEN_BILL) {
+                $order = $this->payCash($terminal, $order, $cashier);
+            }
+
+            if ($order->status === PosOrder::STATUS_COMPLETED) {
+                app(VoidPosOrderAction::class)->execute($terminal, $order, ['reason' => $reason], $cashier, $supervisor);
+            }
+
+            return;
+        }
+
+        if ($order->status === PosOrder::STATUS_OPEN_BILL) {
+            $order->forceFill([
+                'status' => PosOrder::STATUS_VOIDED,
+                'voided_by_user_id' => (int) $supervisor->id,
+                'void_reason' => $reason,
+            ])->save();
+        }
     }
 
     private function ensureVarianceOrder(
@@ -1005,6 +1188,7 @@ class DemoPosRetailSeeder extends Seeder
                 'quantity' => $quantity,
                 'unit_cost' => bcadd($unitCost, '0', 2),
             ]],
+            'correction',
         );
     }
 
