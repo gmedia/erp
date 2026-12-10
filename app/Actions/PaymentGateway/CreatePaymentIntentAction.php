@@ -8,6 +8,7 @@ use App\Contracts\PaymentGateway\PaymentGatewayDriver;
 use App\DTOs\PaymentGateway\CreatePaymentIntentInput;
 use App\Exceptions\ApiErrorException;
 use App\Models\CustomerInvoice;
+use App\Models\CustomerSubscription;
 use App\Models\PaymentGatewayConfig;
 use App\Models\PaymentIntent;
 use App\Models\User;
@@ -29,6 +30,14 @@ class CreatePaymentIntentAction
 {
     private const NON_PAYABLE_STATUSES = ['draft', 'cancelled', 'void', 'paid'];
 
+    private const CANONICAL_CHANNEL_CATEGORIES = ['virtual_account', 'qris', 'ewallet', 'payment_link'];
+
+    private const DEAD_INTENT_STATUSES = [
+        PaymentIntent::STATUS_FAILED,
+        PaymentIntent::STATUS_EXPIRED,
+        PaymentIntent::STATUS_CANCELLED,
+    ];
+
     public function __construct(private readonly PaymentGatewayManager $manager) {}
 
     public function execute(
@@ -44,11 +53,14 @@ class CreatePaymentIntentAction
 
         $existing = $this->findByIdempotencyKey($invoice, $idempotencyKey);
         if ($existing !== null) {
-            return $this->assertSameInvoice($existing, $invoice);
+            return $this->assertReplayable($existing, $invoice, $config, $channelCategory, $channelCode, $customerSubscriptionId);
         }
 
         $this->assertInvoicePayable($invoice);
+        $this->assertCanonicalCategory($channelCategory);
         $this->assertCurrencySupported($invoice, $channelCategory);
+        $this->assertChannelSupported($config, $channelCategory, $channelCode);
+        $this->assertSubscriptionBelongsToInvoice($invoice, $customerSubscriptionId);
 
         $driver = $this->manager->forConfig($config);
 
@@ -69,7 +81,7 @@ class CreatePaymentIntentAction
         );
 
         if (! $intent->wasRecentlyCreated) {
-            return $this->assertSameInvoice($intent, $invoice);
+            return $this->assertReplayable($intent, $invoice, $config, $channelCategory, $channelCode, $customerSubscriptionId);
         }
 
         return $this->dispatchToDriver($driver, $config, $invoice, $intent);
@@ -94,13 +106,94 @@ class CreatePaymentIntentAction
             ->first();
     }
 
-    private function assertSameInvoice(PaymentIntent $intent, CustomerInvoice $invoice): PaymentIntent
-    {
-        if ((int) $intent->customer_invoice_id !== (int) $invoice->id) {
+    /**
+     * Replay idempotensi hanya sah bila seluruh identitas permintaan identik dan baris masih hidup.
+     * Baris mati (failed/expired/cancelled/kedaluwarsa) tidak dikembalikan seolah sukses; pemanggil
+     * wajib memakai idempotency key baru sehingga baris lama tetap utuh sebagai jejak audit.
+     */
+    private function assertReplayable(
+        PaymentIntent $intent,
+        CustomerInvoice $invoice,
+        PaymentGatewayConfig $config,
+        string $channelCategory,
+        string $channelCode,
+        ?int $customerSubscriptionId,
+    ): PaymentIntent {
+        $sameIdentity = (int) $intent->customer_invoice_id === (int) $invoice->id
+            && (int) $intent->payment_gateway_config_id === (int) $config->id
+            && $intent->channel_category === $channelCategory
+            && $intent->channel_code === $channelCode
+            && ($intent->customer_subscription_id === null ? null : (int) $intent->customer_subscription_id) === $customerSubscriptionId;
+
+        if (! $sameIdentity || $this->isDeadIntent($intent)) {
             throw ApiErrorException::translated(422, 'payment_gateway.idempotency_key_conflict', 'payment_gateway_api.idempotency_key_conflict');
         }
 
         return $intent;
+    }
+
+    private function isDeadIntent(PaymentIntent $intent): bool
+    {
+        if (in_array($intent->status, self::DEAD_INTENT_STATUSES, true)) {
+            return true;
+        }
+
+        return $intent->status === PaymentIntent::STATUS_AWAITING_PAYMENT
+            && $intent->expires_at->lte(now());
+    }
+
+    private function assertCanonicalCategory(string $channelCategory): void
+    {
+        if (! in_array($channelCategory, self::CANONICAL_CHANNEL_CATEGORIES, true)) {
+            throw $this->channelNotSupported();
+        }
+    }
+
+    /**
+     * Kanal wajib terdaftar dan aktif pada `supported_channels`: bentuk peta
+     * `[kategori][kode] => konfigurasi` (dengan `is_active` opsional) atau daftar kode `[kategori] => [kode, ...]`.
+     */
+    private function assertChannelSupported(PaymentGatewayConfig $config, string $category, string $code): void
+    {
+        $channels = $config->supported_channels[$category] ?? null;
+        if (! is_array($channels)) {
+            throw $this->channelNotSupported();
+        }
+
+        if (array_key_exists($code, $channels)) {
+            $entry = $channels[$code];
+            if ($entry === false || (is_array($entry) && array_key_exists('is_active', $entry) && ! filter_var($entry['is_active'], FILTER_VALIDATE_BOOLEAN))) {
+                throw $this->channelNotSupported();
+            }
+
+            return;
+        }
+
+        if (! in_array($code, $channels, true)) {
+            throw $this->channelNotSupported();
+        }
+    }
+
+    private function channelNotSupported(): ApiErrorException
+    {
+        return ApiErrorException::translated(422, 'payment_gateway.channel_not_supported', 'payment_gateway_api.channel_not_supported');
+    }
+
+    private function assertSubscriptionBelongsToInvoice(CustomerInvoice $invoice, ?int $customerSubscriptionId): void
+    {
+        if ($customerSubscriptionId === null) {
+            return;
+        }
+
+        $matches = CustomerSubscription::query()
+            ->whereKey($customerSubscriptionId)
+            ->where('company_id', $invoice->company_id)
+            ->where('customer_id', $invoice->customer_id)
+            ->exists();
+
+        if (! $matches) {
+            throw ApiErrorException::translated(422, 'payment_gateway.subscription_mismatch', 'payment_gateway_api.subscription_mismatch');
+        }
     }
 
     private function assertInvoicePayable(CustomerInvoice $invoice): void
@@ -143,9 +236,9 @@ class CreatePaymentIntentAction
         $flat = $this->decimalOrZero($channel['flat_fee'] ?? null);
         $percent = $this->decimalOrZero($channel['percent_fee'] ?? null);
 
-        $percentPart = bcdiv(bcmul($amountDue, $percent, 6), '100', 6);
+        $percentPart = bcdiv(bcmul($amountDue, $percent, 10), '100', 10);
 
-        return BcMath::round(bcadd($flat, $percentPart, 6), 2);
+        return BcMath::round(bcadd($flat, $percentPart, 10), 2);
     }
 
     private function decimalOrZero(mixed $value): string
@@ -232,7 +325,11 @@ class CreatePaymentIntentAction
         try {
             $result = $driver->createIntent($config, $input);
         } catch (Throwable $e) {
-            $intent->update(['status' => PaymentIntent::STATUS_FAILED]);
+            // Hanya baris yang masih `created`: webhook cepat mungkin sudah memajukan status.
+            PaymentIntent::query()
+                ->whereKey($intent->id)
+                ->where('status', PaymentIntent::STATUS_CREATED)
+                ->update(['status' => PaymentIntent::STATUS_FAILED]);
 
             Log::warning('payment_gateway.create_intent_failed', [
                 'payment_intent_id' => $intent->id,
@@ -249,13 +346,22 @@ class CreatePaymentIntentAction
             );
         }
 
-        $intent->update([
+        $metadata = [
             'provider_intent_id' => $result->providerIntentId,
-            'presentation_payload' => $result->presentation,
+            'presentation_payload' => json_encode($result->presentation, JSON_THROW_ON_ERROR),
             'expires_at' => $result->expiresAt ?? $intent->expires_at,
-            'status' => PaymentIntent::STATUS_AWAITING_PAYMENT,
-        ]);
+        ];
 
-        return $intent;
+        // Transisi atomik: jangan menimpa status yang sudah dimajukan webhook super-cepat.
+        $advanced = PaymentIntent::query()
+            ->whereKey($intent->id)
+            ->where('status', PaymentIntent::STATUS_CREATED)
+            ->update([...$metadata, 'status' => PaymentIntent::STATUS_AWAITING_PAYMENT]);
+
+        if ($advanced === 0) {
+            PaymentIntent::query()->whereKey($intent->id)->update($metadata);
+        }
+
+        return $intent->refresh();
     }
 }
