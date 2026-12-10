@@ -34,7 +34,7 @@ final class SolvencyDimensionCalculator
     {
         $equity = $s->equity ?? '0.00';
         // [M-02] Cabang tidak mencatat ekuitas sendiri: DATA_TIDAK_TERSEDIA, bukan KRITIS palsu.
-        if ($s->branchId !== null && bccomp($equity, '0', 2) === 0) {
+        if ($s->branchId !== null) {
             return $this->notApplicable('SOL-01', self::KEY, '30.00', 'ratio', 'branch_equity_not_recorded');
         }
         $hasLiabilities = bccomp($s->totalLiabilities, '0', 2) > 0;

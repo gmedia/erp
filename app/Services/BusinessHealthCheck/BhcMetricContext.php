@@ -7,6 +7,7 @@ namespace App\Services\BusinessHealthCheck;
 use App\Actions\Reports\Concerns\AgingReportBoundaries;
 use App\DTOs\BusinessHealthCheck\BhcMetricSnapshot;
 use App\Models\Asset;
+use App\Models\JournalEntry;
 use App\Support\Accounting\BcMath;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -92,7 +93,7 @@ final class BhcMetricContext
             cashAccountsReconciled: $cashReconciled,
             fixedAssetsGrossCost: $fixedGross,
             fixedAssetsNetBookValue: $fixedNet,
-            budgetRevenueTarget: $branchId === null ? $this->budgetRevenueTarget($periodStart, $periodEnd) : null,
+            budgetRevenueTarget: $branchId === null ? $this->budgetRevenueTarget($companyId, $periodStart, $periodEnd) : null,
         );
     }
 
@@ -106,11 +107,12 @@ final class BhcMetricContext
         $row = DB::table('assets as at')
             ->join('branches as b', 'b.id', '=', 'at.branch_id')
             ->where('b.company_id', $companyId)
+            ->where(fn ($q) => $q->where('at.company_id', $companyId)->orWhereNull('at.company_id'))
             ->when($branchId !== null, fn ($q) => $q->where('at.branch_id', $branchId))
             ->whereNull('at.deleted_at')
             ->whereIn('at.status', Asset::IN_SERVICE_STATUSES)
             ->selectRaw(
-                'COALESCE(SUM(COALESCE(at.base_purchase_cost, at.purchase_cost)), 0) AS gross,
+                'COALESCE(SUM(COALESCE(at.base_purchase_cost, at.purchase_cost * COALESCE(at.exchange_rate, 1))), 0) AS gross,
                 COALESCE(SUM(COALESCE(at.book_value, at.purchase_cost) * COALESCE(at.exchange_rate, 1)), 0) AS net',
             )
             ->first();
@@ -119,22 +121,60 @@ final class BhcMetricContext
     }
 
     /**
-     * Total alokasi pendapatan pada Budget aktif (approved/locked) yang beririsan dengan periode; null bila tidak ada.
+     * Total alokasi pendapatan pada Budget aktif (approved/locked) milik perusahaan ini yang beririsan dengan periode,
+     * diprorata per irisan hari kalender (BudgetLine melewati batas periode hanya dihitung sebesar irisannya); null
+     * bila tidak ada. `budgets` tidak punya `company_id`, sehingga perusahaan diturunkan dari pembuat (`created_by`)
+     * dengan aturan yang sama dengan CompanyScopeResolver: employment aktif terawal, fallback perusahaan default.
      * Budget tidak memiliki cakupan cabang, sehingga hanya dipakai pada laporan tingkat perusahaan.
      */
-    private function budgetRevenueTarget(string $start, string $end): ?string
+    private function budgetRevenueTarget(int $companyId, string $start, string $end): ?string
     {
-        $total = DB::table('budget_lines as bl')
+        $creatorCompany = 'COALESCE(
+            (SELECT COALESCE(e.company_id, br.company_id)
+               FROM employees emp
+               JOIN employments e ON e.employee_id = emp.id AND e.is_current = 1
+               LEFT JOIN branches br ON br.id = e.branch_id
+              WHERE emp.user_id = bu.created_by
+              ORDER BY e.id ASC
+              LIMIT 1),
+            ?
+        ) = ?';
+
+        $lines = DB::table('budget_lines as bl')
             ->join('budgets as bu', 'bu.id', '=', 'bl.budget_id')
             ->join('accounts as a', 'a.id', '=', 'bl.account_id')
+            ->whereRaw($creatorCompany, [JournalEntry::defaultCompanyId(), $companyId])
             ->whereIn('bu.status', ['approved', 'locked'])
             ->whereIn('bu.budget_type', ['operational', 'revenue'])
             ->where('a.type', 'revenue')
             ->where('bl.period_start', '<=', $end)
             ->where('bl.period_end', '>=', $start)
-            ->sum('bl.allocated_amount');
+            ->get(['bl.allocated_amount', 'bl.period_start', 'bl.period_end']);
 
-        return bccomp((string) $total, '0', 2) > 0 ? BcMath::round((string) $total, 2) : null;
+        $total = '0';
+        foreach ($lines as $line) {
+            $lineStart = CarbonImmutable::parse((string) $line->period_start)->startOfDay();
+            $lineEnd = CarbonImmutable::parse((string) $line->period_end)->startOfDay();
+            $lineDays = $this->inclusiveDays($lineStart, $lineEnd);
+            $overlapDays = $this->inclusiveDays(
+                $lineStart->max(CarbonImmutable::parse($start)->startOfDay()),
+                $lineEnd->min(CarbonImmutable::parse($end)->startOfDay()),
+            );
+            if ($lineDays < 1 || $overlapDays < 1) {
+                continue;
+            }
+
+            $total = bcadd($total, bcdiv(bcmul((string) $line->allocated_amount, (string) $overlapDays, 8), (string) $lineDays, 8), 8);
+        }
+
+        return bccomp($total, '0', 8) > 0 ? BcMath::round($total, 2) : null;
+    }
+
+    private function inclusiveDays(CarbonImmutable $from, CarbonImmutable $to): int
+    {
+        $diff = $from->toDateTimeImmutable()->diff($to->toDateTimeImmutable());
+
+        return $diff->invert === 1 ? 0 : ((int) $diff->days + 1);
     }
 
     /**

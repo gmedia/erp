@@ -278,3 +278,17 @@ it('D1 kondisi kritis menghasilkan skor dimensi rendah dengan BCMath', function 
     expect(array_map(fn ($i) => $i->status, $d->indicators))->toBe(['critical', 'critical', 'critical', 'critical'])
         ->and($d->score)->toBe('20.00');
 });
+
+it('SOL-01 selalu tidak berlaku pada cabang walau snapshot cabang membawa ekuitas non-nol atau negatif', function (): void {
+    $sol = fn (array $o) => bhcIndicator(bhcSolvency($o), 'SOL-01');
+
+    expect($sol(['branchId' => 5, 'equity' => '250000.00'])->status)->toBe('not_applicable')
+        ->and($sol(['branchId' => 5, 'equity' => '-1000.00'])->status)->toBe('not_applicable')
+        ->and($sol(['branchId' => 5, 'equity' => '-1000.00'])->score)->toBeNull();
+});
+
+it('periodDays memakai selisih hari integer inklusif', function (): void {
+    expect(bhcSnap()->periodDays())->toBe(31)
+        ->and(bhcSnap(['periodStart' => '2026-01-01', 'periodEnd' => '2026-12-31'])->periodDays())->toBe(365)
+        ->and(bhcSnap(['periodStart' => '2026-03-31', 'periodEnd' => '2026-03-01'])->periodDays())->toBe(1);
+});

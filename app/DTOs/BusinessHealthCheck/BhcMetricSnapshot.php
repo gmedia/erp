@@ -70,9 +70,9 @@ final readonly class BhcMetricSnapshot
     /** Jumlah hari periode analisis (inklusif), minimal 1. */
     public function periodDays(): int
     {
-        $days = CarbonImmutable::parse($this->periodStart)->startOfDay()->diffInDays(CarbonImmutable::parse($this->periodEnd)->startOfDay()) + 1;
+        $diff = CarbonImmutable::parse($this->periodStart)->startOfDay()->diff(CarbonImmutable::parse($this->periodEnd)->startOfDay());
 
-        return max(1, (int) $days);
+        return $diff->invert === 1 ? 1 : ((int) $diff->days + 1);
     }
 
     public function netCashFlow(): string
