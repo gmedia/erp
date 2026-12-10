@@ -28,6 +28,7 @@ class EmployeeResource extends JsonResource
 
         return [
             'id' => $this->id,
+            'ulid' => $this->ulid,
             'employee_id' => $this->employee_id,
             'name' => $this->name,
             'email' => $this->email,

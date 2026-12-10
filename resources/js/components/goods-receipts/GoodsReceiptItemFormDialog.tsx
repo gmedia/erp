@@ -63,7 +63,7 @@ function buildGoodsReceiptItemSchema(
 }
 
 function buildPoItemOptionsUrl(
-    purchaseOrderId: string,
+    purchaseOrderUlid: string,
     currentLineId?: string,
     goodsReceiptId?: string,
 ): string {
@@ -77,7 +77,7 @@ function buildPoItemOptionsUrl(
     }
     const query = params.toString();
 
-    return `/api/purchase-orders/${purchaseOrderId}/item-options${query ? `?${query}` : ''}`;
+    return `/api/purchase-orders/${purchaseOrderUlid}/item-options${query ? `?${query}` : ''}`;
 }
 
 interface GoodsReceiptItemFormDialogProps {
@@ -85,7 +85,8 @@ interface GoodsReceiptItemFormDialogProps {
     readonly onOpenChange: (open: boolean) => void;
     readonly item: GoodsReceiptItemFormData | null;
     readonly onSave: (data: GoodsReceiptItemFormData) => void;
-    readonly purchaseOrderId?: string;
+    /** ULID publik PO (kunci route `item-options`); FK payload tetap `id` numerik. */
+    readonly purchaseOrderUlid?: string;
     readonly goodsReceiptId?: string;
 }
 
@@ -94,7 +95,7 @@ export function GoodsReceiptItemFormDialog({
     onOpenChange,
     item,
     onSave,
-    purchaseOrderId,
+    purchaseOrderUlid,
     goodsReceiptId,
 }: GoodsReceiptItemFormDialogProps) {
     const { t } = useTranslation();
@@ -165,9 +166,9 @@ export function GoodsReceiptItemFormDialog({
                     open={open}
                     name="purchase_order_item_id"
                     url={
-                        purchaseOrderId
+                        purchaseOrderUlid
                             ? buildPoItemOptionsUrl(
-                                  purchaseOrderId,
+                                  purchaseOrderUlid,
                                   item?.purchase_order_item_id,
                                   goodsReceiptId,
                               )

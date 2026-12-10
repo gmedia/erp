@@ -53,9 +53,10 @@ export async function createArReceipt(page: Page): Promise<string> {
         });
         const invoicePayload = await invoiceResponse.json();
         const invoiceId = invoicePayload?.data?.id;
+        const invoiceUlid = invoicePayload?.data?.ulid;
 
         // Send the invoice
-        await fetch(`/api/customer-invoices/${invoiceId}`, {
+        await fetch(`/api/customer-invoices/${invoiceUlid}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', Authorization: `Bearer ${apiToken}` },
             body: JSON.stringify({ status: 'sent', items: [{ account_id: accountId, description: 'Receipt test item', quantity: 1, unit_price: 1000000, tax_percent: 11 }] }),
@@ -107,12 +108,12 @@ export async function editArReceipt(page: Page, identifier: string, updates: Rec
             const row = ((await findResponse.json()).data || [])[0];
             if (!row?.id) return { ok: false };
 
-            const detail = (await (await fetch(`/api/ar-receipts/${row.id}`, {
+            const detail = (await (await fetch(`/api/ar-receipts/${row.ulid}`, {
                 headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', Authorization: `Bearer ${apiToken}` },
             })).json())?.data;
             if (!detail?.id) return { ok: false };
 
-            const updateResponse = await fetch(`/api/ar-receipts/${row.id}`, {
+            const updateResponse = await fetch(`/api/ar-receipts/${row.ulid}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', Authorization: `Bearer ${apiToken}` },
                 body: JSON.stringify({

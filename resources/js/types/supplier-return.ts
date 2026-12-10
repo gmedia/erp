@@ -20,13 +20,16 @@ export interface SupplierReturnItem {
 }
 
 export interface SupplierReturn extends BaseEntity {
+    ulid: string;
     return_number: string | null;
     purchase_order: {
         id: number;
+        ulid?: string;
         po_number: string | null;
     } | null;
     goods_receipt: {
         id: number;
+        ulid?: string;
         gr_number: string | null;
     } | null;
     supplier: SimpleEntity | null;

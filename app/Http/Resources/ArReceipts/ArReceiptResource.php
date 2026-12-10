@@ -55,6 +55,7 @@ class ArReceiptResource extends JsonResource
 
         return [
             'id' => $this->resource->id,
+            'ulid' => $this->resource->ulid,
             'receipt_number' => $this->resource->receipt_number,
             'customer' => [
                 'id' => $this->resource->customer_id,

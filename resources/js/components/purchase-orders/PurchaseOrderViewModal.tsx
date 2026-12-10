@@ -83,14 +83,14 @@ export const PurchaseOrderViewModal = React.memo(
                 footer={
                     <EntityStateActions
                         entityType="purchase_order"
-                        entityId={item.id}
+                        entityId={item.ulid}
                         onStateChange={handleStateChange}
                     />
                 }
             >
                 <EntityDetailTabs
                     entityType="purchase_order"
-                    entityId={item.id}
+                    entityId={item.ulid}
                     timelineKey={timelineKey}
                 >
                     <div className="min-h-0 flex-1 overflow-y-auto sm:pr-4">

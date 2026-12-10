@@ -82,7 +82,12 @@ const GOODS_RECEIPT_ITEM_COLUMNS: readonly ItemTableColumn[] = [
     },
 ];
 
-type PurchaseOrderOption = { po_number: string; status?: string };
+type PurchaseOrderOption = {
+    id: number;
+    ulid?: string;
+    po_number: string;
+    status?: string;
+};
 
 const createEmptyGoodsReceiptItem =
     (): GoodsReceiptFormData['items'][number] => ({
@@ -194,17 +199,32 @@ export const GoodsReceiptForm = memo<GoodsReceiptFormProps>(
         const watchedItems = form.watch('items');
         const watchedPurchaseOrderId = form.watch('purchase_order_id');
         const watchedStatus = form.watch('status');
-        const [selectedPoStatus, setSelectedPoStatus] = useState<
-            string | undefined
-        >(activeGoodsReceipt?.purchase_order?.status ?? undefined);
+        const [pickedPo, setPickedPo] = useState<{
+            id: string;
+            ulid?: string;
+            status?: string;
+        } | null>(null);
+        const activePo = activeGoodsReceipt?.purchase_order;
+        let effectivePoUlid: string | undefined;
+        let effectivePoStatus: string | undefined;
+        if (watchedPurchaseOrderId) {
+            const watchedPoId = String(watchedPurchaseOrderId);
+            if (pickedPo && pickedPo.id === watchedPoId) {
+                effectivePoUlid = pickedPo.ulid;
+                effectivePoStatus = pickedPo.status;
+            } else if (String(activePo?.id ?? '') === watchedPoId) {
+                effectivePoUlid = activePo?.ulid ?? undefined;
+                effectivePoStatus = activePo?.status ?? undefined;
+            }
+        }
         const isNewlyConfirming =
             watchedStatus === 'confirmed' &&
             activeGoodsReceipt?.status !== 'confirmed';
         const isPoNotConfirmable =
             isNewlyConfirming &&
             !!watchedPurchaseOrderId &&
-            !!selectedPoStatus &&
-            !CONFIRMABLE_PO_STATUSES.includes(selectedPoStatus);
+            !!effectivePoStatus &&
+            !CONFIRMABLE_PO_STATUSES.includes(effectivePoStatus);
         const purchaseOrderListUrl =
             watchedStatus === 'confirmed'
                 ? `/api/purchase-orders?${CONFIRMABLE_PO_STATUSES.map((s) => `status[]=${s}`).join('&')}`
@@ -240,8 +260,8 @@ export const GoodsReceiptForm = memo<GoodsReceiptFormProps>(
         const handleSubmit = (data: GoodsReceiptFormData) => {
             if (
                 data.status === 'confirmed' &&
-                selectedPoStatus &&
-                !CONFIRMABLE_PO_STATUSES.includes(selectedPoStatus)
+                effectivePoStatus &&
+                !CONFIRMABLE_PO_STATUSES.includes(effectivePoStatus)
             ) {
                 form.setError('purchase_order_id', {
                     type: 'validate',
@@ -297,7 +317,11 @@ export const GoodsReceiptForm = memo<GoodsReceiptFormProps>(
                             )}
                             labelFn={(po) => po.po_number}
                             onItemSelect={(po) =>
-                                setSelectedPoStatus(po.status)
+                                setPickedPo({
+                                    id: String(po.id),
+                                    ulid: po.ulid,
+                                    status: po.status,
+                                })
                             }
                         />
                         {isPoNotConfirmable && (
@@ -420,7 +444,7 @@ export const GoodsReceiptForm = memo<GoodsReceiptFormProps>(
                     onOpenChange={handleItemDialogOpenChange}
                     item={selectedItem}
                     onSave={handleSaveItem}
-                    purchaseOrderId={watchedPurchaseOrderId}
+                    purchaseOrderUlid={effectivePoUlid}
                     goodsReceiptId={
                         activeGoodsReceipt?.id
                             ? String(activeGoodsReceipt.id)

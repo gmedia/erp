@@ -4,6 +4,7 @@ namespace App\Http\Requests\CreditNotes;
 
 use App\Http\Requests\Concerns\LocksPostedDocumentValues;
 use App\Http\Requests\Concerns\ValidatesStatusTransition;
+use App\Models\CreditNote;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Validation\Rule;
 
@@ -37,7 +38,10 @@ class UpdateCreditNoteRequest extends AbstractCreditNoteRequest
 
     protected function creditNoteNumberUniqueRule(): string|object
     {
-        return Rule::unique('credit_notes', 'credit_note_number')->ignore($this->route('credit_note'));
+        $creditNote = $this->route('creditNote');
+
+        return Rule::unique('credit_notes', 'credit_note_number')
+            ->ignore($creditNote instanceof CreditNote ? $creditNote->getKey() : $creditNote);
     }
 
     protected function usesSometimes(): bool

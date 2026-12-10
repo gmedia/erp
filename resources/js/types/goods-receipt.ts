@@ -15,9 +15,11 @@ export interface GoodsReceiptItem {
 }
 
 export interface GoodsReceipt extends BaseEntity {
+    ulid: string;
     gr_number: string | null;
     purchase_order: {
         id: number;
+        ulid?: string;
         po_number: string | null;
         status?: string | null;
         supplier: SimpleEntity | null;
