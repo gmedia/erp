@@ -1615,6 +1615,21 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'pos',
+                'display_name' => 'POS Ritel',
+                'child' => [
+                    ['name' => 'pos.operate', 'display_name' => 'Operasikan Kasir POS', 'child' => []],
+                    ['name' => 'pos.terminal.view', 'display_name' => 'Lihat Terminal POS', 'child' => []],
+                    ['name' => 'pos.terminal.manage', 'display_name' => 'Kelola Terminal POS', 'child' => []],
+                    ['name' => 'pos.shift.view', 'display_name' => 'Lihat Shift POS', 'child' => []],
+                    ['name' => 'pos.shift.approve_variance', 'display_name' => 'Setujui Selisih Kas Shift POS', 'child' => []],
+                    ['name' => 'pos.order.view', 'display_name' => 'Lihat Pesanan POS', 'child' => []],
+                    ['name' => 'pos.order.approve_void_refund', 'display_name' => 'Setujui Void & Refund Pesanan POS', 'child' => []],
+                    ['name' => 'pos.stock_variance.view', 'display_name' => 'Lihat Selisih Stok POS', 'child' => []],
+                    ['name' => 'pos.stock_variance.reconcile', 'display_name' => 'Rekonsiliasi Selisih Stok POS', 'child' => []],
+                ],
+            ],
+            [
                 'name' => 'crm_lead',
                 'display_name' => 'CRM Lead',
                 'child' => [
