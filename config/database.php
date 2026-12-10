@@ -1,6 +1,15 @@
 <?php
 
+use App\Support\Database\ReplicaConnectionConfig;
 use Illuminate\Support\Str;
+
+// Opsional: pecah baca/tulis MariaDB/MySQL. Array kosong (tanpa DB_READ_HOST)
+// mempertahankan perilaku single-host yang sama persis dengan instalasi lama.
+$replica = ReplicaConnectionConfig::make(
+    readHosts: env('DB_READ_HOST'),
+    writeHost: (string) env('DB_HOST', '127.0.0.1'),
+    sticky: env('DB_STICKY', true),
+);
 
 return [
 
@@ -42,7 +51,7 @@ return [
             'synchronous' => null,
         ],
 
-        'mysql' => [
+        'mysql' => array_merge([
             'driver' => 'mysql',
             'url' => env('DB_URL'),
             'host' => env('DB_HOST', '127.0.0.1'),
@@ -60,9 +69,9 @@ return [
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
-        ],
+        ], $replica),
 
-        'mariadb' => [
+        'mariadb' => array_merge([
             'driver' => 'mariadb',
             'url' => env('DB_URL'),
             'host' => env('DB_HOST', '127.0.0.1'),
@@ -80,7 +89,7 @@ return [
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
-        ],
+        ], $replica),
 
         'pgsql' => [
             'driver' => 'pgsql',
