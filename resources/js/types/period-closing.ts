@@ -1,5 +1,6 @@
 export interface PeriodClosing {
     id: number;
+    ulid: string;
     fiscal_year_id: number;
     fiscal_year?: {
         id: number;

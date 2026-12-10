@@ -49,7 +49,7 @@ import {
 import { toast } from 'sonner';
 
 interface ImportBankStatementDialogProps {
-    bankReconciliationId: number;
+    bankReconciliationId: string;
     trigger?: React.ReactNode;
     onSuccess?: () => void;
 }

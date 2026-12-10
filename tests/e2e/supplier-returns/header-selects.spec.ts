@@ -121,14 +121,16 @@ async function seedSupplierReturnFixtures(page: Page): Promise<SeedResult> {
         ).json();
 
         const productJson = await (
-            await fetch(`/api/products/${productId}`, { headers })
+            await fetch(`/api/products?id=${productId}&per_page=1`, { headers })
         ).json();
 
         return {
             returnNumber: String(srJson?.data?.return_number ?? ''),
             purchaseOrderNumber: po.number,
             otherPurchaseOrderNumber: otherPo.number,
-            productName: String(productJson?.data?.name ?? ''),
+            productName: String(
+                (productJson?.data ?? productJson)?.[0]?.name ?? '',
+            ),
         };
     });
 }

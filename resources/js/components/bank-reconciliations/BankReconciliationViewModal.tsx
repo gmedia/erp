@@ -111,7 +111,7 @@ export const BankReconciliationViewModal =
                                             {canCreate && (
                                                 <ImportBankStatementDialog
                                                     bankReconciliationId={
-                                                        item.id
+                                                        item.ulid
                                                     }
                                                     onSuccess={() => {
                                                         onClose();

@@ -135,7 +135,7 @@ export const BankReconciliationWorkspace =
                 let cancelled = false;
                 axios
                     .get<{ data: BankReconciliation }>(
-                        `/api/bank-reconciliations/${bankReconciliation.id}`,
+                        `/api/bank-reconciliations/${bankReconciliation.ulid}`,
                     )
                     .then((res) => {
                         if (cancelled) return;
@@ -155,7 +155,7 @@ export const BankReconciliationWorkspace =
                 return () => {
                     cancelled = true;
                 };
-            }, [open, bankReconciliation.id, tToast]);
+            }, [open, bankReconciliation.ulid, tToast]);
 
             useEffect(() => {
                 if (!matchDialogOpen) return;
@@ -165,7 +165,7 @@ export const BankReconciliationWorkspace =
 
                 axios
                     .get<{ data: UnmatchedJournalLine[] }>(
-                        `/api/bank-reconciliations/${bankReconciliation.id}/unmatched-journal-lines`,
+                        `/api/bank-reconciliations/${bankReconciliation.ulid}/unmatched-journal-lines`,
                         { params: { search: debouncedSearch } },
                     )
                     .then((res) => {
@@ -190,7 +190,7 @@ export const BankReconciliationWorkspace =
             }, [
                 matchDialogOpen,
                 debouncedSearch,
-                bankReconciliation.id,
+                bankReconciliation.ulid,
                 tToast,
             ]);
 
@@ -235,7 +235,7 @@ export const BankReconciliationWorkspace =
                 setAutoMatchLoading(true);
                 try {
                     const res = await axios.post<AutoMatchResult>(
-                        `/api/bank-reconciliations/${bankReconciliation.id}/auto-match`,
+                        `/api/bank-reconciliations/${bankReconciliation.ulid}/auto-match`,
                     );
                     const { matched, unmatched } = res.data;
                     toast.success(
@@ -253,7 +253,7 @@ export const BankReconciliationWorkspace =
                     );
                     await invalidate();
                     const fresh = await axios.get<{ data: BankReconciliation }>(
-                        `/api/bank-reconciliations/${bankReconciliation.id}`,
+                        `/api/bank-reconciliations/${bankReconciliation.ulid}`,
                     );
                     setItems(fresh.data.data.items);
                     setCurrentDifference(fresh.data.data.difference);
@@ -300,7 +300,7 @@ export const BankReconciliationWorkspace =
                     const res = await axios.put<{
                         data: BankReconciliationItem;
                     }>(
-                        `/api/bank-reconciliations/${bankReconciliation.id}/items/${assigningItemId}/assign-account`,
+                        `/api/bank-reconciliations/${bankReconciliation.ulid}/items/${assigningItemId}/assign-account`,
                         { account_id: account.id },
                     );
                     setItems((prev) =>
@@ -319,7 +319,7 @@ export const BankReconciliationWorkspace =
                     await invalidate();
                     const freshAssign = await axios.get<{
                         data: BankReconciliation;
-                    }>(`/api/bank-reconciliations/${bankReconciliation.id}`);
+                    }>(`/api/bank-reconciliations/${bankReconciliation.ulid}`);
                     setCurrentDifference(freshAssign.data.data.difference);
                 } catch (err: unknown) {
                     const msg =
@@ -343,7 +343,7 @@ export const BankReconciliationWorkspace =
                     const res = await axios.post<{
                         data: BankReconciliationItem;
                     }>(
-                        `/api/bank-reconciliations/${bankReconciliation.id}/items/${matchingItemId}/match`,
+                        `/api/bank-reconciliations/${bankReconciliation.ulid}/items/${matchingItemId}/match`,
                         { journal_entry_line_id: jeLineId },
                     );
                     setItems((prev) =>
@@ -358,7 +358,7 @@ export const BankReconciliationWorkspace =
                     await invalidate();
                     const freshMatch = await axios.get<{
                         data: BankReconciliation;
-                    }>(`/api/bank-reconciliations/${bankReconciliation.id}`);
+                    }>(`/api/bank-reconciliations/${bankReconciliation.ulid}`);
                     setCurrentDifference(freshMatch.data.data.difference);
                 } catch (err: unknown) {
                     const msg =
@@ -378,7 +378,7 @@ export const BankReconciliationWorkspace =
                     const res = await axios.post<{
                         data: BankReconciliationItem;
                     }>(
-                        `/api/bank-reconciliations/${bankReconciliation.id}/items/${itemId}/unmatch`,
+                        `/api/bank-reconciliations/${bankReconciliation.ulid}/items/${itemId}/unmatch`,
                     );
                     setItems((prev) =>
                         prev.map((it) =>
@@ -389,7 +389,7 @@ export const BankReconciliationWorkspace =
                     await invalidate();
                     const freshUnmatch = await axios.get<{
                         data: BankReconciliation;
-                    }>(`/api/bank-reconciliations/${bankReconciliation.id}`);
+                    }>(`/api/bank-reconciliations/${bankReconciliation.ulid}`);
                     setCurrentDifference(freshUnmatch.data.data.difference);
                 } catch (err: unknown) {
                     const msg =
@@ -410,7 +410,7 @@ export const BankReconciliationWorkspace =
                 setCompleteLoading(true);
                 try {
                     await axios.post<{ data: BankReconciliation }>(
-                        `/api/bank-reconciliations/${bankReconciliation.id}/complete`,
+                        `/api/bank-reconciliations/${bankReconciliation.ulid}/complete`,
                     );
                     toast.success(
                         tToast(

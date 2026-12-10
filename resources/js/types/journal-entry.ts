@@ -14,6 +14,7 @@ export interface JournalEntryLine {
 
 export interface JournalEntry {
     id: number;
+    ulid: string;
     entry_number: string;
     entry_date: string;
     reference?: string;

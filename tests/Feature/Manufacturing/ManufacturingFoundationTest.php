@@ -10,6 +10,7 @@ use App\Models\ReportSection;
 use App\Models\Setting;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Support\Database\PublicUlidColumn;
 use App\Support\Uploads\UploadTokenRule;
 use Database\Seeders\CoaSeeder;
 use Database\Seeders\PermissionSeeder;
@@ -331,6 +332,7 @@ describe('Migrasi COA manufaktur pada instalasi existing', function () {
             'status' => 'open', 'created_at' => now(), 'updated_at' => now(),
         ]);
         $entryId = DB::table('journal_entries')->insertGetId([
+            'ulid' => PublicUlidColumn::generate(),
             'fiscal_year_id' => $fiscalYearId, 'entry_number' => 'JV-2026-90001', 'entry_date' => '2026-06-01',
             'description' => 'Saldo awal WIP', 'status' => 'posted', 'created_at' => now(), 'updated_at' => now(),
         ]);

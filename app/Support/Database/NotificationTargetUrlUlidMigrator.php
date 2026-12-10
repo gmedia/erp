@@ -53,6 +53,9 @@ class NotificationTargetUrlUlidMigrator
         '/purchase-requests' => 'purchase_requests',
         '/goods-receipts' => 'goods_receipts',
         '/journal-entries' => 'journal_entries',
+        '/recurring-journals' => 'recurring_journals',
+        '/period-closings' => 'period_closings',
+        '/bank-reconciliations' => 'bank_reconciliations',
     ];
 
     /**

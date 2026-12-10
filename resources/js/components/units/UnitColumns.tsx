@@ -10,6 +10,7 @@ import { ColumnDef } from '@tanstack/react-table';
 
 export interface Unit {
     id: number;
+    ulid?: string;
     name: string;
     symbol: string | null;
     created_at: string;

@@ -13,6 +13,7 @@ class BankReconciliationResource extends JsonResource
     {
         return [
             'id' => $this->resource->id,
+            'ulid' => $this->resource->ulid,
             'reconciliation_date' => $this->resource->reconciliation_date->format('Y-m-d'),
             'period_start' => $this->resource->period_start->format('Y-m-d'),
             'period_end' => $this->resource->period_end->format('Y-m-d'),

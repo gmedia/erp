@@ -27,6 +27,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Currency\DocumentFxCalculator;
 use App\Support\Access\BranchScopeResolver;
+use App\Support\Database\PublicUlidColumn;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -674,6 +675,7 @@ describe('Hardening review PR #1109 (T4D-PR3a)', function () {
         ]);
 
         DB::table('period_closings')->insert([
+            'ulid' => PublicUlidColumn::generate(),
             'company_id' => null,
             'fiscal_year_id' => $fiscalYear->id,
             'closing_type' => 'monthly',
