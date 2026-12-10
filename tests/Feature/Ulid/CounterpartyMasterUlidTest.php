@@ -1,10 +1,14 @@
 <?php
 
+use App\Models\Account;
+use App\Models\CoaVersion;
 use App\Models\Company;
 use App\Models\Customer;
 use App\Models\CustomerCategory;
+use App\Models\Product;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
+use App\Models\User;
 use App\Support\Database\NotificationTargetUrlUlidMigrator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -141,13 +145,60 @@ foreach (['customers' => [Customer::class, 'customer'], 'suppliers' => [Supplier
         expect($response->json('data'))->toBe([]);
     });
 
-    test("user tanpa permission ditolak 403 pada /api/{$path}/{ulid}", function () use ($model, $path) {
+}
+
+foreach (['customers', 'customer-categories', 'suppliers', 'supplier-categories'] as $path) {
+    test("user tanpa permission ditolak 403 pada /api/{$path} (index dan show ulid)", function () use ($path) {
         Sanctum::actingAs(createTestUserWithPermissions([]), ['*']);
+        $model = collect(counterpartyUlidCases())->first(fn (array $case) => $case[2] === $path)[0];
         $record = $model::factory()->create();
 
+        getJson("/api/{$path}")->assertForbidden();
+        getJson("/api/{$path}?id={$record->id}&per_page=50")->assertForbidden();
         getJson("/api/{$path}/{$record->ulid}")->assertForbidden();
     });
 }
+
+test('lookup accounts?id= (opsional-paginasi) mengembalikan akun ke-60+ secara tepat', function () {
+    Sanctum::actingAs(createTestUserWithPermissions(['account']), ['*']);
+    $version = CoaVersion::query()->where('status', 'active')->first()
+        ?? CoaVersion::factory()->create(['status' => 'active']);
+    $accounts = Account::factory()->count(60)->create(['coa_version_id' => $version->id]);
+    $target = $accounts->last();
+
+    $response = getJson("/api/accounts?id={$target->id}&per_page=50")->assertOk();
+
+    expect(collect($response->json('data'))->pluck('id')->all())->toBe([$target->id]);
+});
+
+test('lookup products?id= (search-or-primary) tepat dan tidak membocorkan produk perusahaan lain', function () {
+    Sanctum::actingAs(createTestUserWithPermissions(['product']), ['*']);
+    $own = Product::factory()->create();
+    $other = Product::factory()->create();
+    $foreign = Product::factory()->create(['company_id' => Company::factory()->create()->id]);
+
+    $response = getJson("/api/products?id={$own->id}&per_page=50")->assertOk();
+
+    expect(collect($response->json('data'))->pluck('id')->all())->toBe([$own->id])
+        ->and(collect($response->json('data'))->pluck('id')->contains($other->id))->toBeFalse();
+
+    expect(getJson("/api/products?id={$foreign->id}&per_page=50")->assertOk()->json('data'))->toBe([]);
+});
+
+test('lookup users?id= mengembalikan user tepat dan pencarian orWhere tidak melebarkan filter id', function () {
+    Sanctum::actingAs(createTestUserWithPermissions(['user']), ['*']);
+    $target = User::factory()->create(['name' => 'Budi Santoso', 'email' => 'budi.santoso@perusahaan.contoh']);
+    $other = User::factory()->create(['name' => 'Budi Hartono', 'email' => 'budi.hartono@perusahaan.contoh']);
+
+    $byId = getJson("/api/users?id={$target->id}")->assertOk();
+
+    expect(collect($byId->json('data'))->pluck('id')->all())->toBe([$target->id]);
+
+    $combined = getJson("/api/users?id={$target->id}&search=Budi")->assertOk();
+
+    expect(collect($combined->json('data'))->pluck('id')->all())->toBe([$target->id])
+        ->and(collect($combined->json('data'))->pluck('id')->contains($other->id))->toBeFalse();
+});
 
 test('NotificationTargetUrlUlidMigrator mengonversi url customers dan suppliers ke ulid', function () {
     $customer = Customer::factory()->create();

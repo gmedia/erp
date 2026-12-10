@@ -30,6 +30,8 @@ trait InteractsWithIndexRequest
     ): LengthAwarePaginator {
         ['perPage' => $perPage, 'page' => $page] = $this->getPaginationParams($request, $defaultPerPage);
 
+        $this->applyRequestIdFilter($request, $query);
+
         return $this->paginateIndexQuery($query, $perPage, $page);
     }
 
@@ -152,6 +154,7 @@ trait InteractsWithIndexRequest
     ): LengthAwarePaginator {
         ['perPage' => $perPage, 'page' => $page] = $this->getPaginationParams($request);
 
+        $this->applyRequestIdFilter($request, $query);
         $this->applySearchOrPrimaryFilters($request, $query, $filterService, $searchFields, $primaryFilterKeys);
 
         if ($filterKeys !== []) {
@@ -203,6 +206,7 @@ trait InteractsWithIndexRequest
     ): LengthAwarePaginator {
         ['perPage' => $perPage, 'page' => $page] = $this->getPaginationParams($request);
 
+        $this->applyRequestIdFilter($request, $query);
         $this->applyRequestFilters($request, $query, $filterService, $filterKeys);
         $this->applyIndexSorting($request, $query, $filterService, $defaultSortBy, $allowedSorts);
 
@@ -225,6 +229,7 @@ trait InteractsWithIndexRequest
         array $allowedSorts,
         string $sortDirectionField = 'sort_direction'
     ): LengthAwarePaginator|Collection {
+        $this->applyRequestIdFilter($request, $query);
         $this->applyRequestSearch($request, $query, $filterService, $searchFields);
         $this->applyRequestFilters($request, $query, $filterService, $filterKeys);
         $this->applyIndexSorting(
@@ -260,6 +265,7 @@ trait InteractsWithIndexRequest
     ): LengthAwarePaginator|Collection {
         ['page' => $page] = $this->getPaginationParams($request);
 
+        $this->applyRequestIdFilter($request, $query);
         $this->applyRequestSearch($request, $query, $filterService, $searchFields);
         $this->applyRequestFilters($request, $query, $filterService, $filterKeys);
         $this->applyIndexSorting($request, $query, $filterService, $defaultSortBy, $allowedSorts);
@@ -315,6 +321,7 @@ trait InteractsWithIndexRequest
     ): LengthAwarePaginator {
         ['perPage' => $perPage, 'page' => $page] = $this->getPaginationParams($request);
 
+        $this->applyRequestIdFilter($request, $query);
         $this->applyRequestSearch($request, $query, $filterService, $searchFields);
         $this->applyRequestFilters($request, $query, $filterService, $filterKeys);
         $this->applyMappedIndexSorting($request, $query, $filterService, $defaultSortBy, $allowedSorts, $sortMap);
