@@ -1,6 +1,8 @@
 <?php
 
+use App\Domain\Company\CompanyScopeResolver;
 use App\Http\Middleware\EnsurePosTerminalContext;
+use App\Http\Middleware\RejectRestrictedTokenOnGeneralApi;
 use App\Models\Account;
 use App\Models\Branch;
 use App\Models\ChunkedUpload;
@@ -10,6 +12,7 @@ use App\Models\Employment;
 use App\Models\Permission;
 use App\Models\PosAuthSession;
 use App\Models\PosTerminal;
+use App\Models\SecurityLog;
 use App\Models\User;
 use App\Models\Warehouse;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -290,6 +293,79 @@ describe('authorize & exchange', function () {
         postJson('/api/pos/v1/auth/authorize', [...$base, 'state' => $pkce['state']])->assertStatus(401);
     });
 
+    test('authorize menolak sesi tidak sah sebelum memeriksa kredensial (anti-enumerasi)', function () {
+        $world = pkceWorld();
+        $pkce = pkcePair();
+
+        // auth_id tidak dikenal + password salah: harus 401 sesi PKCE, bukan 422 kredensial.
+        postJson('/api/pos/v1/auth/authorize', [
+            'auth_id' => (string) str()->uuid(),
+            'state' => $pkce['state'],
+            'email' => $world['user']->email,
+            'password' => 'salah',
+            'terminal_ulid' => $world['terminal']->ulid,
+        ])->assertStatus(401)->assertJsonPath('error_code', 'pos.pkce_invalid');
+
+        $authId = postJson('/api/pos/v1/auth/session', pkceSessionPayload($pkce))->json('auth_id');
+        PosAuthSession::query()->where('auth_id', $authId)->update(['claimed_at' => now()]);
+
+        postJson('/api/pos/v1/auth/authorize', [
+            'auth_id' => $authId,
+            'state' => $pkce['state'],
+            'email' => $world['user']->email,
+            'password' => 'password',
+            'terminal_ulid' => $world['terminal']->ulid,
+        ])->assertStatus(401)->assertJsonPath('error_code', 'pos.pkce_invalid');
+
+        expect(PosAuthSession::query()->where('auth_id', $authId)->value('code_hash'))->toBeNull();
+    });
+
+    test('exchange dan logout mencatat SecurityLog dengan kanal pos', function () {
+        $world = pkceWorld();
+        $flow = pkceFullFlow($world);
+
+        $login = SecurityLog::query()->where('event', SecurityLog::EVENT_LOGIN_SUCCESS)->latest('id')->firstOrFail();
+        expect($login->user_id)->toBe($world['user']->id)
+            ->and($login->metadata['channel'])->toBe('pos')
+            ->and($login->metadata['pos_terminal_id'])->toBe($world['terminal']->id);
+
+        postJson('/api/pos/v1/auth/logout-cashier', [], posBearer($flow['token']))->assertOk();
+
+        $logout = SecurityLog::query()->where('event', SecurityLog::EVENT_LOGOUT)->latest('id')->firstOrFail();
+        expect($logout->user_id)->toBe($world['user']->id)
+            ->and($logout->metadata['channel'])->toBe('pos')
+            ->and($logout->metadata['pos_terminal_id'])->toBe($world['terminal']->id);
+    });
+
+    test('kegagalan password dan otorisasi supervisor mencatat SecurityLog login gagal', function () {
+        $world = pkceWorld();
+        $pkce = pkcePair();
+        $authId = postJson('/api/pos/v1/auth/session', pkceSessionPayload($pkce))->json('auth_id');
+
+        postJson('/api/pos/v1/auth/authorize', [
+            'auth_id' => $authId,
+            'state' => $pkce['state'],
+            'email' => $world['user']->email,
+            'password' => 'salah',
+            'terminal_ulid' => $world['terminal']->ulid,
+        ])->assertStatus(422);
+
+        $failed = SecurityLog::query()->where('event', SecurityLog::EVENT_LOGIN_FAILED)->latest('id')->firstOrFail();
+        expect($failed->metadata['channel'])->toBe('pos')
+            ->and($failed->metadata['reason'])->toBe('password');
+
+        $flow = pkceFullFlow($world);
+        postJson('/api/pos/v1/auth/logout', [
+            'has_unsynced_queue' => true,
+            'supervisor_email' => $world['user']->email,
+            'supervisor_password' => 'password',
+        ], posBearer($flow['token']))->assertStatus(403);
+
+        $supervisorFailure = SecurityLog::query()->where('event', SecurityLog::EVENT_LOGIN_FAILED)->latest('id')->firstOrFail();
+        expect($supervisorFailure->metadata['reason'])->toBe('supervisor_authorization')
+            ->and($supervisorFailure->metadata['pos_terminal_id'])->toBe($world['terminal']->id);
+    });
+
     test('GET /login dengan pos_auth_id tidak pernah mengalihkan ke posclient atau loopback', function () {
         $world = pkceWorld();
         Sanctum::actingAs($world['user'], ['*']);
@@ -306,7 +382,7 @@ describe('isolasi token terbatas', function () {
         $world = pkceWorld();
         $flow = pkceFullFlow($world);
 
-        foreach (['/api/users', '/api/journal-entries', '/api/accounts', '/api/admin-settings', '/api/me'] as $path) {
+        foreach (['/api/users', '/api/journal-entries', '/api/accounts', '/api/admin-settings', '/api/me', '/api/mobile-app'] as $path) {
             getJson($path, posBearer($flow['token']))->assertStatus(403)->assertJsonPath('error_code', 'pos.token_scope_restricted');
         }
 
@@ -368,6 +444,28 @@ describe('isolasi token terbatas', function () {
         postJson('/api/pos/v1/auth/logout-cashier', [], posBearer($token->plainTextToken))
             ->assertStatus(403)->assertJsonPath('error_code', 'pos.token_scope_restricted');
     });
+
+    test('setiap route auth:sanctum di luar api/pos/v1 memakai RejectRestrictedTokenOnGeneralApi', function () {
+        $violations = [];
+
+        foreach (Route::getRoutes() as $route) {
+            $middleware = $route->gatherMiddleware();
+
+            if (! in_array('auth:sanctum', $middleware, true)) {
+                continue;
+            }
+
+            if (str_starts_with($route->uri(), 'api/pos/v1')) {
+                continue;
+            }
+
+            if (! in_array(RejectRestrictedTokenOnGeneralApi::class, $middleware, true)) {
+                $violations[] = ($route->methods()[0] ?? 'GET') . ' ' . $route->uri();
+            }
+        }
+
+        expect($violations)->toBe([]);
+    });
 });
 
 describe('EnsurePosTerminalContext', function () {
@@ -418,6 +516,148 @@ describe('EnsurePosTerminalContext', function () {
             'branch_id' => $world['branch']->id,
             'warehouse_id' => $world['terminal']->warehouse_id,
             'query' => null,
+        ]);
+    });
+
+    test('kasir diterminasi, tanpa cabang, atau perusahaan nonaktif ditolak 403', function () {
+        $world = pkceWorld();
+        $pkce = pkcePair();
+        $authId = postJson('/api/pos/v1/auth/session', pkceSessionPayload($pkce))->json('auth_id');
+        $payload = [
+            'auth_id' => $authId,
+            'state' => $pkce['state'],
+            'email' => $world['user']->email,
+            'password' => 'password',
+            'terminal_ulid' => $world['terminal']->ulid,
+        ];
+        $employeeId = $world['user']->employee->id;
+
+        Employment::query()->where('employee_id', $employeeId)->update([
+            'is_current' => false,
+            'termination_date' => now()->subDay()->toDateString(),
+        ]);
+        postJson('/api/pos/v1/auth/authorize', $payload)
+            ->assertStatus(403)->assertJsonPath('error_code', 'pos.terminal_access_denied');
+
+        Employment::query()->where('employee_id', $employeeId)->update([
+            'is_current' => true,
+            'termination_date' => now()->addMonth()->toDateString(),
+            'branch_id' => null,
+        ]);
+        postJson('/api/pos/v1/auth/authorize', $payload)
+            ->assertStatus(403)->assertJsonPath('error_code', 'pos.terminal_access_denied');
+
+        Employment::query()->where('employee_id', $employeeId)->update([
+            'branch_id' => $world['branch']->id,
+            'termination_date' => null,
+        ]);
+        $world['company']->update(['is_active' => false]);
+        postJson('/api/pos/v1/auth/authorize', $payload)
+            ->assertStatus(403)->assertJsonPath('error_code', 'pos.terminal_access_denied');
+
+        expect(PosAuthSession::query()->where('auth_id', $authId)->value('code_hash'))->toBeNull();
+    });
+
+    test('supervisor diterminasi atau tanpa cabang ditolak 403', function () {
+        $world = pkceWorld();
+        $flow = pkceFullFlow($world);
+        $headers = posBearer($flow['token']);
+        $supervisor = posCashier($world['branch'], ['pos.terminal.manage']);
+        $payload = [
+            'has_unsynced_queue' => true,
+            'supervisor_email' => $supervisor->email,
+            'supervisor_password' => 'password',
+        ];
+
+        Employment::query()->where('employee_id', $supervisor->employee->id)->update([
+            'is_current' => false,
+            'termination_date' => now()->subDay()->toDateString(),
+        ]);
+        postJson('/api/pos/v1/auth/logout', $payload, $headers)
+            ->assertStatus(403)->assertJsonPath('error_code', 'pos.unsynced_logout_requires_supervisor');
+
+        Employment::query()->where('employee_id', $supervisor->employee->id)->update([
+            'is_current' => true,
+            'termination_date' => now()->addMonth()->toDateString(),
+            'branch_id' => null,
+        ]);
+        postJson('/api/pos/v1/auth/logout', $payload, $headers)
+            ->assertStatus(403)->assertJsonPath('error_code', 'pos.unsynced_logout_requires_supervisor');
+
+        expect(PersonalAccessToken::findToken($flow['token']))->not->toBeNull();
+    });
+
+    test('GET dan POST memaksa company_id terminal walau klien mengirim header, query, dan body lain', function () {
+        $world = pkceWorld();
+        $viewer = posCashier($world['branch'], ['pos.operate', 'view_all_companies']);
+        $pkce = pkcePair();
+        $authId = postJson('/api/pos/v1/auth/session', pkceSessionPayload($pkce))->json('auth_id');
+        $redirectTo = postJson('/api/pos/v1/auth/authorize', [
+            'auth_id' => $authId,
+            'state' => $pkce['state'],
+            'email' => $viewer->email,
+            'password' => 'password',
+            'terminal_ulid' => $world['terminal']->ulid,
+        ])->assertOk()->json('redirect_to');
+        parse_str((string) parse_url($redirectTo, PHP_URL_QUERY), $query);
+        $token = postJson('/api/pos/v1/auth/exchange', [
+            'auth_id' => $authId,
+            'code' => $query['code'],
+            'code_verifier' => $pkce['verifier'],
+        ])->assertOk()->json('access_token');
+
+        $foreignCompany = Company::factory()->create();
+        $foreignBranch = Branch::factory()->create(['company_id' => $foreignCompany->id]);
+
+        $captured = null;
+        Route::prefix('api/pos/v1')
+            ->withoutMiddleware(ResolveCompanyContext::class)
+            ->middleware(['api', 'auth:sanctum', EnsurePosTerminalContext::class])
+            ->group(function () use (&$captured) {
+                $probe = function (Request $request) use (&$captured) {
+                    $captured = [
+                        'resolved' => app(CompanyScopeResolver::class)->resolve($request),
+                        'integer' => $request->integer('company_id'),
+                        'branch' => $request->integer('branch_id'),
+                        'warehouse' => $request->integer('warehouse_id'),
+                        'header' => $request->headers->get(CompanyScopeResolver::HEADER),
+                    ];
+
+                    return response()->json(['ok' => true]);
+                };
+
+                Route::get('__scope-probe', $probe);
+                Route::post('__scope-probe', $probe);
+            });
+        app('router')->getRoutes()->refreshNameLookups();
+        app('router')->getRoutes()->refreshActionLookups();
+
+        $headers = [...posBearer($token), 'X-Company-Id' => (string) $foreignCompany->id];
+
+        getJson(
+            '/api/pos/v1/__scope-probe?company_id=' . $foreignCompany->id . '&branch_id=' . $foreignBranch->id . '&warehouse_id=999999',
+            $headers,
+        )->assertOk();
+        expect($captured)->toBe([
+            'resolved' => $world['company']->id,
+            'integer' => $world['company']->id,
+            'branch' => $world['branch']->id,
+            'warehouse' => $world['terminal']->warehouse_id,
+            'header' => null,
+        ]);
+
+        $captured = null;
+        postJson('/api/pos/v1/__scope-probe?company_id=' . $foreignCompany->id, [
+            'company_id' => $foreignCompany->id,
+            'branch_id' => $foreignBranch->id,
+            'warehouse_id' => 999999,
+        ], $headers)->assertOk();
+        expect($captured)->toBe([
+            'resolved' => $world['company']->id,
+            'integer' => $world['company']->id,
+            'branch' => $world['branch']->id,
+            'warehouse' => $world['terminal']->warehouse_id,
+            'header' => null,
         ]);
     });
 });

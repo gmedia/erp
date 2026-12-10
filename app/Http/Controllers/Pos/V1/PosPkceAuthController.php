@@ -2,14 +2,15 @@
 
 namespace App\Http\Controllers\Pos\V1;
 
+use App\Actions\SecurityLogs\RecordSecurityLogAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsurePosTerminalContext;
 use App\Models\PosAuthSession;
 use App\Models\PosTerminal;
+use App\Models\SecurityLog;
 use App\Models\User;
 use App\Services\SocialAuth\SocialLoginPolicy;
-use App\Support\Access\BranchScopeResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -92,6 +93,20 @@ class PosPkceAuthController extends Controller
 
         if (! SocialLoginPolicy::passwordLoginEnabled()) {
             throw ApiErrorException::translated(403, 'pos.terminal_access_denied', 'pos.terminal_access_denied');
+        }
+
+        // Validasi sesi PKCE lebih dulu: endpoint tidak boleh menjadi oracle enumerasi
+        // password/2FA/status terminal sebelum auth_id + state terbukti sah.
+        $session = PosAuthSession::query()->where('auth_id', $data['auth_id'])->first();
+
+        if (
+            $session === null
+            || $session->claimed_at !== null
+            || $session->code_hash !== null
+            || $session->expires_at->isPast()
+            || ! hash_equals($session->state, (string) $data['state'])
+        ) {
+            throw ApiErrorException::translated(401, 'pos.pkce_invalid', 'pos.pkce_invalid');
         }
 
         $user = $this->verifiedUser($request, $data);
@@ -187,6 +202,13 @@ class PosPkceAuthController extends Controller
         $newToken = $user->createToken('pos-terminal:' . $terminal->code, ['pos:operate']);
         $newToken->accessToken->forceFill(['pos_terminal_id' => $terminal->id])->save();
 
+        app(RecordSecurityLogAction::class)->execute(
+            SecurityLog::EVENT_LOGIN_SUCCESS,
+            userId: $user->id,
+            metadata: ['channel' => 'pos', 'pos_terminal_id' => $terminal->id],
+            request: $request,
+        );
+
         return response()->json([
             'access_token' => $newToken->plainTextToken,
             'token_type' => 'Bearer',
@@ -236,15 +258,29 @@ class PosPkceAuthController extends Controller
         $throttleKey = 'pos-authorize:' . ($email ?? 'session') . '|' . $request->ip();
 
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
-            throw ValidationException::withMessages(['password' => __('pos.auth_throttle', ['seconds' => RateLimiter::availableIn($throttleKey), 'minutes' => ceil(RateLimiter::availableIn($throttleKey) / 60)])]);
+            throw ValidationException::withMessages(['password' => __('pos.too_many_attempts')]);
         }
 
         $user = $email !== null
             ? User::query()->whereRaw('LOWER(email) = ?', [$email])->first()
             : $request->user('sanctum');
 
-        if (! $user instanceof User || ! Hash::check((string) $data['password'], $user->password)) {
+        // User OAuth-only dapat ber-`password = null`: jangan pernah memanggil Hash::check untuknya.
+        if (
+            ! $user instanceof User
+            || ! is_string($user->password)
+            || $user->password === ''
+            || ! Hash::check((string) $data['password'], $user->password)
+        ) {
             RateLimiter::hit($throttleKey, 60);
+
+            app(RecordSecurityLogAction::class)->execute(
+                SecurityLog::EVENT_LOGIN_FAILED,
+                userId: $user instanceof User ? $user->id : null,
+                attemptedEmail: $email,
+                metadata: ['channel' => 'pos', 'reason' => 'password'],
+                request: $request,
+            );
 
             throw ValidationException::withMessages(['password' => __('auth.failed')]);
         }
@@ -255,6 +291,14 @@ class PosPkceAuthController extends Controller
 
             if (! $verified) {
                 RateLimiter::hit($throttleKey, 60);
+
+                app(RecordSecurityLogAction::class)->execute(
+                    SecurityLog::EVENT_LOGIN_FAILED,
+                    userId: $user->id,
+                    attemptedEmail: $email ?? $user->email,
+                    metadata: ['channel' => 'pos', 'reason' => 'two_factor'],
+                    request: $request,
+                );
 
                 throw ValidationException::withMessages(['two_factor_code' => __('auth.failed')]);
             }
@@ -288,6 +332,11 @@ class PosPkceAuthController extends Controller
         $terminal = $request->attributes->get(EnsurePosTerminalContext::ATTRIBUTE);
         $email = Str::lower((string) ($data['supervisor_email'] ?? ''));
         $password = (string) ($data['supervisor_password'] ?? '');
+        $throttleKey = 'pos-supervisor:' . $user->id . '|' . $email . '|' . $request->ip();
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            throw ApiErrorException::translated(403, 'pos.unsynced_logout_requires_supervisor', 'pos.unsynced_logout_requires_supervisor');
+        }
 
         $supervisor = $email !== '' && $password !== ''
             ? User::query()->whereRaw('LOWER(email) = ?', [$email])->first()
@@ -296,18 +345,47 @@ class PosPkceAuthController extends Controller
         $authorized = $supervisor instanceof User
             && $terminal instanceof PosTerminal
             && $supervisor->id !== $user->id
+            && is_string($supervisor->password)
+            && $supervisor->password !== ''
             && Hash::check($password, $supervisor->password)
-            && ($supervisor->employee?->hasPermission('pos.terminal.manage') ?? false)
-            && in_array((int) $terminal->branch_id, app(BranchScopeResolver::class)->allowedBranchIds($supervisor, (int) $terminal->company_id), true);
+            && EnsurePosTerminalContext::userHasTerminalPermission($supervisor, $terminal, 'pos.terminal.manage');
 
         if (! $authorized) {
+            RateLimiter::hit($throttleKey, 60);
+
+            app(RecordSecurityLogAction::class)->execute(
+                SecurityLog::EVENT_LOGIN_FAILED,
+                userId: $supervisor?->id,
+                attemptedEmail: $email !== '' ? $email : null,
+                metadata: [
+                    'channel' => 'pos',
+                    'pos_terminal_id' => $terminal instanceof PosTerminal ? $terminal->id : null,
+                    'reason' => 'supervisor_authorization',
+                ],
+                request: $request,
+            );
+
             throw ApiErrorException::translated(403, 'pos.unsynced_logout_requires_supervisor', 'pos.unsynced_logout_requires_supervisor');
         }
+
+        RateLimiter::clear($throttleKey);
     }
 
     private function revokeCurrentToken(Request $request): JsonResponse
     {
+        $terminal = $request->attributes->get(EnsurePosTerminalContext::ATTRIBUTE);
+
         $request->user()->currentAccessToken()->delete();
+
+        app(RecordSecurityLogAction::class)->execute(
+            SecurityLog::EVENT_LOGOUT,
+            userId: $request->user()->id,
+            metadata: [
+                'channel' => 'pos',
+                'pos_terminal_id' => $terminal instanceof PosTerminal ? $terminal->id : null,
+            ],
+            request: $request,
+        );
 
         return response()->json(['message' => __('auth_api.logged_out')]);
     }

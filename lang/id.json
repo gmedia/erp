@@ -9192,5 +9192,6 @@
     "pos.payments_not_allowed_for_open_bill": "Open bill tidak boleh memuat pembayaran. Gunakan endpoint pembayaran saat pelunasan.",
     "pos.payments_required_for_checkout": "Checkout memerlukan minimal satu pembayaran.",
     "pos.redirect_uri_invalid": "URI pengalihan tidak diizinkan.",
-    "pos.auth_throttle": "Terlalu banyak percobaan masuk. Coba lagi dalam :seconds detik."
+    "pos.auth_throttle": "Terlalu banyak percobaan masuk. Coba lagi dalam :seconds detik.",
+    "pos.too_many_attempts": "Terlalu banyak percobaan masuk. Silakan coba lagi nanti."
 }

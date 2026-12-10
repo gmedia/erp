@@ -9192,5 +9192,6 @@
     "pos.payments_not_allowed_for_open_bill": "An open bill cannot carry payments. Use the payment endpoint when settling.",
     "pos.payments_required_for_checkout": "A checkout requires at least one payment.",
     "pos.redirect_uri_invalid": "The redirect URI is not allowed.",
-    "pos.auth_throttle": "Too many sign-in attempts. Try again in :seconds seconds."
+    "pos.auth_throttle": "Too many sign-in attempts. Try again in :seconds seconds.",
+    "pos.too_many_attempts": "Too many sign-in attempts. Please try again later."
 }
