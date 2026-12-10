@@ -357,6 +357,15 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `pos.terminal_access_denied` | 403 | `/api/pos/v1/*`, `POST /api/pos/v1/auth/authorize`, `POST /api/pos/v1/auth/exchange` | You do not have access to operate this POS terminal. |
 | `pos.pkce_invalid` | 401 | `POST /api/pos/v1/auth/authorize`, `POST /api/pos/v1/auth/exchange` | The POS sign-in session is invalid, expired, or already used. |
 | `pos.unsynced_logout_requires_supervisor` | 403 | `POST /api/pos/v1/auth/logout` | Unsynced transactions are pending. A different supervisor must authorize this sign-out. |
+| `pos.shift_already_open` | 409 | `POST /api/pos/v1/shifts` | This POS terminal still has an open shift. Close it before opening a new shift. |
+| `pos.shift_not_open` | 409 | `POST /api/pos/v1/cash-movements` | The POS shift is not open, so cash movements cannot be recorded. |
+| `pos.shift_already_closed` | 409 | `PATCH /api/pos/v1/shifts/{posShift}` | This POS shift is already closed. Replay the original closing request to retry idempotently. |
+| `pos.idempotency_key_conflict` | 409 | `POST /api/pos/v1/shifts`, `POST /api/pos/v1/cash-movements` | This idempotency key is already used by a different POS shift or cash movement. |
+| `pos.amount_invalid` | 422 | `POST /api/pos/v1/shifts`, `POST /api/pos/v1/cash-movements`, `PATCH /api/pos/v1/shifts/{posShift}` | The amount must be a plain decimal greater than zero with at most 16 integer digits and 2 decimal places. |
+| `pos.account_mapping_missing` | 422 | `POST /api/pos/v1/shifts`, `POST /api/pos/v1/cash-movements`, `PATCH /api/pos/v1/shifts/{posShift}` | A POS cash account has no active leaf counterpart in the COA effective on the posting date. |
+| `pos.posting_period_unavailable` | 422 | `POST /api/pos/v1/shifts`, `POST /api/pos/v1/cash-movements`, `PATCH /api/pos/v1/shifts/{posShift}` | No open fiscal period with an active COA is available for the POS posting date. |
+| `pos.variance_self_approval_forbidden` | 403 | `PATCH /api/pos/v1/shifts/{posShift}` | A cashier cannot approve their own cash variance; a different authorized supervisor is required. |
+| `pos.variance_supervisor_unauthorized` | 403 | `PATCH /api/pos/v1/shifts/{posShift}` | The supervisor credentials, permission, or branch access are not valid for this cash variance approval. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 

@@ -9045,5 +9045,16 @@
     "pos.terminal_inactive": "This POS terminal is inactive.",
     "pos.terminal_access_denied": "You do not have access to operate this POS terminal.",
     "pos.pkce_invalid": "The POS sign-in session is invalid, expired, or already used.",
-    "pos.unsynced_logout_requires_supervisor": "Unsynced transactions are pending. A different supervisor must authorize this sign-out."
+    "pos.unsynced_logout_requires_supervisor": "Unsynced transactions are pending. A different supervisor must authorize this sign-out.",
+    "pos.shift_already_open": "This POS terminal still has an open shift. Close it before opening a new shift.",
+    "pos.shift_not_open": "The POS shift is not open, so cash movements cannot be recorded.",
+    "pos.shift_already_closed": "This POS shift is already closed. Replay the original closing request to retry idempotently.",
+    "pos.idempotency_key_conflict": "This idempotency key is already used by a different POS shift or cash movement.",
+    "pos.amount_invalid": "The amount must be a plain decimal greater than zero with at most 16 integer digits and 2 decimal places.",
+    "pos.account_mapping_missing": "A POS cash account has no active leaf counterpart in the COA effective on the posting date.",
+    "pos.posting_period_unavailable": "No open fiscal period with an active COA is available for the POS posting date.",
+    "pos.variance_self_approval_forbidden": "A cashier cannot approve their own cash variance; a different authorized supervisor is required.",
+    "pos.variance_supervisor_unauthorized": "The supervisor credentials, permission, or branch access are not valid for this cash variance approval.",
+    "auth.throttle": "Too many attempts. Please try again in :seconds seconds.",
+    "validation.url": "The :attribute field must be a valid URL."
 }
