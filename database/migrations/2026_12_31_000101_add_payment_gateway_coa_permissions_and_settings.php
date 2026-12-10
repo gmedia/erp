@@ -2,6 +2,7 @@
 
 use App\Models\Permission;
 use App\Models\Setting;
+use App\Support\Database\PublicUlidColumn;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -168,6 +169,7 @@ return new class extends Migration
                 }
 
                 $accountId = DB::table('accounts')->insertGetId([
+                    'ulid' => PublicUlidColumn::generate(),
                     ...$definition['attributes'],
                     'coa_version_id' => $coaVersionId,
                     'parent_id' => $parentId,

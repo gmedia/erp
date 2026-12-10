@@ -41,6 +41,7 @@ const APK_BYTES = buildMinimalApk();
 
 interface ReleaseRow {
     id: number;
+    ulid: string;
     version_name: string;
     version_code: number;
     min_supported_version_code: number;
@@ -57,7 +58,7 @@ interface ReleaseDraft {
 
 type ReleaseKind = 'current' | 'optional' | 'mandatory';
 
-const createdReleaseIds: number[] = [];
+const createdReleaseIds: string[] = [];
 const latestStatuses: number[] = [];
 
 // Kode versi harus unik dan lebih besar dari versi build + rilis aktif sebelumnya.
@@ -114,7 +115,7 @@ async function listReleases(token: string): Promise<ReleaseRow[]> {
     return body.data ?? [];
 }
 
-async function deactivateRelease(token: string, id: number): Promise<void> {
+async function deactivateRelease(token: string, id: string): Promise<void> {
     const response = await fetch(
         `${API_URL}/api/mobile-app-releases/${id}/deactivate`,
         {
@@ -130,7 +131,7 @@ async function deactivateAllReleases(token: string): Promise<void> {
     const releases = await listReleases(token);
 
     for (const release of releases.filter((row) => row.is_active)) {
-        await deactivateRelease(token, release.id);
+        await deactivateRelease(token, release.ulid);
     }
 }
 
@@ -164,12 +165,12 @@ async function createRelease(
     }
 
     const body = (await response.json()) as { data: ReleaseRow };
-    createdReleaseIds.push(body.data.id);
+    createdReleaseIds.push(body.data.ulid);
 
     return body.data;
 }
 
-async function activateRelease(token: string, id: number): Promise<void> {
+async function activateRelease(token: string, id: string): Promise<void> {
     const response = await fetch(
         `${API_URL}/api/mobile-app-releases/${id}/activate`,
         {
@@ -188,7 +189,7 @@ async function activateRelease(token: string, id: number): Promise<void> {
 async function activateCurrentRelease(token: string): Promise<ReleaseRow> {
     await deactivateAllReleases(token);
     const created = await createRelease(token, releaseDraft('current'));
-    await activateRelease(token, created.id);
+    await activateRelease(token, created.ulid);
 
     return created;
 }
@@ -354,7 +355,7 @@ test('rilis opsional menampilkan banner yang bisa ditutup', async () => {
     const token = await adminToken();
     const draft = releaseDraft('optional');
     const created = await createRelease(token, draft);
-    await activateRelease(token, created.id);
+    await activateRelease(token, created.ulid);
 
     const session = await launchInIndonesian(device);
 
@@ -388,7 +389,7 @@ test('versi minimum lebih tinggi memunculkan dialog pembaruan wajib tanpa tombol
     const token = await adminToken();
     const draft = releaseDraft('mandatory');
     const created = await createRelease(token, draft);
-    await activateRelease(token, created.id);
+    await activateRelease(token, created.ulid);
 
     const session = await launchInIndonesian(device);
 

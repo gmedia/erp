@@ -1062,6 +1062,7 @@ export const fiscalYearConfig = createComplexEntityConfig<FiscalYear>({
     permissionPrefix: 'fiscal_year',
     exportEndpoint: '/api/fiscal-years/export',
     queryKey: ['fiscal-years'],
+    identifierKey: 'ulid',
     titleKey: 'page.fiscal_years.title',
     descriptionKey: 'page.fiscal_years.description',
     breadcrumbs: [
@@ -1096,6 +1097,7 @@ export const coaVersionConfig = createComplexEntityConfig<CoaVersion>({
     permissionPrefix: 'coa_version',
     exportEndpoint: '/api/coa-versions/export',
     queryKey: ['coa-versions'],
+    identifierKey: 'ulid',
     titleKey: 'page.coa_versions.title',
     descriptionKey: 'page.coa_versions.description',
     breadcrumbs: [
@@ -1131,6 +1133,7 @@ export const accountMappingConfig = createComplexEntityConfig<AccountMapping>({
     permissionPrefix: 'account_mapping',
     exportEndpoint: '/api/account-mappings/export',
     queryKey: ['account-mappings'],
+    identifierKey: 'ulid',
     titleKey: 'menu.account_mapping',
     descriptionKey: 'page.account_mappings.description',
     breadcrumbs: [
@@ -2128,6 +2131,7 @@ export const reportConfigurationConfig =
         permissionPrefix: 'report_configuration',
         exportEndpoint: '/api/report-configurations/export',
         queryKey: ['report-configurations'],
+        identifierKey: 'ulid',
         titleKey: 'page.report_configurations.title',
         descriptionKey: 'page.report_configurations.description',
         breadcrumbs: [

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
 use App\Models\Concerns\LogsFinancialActivity;
 use Carbon\Carbon;
 use Database\Factories\AccountFactory;
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property int $id
+ * @property string $ulid
  * @property int $coa_version_id
  * @property int|null $parent_id
  * @property string $code
@@ -62,7 +64,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Account extends Model
 {
     /** @use HasFactory<AccountFactory> */
-    use HasFactory, LogsFinancialActivity;
+    use HasFactory, HasPublicUlid, LogsFinancialActivity;
 
     /**
      * The attributes that are mass assignable.

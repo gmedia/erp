@@ -434,14 +434,14 @@ it('activates a single release and deactivates it again', function () {
 
     Sanctum::actingAs($this->admin, ['*']);
 
-    patchJson("/api/mobile-app-releases/{$second->id}/activate")
+    patchJson("/api/mobile-app-releases/{$second->ulid}/activate")
         ->assertOk()
         ->assertJsonPath('data.is_active', true);
 
     expect($first->fresh()->is_active)->toBeFalse()
         ->and($second->fresh()->is_active)->toBeTrue();
 
-    patchJson("/api/mobile-app-releases/{$second->id}/deactivate")
+    patchJson("/api/mobile-app-releases/{$second->ulid}/deactivate")
         ->assertOk()
         ->assertJsonPath('data.is_active', false);
 

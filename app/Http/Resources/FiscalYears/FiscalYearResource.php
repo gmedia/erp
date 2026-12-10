@@ -16,6 +16,7 @@ class FiscalYearResource extends SimpleCrudResource
     public function toArray($request): array
     {
         return array_merge(parent::toArray($request), [
+            'ulid' => $this->resource->ulid,
             'start_date' => $this->resource->start_date?->toDateString(),
             'end_date' => $this->resource->end_date?->toDateString(),
             'status' => $this->resource->status,
