@@ -113,9 +113,10 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function configureTrustedProxies(): void
     {
-        $trustedProxies = config('app.trusted_proxies');
+        $raw = config('app.trusted_proxies');
+        $trustedProxies = is_string($raw) ? trim($raw) : '';
 
-        if (is_string($trustedProxies) && $trustedProxies !== '') {
+        if ($trustedProxies !== '') {
             TrustProxies::at($trustedProxies);
         }
     }

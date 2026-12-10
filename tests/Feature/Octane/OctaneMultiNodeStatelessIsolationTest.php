@@ -10,6 +10,7 @@ use App\Models\Employment;
 use App\Models\PosTerminal;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Providers\AppServiceProvider;
 use App\Support\Access\BranchScopeResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Middleware\TrustProxies;
@@ -199,26 +200,48 @@ it('keeps shared backends and forwarded headers ready for multiple octane nodes'
         ->and(config('database.redis.default.host'))->toBeString()
         ->and(config('database.redis.default.port'))->not->toBeNull();
 
-    $request = Request::create('http://erp.example.test/api/me', 'GET', server: [
+    $property = new ReflectionProperty(TrustProxies::class, 'alwaysTrustProxies');
+    $previousAlwaysTrust = $property->getValue();
+    $previousConfig = config('app.trusted_proxies');
+
+    $trustedRequest = Request::create('http://erp.example.test/api/me', 'GET', server: [
         'REMOTE_ADDR' => '10.0.0.10',
         'HTTP_X_FORWARDED_FOR' => '203.0.113.7',
         'HTTP_X_FORWARDED_PROTO' => 'https',
         'HTTP_X_FORWARDED_HOST' => 'erp.example.test',
     ]);
+    $untrustedRequest = Request::create('http://erp.example.test/api/me', 'GET', server: [
+        'REMOTE_ADDR' => '10.0.0.99',
+        'HTTP_X_FORWARDED_FOR' => '203.0.113.7',
+        'HTTP_X_FORWARDED_PROTO' => 'https',
+        'HTTP_X_FORWARDED_HOST' => 'erp.example.test',
+    ]);
 
-    $result = [];
+    $trusted = [];
+    $untrusted = [];
 
     try {
-        TrustProxies::at('*');
-        (new TrustProxies)->handle($request, function (Request $trusted) use (&$result) {
-            $result = ['ip' => $trusted->ip(), 'secure' => $trusted->isSecure()];
+        config(['app.trusted_proxies' => '10.0.0.10']);
 
-            return response()->json($result);
+        (new AppServiceProvider(app()))->boot();
+
+        (new TrustProxies)->handle($trustedRequest, function (Request $request) use (&$trusted) {
+            $trusted = ['ip' => $request->ip(), 'secure' => $request->isSecure()];
+
+            return response()->json($trusted);
+        });
+
+        (new TrustProxies)->handle($untrustedRequest, function (Request $request) use (&$untrusted) {
+            $untrusted = ['ip' => $request->ip(), 'secure' => $request->isSecure()];
+
+            return response()->json($untrusted);
         });
     } finally {
-        TrustProxies::at('');
+        $property->setValue(null, $previousAlwaysTrust);
+        config(['app.trusted_proxies' => $previousConfig]);
         Request::setTrustedProxies([], 0);
     }
 
-    expect($result)->toBe(['ip' => '203.0.113.7', 'secure' => true]);
+    expect($trusted)->toBe(['ip' => '203.0.113.7', 'secure' => true])
+        ->and($untrusted)->toBe(['ip' => '10.0.0.99', 'secure' => false]);
 });
