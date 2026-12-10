@@ -29,7 +29,9 @@ import { toast } from 'sonner';
 
 interface PickupOption {
     id: number;
+    ulid: string;
     vehicle_loan_id: number;
+    loan_ulid: string;
     code: string;
     plate_number: string | null;
     requester_name: string | null;
@@ -65,6 +67,7 @@ export default function VehicleLoanReturnPage() {
             );
             const items = (
                 response.data.data as Array<{
+                    ulid: string;
                     code: string;
                     plate_number: string | null;
                     requester_name: string | null;
@@ -74,6 +77,7 @@ export default function VehicleLoanReturnPage() {
                     end_at: string | null;
                     pickup?: {
                         id: number;
+                        ulid: string;
                         vehicle_loan_id: number;
                         key_handover_at?: string | null;
                     };
@@ -82,7 +86,9 @@ export default function VehicleLoanReturnPage() {
                 .filter((loan) => loan.pickup?.key_handover_at)
                 .map((loan) => ({
                     id: loan.pickup!.id,
+                    ulid: loan.pickup!.ulid,
                     vehicle_loan_id: loan.pickup!.vehicle_loan_id,
+                    loan_ulid: loan.ulid,
                     code: loan.code,
                     plate_number: loan.plate_number,
                     requester_name: loan.requester_name,
@@ -102,7 +108,7 @@ export default function VehicleLoanReturnPage() {
         }
     }
 
-    const selected = pickups.find((pickup) => String(pickup.id) === pickupId);
+    const selected = pickups.find((pickup) => pickup.ulid === pickupId);
 
     async function submit() {
         const submittedPickup = selected;
@@ -153,7 +159,7 @@ export default function VehicleLoanReturnPage() {
                 setIncidentNote('');
                 setOdometerEnd('');
                 void navigate(
-                    `/vehicle-loans/my${submittedPickup ? `?highlight=${submittedPickup.vehicle_loan_id}` : ''}`,
+                    `/vehicle-loans/my${submittedPickup ? `?highlight=${submittedPickup.loan_ulid}` : ''}`,
                 );
             },
         });
@@ -234,7 +240,7 @@ export default function VehicleLoanReturnPage() {
                                     {pickups.map((pickup) => (
                                         <SelectItem
                                             key={pickup.id}
-                                            value={String(pickup.id)}
+                                            value={pickup.ulid}
                                         >
                                             {pickup.code} —{' '}
                                             {pickup.plate_number ??

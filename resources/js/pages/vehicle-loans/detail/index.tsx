@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useVehicleLoanPageText } from '@/components/vehicle-loans/useVehicleLoanPageText';
 import { VehicleLoanStatusBadge } from '@/components/vehicle-loans/VehicleLoanStatusBadge';
+import { useCanonicalUlidRedirect } from '@/hooks/useCanonicalUlidRedirect';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
 import { formatDateTimeByRegionalSettings } from '@/utils/date-format';
@@ -54,6 +55,7 @@ interface ActivityLog {
 
 interface VehicleLoanDetail {
     id: number;
+    ulid: string;
     code: string;
     status: string;
     is_overdue?: boolean;
@@ -205,6 +207,12 @@ export default function VehicleLoanDetailPage() {
         enabled: Boolean(id),
     });
 
+    useCanonicalUlidRedirect(
+        id,
+        data?.ulid,
+        (canonicalUlid) => `/vehicle-loans/${canonicalUlid}`,
+    );
+
     const approval = data?.approval_requests?.[0];
     const steps = approval?.steps ?? [];
 
@@ -216,7 +224,7 @@ export default function VehicleLoanDetailPage() {
                     'detail_page.action_request',
                     'Lanjutkan Permintaan',
                 ),
-                to: `/vehicle-loans/request?draft=${data.id}`,
+                to: `/vehicle-loans/request?draft=${data.ulid}`,
             };
         }
         if (data.status === 'pending' || data.status === 'in_progress') {
