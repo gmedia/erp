@@ -15,6 +15,7 @@ class AssetDepreciationRunResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'ulid' => $this->ulid,
             'fiscal_year_id' => $this->fiscal_year_id,
             'fiscal_year' => $this->whenLoaded('fiscalYear', function () {
                 return ['id' => $this->fiscalYear->id, 'name' => $this->fiscalYear->name];

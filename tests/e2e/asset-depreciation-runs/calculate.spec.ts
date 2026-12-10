@@ -56,6 +56,7 @@ test.describe('Asset Depreciation Runs', () => {
 
     test('can open depreciation run lines modal', async ({ page }) => {
         const runId = 999;
+        const runUlid = '01j2m3n4p5q6r7s8t9v0w1x2y3';
 
         await page.route(
             /\/api\/asset-depreciation-runs(\?.*)?$/,
@@ -67,6 +68,7 @@ test.describe('Asset Depreciation Runs', () => {
                         data: [
                             {
                                 id: runId,
+                                ulid: runUlid,
                                 fiscal_year_id: 1,
                                 fiscal_year: { id: 1, name: 'FY 2024' },
                                 period_start: '2024-01-01',
@@ -96,7 +98,7 @@ test.describe('Asset Depreciation Runs', () => {
         );
 
         await page.route(
-            `**/api/asset-depreciation-runs/${runId}/lines`,
+            `**/api/asset-depreciation-runs/${runUlid}/lines`,
             async (route) => {
                 await route.fulfill({
                     status: 200,
@@ -147,6 +149,7 @@ test.describe('Asset Depreciation Runs', () => {
         page,
     }) => {
         let runStatus: 'calculated' | 'void' = 'calculated';
+        const runUlid = '01j2m3n4p5q6r7s8t9v0w1x2y4';
 
         await page.route(
             /\/api\/asset-depreciation-runs(\?.*)?$/,
@@ -158,6 +161,7 @@ test.describe('Asset Depreciation Runs', () => {
                         data: [
                             {
                                 id: 901,
+                                ulid: runUlid,
                                 fiscal_year_id: 1,
                                 fiscal_year: { id: 1, name: 'FY 2024' },
                                 period_start: '2024-01-01',
@@ -187,7 +191,7 @@ test.describe('Asset Depreciation Runs', () => {
         );
 
         await page.route(
-            '**/api/asset-depreciation-runs/901/void',
+            `**/api/asset-depreciation-runs/${runUlid}/void`,
             async (route) => {
                 runStatus = 'void';
                 await route.fulfill({
@@ -217,7 +221,7 @@ test.describe('Asset Depreciation Runs', () => {
         await expect(confirm).toBeVisible();
 
         const voidResponse = page.waitForResponse(
-            '**/api/asset-depreciation-runs/901/void',
+            `**/api/asset-depreciation-runs/${runUlid}/void`,
         );
         await confirm.getByRole('button', { name: 'Void run' }).click();
         await voidResponse;

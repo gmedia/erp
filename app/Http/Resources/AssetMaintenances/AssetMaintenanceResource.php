@@ -15,6 +15,7 @@ class AssetMaintenanceResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'ulid' => $this->ulid,
             'asset_id' => $this->asset_id,
             'asset' => [
                 'id' => $this->asset_id,

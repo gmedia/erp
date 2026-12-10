@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasAssetAndCreatorRelations;
+use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\AssetMovementFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -11,6 +12,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property string $ulid
  * @property int $asset_id
  * @property string $movement_type
  * @property Carbon $moved_at
@@ -68,7 +70,7 @@ use Illuminate\Support\Carbon;
 class AssetMovement extends Model
 {
     /** @use HasFactory<AssetMovementFactory> */
-    use HasAssetAndCreatorRelations, HasFactory;
+    use HasAssetAndCreatorRelations, HasFactory, HasPublicUlid;
 
     /**
      * The attributes that are mass assignable.

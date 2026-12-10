@@ -1,6 +1,7 @@
 import { BaseEntity } from './entity';
 
 export interface AssetModel extends BaseEntity {
+    ulid: string;
     name?: string; // Added for compatibility with AsyncSelect
     model_name: string;
     manufacturer: string | null;
