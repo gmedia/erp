@@ -64,7 +64,6 @@ final class BhcOperationalMetricsQuery
         $query = DB::table('stock_movements as sm')
             ->join('products as p', 'p.id', '=', 'sm.product_id')
             ->join('warehouses as w', 'w.id', '=', 'sm.warehouse_id')
-            ->join('branches as b', 'b.id', '=', 'w.branch_id')
             ->where('sm.moved_at', '<=', $cutoff)
             ->whereNotExists(function (Builder $q) use ($cutoff): void {
                 $q->selectRaw('1')
@@ -80,7 +79,8 @@ final class BhcOperationalMetricsQuery
                             });
                     });
             });
-        $this->scopeWarehouse($query, 'w', 'b', $companyId, $branchId);
+        $this->scopeWarehouse($query, 'w', $companyId, $branchId);
+        $query->whereRaw('COALESCE(sm.company_id, w.company_id, b.company_id) = ?', [$companyId]);
 
         return $query;
     }
@@ -136,11 +136,11 @@ final class BhcOperationalMetricsQuery
     {
         $query = DB::table('purchase_orders as po')
             ->join('warehouses as w', 'w.id', '=', 'po.warehouse_id')
-            ->join('branches as b', 'b.id', '=', 'w.branch_id')
             ->where('po.company_id', $companyId)
             ->whereIn('po.status', self::PO_ACTIVE_STATUSES)
             ->whereBetween('po.expected_delivery_date', [$start, $end]);
-        $this->scopeWarehouse($query, 'w', 'b', $companyId, $branchId);
+        $this->scopeWarehouse($query, 'w', $companyId, $branchId);
+        $query->whereRaw('COALESCE(po.company_id, w.company_id, b.company_id) = ?', [$companyId]);
 
         $row = $query->selectRaw(
             "COUNT(*) AS due,
@@ -161,7 +161,9 @@ final class BhcOperationalMetricsQuery
     private function production(int $companyId, ?int $branchId, string $start, string $end): array
     {
         $row = DB::table('production_orders as po')
-            ->where('po.company_id', $companyId)
+            ->leftJoin('branches as b', 'b.id', '=', 'po.branch_id')
+            ->whereRaw('(b.id IS NULL OR b.company_id = ?)', [$companyId])
+            ->whereRaw('COALESCE(po.company_id, b.company_id) = ?', [$companyId])
             ->when($branchId !== null, fn (Builder $q) => $q->where('po.branch_id', $branchId))
             ->where('po.status', 'completed')
             ->whereBetween('po.actual_end_date', [$start, $end])
@@ -181,10 +183,9 @@ final class BhcOperationalMetricsQuery
     {
         $query = DB::table('inventory_stocktakes as st')
             ->join('warehouses as w', 'w.id', '=', 'st.warehouse_id')
-            ->join('branches as b', 'b.id', '=', 'w.branch_id')
             ->where('st.status', 'completed')
             ->whereBetween('st.stocktake_date', [$start, $end]);
-        $this->scopeWarehouse($query, 'w', 'b', $companyId, $branchId);
+        $this->scopeWarehouse($query, 'w', $companyId, $branchId);
 
         $count = (int) (clone $query)->count('st.id');
 
@@ -211,11 +212,11 @@ final class BhcOperationalMetricsQuery
     {
         $query = DB::table('stock_adjustments as sa')
             ->join('warehouses as w', 'w.id', '=', 'sa.warehouse_id')
-            ->join('branches as b', 'b.id', '=', 'w.branch_id')
             ->where('sa.status', 'approved')
             ->whereNull('sa.inventory_stocktake_id')
             ->whereBetween('sa.adjustment_date', [$start, $end]);
-        $this->scopeWarehouse($query, 'w', 'b', $companyId, $branchId);
+        $this->scopeWarehouse($query, 'w', $companyId, $branchId);
+        $query->whereRaw('COALESCE(sa.company_id, w.company_id, b.company_id) = ?', [$companyId]);
 
         $count = (int) (clone $query)->count('sa.id');
         $row = $query

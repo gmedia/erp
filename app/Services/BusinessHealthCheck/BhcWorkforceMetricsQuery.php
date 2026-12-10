@@ -9,7 +9,6 @@ use App\Models\PayrollRun;
 use App\Services\BusinessHealthCheck\Concerns\ScopesBhcQueries;
 use App\Support\Accounting\BcMath;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -53,10 +52,9 @@ final class BhcWorkforceMetricsQuery
 
         $runs = DB::table('payroll_runs as pr')
             ->join('branches as b', 'b.id', '=', 'pr.branch_id')
-            ->whereRaw('COALESCE(pr.company_id, b.company_id) = ?', [$companyId])
-            ->when($branchId !== null, fn (Builder $q) => $q->where('pr.branch_id', $branchId))
             ->whereIn('pr.status', self::PAYROLL_STATUSES)
             ->whereRaw('(pr.period_year * 12 + pr.period_month) BETWEEN ? AND ?', [$from, $to]);
+        $this->scopeBranch($runs, 'pr', 'b', $companyId, $branchId);
 
         $row = (clone $runs)
             ->selectRaw('COUNT(*) AS cnt, COALESCE(SUM(pr.total_gross + pr.total_bpjs_employer), 0) AS cost')
@@ -84,8 +82,10 @@ final class BhcWorkforceMetricsQuery
     private function attendance(int $companyId, ?int $branchId, string $start, string $end): array
     {
         $query = DB::table('attendance_records as ar')
+            ->join('branches as b', 'b.id', '=', 'ar.branch_id')
             ->whereBetween('ar.attendance_date', [$start, $end])
             ->whereNotIn('ar.status', ['holiday', 'leave']);
+        $this->scopeBranch($query, 'ar', 'b', $companyId, $branchId);
         $this->scopeCurrentEmployment($query, 'ar.employee_id', $companyId, $branchId);
 
         $row = $query->selectRaw("COUNT(*) AS expected, COALESCE(SUM(CASE WHEN ar.status IN ('present', 'late', 'half_day') THEN 1 ELSE 0 END), 0) AS attended")->first();
@@ -96,8 +96,10 @@ final class BhcWorkforceMetricsQuery
     private function overtimeHours(int $companyId, ?int $branchId, string $start, string $end): string
     {
         $query = DB::table('overtime_requests as ot')
+            ->join('branches as b', 'b.id', '=', 'ot.branch_id')
             ->where('ot.status', 'approved')
             ->whereBetween('ot.overtime_date', [$start, $end]);
+        $this->scopeBranch($query, 'ot', 'b', $companyId, $branchId);
         $this->scopeCurrentEmployment($query, 'ot.employee_id', $companyId, $branchId);
 
         $minutes = (string) $query->selectRaw('COALESCE(SUM(ot.duration_minutes), 0) AS minutes')->first()?->minutes;

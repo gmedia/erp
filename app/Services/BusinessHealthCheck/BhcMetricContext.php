@@ -9,6 +9,7 @@ use App\DTOs\BusinessHealthCheck\BhcMetricSnapshot;
 use App\Models\Asset;
 use App\Models\JournalEntry;
 use App\Support\Accounting\BcMath;
+use App\Support\Company\CompanyQueryScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use stdClass;
@@ -377,9 +378,12 @@ final class BhcMetricContext
     {
         $previous = CarbonImmutable::parse($periodEnd)->startOfMonth()->subMonth();
 
-        return DB::table('period_closings as pc')
-            ->join('fiscal_years as fy', 'fy.id', '=', 'pc.fiscal_year_id')
-            ->where(fn ($q) => $q->where('pc.company_id', $companyId)->orWhereNull('pc.company_id'))
+        $query = DB::table('period_closings as pc')
+            ->join('fiscal_years as fy', 'fy.id', '=', 'pc.fiscal_year_id');
+        // Baris legacy company_id NULL hanya berlaku untuk perusahaan default (tidak bocor ke perusahaan lain).
+        CompanyQueryScope::applyColumn($query, 'pc.company_id', $companyId);
+
+        return $query
             ->where('pc.status', 'closed')
             ->where(function ($q) use ($previous): void {
                 $q->where(function ($monthly) use ($previous): void {

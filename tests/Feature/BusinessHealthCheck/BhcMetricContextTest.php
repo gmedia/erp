@@ -622,6 +622,11 @@ it('mengisolasi payroll, absensi, dan lembur D5 lewat employment aktif per perus
 
     $company = app(BhcMetricContext::class)->build($w['a']->id, null, '2026-03-01', '2026-03-31')->workforce;
     $branch1 = app(BhcMetricContext::class)->build($w['a']->id, $w['b1']->id, '2026-03-01', '2026-03-31')->workforce;
+    $other = app(BhcMetricContext::class)->build($w['b']->id, null, '2026-03-01', '2026-03-31')->workforce;
+
+    // Perusahaan B: karyawannya aktif di B, tetapi seluruh catatan absensi/lembur bercabang & berlabel perusahaan A.
+    expect($other->attendanceExpectedDays)->toBe(0)->and($other->attendanceAttendedDays)->toBe(0)
+        ->and($other->overtimeApprovedHours)->toBe('0.00');
 
     expect($company->payrollRunCost)->toBe('1650.00')->and($company->payrollRunCount)->toBe(2)
         ->and($company->payrollBaseSalary)->toBe('1200.00')->and($company->payrollOvertimeAmount)->toBe('60.00')
@@ -705,4 +710,61 @@ it('mengisolasi dokumen pajak, ketepatan bayar tagihan, dan integritas buku besa
         ->and($branch1->priorDraftJournalEntries)->toBe(1)
         ->and($other->draftTaxInvoicesOverdue)->toBe(1)->and($other->billsDue)->toBe(1)
         ->and($other->trialBalanceDifference)->toBe('0.00')->and($other->priorDraftJournalEntries)->toBe(1);
+});
+
+it('tidak membocorkan penutupan periode legacy company_id NULL ke perusahaan non-default', function (): void {
+    $w = bhcWorld();
+    PeriodClosing::factory()->create([
+        'company_id' => null, 'fiscal_year_id' => $w['fy']->id, 'period_month' => 2, 'period_year' => 2026,
+        'closing_type' => 'monthly', 'status' => 'closed', 'retained_earnings_account_id' => $w['acc']['equity']->id,
+        'created_by' => User::factory()->create()->id,
+    ]);
+
+    $default = app(BhcMetricContext::class)->build($w['a']->id, null, '2026-03-01', '2026-03-31', '2026-02-01', '2026-02-28');
+    $other = app(BhcMetricContext::class)->build($w['b']->id, null, '2026-03-01', '2026-03-31', '2026-02-01', '2026-02-28');
+
+    expect($default->previousMonthClosed)->toBeTrue()
+        ->and($other->previousMonthClosed)->toBeFalse();
+});
+
+it('mengabaikan dokumen pajak batal/void pada penyebut dan menghitung bukti potong teralokasi sebagai tertunggak', function (): void {
+    $w = bhcWorld();
+
+    TaxInvoice::factory()->create(['branch_id' => $w['b1']->id, 'company_id' => $w['a']->id, 'tax_period_year' => 2026, 'tax_period_month' => 1, 'status' => 'draft', 'tax_date' => '2026-01-15']);
+    TaxInvoice::factory()->create(['branch_id' => $w['b1']->id, 'company_id' => $w['a']->id, 'tax_period_year' => 2026, 'tax_period_month' => 1, 'status' => 'cancelled', 'tax_date' => '2026-01-16']);
+    $slip = fn (string $status) => WithholdingTaxSlip::factory()->create([
+        'branch_id' => $w['b1']->id, 'company_id' => $w['a']->id, 'tax_period_year' => 2026, 'tax_period_month' => 1,
+        'direction' => 'payable_withheld', 'slip_date' => '2026-01-20', 'status' => $status,
+    ]);
+    $slip('allocated');
+    $slip('void');
+    $slip('exported');
+
+    $c = app(BhcMetricContext::class)->build($w['a']->id, null, '2026-03-01', '2026-03-31')->compliance;
+
+    // Faktur batal & bukti potong void tidak masuk penyebut: 1 faktur + 2 bukti (allocated, exported) = 3.
+    expect($c->taxDocumentCount)->toBe(3)
+        ->and($c->unremittedWithholdingSlips)->toBe(1);
+});
+
+it('mendeteksi jurnal draft lintas cabang (branch_id NULL) yang memiliki baris pada cabang terkait', function (): void {
+    $w = bhcWorld();
+    $c = $w['acc'];
+    $id = DB::table('journal_entries')->insertGetId([
+        'company_id' => $w['a']->id, 'branch_id' => null, 'fiscal_year_id' => $w['fy']->id, 'entry_number' => 'JV-BHC-XBR',
+        'entry_date' => '2026-02-10', 'description' => 'Jurnal lintas cabang', 'status' => 'draft', 'journal_type' => 'general',
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+    DB::table('journal_entry_lines')->insert([
+        ['journal_entry_id' => $id, 'account_id' => $c['cash']->id, 'branch_id' => $w['b1']->id, 'debit' => '50.00', 'credit' => 0, 'created_at' => now(), 'updated_at' => now()],
+        ['journal_entry_id' => $id, 'account_id' => $c['rev']->id, 'branch_id' => $w['b2']->id, 'debit' => 0, 'credit' => '50.00', 'created_at' => now(), 'updated_at' => now()],
+    ]);
+
+    $branch1 = app(BhcMetricContext::class)->build($w['a']->id, $w['b1']->id, '2026-03-01', '2026-03-31')->compliance;
+    $branch2 = app(BhcMetricContext::class)->build($w['a']->id, $w['b2']->id, '2026-03-01', '2026-03-31')->compliance;
+    $company = app(BhcMetricContext::class)->build($w['a']->id, null, '2026-03-01', '2026-03-31')->compliance;
+
+    expect($branch1->priorDraftJournalEntries)->toBe(1)
+        ->and($branch2->priorDraftJournalEntries)->toBe(1)
+        ->and($company->priorDraftJournalEntries)->toBe(1);
 });
