@@ -48,14 +48,14 @@ class StandardCsvBankStatementParser implements BankStatementParserDriver
         }
 
         if (trim($contents) === '') {
-            throw new InvalidArgumentException('The statement file is empty.');
+            throw new InvalidArgumentException(__('bank_statement_import.file_empty'));
         }
 
         $delimiter = $this->resolveDelimiter($contents, $options);
         $handle = fopen('php://temp', 'r+');
 
         if ($handle === false) {
-            throw new InvalidArgumentException('Unable to read the statement file.');
+            throw new InvalidArgumentException(__('bank_statement_import.file_unreadable'));
         }
 
         fwrite($handle, $contents);
@@ -103,7 +103,7 @@ class StandardCsvBankStatementParser implements BankStatementParserDriver
             return $header;
         }
 
-        throw new InvalidArgumentException('The statement file does not contain a header row.');
+        throw new InvalidArgumentException(__('bank_statement_import.header_missing'));
     }
 
     /**
@@ -130,9 +130,10 @@ class StandardCsvBankStatementParser implements BankStatementParserDriver
                 $key = $this->normalizeHeader($configured);
 
                 if (! array_key_exists($key, $indexByHeader)) {
-                    throw new InvalidArgumentException(
-                        "Column '{$configured}' for '{$field}' was not found in the statement header."
-                    );
+                    throw new InvalidArgumentException(__('bank_statement_import.mapping_column_missing', [
+                        'column' => $configured,
+                        'field' => $field,
+                    ]));
                 }
 
                 $columns[$field] = $indexByHeader[$key];
@@ -151,13 +152,11 @@ class StandardCsvBankStatementParser implements BankStatementParserDriver
         }
 
         if (! array_key_exists('date', $columns)) {
-            throw new InvalidArgumentException(
-                "The statement header must contain a date column (e.g. 'date' or 'transaction_date')."
-            );
+            throw new InvalidArgumentException(__('bank_statement_import.date_column_required'));
         }
 
         if (! array_key_exists('description', $columns)) {
-            throw new InvalidArgumentException('The statement header must contain a description column.');
+            throw new InvalidArgumentException(__('bank_statement_import.description_column_required'));
         }
 
         $amountExplicit = is_string($mapping['amount'] ?? null) && trim((string) $mapping['amount']) !== '';
@@ -176,9 +175,7 @@ class StandardCsvBankStatementParser implements BankStatementParserDriver
         }
 
         if (! $hasAmount && ! $hasDebitCredit) {
-            throw new InvalidArgumentException(
-                'The statement must provide either an amount column or both debit and credit columns.'
-            );
+            throw new InvalidArgumentException(__('bank_statement_import.amount_or_debit_credit_required'));
         }
 
         return $columns;
@@ -447,7 +444,9 @@ class StandardCsvBankStatementParser implements BankStatementParserDriver
         $value = $this->normalizeSeparators($value, $rowNumber, $raw);
         $normalized = ($negative ? '-' : $sign) . $value;
 
-        if (! preg_match('/^[+-]?\d+(?:\.\d{1,2})?$/', $normalized)) {
+        // Batas kolom DB `decimal(18,2)`: maksimal 16 digit integer + 2 desimal.
+        // Angka di luar kapasitas ditolak 422 di sini, bukan meluap/gagal di MariaDB.
+        if (! preg_match('/^[+-]?\d{1,16}(?:\.\d{1,2})?$/', $normalized)) {
             throw new InvalidArgumentException(
                 $this->rowMessage($rowNumber, __('bank_statement_import.invalid_amount', ['value' => $raw]))
             );

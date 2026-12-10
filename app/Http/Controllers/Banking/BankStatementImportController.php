@@ -13,9 +13,11 @@ use App\Models\BankStatementImport;
 use App\Models\BankStatementLine;
 use App\Models\Branch;
 use App\Models\User;
+use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -32,7 +34,34 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 class BankStatementImportController extends Controller
 {
     use ResolvesBranchScope;
-    use ResolvesCompanyScope;
+    use ResolvesCompanyScope {
+        getMiddleware as protected companyScopeMiddleware;
+    }
+
+    /**
+     * Cek visibilitas rekonsiliasi SEBELUM FormRequest memvalidasi payload: ULID milik
+     * perusahaan lain harus 404 seragam, bukan 422 `upload_id` yang membocorkan keberadaan.
+     *
+     * @return array<int, array{middleware: Closure, options: array<string, mixed>}>
+     */
+    public function getMiddleware(): array
+    {
+        return [
+            ...$this->companyScopeMiddleware(),
+            [
+                'middleware' => function (Request $request, Closure $next): Response {
+                    $bankReconciliation = $request->route('bank_reconciliation');
+
+                    if ($bankReconciliation instanceof BankReconciliation) {
+                        $this->assertVisible($request, $bankReconciliation);
+                    }
+
+                    return $next($request);
+                },
+                'options' => [],
+            ],
+        ];
+    }
 
     public function store(
         StoreBankStatementImportRequest $request,
@@ -131,7 +160,9 @@ class BankStatementImportController extends Controller
     {
         if (in_array($bankReconciliation->status, ['completed', 'cancelled'], true)) {
             throw ValidationException::withMessages([
-                'status' => 'Bank reconciliation is already ' . $bankReconciliation->status . '.',
+                'status' => __('bank_statement_import.reconciliation_closed', [
+                    'status' => $bankReconciliation->status,
+                ]),
             ]);
         }
     }

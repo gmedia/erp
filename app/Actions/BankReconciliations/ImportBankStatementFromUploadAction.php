@@ -3,13 +3,13 @@
 namespace App\Actions\BankReconciliations;
 
 use App\Actions\Uploads\PromoteChunkedUploadAction;
+use App\Models\Account;
 use App\Models\BankReconciliation;
 use App\Models\BankStatementImport;
 use App\Models\BankStatementLine;
 use App\Models\ChunkedUpload;
 use App\Services\Banking\BankStatementParserManager;
 use App\Support\Database\TransactionRetrier;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -20,9 +20,10 @@ use RuntimeException;
  * Impor mutasi bank dari token chunk upload ke BankReconciliation (T5B-PR8, #1300).
  *
  * - Token divalidasi di FormRequest (`UploadTokenRule`, purpose `bank_statement_import`).
- * - Berkas dipromosikan ke folder privat di dalam transaksi bisnis yang sama.
+ * - Rekonsiliasi + rekening bank dikunci (`lockForUpdate`) sebelum berkas dipromosikan,
+ *   sehingga impor bersamaan per rekening terserialkan dan `insert()` ketat aman.
  * - Baris duplikat dilewati lewat `line_hash` deterministik (unique per perusahaan + rekening).
- * - Semua total dan saldo berjalan dihitung dengan BCMath (tanpa float).
+ * - Semua total dihitung di PHP dengan BCMath (tanpa float, tanpa agregasi SQL).
  */
 class ImportBankStatementFromUploadAction
 {
@@ -51,6 +52,28 @@ class ImportBankStatementFromUploadAction
             $options,
             $userId,
         ): array {
+            // Kunci rekonsiliasi + rekening sebelum promosi: status dapat berubah (mis. complete)
+            // di antara validasi controller dan impor, dan impor bersamaan harus terserialkan.
+            $lockedReconciliation = BankReconciliation::query()
+                ->whereKey($bankReconciliation->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (
+                in_array($lockedReconciliation->status, ['completed', 'cancelled'], true)
+                || $lockedReconciliation->journal_entry_id !== null
+            ) {
+                throw ValidationException::withMessages([
+                    'status' => __('bank_statement_import.reconciliation_closed', [
+                        'status' => $lockedReconciliation->status,
+                    ]),
+                ]);
+            }
+
+            $bankAccountId = (int) $lockedReconciliation->account_id;
+
+            Account::query()->whereKey($bankAccountId)->lockForUpdate()->firstOrFail();
+
             $upload = ChunkedUpload::query()->find($uploadId);
 
             if ($upload === null || $upload->purpose !== 'bank_statement_import') {
@@ -62,7 +85,7 @@ class ImportBankStatementFromUploadAction
             $contents = $disk->get($promotedPath);
 
             if (! is_string($contents)) {
-                throw new RuntimeException('Bank statement file is missing after upload promotion.');
+                throw new RuntimeException(__('bank_statement_import.file_missing'));
             }
 
             $parser = $this->parsers->driver($driver);
@@ -75,16 +98,15 @@ class ImportBankStatementFromUploadAction
 
             if ($rows === []) {
                 throw ValidationException::withMessages([
-                    'upload_id' => ['The statement file does not contain any data rows.'],
+                    'upload_id' => [__('bank_statement_import.no_rows')],
                 ]);
             }
 
-            $bankAccountId = (int) $bankReconciliation->account_id;
             $candidates = $this->buildCandidates($rows, $companyId, $bankAccountId);
 
             $import = BankStatementImport::query()->create([
                 'company_id' => $companyId,
-                'bank_reconciliation_id' => $bankReconciliation->id,
+                'bank_reconciliation_id' => $lockedReconciliation->id,
                 'bank_account_id' => $bankAccountId,
                 'driver' => $parser->name(),
                 'file_path' => $promotedPath,
@@ -96,30 +118,21 @@ class ImportBankStatementFromUploadAction
                 'imported_by_user_id' => $userId,
             ]);
 
-            $this->insertLines($import, $bankReconciliation, $companyId, $bankAccountId, $candidates);
-
-            $importedRows = BankStatementLine::query()
-                ->where('bank_statement_import_id', $import->id)
-                ->count();
-
-            $aggregate = DB::table('bank_statement_lines')
-                ->where('bank_statement_import_id', $import->id)
-                ->selectRaw('COALESCE(SUM(debit_amount), 0) AS total_debit, COALESCE(SUM(credit_amount), 0) AS total_credit')
-                ->first();
-
-            $aggregateRow = $aggregate === null ? [] : (array) $aggregate;
+            $inserted = $this->insertLines($import, $lockedReconciliation, $companyId, $bankAccountId, $candidates);
+            $importedRows = $inserted['imported'];
+            $skippedDuplicates = max(0, count($candidates) - $importedRows);
 
             $import->update([
                 'imported_rows_count' => $importedRows,
-                'skipped_duplicates_count' => max(0, count($candidates) - $importedRows),
-                'total_debit' => $this->normalizeDecimal($aggregateRow['total_debit'] ?? null),
-                'total_credit' => $this->normalizeDecimal($aggregateRow['total_credit'] ?? null),
+                'skipped_duplicates_count' => $skippedDuplicates,
+                'total_debit' => $inserted['total_debit'],
+                'total_credit' => $inserted['total_credit'],
             ]);
 
             return [
                 'import' => $import->refresh(),
                 'imported_rows' => $importedRows,
-                'skipped_duplicates' => max(0, count($candidates) - $importedRows),
+                'skipped_duplicates' => $skippedDuplicates,
             ];
         }, 'concurrency.conflict');
     }
@@ -140,13 +153,11 @@ class ImportBankStatementFromUploadAction
     {
         $occurrences = [];
         $candidates = [];
-        $runningBalance = '0.00';
 
         foreach ($rows as $row) {
             $debit = (string) $row['debit_amount'];
             $credit = (string) $row['credit_amount'];
             $net = bcsub($credit, $debit, 2);
-            $runningBalance = bcadd($runningBalance, $net, 2);
 
             $normalizedDescription = $this->normalizeDescription((string) $row['description']);
             $identity = implode("\x1F", [
@@ -166,7 +177,8 @@ class ImportBankStatementFromUploadAction
                 ...$row,
                 'line_hash' => hash('sha256', $identity . "\x1F" . $occurrence),
                 'net_amount' => $net,
-                'running_balance' => $row['running_balance'] ?? $runningBalance,
+                // Jangan memfabrikasi saldo berjalan: null bila berkas tidak punya kolom balance.
+                'running_balance' => $row['running_balance'],
             ];
         }
 
@@ -174,7 +186,11 @@ class ImportBankStatementFromUploadAction
     }
 
     /**
+     * Insert baris yang benar-benar baru (strict insert, bukan insertOrIgnore) dan
+     * jumlahkan total debit/kredit di PHP dengan BCMath atas baris yang terinsert.
+     *
      * @param  list<array<string, mixed>>  $candidates
+     * @return array{imported: int, total_debit: string, total_credit: string}
      */
     private function insertLines(
         BankStatementImport $import,
@@ -182,7 +198,7 @@ class ImportBankStatementFromUploadAction
         int $companyId,
         int $bankAccountId,
         array $candidates,
-    ): void {
+    ): array {
         $now = now();
         $rows = [];
 
@@ -209,10 +225,44 @@ class ImportBankStatementFromUploadAction
             ];
         }
 
-        foreach (array_chunk($rows, 500) as $chunk) {
-            // Unique `(company_id, bank_account_id, line_hash)` menangani impor ulang/balapan.
-            BankStatementLine::query()->insertOrIgnore($chunk);
+        $existingHashes = [];
+
+        foreach (array_chunk(array_column($rows, 'line_hash'), 1000) as $hashChunk) {
+            $found = BankStatementLine::query()
+                ->where('company_id', $companyId)
+                ->where('bank_account_id', $bankAccountId)
+                ->whereIn('line_hash', $hashChunk)
+                ->pluck('line_hash');
+
+            foreach ($found as $hash) {
+                $existingHashes[(string) $hash] = true;
+            }
         }
+
+        $newRows = array_values(array_filter(
+            $rows,
+            static fn (array $row): bool => ! isset($existingHashes[(string) $row['line_hash']]),
+        ));
+
+        $totalDebit = '0.00';
+        $totalCredit = '0.00';
+
+        foreach ($newRows as $row) {
+            $totalDebit = bcadd($totalDebit, (string) $row['debit_amount'], 2);
+            $totalCredit = bcadd($totalCredit, (string) $row['credit_amount'], 2);
+        }
+
+        foreach (array_chunk($newRows, 500) as $chunk) {
+            // Lock rekonsiliasi + rekening menserialkan impor per rekening bank;
+            // unique (company_id, bank_account_id, line_hash) adalah jaring pengaman terakhir.
+            BankStatementLine::query()->insert($chunk);
+        }
+
+        return [
+            'imported' => count($newRows),
+            'total_debit' => $totalDebit,
+            'total_credit' => $totalCredit,
+        ];
     }
 
     private function normalizeDescription(string $description): string
@@ -220,20 +270,5 @@ class ImportBankStatementFromUploadAction
         $normalized = preg_replace('/\s+/u', ' ', trim($description)) ?? trim($description);
 
         return mb_strtolower($normalized, 'UTF-8');
-    }
-
-    private function normalizeDecimal(mixed $value): string
-    {
-        $string = match (true) {
-            is_string($value) => $value,
-            is_int($value), is_float($value) => (string) $value,
-            default => '',
-        };
-
-        if ($string === '' || ! preg_match('/^[+-]?\d+(?:\.\d+)?$/', $string)) {
-            return '0.00';
-        }
-
-        return bcadd($string, '0', 2);
     }
 }

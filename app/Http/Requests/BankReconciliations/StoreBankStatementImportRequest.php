@@ -3,6 +3,7 @@
 namespace App\Http\Requests\BankReconciliations;
 
 use App\Http\Requests\AuthorizedFormRequest;
+use App\Services\Banking\BankStatementParserManager;
 use App\Support\Uploads\UploadTokenRule;
 use Illuminate\Validation\Rule;
 
@@ -23,7 +24,7 @@ class StoreBankStatementImportRequest extends AuthorizedFormRequest
     {
         return [
             'upload_id' => ['required', 'string', 'size:26', new UploadTokenRule(self::UPLOAD_PURPOSE)],
-            'driver' => ['sometimes', 'string', Rule::in(['standard_csv'])],
+            'driver' => ['sometimes', 'string', Rule::in(app(BankStatementParserManager::class)->names())],
             'options' => ['sometimes', 'array'],
             'options.delimiter' => ['sometimes', 'string', Rule::in([',', ';', "\t", '|'])],
             'options.mapping' => ['sometimes', 'array'],
