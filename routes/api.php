@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\SocialAuthController;
 use App\Http\Controllers\PaymentGateway\PaymentGatewayWebhookController;
+use App\Http\Middleware\RejectRestrictedTokenOnGeneralApi;
 use App\Http\Middleware\ResolveCompanyContext;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Route;
@@ -27,6 +28,9 @@ Route::post('social/two-factor/verify', [SocialAuthController::class, 'verifyTwo
 
 require __DIR__ . '/api/mobile-app.php';
 
+// === POS NATIVE v1 (PKCE publik + token terminal `pos:operate`, T6C-POS-PR4 #1248) ===
+require __DIR__ . '/api/pos-v1.php';
+
 // === EXTERNAL v1 (API key terlingkup, T4E-PR1 #1088) ===
 // Limiter per-key (Valkey) di middleware `api.key` adalah satu-satunya pembatas laju: `throttle:api`
 // dikecualikan. Bukan sanctum: konteks perusahaan diisi dari API key, bukan dari user.
@@ -44,7 +48,7 @@ Route::post('webhooks/payment-gateways/{driver}/{configUlid}', PaymentGatewayWeb
     ->middleware('throttle:payment-webhooks');
 
 // === PROTECTED ===
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', RejectRestrictedTokenOnGeneralApi::class])->group(function () {
     Route::post('logout', [AuthController::class, 'logout']);
     Route::get('me', [AuthController::class, 'me']);
     Route::patch('profile', [ProfileController::class, 'update']);

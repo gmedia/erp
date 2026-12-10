@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsurePosTerminalContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Route as RouteFacade;
@@ -48,6 +49,11 @@ function nonGetPermissionExemptions(): array
         'POST api/uploads' => $ownUpload,
         'POST api/uploads/{upload}/complete' => $ownUpload,
         'PUT api/uploads/{upload}/chunks/{index}' => $ownUpload,
+        'POST api/pos/v1/auth/authorize' => 'Handshake PKCE login kasir POS; '
+            . 'izin pos.operate dicek di PosPkceAuthController.',
+        'POST api/pos/v1/auth/exchange' => 'Penukaran code_verifier PKCE S256 ke token Sanctum pos:operate.',
+        'POST api/pos/v1/auth/session' => 'Handshake PKCE publik pra-login terminal POS; '
+            . 'dibatasi throttle:pos-auth.',
     ];
 }
 
@@ -78,7 +84,8 @@ function nonGetApiRoutesWithPermissionFlag(): array
                     str_starts_with($middleware, 'permission:') && trim(substr($middleware, 11)) !== ''
                 ) || (
                     str_starts_with($middleware, 'permission-any:') && trim(substr($middleware, 15)) !== ''
-                ));
+                ) || $middleware === EnsurePosTerminalContext::class
+                    || str_starts_with($middleware, EnsurePosTerminalContext::class . ':'));
 
             $key = "{$method} {$uri}";
             $rows[$key] = [$key, $hasPermission];
