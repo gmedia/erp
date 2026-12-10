@@ -1,0 +1,104 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\HasPublicUlid;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+
+/**
+ * Terminal kasir POS per cabang/gudang (T6C-POS-PR1, #1244).
+ *
+ * @property int $id
+ * @property string $ulid
+ * @property int $company_id
+ * @property int $branch_id
+ * @property int $warehouse_id
+ * @property int|null $default_bin_id
+ * @property string $code
+ * @property string $name
+ * @property string|null $device_identity_hash
+ * @property int $cash_drawer_account_id
+ * @property int|null $default_walkin_customer_id
+ * @property int|null $payment_gateway_config_id
+ * @property bool $require_payment_proof
+ * @property int $rounding_step
+ * @property string|null $receipt_header
+ * @property string|null $receipt_footer
+ * @property bool $is_active
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ *
+ * @mixin \Eloquent
+ */
+class PosTerminal extends Model
+{
+    use HasPublicUlid;
+
+    /**
+     * @var list<string>
+     */
+    protected $fillable = [
+        'company_id',
+        'branch_id',
+        'warehouse_id',
+        'default_bin_id',
+        'code',
+        'name',
+        'device_identity_hash',
+        'cash_drawer_account_id',
+        'default_walkin_customer_id',
+        'payment_gateway_config_id',
+        'require_payment_proof',
+        'rounding_step',
+        'receipt_header',
+        'receipt_footer',
+        'is_active',
+    ];
+
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
+    }
+
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
+    }
+
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
+    }
+
+    public function cashDrawerAccount(): BelongsTo
+    {
+        return $this->belongsTo(Account::class, 'cash_drawer_account_id');
+    }
+
+    public function defaultWalkinCustomer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class, 'default_walkin_customer_id');
+    }
+
+    public function paymentGatewayConfig(): BelongsTo
+    {
+        return $this->belongsTo(PaymentGatewayConfig::class);
+    }
+
+    public function shifts(): HasMany
+    {
+        return $this->hasMany(PosShift::class);
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'require_payment_proof' => 'boolean',
+            'rounding_step' => 'integer',
+            'is_active' => 'boolean',
+        ];
+    }
+}
