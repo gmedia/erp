@@ -79,6 +79,15 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `webhook.url_ip_not_allowed` | 422 | `POST/PUT /api/webhooks`; pengiriman (guard SSRF/DNS-rebinding) | The webhook URL resolves to a private, loopback, link-local or otherwise reserved address. |
 | `webhook.endpoint_inactive` | 422 | `POST /api/webhooks/{webhookEndpoint}/test-ping`, `.../deliveries/{delivery}/replay` | This webhook endpoint is inactive. |
 | `webhook.delivery_not_replayable` | 422 | `POST /api/webhooks/{webhookEndpoint}/deliveries/{delivery}/replay` | Only failed or dead-letter deliveries can be replayed. |
+| `payment_gateway.driver_not_registered` | 422 | Semua aksi payment gateway (driver tidak terdaftar pada registri) | The payment gateway driver :driver is not registered. |
+| `payment_gateway.config_not_found` | 404 | Pembuatan payment intent (konfigurasi milik perusahaan lain) | The payment gateway configuration was not found. |
+| `payment_gateway.config_inactive` | 422 | Pembuatan payment intent | The payment gateway configuration is not active. |
+| `payment_gateway.idempotency_key_conflict` | 422 | Pembuatan payment intent (identitas permintaan berbeda, atau intent lama berstatus failed/expired/cancelled/kedaluwarsa) | This idempotency key is already used for a different request or its payment instruction is no longer active. Use a new idempotency key. |
+| `payment_gateway.subscription_mismatch` | 422 | Pembuatan payment intent (`customer_subscription_id` bukan milik perusahaan/pelanggan faktur) | The subscription does not belong to this invoice's company and customer. |
+| `payment_gateway.channel_not_supported` | 422 | Pembuatan payment intent (kategori non-kanonis atau kanal tidak terdaftar/nonaktif pada `supported_channels`) | This payment channel is not supported or not active for the selected payment gateway configuration. |
+| `payment_gateway.invoice_not_payable` | 422 | Pembuatan payment intent | This invoice has no outstanding balance or can no longer be paid. |
+| `payment_gateway.currency_not_supported_by_channel` | 422 | Pembuatan payment intent kanal VA/QRIS/e-wallet | This payment channel only supports IDR invoices. |
+| `payment_gateway.provider_request_failed` | 502 | Pembuatan payment intent (kegagalan jaringan/HTTP penyedia) | The payment provider could not process the request. Please try again later. |
 | `accounting.gl_setting_not_configured` | 422 | `ResolveControlAccountAction::resolveSettingAccount()` (posting konsolidasi/antar perusahaan) | The GL account for :setting is not configured, inactive, or not available in the applicable COA. |
 | `fx.rate_overlap` | 422 | `POST/PUT /api/exchange-rates` (kunci pesan validasi pada `effective_from`) | An exchange rate for this currency pair and rate type already covers part of this period. |
 | `fx.rate_not_found` | 422 | `GET /api/exchange-rates/resolve`; resolusi kurs internal (`ResolveExchangeRateAction`, dipakai transaksi valas) | No exchange rate for :from to :to on :date. Resolution fails closed and never falls back to an older rate. |
