@@ -31,7 +31,16 @@ final class BhcDeterministicEngine
     private const STRUCTURAL_NA_REASON = 'branch_equity_not_recorded';
 
     /** Penanda metadata kalkulator untuk indikator berlaku tetapi tanpa nilai mentah (penyebut nol). */
-    private const NULL_VALUE_FLAGS = ['no_outflow', 'no_current_liabilities', 'no_sales', 'previous_is_zero', 'no_operating_expense', 'no_cogs', 'no_obligations', 'no_revenue'];
+    private const NULL_VALUE_FLAGS = [
+        'no_outflow',
+        'no_current_liabilities',
+        'no_sales',
+        'previous_is_zero',
+        'no_operating_expense',
+        'no_cogs',
+        'no_obligations',
+        'no_revenue',
+    ];
 
     /** Urutan keparahan indikator untuk highlight/rekomendasi (kecil = lebih parah). */
     private const SEVERITY_RANK = [
@@ -60,7 +69,16 @@ final class BhcDeterministicEngine
     private static function withoutLedgerData(BhcDimensionResult $result): BhcDimensionResult
     {
         $indicators = array_map(
-            static fn (BhcIndicatorResult $i): BhcIndicatorResult => new BhcIndicatorResult($i->code, $i->dimensionKey, $i->weightPct, BhcIndicatorResult::STATUS_NOT_APPLICABLE, null, null, $i->unit, ['reason' => 'no_ledger_data']),
+            static fn (BhcIndicatorResult $i): BhcIndicatorResult => new BhcIndicatorResult(
+                $i->code,
+                $i->dimensionKey,
+                $i->weightPct,
+                BhcIndicatorResult::STATUS_NOT_APPLICABLE,
+                null,
+                null,
+                $i->unit,
+                ['reason' => 'no_ledger_data'],
+            ),
             $result->indicators,
         );
 
@@ -83,7 +101,14 @@ final class BhcDeterministicEngine
         ?string $previousOverallScore = null,
         ?string $locale = null,
     ): array {
-        $snapshot = $this->context->build($companyId, $branchId, $periodStart, $periodEnd, $comparisonStart, $comparisonEnd);
+        $snapshot = $this->context->build(
+            $companyId,
+            $branchId,
+            $periodStart,
+            $periodEnd,
+            $comparisonStart,
+            $comparisonEnd,
+        );
 
         return $this->evaluateSnapshot($snapshot, $industryProfile, $previousOverallScore, $locale);
     }
@@ -97,7 +122,11 @@ final class BhcDeterministicEngine
      *     data_completeness_pct: string,
      *     narrative_source: string,
      *     industry_benchmark_profile: string,
-     *     executive_summary: array{narrative: string, positive_highlights: list<string>, warning_highlights: list<string>},
+     *     executive_summary: array{
+     *         narrative: string,
+     *         positive_highlights: list<string>,
+     *         warning_highlights: list<string>
+     *     },
      *     dimensions_payload: list<array<string, mixed>>,
      *     priority_recommendations: list<array<string, mixed>>
      * }
@@ -125,7 +154,10 @@ final class BhcDeterministicEngine
         $noData = ! $snapshot->hasLedgerData;
         $results = $noData
             ? array_map(static fn (BhcDimensionResult $r): BhcDimensionResult => self::withoutLedgerData($r), $results)
-            : array_map(fn (BhcDimensionResult $r): BhcDimensionResult => $this->benchmarks->applyProfile($r, $profile), $results);
+            : array_map(
+                fn (BhcDimensionResult $r): BhcDimensionResult => $this->benchmarks->applyProfile($r, $profile),
+                $results,
+            );
 
         $weights = $this->effectiveWeights($results);
         $overall = $this->overallScore($results);
@@ -151,7 +183,15 @@ final class BhcDeterministicEngine
             'data_completeness_pct' => $completeness,
             'narrative_source' => BusinessHealthCheck::NARRATIVE_DETERMINISTIC,
             'industry_benchmark_profile' => $profile,
-            'executive_summary' => $this->executiveSummary($overall, $grade, $completeness, $delta, $dimensions, $noData ? [] : $indicators, $locale),
+            'executive_summary' => $this->executiveSummary(
+                $overall,
+                $grade,
+                $completeness,
+                $delta,
+                $dimensions,
+                $noData ? [] : $indicators,
+                $locale,
+            ),
             'dimensions_payload' => $dimensions,
             'priority_recommendations' => $noData ? [] : $this->recommendations($indicators, $locale),
         ];
@@ -251,12 +291,19 @@ final class BhcDeterministicEngine
     /**
      * @return array<string, mixed>
      */
-    private function dimensionPayload(BhcDimensionResult $result, string $effectiveWeight, string $profile, string $locale): array
-    {
+    private function dimensionPayload(
+        BhcDimensionResult $result,
+        string $effectiveWeight,
+        string $profile,
+        string $locale,
+    ): array {
         $key = $result->key;
         $label = $this->benchmarks->text("dimensions.{$key}.name", [], $locale);
         $total = count($result->indicators);
-        $measurable = count(array_filter($result->indicators, static fn (BhcIndicatorResult $i): bool => $i->isApplicable()));
+        $measurable = count(array_filter(
+            $result->indicators,
+            static fn (BhcIndicatorResult $i): bool => $i->isApplicable(),
+        ));
         $included = $result->score !== null;
         $grade = $included ? $this->gradeFor((string) $result->score) : null;
 
@@ -287,7 +334,10 @@ final class BhcDeterministicEngine
             'measurable_indicators' => $measurable,
             'total_indicators' => $total,
             'narrative' => $narrative,
-            'indicators' => array_map(fn (BhcIndicatorResult $i): array => $this->indicatorPayload($i, $profile, $locale), $result->indicators),
+            'indicators' => array_map(
+                fn (BhcIndicatorResult $i): array => $this->indicatorPayload($i, $profile, $locale),
+                $result->indicators,
+            ),
         ];
     }
 
@@ -319,9 +369,14 @@ final class BhcDeterministicEngine
         if ($indicator->rawValue === null) {
             return $this->nullValueLabel($indicator, $locale);
         }
-        $unit = in_array($indicator->unit, ['percent', 'days', 'ratio', 'currency', 'count'], true) ? $indicator->unit : 'count';
+        $units = ['percent', 'days', 'ratio', 'currency', 'count'];
+        $unit = in_array($indicator->unit, $units, true) ? $indicator->unit : 'count';
 
-        return $this->benchmarks->text("units.{$unit}", ['value' => $this->benchmarks->formatNumber($indicator->rawValue, $locale)], $locale);
+        return $this->benchmarks->text(
+            "units.{$unit}",
+            ['value' => $this->benchmarks->formatNumber($indicator->rawValue, $locale)],
+            $locale,
+        );
     }
 
     /** Kondisi faktual terlokalisasi untuk indikator berlaku tanpa nilai mentah, bukan label status mentah. */
@@ -345,21 +400,39 @@ final class BhcDeterministicEngine
      * @param  list<array<string, mixed>>  $indicators
      * @return array{narrative: string, positive_highlights: list<string>, warning_highlights: list<string>}
      */
-    private function executiveSummary(string $overall, string $grade, string $completeness, ?string $delta, array $dimensions, array $indicators, string $locale): array
-    {
+    private function executiveSummary(
+        string $overall,
+        string $grade,
+        string $completeness,
+        ?string $delta,
+        array $dimensions,
+        array $indicators,
+        string $locale,
+    ): array {
         $included = array_filter($dimensions, static fn (array $d): bool => $d['included_in_overall'] === true);
         $parts = [];
         if ($included === []) {
             $parts[] = $this->benchmarks->text('summary.no_data', [], $locale);
         } else {
-            $parts[] = $this->benchmarks->text("summary.grade.{$grade}", ['score' => $this->benchmarks->formatNumber($overall, $locale)], $locale);
+            $parts[] = $this->benchmarks->text(
+                "summary.grade.{$grade}",
+                ['score' => $this->benchmarks->formatNumber($overall, $locale)],
+                $locale,
+            );
             $parts[] = $this->trendText($delta, $locale);
         }
-        $parts[] = $this->benchmarks->text('summary.completeness', ['pct' => $this->benchmarks->formatNumber($completeness, $locale)], $locale);
+        $parts[] = $this->benchmarks->text(
+            'summary.completeness',
+            ['pct' => $this->benchmarks->formatNumber($completeness, $locale)],
+            $locale,
+        );
 
         $excluded = array_values(array_map(
             static fn (array $d): string => (string) $d['label'],
-            array_filter($dimensions, static fn (array $d): bool => $d['included_in_overall'] === false && $d['measurable_indicators'] > 0),
+            array_filter(
+                $dimensions,
+                static fn (array $d): bool => $d['included_in_overall'] === false && $d['measurable_indicators'] > 0,
+            ),
         ));
         if ($excluded !== [] && $included !== []) {
             $parts[] = $this->benchmarks->text('summary.excluded', ['dimensions' => implode(', ', $excluded)], $locale);
@@ -367,8 +440,18 @@ final class BhcDeterministicEngine
 
         return [
             'narrative' => implode(' ', array_filter($parts, static fn (string $p): bool => $p !== '')),
-            'positive_highlights' => $this->highlights($indicators, [BhcIndicatorResult::STATUS_VERY_HEALTHY, BhcIndicatorResult::STATUS_HEALTHY], 'positive', $locale),
-            'warning_highlights' => $this->highlights($indicators, [BhcIndicatorResult::STATUS_CRITICAL, BhcIndicatorResult::STATUS_WATCH], 'warning', $locale),
+            'positive_highlights' => $this->highlights(
+                $indicators,
+                [BhcIndicatorResult::STATUS_VERY_HEALTHY, BhcIndicatorResult::STATUS_HEALTHY],
+                'positive',
+                $locale,
+            ),
+            'warning_highlights' => $this->highlights(
+                $indicators,
+                [BhcIndicatorResult::STATUS_CRITICAL, BhcIndicatorResult::STATUS_WATCH],
+                'warning',
+                $locale,
+            ),
         ];
     }
 
@@ -384,7 +467,11 @@ final class BhcDeterministicEngine
             default => 'stable',
         };
 
-        return $this->benchmarks->text("summary.trend.{$key}", ['delta' => $this->benchmarks->formatNumber(ltrim($delta, '-'), $locale)], $locale);
+        return $this->benchmarks->text(
+            "summary.trend.{$key}",
+            ['delta' => $this->benchmarks->formatNumber(ltrim($delta, '-'), $locale)],
+            $locale,
+        );
     }
 
     /**
@@ -394,10 +481,15 @@ final class BhcDeterministicEngine
      */
     private function highlights(array $indicators, array $statuses, string $kind, string $locale): array
     {
-        $selected = array_values(array_filter($indicators, static fn (array $i): bool => in_array($i['status'], $statuses, true)));
+        $selected = array_values(array_filter(
+            $indicators,
+            static fn (array $i): bool => in_array($i['status'], $statuses, true),
+        ));
         usort($selected, function (array $a, array $b) use ($kind): int {
             if ($kind === 'positive') {
-                return bccomp((string) $b['score'], (string) $a['score'], 2) ?: bccomp((string) $b['weight_pct'], (string) $a['weight_pct'], 2) ?: strcmp((string) $a['code'], (string) $b['code']);
+                return bccomp((string) $b['score'], (string) $a['score'], 2)
+                    ?: bccomp((string) $b['weight_pct'], (string) $a['weight_pct'], 2)
+                    ?: strcmp((string) $a['code'], (string) $b['code']);
             }
 
             return $this->compareBySeverity($a, $b);
@@ -424,7 +516,10 @@ final class BhcDeterministicEngine
      */
     private function recommendations(array $indicators, string $locale): array
     {
-        $selected = array_values(array_filter($indicators, static fn (array $i): bool => isset(self::PRIORITY_BY_STATUS[$i['status']])));
+        $selected = array_values(array_filter(
+            $indicators,
+            static fn (array $i): bool => isset(self::PRIORITY_BY_STATUS[$i['status']]),
+        ));
         usort($selected, fn (array $a, array $b): int => $this->compareBySeverity($a, $b));
 
         return array_map(fn (array $i): array => [
