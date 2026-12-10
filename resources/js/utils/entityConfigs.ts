@@ -553,6 +553,7 @@ export const stockTransferConfig = createComplexEntityConfig<StockTransfer>({
     description:
         'Move stock between warehouses with approval and receipt tracking.',
     apiEndpoint: '/api/stock-transfers',
+    identifierKey: 'ulid',
     exportEndpoint: '/api/stock-transfers/export',
     queryKey: ['stock-transfers'],
     titleKey: 'page.stock_transfers.title',
@@ -594,6 +595,7 @@ export const inventoryStocktakeConfig =
         description:
             'Physical counts of warehouse stock with variance results.',
         apiEndpoint: '/api/inventory-stocktakes',
+        identifierKey: 'ulid',
         exportEndpoint: '/api/inventory-stocktakes/export',
         queryKey: ['inventory-stocktakes'],
         titleKey: 'page.inventory_stocktakes.title',
@@ -630,6 +632,7 @@ export const stockAdjustmentConfig = createComplexEntityConfig<StockAdjustment>(
         description:
             'Record stock corrections with approval and journal posting.',
         apiEndpoint: '/api/stock-adjustments',
+        identifierKey: 'ulid',
         exportEndpoint: '/api/stock-adjustments/export',
         queryKey: ['stock-adjustments'],
         titleKey: 'page.stock_adjustments.title',

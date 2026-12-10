@@ -27,7 +27,7 @@ async function readTransferDetail(page: Page, transferNumber: string): Promise<{
         const row = (list.data || []).find(
             (item: { transfer_number: string }) => item.transfer_number === number,
         );
-        const detailResponse = await fetch(`/api/stock-transfers/${row.id}`, {
+        const detailResponse = await fetch(`/api/stock-transfers/${row.ulid}`, {
             headers: { Accept: 'application/json', Authorization: `Bearer ${apiToken}` },
         });
         const detail = (await detailResponse.json()).data;

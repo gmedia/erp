@@ -361,7 +361,7 @@ export async function editInventoryStocktake(
     updates: Record<string, string>,
 ): Promise<void> {
     const detailResponse = page.waitForResponse(
-        (r) => !!r.url().match(/\/api\/inventory-stocktakes\/\d+$/) && r.request().method() === 'GET',
+        (r) => !!r.url().match(/\/api\/inventory-stocktakes\/[0-9a-z]{26}$/i) && r.request().method() === 'GET',
         { timeout: 15000 },
     );
 
