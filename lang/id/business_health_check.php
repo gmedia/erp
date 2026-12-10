@@ -138,6 +138,23 @@ return [
         'no_data' => 'Belum ada data akuntansi yang cukup pada periode ini untuk menilai bisnis; catat transaksi lalu jalankan pemeriksaan lagi.',
     ],
 
+    'null_values' => [
+        'no_outflow' => 'Tanpa arus kas keluar',
+        'no_current_liabilities' => 'Tanpa kewajiban lancar',
+        'no_sales' => 'Tanpa penjualan pada periode ini',
+        'previous_is_zero' => 'Laba bersih periode sebelumnya nol',
+        'no_operating_expense' => 'Tanpa beban operasional',
+        'no_cogs' => 'Tanpa HPP pada periode ini',
+        'no_obligations' => 'Tanpa kewajiban jatuh tempo',
+        'no_revenue' => 'Tanpa pendapatan pada periode ini',
+        'non_positive_equity' => 'Ekuitas <= 0',
+    ],
+
+    'null_highlight' => [
+        'positive' => ':label: :value (target: :benchmark).',
+        'warning' => ':label: :value (target: :benchmark).',
+    ],
+
     'indicators' => [
         'KES-01' => [
             'label' => 'Rasio kas harian',

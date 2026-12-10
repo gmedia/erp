@@ -138,6 +138,23 @@ return [
         'no_data' => 'There is not enough accounting data in this period to score the business yet; record transactions and run the check again.',
     ],
 
+    'null_values' => [
+        'no_outflow' => 'No cash outflow',
+        'no_current_liabilities' => 'No current liabilities',
+        'no_sales' => 'No sales in the period',
+        'previous_is_zero' => 'Previous period net income was zero',
+        'no_operating_expense' => 'No operating expenses',
+        'no_cogs' => 'No cost of goods in the period',
+        'no_obligations' => 'No maturing obligations',
+        'no_revenue' => 'No revenue in the period',
+        'non_positive_equity' => 'Equity <= 0',
+    ],
+
+    'null_highlight' => [
+        'positive' => ':label: :value (target: :benchmark).',
+        'warning' => ':label: :value (target: :benchmark).',
+    ],
+
     'indicators' => [
         'KES-01' => [
             'label' => 'Cash runway',

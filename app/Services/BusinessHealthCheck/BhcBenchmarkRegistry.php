@@ -4,16 +4,24 @@ declare(strict_types=1);
 
 namespace App\Services\BusinessHealthCheck;
 
+use App\DTOs\BusinessHealthCheck\BhcDimensionResult;
+use App\DTOs\BusinessHealthCheck\BhcIndicatorResult;
+use App\Services\BusinessHealthCheck\Concerns\BuildsBhcIndicators;
+
 /**
  * Registri tolok ukur BHC per profil industri (BHC-PR4, #1217; blueprint §4.3-A `industry_benchmark_profile`).
  *
- * Target di sini bersifat *deskriptif* (ditampilkan pada rekomendasi dan rincian indikator); ambang skor
- * indikator tetap milik kalkulator dimensi (kontrak BHC-PR2/PR3) sehingga skor tidak bergantung profil.
+ * Target di sini ditampilkan pada rekomendasi dan rincian indikator, dan setiap override profil dipasangkan dengan
+ * ambang 4-tier (`THRESHOLDS`) yang selaras dengan teks target: batas tier "sehat" = nilai target. `applyProfile()`
+ * menilai ulang indikator hasil kalkulator dasar (`general_trading` tidak berubah) sehingga status/skor tidak pernah
+ * bertentangan dengan `target_benchmark` yang tampil pada laporan.
  * Angka disimpan sebagai string desimal dan diformat sesuai locale; teks templat ada di
  * `lang/{id,en}/business_health_check.php` (`indicators.{KODE}.benchmark`, `profile_notes.*`).
  */
 final class BhcBenchmarkRegistry
 {
+    use BuildsBhcIndicators;
+
     public const DEFAULT_PROFILE = 'general_trading';
 
     public const PROFILES = ['general_trading', 'professional_services', 'manufacturing', 'retail'];
@@ -95,6 +103,63 @@ final class BhcBenchmarkRegistry
     ];
 
     /**
+     * Ambang 4-tier per profil: urutan [sangat sehat, sehat, perlu perhatian, waspada]; `h` = makin besar makin baik,
+     * `l` = makin kecil makin baik. KES-03 memakai dua ambang (`dso` dan `overdue`, status = yang terburuk).
+     * Indikator yang tidak tercantum memakai skor kalkulator dasar.
+     *
+     * @var array<string, array<string, array{0: string, 1: array{0: string, 1: string, 2: string, 3: string}, 2?: array{0: string, 1: string, 2: string, 3: string}}>>
+     */
+    private const THRESHOLDS = [
+        'professional_services' => [
+            'KES-01' => ['h', ['90', '45', '25', '10']],
+            'KES-03' => ['dso', ['25', '45', '60', '75'], ['5', '15', '25', '40']],
+            'PRO-01' => ['h', ['60', '50', '35', '15']],
+            'PRO-02' => ['h', ['25', '15', '8', '0']],
+            'EFI-02' => ['l', ['25', '40', '60', '80']],
+            'SDM-01' => ['l', ['35', '50', '65', '80']],
+        ],
+        'manufacturing' => [
+            'KES-01' => ['h', ['90', '45', '25', '10']],
+            'KES-03' => ['dso', ['25', '45', '60', '75'], ['5', '15', '25', '40']],
+            'PRO-02' => ['h', ['15', '8', '4', '0']],
+            'PRO-03' => ['h', ['18', '10', '5', '0']],
+            'EFI-01' => ['l', ['40', '60', '90', '140']],
+            'SOL-01' => ['l', ['1', '1.5', '2.5', '3.5']],
+            'SOL-03' => ['h', ['50', '30', '20', '10']],
+            'SDM-01' => ['l', ['10', '20', '30', '45']],
+        ],
+        'retail' => [
+            'KES-02' => ['h', ['1.8', '1.2', '0.9', '0.6']],
+            'KES-03' => ['dso', ['3', '7', '14', '30'], ['3', '10', '20', '35']],
+            'PRO-01' => ['h', ['30', '20', '12', '5']],
+            'PRO-02' => ['h', ['10', '5', '2', '0']],
+            'PRO-03' => ['h', ['15', '8', '4', '0']],
+            'EFI-01' => ['l', ['25', '40', '70', '110']],
+            'EFI-02' => ['l', ['65', '80', '90', '97']],
+            'EFI-04' => ['l', ['3', '7', '12', '22']],
+            'EFI-05' => ['l', ['1', '2', '4', '6']],
+            'SOL-01' => ['l', ['1', '1.5', '2.5', '3.5']],
+            'SDM-01' => ['l', ['8', '15', '25', '40']],
+        ],
+    ];
+
+    /**
+     * Menilai ulang indikator sebuah dimensi dengan ambang profil industri (BCMath murni). Indikator tak berlaku,
+     * tanpa nilai mentah (kasus penyebut nol), atau tanpa ambang profil dibiarkan apa adanya.
+     */
+    public function applyProfile(BhcDimensionResult $result, string $profile): BhcDimensionResult
+    {
+        $thresholds = self::THRESHOLDS[$this->normalize($profile)] ?? [];
+        if ($thresholds === []) {
+            return $result;
+        }
+
+        $indicators = array_map(fn (BhcIndicatorResult $i): BhcIndicatorResult => $this->rescore($i, $thresholds[$i->code] ?? null), $result->indicators);
+
+        return BhcDimensionResult::fromIndicators($result->key, $result->defaultWeightPct, $indicators);
+    }
+
+    /**
      * @return list<string>
      */
     public function profiles(): array
@@ -136,6 +201,16 @@ final class BhcBenchmarkRegistry
         $profile = $this->normalize($profile);
 
         return (self::OVERRIDES[$profile][$indicatorCode] ?? null) ?? (self::DEFAULTS[$indicatorCode] ?? []);
+    }
+
+    /**
+     * Ambang 4-tier efektif satu indikator pada profil (untuk pengujian konsistensi dengan teks target).
+     *
+     * @return array{0: string, 1: array{0: string, 1: string, 2: string, 3: string}, 2?: array{0: string, 1: string, 2: string, 3: string}}|null
+     */
+    public function thresholds(string $indicatorCode, string $profile): ?array
+    {
+        return self::THRESHOLDS[$this->normalize($profile)][$indicatorCode] ?? null;
     }
 
     /** Teks target tolok ukur terlokalisasi, mis. "Laba kotor minimal 25%". */
@@ -195,5 +270,30 @@ final class BhcBenchmarkRegistry
         $text = trans($full, $params, $this->locale($locale));
 
         return is_string($text) && $text !== $full ? $text : '';
+    }
+
+    /**
+     * @param  array{0: string, 1: array{0: string, 1: string, 2: string, 3: string}, 2?: array{0: string, 1: string, 2: string, 3: string}}|null  $rule
+     */
+    private function rescore(BhcIndicatorResult $i, ?array $rule): BhcIndicatorResult
+    {
+        if ($rule === null || ! $i->isApplicable() || $i->rawValue === null) {
+            return $i;
+        }
+
+        if ($rule[0] === 'dso') {
+            $status = $this->lowerIsBetter($i->rawValue, $rule[1]);
+            $overdue = $i->metadata['overdue_30_pct'] ?? null;
+            if (is_string($overdue) && isset($rule[2])) {
+                $status = $this->worseOf($status, $this->lowerIsBetter($overdue, $rule[2]));
+            }
+        } else {
+            $status = $rule[0] === 'h' ? $this->higherIsBetter($i->rawValue, $rule[1]) : $this->lowerIsBetter($i->rawValue, $rule[1]);
+            if ($i->code === 'EFI-05' && ($i->metadata['no_stocktake_in_period'] ?? false) === true) {
+                $status = $this->worseOf($status, BhcIndicatorResult::STATUS_HEALTHY);
+            }
+        }
+
+        return new BhcIndicatorResult($i->code, $i->dimensionKey, $i->weightPct, $status, BhcIndicatorResult::SCORES[$status], $i->rawValue, $i->unit, $i->metadata);
     }
 }

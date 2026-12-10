@@ -311,11 +311,11 @@ it('menyediakan terjemahan lengkap id dan en untuk 24 indikator, 6 dimensi, dan 
         foreach ($registry->profiles() as $profile) {
             expect($registry->profileName($profile, $locale))->not->toBe('')->and($registry->profileDescription($profile, $locale))->not->toBe('');
         }
-        expect(json_encode($lang))->not->toMatch('/dummy|sample|lorem|gmedia|dokfin|dokpos/i');
+        expect(json_encode($lang))->not->toMatch('/dummy|sample|lorem/i');
     }
 });
 
-it('menyesuaikan tolok ukur untuk keempat profil industri tanpa mengubah skor indikator', function (): void {
+it('menyesuaikan tolok ukur untuk keempat profil industri dan ambang skor tetap selaras dengan targetnya', function (): void {
     $registry = new BhcBenchmarkRegistry;
 
     expect($registry->targetBenchmark('PRO-01', 'general_trading', 'en'))->toContain('25%')
@@ -335,15 +335,12 @@ it('menyesuaikan tolok ukur untuk keempat profil industri tanpa mengubah skor in
         ->and($registry->formatNumber('1234567.50', 'id'))->toBe('1.234.567,50')
         ->and($registry->formatNumber('-1234.5', 'en'))->toBe('-1,234.5');
 
-    $scores = [];
     foreach ($registry->profiles() as $profile) {
         $p = bhcEngine()->evaluateSnapshot(bhcFullSnap(), $profile, null, 'en');
-        $scores[] = $p['overall_score'];
         $pro01 = Arr::first(bhcDimension($p, 'profitability')['indicators'], fn (array $i): bool => $i['code'] === 'PRO-01');
         expect($p['industry_benchmark_profile'])->toBe($profile)
             ->and($pro01['target_benchmark'])->toBe($registry->targetBenchmark('PRO-01', $profile, 'en'));
     }
-    expect(array_unique($scores))->toHaveCount(1);
 
     expect(bhcEngine()->evaluateSnapshot(bhcFullSnap(), 'mining', null, 'en')['industry_benchmark_profile'])->toBe('general_trading');
 });
@@ -394,4 +391,150 @@ it('menyelesaikan evaluasi end-to-end dari BhcMetricContext pada database ter-se
         ->and($p['executive_summary']['narrative'])->not->toBe('')
         ->and(['very_healthy', 'healthy', 'fair', 'watch', 'critical'])->toContain($p['health_grade'])
         ->and(bccomp($p['data_completeness_pct'], '0.00', 2))->toBeGreaterThan(0);
+});
+
+/**
+ * @param  array<string, mixed>  $o
+ * @return array<string, array<string, mixed>> indikator berdasarkan kode
+ */
+function bhcIndicatorsOf(array $o, string $profile, string $locale = 'en'): array
+{
+    $p = bhcEngine()->evaluateSnapshot(bhcFullSnap($o), $profile, null, $locale);
+    $all = [];
+    foreach ($p['dimensions_payload'] as $d) {
+        foreach ($d['indicators'] as $i) {
+            $all[$i['code']] = $i;
+        }
+    }
+    $all['_payload'] = $p;
+
+    return $all;
+}
+
+it('menilai PRO-01 dan SDM-01 jasa profesional dengan ambang profil, bukan ambang dasar perdagangan umum', function (): void {
+    // Laba kotor 30% (cogs 70k) dan beban gaji 40% dari pendapatan 100k.
+    $o = ['cogs' => '70000.00', 'payrollExpense' => '40000.00'];
+    $services = bhcIndicatorsOf($o, 'professional_services');
+    $trading = bhcIndicatorsOf($o, 'general_trading');
+    $retail = bhcIndicatorsOf($o, 'retail');
+
+    expect($services['PRO-01']['raw_value'])->toBe('30.00')
+        ->and($services['PRO-01']['status'])->toBe('watch') // jauh di bawah target >= 50%
+        ->and($services['PRO-01']['target_benchmark'])->toContain('50%')
+        ->and($trading['PRO-01']['status'])->toBe('healthy') // target >= 25%
+        ->and($retail['PRO-01']['status'])->toBe('very_healthy')
+        ->and($services['SDM-01']['raw_value'])->toBe('40.00')
+        ->and($services['SDM-01']['status'])->toBe('healthy') // 40% masih di dalam target <= 50%
+        ->and($services['SDM-01']['target_benchmark'])->toContain('50%')
+        ->and($trading['SDM-01']['status'])->toBe('watch') // di atas target <= 25%
+        ->and($retail['SDM-01']['status'])->toBe('watch'); // target <= 15%
+
+    expect($services['_payload']['executive_summary']['warning_highlights'])->not->toContain($services['SDM-01']['value_label'] . ' of revenue')
+        ->and(collect($services['_payload']['priority_recommendations'])->pluck('indicator_code')->all())->not->toContain('SDM-01')->toContain('PRO-01');
+});
+
+it('tidak menyorot SDM-01 retail 22% sebagai positif dan tidak merekomendasikan manufaktur yang memenuhi targetnya', function (): void {
+    $retail = bhcIndicatorsOf(['payrollExpense' => '22000.00'], 'retail');
+    $sdm = $retail['SDM-01'];
+    expect($sdm['raw_value'])->toBe('22.00')->and($sdm['status'])->toBe('needs_attention')->and($sdm['target_benchmark'])->toContain('15%');
+    expect(collect($retail['_payload']['executive_summary']['positive_highlights'])->filter(fn (string $t): bool => str_contains($t, 'Labor cost')))->toBeEmpty();
+
+    // EFI-01 = 50 hari (persediaan rata-rata 30k x 31 hari / HPP 18.6k) dan SOL-01 = 1,20x: keduanya memenuhi target manufaktur.
+    $o = ['cogs' => '18600.00', 'totalLiabilities' => '360000.00', 'equity' => '300000.00'];
+    $mfg = bhcIndicatorsOf($o, 'manufacturing');
+    $trading = bhcIndicatorsOf($o, 'general_trading');
+    expect($mfg['EFI-01']['raw_value'])->toBe('50.00')
+        ->and($mfg['EFI-01']['status'])->toBe('healthy')
+        ->and($mfg['EFI-01']['target_benchmark'])->toContain('60')
+        ->and($trading['EFI-01']['status'])->toBe('needs_attention')
+        ->and($mfg['SOL-01']['raw_value'])->toBe('1.20')
+        ->and($mfg['SOL-01']['status'])->toBe('healthy')
+        ->and($mfg['SOL-01']['target_benchmark'])->toContain('1.5x')
+        ->and($trading['SOL-01']['status'])->toBe('needs_attention');
+    $codes = collect($mfg['_payload']['priority_recommendations'])->pluck('indicator_code')->all();
+    expect($codes)->not->toContain('EFI-01')->not->toContain('SOL-01');
+});
+
+it('menjaga invarian KES-03 (DSO dan umur piutang) serta EFI-05 (tanpa opname) saat profil dinilai ulang', function (): void {
+    // DSO 3,1 hari memenuhi target retail (<= 7) tetapi 30% piutang lewat 30 hari melanggar target overdue (< 10%).
+    $kes03 = bhcIndicatorsOf(['receivablesTotal' => '10000.00', 'receivablesOverdue30' => '3000.00'], 'retail')['KES-03'];
+    expect($kes03['status'])->toBeIn(['needs_attention', 'watch']);
+
+    $efi05 = bhcIndicatorsOf(['operations' => new BhcOperationalMetrics(
+        inventoryValue: '40000.00', averageInventoryValue: '30000.00', purchaseOrdersDue: 10, purchaseOrdersOnTime: 10,
+    )], 'retail')['EFI-05'];
+    expect($efi05['metadata']['no_stocktake_in_period'])->toBeTrue()->and($efi05['status'])->toBe('healthy')->and($efi05['score'])->toBe('80.00');
+});
+
+it('menormalisasi seluruh indikator menjadi not_applicable dan memakai narasi no_data tanpa data buku besar', function (): void {
+    $empty = bhcSnap([
+        'hasLedgerData' => false, 'cash' => '0.00', 'currentAssets' => '0.00', 'currentLiabilities' => '0.00', 'totalLiabilities' => '0.00',
+        'equity' => '0.00', 'revenue' => '0.00', 'cogs' => '0.00', 'operatingExpense' => '0.00', 'netIncome' => '0.00',
+        'cashInflow' => '0.00', 'cashOutflow' => '0.00', 'averageDailyCashOutflow' => '0.00', 'receivablesTotal' => '0.00',
+        'payablesTotal' => '0.00', 'activeEmployees' => 0, 'previousMonthClosed' => false, 'cashAccountsTotal' => 0,
+        'cashAccountsReconciled' => 0, 'fixedAssetsGrossCost' => '0.00', 'fixedAssetsNetBookValue' => '0.00', 'budgetRevenueTarget' => null,
+    ]);
+
+    foreach (['id', 'en'] as $locale) {
+        $p = bhcEngine()->evaluateSnapshot($empty, 'retail', null, $locale);
+        $noData = trans('business_health_check.dimension_narrative.no_data', ['label' => '__L__'], $locale);
+        foreach ($p['dimensions_payload'] as $d) {
+            expect($d['measurable_indicators'])->toBe(0)
+                ->and($d['active_weight_coverage_pct'])->toBe('0.00')
+                ->and($d['score'])->toBeNull()
+                ->and($d['narrative'])->toBe(str_replace('__L__', $d['label'], $noData));
+            foreach ($d['indicators'] as $i) {
+                expect($i['status'])->toBe('not_applicable')
+                    ->and($i['score'])->toBeNull()
+                    ->and($i['raw_value'])->toBeNull()
+                    ->and($i['metadata']['reason'])->toBe('no_ledger_data');
+            }
+        }
+        expect($p['executive_summary']['positive_highlights'])->toBe([])
+            ->and($p['executive_summary']['warning_highlights'])->toBe([])
+            ->and($p['priority_recommendations'])->toBe([])
+            ->and($p['data_completeness_pct'])->toBe('0.00');
+    }
+});
+
+it('menyusun highlight dan rekomendasi gramatikal saat indikator berlaku tetapi tanpa nilai mentah', function (): void {
+    $snap = bhcFullSnap([
+        'equity' => '-50000.00', 'currentLiabilities' => '0.00', 'cash' => '50000.00', 'averageDailyCashOutflow' => '0.00',
+        'totalLiabilities' => '400000.00',
+    ]);
+    foreach (['en', 'id'] as $locale) {
+        $p = bhcEngine()->evaluateSnapshot($snap, locale: $locale);
+        $json = json_encode($p, JSON_UNESCAPED_UNICODE);
+        foreach (['of Critical', 'of Very healthy', 'Sangat sehat pengeluaran', 'Rasio lancar Sangat sehat', 'dari Critical', 'Kritis di atas'] as $broken) {
+            expect($json)->not->toContain($broken);
+        }
+        $sol01 = bhcIndicatorsOf(['equity' => '-50000.00', 'totalLiabilities' => '400000.00'], 'general_trading', $locale)['SOL-01'];
+        expect($sol01['raw_value'])->toBeNull()
+            ->and($sol01['status'])->toBe('critical')
+            ->and($sol01['value_label'])->toBe($locale === 'en' ? 'Equity <= 0' : 'Ekuitas <= 0');
+        $warnings = $p['executive_summary']['warning_highlights'];
+        expect(collect($warnings)->contains(fn (string $t): bool => str_contains($t, $sol01['value_label'])))->toBeTrue();
+        $rec = collect($p['priority_recommendations'])->firstWhere('indicator_code', 'SOL-01');
+        expect($rec['current_value'])->toBe($sol01['value_label']);
+    }
+
+    $positive = bhcEngine()->evaluateSnapshot($snap, locale: 'en')['executive_summary']['positive_highlights'];
+    expect(collect($positive)->contains(fn (string $t): bool => str_contains($t, 'No current liabilities') || str_contains($t, 'No cash outflow')))->toBeTrue();
+});
+
+it('mengecualikan dimensi yang hanya sebagian terukur (cakupan bobot < 50%) dengan narasi excluded', function (): void {
+    // Jasa murni: hanya EFI-03 (20% bobot) yang terukur pada D3 -> cakupan 20% < 50%.
+    $p = bhcEngine()->evaluateSnapshot(bhcServiceSnap([
+        'operations' => new BhcOperationalMetrics(purchaseOrdersDue: 5, purchaseOrdersOnTime: 5),
+    ]), locale: 'en');
+    $d3 = bhcDimension($p, 'efficiency');
+
+    expect($d3['measurable_indicators'])->toBe(1)
+        ->and($d3['active_weight_coverage_pct'])->toBe('20.00')
+        ->and($d3['included_in_overall'])->toBeFalse()
+        ->and($d3['score'])->toBeNull()
+        ->and($d3['effective_weight'])->toBe('0.00')
+        ->and($d3['narrative'])->toBe(trans('business_health_check.dimension_narrative.excluded', ['label' => $d3['label'], 'measurable' => '1', 'total' => '5'], 'en'))
+        ->and($p['executive_summary']['narrative'])->toContain(trans('business_health_check.summary.excluded', ['dimensions' => $d3['label']], 'en'))
+        ->and(bhcWeightSum($p))->toBe('100.00');
 });

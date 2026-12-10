@@ -30,6 +30,9 @@ final class BhcDeterministicEngine
 
     private const STRUCTURAL_NA_REASON = 'branch_equity_not_recorded';
 
+    /** Penanda metadata kalkulator untuk indikator berlaku tetapi tanpa nilai mentah (penyebut nol). */
+    private const NULL_VALUE_FLAGS = ['no_outflow', 'no_current_liabilities', 'no_sales', 'previous_is_zero', 'no_operating_expense', 'no_cogs', 'no_obligations', 'no_revenue'];
+
     /** Urutan keparahan indikator untuk highlight/rekomendasi (kecil = lebih parah). */
     private const SEVERITY_RANK = [
         BhcIndicatorResult::STATUS_CRITICAL => 0,
@@ -53,6 +56,16 @@ final class BhcDeterministicEngine
         private readonly HrDimensionCalculator $hr = new HrDimensionCalculator,
         private readonly ComplianceDimensionCalculator $compliance = new ComplianceDimensionCalculator,
     ) {}
+
+    private static function withoutLedgerData(BhcDimensionResult $result): BhcDimensionResult
+    {
+        $indicators = array_map(
+            static fn (BhcIndicatorResult $i): BhcIndicatorResult => new BhcIndicatorResult($i->code, $i->dimensionKey, $i->weightPct, BhcIndicatorResult::STATUS_NOT_APPLICABLE, null, null, $i->unit, ['reason' => 'no_ledger_data']),
+            $result->indicators,
+        );
+
+        return new BhcDimensionResult($result->key, $result->defaultWeightPct, null, '0.00', $indicators);
+    }
 
     /**
      * Membangun snapshot metrik (`BhcMetricContext::build`) lalu mengevaluasinya.
@@ -108,10 +121,11 @@ final class BhcDeterministicEngine
         ];
 
         // Perusahaan tanpa satu pun jurnal posted: tidak ada dasar penilaian, jangan memberi skor/alarm palsu.
+        // Seluruh indikator dinormalisasi menjadi `not_applicable` agar tidak ada badge critical/watch palsu.
         $noData = ! $snapshot->hasLedgerData;
-        if ($noData) {
-            $results = array_map(static fn (BhcDimensionResult $r): BhcDimensionResult => new BhcDimensionResult($r->key, $r->defaultWeightPct, null, $r->activeWeightCoveragePct, $r->indicators), $results);
-        }
+        $results = $noData
+            ? array_map(static fn (BhcDimensionResult $r): BhcDimensionResult => self::withoutLedgerData($r), $results)
+            : array_map(fn (BhcDimensionResult $r): BhcDimensionResult => $this->benchmarks->applyProfile($r, $profile), $results);
 
         $weights = $this->effectiveWeights($results);
         $overall = $this->overallScore($results);
@@ -300,11 +314,27 @@ final class BhcDeterministicEngine
     private function valueLabel(BhcIndicatorResult $indicator, string $locale): string
     {
         if ($indicator->rawValue === null) {
-            return $this->benchmarks->text("statuses.{$indicator->status}", [], $locale);
+            return $this->nullValueLabel($indicator, $locale);
         }
         $unit = in_array($indicator->unit, ['percent', 'days', 'ratio', 'currency', 'count'], true) ? $indicator->unit : 'count';
 
         return $this->benchmarks->text("units.{$unit}", ['value' => $this->benchmarks->formatNumber($indicator->rawValue, $locale)], $locale);
+    }
+
+    /** Kondisi faktual terlokalisasi untuk indikator berlaku tanpa nilai mentah, bukan label status mentah. */
+    private function nullValueLabel(BhcIndicatorResult $indicator, string $locale): string
+    {
+        $reason = null;
+        foreach (self::NULL_VALUE_FLAGS as $flag) {
+            if (($indicator->metadata[$flag] ?? false) === true) {
+                $reason = $flag;
+                break;
+            }
+        }
+        $reason ??= $indicator->code === 'SOL-01' ? 'non_positive_equity' : null;
+        $label = $reason === null ? '' : $this->benchmarks->text("null_values.{$reason}", [], $locale);
+
+        return $label !== '' ? $label : $this->benchmarks->text("statuses.{$indicator->status}", [], $locale);
     }
 
     /**
@@ -372,7 +402,11 @@ final class BhcDeterministicEngine
 
         $texts = [];
         foreach (array_slice($selected, 0, self::MAX_HIGHLIGHTS) as $i) {
-            $text = $this->benchmarks->text("indicators.{$i['code']}.{$kind}", ['value' => $i['value_label'], 'benchmark' => $i['target_benchmark']], $locale);
+            $params = ['value' => $i['value_label'], 'benchmark' => $i['target_benchmark']];
+            // Tanpa nilai mentah, templat indikator ("rasio :value ...") tidak gramatikal: pakai format label-kondisi.
+            $text = $i['raw_value'] === null
+                ? $this->benchmarks->text("null_highlight.{$kind}", $params + ['label' => $i['label']], $locale)
+                : $this->benchmarks->text("indicators.{$i['code']}.{$kind}", $params, $locale);
             if ($text !== '') {
                 $texts[] = $text;
             }
