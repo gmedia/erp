@@ -32,7 +32,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $nota_retur_tax_invoice_id
  * @property int|null $journal_entry_id
  * @property int $created_by
- * @property int|null $approved_by_user_id
+ * @property int $approved_by_user_id
  * @property string $reason
  * @property string|null $notes
  * @property Carbon|null $created_at
@@ -81,8 +81,10 @@ class PosRefund extends Model
      */
     public function hasValidSupervisorApproval(): bool
     {
-        return $this->approved_by_user_id !== null
-            && (int) $this->approved_by_user_id !== (int) $this->created_by;
+        $approverId = $this->getAttribute('approved_by_user_id');
+        $creatorId = $this->getAttribute('created_by');
+
+        return $approverId !== null && $creatorId !== null && (int) $approverId !== (int) $creatorId;
     }
 
     public function company(): BelongsTo
