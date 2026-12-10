@@ -58,7 +58,7 @@ async function approveAndShot(
             r
                 .url()
                 .includes(
-                    `/api/my-approvals/${fixture.approvalRequestId}/approve`,
+                    `/api/my-approvals/${fixture.approvalRequestUlid}/approve`,
                 ) && r.request().method() === 'POST',
     );
     await dialog

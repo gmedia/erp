@@ -12,6 +12,7 @@ use App\Models\PurchaseOrder;
 use App\Models\PurchaseRequest;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\getJson;
@@ -30,9 +31,50 @@ test('can get approval history for supported entity', function () {
     ]);
 
     actingAs($this->user)
-        ->getJson("/api/entity-states/asset/{$asset->id}/approvals")
+        ->getJson("/api/entity-states/asset/{$asset->ulid}/approvals")
         ->assertOk()
         ->assertJsonPath('data.0.id', $approvalRequest->id);
+});
+
+test('numeric route fallback can be disabled', function () {
+    $asset = Asset::factory()->create();
+    ApprovalRequest::factory()->create([
+        'approvable_type' => Asset::class,
+        'approvable_id' => $asset->id,
+    ]);
+
+    config(['ulid.numeric_route_fallback' => false]);
+
+    actingAs($this->user)
+        ->getJson("/api/entity-states/asset/{$asset->id}/approvals")
+        ->assertNotFound();
+
+    actingAs($this->user)
+        ->getJson("/api/entity-states/asset/{$asset->ulid}/approvals")
+        ->assertOk()
+        ->assertJsonPath('data.0.approvable_id', $asset->id);
+});
+
+test('a non-existent ULID starting with 01 cannot type-juggle to numeric id 1', function () {
+    $asset = Asset::factory()->create();
+
+    // Riwayat milik id numerik 1 tidak boleh bocor lewat ULID palsu '01...'.
+    // Tanpa fix, MariaDB meng-coerce '01...' menjadi 1 pada
+    // WHERE approvable_id = '01...' (IDOR).
+    $leakedRequest = ApprovalRequest::factory()->create([
+        'approvable_type' => Asset::class,
+        'approvable_id' => 1,
+    ]);
+
+    $nonExistentUlid = (string) Str::ulid();
+
+    expect($nonExistentUlid)->toStartWith('01')
+        ->and($nonExistentUlid)->not->toBe($asset->ulid)
+        ->and($leakedRequest->approvable_id)->toBe(1);
+
+    actingAs($this->user)
+        ->getJson("/api/entity-states/asset/{$nonExistentUlid}/approvals")
+        ->assertNotFound();
 });
 
 test('can get approval history for purchase order and purchase request after submit', function (
@@ -99,7 +141,7 @@ test('can get approval history for purchase order and purchase request after sub
     $document = $modelClass::factory()->create(['status' => 'draft']);
 
     actingAs($submitter)
-        ->postJson("/api/entity-states/{$transitionAlias}/{$document->id}/transition", [
+        ->postJson("/api/entity-states/{$transitionAlias}/{$document->ulid}/transition", [
             'transition_id' => $submit->id,
         ])
         ->assertOk();
@@ -110,7 +152,7 @@ test('can get approval history for purchase order and purchase request after sub
         ->firstOrFail();
 
     actingAs($submitter)
-        ->getJson("/api/entity-states/{$transitionAlias}/{$document->id}/approvals")
+        ->getJson("/api/entity-states/{$transitionAlias}/{$document->ulid}/approvals")
         ->assertOk()
         ->assertJsonPath('data.0.id', $approvalRequest->id)
         ->assertJsonPath('data.0.status', 'pending');
@@ -127,10 +169,11 @@ test('returns 400 for unsupported entity type', function () {
     $asset = Asset::factory()->create();
 
     actingAs($this->user)
-        ->getJson("/api/entity-states/unsupported/{$asset->id}/approvals")
+        ->getJson("/api/entity-states/unsupported/{$asset->ulid}/approvals")
         ->assertStatus(400)
         ->assertJson([
             'message' => 'Entity type not supported for approvals.',
+            'error_code' => 'entity_approval_history.entity_type_not_supported',
         ]);
 });
 
@@ -139,13 +182,13 @@ test('cannot access without permission', function () {
     $asset = Asset::factory()->create();
 
     actingAs($unprivilegedUser)
-        ->getJson("/api/entity-states/asset/{$asset->id}/approvals")
+        ->getJson("/api/entity-states/asset/{$asset->ulid}/approvals")
         ->assertForbidden();
 });
 
 test('unauthenticated user cannot access endpoint', function () {
     $asset = Asset::factory()->create();
 
-    getJson("/api/entity-states/asset/{$asset->id}/approvals")
+    getJson("/api/entity-states/asset/{$asset->ulid}/approvals")
         ->assertUnauthorized();
 });

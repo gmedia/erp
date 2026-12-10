@@ -149,7 +149,7 @@ describe('Approval Delegation API Endpoints', function () {
             'is_active' => false,
         ];
 
-        $response = putJson("/api/approval-delegations/{$delegation->id}", $data);
+        $response = putJson("/api/approval-delegations/{$delegation->ulid}", $data);
 
         $response->assertOk()
             ->assertJsonFragment(['reason' => 'Updated reason']);
@@ -162,7 +162,7 @@ describe('Approval Delegation API Endpoints', function () {
     test('destroy removes approval delegation', function () {
         $delegation = ApprovalDelegation::factory()->create();
 
-        $response = deleteJson("/api/approval-delegations/{$delegation->id}");
+        $response = deleteJson("/api/approval-delegations/{$delegation->ulid}");
 
         $response->assertNoContent();
         assertDatabaseMissing('approval_delegations', ['id' => $delegation->id]);

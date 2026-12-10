@@ -22,7 +22,7 @@ import { Check, Edit, Plus, Trash, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 interface PipelineStateManagerProps {
-    pipelineId: number;
+    pipelineId: number | string;
 }
 
 export function PipelineStateManager({
