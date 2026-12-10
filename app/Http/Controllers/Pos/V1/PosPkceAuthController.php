@@ -54,7 +54,7 @@ class PosPkceAuthController extends Controller
             'code_challenge' => ['required', 'string', 'bail', 'regex:/^[A-Za-z0-9_-]{43,128}\z/D'],
             'code_challenge_method' => ['required', 'string', 'in:S256'],
             'state' => ['required', 'string', 'bail', 'regex:/^[A-Za-z0-9._~-]{16,128}\z/D'],
-            'redirect_uri' => ['required', 'string', 'max:255', fn ($attribute, $value, $fail) => self::isAllowedRedirect($value) ?: $fail(__('validation.url', ['attribute' => $attribute]))],
+            'redirect_uri' => ['required', 'string', 'max:255', fn ($attribute, $value, $fail) => self::isAllowedRedirect($value) ?: $fail(__('pos.redirect_uri_invalid'))],
         ]);
 
         $session = PosAuthSession::query()->create([
@@ -236,7 +236,7 @@ class PosPkceAuthController extends Controller
         $throttleKey = 'pos-authorize:' . ($email ?? 'session') . '|' . $request->ip();
 
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
-            throw ValidationException::withMessages(['password' => __('auth.throttle', ['seconds' => RateLimiter::availableIn($throttleKey), 'minutes' => ceil(RateLimiter::availableIn($throttleKey) / 60)])]);
+            throw ValidationException::withMessages(['password' => __('pos.auth_throttle', ['seconds' => RateLimiter::availableIn($throttleKey), 'minutes' => ceil(RateLimiter::availableIn($throttleKey) / 60)])]);
         }
 
         $user = $email !== null
