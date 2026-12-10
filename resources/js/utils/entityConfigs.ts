@@ -708,6 +708,7 @@ export const purchaseRequestConfig = createComplexEntityConfig<PurchaseRequest>(
         getDeleteMessage: (purchaseRequest: { pr_number?: string | null }) =>
             `This action cannot be undone. This will cancel purchase request ${purchaseRequest.pr_number || ''}.`,
         permissionPrefix: 'purchase_request',
+        identifierKey: 'ulid',
     },
 );
 
@@ -751,6 +752,7 @@ export const purchaseOrderConfig = createComplexEntityConfig<PurchaseOrder>({
     getDeleteMessage: (purchaseOrder: { po_number?: string | null }) =>
         `This action cannot be undone. This will delete purchase order ${purchaseOrder.po_number || ''}.`,
     permissionPrefix: 'purchase_order',
+    identifierKey: 'ulid',
 });
 
 export const goodsReceiptConfig = createComplexEntityConfig<GoodsReceipt>({
@@ -788,6 +790,7 @@ export const goodsReceiptConfig = createComplexEntityConfig<GoodsReceipt>({
     getDeleteMessage: (goodsReceipt: { gr_number?: string | null }) =>
         `This action cannot be undone. This will delete goods receipt ${goodsReceipt.gr_number || ''}.`,
     permissionPrefix: 'goods_receipt',
+    identifierKey: 'ulid',
 });
 
 export const supplierReturnConfig = createComplexEntityConfig<SupplierReturn>({
@@ -832,6 +835,7 @@ export const supplierReturnConfig = createComplexEntityConfig<SupplierReturn>({
     getDeleteMessage: (supplierReturn: { return_number?: string | null }) =>
         `This action cannot be undone. This will delete supplier return ${supplierReturn.return_number || ''}.`,
     permissionPrefix: 'supplier_return',
+    identifierKey: 'ulid',
 });
 
 export const supplierCategoryConfig = createSimpleEntityConfig({
@@ -1576,6 +1580,7 @@ export const supplierBillConfig = createComplexEntityConfig<SupplierBill>({
     getDeleteMessage: (bill: { bill_number?: string | null }) =>
         `This action cannot be undone. This will delete supplier bill ${bill.bill_number || ''}.`,
     permissionPrefix: 'supplier_bill',
+    identifierKey: 'ulid',
 });
 
 export const apPaymentConfig = createComplexEntityConfig<ApPayment>({
@@ -1623,6 +1628,7 @@ export const apPaymentConfig = createComplexEntityConfig<ApPayment>({
     getDeleteMessage: (payment: { payment_number?: string | null }) =>
         `This action cannot be undone. This will delete AP payment ${payment.payment_number || ''}.`,
     permissionPrefix: 'ap_payment',
+    identifierKey: 'ulid',
 });
 
 export const approvalDelegationConfig =
@@ -1714,6 +1720,7 @@ export const customerInvoiceConfig = createComplexEntityConfig<CustomerInvoice>(
         apiEndpoint: '/api/customer-invoices',
         exportEndpoint: '/api/customer-invoices/export',
         queryKey: ['customer-invoices'],
+        identifierKey: 'ulid',
         titleKey: 'menu.customer_invoice',
         descriptionKey: 'page.customer_invoices.description',
         breadcrumbs: [
@@ -1938,6 +1945,7 @@ export const arReceiptConfig = createComplexEntityConfig<ArReceipt>({
     apiEndpoint: '/api/ar-receipts',
     exportEndpoint: '/api/ar-receipts/export',
     queryKey: ['ar-receipts'],
+    identifierKey: 'ulid',
     loadDetailOnEdit: true,
     detailLoadErrorMessage:
         'Failed to load AR receipt details. Please try again.',
@@ -1986,6 +1994,7 @@ export const creditNoteConfig = createComplexEntityConfig<CreditNote>({
     permissionPrefix: 'credit_note',
     exportEndpoint: '/api/credit-notes/export',
     queryKey: ['credit-notes'],
+    identifierKey: 'ulid',
     titleKey: 'menu.credit_note',
     descriptionKey: 'page.credit_notes.description',
     breadcrumbs: [

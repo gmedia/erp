@@ -34,9 +34,11 @@ class GoodsReceiptResource extends JsonResource
 
         return [
             'id' => $this->resource->id,
+            'ulid' => $this->resource->ulid,
             'gr_number' => $this->resource->gr_number,
             'purchase_order' => $purchaseOrder ? [
                 'id' => $this->resource->purchase_order_id,
+                'ulid' => $purchaseOrder->ulid,
                 'po_number' => $purchaseOrder->po_number,
                 'status' => $purchaseOrder->status,
                 'supplier' => [

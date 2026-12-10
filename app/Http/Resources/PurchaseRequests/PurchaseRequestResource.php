@@ -51,6 +51,7 @@ class PurchaseRequestResource extends JsonResource
 
         return [
             'id' => $this->resource->id,
+            'ulid' => $this->resource->ulid,
             'pr_number' => $this->resource->pr_number,
             'branch' => [
                 'id' => $this->resource->branch_id,
