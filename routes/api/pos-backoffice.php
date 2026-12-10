@@ -9,13 +9,13 @@ use Illuminate\Support\Facades\Route;
 // `ulid`); token kasir `pos:operate` ditolak middleware `RejectRestrictedTokenOnGeneralApi` di
 // grup induk `routes/api.php`.
 Route::prefix('pos')->group(function () {
-    Route::middleware('permission:pos.stock_variance.view')->group(function () {
+    Route::middleware('permission:pos.stock_variance.view,true')->group(function () {
         Route::get('stock-variances', [PosStockVarianceController::class, 'index']);
         Route::get('stock-variances/{posStockVariance}', [PosStockVarianceController::class, 'show']);
     });
 
     Route::post('stock-variances/{posStockVariance}/reconcile', [PosStockVarianceController::class, 'reconcile'])
-        ->middleware('permission:pos.stock_variance.reconcile');
+        ->middleware('permission:pos.stock_variance.reconcile,true');
 
     Route::get('terminals', [PosBackofficeController::class, 'terminals'])
         ->middleware('permission:pos.terminal.view,true');
