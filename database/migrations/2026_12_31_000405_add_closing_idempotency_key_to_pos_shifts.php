@@ -17,12 +17,14 @@ return new class extends Migration
     {
         Schema::table('pos_shifts', function (Blueprint $table) {
             $table->string('closing_client_idempotency_key', 100)->nullable()->after('client_idempotency_key');
+            $table->unique(['company_id', 'closing_client_idempotency_key'], 'pos_shifts_company_closing_idempotency_uniq');
         });
     }
 
     public function down(): void
     {
         Schema::table('pos_shifts', function (Blueprint $table) {
+            $table->dropUnique('pos_shifts_company_closing_idempotency_uniq');
             $table->dropColumn('closing_client_idempotency_key');
         });
     }

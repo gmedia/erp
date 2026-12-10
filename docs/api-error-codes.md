@@ -367,6 +367,8 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `pos.posting_period_unavailable` | 422 | `POST /api/pos/v1/shifts`, `POST /api/pos/v1/cash-movements`, `PATCH /api/pos/v1/shifts/{posShift}` | No open fiscal period with an active COA is available for the POS posting date. |
 | `pos.variance_self_approval_forbidden` | 403 | `PATCH /api/pos/v1/shifts/{posShift}` | A cashier cannot approve their own cash variance; a different authorized supervisor is required. |
 | `pos.variance_supervisor_unauthorized` | 403 | `PATCH /api/pos/v1/shifts/{posShift}` | The supervisor credentials, permission, or branch access are not valid for this cash variance approval. |
+| `pos.variance_supervisor_throttled` | 429 | `PATCH /api/pos/v1/shifts/{posShift}` | Too many supervisor approval attempts for this cash variance. Try again later. |
+| `pos.counter_account_equals_drawer` | 422 | `POST /api/pos/v1/shifts`, `POST /api/pos/v1/cash-movements`, `PATCH /api/pos/v1/shifts/{posShift}` | The counter account must differ from the POS cash drawer account. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 

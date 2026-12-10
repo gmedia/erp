@@ -616,3 +616,235 @@ describe('terminal isolation', function () {
             ->assertStatus(404);
     });
 });
+
+describe('shift and cash movement listing', function () {
+    test('lists shifts for the terminal with pagination metadata and status filter', function () {
+        $world = posShiftWorld();
+        $shift = posShiftOpen($world);
+        $headers = posShiftToken($world['cashier'], $world['terminal']);
+
+        $list = getJson('/api/pos/v1/shifts', $headers)->assertOk()->json();
+
+        expect($list['data'])->toHaveCount(1)
+            ->and($list['data'][0]['ulid'])->toBe($shift['ulid'])
+            ->and($list['meta']['current_page'])->toBe(1)
+            ->and($list['meta']['total'])->toBe(1);
+
+        getJson('/api/pos/v1/shifts?status=open', $headers)->assertOk()->assertJsonCount(1, 'data');
+        getJson('/api/pos/v1/shifts?status=closed', $headers)->assertOk()->assertJsonCount(0, 'data');
+    });
+
+    test('lists cash movements with shift and type filters and answers 404 across terminals', function () {
+        $world = posShiftWorld();
+        $shift = posShiftOpen($world, [
+            'opening_cash_amount' => '50000.00',
+            'counter_account_id' => $world['accounts']['11120']->id,
+        ]);
+
+        posShiftRecordMovement($world, $shift['ulid'], [
+            'movement_type' => 'cash_in',
+            'amount' => '10000.00',
+            'counter_account_id' => $world['accounts']['11120']->id,
+        ])->assertCreated();
+
+        $headers = posShiftToken($world['cashier'], $world['terminal']);
+
+        expect(getJson('/api/pos/v1/cash-movements', $headers)->assertOk()->json('data'))->toHaveCount(2);
+
+        $filtered = getJson('/api/pos/v1/cash-movements?pos_shift_id=' . $shift['ulid'], $headers)
+            ->assertOk()
+            ->json('data');
+
+        expect($filtered)->toHaveCount(2);
+
+        $cashInOnly = getJson('/api/pos/v1/cash-movements?pos_shift_id=' . $shift['ulid'] . '&movement_type=cash_in', $headers)
+            ->assertOk()
+            ->json('data');
+
+        expect($cashInOnly)->toHaveCount(1)
+            ->and($cashInOnly[0]['movement_type'])->toBe('cash_in');
+
+        $secondTerminal = PosTerminal::query()->create([
+            'company_id' => $world['company']->id,
+            'branch_id' => $world['branch']->id,
+            'warehouse_id' => $world['warehouse']->id,
+            'code' => 'KSR-LIST-02',
+            'name' => 'Kasir Daftar Kedua',
+            'cash_drawer_account_id' => $world['accounts']['11140']->id,
+        ]);
+
+        getJson(
+            '/api/pos/v1/cash-movements?pos_shift_id=' . $shift['ulid'],
+            posShiftToken($world['cashier'], $secondTerminal),
+        )->assertStatus(404);
+    });
+});
+
+describe('variance supervisor hardening', function () {
+    test('rejects an actor approving their own variance even when they are not the cashier', function () {
+        $world = posShiftWorld();
+        $shift = posShiftOpen($world, ['opening_cash_amount' => '100000.00']);
+
+        posShiftClose($world, $shift['ulid'], ['counted_cash_amount' => '0.00'])->assertOk();
+
+        $supervisor = posShiftUser($world['branch'], ['pos.operate', 'pos.shift.approve_variance']);
+
+        patchJson('/api/pos/v1/shifts/' . $shift['ulid'], [
+            'client_idempotency_key' => 'close-actor-self-approval-0001',
+            'counted_cash_amount' => '0.00',
+            'supervisor_email' => $supervisor->email,
+            'supervisor_password' => 'password',
+        ], posShiftToken($supervisor, $world['terminal']))
+            ->assertStatus(403)
+            ->assertJsonPath('error_code', 'pos.variance_self_approval_forbidden');
+
+        expect(DB::table('security_logs')->where('event', 'pos_variance_self_approval_forbidden')->exists())->toBeTrue()
+            ->and(PosShift::query()->where('ulid', $shift['ulid'])->value('status'))->toBe('closing_review');
+    });
+
+    test('rejects supervisor credentials that fail strict employment, company, branch, or password isolation', function () {
+        $world = posShiftWorld();
+        $shift = posShiftOpen($world, ['opening_cash_amount' => '100000.00']);
+
+        posShiftClose($world, $shift['ulid'], ['counted_cash_amount' => '0.00'])->assertOk();
+
+        $headers = posShiftToken($world['cashier'], $world['terminal']);
+
+        $attempt = fn (string $email): TestResponse => patchJson('/api/pos/v1/shifts/' . $shift['ulid'], [
+            'client_idempotency_key' => 'close-strict-' . bin2hex(random_bytes(8)),
+            'counted_cash_amount' => '0.00',
+            'supervisor_email' => $email,
+            'supervisor_password' => 'password',
+        ], $headers);
+
+        $terminated = posShiftUser($world['branch'], ['pos.operate', 'pos.shift.approve_variance']);
+        Employment::query()
+            ->where('employee_id', $terminated->employee->id)
+            ->update(['termination_date' => now()->subDay()->toDateString()]);
+
+        $attempt($terminated->email)
+            ->assertStatus(403)
+            ->assertJsonPath('error_code', 'pos.variance_supervisor_unauthorized');
+
+        $withoutEmployment = createTestUserWithPermissions(['pos.operate', 'pos.shift.approve_variance']);
+
+        $attempt($withoutEmployment->email)
+            ->assertStatus(403)
+            ->assertJsonPath('error_code', 'pos.variance_supervisor_unauthorized');
+
+        $otherBranch = Branch::factory()->create(['company_id' => $world['company']->id]);
+        $otherBranchSupervisor = posShiftUser($otherBranch, ['pos.operate', 'pos.shift.approve_variance']);
+
+        $attempt($otherBranchSupervisor->email)
+            ->assertStatus(403)
+            ->assertJsonPath('error_code', 'pos.variance_supervisor_unauthorized');
+
+        $otherCompany = Company::factory()->create();
+        $otherCompanyBranch = Branch::factory()->create(['company_id' => $otherCompany->id]);
+        $otherCompanySupervisor = posShiftUser($otherCompanyBranch, ['pos.operate', 'pos.shift.approve_variance']);
+
+        $attempt($otherCompanySupervisor->email)
+            ->assertStatus(403)
+            ->assertJsonPath('error_code', 'pos.variance_supervisor_unauthorized');
+
+        $nullPassword = posShiftUser($world['branch'], ['pos.operate', 'pos.shift.approve_variance']);
+        DB::table('users')->where('id', $nullPassword->id)->update(['password' => null]);
+
+        $attempt($nullPassword->email)
+            ->assertStatus(403)
+            ->assertJsonPath('error_code', 'pos.variance_supervisor_unauthorized');
+
+        expect(PosShift::query()->where('ulid', $shift['ulid'])->value('status'))->toBe('closing_review');
+    });
+
+    test('throttles repeated supervisor credential failures', function () {
+        $world = posShiftWorld();
+        $shift = posShiftOpen($world, ['opening_cash_amount' => '100000.00']);
+
+        posShiftClose($world, $shift['ulid'], ['counted_cash_amount' => '0.00'])->assertOk();
+
+        $supervisor = posShiftUser($world['branch'], ['pos.operate', 'pos.shift.approve_variance']);
+        $headers = posShiftToken($world['cashier'], $world['terminal']);
+
+        $attempt = fn (string $password): TestResponse => patchJson('/api/pos/v1/shifts/' . $shift['ulid'], [
+            'client_idempotency_key' => 'close-throttle-' . bin2hex(random_bytes(8)),
+            'counted_cash_amount' => '0.00',
+            'supervisor_email' => $supervisor->email,
+            'supervisor_password' => $password,
+        ], $headers);
+
+        foreach (range(1, 5) as $ignored) {
+            $attempt('wrong-password')
+                ->assertStatus(403)
+                ->assertJsonPath('error_code', 'pos.variance_supervisor_unauthorized');
+        }
+
+        $attempt('password')
+            ->assertStatus(429)
+            ->assertJsonPath('error_code', 'pos.variance_supervisor_throttled');
+
+        expect(PosShift::query()->where('ulid', $shift['ulid'])->value('status'))->toBe('closing_review');
+    });
+});
+
+describe('idempotency and account guard', function () {
+    test('rejects reusing a closing idempotency key across shifts', function () {
+        $world = posShiftWorld();
+        $headers = posShiftToken($world['cashier'], $world['terminal']);
+        $key = 'close-shared-key-0001';
+
+        $first = posShiftOpen($world);
+
+        patchJson('/api/pos/v1/shifts/' . $first['ulid'], [
+            'client_idempotency_key' => $key,
+            'counted_cash_amount' => '0.00',
+        ], $headers)->assertOk();
+
+        $second = posShiftOpen($world);
+
+        patchJson('/api/pos/v1/shifts/' . $second['ulid'], [
+            'client_idempotency_key' => $key,
+            'counted_cash_amount' => '0.00',
+        ], $headers)
+            ->assertStatus(409)
+            ->assertJsonPath('error_code', 'pos.idempotency_key_conflict');
+
+        expect(PosShift::query()->where('ulid', $second['ulid'])->value('status'))->toBe('open');
+    });
+
+    test('rejects a counter account that equals the cash drawer account', function () {
+        $world = posShiftWorld();
+        $drawer = $world['accounts']['11140'];
+        $headers = posShiftToken($world['cashier'], $world['terminal']);
+
+        postJson('/api/pos/v1/shifts', [
+            'client_idempotency_key' => 'open-same-account-0001',
+            'opening_cash_amount' => '10000.00',
+            'counter_account_id' => $drawer->id,
+        ], $headers)
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'pos.counter_account_equals_drawer');
+
+        expect(PosShift::query()->count())->toBe(0);
+
+        $shift = posShiftOpen($world, ['opening_cash_amount' => '10000.00']);
+
+        posShiftRecordMovement($world, $shift['ulid'], [
+            'movement_type' => 'cash_in',
+            'amount' => '1000.00',
+            'counter_account_id' => $drawer->id,
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'pos.counter_account_equals_drawer');
+
+        posShiftClose($world, $shift['ulid'], [
+            'counted_cash_amount' => '10000.00',
+            'closing_transfer_amount' => '1000.00',
+            'closing_transfer_account_id' => $drawer->id,
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'pos.counter_account_equals_drawer');
+
+        expect(PosShift::query()->where('ulid', $shift['ulid'])->value('status'))->toBe('open');
+    });
+});

@@ -90,8 +90,8 @@ class PosShiftController extends Controller
         $data = $request->validate([
             'client_idempotency_key' => ['required', 'string', 'bail', 'regex:' . self::IDEMPOTENCY_PATTERN],
             'counted_cash_amount' => ['required', 'string', 'bail', 'regex:' . OpenPosShiftAction::AMOUNT_PATTERN],
-            'supervisor_email' => ['nullable', 'string', 'bail', 'email', 'max:255'],
-            'supervisor_password' => ['nullable', 'string', 'max:255'],
+            'supervisor_email' => ['nullable', 'string', 'bail', 'email', 'max:255', 'required_with:supervisor_password'],
+            'supervisor_password' => ['nullable', 'string', 'max:255', 'required_with:supervisor_email'],
             'closing_transfer_amount' => ['nullable', 'string', 'bail', 'regex:' . OpenPosShiftAction::AMOUNT_PATTERN],
             'closing_transfer_account_id' => ['nullable', 'integer', 'min:1', 'bail', 'required_with:closing_transfer_amount', 'exists:accounts,id'],
             'closing_transfer_client_idempotency_key' => ['nullable', 'string', 'bail', 'regex:' . self::IDEMPOTENCY_PATTERN],
@@ -115,16 +115,7 @@ class PosShiftController extends Controller
             ->where('pos_shift_id', (int) $posShift->id)
             ->orderBy('id')
             ->get()
-            ->map(fn (PosCashMovement $movement): array => [
-                'ulid' => $movement->ulid,
-                'movement_type' => $movement->movement_type,
-                'amount' => bcadd((string) $movement->amount, '0', 2),
-                'counter_account_id' => (int) $movement->counter_account_id,
-                'journal_entry_id' => $movement->journal_entry_id !== null ? (int) $movement->journal_entry_id : null,
-                'reason' => $movement->reason,
-                'created_by' => (int) $movement->created_by,
-                'created_at' => $movement->created_at?->toIso8601String(),
-            ])
+            ->map(fn (PosCashMovement $movement): array => $this->movementPayload($movement))
             ->all();
 
         return response()->json([
@@ -152,6 +143,7 @@ class PosShiftController extends Controller
         ]);
 
         $shiftIds = PosShift::query()
+            ->select('id')
             ->where('company_id', (int) $terminal->company_id)
             ->where('pos_terminal_id', (int) $terminal->id)
             ->when(isset($data['pos_shift_id']), function ($query) use ($data, $terminal): void {
@@ -164,10 +156,7 @@ class PosShiftController extends Controller
                 }
 
                 $query->whereKey($shift->id);
-            })
-            ->pluck('id')
-            ->map(fn ($id): int => (int) $id)
-            ->all();
+            });
 
         $movements = PosCashMovement::query()
             ->whereIn('pos_shift_id', $shiftIds)
@@ -175,17 +164,7 @@ class PosShiftController extends Controller
             ->orderByDesc('id')
             ->limit(200)
             ->get()
-            ->map(fn (PosCashMovement $movement): array => [
-                'ulid' => $movement->ulid,
-                'pos_shift_id' => (int) $movement->pos_shift_id,
-                'movement_type' => $movement->movement_type,
-                'amount' => bcadd((string) $movement->amount, '0', 2),
-                'counter_account_id' => (int) $movement->counter_account_id,
-                'journal_entry_id' => $movement->journal_entry_id !== null ? (int) $movement->journal_entry_id : null,
-                'reason' => $movement->reason,
-                'created_by' => (int) $movement->created_by,
-                'created_at' => $movement->created_at?->toIso8601String(),
-            ])
+            ->map(fn (PosCashMovement $movement): array => $this->movementPayload($movement))
             ->all();
 
         return response()->json(['data' => $movements]);
@@ -210,13 +189,7 @@ class PosShiftController extends Controller
 
         return response()->json([
             'data' => [
-                'ulid' => $movement->ulid,
-                'pos_shift_id' => (int) $movement->pos_shift_id,
-                'movement_type' => $movement->movement_type,
-                'amount' => bcadd((string) $movement->amount, '0', 2),
-                'counter_account_id' => (int) $movement->counter_account_id,
-                'journal_entry_id' => $movement->journal_entry_id !== null ? (int) $movement->journal_entry_id : null,
-                'reason' => $movement->reason,
+                ...$this->movementPayload($movement),
                 'expected_cash_amount' => bcadd((string) $shift->refresh()->expected_cash_amount, '0', 2),
             ],
         ], 201);
@@ -249,6 +222,26 @@ class PosShiftController extends Controller
             || (int) $shift->pos_terminal_id !== (int) $terminal->id) {
             abort(404);
         }
+    }
+
+    /**
+     * Bentuk payload mutasi kas laci yang dipakai X/Z-Report, daftar mutasi, dan respons pembuatan.
+     *
+     * @return array<string, mixed>
+     */
+    private function movementPayload(PosCashMovement $movement): array
+    {
+        return [
+            'ulid' => $movement->ulid,
+            'pos_shift_id' => (int) $movement->pos_shift_id,
+            'movement_type' => $movement->movement_type,
+            'amount' => bcadd((string) $movement->amount, '0', 2),
+            'counter_account_id' => (int) $movement->counter_account_id,
+            'journal_entry_id' => $movement->journal_entry_id !== null ? (int) $movement->journal_entry_id : null,
+            'reason' => $movement->reason,
+            'created_by' => (int) $movement->created_by,
+            'created_at' => $movement->created_at?->toIso8601String(),
+        ];
     }
 
     /**

@@ -130,6 +130,22 @@ class OpenPosShiftAction
         );
         $counter = $this->resolvePostingAccount(Account::query()->find($counterAccountId), $effectivePostingDate);
 
+        // Jurnal wash `Dr 11140 / Cr 11140` akan memutus sinkronisasi expected_cash dengan saldo
+        // GL laci; akun lawan yang sama dengan akun laci selalu ditolak.
+        if ((int) $counter->id === (int) $drawer->id) {
+            throw ApiErrorException::translated(422, 'pos.counter_account_equals_drawer', 'pos.counter_account_equals_drawer');
+        }
+
+        $movementKey = $this->derivedIdempotencyKey($idempotencyKey, '-opening-float');
+        $movementCollision = PosCashMovement::query()
+            ->where('company_id', $companyId)
+            ->where('client_idempotency_key', $movementKey)
+            ->exists();
+
+        if ($movementCollision) {
+            throw ApiErrorException::translated(409, 'pos.idempotency_key_conflict', 'pos.idempotency_key_conflict');
+        }
+
         $memo = 'Modal awal kas laci shift ' . $shift->shift_number;
 
         $journalEntry = $this->createJournalEntry->execute([
@@ -158,7 +174,7 @@ class OpenPosShiftAction
             'reason' => $memo,
             'created_by' => (int) $cashier->id,
             'journal_entry_id' => (int) $journalEntry->id,
-            'client_idempotency_key' => $this->derivedIdempotencyKey($idempotencyKey, '-opening-float'),
+            'client_idempotency_key' => $movementKey,
         ]);
     }
 

@@ -9178,6 +9178,8 @@
     "pos.posting_period_unavailable": "No open fiscal period with an active COA is available for the POS posting date.",
     "pos.variance_self_approval_forbidden": "A cashier cannot approve their own cash variance; a different authorized supervisor is required.",
     "pos.variance_supervisor_unauthorized": "The supervisor credentials, permission, or branch access are not valid for this cash variance approval.",
+    "pos.variance_supervisor_throttled": "Too many supervisor approval attempts for this cash variance. Try again later.",
+    "pos.counter_account_equals_drawer": "The counter account must differ from the POS cash drawer account.",
     "auth.throttle": "Too many attempts. Please try again in :seconds seconds.",
     "validation.url": "The :attribute field must be a valid URL.",
     "pos.redirect_uri_invalid": "The redirect URI is not allowed.",

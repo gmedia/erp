@@ -94,6 +94,12 @@ class RecordPosCashMovementAction
                 $effectivePostingDate,
             );
 
+            // Mutasi kas ke akun laci sendiri menghasilkan jurnal wash yang tidak mengubah GL
+            // tetapi menggeser expected_cash; tolak agar keduanya tetap sinkron.
+            if ((int) $counter->id === (int) $drawer->id) {
+                throw ApiErrorException::translated(422, 'pos.counter_account_equals_drawer', 'pos.counter_account_equals_drawer');
+            }
+
             $journalEntry = $this->createJournalEntry->execute([
                 'entry_date' => $effectivePostingDate,
                 'reference' => $locked->shift_number,

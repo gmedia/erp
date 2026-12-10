@@ -8,17 +8,19 @@ use App\Actions\PaymentGateway\ResolveEffectivePostingDateAction;
 use App\Actions\Pos\Concerns\PosPostingSupport;
 use App\Actions\SecurityLogs\RecordSecurityLogAction;
 use App\Exceptions\ApiErrorException;
+use App\Http\Middleware\EnsurePosTerminalContext;
 use App\Models\Account;
 use App\Models\PosCashMovement;
 use App\Models\PosShift;
 use App\Models\PosTerminal;
 use App\Models\User;
-use App\Support\Access\BranchScopeResolver;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Penutupan shift kasir POS native / Z-Report (T6C-POS-PR6, #1255).
@@ -27,7 +29,9 @@ use Illuminate\Support\Str;
  * dihitung deterministik dengan BCMath dari mutasi kas dan (bila tabelnya sudah ada) penjualan
  * tunai bersih serta refund tunai shift. Selisih kas di atas ambang Setting menahan shift di
  * `closing_review` sampai supervisor berbeda user berizin `pos.shift.approve_variance` menyetujui
- * (SoD). Selisih kurang/lebih diposting ke `52220`/`41850` dengan akun di-resolve lintas `CoaVersion`.
+ * (SoD). Otorisasi supervisor memakai pemeriksaan ketat {@see EnsurePosTerminalContext::userHasTerminalPermission()}
+ * — tanpa fallback perusahaan default — dan kegagalan SoD/kredensial dicatat ke SecurityLog di luar
+ * transaksi yang digulung agar jejak audit tetap tersimpan.
  */
 class ClosePosShiftAction
 {
@@ -35,13 +39,23 @@ class ClosePosShiftAction
 
     private const SECURITY_EVENT_SELF_APPROVAL = 'pos_variance_self_approval_forbidden';
 
-    private const STATUSES_FOR_SALES = ['completed', 'late_period_review'];
+    private const SECURITY_EVENT_SUPERVISOR_UNAUTHORIZED = 'pos_variance_supervisor_unauthorized';
+
+    /**
+     * Status pesanan POS yang pembayarannya dihitung sebagai penjualan tunai shift. Pesanan yang
+     * sudah direfund tetap dihitung bruto agar refund tunai di `pos_refunds` tidak memotong kas
+     * dua kali.
+     */
+    private const STATUSES_FOR_SALES = ['completed', 'late_period_review', 'refunded', 'partially_refunded'];
+
+    private const SUPERVISOR_MAX_ATTEMPTS = 5;
+
+    private const SUPERVISOR_DECAY_SECONDS = 60;
 
     public function __construct(
         private readonly ResolveControlAccountAction $resolveControlAccount,
         private readonly ResolveEffectivePostingDateAction $resolvePostingDate,
         private readonly CreateJournalEntryAction $createJournalEntry,
-        private readonly BranchScopeResolver $branchScope,
         private readonly RecordSecurityLogAction $securityLog,
     ) {}
 
@@ -55,73 +69,96 @@ class ClosePosShiftAction
         $companyId = (int) $terminal->company_id;
         $threshold = $this->varianceThreshold();
 
-        // Otorisasi SoD diselesaikan di luar transaksi: percobaan self-approval harus tercatat di
-        // SecurityLog walau transaksi penutupan digulung. Varians otoritatif tetap dihitung ulang
-        // di dalam transaksi dengan baris shift terkunci.
-        $previewVariance = bcsub($countedCashAmount, $this->breakdown($shift)['expected_cash_amount'], 2);
-        $supervisor = bccomp(ltrim($previewVariance, '-'), $threshold, 2) > 0
-            ? $this->resolveVarianceSupervisor($actor, $shift, $data)
-            : null;
+        /** @var array{event: string, attempted_email: string, metadata: array<string, mixed>}|null $securityEvent */
+        $securityEvent = null;
 
-        return TransactionRetrier::run(function () use ($terminal, $shift, $actor, $data, $countedCashAmount, $closingKey, $companyId, $threshold, $supervisor): PosShift {
-            $locked = PosShift::query()->whereKey($shift->id)->lockForUpdate()->first();
+        try {
+            return TransactionRetrier::run(function () use ($terminal, $shift, $actor, $data, $countedCashAmount, $closingKey, $companyId, $threshold, &$securityEvent): PosShift {
+                $locked = PosShift::query()->whereKey($shift->id)->lockForUpdate()->first();
 
-            if ($locked === null
-                || (int) $locked->company_id !== $companyId
-                || (int) $locked->pos_terminal_id !== (int) $terminal->id) {
-                abort(404);
-            }
-
-            if ($locked->status === PosShift::STATUS_CLOSED) {
-                if ($locked->closing_client_idempotency_key !== null
-                    && hash_equals((string) $locked->closing_client_idempotency_key, $closingKey)) {
-                    return $locked;
+                if ($locked === null
+                    || (int) $locked->company_id !== $companyId
+                    || (int) $locked->pos_terminal_id !== (int) $terminal->id) {
+                    abort(404);
                 }
 
-                throw ApiErrorException::translated(409, 'pos.shift_already_closed', 'pos.shift_already_closed');
-            }
+                // Idempotensi diperiksa lebih dulu pada baris terkunci: replay request tutup yang
+                // sama tidak boleh menghitung ulang varians dari data yang sudah berubah.
+                if ($locked->status === PosShift::STATUS_CLOSED) {
+                    if ($locked->closing_client_idempotency_key !== null
+                        && hash_equals((string) $locked->closing_client_idempotency_key, $closingKey)) {
+                        return $locked;
+                    }
 
-            $breakdown = $this->breakdown($locked);
-            $expectedCashAmount = $breakdown['expected_cash_amount'];
-            $variance = bcsub($countedCashAmount, $expectedCashAmount, 2);
-            $absVariance = ltrim($variance, '-');
-
-            if (bccomp($absVariance, $threshold, 2) > 0) {
-                if ($supervisor === null) {
-                    $locked->forceFill([
-                        'status' => PosShift::STATUS_CLOSING_REVIEW,
-                        'expected_cash_amount' => $expectedCashAmount,
-                        'counted_cash_amount' => $countedCashAmount,
-                        'cash_variance_amount' => $variance,
-                    ])->save();
-
-                    return $locked->fresh();
+                    throw ApiErrorException::translated(409, 'pos.shift_already_closed', 'pos.shift_already_closed');
                 }
+
+                $this->assertClosingKeyAvailable($companyId, $closingKey, (int) $locked->id);
+
+                // Varians otoritatif dihitung setelah baris shift dikunci agar tidak ada split-brain
+                // antara nilai preview pra-lock dan nilai yang diposting.
+                $breakdown = $this->breakdown($locked);
+                $expectedCashAmount = $breakdown['expected_cash_amount'];
+                $variance = bcsub($countedCashAmount, $expectedCashAmount, 2);
+                $absVariance = ltrim($variance, '-');
+                $requiresSupervisor = bccomp($absVariance, $threshold, 2) > 0;
+                $supervisor = null;
+                $approvedVarianceByUserId = null;
+
+                if ($requiresSupervisor) {
+                    $supervisor = $this->resolveVarianceSupervisor($actor, $terminal, $locked, $data, $securityEvent);
+
+                    if ($supervisor === null) {
+                        $locked->forceFill([
+                            'status' => PosShift::STATUS_CLOSING_REVIEW,
+                            'expected_cash_amount' => $expectedCashAmount,
+                            'counted_cash_amount' => $countedCashAmount,
+                            'cash_variance_amount' => $variance,
+                        ])->save();
+
+                        return $locked->fresh();
+                    }
+
+                    $approvedVarianceByUserId = (int) $supervisor->id;
+                }
+
+                $effectivePostingDate = $this->effectivePostingDate($companyId);
+                $drawer = $this->resolvePostingAccount(
+                    Account::query()->find((int) $terminal->cash_drawer_account_id),
+                    $effectivePostingDate,
+                );
+
+                $closingJournalEntryId = $this->postVarianceJournal($locked, $variance, $absVariance, $drawer, $effectivePostingDate, $companyId);
+                $transferJournalEntryId = $this->postClosingTransfer($locked, $actor, $data, $drawer, $effectivePostingDate, $companyId, $closingKey);
+
+                $locked->forceFill([
+                    'status' => PosShift::STATUS_CLOSED,
+                    'closed_at' => now(),
+                    'closed_by_user_id' => (int) $actor->id,
+                    'approved_variance_by_user_id' => $approvedVarianceByUserId,
+                    'expected_cash_amount' => $expectedCashAmount,
+                    'counted_cash_amount' => $countedCashAmount,
+                    'cash_variance_amount' => $variance,
+                    'closing_journal_entry_id' => $closingJournalEntryId ?? $transferJournalEntryId,
+                    'closing_client_idempotency_key' => $closingKey,
+                ])->save();
+
+                return $locked->fresh();
+            });
+        } catch (Throwable $exception) {
+            // SecurityLog ditulis setelah transaksi digulung: audit percobaan SoD/kredensial gagal
+            // tidak boleh ikut ter-rollback bersama perubahan shift.
+            if ($securityEvent !== null) {
+                $this->securityLog->execute(
+                    $securityEvent['event'],
+                    (int) $actor->id,
+                    $securityEvent['attempted_email'],
+                    $securityEvent['metadata'],
+                );
             }
 
-            $effectivePostingDate = $this->effectivePostingDate($companyId);
-            $drawer = $this->resolvePostingAccount(
-                Account::query()->find((int) $terminal->cash_drawer_account_id),
-                $effectivePostingDate,
-            );
-
-            $closingJournalEntryId = $this->postVarianceJournal($locked, $variance, $absVariance, $drawer, $effectivePostingDate, $companyId);
-            $transferJournalEntryId = $this->postClosingTransfer($locked, $actor, $data, $drawer, $effectivePostingDate, $companyId, $closingKey);
-
-            $locked->forceFill([
-                'status' => PosShift::STATUS_CLOSED,
-                'closed_at' => now(),
-                'closed_by_user_id' => (int) $actor->id,
-                'approved_variance_by_user_id' => bccomp($absVariance, $threshold, 2) > 0 ? $supervisor?->id : null,
-                'expected_cash_amount' => $expectedCashAmount,
-                'counted_cash_amount' => $countedCashAmount,
-                'cash_variance_amount' => $variance,
-                'closing_journal_entry_id' => $closingJournalEntryId ?? $transferJournalEntryId,
-                'closing_client_idempotency_key' => $closingKey,
-            ])->save();
-
-            return $locked->fresh();
-        });
+            throw $exception;
+        }
     }
 
     /**
@@ -155,7 +192,7 @@ class ClosePosShiftAction
     }
 
     /**
-     * Penjualan tunai bersih shift (bruto tunai - kembalian). Aman sebelum PR2/PR3 merge:
+     * Penjualan tunai bersih shift (bruto tunai - kembalian tunai). Aman sebelum PR2/PR3 merge:
      * tabel yang belum ada dianggap nol.
      */
     private function cashSalesAmount(int $shiftId): string
@@ -172,10 +209,18 @@ class ClosePosShiftAction
             ->selectRaw('COALESCE(SUM(payments.amount), 0) as total')
             ->value('total');
 
-        $change = DB::table('pos_orders')
-            ->where('pos_shift_id', $shiftId)
-            ->whereIn('status', self::STATUSES_FOR_SALES)
-            ->selectRaw('COALESCE(SUM(change_amount), 0) as total')
+        // Kembalian hanya dikurangkan untuk pesanan yang memang memiliki pembayaran tunai;
+        // tanpa batasan ini pesanan non-tunai (atau refunded) bisa terpotong dua kali.
+        $change = DB::table('pos_orders as orders')
+            ->where('orders.pos_shift_id', $shiftId)
+            ->whereIn('orders.status', self::STATUSES_FOR_SALES)
+            ->whereExists(function ($query): void {
+                $query->selectRaw('1')
+                    ->from('pos_payments as cash_payments')
+                    ->whereColumn('cash_payments.pos_order_id', 'orders.id')
+                    ->where('cash_payments.payment_method', 'cash');
+            })
+            ->selectRaw('COALESCE(SUM(orders.change_amount), 0) as total')
             ->value('total');
 
         $net = bcsub(is_scalar($cashPaid) ? (string) $cashPaid : '0', is_scalar($change) ? (string) $change : '0', 2);
@@ -199,58 +244,107 @@ class ClosePosShiftAction
     }
 
     /**
+     * Otorisasi supervisor kedua untuk varians di atas ambang (SoD).
+     *
+     * Tanpa `supervisor_email` + `supervisor_password` lengkap, hasilnya selalu `null` sehingga
+     * shift berhenti di `closing_review` — aktor tidak pernah menyetujui hitungannya sendiri.
+     * Kegagalan SoD/kredensial dicatat lewat `$securityEvent` dan baru ditulis ke SecurityLog
+     * setelah transaksi digulung.
+     *
      * @param  array<string, mixed>  $data
+     * @param  array{event: string, attempted_email: string, metadata: array<string, mixed>}|null  $securityEvent
      */
-    private function resolveVarianceSupervisor(User $actor, PosShift $shift, array $data): ?User
-    {
+    private function resolveVarianceSupervisor(
+        User $actor,
+        PosTerminal $terminal,
+        PosShift $shift,
+        array $data,
+        ?array &$securityEvent,
+    ): ?User {
         $email = Str::lower(trim((string) ($data['supervisor_email'] ?? '')));
         $password = (string) ($data['supervisor_password'] ?? '');
 
         if ($email === '' || $password === '') {
-            // Tanpa kredensial: hanya aktor lain yang berizin boleh menyetujui selisih kas.
-            if ((int) $actor->id === (int) $shift->cashier_user_id) {
-                return null;
-            }
-
-            return $this->isAuthorizedSupervisor($actor, $shift) ? $actor : null;
+            return null;
         }
+
+        $rateKey = 'pos-variance-supervisor:' . hash('sha256', $email . '|' . (int) $terminal->id . '|' . (int) $actor->id);
+
+        if (RateLimiter::tooManyAttempts($rateKey, self::SUPERVISOR_MAX_ATTEMPTS)) {
+            throw ApiErrorException::translated(429, 'pos.variance_supervisor_throttled', 'pos.variance_supervisor_throttled');
+        }
+
+        RateLimiter::hit($rateKey, self::SUPERVISOR_DECAY_SECONDS);
 
         $supervisor = User::query()->whereRaw('LOWER(email) = ?', [$email])->first();
 
-        if (! $supervisor instanceof User || ! Hash::check($password, $supervisor->password)) {
+        if (! $supervisor instanceof User
+            || ! is_string($supervisor->password)
+            || $supervisor->password === ''
+            || ! Hash::check($password, $supervisor->password)) {
+            $securityEvent = [
+                'event' => self::SECURITY_EVENT_SUPERVISOR_UNAUTHORIZED,
+                'attempted_email' => $email,
+                'metadata' => [
+                    'pos_shift_id' => (int) $shift->id,
+                    'pos_terminal_id' => (int) $terminal->id,
+                    'reason' => 'invalid_credentials',
+                ],
+            ];
+
             throw ApiErrorException::translated(403, 'pos.variance_supervisor_unauthorized', 'pos.variance_supervisor_unauthorized');
         }
 
-        if ((int) $supervisor->id === (int) $shift->cashier_user_id) {
-            $this->securityLog->execute(self::SECURITY_EVENT_SELF_APPROVAL, (int) $actor->id, null, [
-                'pos_shift_id' => (int) $shift->id,
-                'cashier_user_id' => (int) $shift->cashier_user_id,
-                'attempted_supervisor_user_id' => (int) $supervisor->id,
-            ]);
+        if ((int) $supervisor->id === (int) $shift->cashier_user_id
+            || (int) $supervisor->id === (int) $actor->id) {
+            $securityEvent = [
+                'event' => self::SECURITY_EVENT_SELF_APPROVAL,
+                'attempted_email' => $email,
+                'metadata' => [
+                    'pos_shift_id' => (int) $shift->id,
+                    'cashier_user_id' => (int) $shift->cashier_user_id,
+                    'attempted_supervisor_user_id' => (int) $supervisor->id,
+                    'actor_user_id' => (int) $actor->id,
+                ],
+            ];
 
             throw ApiErrorException::translated(403, 'pos.variance_self_approval_forbidden', 'pos.variance_self_approval_forbidden');
         }
 
-        if (! $this->isAuthorizedSupervisor($supervisor, $shift)) {
+        // Pemeriksaan ketat (fail-closed): employment aktif, belum diterminasi, perusahaan aktif
+        // yang cocok tanpa fallback default, dan `view_all_branches` atau cabang terminal yang sama.
+        if (! EnsurePosTerminalContext::userHasTerminalPermission($supervisor, $terminal, 'pos.shift.approve_variance')) {
+            $securityEvent = [
+                'event' => self::SECURITY_EVENT_SUPERVISOR_UNAUTHORIZED,
+                'attempted_email' => $email,
+                'metadata' => [
+                    'pos_shift_id' => (int) $shift->id,
+                    'pos_terminal_id' => (int) $terminal->id,
+                    'attempted_supervisor_user_id' => (int) $supervisor->id,
+                    'reason' => 'employment_or_permission_denied',
+                ],
+            ];
+
             throw ApiErrorException::translated(403, 'pos.variance_supervisor_unauthorized', 'pos.variance_supervisor_unauthorized');
         }
 
         return $supervisor;
     }
 
-    private function isAuthorizedSupervisor(User $user, PosShift $shift): bool
+    /**
+     * Kunci penutupan unik per perusahaan: tabrakan dengan shift lain dijawab 409, bukan 500.
+     */
+    private function assertClosingKeyAvailable(int $companyId, string $closingKey, int $shiftId): void
     {
-        $employee = $user->employee;
+        $collision = PosShift::query()
+            ->where('company_id', $companyId)
+            ->where('closing_client_idempotency_key', $closingKey)
+            ->whereKeyNot($shiftId)
+            ->exists();
 
-        if ($employee === null || ! $employee->hasPermission('pos.shift.approve_variance')) {
-            return false;
+        if ($collision) {
+            throw ApiErrorException::translated(409, 'pos.idempotency_key_conflict', 'pos.idempotency_key_conflict');
         }
-
-        return in_array(
-            (int) $shift->branch_id,
-            $this->branchScope->allowedBranchIds($user, (int) $shift->company_id),
-            true,
-        );
     }
 
     private function postVarianceJournal(
@@ -328,6 +422,25 @@ class ClosePosShiftAction
 
         $target = $this->resolvePostingAccount(Account::query()->find((int) $targetAccountId), $effectivePostingDate);
 
+        // Jurnal wash `Dr 11140 / Cr 11140` akan memutus sinkronisasi expected_cash dengan saldo
+        // GL laci; transfer ke akun laci sendiri selalu ditolak.
+        if ((int) $target->id === (int) $drawer->id) {
+            throw ApiErrorException::translated(422, 'pos.counter_account_equals_drawer', 'pos.counter_account_equals_drawer');
+        }
+
+        $movementKey = isset($data['closing_transfer_client_idempotency_key']) && is_string($data['closing_transfer_client_idempotency_key'])
+            ? $data['closing_transfer_client_idempotency_key']
+            : $this->derivedIdempotencyKey($closingKey, '-closing-transfer');
+
+        $movementCollision = PosCashMovement::query()
+            ->where('company_id', $companyId)
+            ->where('client_idempotency_key', $movementKey)
+            ->exists();
+
+        if ($movementCollision) {
+            throw ApiErrorException::translated(409, 'pos.idempotency_key_conflict', 'pos.idempotency_key_conflict');
+        }
+
         $memo = 'Setor kas laci shift ' . $shift->shift_number;
 
         $journalEntry = $this->createJournalEntry->execute([
@@ -345,10 +458,6 @@ class ClosePosShiftAction
                 ['account_id' => $drawer->id, 'debit' => '0.00', 'credit' => $amount, 'memo' => $memo],
             ],
         ]);
-
-        $movementKey = isset($data['closing_transfer_client_idempotency_key']) && is_string($data['closing_transfer_client_idempotency_key'])
-            ? $data['closing_transfer_client_idempotency_key']
-            : $this->derivedIdempotencyKey($closingKey, '-closing-transfer');
 
         PosCashMovement::query()->create([
             'company_id' => $companyId,
