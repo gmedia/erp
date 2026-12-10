@@ -9,10 +9,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { toast } from 'sonner';
 
-const baseKey = (employeeId: number) => ['employee-hr-profile', employeeId];
+const baseKey = (employeeId: string) => ['employee-hr-profile', employeeId];
 
-/** Employee tidak punya kolom ulid: route key backend `employees/{employee}` adalah id numerik. */
-const endpoint = (employeeId: number) =>
+/** Route key backend `employees/{employee}` adalah ULID publik. */
+const endpoint = (employeeId: string) =>
     `/api/employees/${employeeId}/hr-profile`;
 
 /**
@@ -20,7 +20,7 @@ const endpoint = (employeeId: number) =>
  * nilai asli dan butuh izin `hr_payroll.view_sensitive`. Nilai asli tidak di-cache
  * (gcTime 0) dan seluruh cache dibuang saat drawer ditutup.
  */
-export function useEmployeeHrProfile(employeeId: number, reveal: boolean) {
+export function useEmployeeHrProfile(employeeId: string, reveal: boolean) {
     const queryClient = useQueryClient();
 
     useEffect(
@@ -51,7 +51,7 @@ export function useEmployeeHrProfile(employeeId: number, reveal: boolean) {
 }
 
 export function useSaveEmployeeHrProfile(
-    employeeId: number,
+    employeeId: string,
     onSaved: () => void,
 ) {
     const queryClient = useQueryClient();

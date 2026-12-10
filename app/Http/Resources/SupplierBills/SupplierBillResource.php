@@ -66,6 +66,7 @@ class SupplierBillResource extends JsonResource
 
         return [
             'id' => $this->resource->id,
+            'ulid' => $this->resource->ulid,
             'bill_number' => $this->resource->bill_number,
             'supplier' => [
                 'id' => $this->resource->supplier_id,

@@ -109,11 +109,12 @@ async function seedBranchWithEmployee(
                 employment_status: 'regular',
             },
         })
-    ).json.data as { id: number };
+    ).json.data as { id: number; ulid: string };
     expect(employee.id).toBeGreaterThan(0);
+    expect(employee.ulid).toHaveLength(26);
 
     const profile = await page.request.fetch(
-        `/api/employees/${employee.id}/hr-profile`,
+        `/api/employees/${employee.ulid}/hr-profile`,
         {
             method: 'PUT',
             headers: {

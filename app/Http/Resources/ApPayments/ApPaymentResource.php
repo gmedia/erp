@@ -58,6 +58,7 @@ class ApPaymentResource extends JsonResource
 
         return [
             'id' => $this->resource->id,
+            'ulid' => $this->resource->ulid,
             'payment_number' => $this->resource->payment_number,
             'supplier' => [
                 'id' => $this->resource->supplier_id,

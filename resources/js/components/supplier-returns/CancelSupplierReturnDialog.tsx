@@ -41,7 +41,7 @@ export function CancelSupplierReturnDialog({
     const cancelMutation = useMutation({
         mutationFn: async (target: SupplierReturn) => {
             const response = await axios.put(
-                `/api/supplier-returns/${target.id}`,
+                `/api/supplier-returns/${target.ulid}`,
                 { status: 'cancelled', notes: reason.trim() },
             );
             return response.data;
