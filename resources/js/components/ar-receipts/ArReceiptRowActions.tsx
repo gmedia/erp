@@ -24,9 +24,10 @@ export function ArReceiptRowActions(
         queryKey: 'ar-receipts',
         successMessages: { cancel: 'Receipt cancelled.' },
         failedMessage: 'Failed to cancel receipt.',
-        request: (_action, id) => ({
+        routeKey: 'ulid',
+        request: (_action, ulid) => ({
             method: 'put',
-            url: `/api/ar-receipts/${id}`,
+            url: `/api/ar-receipts/${ulid}`,
             body: { status: 'cancelled' },
         }),
     });
