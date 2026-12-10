@@ -33,13 +33,16 @@ class SupplierReturnResource extends JsonResource
 
         return [
             'id' => $this->resource->id,
+            'ulid' => $this->resource->ulid,
             'return_number' => $this->resource->return_number,
             'purchase_order' => $purchaseOrder ? [
                 'id' => $this->resource->purchase_order_id,
+                'ulid' => $purchaseOrder->ulid,
                 'po_number' => $purchaseOrder->po_number,
             ] : null,
             'goods_receipt' => $goodsReceipt ? [
                 'id' => $this->resource->goods_receipt_id,
+                'ulid' => $goodsReceipt->ulid,
                 'gr_number' => $goodsReceipt->gr_number,
             ] : null,
             'supplier' => [

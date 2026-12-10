@@ -25,6 +25,7 @@ export interface PurchaseOrderItem {
 }
 
 export interface PurchaseOrder extends BaseEntity {
+    ulid: string;
     po_number: string | null;
     supplier: SimpleEntity | null;
     warehouse: SimpleEntity | null;

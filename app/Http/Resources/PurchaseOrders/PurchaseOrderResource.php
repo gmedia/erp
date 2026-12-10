@@ -52,6 +52,7 @@ class PurchaseOrderResource extends JsonResource
 
         return [
             'id' => $this->resource->id,
+            'ulid' => $this->resource->ulid,
             'po_number' => $this->resource->po_number,
             'supplier' => [
                 'id' => $this->resource->supplier_id,
