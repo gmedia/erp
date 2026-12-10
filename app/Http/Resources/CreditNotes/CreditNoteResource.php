@@ -67,6 +67,7 @@ class CreditNoteResource extends JsonResource
             ],
             'customer_invoice' => $this->resource->customer_invoice_id ? [
                 'id' => $this->resource->customer_invoice_id,
+                'ulid' => $customerInvoice?->ulid,
                 'invoice_number' => $customerInvoice?->invoice_number,
             ] : null,
             'branch' => [

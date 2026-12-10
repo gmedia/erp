@@ -71,11 +71,11 @@ async function readOutstanding(
 
 async function readInvoice(
     page: Page,
-    invoiceId: number,
+    invoiceUlid: string,
 ): Promise<InvoiceAmounts & { status: string; invoice_number: string }> {
     const body = await apiGet<{ data: Record<string, unknown> }>(
         page,
-        `/api/customer-invoices/${invoiceId}`,
+        `/api/customer-invoices/${invoiceUlid}`,
     );
     const record = body.data;
 
@@ -91,6 +91,7 @@ async function readInvoice(
 
 interface SentInvoiceContext {
     invoiceId: number;
+    invoiceUlid: string;
     customerId: number;
     branchId: number;
     fiscalYearId: number;
@@ -133,17 +134,19 @@ async function createSentInvoice(page: Page): Promise<SentInvoiceContext> {
     });
     expect(created.status).toBeLessThan(400);
     const invoiceId = Number((created.json.data as { id: number }).id);
+    const invoiceUlid = String((created.json.data as { ulid: string }).ulid);
 
     const sent = await sendJson(
         page,
         'PUT',
-        `/api/customer-invoices/${invoiceId}`,
+        `/api/customer-invoices/${invoiceUlid}`,
         { ...header, status: 'sent', items: [lineItem] },
     );
     expect(sent.status).toBeLessThan(400);
 
     return {
         invoiceId,
+        invoiceUlid,
         customerId,
         branchId,
         fiscalYearId,
@@ -161,7 +164,7 @@ async function createInvoiceViaUi(
         accountId: number;
         description: string;
     },
-): Promise<number> {
+): Promise<{ id: number; ulid: string }> {
     await page.goto('/customer-invoices');
     await page.getByRole('button', { name: /add/i }).first().click();
 
@@ -250,13 +253,13 @@ async function createInvoiceViaUi(
     await updateResponse;
     await expect(editDialog).toBeHidden();
 
-    return invoiceId;
+    return { id: invoiceId, ulid: String(createdData.ulid) };
 }
 
 async function confirmRowViaUi(
     page: Page,
     listPath: string,
-    recordId: number,
+    recordUlid: string,
     recordNumber: string,
     editTitle: RegExp,
     apiPath: string,
@@ -271,7 +274,7 @@ async function confirmRowViaUi(
     await page.getByRole('option', { name: 'Confirmed', exact: true }).click();
     const updateResponse = page.waitForResponse(
         (response) =>
-            response.url().includes(`${apiPath}/${recordId}`) &&
+            response.url().includes(`${apiPath}/${recordUlid}`) &&
             response.request().method() === 'PUT',
     );
     await editDialog
@@ -292,7 +295,7 @@ async function createReceiptViaUi(
         invoiceNumber: string;
         amount: number;
     },
-): Promise<{ id: number; receipt_number: string }> {
+): Promise<{ id: number; ulid: string; receipt_number: string }> {
     await page.goto('/ar-receipts');
     await page.getByRole('button', { name: /add/i }).first().click();
 
@@ -365,19 +368,24 @@ async function createReceiptViaUi(
     await expect(dialog).toBeHidden();
 
     const receiptId = Number((created.data as { id: number }).id);
+    const receiptUlid = String((created.data as { ulid: string }).ulid);
     const receiptNumber = String(
         (created.data as { receipt_number: string }).receipt_number,
     );
     await confirmRowViaUi(
         page,
         '/ar-receipts',
-        receiptId,
+        receiptUlid,
         receiptNumber,
         /Edit AR Receipt/i,
         '/api/ar-receipts',
     );
 
-    return { id: receiptId, receipt_number: receiptNumber };
+    return {
+        id: receiptId,
+        ulid: receiptUlid,
+        receipt_number: receiptNumber,
+    };
 }
 
 async function createCreditNoteViaApi(
@@ -390,7 +398,7 @@ async function createCreditNoteViaApi(
         accountId: number;
         description: string;
     },
-): Promise<{ id: number; credit_note_number: string }> {
+): Promise<{ id: number; ulid: string; credit_note_number: string }> {
     const today = new Date().toISOString().slice(0, 10);
     const header = {
         customer_id: ctx.customerId,
@@ -418,6 +426,7 @@ async function createCreditNoteViaApi(
     });
     expect(draft.status).toBeLessThan(400);
     const creditNoteId = Number((draft.json.data as { id: number }).id);
+    const creditNoteUlid = String((draft.json.data as { ulid: string }).ulid);
     const creditNoteNumber = String(
         (draft.json.data as { credit_note_number: string }).credit_note_number,
     );
@@ -425,12 +434,16 @@ async function createCreditNoteViaApi(
     const confirmed = await sendJson(
         page,
         'PUT',
-        `/api/credit-notes/${creditNoteId}`,
+        `/api/credit-notes/${creditNoteUlid}`,
         { ...header, status: 'confirmed', items },
     );
     expect(confirmed.status).toBeLessThan(400);
 
-    return { id: creditNoteId, credit_note_number: creditNoteNumber };
+    return {
+        id: creditNoteId,
+        ulid: creditNoteUlid,
+        credit_note_number: creditNoteNumber,
+    };
 }
 
 async function openCreditNoteInvoicePicker(
@@ -466,6 +479,7 @@ async function openCreditNoteInvoicePicker(
 
 interface O2cRun {
     invoiceId: number;
+    invoiceUlid: string;
     invoiceNumber: string;
     receiptNumber: string;
     receiptJournal: JournalEntryRecord;
@@ -496,7 +510,7 @@ async function runOrderToCash(page: Page): Promise<O2cRun> {
 
     const revenueBefore = (await readReportTotals(page, fiscalYearId)).revenue;
 
-    const invoiceId = await createInvoiceViaUi(page, {
+    const createdInvoice = await createInvoiceViaUi(page, {
         customerId,
         branchId,
         fiscalYearId,
@@ -504,7 +518,10 @@ async function runOrderToCash(page: Page): Promise<O2cRun> {
         description,
     });
 
-    const invoice = await readInvoice(page, invoiceId);
+    const invoiceId = createdInvoice.id;
+    const invoiceUlid = createdInvoice.ulid;
+
+    const invoice = await readInvoice(page, invoiceUlid);
     const invoiceJournal = await readJournalByReference(
         page,
         invoice.invoice_number,
@@ -554,14 +571,14 @@ async function runOrderToCash(page: Page): Promise<O2cRun> {
         accountId: revenueAccountId,
         description: `CN ${description}`,
     });
-    const creditNoteId = creditNote.id;
+    const creditNoteUlid = creditNote.ulid;
     const creditNoteNumber = creditNote.credit_note_number;
 
     // Apply belum punya aksi di UI (hanya route API), jadi tetap lewat API.
     const applied = await sendJson(
         page,
         'POST',
-        `/api/credit-notes/${creditNoteId}/apply`,
+        `/api/credit-notes/${creditNoteUlid}/apply`,
         {},
     );
     expect(applied.status).toBeLessThan(400);
@@ -597,8 +614,8 @@ async function runOrderToCash(page: Page): Promise<O2cRun> {
         allocations: settleAllocations,
     });
     expect(settleDraft.status).toBeLessThan(400);
-    const settleId = Number((settleDraft.json.data as { id: number }).id);
-    let settle = await sendJson(page, 'PUT', `/api/ar-receipts/${settleId}`, {
+    const settleUlid = String((settleDraft.json.data as { ulid: string }).ulid);
+    let settle = await sendJson(page, 'PUT', `/api/ar-receipts/${settleUlid}`, {
         ...settleHeader,
         status: 'confirmed',
     });
@@ -611,10 +628,11 @@ async function runOrderToCash(page: Page): Promise<O2cRun> {
     }
     expect(settle.status).toBeLessThan(400);
 
-    const settled = await readInvoice(page, invoiceId);
+    const settled = await readInvoice(page, invoiceUlid);
 
     return {
         invoiceId,
+        invoiceUlid,
         invoiceNumber: invoice.invoice_number,
         receiptNumber,
         receiptJournal,
@@ -708,7 +726,7 @@ test.describe('Order-to-cash: invoice sampai pelunasan', () => {
         page,
     }) => {
         const ctx = await createSentInvoice(page);
-        const invoice = await readInvoice(page, ctx.invoiceId);
+        const invoice = await readInvoice(page, ctx.invoiceUlid);
 
         await openCreditNoteInvoicePicker(page, invoice.invoice_number);
     });
@@ -739,12 +757,12 @@ test.describe('Order-to-cash: invoice sampai pelunasan', () => {
             allocations,
         });
         expect(draft.status).toBeLessThan(400);
-        const draftId = Number((draft.json.data as { id: number }).id);
+        const draftUlid = String((draft.json.data as { ulid: string }).ulid);
 
         const confirmed = await sendJson(
             page,
             'PUT',
-            `/api/ar-receipts/${draftId}`,
+            `/api/ar-receipts/${draftUlid}`,
             { ...header, status: 'confirmed', allocations },
         );
         expect(confirmed.status).toBe(200);

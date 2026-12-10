@@ -14,6 +14,7 @@ use Laravel\Sanctum\Sanctum;
 use function Pest\Laravel\deleteJson;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
+use function Pest\Laravel\putJson;
 
 uses(RefreshDatabase::class)->group('ulid');
 
@@ -127,6 +128,17 @@ test('credit note apply menerima ulid dan menolak id numerik saat fallback nonak
     postJson("/api/credit-notes/{$creditNote->ulid}/apply")
         ->assertStatus(422)
         ->assertJsonPath('message', 'Only confirmed credit notes can be applied.');
+});
+
+test('PUT credit note via ulid dengan credit_note_number miliknya sendiri tidak ditolak duplikat', function () {
+    o2cArUlidActor('credit_note');
+    $creditNote = CreditNote::factory()->create(['status' => 'draft']);
+
+    putJson("/api/credit-notes/{$creditNote->ulid}", [
+        'credit_note_number' => $creditNote->credit_note_number,
+    ])
+        ->assertOk()
+        ->assertJsonPath('data.credit_note_number', $creditNote->credit_note_number);
 });
 
 test('payment-intents tetap memakai id numerik pada payload FK dan tidak ada route induk invoice', function () {
