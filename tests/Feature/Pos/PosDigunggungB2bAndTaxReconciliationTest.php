@@ -11,8 +11,11 @@ use App\Models\Company;
 use App\Models\CoretaxExportBatch;
 use App\Models\CoretaxExportTemplate;
 use App\Models\Customer;
+use App\Models\Employee;
+use App\Models\Employment;
 use App\Models\FiscalYear;
 use App\Models\PeriodClosing;
+use App\Models\Permission;
 use App\Models\PosOrder;
 use App\Models\PosOrderItem;
 use App\Models\PosRefund;
@@ -35,6 +38,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\Sanctum;
+
+use function Pest\Laravel\postJson;
 
 uses(RefreshDatabase::class)->group('pos');
 
@@ -293,6 +299,116 @@ function pos10DigunggungTemplate(array $world, bool $approved = true): CoretaxEx
     ])->save();
 
     return $template->refresh();
+}
+
+/**
+ * @param  array<string, mixed>  $world
+ */
+function pos10DigunggungCsvTemplate(array $world, bool $approved = true): CoretaxExportTemplate
+{
+    $template = CoretaxExportTemplate::factory()->create([
+        'company_id' => $world['company']->id,
+        'export_type' => CoretaxExportTemplate::TYPE_VAT_DIGUNGGUNG_CSV,
+        'xml_namespace' => null,
+        'mapping_config' => [
+            'delimiter' => ',',
+            'include_bom' => false,
+            'columns' => [
+                ['header' => 'Kode Aturan Pajak', 'field' => 'tax_rule_id'],
+                ['header' => 'DPP Bruto', 'field' => 'gross_dpp'],
+                ['header' => 'PPN Bruto', 'field' => 'gross_vat'],
+                ['header' => 'DPP Netto', 'field' => 'net_dpp'],
+                ['header' => 'PPN Netto', 'field' => 'net_vat'],
+            ],
+        ],
+        'is_active' => true,
+    ]);
+
+    $template->forceFill([
+        'consultant_approved_at' => $approved ? now() : null,
+        'consultant_approved_by_name' => $approved ? 'Konsultan Pajak Uji' : null,
+        'consultant_license_ref' => $approved ? 'KONS-POS10' : null,
+    ])->save();
+
+    return $template->refresh();
+}
+
+/**
+ * Pengguna API dengan izin Coretax dan employment pada satu cabang.
+ *
+ * @param  list<string>  $permissions
+ */
+function pos10ApiUser(Branch $branch, array $permissions): User
+{
+    $user = User::factory()->create();
+    $employee = Employee::factory()->create(['user_id' => $user->id]);
+    Employment::factory()->create([
+        'employee_id' => $employee->id,
+        'branch_id' => $branch->id,
+        'department_id' => null,
+        'position_id' => null,
+    ]);
+
+    $ids = [];
+    foreach ($permissions as $name) {
+        $ids[] = Permission::firstOrCreate(
+            ['name' => $name],
+            ['display_name' => ucwords(str_replace(['.', '_'], ' ', $name))],
+        )->id;
+    }
+    $employee->permissions()->sync($ids);
+
+    return $user;
+}
+
+/**
+ * Aturan PPN tambahan dengan tarif sama untuk skenario multi-rule.
+ *
+ * @param  array<string, mixed>  $world
+ */
+function pos10Rule(array $world, string $suffix): TaxRule
+{
+    return TaxRule::factory()->create([
+        'company_id' => $world['company']->id,
+        'tax_group_id' => $world['taxGroup']->id,
+        'code' => 'PPN-POS10-' . $suffix . '-' . $world['company']->id,
+        'tax_type' => 'ppn_output',
+        'rate_percent' => '11.0000',
+        'dpp_basis_type' => 'full_price',
+        'dpp_multiplier' => '0.91666667',
+        'is_inclusive' => false,
+        'is_withholding' => false,
+        'account_id' => $world['vatAccount']->id,
+        'effective_from' => '2025-01-01',
+        'effective_to' => null,
+        'is_active' => true,
+        'consultant_approved_at' => now(),
+    ]);
+}
+
+/**
+ * Item pesanan dengan aturan pajak eksplisit (termasuk null untuk menguji gerbang U6).
+ *
+ * @param  array<string, mixed>  $world
+ */
+function pos10ItemWithRule(array $world, PosOrder $order, ?TaxRule $rule, string $dpp, string $tax): PosOrderItem
+{
+    return $order->items()->create([
+        'product_id' => $world['product']->id,
+        'unit_id' => $world['unit']->id,
+        'quantity' => '1.00',
+        'allocated_quantity' => '0.00',
+        'shortage_quantity' => '0.00',
+        'unit_price' => $dpp,
+        'discount_amount' => '0.00',
+        'tax_rule_id' => $rule?->id,
+        'dpp_multiplier_snapshot' => '0.91666667',
+        'dpp_amount' => $dpp,
+        'tax_amount' => $tax,
+        'line_total' => bcadd($dpp, $tax, 2),
+        'unit_cost_snapshot' => '0.00',
+        'lot_reconciliation_status' => PosOrderItem::LOT_NOT_APPLICABLE,
+    ]);
 }
 
 function pos10RunJob(CoretaxExportBatch $batch): void
@@ -637,4 +753,355 @@ test('laporan rekonsiliasi memuat PPN digunggung dan selisih waktu GL vs SPT tan
 
     expect($april['vat_output_digunggung']['gross_dpp'])->toBe('0.00')
         ->and($april['vat_output_digunggung']['gl_vs_spt_timing_difference_vat'])->toBe('-11000.00');
+});
+
+// ---------------------------------------------------------------------------
+// Gate Review oracle: endpoint API, gerbang U6 null-rule, klaim atomik, dan paritas laporan
+// ---------------------------------------------------------------------------
+
+test('POST /api/coretax-exports menerima batch vat_digunggung_xml dan vat_digunggung_csv end-to-end', function (): void {
+    $world = pos10World();
+    $order = pos10Order($world);
+    pos10Item($world, $order, '100000.00', '11000.00');
+
+    Sanctum::actingAs(pos10ApiUser($world['branch'], ['coretax_export', 'coretax_export.create']), ['*']);
+
+    $xmlTemplate = pos10DigunggungTemplate($world, approved: true);
+
+    $xmlResponse = postJson('/api/coretax-exports', [
+        'branch_id' => $world['branch']->id,
+        'export_type' => CoretaxExportTemplate::TYPE_VAT_DIGUNGGUNG_XML,
+        'coretax_export_template_id' => $xmlTemplate->ulid,
+        'tax_period_month' => 3,
+        'tax_period_year' => 2026,
+        'is_simulation' => false,
+    ])->assertStatus(202);
+
+    $xmlBatch = CoretaxExportBatch::query()->where('ulid', $xmlResponse->json('data.ulid'))->firstOrFail();
+
+    expect($xmlBatch->export_type)->toBe(CoretaxExportTemplate::TYPE_VAT_DIGUNGGUNG_XML);
+
+    pos10RunJob($xmlBatch);
+    $xmlBatch->refresh();
+    $order->refresh();
+
+    expect($xmlBatch->status)->toBe(CoretaxExportBatch::STATUS_COMPLETED)
+        ->and($xmlBatch->record_count)->toBe(1)
+        ->and((string) $xmlBatch->total_dpp_idr)->toBe('100000.00')
+        ->and((string) $xmlBatch->total_tax_idr)->toBe('11000.00')
+        ->and($order->coretax_export_batch_id)->toBe($xmlBatch->id)
+        ->and($order->tax_status)->toBe(PosOrder::TAX_STATUS_EXPORTED);
+
+    $xml = Storage::disk((string) $xmlBatch->storage_disk)->get((string) $xmlBatch->storage_path);
+
+    expect($xml)->toContain('<FakturPajakDigunggung>')
+        ->and($xml)->toContain('<PpnNetto>11000.00</PpnNetto>');
+
+    // Gelombang kedua: CSV pada periode yang sama hanya memuat pesanan yang belum diklaim.
+    $secondOrder = pos10Order($world);
+    pos10Item($world, $secondOrder, '50000.00', '5500.00');
+
+    $csvTemplate = pos10DigunggungCsvTemplate($world, approved: true);
+
+    $csvResponse = postJson('/api/coretax-exports', [
+        'branch_id' => $world['branch']->id,
+        'export_type' => CoretaxExportTemplate::TYPE_VAT_DIGUNGGUNG_CSV,
+        'coretax_export_template_id' => $csvTemplate->ulid,
+        'tax_period_month' => 3,
+        'tax_period_year' => 2026,
+        'is_simulation' => false,
+    ])->assertStatus(202);
+
+    $csvBatch = CoretaxExportBatch::query()->where('ulid', $csvResponse->json('data.ulid'))->firstOrFail();
+
+    pos10RunJob($csvBatch);
+    $csvBatch->refresh();
+
+    $csv = Storage::disk((string) $csvBatch->storage_disk)->get((string) $csvBatch->storage_path);
+
+    expect($csvBatch->status)->toBe(CoretaxExportBatch::STATUS_COMPLETED)
+        ->and($csv)->toContain('Kode Aturan Pajak')
+        ->and($csv)->toContain('50000.00,5500.00');
+});
+
+test('item digunggung dengan tax_rule_id null ditolak gerbang U6 dan pesanan tidak diklaim', function (): void {
+    $world = pos10World();
+    $order = pos10Order($world);
+    pos10ItemWithRule($world, $order, null, '100000.00', '11000.00');
+
+    $dataset = app(CoretaxDigunggungDataset::class);
+    $aggregate = $dataset->aggregate($world['company']->id, $world['branch']->id, 2026, 3);
+
+    expect($aggregate['rows'])->toHaveCount(1)
+        ->and($aggregate['rows'][0]['tax_rule_id'])->toBe(0)
+        ->and($aggregate['rows'][0]['tax_rule_approved'])->toBeFalse();
+
+    $template = pos10DigunggungTemplate($world, approved: true);
+    $batch = pos10Batch($world, $template);
+
+    pos10RunJob($batch);
+    $batch->refresh();
+    $order->refresh();
+
+    expect($batch->status)->toBe(CoretaxExportBatch::STATUS_FAILED)
+        ->and((string) $batch->error_message)->toContain('has not been approved by the external tax consultant (U6)')
+        ->and($order->coretax_export_batch_id)->toBeNull()
+        ->and($order->tax_status)->not->toBe(PosOrder::TAX_STATUS_EXPORTED);
+});
+
+test('refund header-only multi TaxRule dialokasikan proporsional terhadap nilai retur awal', function (): void {
+    $world = pos10World();
+    $ruleB = pos10Rule($world, 'B');
+    $ruleC = pos10Rule($world, 'C');
+
+    $order = pos10Order($world);
+    pos10ItemWithRule($world, $order, $world['taxRule'], '50000.00', '5500.00');
+    pos10ItemWithRule($world, $order, $ruleB, '30000.00', '3300.00');
+    pos10ItemWithRule($world, $order, $ruleC, '20000.00', '2200.00');
+
+    // Tanpa rincian item: alokasi memakai bobot DPP item pesanan asal (50% / 30% / 20%).
+    pos10Refund($world, $order, [
+        'dpp_amount' => '30000.00',
+        'tax_amount' => '3300.00',
+        'grand_total' => '33300.00',
+    ]);
+
+    $rows = collect(app(CoretaxDigunggungDataset::class)
+        ->aggregate($world['company']->id, $world['branch']->id, 2026, 3)['rows'])
+        ->keyBy('tax_rule_id');
+
+    expect($rows[$world['taxRule']->id]['refund_dpp'])->toBe('15000.00')
+        ->and($rows[$world['taxRule']->id]['refund_vat'])->toBe('1650.00')
+        ->and($rows[$ruleB->id]['refund_dpp'])->toBe('9000.00')
+        ->and($rows[$ruleB->id]['refund_vat'])->toBe('990.00')
+        ->and($rows[$ruleC->id]['refund_dpp'])->toBe('6000.00')
+        ->and($rows[$ruleC->id]['refund_vat'])->toBe('660.00')
+        ->and($rows[$ruleC->id]['net_dpp'])->toBe('14000.00');
+});
+
+test('refund 100 persen carry-over tidak diklaim, tidak menghasilkan baris ekspor, dan carry tampil di laporan', function (): void {
+    $world = pos10World();
+
+    $february = pos10Order($world, ['transacted_at' => '2026-02-10 10:00:00']);
+    $februaryItem = pos10Item($world, $february, '100000.00', '11000.00');
+
+    $refund = pos10Refund($world, $february, [
+        'refunded_at' => '2026-03-20 10:00:00',
+        'dpp_amount' => '40000.00',
+        'tax_amount' => '4400.00',
+        'grand_total' => '44400.00',
+    ]);
+    $refund->items()->create([
+        'pos_order_item_id' => $februaryItem->id,
+        'product_id' => $world['product']->id,
+        'quantity' => '1.00',
+        'dpp_amount' => '40000.00',
+        'tax_amount' => '4400.00',
+        'line_total' => '44400.00',
+    ]);
+
+    $dataset = app(CoretaxDigunggungDataset::class);
+    $aggregate = $dataset->aggregate($world['company']->id, $world['branch']->id, 2026, 3);
+
+    expect($aggregate['refund_ids'])->toBe([])
+        ->and($aggregate['rows'])->toHaveCount(1)
+        ->and($aggregate['rows'][0]['carry_to_amendment_amount'])->toBe('40000.00')
+        ->and($aggregate['rows'][0]['net_dpp'])->toBe('0.00')
+        ->and($aggregate['rows'][0]['net_vat'])->toBe('0.00');
+
+    $template = pos10DigunggungTemplate($world, approved: true);
+    $batch = pos10Batch($world, $template);
+
+    expect($dataset->rows($batch))->toHaveCount(0);
+
+    pos10RunJob($batch);
+    $batch->refresh();
+    $refund->refresh();
+
+    expect($batch->status)->toBe(CoretaxExportBatch::STATUS_FAILED)
+        ->and($refund->coretax_export_batch_id)->toBeNull();
+
+    $march = app(TaxReconciliationReportAction::class)->execute($world['branch']->id, 2026, 3, $world['company']->id);
+
+    expect($march['vat_output_digunggung']['carry_to_amendment_amount'])->toBe('40000.00')
+        ->and($march['vat_output_digunggung']['net_vat'])->toBe('0.00');
+});
+
+test('pembulatan PPN retur tidak membuat net_vat negatif dan refund tetap diklaim', function (): void {
+    $world = pos10World();
+    $order = pos10Order($world);
+    $item = pos10Item($world, $order, '100000.00', '11000.00');
+
+    $refund = pos10Refund($world, $order, [
+        'dpp_amount' => '100000.00',
+        'tax_amount' => '11000.01',
+        'grand_total' => '111000.01',
+    ]);
+    $refund->items()->create([
+        'pos_order_item_id' => $item->id,
+        'product_id' => $world['product']->id,
+        'quantity' => '1.00',
+        'dpp_amount' => '100000.00',
+        'tax_amount' => '11000.01',
+        'line_total' => '111000.01',
+    ]);
+
+    $aggregate = app(CoretaxDigunggungDataset::class)
+        ->aggregate($world['company']->id, $world['branch']->id, 2026, 3);
+
+    expect($aggregate['rows'][0]['net_vat'])->toBe('0.00')
+        ->and($aggregate['refund_ids'])->toBe([$refund->id]);
+});
+
+test('batch gagal setelah klaim melepas coretax_export_batch_id pesanan', function (): void {
+    $world = pos10World();
+    $order = pos10Order($world);
+    pos10Item($world, $order, '100000.00', '11000.00');
+
+    $template = pos10DigunggungTemplate($world, approved: true);
+    $template->forceFill(['mapping_config' => []])->save();
+
+    $batch = pos10Batch($world, $template);
+
+    pos10RunJob($batch);
+    $batch->refresh();
+    $order->refresh();
+
+    expect($batch->status)->toBe(CoretaxExportBatch::STATUS_FAILED)
+        ->and((string) $batch->error_message)->toBe('Pembuatan berkas ekspor gagal. Hubungi administrator.')
+        ->and($order->coretax_export_batch_id)->toBeNull()
+        ->and($order->tax_status)->not->toBe(PosOrder::TAX_STATUS_EXPORTED);
+});
+
+test('pesanan digunggung terlambat setelah batch selesai berstatus amendment_draft', function (): void {
+    $world = pos10World();
+    $first = pos10Order($world);
+    pos10Item($world, $first, '100000.00', '11000.00');
+
+    $template = pos10DigunggungTemplate($world, approved: true);
+    $batch = pos10Batch($world, $template);
+
+    pos10RunJob($batch);
+    expect($batch->refresh()->status)->toBe(CoretaxExportBatch::STATUS_COMPLETED);
+
+    $late = pos10Order($world);
+    pos10Item($world, $late, '50000.00', '5500.00');
+
+    $result = app(IssuePosTaxDocumentAction::class)->execute($late);
+
+    expect($result->tax_status)->toBe(PosOrder::TAX_STATUS_AMENDMENT_DRAFT)
+        ->and($result->coretax_export_batch_id)->toBeNull();
+});
+
+test('B2B menerima NIK 16 digit sebagai identitas pembeli', function (): void {
+    $world = pos10World();
+    $order = pos10Order($world, [
+        'tax_treatment' => PosOrder::TAX_TREATMENT_STANDARD_TAX_INVOICE,
+        'counterparty_name' => 'Budi Santoso',
+        'counterparty_npwp_16' => null,
+        'counterparty_nik' => '3201234567890123',
+        'counterparty_nitku_22' => '3201234567890123000001',
+    ]);
+    pos10Item($world, $order, '200000.00', '22000.00');
+
+    $result = app(IssuePosTaxDocumentAction::class)->execute($order);
+    $invoice = TaxInvoice::query()->findOrFail($result->tax_invoice_id);
+
+    expect($invoice->counterparty_nik)->toBe('3201234567890123')
+        ->and($invoice->counterparty_npwp_16)->toBeNull()
+        ->and($invoice->counterparty_name)->toBe('Budi Santoso');
+});
+
+test('nota retur B2B pada periode tutup ditunda tanpa 422 saat deferral diizinkan', function (): void {
+    $world = pos10World();
+    $order = pos10Order($world, [
+        'tax_treatment' => PosOrder::TAX_TREATMENT_STANDARD_TAX_INVOICE,
+        'counterparty_name' => 'PT Pembeli Korporat',
+        'counterparty_npwp_16' => '0123456789012345',
+        'counterparty_nitku_22' => '0123456789012345678901',
+        'transacted_at' => '2026-03-10 10:00:00',
+    ]);
+    pos10Item($world, $order, '200000.00', '22000.00');
+
+    $issued = app(IssuePosTaxDocumentAction::class)->execute($order);
+    expect($issued->tax_invoice_id)->not->toBeNull();
+
+    PeriodClosing::factory()->closed()->create([
+        'company_id' => $world['company']->id,
+        'fiscal_year_id' => $world['fiscalYear']->id,
+        'closing_type' => 'monthly',
+        'period_year' => 2026,
+        'period_month' => 3,
+    ]);
+
+    $refund = pos10Refund($world, $issued, ['refunded_at' => '2026-03-20 10:00:00']);
+
+    $deferred = app(IssuePosTaxDocumentAction::class)->execute($refund);
+
+    expect($deferred->nota_retur_tax_invoice_id)->toBeNull()
+        ->and(TaxInvoice::query()->where('document_kind', TaxInvoice::KIND_NOTA_RETUR)->count())->toBe(0);
+
+    expect(fn () => app(IssuePosTaxDocumentAction::class)->execute($refund->refresh(), false))
+        ->toThrow(ValidationException::class);
+});
+
+test('pesanan open bill dan batal ditolak sebelum dokumen pajak diterbitkan', function (): void {
+    $world = pos10World();
+
+    $openBill = pos10Order($world, ['status' => PosOrder::STATUS_OPEN_BILL]);
+    pos10Item($world, $openBill);
+
+    expect(fn () => app(IssuePosTaxDocumentAction::class)->execute($openBill))
+        ->toThrow(ValidationException::class);
+
+    expect(TaxInvoice::query()->count())->toBe(0)
+        ->and(TaxDocumentLine::query()->where('taxable_type', PosOrder::class)->count())->toBe(0);
+
+    $cancelled = pos10Order($world, ['status' => PosOrder::STATUS_CANCELLED]);
+    pos10Item($world, $cancelled);
+
+    expect(fn () => app(IssuePosTaxDocumentAction::class)->execute($cancelled))
+        ->toThrow(ValidationException::class);
+});
+
+test('vat_summary memasukkan PPN digunggung dan timing difference memuat retur lintas periode', function (): void {
+    $world = pos10World();
+
+    $february = pos10Order($world, ['transacted_at' => '2026-02-10 10:00:00']);
+    $februaryItem = pos10Item($world, $february, '100000.00', '11000.00');
+
+    $march = pos10Order($world, ['transacted_at' => '2026-03-10 10:00:00']);
+    pos10Item($world, $march, '100000.00', '11000.00');
+
+    // Retur masa pajak Maret atas omzet Februari, tetapi GL bergeser ke April.
+    $refund = pos10Refund($world, $february, [
+        'refunded_at' => '2026-03-31 10:00:00',
+        'dpp_amount' => '20000.00',
+        'tax_amount' => '2200.00',
+        'grand_total' => '22200.00',
+    ]);
+    $refund->forceFill(['effective_posting_date' => '2026-04-02'])->save();
+    $refund->items()->create([
+        'pos_order_item_id' => $februaryItem->id,
+        'product_id' => $world['product']->id,
+        'quantity' => '1.00',
+        'dpp_amount' => '20000.00',
+        'tax_amount' => '2200.00',
+        'line_total' => '22200.00',
+    ]);
+
+    $report = app(TaxReconciliationReportAction::class)
+        ->execute($world['branch']->id, 2026, 3, $world['company']->id);
+
+    expect($report['vat_output_digunggung']['net_vat'])->toBe('8800.00')
+        ->and($report['vat_output_digunggung']['spt_vat_posted_in_other_gl_period'])->toBe('-2200.00')
+        ->and($report['vat_output_digunggung']['gl_vs_spt_timing_difference_vat'])->toBe('-2200.00')
+        ->and($report['vat_summary']['net_ppn_payable_idr'])->toBe('8800.00')
+        ->and($report['vat_summary']['position'])->toBe('kurang_bayar');
+
+    $april = app(TaxReconciliationReportAction::class)
+        ->execute($world['branch']->id, 2026, 4, $world['company']->id);
+
+    expect($april['vat_output_digunggung']['gl_vat_from_other_spt_period'])->toBe('-2200.00')
+        ->and($april['vat_output_digunggung']['gl_vs_spt_timing_difference_vat'])->toBe('2200.00');
 });

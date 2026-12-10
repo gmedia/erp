@@ -9193,5 +9193,6 @@
     "pos.mdr_exceeds_amount": "Biaya MDR tidak boleh melebihi nominal pembayaran.",
     "pos.payments_not_allowed_for_open_bill": "Open bill tidak boleh memuat pembayaran. Gunakan endpoint pembayaran saat pelunasan.",
     "pos.payments_required_for_checkout": "Checkout memerlukan minimal satu pembayaran.",
-    "pos.auth_throttle": "Terlalu banyak percobaan masuk. Coba lagi dalam :seconds detik."
+    "pos.auth_throttle": "Terlalu banyak percobaan masuk. Coba lagi dalam :seconds detik.",
+    "tax_invoices.pos_order_status_not_issuable": "Dokumen pajak tidak dapat diterbitkan untuk pesanan berstatus :status."
 }

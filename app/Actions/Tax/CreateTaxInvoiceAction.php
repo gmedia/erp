@@ -5,7 +5,6 @@ namespace App\Actions\Tax;
 use App\Actions\Currency\ResolveExchangeRateAction;
 use App\Actions\Tax\Concerns\InteractsWithTaxInvoicePeriod;
 use App\Models\Currency;
-use App\Models\Customer;
 use App\Models\CustomerInvoice;
 use App\Models\PosOrder;
 use App\Models\PosOrderItem;
@@ -139,7 +138,7 @@ class CreateTaxInvoiceAction
     private function sourceCurrency(CustomerInvoice|SupplierBill|PosOrder|PosRefund $source): string
     {
         if ($source instanceof PosRefund) {
-            $order = $source->order()->first();
+            $order = $source->order;
 
             return (string) ($order instanceof PosOrder ? $order->currency : Currency::BASE_IDR);
         }
@@ -169,22 +168,19 @@ class CreateTaxInvoiceAction
             return $this->counterpartySnapshot($source->supplier);
         }
 
-        $order = $source instanceof PosRefund ? $source->order()->first() : $source;
+        $order = $source instanceof PosRefund ? $source->order : $source;
 
         if (! $order instanceof PosOrder) {
             throw new InvalidArgumentException('POS tax invoice source has no order snapshot.');
         }
 
-        $customerName = $order->customer_id !== null
-            ? Customer::query()->whereKey($order->customer_id)->value('name')
-            : null;
-
+        // Relasi `customer` sudah eager-loaded bersama sumber (tanpa query tambahan per faktur).
         return [
-            'counterparty_name' => (string) ($order->counterparty_name ?? $customerName ?? ''),
+            'counterparty_name' => (string) ($order->counterparty_name ?? ($order->customer_id !== null ? $order->customer->name : '')),
             'counterparty_npwp_16' => $order->counterparty_npwp_16,
             'counterparty_nik' => $order->counterparty_nik,
             'counterparty_nitku_22' => $order->counterparty_nitku_22,
-            'counterparty_address' => $order->counterparty_address ?? $order->customer()->value('address'),
+            'counterparty_address' => $order->counterparty_address ?? ($order->customer_id !== null ? $order->customer->address : null),
         ];
     }
 

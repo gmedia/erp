@@ -37,6 +37,18 @@ class IssuePosTaxDocumentAction
 
     private const IDENTITY_PATTERN_22 = '/\A\d{22}\z/';
 
+    /**
+     * Status pesanan yang belum final: dokumen pajak tidak boleh diterbitkan sebelum lunas
+     * (`open_bill`) atau ketika pesanan sudah batal/void.
+     *
+     * @var list<string>
+     */
+    private const NON_FINAL_STATUSES = [
+        PosOrder::STATUS_OPEN_BILL,
+        PosOrder::STATUS_CANCELLED,
+        PosOrder::STATUS_VOIDED,
+    ];
+
     public function __construct(
         private readonly CreateTaxInvoiceAction $createTaxInvoice,
         private readonly GenerateDefaultDocumentNumberAction $numbers,
@@ -45,7 +57,7 @@ class IssuePosTaxDocumentAction
     public function execute(PosOrder|PosRefund $document, bool $allowClosedPeriodDeferral = true): PosOrder|PosRefund
     {
         return $document instanceof PosRefund
-            ? $this->issueNotaRetur($document)
+            ? $this->issueNotaRetur($document, $allowClosedPeriodDeferral)
             : $this->issueOrder($document, $allowClosedPeriodDeferral);
     }
 
@@ -56,6 +68,12 @@ class IssuePosTaxDocumentAction
 
             if ($locked->tax_invoice_id !== null || $locked->coretax_export_batch_id !== null) {
                 return $locked;
+            }
+
+            if (in_array($locked->status, self::NON_FINAL_STATUSES, true)) {
+                throw ValidationException::withMessages([
+                    'status' => __('tax_invoices.pos_order_status_not_issuable', ['status' => $locked->status]),
+                ]);
             }
 
             $this->syncTaxLines($locked);
@@ -117,9 +135,9 @@ class IssuePosTaxDocumentAction
         return $order->refresh();
     }
 
-    private function issueNotaRetur(PosRefund $refund): PosRefund
+    private function issueNotaRetur(PosRefund $refund, bool $allowClosedPeriodDeferral): PosRefund
     {
-        return DB::transaction(function () use ($refund): PosRefund {
+        return DB::transaction(function () use ($refund, $allowClosedPeriodDeferral): PosRefund {
             $locked = PosRefund::query()->lockForUpdate()->findOrFail($refund->getKey());
 
             if ($locked->nota_retur_tax_invoice_id !== null) {
@@ -140,6 +158,19 @@ class IssuePosTaxDocumentAction
             }
 
             $refundedAt = Carbon::parse($locked->refunded_at);
+
+            // Retur offline yang masuk setelah masa pajaknya ditutup: tanpa deferral eksplisit
+            // tetap ditolak; dengan deferral dibiarkan tanpa nota retur agar sinkronisasi kasir
+            // tidak gagal 422 dan dapat ditindaklanjuti Admin Pajak.
+            if ($this->isDatePeriodClosed($refundedAt, (int) $locked->company_id, (int) $locked->branch_id)) {
+                if (! $allowClosedPeriodDeferral) {
+                    throw ValidationException::withMessages([
+                        'tax_date' => __('period_closings.posting_locked', ['date' => $refundedAt->toDateString()]),
+                    ]);
+                }
+
+                return $locked;
+            }
 
             $taxInvoice = $this->createTaxInvoice->execute([
                 'source_type' => PosRefund::class,
@@ -247,7 +278,14 @@ class IssuePosTaxDocumentAction
      */
     private function isTaxPeriodClosed(PosOrder $order): bool
     {
-        $date = $order->transacted_at->copy();
+        return $this->isDatePeriodClosed($order->transacted_at->copy(), (int) $order->company_id, (int) $order->branch_id);
+    }
+
+    /**
+     * Tanggal transaksi/retur berada pada FiscalYear yang tutup atau periode yang dikunci.
+     */
+    private function isDatePeriodClosed(Carbon $date, int $companyId, int $branchId): bool
+    {
         $fiscalYear = FiscalYear::query()
             ->whereDate('start_date', '<=', $date->toDateString())
             ->whereDate('end_date', '>=', $date->toDateString())
@@ -260,8 +298,8 @@ class IssuePosTaxDocumentAction
         return app(AssertPeriodOpenForPostingAction::class)->isLocked(
             (int) $fiscalYear->getKey(),
             $date,
-            (int) $order->company_id,
-            (int) $order->branch_id,
+            $companyId,
+            $branchId,
         );
     }
 

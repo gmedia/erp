@@ -45,15 +45,18 @@ class TaxReconciliationReportAction
 
         $outputNet = $this->netOf($outputVat);
         $inputNet = $this->netOf($inputVat);
+        $digunggung = $this->digunggungSummary($branchId, $taxPeriodYear, $taxPeriodMonth, $companyId);
 
-        $netPpnPayable = bcsub($outputNet['ppn'], $inputNet['ppn'], 2);
+        // PKP ritel: PPN keluaran Digunggung wajib ikut mengurangi PPN masukan supplier,
+        // jika tidak laporan salah menyatakan lebih_bayar.
+        $netPpnPayable = bcsub(bcadd($outputNet['ppn'], $digunggung['net_vat'], 2), $inputNet['ppn'], 2);
 
         return [
             'period' => ['tax_period_year' => $taxPeriodYear, 'tax_period_month' => $taxPeriodMonth],
             'branch_id' => $branchId,
             'vat_output' => $outputNet + ['count_by_status' => $outputVat['count_by_status']],
             'vat_input' => $inputNet + ['count_by_status' => $inputVat['count_by_status']],
-            'vat_output_digunggung' => $this->digunggungSummary($branchId, $taxPeriodYear, $taxPeriodMonth, $companyId),
+            'vat_output_digunggung' => $digunggung,
             'vat_summary' => [
                 'net_ppn_payable_idr' => $netPpnPayable,
                 'position' => $this->position($netPpnPayable),

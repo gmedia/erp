@@ -82,9 +82,10 @@ class CoretaxExportTemplate extends Model
     ];
 
     /**
-     * Jenis ekspor PPN Digunggung ritel POS. Didaftarkan terpisah dari `EXPORT_TYPES` karena batch
-     * digunggung dibangkitkan oleh `CoretaxDigunggungDataset` (agregasi `pos_orders`), bukan oleh
-     * daftar `TaxInvoice` individual, sehingga validasi API faktur tidak boleh memakainya.
+     * Jenis ekspor PPN Digunggung ritel POS. Batch digunggung dibangkitkan oleh
+     * `CoretaxDigunggungDataset` (agregasi `pos_orders`), bukan oleh daftar `TaxInvoice` individual.
+     * Tetap termasuk `EXPORT_TYPES` agar `POST /api/coretax-exports` menerima jenis ini; resolver
+     * dataset memilih pembangkit yang tepat berdasarkan `export_type`.
      *
      * @var list<string>
      */
@@ -100,6 +101,7 @@ class CoretaxExportTemplate extends Model
         self::TYPE_VAT_OUTPUT_XML,
         self::TYPE_VAT_INPUT_CSV,
         self::TYPE_NOTA_RETUR_XML,
+        ...self::DIGUNGGUNG_TYPES,
         self::TYPE_WITHHOLDING_BUPOT_XML,
         self::TYPE_WITHHOLDING_BUPOT_CSV,
         ...self::BUPOT21_TYPES,
