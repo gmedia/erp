@@ -125,7 +125,7 @@ export async function editPurchaseOrder(
             }
 
             const detailResponse = await fetch(
-                `/api/purchase-orders/${row.id}`,
+                `/api/purchase-orders/${row.ulid}`,
                 {
                     headers: {
                         Accept: 'application/json',
@@ -173,7 +173,7 @@ export async function editPurchaseOrder(
             };
 
             const updateResponse = await fetch(
-                `/api/purchase-orders/${row.id}`,
+                `/api/purchase-orders/${row.ulid}`,
                 {
                     method: 'PUT',
                     headers: {

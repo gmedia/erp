@@ -25,6 +25,7 @@ export interface ApPaymentAllocation {
 }
 
 export interface ApPayment extends BaseEntity {
+    ulid: string;
     payment_number: string | null;
     supplier: SimpleEntity | null;
     branch: SimpleEntity | null;

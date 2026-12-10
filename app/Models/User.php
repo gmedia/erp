@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Models\Concerns\HasPublicUlid;
 use App\Models\Concerns\LogsFinancialActivity;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Collection;
@@ -20,6 +21,7 @@ use Laravel\Sanctum\PersonalAccessToken;
 
 /**
  * @property int $id
+ * @property string $ulid
  * @property string $name
  * @property string $email
  * @property Carbon|null $email_verified_at
@@ -57,7 +59,7 @@ use Laravel\Sanctum\PersonalAccessToken;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory, LogsFinancialActivity, Notifiable, TwoFactorAuthenticatable;
+    use HasApiTokens, HasFactory, HasPublicUlid, LogsFinancialActivity, Notifiable, TwoFactorAuthenticatable;
 
     /**
      * The attributes that are mass assignable.

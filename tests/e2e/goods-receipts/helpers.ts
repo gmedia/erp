@@ -219,7 +219,7 @@ export async function editGoodsReceipt(
             }
 
             const detailResponse = await fetch(
-                `/api/goods-receipts/${row.id}`,
+                `/api/goods-receipts/${row.ulid}`,
                 {
                     headers: {
                         Accept: 'application/json',
@@ -264,7 +264,7 @@ export async function editGoodsReceipt(
             };
 
             const updateResponse = await fetch(
-                `/api/goods-receipts/${row.id}`,
+                `/api/goods-receipts/${row.ulid}`,
                 {
                     method: 'PUT',
                     headers: {
