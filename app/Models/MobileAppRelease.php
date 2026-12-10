@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property string $ulid
  * @property string $version_name
  * @property int $version_code
  * @property int $min_supported_version_code
@@ -29,6 +31,8 @@ use Illuminate\Support\Carbon;
  */
 class MobileAppRelease extends Model
 {
+    use HasPublicUlid;
+
     /**
      * @var list<string>
      */

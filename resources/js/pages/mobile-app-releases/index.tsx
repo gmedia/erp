@@ -57,7 +57,7 @@ export default function MobileAppReleasesPage() {
 
     const handleToggle = (release: MobileAppRelease) =>
         setActive.mutate({
-            id: release.id,
+            ulid: release.ulid,
             active: !release.is_active,
         });
 
