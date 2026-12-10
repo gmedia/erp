@@ -10,6 +10,9 @@ use App\Models\CoaVersion;
 use App\Models\CustomerInvoice;
 use App\Models\FiscalYear;
 use App\Models\GoodsReceipt;
+use App\Models\PosOrder;
+use App\Models\PosRefund;
+use App\Models\PosStockVariance;
 use App\Models\PurchaseOrder;
 use App\Models\StockAdjustment;
 use App\Models\StockTransfer;
@@ -531,6 +534,9 @@ invariant('W7-04 only eligible document states produce stock movements', functio
             SupplierReturn::class => DB::table('supplier_returns')->where('id', $id)->value('status'),
             StockAdjustment::class => DB::table('stock_adjustments')->where('id', $id)->value('status'),
             StockTransfer::class => DB::table('stock_transfers')->where('id', $id)->value('status'),
+            PosOrder::class => DB::table('pos_orders')->where('id', $id)->value('status'),
+            PosRefund::class => DB::table('pos_refunds')->where('id', $id)->exists() ? 'refunded' : null,
+            PosStockVariance::class => DB::table('pos_stock_variances')->where('id', $id)->value('status'),
             default => null,
         };
 
@@ -538,6 +544,9 @@ invariant('W7-04 only eligible document states produce stock movements', functio
             GoodsReceipt::class, SupplierReturn::class => ['confirmed'],
             StockAdjustment::class => ['approved'],
             StockTransfer::class => ['in_transit', 'received'],
+            PosOrder::class => ['completed', 'late_period_review', 'refunded', 'partially_refunded', 'voided'],
+            PosRefund::class => ['refunded'],
+            PosStockVariance::class => ['resolved_via_receipt', 'resolved_via_transfer', 'resolved_via_inbound_adjustment'],
             default => [],
         };
 
