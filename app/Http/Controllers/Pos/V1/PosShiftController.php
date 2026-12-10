@@ -8,6 +8,7 @@ use App\Actions\Pos\RecordPosCashMovementAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsurePosTerminalContext;
+use App\Http\Resources\Pos\PosShiftResource;
 use App\Models\PosCashMovement;
 use App\Models\PosShift;
 use App\Models\PosTerminal;
@@ -249,32 +250,6 @@ class PosShiftController extends Controller
      */
     private function shiftPayload(PosShift $shift): array
     {
-        return [
-            'id' => (int) $shift->id,
-            'ulid' => $shift->ulid,
-            'company_id' => (int) $shift->company_id,
-            'branch_id' => (int) $shift->branch_id,
-            'warehouse_id' => (int) $shift->warehouse_id,
-            'pos_terminal_id' => (int) $shift->pos_terminal_id,
-            'shift_number' => $shift->shift_number,
-            'cashier_user_id' => (int) $shift->cashier_user_id,
-            'closed_by_user_id' => $shift->closed_by_user_id !== null ? (int) $shift->closed_by_user_id : null,
-            'approved_variance_by_user_id' => $shift->approved_variance_by_user_id !== null
-                ? (int) $shift->approved_variance_by_user_id
-                : null,
-            'status' => $shift->status,
-            'opened_at' => $shift->opened_at->toIso8601String(),
-            'closed_at' => $shift->closed_at?->toIso8601String(),
-            'opening_cash_amount' => bcadd((string) $shift->opening_cash_amount, '0', 2),
-            'expected_cash_amount' => bcadd((string) $shift->expected_cash_amount, '0', 2),
-            'counted_cash_amount' => $shift->counted_cash_amount !== null
-                ? bcadd((string) $shift->counted_cash_amount, '0', 2)
-                : null,
-            'cash_variance_amount' => bcadd((string) $shift->cash_variance_amount, '0', 2),
-            'closing_journal_entry_id' => $shift->closing_journal_entry_id !== null
-                ? (int) $shift->closing_journal_entry_id
-                : null,
-            'notes' => $shift->notes,
-        ];
+        return (new PosShiftResource($shift))->resolve();
     }
 }

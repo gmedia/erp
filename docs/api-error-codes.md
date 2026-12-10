@@ -369,7 +369,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `pos.variance_supervisor_unauthorized` | 403 | `PATCH /api/pos/v1/shifts/{posShift}` | The supervisor credentials, permission, or branch access are not valid for this cash variance approval. |
 | `pos.variance_supervisor_throttled` | 429 | `PATCH /api/pos/v1/shifts/{posShift}` | Too many supervisor approval attempts for this cash variance. Try again later. |
 | `pos.counter_account_equals_drawer` | 422 | `POST /api/pos/v1/shifts`, `POST /api/pos/v1/cash-movements`, `PATCH /api/pos/v1/shifts/{posShift}` | The counter account must differ from the POS cash drawer account. |
-| `pos.shift_not_open` | 409 | `POST /api/pos/v1/orders` | There is no open cashier shift on this POS terminal. Open a shift first. |
+| `pos.shift_not_open` | 409 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/cancel`, `POST /api/pos/v1/orders/{posOrder}/refunds` | There is no open cashier shift on this POS terminal. Open a shift first. |
 | `pos.order_not_open_bill` | 409 | `PATCH /api/pos/v1/orders/{posOrder}`, `POST /api/pos/v1/orders/{posOrder}/payments` | Only open bills without recorded payments can be changed. |
 | `pos.payment_proof_required` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments` | This POS terminal requires a payment proof for non-cash payments. Upload it or defer the upload. |
 | `pos.payment_gateway_not_configured` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments` | This POS terminal has no active payment gateway configuration. |
@@ -378,7 +378,6 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `pos.payment_exceeds_remaining` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments` | A non-cash payment exceeds the remaining amount due. |
 | `pos.insufficient_online_stock` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments` | Online stock at this POS warehouse is insufficient to complete the order. |
 | `pos.no_open_posting_period` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments`, `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | No open fiscal period is available for the POS order posting date. |
-| `pos.shift_not_open` | 409 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/cancel`, `POST /api/pos/v1/orders/{posOrder}/refunds` | There is no open cashier shift on this POS terminal. Open a shift first. |
 | `pos.resource_not_found` | 404 | `GET\|PATCH /api/pos/v1/orders/{posOrder}`, `GET /api/pos/v1/orders/{posOrder}/receipt`, `GET /api/pos/v1/orders/{posOrder}/payment-status`, `POST /api/pos/v1/payments/{posPayment}/proof` | The POS order or payment was not found for this company and branch. |
 | `pos.order_not_voidable` | 409 | `POST /api/pos/v1/orders/{posOrder}/cancel` | Only open bills or completed orders can be cancelled or voided. Completed orders with a tax invoice, CoreTax export, or a closed posting period must be refunded via Nota Retur instead. |
 | `pos.order_not_refundable` | 409 | `POST /api/pos/v1/orders/{posOrder}/refunds` | Only completed orders can be refunded. |
@@ -393,6 +392,10 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `pos.variance_replenishment_stock_insufficient` | 422 | `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | Physical stock, lots, or serials at the POS warehouse are still insufficient to reconcile this variance. |
 | `pos.stock_variance_counter_account_invalid` | 422 | `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | The counter account is invalid, not postable, or the same as the POS inventory shortage clearing account. |
 | `pos.stock_variance_order_not_reconcilable` | 409 | `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | A voided or cancelled POS order cannot be reconciled. |
+| `pos.terminal_in_use` | 422 | `DELETE /api/pos/terminals/{posTerminal}` | This POS terminal already has shifts or orders and cannot be deleted. Deactivate it instead. |
+| `pos.shift_not_closing_review` | 409 | `POST /api/pos/shifts/{posShift}/approve-variance` | Only a POS shift awaiting variance review can be approved. |
+| `pos.terminal_has_active_shift` | 422 | `PUT /api/pos/terminals/{posTerminal}` | This POS terminal still has an open or closing-review shift. Close the shift before changing its branch, warehouse, or cash drawer account. |
+| `pos.warehouse_branch_mismatch` | 422 | `POST /api/pos/terminals`, `PUT /api/pos/terminals/{posTerminal}` | The selected warehouse does not belong to the terminal branch. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 
