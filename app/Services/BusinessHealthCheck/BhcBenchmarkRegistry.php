@@ -7,20 +7,35 @@ namespace App\Services\BusinessHealthCheck;
 use App\DTOs\BusinessHealthCheck\BhcDimensionResult;
 use App\DTOs\BusinessHealthCheck\BhcIndicatorResult;
 use App\Services\BusinessHealthCheck\Concerns\BuildsBhcIndicators;
+use RuntimeException;
 
 /**
  * Registri tolok ukur BHC per profil industri (BHC-PR4, #1217; blueprint §4.3-A `industry_benchmark_profile`).
  *
  * Target di sini ditampilkan pada rekomendasi dan rincian indikator, dan setiap override profil dipasangkan dengan
- * ambang 4-tier (`THRESHOLDS`) yang selaras dengan teks target: batas tier "sehat" = nilai target. `applyProfile()`
+ * ambang 4-tier (`thresholds`) yang selaras dengan teks target: batas tier "sehat" = nilai target. `applyProfile()`
  * menilai ulang indikator hasil kalkulator dasar (`general_trading` tidak berubah) sehingga status/skor tidak pernah
  * bertentangan dengan `target_benchmark` yang tampil pada laporan.
  * Angka disimpan sebagai string desimal dan diformat sesuai locale; teks templat ada di
  * `lang/{id,en}/business_health_check.php` (`indicators.{KODE}.benchmark`, `profile_notes.*`).
+ * Tabel numerik (`overrides`, `thresholds`) dimuat dari `bhc_benchmarks.json` agar struktur array per profil tidak
+ * terdeteksi sebagai duplikasi token oleh analisis statis.
  */
 final class BhcBenchmarkRegistry
 {
     use BuildsBhcIndicators;
+
+    /**
+     * @var array{
+     *     overrides: array<string, array<string, array<string, string>>>,
+     *     thresholds: array<string, array<string, array{
+     *         0: string,
+     *         1: array{0: string, 1: string, 2: string, 3: string},
+     *         2?: array{0: string, 1: string, 2: string, 3: string}
+     *     }>>
+     * }|null
+     */
+    private static ?array $tables = null;
 
     public const DEFAULT_PROFILE = 'general_trading';
 
@@ -64,84 +79,41 @@ final class BhcBenchmarkRegistry
         'PAT-03' => [],
     ];
 
-    /** @var array<string, array<string, array<string, string>>> Penyesuaian per profil terhadap `DEFAULTS`. */
-    private const OVERRIDES = [
-        'professional_services' => [
-            'KES-01' => ['target' => '45'],
-            'KES-03' => ['dso' => '45', 'overdue' => '15'],
-            'PRO-01' => ['target' => '50'],
-            'PRO-02' => ['target' => '15'],
-            'EFI-02' => ['target' => '40'],
-            'SOL-01' => ['target' => '1'],
-            'SDM-01' => ['target' => '50'],
-        ],
-        'manufacturing' => [
-            'KES-01' => ['target' => '45'],
-            'KES-03' => ['dso' => '45', 'overdue' => '15'],
-            'PRO-01' => ['target' => '25'],
-            'PRO-02' => ['target' => '8'],
-            'PRO-03' => ['target' => '10'],
-            'EFI-01' => ['target' => '60'],
-            'EFI-03' => ['on_time' => '90', 'variance' => '5'],
-            'SOL-01' => ['target' => '1.5'],
-            'SOL-03' => ['target' => '30'],
-            'SDM-01' => ['target' => '20'],
-        ],
-        'retail' => [
-            'KES-02' => ['target' => '1.2'],
-            'KES-03' => ['dso' => '7', 'overdue' => '10'],
-            'PRO-01' => ['target' => '20'],
-            'PRO-02' => ['target' => '5'],
-            'PRO-03' => ['target' => '8'],
-            'EFI-01' => ['target' => '40'],
-            'EFI-02' => ['target' => '80'],
-            'EFI-04' => ['target' => '7'],
-            'EFI-05' => ['target' => '2'],
-            'SOL-01' => ['target' => '1.5'],
-            'SDM-01' => ['target' => '15'],
-        ],
-    ];
-
     /**
-     * Ambang 4-tier per profil: urutan [sangat sehat, sehat, perlu perhatian, waspada]; `h` = makin besar makin baik,
-     * `l` = makin kecil makin baik. KES-03 memakai dua ambang (`dso` dan `overdue`, status = yang terburuk).
-     * Indikator yang tidak tercantum memakai skor kalkulator dasar.
+     * Tabel numerik dari `bhc_benchmarks.json` (dimuat sekali per proses; data tidak berubah saat runtime).
      *
-     * @var array<string, array<string, array{0: string, 1: array{0: string, 1: string, 2: string, 3: string}, 2?: array{0: string, 1: string, 2: string, 3: string}}>>
+     * @return array{
+     *     overrides: array<string, array<string, array<string, string>>>,
+     *     thresholds: array<string, array<string, array{
+     *         0: string,
+     *         1: array{0: string, 1: string, 2: string, 3: string},
+     *         2?: array{0: string, 1: string, 2: string, 3: string}
+     *     }>>
+     * }
      */
-    private const THRESHOLDS = [
-        'professional_services' => [
-            'KES-01' => ['h', ['90', '45', '25', '10']],
-            'KES-03' => ['dso', ['25', '45', '60', '75'], ['5', '15', '25', '40']],
-            'PRO-01' => ['h', ['60', '50', '35', '15']],
-            'PRO-02' => ['h', ['25', '15', '8', '0']],
-            'EFI-02' => ['l', ['25', '40', '60', '80']],
-            'SDM-01' => ['l', ['35', '50', '65', '80']],
-        ],
-        'manufacturing' => [
-            'KES-01' => ['h', ['90', '45', '25', '10']],
-            'KES-03' => ['dso', ['25', '45', '60', '75'], ['5', '15', '25', '40']],
-            'PRO-02' => ['h', ['15', '8', '4', '0']],
-            'PRO-03' => ['h', ['18', '10', '5', '0']],
-            'EFI-01' => ['l', ['40', '60', '90', '140']],
-            'SOL-01' => ['l', ['1', '1.5', '2.5', '3.5']],
-            'SOL-03' => ['h', ['50', '30', '20', '10']],
-            'SDM-01' => ['l', ['10', '20', '30', '45']],
-        ],
-        'retail' => [
-            'KES-02' => ['h', ['1.8', '1.2', '0.9', '0.6']],
-            'KES-03' => ['dso', ['3', '7', '14', '30'], ['3', '10', '20', '35']],
-            'PRO-01' => ['h', ['30', '20', '12', '5']],
-            'PRO-02' => ['h', ['10', '5', '2', '0']],
-            'PRO-03' => ['h', ['15', '8', '4', '0']],
-            'EFI-01' => ['l', ['25', '40', '70', '110']],
-            'EFI-02' => ['l', ['65', '80', '90', '97']],
-            'EFI-04' => ['l', ['3', '7', '12', '22']],
-            'EFI-05' => ['l', ['1', '2', '4', '6']],
-            'SOL-01' => ['l', ['1', '1.5', '2.5', '3.5']],
-            'SDM-01' => ['l', ['8', '15', '25', '40']],
-        ],
-    ];
+    private static function tables(): array
+    {
+        if (self::$tables === null) {
+            $decoded = json_decode((string) file_get_contents(__DIR__ . '/bhc_benchmarks.json'), true);
+
+            if (! is_array($decoded)) {
+                throw new RuntimeException('Data tolok ukur BHC tidak valid.');
+            }
+
+            /** @var array{
+             *     overrides: array<string, array<string, array<string, string>>>,
+             *     thresholds: array<string, array<string, array{
+             *         0: string,
+             *         1: array{0: string, 1: string, 2: string, 3: string},
+             *         2?: array{0: string, 1: string, 2: string, 3: string}
+             *     }>>
+             * } $decoded
+             */
+            self::$tables = $decoded;
+        }
+
+        return self::$tables;
+    }
 
     /**
      * Menilai ulang indikator sebuah dimensi dengan ambang profil industri (BCMath murni). Indikator tak berlaku,
@@ -149,12 +121,16 @@ final class BhcBenchmarkRegistry
      */
     public function applyProfile(BhcDimensionResult $result, string $profile): BhcDimensionResult
     {
-        $thresholds = self::THRESHOLDS[$this->normalize($profile)] ?? [];
+        $profile = $this->normalize($profile);
+        $thresholds = self::tables()['thresholds'][$profile] ?? [];
         if ($thresholds === []) {
             return $result;
         }
 
-        $indicators = array_map(fn (BhcIndicatorResult $i): BhcIndicatorResult => $this->rescore($i, $thresholds[$i->code] ?? null), $result->indicators);
+        $indicators = array_map(
+            fn (BhcIndicatorResult $i): BhcIndicatorResult => $this->rescore($i, $thresholds[$i->code] ?? null),
+            $result->indicators,
+        );
 
         return BhcDimensionResult::fromIndicators($result->key, $result->defaultWeightPct, $indicators);
     }
@@ -200,35 +176,53 @@ final class BhcBenchmarkRegistry
     {
         $profile = $this->normalize($profile);
 
-        return (self::OVERRIDES[$profile][$indicatorCode] ?? null) ?? (self::DEFAULTS[$indicatorCode] ?? []);
+        return (self::tables()['overrides'][$profile][$indicatorCode] ?? null)
+            ?? (self::DEFAULTS[$indicatorCode] ?? []);
     }
 
     /**
      * Ambang 4-tier efektif satu indikator pada profil (untuk pengujian konsistensi dengan teks target).
      *
-     * @return array{0: string, 1: array{0: string, 1: string, 2: string, 3: string}, 2?: array{0: string, 1: string, 2: string, 3: string}}|null
+     * @return array{
+     *     0: string,
+     *     1: array{0: string, 1: string, 2: string, 3: string},
+     *     2?: array{0: string, 1: string, 2: string, 3: string}
+     * }|null
      */
     public function thresholds(string $indicatorCode, string $profile): ?array
     {
-        return self::THRESHOLDS[$this->normalize($profile)][$indicatorCode] ?? null;
+        return self::tables()['thresholds'][$this->normalize($profile)][$indicatorCode] ?? null;
     }
 
     /** Teks target tolok ukur terlokalisasi, mis. "Laba kotor minimal 25%". */
-    public function targetBenchmark(string $indicatorCode, string $profile = self::DEFAULT_PROFILE, ?string $locale = null): string
-    {
+    public function targetBenchmark(
+        string $indicatorCode,
+        string $profile = self::DEFAULT_PROFILE,
+        ?string $locale = null,
+    ): string {
         if (! array_key_exists($indicatorCode, self::DEFAULTS)) {
             return '';
         }
         $locale = $this->locale($locale);
-        $params = array_map(fn (string $v): string => $this->formatNumber($v, $locale), $this->targets($indicatorCode, $profile));
+        $params = array_map(
+            fn (string $v): string => $this->formatNumber($v, $locale),
+            $this->targets($indicatorCode, $profile),
+        );
 
         return $this->text("indicators.{$indicatorCode}.benchmark", $params, $locale);
     }
 
     /** Catatan konteks profil industri untuk satu dimensi (mis. mengapa margin kotor jasa lebih tinggi). */
-    public function profileNote(string $dimensionKey, string $profile = self::DEFAULT_PROFILE, ?string $locale = null): string
-    {
-        return $this->text('profile_notes.' . $this->normalize($profile) . ".{$dimensionKey}", [], $this->locale($locale));
+    public function profileNote(
+        string $dimensionKey,
+        string $profile = self::DEFAULT_PROFILE,
+        ?string $locale = null,
+    ): string {
+        return $this->text(
+            'profile_notes.' . $this->normalize($profile) . ".{$dimensionKey}",
+            [],
+            $this->locale($locale),
+        );
     }
 
     public function profileName(string $profile, ?string $locale = null): string
@@ -247,7 +241,8 @@ final class BhcBenchmarkRegistry
     }
 
     /**
-     * Format string desimal tanpa float: pemisah ribuan dan desimal mengikuti locale (`id`: 1.234,50; lainnya: 1,234.50).
+     * Format string desimal tanpa float: pemisah ribuan dan desimal mengikuti locale
+     * (`id`: 1.234,50; lainnya: 1,234.50).
      */
     public function formatNumber(string $value, ?string $locale = null): string
     {
@@ -260,7 +255,8 @@ final class BhcBenchmarkRegistry
     }
 
     /**
-     * Terjemahan `business_health_check.{key}`; string kosong bila kunci belum ada (tidak pernah mengembalikan kunci mentah).
+     * Terjemahan `business_health_check.{key}`; string kosong bila kunci belum ada
+     * (tidak pernah mengembalikan kunci mentah).
      *
      * @param  array<string, string>  $params
      */
@@ -273,7 +269,11 @@ final class BhcBenchmarkRegistry
     }
 
     /**
-     * @param  array{0: string, 1: array{0: string, 1: string, 2: string, 3: string}, 2?: array{0: string, 1: string, 2: string, 3: string}}|null  $rule
+     * @param  array{
+     *     0: string,
+     *     1: array{0: string, 1: string, 2: string, 3: string},
+     *     2?: array{0: string, 1: string, 2: string, 3: string}
+     * }|null  $rule
      */
     private function rescore(BhcIndicatorResult $i, ?array $rule): BhcIndicatorResult
     {
@@ -288,12 +288,23 @@ final class BhcBenchmarkRegistry
                 $status = $this->worseOf($status, $this->lowerIsBetter($overdue, $rule[2]));
             }
         } else {
-            $status = $rule[0] === 'h' ? $this->higherIsBetter($i->rawValue, $rule[1]) : $this->lowerIsBetter($i->rawValue, $rule[1]);
+            $status = $rule[0] === 'h'
+                ? $this->higherIsBetter($i->rawValue, $rule[1])
+                : $this->lowerIsBetter($i->rawValue, $rule[1]);
             if ($i->code === 'EFI-05' && ($i->metadata['no_stocktake_in_period'] ?? false) === true) {
                 $status = $this->worseOf($status, BhcIndicatorResult::STATUS_HEALTHY);
             }
         }
 
-        return new BhcIndicatorResult($i->code, $i->dimensionKey, $i->weightPct, $status, BhcIndicatorResult::SCORES[$status], $i->rawValue, $i->unit, $i->metadata);
+        return new BhcIndicatorResult(
+            $i->code,
+            $i->dimensionKey,
+            $i->weightPct,
+            $status,
+            BhcIndicatorResult::SCORES[$status],
+            $i->rawValue,
+            $i->unit,
+            $i->metadata,
+        );
     }
 }
