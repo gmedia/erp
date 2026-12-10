@@ -21,6 +21,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\getJson;
@@ -325,6 +326,7 @@ describe('Migrasi COA manufaktur pada instalasi existing', function () {
 
         // Baris jurnal pada 11320.
         $fiscalYearId = DB::table('fiscal_years')->insertGetId([
+            'ulid' => strtolower((string) Str::ulid()),
             'name' => 'FY Upgrade', 'start_date' => '2026-01-01', 'end_date' => '2026-12-31',
             'status' => 'open', 'created_at' => now(), 'updated_at' => now(),
         ]);

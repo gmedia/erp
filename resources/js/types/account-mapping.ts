@@ -3,6 +3,7 @@ import { type EntityWithId } from './entity';
 export type AccountMappingType = 'merge' | 'split' | 'rename';
 
 export interface AccountMapping extends EntityWithId {
+    ulid: string;
     source_account_id: number;
     target_account_id: number;
     type: AccountMappingType;

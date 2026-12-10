@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\CoaVersionFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,6 +13,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property string $ulid
  * @property string $name
  * @property int|null $fiscal_year_id
  * @property string $status
@@ -37,7 +39,7 @@ use Illuminate\Support\Carbon;
 class CoaVersion extends Model
 {
     /** @use HasFactory<CoaVersionFactory> */
-    use HasFactory;
+    use HasFactory, HasPublicUlid;
 
     /**
      * The attributes that are mass assignable.

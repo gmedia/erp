@@ -1,8 +1,10 @@
 <?php
 
 use App\Models\Setting;
+use App\Support\Database\PublicUlidColumn;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Akun konsolidasi & section laporan (T4D-PR1, #1069).
@@ -126,6 +128,8 @@ return new class extends Migration
             }
 
             DB::table('accounts')->insert([
+                // Kolom ulid ditambah migrasi 2026_12_31_000015; ada saat up() dijalankan ulang.
+                ...(Schema::hasColumn('accounts', 'ulid') ? ['ulid' => PublicUlidColumn::generate()] : []),
                 'coa_version_id' => $coaVersionId,
                 'parent_id' => $parentId,
                 'code' => $code,

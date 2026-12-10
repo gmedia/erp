@@ -1,8 +1,10 @@
 <?php
 
+use App\Support\Database\PublicUlidColumn;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Akun Manufaktur (T4B-PR1, #1071) pada instalasi yang sudah ada:
@@ -121,6 +123,8 @@ return new class extends Migration
                 }
 
                 $accountId = DB::table('accounts')->insertGetId([
+                    // Kolom ulid ditambah migrasi 2026_12_31_000015; ada saat up() dijalankan ulang.
+                    ...(Schema::hasColumn('accounts', 'ulid') ? ['ulid' => PublicUlidColumn::generate()] : []),
                     ...$definition['attributes'],
                     'coa_version_id' => $coaVersionId,
                     'parent_id' => $parentId,
