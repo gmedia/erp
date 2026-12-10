@@ -34,19 +34,35 @@ class CancelActivePaymentIntentsAction
         $cancelled = 0;
 
         foreach ($intents as $intent) {
-            $this->cancelRemote($intent);
-
-            // Kondisional: pelunasan webhook yang masuk bersamaan tidak boleh ditimpa menjadi `cancelled`.
-            $cancelled += PaymentIntent::query()
-                ->whereKey($intent->id)
-                ->whereIn('status', [PaymentIntent::STATUS_CREATED, PaymentIntent::STATUS_AWAITING_PAYMENT])
-                ->update([
-                    'status' => PaymentIntent::STATUS_CANCELLED,
-                    'cancelled_at' => now(),
-                ]);
+            $cancelled += $this->cancelIntent($intent) ? 1 : 0;
         }
 
         return $cancelled;
+    }
+
+    /**
+     * Membatalkan satu instruksi aktif. False bila status sudah bergeser (mis. pelunasan webhook masuk
+     * bersamaan) sehingga tidak ada yang dibatalkan secara lokal.
+     */
+    public function cancelIntent(PaymentIntent $intent): bool
+    {
+        // Baca status terbaru: instruksi yang sudah dibatalkan/dilunasi tidak boleh memanggil penyedia lagi.
+        $current = PaymentIntent::query()->whereKey($intent->id)->value('status');
+
+        if (! in_array($current, [PaymentIntent::STATUS_CREATED, PaymentIntent::STATUS_AWAITING_PAYMENT], true)) {
+            return false;
+        }
+
+        $this->cancelRemote($intent);
+
+        // Kondisional: pelunasan webhook yang masuk bersamaan tidak boleh ditimpa menjadi `cancelled`.
+        return PaymentIntent::query()
+            ->whereKey($intent->id)
+            ->whereIn('status', [PaymentIntent::STATUS_CREATED, PaymentIntent::STATUS_AWAITING_PAYMENT])
+            ->update([
+                'status' => PaymentIntent::STATUS_CANCELLED,
+                'cancelled_at' => now(),
+            ]) > 0;
     }
 
     private function cancelRemote(PaymentIntent $intent): void

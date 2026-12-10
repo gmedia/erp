@@ -93,6 +93,9 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `payment_gateway.invoice_not_payable` | 422 | Pembuatan payment intent | This invoice has no outstanding balance or can no longer be paid. |
 | `payment_gateway.currency_not_supported_by_channel` | 422 | Pembuatan payment intent kanal VA/QRIS/e-wallet | This payment channel only supports IDR invoices. |
 | `payment_gateway.provider_request_failed` | 502 | Pembuatan payment intent (kegagalan jaringan/HTTP penyedia) | The payment provider could not process the request. Please try again later. |
+| `payment_gateway.intent_not_cancellable` | 422 | `POST /api/payment-intents/{paymentIntent}/cancel` (status sudah bukan `created`/`awaiting_payment`) | This payment instruction can no longer be cancelled. |
+| `payment_gateway.intent_not_in_review` | 422 | `POST /api/payment-intents/{paymentIntent}/replay` (status bukan `late_period_review`) | Only payments awaiting period review can be replayed. |
+| `payment_gateway.period_still_closed` | 422 | `POST /api/payment-intents/{paymentIntent}/replay` (periode/COA belum siap) | The posting period or chart of accounts is still not ready. Open the fiscal period or complete the account mapping, then replay again. |
 | `accounting.gl_setting_not_configured` | 422 | `ResolveControlAccountAction::resolveSettingAccount()` (posting konsolidasi/antar perusahaan) | The GL account for :setting is not configured, inactive, or not available in the applicable COA. |
 | `fx.rate_overlap` | 422 | `POST/PUT /api/exchange-rates` (kunci pesan validasi pada `effective_from`) | An exchange rate for this currency pair and rate type already covers part of this period. |
 | `fx.rate_not_found` | 422 | `GET /api/exchange-rates/resolve`; resolusi kurs internal (`ResolveExchangeRateAction`, dipakai transaksi valas) | No exchange rate for :from to :to on :date. Resolution fails closed and never falls back to an older rate. |
