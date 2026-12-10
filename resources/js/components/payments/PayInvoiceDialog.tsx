@@ -61,7 +61,11 @@ function newIdempotencyKey(): string {
         return cryptoApi.randomUUID();
     }
 
-    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+    const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+
+    return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join(
+        ''
+    );
 }
 
 function formatAmount(amount: string, currency: string): string {
