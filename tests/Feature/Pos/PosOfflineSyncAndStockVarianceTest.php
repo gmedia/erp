@@ -28,6 +28,7 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Models\Warehouse;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class)->group('pos');
@@ -654,7 +655,10 @@ test('sync offline melewati period closing memakai effective_posting_date April 
         ->and($order->tax_period_month)->toBe(3)
         ->and((string) $order->tax_status)->toBe(PosOrder::TAX_STATUS_PENDING_CLOSED_PERIOD_REVIEW)
         ->and($order->salesJournalEntry?->entry_date->format('Y-m-d'))->toBe("{$year}-04-01")
-        ->and($movement->moved_at->format('Y-m-d'))->toBe("{$year}-04-01");
+        // Penjaga kronologis PR7: moved_at = max(now(), effective_posting_date), tidak pernah
+        // disisipkan di belakang movement historis pada scope yang sama.
+        ->and($movement->moved_at->greaterThanOrEqualTo(Carbon::parse("{$year}-04-01")->startOfDay()))->toBeTrue()
+        ->and($movement->moved_at->greaterThanOrEqualTo(now()->startOfDay()))->toBeTrue();
 });
 
 test('sync offline tanpa AccountMapping tahun fiskal baru menyimpan late_period_review tanpa kehilangan data', function () {
