@@ -107,7 +107,7 @@ jobs:
         run: |
           for service in laravel.test laravel.test-2; do
             for attempt in $(seq 1 30); do
-              probe='grep -aqs octane:swoole /proc/[0-9]*/cmdline'
+              probe="grep -aqs '[o]ctane:swoole' /proc/[0-9]*/cmdline"
               if ./vendor/bin/sail exec -T "$service" sh -c "$probe" >/dev/null 2>&1; then
                 echo "Octane process is running on $service."
                 break

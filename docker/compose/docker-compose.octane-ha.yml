@@ -30,7 +30,7 @@ x-octane-app: &octane-app
         minio:
             condition: service_healthy
     healthcheck:
-        test: ['CMD-SHELL', 'grep -aqs octane:swoole /proc/[0-9]*/cmdline']
+        test: ['CMD-SHELL', "grep -aqs '[o]ctane:swoole' /proc/[0-9]*/cmdline"]
         interval: 10s
         timeout: 5s
         retries: 12
