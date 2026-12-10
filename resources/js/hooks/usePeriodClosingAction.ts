@@ -31,6 +31,7 @@ export function usePeriodClosingAction(
     >({
         endpoint: '/api/period-closings',
         queryKey: 'period-closings',
+        routeKey: 'ulid',
         successMessages: {
             close: t('periodClosings.closed'),
             reopen: t('periodClosings.reopened'),

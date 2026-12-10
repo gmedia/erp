@@ -29,6 +29,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\WithholdingTaxSlip;
 use App\Services\BusinessHealthCheck\BhcMetricContext;
+use App\Support\Database\PublicUlidColumn;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -69,6 +70,7 @@ function bhcJournal(array $w, Company $company, ?Branch $branch, string $date, A
 {
     static $n = 0;
     $id = DB::table('journal_entries')->insertGetId([
+        'ulid' => PublicUlidColumn::generate(),
         'company_id' => $company->id, 'branch_id' => $branch?->id, 'fiscal_year_id' => $w['fy']->id,
         'entry_number' => 'JV-BHC-' . (++$n), 'entry_date' => $date, 'description' => 'Jurnal umum',
         'status' => $status, 'journal_type' => 'general', 'reference' => $reference, 'created_at' => now(), 'updated_at' => now(),
@@ -231,6 +233,7 @@ it('memfilter cabang pada baris jurnal (jel.branch_id) untuk jurnal multi-cabang
     $w = bhcWorld();
     ['a' => $a, 'b1' => $b1, 'b2' => $b2, 'acc' => $c] = $w;
     $id = DB::table('journal_entries')->insertGetId([
+        'ulid' => PublicUlidColumn::generate(),
         'company_id' => $a->id, 'branch_id' => null, 'fiscal_year_id' => $w['fy']->id,
         'entry_number' => 'JV-BHC-IBC-1', 'entry_date' => '2026-03-15', 'description' => 'Jurnal lintas cabang',
         'status' => 'posted', 'journal_type' => 'general', 'created_at' => now(), 'updated_at' => now(),
@@ -685,6 +688,7 @@ it('mengisolasi dokumen pajak, ketepatan bayar tagihan, dan integritas buku besa
     // Jurnal tidak berimbang (satu sisi) pada perusahaan A, draft lampau, dan jurnal perusahaan B.
     $c = $w['acc'];
     $lone = DB::table('journal_entries')->insertGetId([
+        'ulid' => PublicUlidColumn::generate(),
         'company_id' => $w['a']->id, 'branch_id' => $w['b1']->id, 'fiscal_year_id' => $w['fy']->id, 'entry_number' => 'JV-BHC-LONE',
         'entry_date' => '2026-03-05', 'description' => 'Jurnal tidak berimbang', 'status' => 'posted', 'journal_type' => 'general',
         'created_at' => now(), 'updated_at' => now(),
@@ -751,6 +755,7 @@ it('mendeteksi jurnal draft lintas cabang (branch_id NULL) yang memiliki baris p
     $w = bhcWorld();
     $c = $w['acc'];
     $id = DB::table('journal_entries')->insertGetId([
+        'ulid' => PublicUlidColumn::generate(),
         'company_id' => $w['a']->id, 'branch_id' => null, 'fiscal_year_id' => $w['fy']->id, 'entry_number' => 'JV-BHC-XBR',
         'entry_date' => '2026-02-10', 'description' => 'Jurnal lintas cabang', 'status' => 'draft', 'journal_type' => 'general',
         'created_at' => now(), 'updated_at' => now(),

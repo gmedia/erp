@@ -12,6 +12,7 @@ export interface RecurringJournalLine {
 
 export interface RecurringJournal {
     id: number;
+    ulid: string;
     name: string;
     frequency: 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'annual';
     next_run_date: string;
