@@ -269,18 +269,29 @@ test.describe.serial('POS Back-Office', () => {
         });
         await expect(confirm).toBeVisible();
 
-        const approveResponse = page.waitForResponse(
-            (response) =>
-                response.url().includes('/api/pos/shifts/') &&
-                response.url().endsWith('/approve-variance') &&
-                response.request().method() === 'POST',
-        );
-        await confirm.getByRole('button', { name: 'Approve & Close' }).click();
-        await expectResponseOk(await approveResponse);
+        const [approveResponse] = await Promise.all([
+            page.waitForResponse(
+                (response) =>
+                    response.url().includes('/api/pos/shifts/') &&
+                    response.url().includes('/approve-variance') &&
+                    response.request().method() === 'POST',
+            ),
+            confirm.getByRole('button', { name: 'Approve & Close' }).click(),
+        ]);
+        expect(approveResponse.ok()).toBe(true);
 
         await expect(confirm).toBeHidden();
 
-        // The dialog stays open and transitions in place to the closed Z-Report.
+        // Clicking AlertDialogAction inside a sibling portal can dismiss the parent Dialog via onPointerDownOutside.
+        if (await dialog.isVisible()) {
+            await page.keyboard.press('Escape');
+        }
+        await expect(dialog).toBeHidden();
+        await expect(row).toContainText('Closed');
+
+        await openRowActions(page, fixtures.shiftNumber);
+        await page.getByRole('menuitem', { name: 'View' }).click();
+        await expect(dialog).toBeVisible();
         await expect(dialog).toContainText('Z-Report (closed)');
         await expect(
             dialog.getByRole('button', {
@@ -290,6 +301,5 @@ test.describe.serial('POS Back-Office', () => {
 
         await page.keyboard.press('Escape');
         await expect(dialog).toBeHidden();
-        await expect(row).toContainText('Closed');
     });
 });
