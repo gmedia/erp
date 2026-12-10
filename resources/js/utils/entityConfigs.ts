@@ -411,6 +411,7 @@ export const warehouseConfig = createComplexEntityConfig<Warehouse>({
     apiEndpoint: '/api/warehouses',
     exportEndpoint: '/api/warehouses/export',
     queryKey: ['warehouses'],
+    identifierKey: 'ulid',
     titleKey: 'page.warehouses.title',
     descriptionKey: 'page.warehouses.description',
     breadcrumbs: [
@@ -901,6 +902,7 @@ export const productCategoryConfig = createComplexEntityConfig<ProductCategory>(
         apiEndpoint: '/api/product-categories',
         exportEndpoint: '/api/product-categories/export',
         queryKey: ['product-categories'],
+        identifierKey: 'ulid',
         breadcrumbs: [
             {
                 title: 'Product Categories',
@@ -933,6 +935,7 @@ export const unitConfig = createComplexEntityConfig<Unit>({
     apiEndpoint: '/api/units',
     exportEndpoint: '/api/units/export',
     queryKey: ['units'],
+    identifierKey: 'ulid',
     breadcrumbs: [
         { title: 'Units', titleKey: 'page.units.title', href: '/units' },
     ],
@@ -959,6 +962,7 @@ export const productPriceConfig = createComplexEntityConfig<ProductPrice>({
     apiEndpoint: '/api/product-prices',
     exportEndpoint: '',
     queryKey: ['product-prices'],
+    identifierKey: 'ulid',
     titleKey: 'page.product_prices.title',
     descriptionKey: 'page.product_prices.description',
     breadcrumbs: [
@@ -1019,6 +1023,7 @@ export const productConfig = createComplexEntityConfig({
     apiEndpoint: '/api/products',
     exportEndpoint: '/api/products/export',
     queryKey: ['products'],
+    identifierKey: 'ulid',
     titleKey: 'page.products.title',
     descriptionKey: 'page.products.description',
     breadcrumbs: [
@@ -1179,6 +1184,7 @@ export const journalEntryConfig = createComplexEntityConfig<JournalEntry>({
     permissionPrefix: 'journal_entry',
     exportEndpoint: '/api/journal-entries/export',
     queryKey: ['journal-entries'],
+    identifierKey: 'ulid',
     titleKey: 'page.journal_entries.title',
     descriptionKey: 'page.journal_entries.description',
     breadcrumbs: [
@@ -2011,6 +2017,7 @@ export const recurringJournalConfig =
         permissionPrefix: 'recurring_journal',
         exportEndpoint: '/api/recurring-journals/export',
         queryKey: ['recurring-journals'],
+        identifierKey: 'ulid',
         titleKey: 'menu.recurring_journal',
         descriptionKey: 'page.recurring_journals.description',
         breadcrumbs: [
@@ -2051,6 +2058,7 @@ export const bankReconciliationConfig =
         permissionPrefix: 'bank_reconciliation',
         exportEndpoint: '/api/bank-reconciliations/export',
         queryKey: ['bank-reconciliations'],
+        identifierKey: 'ulid',
         titleKey: 'menu.bank_reconciliation',
         descriptionKey: 'page.bank_reconciliations.description',
         breadcrumbs: [
@@ -2086,6 +2094,7 @@ export const periodClosingConfig = createComplexEntityConfig<PeriodClosing>({
     permissionPrefix: 'period_closing',
     exportEndpoint: '/api/period-closings/export',
     queryKey: ['period-closings'],
+    identifierKey: 'ulid',
     titleKey: 'menu.period_closing',
     descriptionKey: 'page.period_closings.description',
     breadcrumbs: [

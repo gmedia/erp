@@ -10,6 +10,7 @@ use App\Models\CoaVersion;
 use App\Models\Company;
 use App\Services\BusinessHealthCheck\BhcBenchmarkRegistry;
 use App\Services\BusinessHealthCheck\BhcDeterministicEngine;
+use App\Support\Database\PublicUlidColumn;
 use Database\Seeders\CoaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Arr;
@@ -364,6 +365,7 @@ it('menyelesaikan evaluasi end-to-end dari BhcMetricContext pada database ter-se
     $post = function (string $date, string $debit, string $credit, string $amount) use ($company, $branch, $coa, $acc): void {
         static $n = 0;
         $id = DB::table('journal_entries')->insertGetId([
+            'ulid' => PublicUlidColumn::generate(),
             'company_id' => $company->id, 'branch_id' => $branch->id, 'fiscal_year_id' => $coa->fiscal_year_id,
             'entry_number' => 'JV-BHCE-' . (++$n), 'entry_date' => $date, 'description' => 'Penjualan harian',
             'status' => 'posted', 'journal_type' => 'general', 'created_at' => now(), 'updated_at' => now(),

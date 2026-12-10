@@ -16,6 +16,7 @@ class JournalEntryResource extends JsonResource
     {
         return [
             'id' => $this->resource->id,
+            'ulid' => $this->resource->ulid,
             'entry_number' => $this->resource->entry_number,
             'entry_date' => $this->resource->entry_date->format('Y-m-d'),
             'reference' => $this->resource->reference,
