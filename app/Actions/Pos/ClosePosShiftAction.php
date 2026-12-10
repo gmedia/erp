@@ -109,8 +109,11 @@ class ClosePosShiftAction
                     $supervisor = $this->resolveVarianceSupervisor($actor, $terminal, $locked, $data, $securityEvent);
 
                     if ($supervisor === null) {
+                        // Tablet bersama: simpan aktor yang menghitung kas agar approver berikutnya
+                        // tidak bisa menjadi orang yang sama (SoD pada approveVariance).
                         $locked->forceFill([
                             'status' => PosShift::STATUS_CLOSING_REVIEW,
+                            'closed_by_user_id' => (int) $actor->id,
                             'expected_cash_amount' => $expectedCashAmount,
                             'counted_cash_amount' => $countedCashAmount,
                             'cash_variance_amount' => $variance,
@@ -188,7 +191,18 @@ class ClosePosShiftAction
                     abort(404);
                 }
 
-                if ((int) $locked->cashier_user_id === (int) $approver->id) {
+                // Idempoten: replay pada shift yang sudah `closed` tidak mengubah state apa pun,
+                // termasuk tidak memicu pemeriksaan SoD atas aksi yang sudah selesai.
+                if ($locked->status === PosShift::STATUS_CLOSED) {
+                    return $locked;
+                }
+
+                $closedByUserId = $locked->closed_by_user_id !== null ? (int) $locked->closed_by_user_id : null;
+
+                // SoD tablet bersama: approver tidak boleh kasir shift maupun orang yang menutup
+                // hitungan kas (closed_by_user_id) — termasuk saat approver adalah user yang sama.
+                if ((int) $locked->cashier_user_id === (int) $approver->id
+                    || ($closedByUserId !== null && $closedByUserId === (int) $approver->id)) {
                     $securityEvent = [
                         'event' => self::SECURITY_EVENT_SELF_APPROVAL,
                         'attempted_email' => (string) $approver->email,
@@ -196,6 +210,7 @@ class ClosePosShiftAction
                             'pos_shift_id' => (int) $locked->id,
                             'pos_terminal_id' => (int) $terminal->id,
                             'cashier_user_id' => (int) $locked->cashier_user_id,
+                            'closed_by_user_id' => $closedByUserId,
                             'attempted_supervisor_user_id' => (int) $approver->id,
                             'actor_user_id' => (int) $approver->id,
                             'source' => 'back_office',
@@ -205,12 +220,26 @@ class ClosePosShiftAction
                     throw ApiErrorException::translated(403, 'pos.variance_self_approval_forbidden', 'pos.variance_self_approval_forbidden');
                 }
 
-                if ($locked->status === PosShift::STATUS_CLOSED) {
-                    return $locked;
-                }
-
                 if ($locked->status !== PosShift::STATUS_CLOSING_REVIEW) {
                     throw ApiErrorException::translated(409, 'pos.shift_not_closing_review', 'pos.shift_not_closing_review');
+                }
+
+                // Fail-closed terhadap pegawai nonaktif/terminasi atau di luar perusahaan/cabang terminal.
+                if (! EnsurePosTerminalContext::userHasTerminalPermission($approver, $terminal, 'pos.shift.approve_variance')) {
+                    $securityEvent = [
+                        'event' => self::SECURITY_EVENT_SUPERVISOR_UNAUTHORIZED,
+                        'attempted_email' => (string) $approver->email,
+                        'metadata' => [
+                            'pos_shift_id' => (int) $locked->id,
+                            'pos_terminal_id' => (int) $terminal->id,
+                            'attempted_supervisor_user_id' => (int) $approver->id,
+                            'actor_user_id' => (int) $approver->id,
+                            'reason' => 'employment_or_permission_denied',
+                            'source' => 'back_office',
+                        ],
+                    ];
+
+                    throw ApiErrorException::translated(403, 'pos.variance_supervisor_unauthorized', 'pos.variance_supervisor_unauthorized');
                 }
 
                 $variance = bcadd((string) $locked->cash_variance_amount, '0', 2);
@@ -232,7 +261,7 @@ class ClosePosShiftAction
                 $locked->forceFill([
                     'status' => PosShift::STATUS_CLOSED,
                     'closed_at' => now(),
-                    'closed_by_user_id' => (int) $approver->id,
+                    'closed_by_user_id' => $closedByUserId ?? (int) $approver->id,
                     'approved_variance_by_user_id' => (int) $approver->id,
                     'closing_journal_entry_id' => $closingJournalEntryId,
                 ])->save();
@@ -471,6 +500,19 @@ class ClosePosShiftAction
                 ['account_id' => $counterAccount->id, 'debit' => '0.00', 'credit' => $absVariance, 'memo' => $memo],
             ];
 
+        return $this->postSystemJournal($shift, $memo, $companyId, $effectivePostingDate, $lines);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $lines
+     */
+    private function postSystemJournal(
+        PosShift $shift,
+        string $memo,
+        int $companyId,
+        string $effectivePostingDate,
+        array $lines,
+    ): int {
         $journalEntry = $this->createJournalEntry->execute([
             'entry_date' => $effectivePostingDate,
             'reference' => $shift->shift_number,
@@ -535,20 +577,9 @@ class ClosePosShiftAction
 
         $memo = 'Setor kas laci shift ' . $shift->shift_number;
 
-        $journalEntry = $this->createJournalEntry->execute([
-            'entry_date' => $effectivePostingDate,
-            'reference' => $shift->shift_number,
-            'description' => $memo,
-            'status' => 'posted',
-            'journal_type' => 'system',
-            'source_type' => PosShift::class,
-            'source_id' => (int) $shift->id,
-            'branch_id' => (int) $shift->branch_id,
-            'company_id' => $companyId,
-            'lines' => [
-                ['account_id' => $target->id, 'debit' => $amount, 'credit' => '0.00', 'memo' => $memo],
-                ['account_id' => $drawer->id, 'debit' => '0.00', 'credit' => $amount, 'memo' => $memo],
-            ],
+        $journalEntryId = $this->postSystemJournal($shift, $memo, $companyId, $effectivePostingDate, [
+            ['account_id' => $target->id, 'debit' => $amount, 'credit' => '0.00', 'memo' => $memo],
+            ['account_id' => $drawer->id, 'debit' => '0.00', 'credit' => $amount, 'memo' => $memo],
         ]);
 
         PosCashMovement::query()->create([
@@ -560,10 +591,10 @@ class ClosePosShiftAction
             'counter_account_id' => (int) $target->id,
             'reason' => $memo,
             'created_by' => (int) $actor->id,
-            'journal_entry_id' => (int) $journalEntry->id,
+            'journal_entry_id' => $journalEntryId,
             'client_idempotency_key' => $movementKey,
         ]);
 
-        return (int) $journalEntry->id;
+        return $journalEntryId;
     }
 }

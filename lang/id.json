@@ -3984,6 +3984,10 @@
             "select_gateway": "Pilih payment gateway",
             "optional": "Opsional"
         },
+        "pos_common": {
+            "load_failed": "Gagal memuat data. Silakan coba lagi.",
+            "retry": "Coba lagi"
+        },
         "pos_shifts": {
             "title": "Shift POS",
             "description": "Audit shift kasir dan Z-Report. Supervisor menyetujui selisih kas di atas ambang yang dikonfigurasi.",
@@ -9275,6 +9279,8 @@
     "pos.variance_supervisor_throttled": "Terlalu banyak percobaan persetujuan supervisor untuk selisih kas ini. Coba lagi nanti.",
     "pos.counter_account_equals_drawer": "Akun lawan harus berbeda dari akun laci kas POS.",
     "pos.terminal_in_use": "Terminal POS ini sudah memiliki shift atau pesanan sehingga tidak dapat dihapus. Nonaktifkan saja.",
+    "pos.terminal_has_active_shift": "Terminal POS ini masih memiliki shift berstatus buka atau tinjauan penutupan. Tutup shift tersebut sebelum mengubah cabang, gudang, atau akun laci kas.",
+    "pos.warehouse_branch_mismatch": "Gudang yang dipilih bukan milik cabang terminal.",
     "pos.shift_not_closing_review": "Hanya shift POS yang menunggu tinjauan selisih yang dapat disetujui.",
     "auth.throttle": "Terlalu banyak percobaan. Coba lagi dalam :seconds detik.",
     "validation.url": "Kolom :attribute harus berupa URL yang valid.",

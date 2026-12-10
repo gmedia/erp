@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\Employment;
 use App\Models\FiscalYear;
 use App\Models\JournalEntry;
+use App\Models\PosAuthSession;
 use App\Models\PosCashMovement;
 use App\Models\PosShift;
 use App\Models\PosTerminal;
@@ -15,6 +16,9 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Models\Warehouse;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\deleteJson;
@@ -268,6 +272,29 @@ function posBackofficeTerminalPayload(array $world, array $overrides = []): arra
         'is_active' => true,
         ...$overrides,
     ];
+}
+
+function posBackofficeBindToken(User $user, PosTerminal $terminal, string $name = 'pos-tablet'): void
+{
+    $token = $user->createToken($name, ['pos:operate']);
+    $token->accessToken->forceFill(['pos_terminal_id' => $terminal->id])->save();
+}
+
+/**
+ * @param  array<string, mixed>  $overrides
+ */
+function posBackofficeAuthSession(PosTerminal $terminal, array $overrides = []): PosAuthSession
+{
+    return PosAuthSession::query()->create([
+        'auth_id' => (string) Str::uuid(),
+        'code_challenge' => str_repeat('a', 43),
+        'code_challenge_method' => 'S256',
+        'state' => Str::random(32),
+        'redirect_uri' => 'pos://callback',
+        'pos_terminal_id' => $terminal->id,
+        'expires_at' => now()->addMinutes(10),
+        ...$overrides,
+    ]);
 }
 
 describe('terminal master', function () {
@@ -550,5 +577,269 @@ describe('shift audit and variance approval', function () {
 
         Sanctum::actingAs($world['branchUser']);
         getJson('/api/pos/shifts/' . $branchShift->ulid)->assertNotFound();
+    });
+});
+
+describe('terminal lifecycle security', function () {
+    test('unbinding a device revokes terminal tokens and unclaimed PKCE sessions only', function () {
+        $world = posBackofficeWorld();
+        posBackofficeBindToken($world['cashier'], $world['terminal']);
+        posBackofficeBindToken($world['supervisor'], $world['terminal'], 'pos-tablet-2');
+        $unclaimed = posBackofficeAuthSession($world['terminal']);
+        $claimed = posBackofficeAuthSession($world['terminal'], ['claimed_at' => now()]);
+
+        Sanctum::actingAs($world['admin']);
+
+        postJson('/api/pos/terminals/' . $world['terminal']->ulid . '/unbind-device')
+            ->assertOk()
+            ->assertJsonPath('data.device_bound', false);
+
+        expect(PersonalAccessToken::query()->where('pos_terminal_id', $world['terminal']->id)->exists())->toBeFalse()
+            ->and(PosAuthSession::query()->whereKey($unclaimed->id)->exists())->toBeFalse()
+            ->and(PosAuthSession::query()->whereKey($claimed->id)->exists())->toBeTrue();
+    });
+
+    test('deactivating a terminal revokes its tokens and unclaimed PKCE sessions', function () {
+        $world = posBackofficeWorld();
+        posBackofficeBindToken($world['cashier'], $world['terminal']);
+        posBackofficeBindToken($world['cashier'], $world['terminalTwo'], 'pos-tablet-2');
+        $unclaimed = posBackofficeAuthSession($world['terminal']);
+        $otherTerminalSession = posBackofficeAuthSession($world['terminalTwo']);
+
+        Sanctum::actingAs($world['admin']);
+
+        putJson('/api/pos/terminals/' . $world['terminal']->ulid, ['is_active' => false])
+            ->assertOk()
+            ->assertJsonPath('data.is_active', false);
+
+        expect(PersonalAccessToken::query()->where('pos_terminal_id', $world['terminal']->id)->exists())->toBeFalse()
+            ->and(PersonalAccessToken::query()->where('pos_terminal_id', $world['terminalTwo']->id)->exists())->toBeTrue()
+            ->and(PosAuthSession::query()->whereKey($unclaimed->id)->exists())->toBeFalse()
+            ->and(PosAuthSession::query()->whereKey($otherTerminalSession->id)->exists())->toBeTrue();
+    });
+
+    test('rejects deleting a terminal that still has an active cashier token', function () {
+        $world = posBackofficeWorld();
+        $unused = PosTerminal::query()->create([
+            'company_id' => $world['company']->id,
+            'branch_id' => $world['branch']->id,
+            'warehouse_id' => $world['warehouse']->id,
+            'code' => 'KSR-BOUND',
+            'name' => 'Kasir Terikat',
+            'cash_drawer_account_id' => $world['accounts']['11140']->id,
+        ]);
+        posBackofficeBindToken($world['cashier'], $unused);
+
+        Sanctum::actingAs($world['admin']);
+
+        deleteJson('/api/pos/terminals/' . $unused->ulid)
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'pos.terminal_in_use');
+    });
+
+    test('rejects a warehouse from another branch with 422', function () {
+        $world = posBackofficeWorld();
+        Sanctum::actingAs($world['admin']);
+
+        postJson('/api/pos/terminals', posBackofficeTerminalPayload($world, [
+            'code' => 'KSR-XBRANCH',
+            'warehouse_id' => $world['warehouseTwo']->id,
+        ]))
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'pos.warehouse_branch_mismatch');
+
+        $branchless = Warehouse::factory()->create([
+            'branch_id' => null,
+            'company_id' => $world['company']->id,
+        ]);
+
+        postJson('/api/pos/terminals', posBackofficeTerminalPayload($world, [
+            'code' => 'KSR-NOBRANCH',
+            'warehouse_id' => $branchless->id,
+        ]))
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'pos.warehouse_branch_mismatch');
+    });
+
+    test('rejects branch-scoped users before validation so foreign branches never leak an oracle', function () {
+        $world = posBackofficeWorld();
+        Sanctum::actingAs($world['branchUser']);
+
+        postJson('/api/pos/terminals', posBackofficeTerminalPayload($world, [
+            'code' => 'KSR-OUTSIDE',
+            'branch_id' => $world['branchTwo']->id,
+            'warehouse_id' => $world['warehouseTwo']->id,
+        ]))->assertForbidden();
+    });
+
+    test('locks branch, warehouse, and cash drawer changes while a shift is active', function () {
+        $world = posBackofficeWorld();
+        $otherWarehouse = Warehouse::factory()->create([
+            'branch_id' => $world['branch']->id,
+            'company_id' => $world['company']->id,
+        ]);
+        $otherAccount = posBackofficeAccount($world['coa'], '11121', 'asset', 'debit');
+        $shift = posBackofficeShift($world, ['status' => PosShift::STATUS_CLOSING_REVIEW]);
+
+        Sanctum::actingAs($world['admin']);
+
+        foreach ([
+            ['branch_id' => $world['branchTwo']->id, 'warehouse_id' => $world['warehouseTwo']->id],
+            ['warehouse_id' => $otherWarehouse->id],
+            ['cash_drawer_account_id' => $otherAccount->id],
+        ] as $payload) {
+            putJson('/api/pos/terminals/' . $world['terminal']->ulid, $payload)
+                ->assertStatus(422)
+                ->assertJsonPath('error_code', 'pos.terminal_has_active_shift');
+        }
+
+        $shift->forceFill(['status' => PosShift::STATUS_CLOSED])->save();
+
+        putJson('/api/pos/terminals/' . $world['terminal']->ulid, [
+            'warehouse_id' => $otherWarehouse->id,
+        ])->assertOk();
+    });
+
+    test('rejects legacy customers without company_id for non-default companies', function () {
+        Company::factory()->create(['is_default' => true]);
+        $world = posBackofficeWorld();
+        $legacyCustomer = Customer::factory()->create(['company_id' => null]);
+
+        Sanctum::actingAs($world['admin']);
+
+        postJson('/api/pos/terminals', posBackofficeTerminalPayload($world, [
+            'code' => 'KSR-LEGACY',
+            'default_walkin_customer_id' => $legacyCustomer->id,
+        ]))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('default_walkin_customer_id');
+    });
+
+    test('clears receipt text and optional foreign keys back to null', function () {
+        $world = posBackofficeWorld();
+        $customer = Customer::factory()->create(['company_id' => $world['company']->id]);
+
+        Sanctum::actingAs($world['admin']);
+
+        putJson('/api/pos/terminals/' . $world['terminal']->ulid, [
+            'receipt_header' => 'Terima kasih',
+            'receipt_footer' => 'Simpan struk ini',
+            'default_walkin_customer_id' => $customer->id,
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.receipt_header', 'Terima kasih')
+            ->assertJsonPath('data.default_walkin_customer_id', $customer->id);
+
+        putJson('/api/pos/terminals/' . $world['terminal']->ulid, [
+            'receipt_header' => '',
+            'receipt_footer' => null,
+            'default_walkin_customer_id' => null,
+            'payment_gateway_config_id' => null,
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.receipt_header', null)
+            ->assertJsonPath('data.receipt_footer', null)
+            ->assertJsonPath('data.default_walkin_customer_id', null)
+            ->assertJsonPath('data.payment_gateway_config_id', null);
+    });
+});
+
+describe('shift approval security', function () {
+    test('forbids the user who entered the closing count from approving the variance', function () {
+        $world = posBackofficeWorld();
+        $shift = posBackofficeShift($world, [
+            'status' => PosShift::STATUS_CLOSING_REVIEW,
+            'closed_by_user_id' => $world['supervisor']->id,
+            'counted_cash_amount' => '90000.00',
+            'cash_variance_amount' => '-10000.00',
+        ]);
+
+        Sanctum::actingAs($world['supervisor']);
+
+        postJson('/api/pos/shifts/' . $shift->ulid . '/approve-variance')
+            ->assertForbidden()
+            ->assertJsonPath('error_code', 'pos.variance_self_approval_forbidden');
+
+        expect($shift->fresh()->status)->toBe(PosShift::STATUS_CLOSING_REVIEW)
+            ->and(DB::table('security_logs')->where('event', 'pos_variance_self_approval_forbidden')->exists())->toBeTrue();
+    });
+
+    test('fails closed when the approver employment is terminated', function () {
+        $world = posBackofficeWorld();
+        $shift = posBackofficeShift($world, [
+            'status' => PosShift::STATUS_CLOSING_REVIEW,
+            'counted_cash_amount' => '90000.00',
+            'cash_variance_amount' => '-10000.00',
+        ]);
+
+        Employment::query()
+            ->where('employee_id', $world['supervisor']->employee->id)
+            ->update(['termination_date' => now()->subDay()]);
+
+        Sanctum::actingAs($world['supervisor']->fresh());
+
+        postJson('/api/pos/shifts/' . $shift->ulid . '/approve-variance')
+            ->assertForbidden()
+            ->assertJsonPath('error_code', 'pos.variance_supervisor_unauthorized');
+
+        expect($shift->fresh()->status)->toBe(PosShift::STATUS_CLOSING_REVIEW)
+            ->and(DB::table('security_logs')->where('event', 'pos_variance_supervisor_unauthorized')->exists())->toBeTrue();
+    });
+
+    test('keeps the closer identity and replays approval idempotently', function () {
+        $world = posBackofficeWorld();
+        $closer = $world['cashier'];
+        $shift = posBackofficeShift($world, [
+            'status' => PosShift::STATUS_CLOSING_REVIEW,
+            'closed_by_user_id' => $closer->id,
+            'counted_cash_amount' => '20000.00',
+            'cash_variance_amount' => '-80000.00',
+        ]);
+
+        Sanctum::actingAs($world['supervisor']);
+
+        $first = postJson('/api/pos/shifts/' . $shift->ulid . '/approve-variance')
+            ->assertOk()
+            ->json('data');
+
+        expect($first['status'])->toBe(PosShift::STATUS_CLOSED)
+            ->and($first['closed_by_user_id'])->toBe($closer->id)
+            ->and($first['approved_variance_by_user_id'])->toBe($world['supervisor']->id);
+
+        $replay = postJson('/api/pos/shifts/' . $shift->ulid . '/approve-variance')
+            ->assertOk()
+            ->json('data');
+
+        expect($replay['status'])->toBe(PosShift::STATUS_CLOSED)
+            ->and($replay['closing_journal_entry_id'])->toBe($first['closing_journal_entry_id'])
+            ->and(JournalEntry::query()
+                ->where('source_type', PosShift::class)
+                ->where('source_id', $shift->id)
+                ->count())->toBe(1);
+    });
+
+    test('filters shifts by escaped search, status, branch, and terminal', function () {
+        $world = posBackofficeWorld();
+        $openShift = posBackofficeShift($world, ['shift_number' => 'SFT-ALPHA-0001']);
+        $closedShift = posBackofficeShift($world, [
+            'shift_number' => 'SFT-BETA-0002',
+            'status' => PosShift::STATUS_CLOSED,
+        ]);
+        $branchShift = posBackofficeShift($world, [
+            'shift_number' => 'SFT-GAMMA-0003',
+            'branch_id' => $world['branchTwo']->id,
+            'warehouse_id' => $world['warehouseTwo']->id,
+            'pos_terminal_id' => $world['terminalTwo']->id,
+        ]);
+
+        Sanctum::actingAs($world['admin']);
+
+        expect(getJson('/api/pos/shifts?search=' . rawurlencode('%'))->assertOk()->json('data'))->toHaveCount(0)
+            ->and(getJson('/api/pos/shifts?search=SFT-ALPHA')->assertOk()->json('data'))->toHaveCount(1)
+            ->and(getJson('/api/pos/shifts?status=closed')->assertOk()->json('data')[0]['ulid'])->toBe($closedShift->ulid)
+            ->and(getJson('/api/pos/shifts?branch_id=' . $world['branchTwo']->id)->assertOk()->json('data'))->toHaveCount(1)
+            ->and(getJson('/api/pos/shifts?pos_terminal_id=' . $world['terminal']->id)->assertOk()->json('data'))->toHaveCount(2)
+            ->and(getJson('/api/pos/shifts?search=SFT-ALPHA')->assertOk()->json('data')[0]['ulid'])->toBe($openShift->ulid)
+            ->and(getJson('/api/pos/shifts?branch_id=' . $world['branchTwo']->id)->assertOk()->json('data')[0]['ulid'])->toBe($branchShift->ulid);
     });
 });

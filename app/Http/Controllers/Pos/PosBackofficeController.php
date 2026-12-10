@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Pos;
 
 use App\Actions\Pos\ClosePosShiftAction;
+use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
+use App\Http\Resources\Pos\PosShiftResource;
 use App\Models\Account;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\PaymentGatewayConfig;
+use App\Models\PosAuthSession;
 use App\Models\PosCashMovement;
 use App\Models\PosOrder;
 use App\Models\PosShift;
@@ -23,7 +26,10 @@ use App\Support\Accounting\PostableAccountRule;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
+use Laravel\Sanctum\PersonalAccessToken;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -64,7 +70,7 @@ class PosBackofficeController extends Controller
                 'paymentGatewayConfig:id,display_label',
             ])
             ->when(is_string($data['search'] ?? null) && $data['search'] !== '', function (Builder $query) use ($data): void {
-                $search = (string) $data['search'];
+                $search = addcslashes((string) $data['search'], '%_\\');
                 $query->where(fn (Builder $inner) => $inner
                     ->where('code', 'like', '%' . $search . '%')
                     ->orWhere('name', 'like', '%' . $search . '%'));
@@ -101,8 +107,10 @@ class PosBackofficeController extends Controller
     public function storeTerminal(Request $request): JsonResponse
     {
         $companyId = $this->activeCompanyId($request);
+        // Cakupan cabang diperiksa dari nilai skalar SEBELUM Rule::unique/Rule::exists berjalan,
+        // agar user terbatas cabang tidak pernah menerima oracle 422 atas cabang yang bukan haknya.
+        $this->assertRequestedBranchInScope($request);
         $validated = $this->validateTerminalPayload($request, $companyId, null);
-        $this->resolveBranchScope($request, (int) $validated['branch_id']);
 
         $terminal = PosTerminal::query()->create([
             'company_id' => $companyId,
@@ -116,13 +124,22 @@ class PosBackofficeController extends Controller
     {
         $this->assertBranchAllowed($request, (int) $posTerminal->branch_id);
         $companyId = $this->activeCompanyId($request);
+        $this->assertRequestedBranchInScope($request);
         $validated = $this->validateTerminalPayload($request, $companyId, $posTerminal);
 
-        if (array_key_exists('branch_id', $validated)) {
-            $this->resolveBranchScope($request, (int) $validated['branch_id']);
-        }
+        $this->assertTerminalMutationAllowed($posTerminal, $validated);
 
-        $posTerminal->update($this->terminalAttributes($validated));
+        $deactivates = array_key_exists('is_active', $validated)
+            && ! (bool) $validated['is_active']
+            && (bool) $posTerminal->is_active;
+
+        DB::transaction(function () use ($posTerminal, $validated, $deactivates): void {
+            $posTerminal->update($this->terminalAttributes($validated));
+
+            if ($deactivates) {
+                $this->revokeTerminalAccess($posTerminal);
+            }
+        });
 
         return response()->json(['data' => $this->terminalPayload($posTerminal->refresh())]);
     }
@@ -131,7 +148,10 @@ class PosBackofficeController extends Controller
     {
         $this->assertBranchAllowed($request, (int) $posTerminal->branch_id);
 
-        $posTerminal->forceFill(['device_identity_hash' => null])->save();
+        DB::transaction(function () use ($posTerminal): void {
+            $this->revokeTerminalAccess($posTerminal);
+            $posTerminal->forceFill(['device_identity_hash' => null])->save();
+        });
 
         return response()->json(['data' => $this->terminalPayload($posTerminal->refresh())]);
     }
@@ -141,7 +161,8 @@ class PosBackofficeController extends Controller
         $this->assertBranchAllowed($request, (int) $posTerminal->branch_id);
 
         $inUse = PosShift::query()->where('pos_terminal_id', (int) $posTerminal->id)->exists()
-            || PosOrder::query()->where('pos_terminal_id', (int) $posTerminal->id)->exists();
+            || PosOrder::query()->where('pos_terminal_id', (int) $posTerminal->id)->exists()
+            || PersonalAccessToken::query()->where('pos_terminal_id', (int) $posTerminal->id)->exists();
 
         if ($inUse) {
             throw ApiErrorException::translated(422, 'pos.terminal_in_use', 'pos.terminal_in_use');
@@ -168,8 +189,10 @@ class PosBackofficeController extends Controller
         $query = PosShift::query()
             ->where('company_id', $companyId)
             ->with(['branch:id,name', 'posTerminal:id,code,name', 'cashier:id,name'])
-            ->when(is_string($data['search'] ?? null) && $data['search'] !== '', fn (Builder $query) => $query
-                ->where('shift_number', 'like', '%' . $data['search'] . '%'))
+            ->when(is_string($data['search'] ?? null) && $data['search'] !== '', function (Builder $query) use ($data): void {
+                $search = addcslashes((string) $data['search'], '%_\\');
+                $query->where('shift_number', 'like', '%' . $search . '%');
+            })
             ->when(isset($data['status']), fn (Builder $query) => $query->where('status', $data['status']))
             ->when(isset($data['pos_terminal_id']), fn (Builder $query) => $query->where('pos_terminal_id', (int) $data['pos_terminal_id']))
             ->orderByDesc('id');
@@ -230,19 +253,28 @@ class PosBackofficeController extends Controller
     {
         $required = $terminal === null ? ['required'] : ['sometimes', 'required'];
         $optional = ['sometimes', 'nullable'];
-        $companyBranches = Rule::exists('branches', 'id')
-            ->where(fn ($query) => $query->where('company_id', $companyId)->orWhereNull('company_id'));
-        $companyWarehouses = Rule::exists('warehouses', 'id')
-            ->where(fn ($query) => $query->where('company_id', $companyId)->orWhereNull('company_id'));
-        $companyCustomers = Rule::exists('customers', 'id')
-            ->where(fn ($query) => $query->where('company_id', $companyId)->orWhereNull('company_id'));
+        // Baris legacy tanpa company_id hanya milik perusahaan default; perusahaan lain tidak boleh
+        // mengikat data bersama tersebut (selaras ResolvesCompanyScope & BranchScopeResolver).
+        $includeLegacy = $companyId === app(CompanyScopeResolver::class)->defaultCompanyId();
+        $companyOwned = function (string $table) use ($companyId, $includeLegacy): Exists {
+            return Rule::exists($table, 'id')->where(function ($query) use ($companyId, $includeLegacy): void {
+                $query->where('company_id', $companyId);
+
+                if ($includeLegacy) {
+                    $query->orWhereNull('company_id');
+                }
+            });
+        };
+        $companyBranches = $companyOwned('branches');
+        $companyWarehouses = $companyOwned('warehouses');
+        $companyCustomers = $companyOwned('customers');
         $companyGateways = Rule::exists('payment_gateway_configs', 'id')
             ->where('company_id', $companyId);
         $uniqueCode = Rule::unique('pos_terminals', 'code')
             ->where(fn ($query) => $query->where('company_id', $companyId))
             ->ignore($terminal?->id);
 
-        return $request->validate([
+        $validated = $request->validate([
             'code' => [...$required, 'bail', 'string', 'max:50', 'regex:/\A[A-Za-z0-9][A-Za-z0-9._-]*\z/D', $uniqueCode],
             'name' => [...$required, 'bail', 'string', 'max:150'],
             'branch_id' => [...$required, 'bail', 'integer', 'min:1', $companyBranches],
@@ -256,6 +288,78 @@ class PosBackofficeController extends Controller
             'receipt_footer' => [...$optional, 'bail', 'string', 'max:1000'],
             'is_active' => ['sometimes', 'bail', 'boolean'],
         ]);
+
+        $effectiveBranchId = (int) ($validated['branch_id']
+            ?? ($terminal instanceof PosTerminal ? $terminal->branch_id : 0));
+        $warehouseId = (int) ($validated['warehouse_id']
+            ?? ($terminal instanceof PosTerminal ? $terminal->warehouse_id : 0));
+        $warehouseBranchId = Warehouse::query()->whereKey($warehouseId)->value('branch_id');
+
+        if ($warehouseBranchId === null || (int) $warehouseBranchId !== $effectiveBranchId) {
+            throw ApiErrorException::translated(422, 'pos.warehouse_branch_mismatch', 'pos.warehouse_branch_mismatch');
+        }
+
+        return $validated;
+    }
+
+    /**
+     * Periksa `branch_id` payload skalar sebelum validasi database agar tidak bocor oracle 422.
+     */
+    private function assertRequestedBranchInScope(Request $request): void
+    {
+        $requested = $request->input('branch_id');
+
+        if ($requested === null || $requested === '' || ! is_numeric($requested)) {
+            return;
+        }
+
+        $this->resolveBranchScope($request, (int) $requested);
+    }
+
+    /**
+     * Terminal yang masih memiliki shift `open`/`closing_review` tidak boleh dipindah cabang/gudang
+     * atau diganti akun laci: shift berjalan akan kehilangan konteks kas dan laporan Z.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function assertTerminalMutationAllowed(PosTerminal $terminal, array $validated): void
+    {
+        $changesContext = false;
+
+        foreach (['branch_id', 'warehouse_id', 'cash_drawer_account_id'] as $field) {
+            if (array_key_exists($field, $validated) && (int) $validated[$field] !== (int) $terminal->{$field}) {
+                $changesContext = true;
+
+                break;
+            }
+        }
+
+        if (! $changesContext) {
+            return;
+        }
+
+        $hasActiveShift = PosShift::query()
+            ->where('pos_terminal_id', (int) $terminal->id)
+            ->whereIn('status', [PosShift::STATUS_OPEN, PosShift::STATUS_CLOSING_REVIEW])
+            ->exists();
+
+        if ($hasActiveShift) {
+            throw ApiErrorException::translated(422, 'pos.terminal_has_active_shift', 'pos.terminal_has_active_shift');
+        }
+    }
+
+    /**
+     * Cabut seluruh akses tablet: token Sanctum `pos:operate` milik terminal dan sesi PKCE yang
+     * belum diklaim. Dipanggil saat unbind perangkat maupun deaktivasi terminal.
+     */
+    private function revokeTerminalAccess(PosTerminal $terminal): void
+    {
+        PersonalAccessToken::query()->where('pos_terminal_id', (int) $terminal->id)->delete();
+
+        PosAuthSession::query()
+            ->where('pos_terminal_id', (int) $terminal->id)
+            ->whereNull('claimed_at')
+            ->delete();
     }
 
     /**
@@ -400,46 +504,7 @@ class PosBackofficeController extends Controller
      */
     private function shiftPayload(PosShift $shift): array
     {
-        $shift->loadMissing(['branch:id,name', 'posTerminal:id,code,name', 'cashier:id,name']);
-
-        /** @var Branch|null $branch */
-        $branch = $shift->branch;
-        /** @var PosTerminal|null $posTerminal */
-        $posTerminal = $shift->posTerminal;
-        /** @var User|null $cashier */
-        $cashier = $shift->cashier;
-
-        return [
-            'id' => (int) $shift->id,
-            'ulid' => $shift->ulid,
-            'company_id' => (int) $shift->company_id,
-            'branch_id' => (int) $shift->branch_id,
-            'branch_name' => $branch?->name,
-            'warehouse_id' => (int) $shift->warehouse_id,
-            'pos_terminal_id' => (int) $shift->pos_terminal_id,
-            'terminal_code' => $posTerminal?->code,
-            'terminal_name' => $posTerminal?->name,
-            'shift_number' => $shift->shift_number,
-            'cashier_user_id' => (int) $shift->cashier_user_id,
-            'cashier_name' => $cashier?->name,
-            'closed_by_user_id' => $shift->closed_by_user_id !== null ? (int) $shift->closed_by_user_id : null,
-            'approved_variance_by_user_id' => $shift->approved_variance_by_user_id !== null
-                ? (int) $shift->approved_variance_by_user_id
-                : null,
-            'status' => $shift->status,
-            'opened_at' => $shift->opened_at->toIso8601String(),
-            'closed_at' => $shift->closed_at?->toIso8601String(),
-            'opening_cash_amount' => bcadd((string) $shift->opening_cash_amount, '0', 2),
-            'expected_cash_amount' => bcadd((string) $shift->expected_cash_amount, '0', 2),
-            'counted_cash_amount' => $shift->counted_cash_amount !== null
-                ? bcadd((string) $shift->counted_cash_amount, '0', 2)
-                : null,
-            'cash_variance_amount' => bcadd((string) $shift->cash_variance_amount, '0', 2),
-            'closing_journal_entry_id' => $shift->closing_journal_entry_id !== null
-                ? (int) $shift->closing_journal_entry_id
-                : null,
-            'notes' => $shift->notes,
-        ];
+        return (new PosShiftResource($shift, withBackofficeRelations: true))->resolve();
     }
 
     /**
