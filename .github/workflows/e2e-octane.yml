@@ -29,6 +29,8 @@ jobs:
     env:
       PLAYWRIGHT_USE_SAIL: '1'
       PLAYWRIGHT_BASE_URL: http://localhost:82
+      # Dua node Octane stateless + LB Nginx berbagi MariaDB/Valkey/MinIO yang sama.
+      SAIL_FILES: docker-compose.yml:docker/compose/docker-compose.octane-ha.yml
 
     steps:
       - name: Checkout main
@@ -64,18 +66,8 @@ jobs:
           # Bypass API/import/export rate limits under parallel Playwright load.
           echo "DISABLE_RATE_LIMITING=true" >> .env
           sed -i "s/^AWS_SECRET_ACCESS_KEY=.*/AWS_SECRET_ACCESS_KEY=password/" .env
-          # Octane (swoole) sebagai proses web, sama dengan docker/dist.
-          # Port publish tetap mengikuti HOST_IP dari .env.example.
-          OCTANE_CMD="/usr/bin/php -d variables_order=EGPCS /var/www/html/artisan"
-          OCTANE_CMD="$OCTANE_CMD octane:swoole --host=0.0.0.0 --port=80"
-          OCTANE_CMD="$OCTANE_CMD --workers=2 --task-workers=1 --max-requests=500"
-          {
-            echo "services:"
-            echo "    laravel.test:"
-            echo "        environment:"
-            echo "            - DISABLE_RATE_LIMITING=true"
-            echo "            - SUPERVISOR_PHP_COMMAND=$OCTANE_CMD"
-          } > docker-compose.override.yml
+          # LB Nginx adalah satu-satunya hop tepercaya untuk header X-Forwarded-*.
+          echo "TRUSTED_PROXIES=*" >> .env
           mkdir -p storage/tmp
           chmod -R u+rwX,g+rwX,o-rwx storage/tmp
 
@@ -110,27 +102,35 @@ jobs:
           docker volume rm erp_sail-mariadb 2>/dev/null || true
           ./vendor/bin/sail up -d --wait
 
-      - name: Verify Octane process is running
+      - name: Verify Octane process is running on both nodes
         shell: bash
         run: |
-          for attempt in $(seq 1 30); do
-            probe='grep -l "octane:swoole" /proc/[0-9]*/cmdline'
-            if ./vendor/bin/sail exec -T laravel.test sh -c "$probe" >/dev/null 2>&1; then
-              echo "Octane process is running."
-              ./vendor/bin/sail exec -T laravel.test php artisan octane:status || true
-              exit 0
-            fi
-            sleep 2
+          for service in laravel.test laravel.test-2; do
+            for attempt in $(seq 1 30); do
+              probe='grep -l "octane:swoole" /proc/[0-9]*/cmdline'
+              if ./vendor/bin/sail exec -T "$service" sh -c "$probe" >/dev/null 2>&1; then
+                echo "Octane process is running on $service."
+                break
+              fi
+              if [ "$attempt" -eq 30 ]; then
+                echo "::error::Octane process (octane:swoole) tidak berjalan di $service."
+                ./vendor/bin/sail exec -T "$service" ps aux || true
+                exit 1
+              fi
+              sleep 2
+            done
           done
-          echo "::error::Octane process (octane:swoole) tidak berjalan."
-          ./vendor/bin/sail exec -T laravel.test ps aux || true
-          exit 1
+          ./vendor/bin/sail exec -T laravel.test php artisan octane:status || true
 
-      - name: Capture MariaDB logs on failure
+      - name: Capture container logs on failure
         if: failure()
         run: |
           echo "=== MariaDB Container Logs ==="
           docker logs erp-mariadb-1 2>&1 || echo "Failed to capture MariaDB logs"
+          echo "=== Octane node logs ==="
+          docker logs --tail 100 erp-laravel.test-1 2>&1 || true
+          docker logs --tail 100 erp-laravel.test-2-1 2>&1 || true
+          docker logs --tail 100 erp-octane-lb-1 2>&1 || true
           echo "=== All Container Statuses ==="
           docker ps -a
 
@@ -154,16 +154,31 @@ jobs:
       - name: Restart Octane after migrate and seed
         shell: bash
         run: |
-          ./vendor/bin/sail restart laravel.test
+          ./vendor/bin/sail restart laravel.test laravel.test-2
           for attempt in $(seq 1 45); do
             if curl -sf -o /dev/null "$PLAYWRIGHT_BASE_URL/up"; then
-              ./vendor/bin/sail exec -T laravel.test sh -c 'grep -l "octane:swoole" /proc/[0-9]*/cmdline' && exit 0
+              exit 0
             fi
             sleep 2
           done
           echo "::error::Octane tidak menjawab setelah restart."
           docker logs --tail 60 erp-laravel.test-1 || true
+          docker logs --tail 60 erp-laravel.test-2-1 || true
+          docker logs --tail 60 erp-octane-lb-1 || true
           exit 1
+
+      - name: Verify load balancer round-robin across both Octane nodes
+        shell: bash
+        run: |
+          upstreams=$(for _ in $(seq 1 10); do
+            curl -s -o /dev/null -D - "$PLAYWRIGHT_BASE_URL/up" \
+              | tr -d '\r' | awk -F': ' 'tolower($1) == "x-octane-upstream" {print $2}'
+          done | sort -u | grep -c . || true)
+          echo "Upstream unik yang teramati: $upstreams"
+          if [ "$upstreams" -lt 2 ]; then
+            echo "::error::Load balancer tidak mendistribusikan trafik ke dua node Octane."
+            exit 1
+          fi
 
       - name: Configure MinIO bucket
         run: |
