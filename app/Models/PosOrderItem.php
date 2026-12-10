@@ -37,6 +37,8 @@ use Illuminate\Support\Carbon;
  * @property-read Unit $unit
  * @property-read TaxRule|null $taxRule
  * @property-read Collection<int, PosStockVariance> $stockVariances
+ *
+ * @mixin \Eloquent
  */
 class PosOrderItem extends Model
 {
