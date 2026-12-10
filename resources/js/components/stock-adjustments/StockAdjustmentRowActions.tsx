@@ -23,6 +23,7 @@ export function StockAdjustmentRowActions(
     >({
         endpoint: '/api/stock-adjustments',
         queryKey: 'stock-adjustments',
+        routeKey: 'ulid',
         successMessages: { cancel: 'Stock adjustment cancelled.' },
         failedMessage: 'Failed to cancel stock adjustment.',
         request: (_action, id) => ({

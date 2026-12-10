@@ -235,8 +235,10 @@ export const StockAdjustmentForm = memo<StockAdjustmentFormProps>(
 
         useEffect(() => {
             const loadDetail = async () => {
-                if (!open) return;
-                if (!activeStockAdjustment?.id) return;
+                if (!open || !activeStockAdjustment?.id) {
+                    loadedIdRef.current = null;
+                    return;
+                }
                 if (loadedIdRef.current === activeStockAdjustment.id) return;
                 if (
                     activeStockAdjustment.items &&
@@ -248,7 +250,7 @@ export const StockAdjustmentForm = memo<StockAdjustmentFormProps>(
 
                 try {
                     const response = await axios.get(
-                        `/api/stock-adjustments/${activeStockAdjustment.id}`,
+                        `/api/stock-adjustments/${activeStockAdjustment.ulid}`,
                     );
                     const data = response.data?.data ?? response.data;
                     form.reset(getStockAdjustmentFormDefaults(data));
@@ -262,6 +264,7 @@ export const StockAdjustmentForm = memo<StockAdjustmentFormProps>(
         }, [
             open,
             activeStockAdjustment?.id,
+            activeStockAdjustment?.ulid,
             activeStockAdjustment?.items,
             form,
         ]);

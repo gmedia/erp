@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\AssignsCompanyId;
+use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\StockAdjustmentFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,6 +15,7 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property int|null $company_id
+ * @property string $ulid
  * @property string|null $adjustment_number
  * @property int $warehouse_id
  * @property Carbon $adjustment_date
@@ -59,7 +61,7 @@ use Illuminate\Support\Carbon;
 class StockAdjustment extends Model
 {
     /** @use HasFactory<StockAdjustmentFactory> */
-    use AssignsCompanyId, HasFactory;
+    use AssignsCompanyId, HasFactory, HasPublicUlid;
 
     /**
      * @var list<string>
