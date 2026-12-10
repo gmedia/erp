@@ -367,8 +367,12 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `pos.customer_required_for_qris` | 422 | `POST /api/pos/v1/orders/{posOrder}/payments` | A customer is required to create a dynamic QRIS payment instruction. |
 | `pos.payment_exceeds_remaining` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments` | A non-cash payment exceeds the remaining amount due. |
 | `pos.insufficient_online_stock` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments` | Online stock at this POS warehouse is insufficient to complete the order. |
-| `pos.no_open_posting_period` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments` | No open fiscal period is available for the POS order posting date. |
+| `pos.no_open_posting_period` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments`, `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | No open fiscal period is available for the POS order posting date. |
 | `pos.resource_not_found` | 404 | `GET\|PATCH /api/pos/v1/orders/{posOrder}`, `GET /api/pos/v1/orders/{posOrder}/receipt`, `GET /api/pos/v1/orders/{posOrder}/payment-status`, `POST /api/pos/v1/payments/{posPayment}/proof` | The POS order or payment was not found for this company and branch. |
+| `pos.stock_variance_already_resolved` | 409 | `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | This stock variance has already been reconciled. |
+| `pos.variance_replenishment_stock_insufficient` | 422 | `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | Physical stock, lots, or serials at the POS warehouse are still insufficient to reconcile this variance. |
+| `pos.stock_variance_counter_account_invalid` | 422 | `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | The counter account is invalid, not postable, or the same as the POS inventory shortage clearing account. |
+| `pos.stock_variance_order_not_reconcilable` | 409 | `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | A voided or cancelled POS order cannot be reconciled. |
 | `pos.shift_already_open` | 409 | `POST /api/pos/v1/shifts` | This POS terminal still has an open shift. Close it before opening a new shift. |
 | `pos.shift_not_open` | 409 | `POST /api/pos/v1/cash-movements` | The POS shift is not open, so cash movements cannot be recorded. |
 | `pos.shift_already_closed` | 409 | `PATCH /api/pos/v1/shifts/{posShift}` | This POS shift is already closed. Replay the original closing request to retry idempotently. |
