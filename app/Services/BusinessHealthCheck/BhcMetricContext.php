@@ -6,6 +6,7 @@ namespace App\Services\BusinessHealthCheck;
 
 use App\Actions\Reports\Concerns\AgingReportBoundaries;
 use App\DTOs\BusinessHealthCheck\BhcMetricSnapshot;
+use App\Models\Asset;
 use App\Support\Accounting\BcMath;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -50,6 +51,7 @@ final class BhcMetricContext
         $ar = $this->openItems('customer_invoices', ['sent', 'partially_paid', 'overdue', 'paid'], $companyId, $branchId, $periodEnd, $cutoff);
         $ap = $this->openItems('supplier_bills', ['confirmed', 'partially_paid', 'overdue', 'paid'], $companyId, $branchId, $periodEnd, $cutoff);
         [$cashTotal, $cashReconciled] = $this->bankCoverage($companyId, $branchId, $periodStart, $periodEnd);
+        [$fixedGross, $fixedNet] = $this->fixedAssets($companyId, $branchId);
 
         return new BhcMetricSnapshot(
             companyId: $companyId,
@@ -88,7 +90,51 @@ final class BhcMetricContext
             previousMonthClosed: $this->previousMonthClosed($companyId, $periodEnd),
             cashAccountsTotal: $cashTotal,
             cashAccountsReconciled: $cashReconciled,
+            fixedAssetsGrossCost: $fixedGross,
+            fixedAssetsNetBookValue: $fixedNet,
+            budgetRevenueTarget: $branchId === null ? $this->budgetRevenueTarget($periodStart, $periodEnd) : null,
         );
+    }
+
+    /**
+     * Aset tetap in-service (paritas laporan nilai buku): perolehan bruto IDR dasar dan nilai buku bersih.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function fixedAssets(int $companyId, ?int $branchId): array
+    {
+        $row = DB::table('assets as at')
+            ->join('branches as b', 'b.id', '=', 'at.branch_id')
+            ->where('b.company_id', $companyId)
+            ->when($branchId !== null, fn ($q) => $q->where('at.branch_id', $branchId))
+            ->whereNull('at.deleted_at')
+            ->whereIn('at.status', Asset::IN_SERVICE_STATUSES)
+            ->selectRaw(
+                'COALESCE(SUM(COALESCE(at.base_purchase_cost, at.purchase_cost)), 0) AS gross,
+                COALESCE(SUM(COALESCE(at.book_value, at.purchase_cost) * COALESCE(at.exchange_rate, 1)), 0) AS net',
+            )
+            ->first();
+
+        return [BcMath::round((string) $row?->gross, 2), BcMath::round((string) $row?->net, 2)];
+    }
+
+    /**
+     * Total alokasi pendapatan pada Budget aktif (approved/locked) yang beririsan dengan periode; null bila tidak ada.
+     * Budget tidak memiliki cakupan cabang, sehingga hanya dipakai pada laporan tingkat perusahaan.
+     */
+    private function budgetRevenueTarget(string $start, string $end): ?string
+    {
+        $total = DB::table('budget_lines as bl')
+            ->join('budgets as bu', 'bu.id', '=', 'bl.budget_id')
+            ->join('accounts as a', 'a.id', '=', 'bl.account_id')
+            ->whereIn('bu.status', ['approved', 'locked'])
+            ->whereIn('bu.budget_type', ['operational', 'revenue'])
+            ->where('a.type', 'revenue')
+            ->where('bl.period_start', '<=', $end)
+            ->where('bl.period_end', '>=', $start)
+            ->sum('bl.allocated_amount');
+
+        return bccomp((string) $total, '0', 2) > 0 ? BcMath::round((string) $total, 2) : null;
     }
 
     /**

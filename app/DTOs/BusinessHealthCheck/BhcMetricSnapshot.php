@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\DTOs\BusinessHealthCheck;
 
+use Carbon\CarbonImmutable;
+
 /**
  * Metrik agregat BHC (BHC-PR1, #1196). Semua nilai uang berupa string desimal skala 2
  * (BCMath, tanpa float) dalam IDR dasar, siap dipakai kalkulator dimensi BHC-PR2/PR3.
@@ -53,7 +55,25 @@ final readonly class BhcMetricSnapshot
         public bool $previousMonthClosed,
         public int $cashAccountsTotal,
         public int $cashAccountsReconciled,
+        // Tambahan BHC-PR2 (aditif): aset tetap in-service (IDR dasar) dan target pendapatan Budget aktif.
+        public string $fixedAssetsGrossCost = '0.00',
+        public string $fixedAssetsNetBookValue = '0.00',
+        /** null bila tidak ada Budget aktif (approved/locked) pada periode, atau pada laporan cabang. */
+        public ?string $budgetRevenueTarget = null,
     ) {}
+
+    public function operatingIncome(): string
+    {
+        return bcsub($this->grossProfit(), $this->operatingExpense, 2);
+    }
+
+    /** Jumlah hari periode analisis (inklusif), minimal 1. */
+    public function periodDays(): int
+    {
+        $days = CarbonImmutable::parse($this->periodStart)->startOfDay()->diffInDays(CarbonImmutable::parse($this->periodEnd)->startOfDay()) + 1;
+
+        return max(1, (int) $days);
+    }
 
     public function netCashFlow(): string
     {

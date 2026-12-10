@@ -4,8 +4,11 @@ use App\DTOs\BusinessHealthCheck\BhcMetricSnapshot;
 use App\Models\Account;
 use App\Models\ArReceipt;
 use App\Models\ArReceiptAllocation;
+use App\Models\Asset;
 use App\Models\BankReconciliation;
 use App\Models\Branch;
+use App\Models\Budget;
+use App\Models\BudgetLine;
 use App\Models\BusinessHealthCheck;
 use App\Models\CoaVersion;
 use App\Models\Company;
@@ -306,4 +309,45 @@ it('membatasi cakupan bank pada akun daun dan menghormati penutupan tahunan', fu
     expect($s->cashAccountsTotal)->toBe(1)
         ->and($s->cashAccountsReconciled)->toBe(0)
         ->and($s->previousMonthClosed)->toBeTrue();
+});
+
+it('mengagregasi aset tetap in-service per perusahaan/cabang dan target pendapatan Budget aktif', function (): void {
+    $w = bhcWorld();
+    $other = Branch::factory()->create(['company_id' => $w['b']->id]);
+    $asset = fn (Branch $b, string $status, string $cost, string $book): Asset => Asset::factory()->create([
+        'branch_id' => $b->id, 'status' => $status, 'purchase_cost' => $cost, 'book_value' => $book,
+        'accumulated_depreciation' => bcsub($cost, $book, 2), 'currency' => 'IDR', 'exchange_rate' => '1.000000',
+        'base_purchase_cost' => $cost,
+    ]);
+    $asset($w['b1'], 'active', '1000.00', '600.00');
+    $asset($w['b1'], 'maintenance', '500.00', '100.00');
+    $asset($w['b1'], 'disposed', '9000.00', '0.00');
+    $asset($w['b1'], 'draft', '8000.00', '8000.00');
+    $asset($w['b2'], 'active', '200.00', '150.00');
+    $asset($other, 'active', '7777.00', '7777.00');
+
+    $revenueAccount = $w['acc']['rev'];
+    $line = fn (string $status, string $amount, string $start = '2026-03-01', string $end = '2026-03-31', ?Account $account = null): BudgetLine => BudgetLine::factory()->create([
+        'budget_id' => Budget::factory()->create(['fiscal_year_id' => $w['fy']->id, 'status' => $status])->id,
+        'account_id' => ($account ?? $revenueAccount)->id, 'period_start' => $start, 'period_end' => $end, 'allocated_amount' => $amount,
+    ]);
+
+    expect(bhcBuild($w, null)->budgetRevenueTarget)->toBeNull();
+
+    $line('approved', '4000.00');
+    $line('locked', '1000.50');
+    $line('draft', '99999.00');
+    $line('approved', '88888.00', '2026-05-01', '2026-05-31');
+    $line('approved', '77777.00', '2026-03-01', '2026-03-31', $w['acc']['cogs']);
+
+    $company = bhcBuild($w, null);
+    $branch = bhcBuild($w, $w['b1']);
+
+    expect($company->fixedAssetsGrossCost)->toBe('1700.00')
+        ->and($company->fixedAssetsNetBookValue)->toBe('850.00')
+        ->and($branch->fixedAssetsGrossCost)->toBe('1500.00')
+        ->and($branch->fixedAssetsNetBookValue)->toBe('700.00')
+        ->and($company->budgetRevenueTarget)->toBe('5000.50')
+        ->and($branch->budgetRevenueTarget)->toBeNull()
+        ->and($company->periodDays())->toBe(31);
 });
