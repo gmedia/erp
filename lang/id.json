@@ -9343,6 +9343,7 @@
     "pos.unsynced_logout_requires_supervisor": "Masih ada transaksi yang belum tersinkron. Supervisor lain harus mengotorisasi keluar ini.",
     "pos.too_many_attempts": "Terlalu banyak percobaan masuk. Silakan coba lagi nanti.",
     "pos.shift_not_open": "Tidak ada shift kasir yang terbuka pada terminal POS ini. Buka shift terlebih dahulu.",
+    "pos.device_already_bound": "Terminal ini sudah terikat ke perangkat lain, atau perangkat ini sudah terikat ke terminal lain.",
     "pos.shift_not_found": "Shift POS tidak ditemukan untuk terminal ini.",
     "pos.unit_mismatch": "Satuan tidak sesuai dengan produk yang dipilih.",
     "pos.upload_id_duplicate_batch": "Dua pesanan berbeda dalam satu batch tidak boleh memakai token unggah yang sama.",
@@ -9372,6 +9373,8 @@
     "pos.mdr_exceeds_amount": "Biaya MDR tidak boleh melebihi nominal pembayaran.",
     "pos.payments_not_allowed_for_open_bill": "Open bill tidak boleh memuat pembayaran. Gunakan endpoint pembayaran saat pelunasan.",
     "pos.payments_required_for_checkout": "Checkout memerlukan minimal satu pembayaran.",
+    "pos.auth_throttle": "Terlalu banyak percobaan masuk. Coba lagi dalam :seconds detik.",
+    "tax_invoices.pos_order_status_not_issuable": "Dokumen pajak tidak dapat diterbitkan untuk pesanan berstatus :status.",
     "pos.shift_already_open": "Terminal POS ini masih memiliki shift terbuka. Tutup shift tersebut sebelum membuka shift baru.",
     "pos.shift_already_closed": "Shift POS ini sudah ditutup. Ulangi request penutupan asli untuk mencoba ulang secara idempoten.",
     "pos.idempotency_key_conflict": "Kunci idempoten ini sudah dipakai shift atau mutasi kas POS lain.",
@@ -9387,7 +9390,6 @@
     "pos.warehouse_branch_mismatch": "Gudang yang dipilih bukan milik cabang terminal.",
     "pos.shift_not_closing_review": "Hanya shift POS yang menunggu tinjauan selisih yang dapat disetujui.",
     "pos.redirect_uri_invalid": "URI pengalihan tidak diizinkan.",
-    "pos.auth_throttle": "Terlalu banyak percobaan masuk. Coba lagi dalam :seconds detik.",
     "auth.throttle": "Terlalu banyak percobaan. Coba lagi dalam :seconds detik.",
     "validation.url": "Kolom :attribute harus berupa URL yang valid."
 }

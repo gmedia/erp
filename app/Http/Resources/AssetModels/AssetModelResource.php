@@ -15,6 +15,7 @@ class AssetModelResource extends JsonResource
     {
         return [
             'id' => $this->resource->id,
+            'ulid' => $this->resource->ulid,
             'name' => $this->resource->model_name,
             'model_name' => $this->resource->model_name,
             'manufacturer' => $this->resource->manufacturer,

@@ -5,6 +5,7 @@ import { AssetModel } from './asset-model';
 import { EntityWithId } from './entity';
 
 export interface AssetMovement extends EntityWithId {
+    ulid: string;
     asset_id: number | string;
     movement_type: string;
     movement_date: string;

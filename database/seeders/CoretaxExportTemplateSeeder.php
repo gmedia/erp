@@ -161,6 +161,45 @@ class CoretaxExportTemplateSeeder extends Seeder
                 ],
                 'is_active' => true,
             ],
+            [
+                'code' => 'CTX-VAT-DIGUNGGUNG-XML-2026',
+                'name' => 'Faktur Pajak Digunggung Ritel (XML)',
+                'export_type' => CoretaxExportTemplate::TYPE_VAT_DIGUNGGUNG_XML,
+                'schema_version' => '2026.1',
+                'xml_namespace' => 'urn:djp:coretax:faktur-digunggung:2026',
+                'mapping_config' => [
+                    'root_element' => 'DaftarFakturPajakDigunggung',
+                    'item_element' => 'FakturPajakDigunggung',
+                    'header' => ['schema_version', 'tax_period_month', 'tax_period_year', 'branch_npwp', 'branch_nitku', 'is_simulation'],
+                    'fields' => [
+                        'KodeAturanPajak' => 'tax_rule_id',
+                        'DppBruto' => 'gross_dpp',
+                        'PpnBruto' => 'gross_vat',
+                        'DppNetto' => 'net_dpp',
+                        'PpnNetto' => 'net_vat',
+                    ],
+                ],
+                'is_active' => true,
+            ],
+            [
+                'code' => 'CTX-VAT-DIGUNGGUNG-CSV-2026',
+                'name' => 'Faktur Pajak Digunggung Ritel (CSV)',
+                'export_type' => CoretaxExportTemplate::TYPE_VAT_DIGUNGGUNG_CSV,
+                'schema_version' => '2026.1',
+                'xml_namespace' => null,
+                'mapping_config' => [
+                    'delimiter' => ',',
+                    'include_bom' => true,
+                    'columns' => [
+                        ['header' => 'Kode Aturan Pajak', 'field' => 'tax_rule_id'],
+                        ['header' => 'DPP Bruto', 'field' => 'gross_dpp'],
+                        ['header' => 'PPN Bruto', 'field' => 'gross_vat'],
+                        ['header' => 'DPP Netto', 'field' => 'net_dpp'],
+                        ['header' => 'PPN Netto', 'field' => 'net_vat'],
+                    ],
+                ],
+                'is_active' => true,
+            ],
         ];
     }
 }

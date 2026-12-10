@@ -9343,6 +9343,7 @@
     "pos.unsynced_logout_requires_supervisor": "Unsynced transactions are pending. A different supervisor must authorize this sign-out.",
     "pos.too_many_attempts": "Too many sign-in attempts. Please try again later.",
     "pos.shift_not_open": "There is no open cashier shift on this POS terminal. Open a shift first.",
+    "pos.device_already_bound": "This terminal is already bound to a different device, or this device is already bound to another terminal.",
     "pos.shift_not_found": "The POS shift was not found for this terminal.",
     "pos.unit_mismatch": "The unit does not match the selected product.",
     "pos.upload_id_duplicate_batch": "Two different orders in one batch cannot use the same upload token.",
@@ -9372,6 +9373,8 @@
     "pos.mdr_exceeds_amount": "The MDR fee cannot exceed the payment amount.",
     "pos.payments_not_allowed_for_open_bill": "An open bill cannot carry payments. Use the payment endpoint when settling.",
     "pos.payments_required_for_checkout": "A checkout requires at least one payment.",
+    "pos.auth_throttle": "Too many sign-in attempts. Try again in :seconds seconds.",
+    "tax_invoices.pos_order_status_not_issuable": "Tax documents cannot be issued for an order with status :status.",
     "pos.shift_already_open": "This POS terminal still has an open shift. Close it before opening a new shift.",
     "pos.shift_already_closed": "This POS shift is already closed. Replay the original closing request to retry idempotently.",
     "pos.idempotency_key_conflict": "This idempotency key is already used by a different POS shift or cash movement.",
@@ -9387,7 +9390,6 @@
     "pos.warehouse_branch_mismatch": "The selected warehouse does not belong to the terminal branch.",
     "pos.shift_not_closing_review": "Only a POS shift awaiting variance review can be approved.",
     "pos.redirect_uri_invalid": "The redirect URI is not allowed.",
-    "pos.auth_throttle": "Too many sign-in attempts. Try again in :seconds seconds.",
     "auth.throttle": "Too many attempts. Please try again in :seconds seconds.",
     "validation.url": "The :attribute field must be a valid URL."
 }
