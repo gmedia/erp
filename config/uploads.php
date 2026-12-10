@@ -105,6 +105,7 @@ return [
         // unggahan multipart sebelumnya (AdminSettingRequest::LOGO_MAX_KB,
         // CompanyFaviconRequest::MAX_KB) agar berkas lama tetap terbaca.
         'company_logo' => [
+            'disk' => 'branding',
             'folder' => 'branding/logos',
             'extensions' => ['svg'],
             'mimes' => ['image/svg+xml', 'text/plain'],
@@ -113,12 +114,14 @@ return [
         // Logo entitas perusahaan (T4D-PR1, #1069). Terpisah dari `company_logo` (branding global,
         // SVG saja) karena logo entitas boleh berformat raster.
         'company_entity_logo' => [
+            'disk' => 'branding',
             'folder' => 'companies/logos',
             'extensions' => ['png', 'jpg', 'jpeg', 'webp', 'svg'],
             'mimes' => ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml', 'text/plain'],
             'max_kb' => 2048,
         ],
         'company_favicon' => [
+            'disk' => 'branding',
             'folder' => 'branding/favicons',
             'extensions' => ['png', 'ico', 'svg', 'webp'],
             'mimes' => ['image/png', 'image/x-icon', 'image/vnd.microsoft.icon', 'image/svg+xml', 'image/webp'],

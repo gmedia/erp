@@ -12,11 +12,11 @@ use App\Models\Company;
 use App\Models\ConsolidationElimination;
 use App\Models\ConsolidationRun;
 use App\Models\IntercompanyTransaction;
+use App\Support\BrandingStorage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Throwable;
@@ -235,7 +235,7 @@ class CompanyController extends Controller
             return;
         }
 
-        $disk = Storage::disk(PromoteChunkedUploadAction::diskFor('company_entity_logo'));
+        $disk = BrandingStorage::disk();
         $disk->put($path, $disk->get($path), ['ContentType' => 'image/svg+xml']);
     }
 
@@ -272,7 +272,7 @@ class CompanyController extends Controller
         }
 
         try {
-            Storage::disk(PromoteChunkedUploadAction::diskFor('company_entity_logo'))->delete($path);
+            BrandingStorage::deleteIfExists($path);
         } catch (Throwable $exception) {
             report($exception);
         }

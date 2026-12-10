@@ -12,12 +12,12 @@ use App\Mail\TestSmtpMail;
 use App\Models\Account;
 use App\Models\Setting;
 use App\Services\Assistant\AssistantConnectionTester;
+use App\Support\BrandingStorage;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
@@ -414,7 +414,7 @@ class AdminSettingController extends Controller
      */
     protected function markSvgContentType(string $path): void
     {
-        $disk = Storage::disk(config('uploads.disk'));
+        $disk = BrandingStorage::disk();
 
         if (! str_ends_with(strtolower($path), '.svg')) {
             return;
@@ -428,7 +428,7 @@ class AdminSettingController extends Controller
         $path = 'branding/logos/company-logo-' . Str::uuid() . '.svg';
 
         try {
-            $stored = Storage::disk(config('filesystems.default'))->put($path, $svg);
+            $stored = BrandingStorage::disk()->put($path, $svg);
         } catch (Throwable $exception) {
             report($exception);
 
@@ -456,7 +456,7 @@ class AdminSettingController extends Controller
             return null;
         }
 
-        return Storage::disk(config('filesystems.default'))->url($logoPath);
+        return BrandingStorage::url($logoPath);
     }
 
     protected function getCompanyFaviconUrl(): ?string
@@ -467,7 +467,7 @@ class AdminSettingController extends Controller
             return null;
         }
 
-        return Storage::disk(config('filesystems.default'))->url($faviconPath);
+        return BrandingStorage::url($faviconPath);
     }
 
     /**
@@ -511,7 +511,7 @@ class AdminSettingController extends Controller
         }
 
         try {
-            Storage::disk(config('filesystems.default'))->delete($path);
+            BrandingStorage::deleteIfExists($path);
         } catch (Throwable $exception) {
             report($exception);
         }

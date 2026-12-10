@@ -16,6 +16,7 @@ use App\Services\SocialAuth\Providers\GoogleProvider;
 use App\Services\SocialAuth\Providers\MicrosoftProvider;
 use App\Services\Webhooks\SystemWebhookDnsResolver;
 use App\Services\Webhooks\WebhookDnsResolver;
+use App\Support\BrandingStorage;
 use App\Support\DocumentNumberResolver;
 use App\Support\I18n\ModularFileLoader;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -23,7 +24,6 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Translation\Loader;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Translation\FileLoader;
@@ -84,7 +84,7 @@ class AppServiceProvider extends ServiceProvider
 
                     return [
                         'url' => (is_string($path) && $path !== '')
-                            ? Storage::disk(config('filesystems.default'))->url($path)
+                            ? BrandingStorage::url($path)
                             : null,
                         'version' => is_scalar($version) ? (string) $version : '0',
                     ];
