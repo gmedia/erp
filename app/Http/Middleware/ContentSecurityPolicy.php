@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\BrandingStorage;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -44,7 +45,7 @@ class ContentSecurityPolicy
             'img-src ' . implode(' ', array_filter([
                 "'self'",
                 'data:',
-                $this->storageImageOrigin(),
+                ...$this->storageImageOrigins(),
             ])),
             "font-src 'self' data:",
             "connect-src {$connectSrc}",
@@ -58,16 +59,40 @@ class ContentSecurityPolicy
     }
 
     /**
-     * Origin (scheme://host[:port]) of the URLs the active storage disk really
-     * generates, so images served from object storage (S3/MinIO) are allowed.
-     * Uses Storage::url() only (no network I/O). Returns null when the disk
-     * cannot be built or produces no http(s) URL, so no wildcard is added.
+     * Unique origins (scheme://host[:port]) of the URLs the default disk and the
+     * branding disk really generate, so images served from object storage
+     * (S3/MinIO, or a separate public bucket/CDN) are allowed without a wildcard.
+     * Uses Storage::url() only (no network I/O).
+     *
+     * @return list<string>
      */
-    protected function storageImageOrigin(): ?string
+    protected function storageImageOrigins(): array
+    {
+        $diskNames = [
+            (string) config('filesystems.default', 'local'),
+            BrandingStorage::diskName(),
+        ];
+
+        $origins = [];
+
+        foreach (array_unique($diskNames) as $diskName) {
+            $origin = $this->diskImageOrigin($diskName);
+
+            if ($origin !== null) {
+                $origins[$origin] = $origin;
+            }
+        }
+
+        return array_values($origins);
+    }
+
+    /**
+     * Returns null when the disk cannot be built or produces no http(s) URL.
+     */
+    protected function diskImageOrigin(string $diskName): ?string
     {
         try {
-            $url = Storage::disk((string) config('filesystems.default', 'local'))
-                ->url('csp-origin-probe');
+            $url = Storage::disk($diskName)->url('csp-origin-probe');
         } catch (Throwable) {
             return null;
         }
