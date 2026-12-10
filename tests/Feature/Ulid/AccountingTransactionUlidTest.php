@@ -30,7 +30,7 @@ uses(RefreshDatabase::class)->group('ulid');
 /**
  * @return array<string, array{0: class-string, 1: string, 2: string, 3: string}>
  */
-function accountingUlidCases(): array
+function accountingTransactionUlidCases(): array
 {
     return [
         'journal-entries' => [JournalEntry::class, 'journal_entries', 'journal-entries', 'journal_entry'],
@@ -40,7 +40,7 @@ function accountingUlidCases(): array
     ];
 }
 
-function accountingUlidActor(string $permission): void
+function accountingTransactionUlidActor(string $permission): void
 {
     Sanctum::actingAs(createTestUserWithPermissions([$permission, "{$permission}.create", "{$permission}.edit", "{$permission}.delete"]), ['*']);
 }
@@ -68,7 +68,7 @@ function accountingUlidBalancedLines(int|float $amount = 1000): array
     ], $debit, $credit];
 }
 
-foreach (accountingUlidCases() as $label => [$model, $table, $path, $permission]) {
+foreach (accountingTransactionUlidCases() as $label => [$model, $table, $path, $permission]) {
     describe("ULID publik {$label}", function () use ($model, $table, $path, $permission) {
         test('kolom ulid NOT NULL + UNIQUE dan terisi 26 karakter lowercase saat dibuat', function () use ($model, $table) {
             $column = collect(Schema::getColumns($table))->firstWhere('name', 'ulid');
@@ -85,7 +85,7 @@ foreach (accountingUlidCases() as $label => [$model, $table, $path, $permission]
         });
 
         test('show menerima ulid dan JSON memuat id + ulid', function () use ($model, $path, $permission) {
-            accountingUlidActor($permission);
+            accountingTransactionUlidActor($permission);
             $record = $model::factory()->create();
 
             getJson("/api/{$path}/{$record->ulid}")
@@ -96,7 +96,7 @@ foreach (accountingUlidCases() as $label => [$model, $table, $path, $permission]
 
         test('fallback numerik nonaktif menolak id numerik 404 sedangkan ulid 200', function () use ($model, $path, $permission) {
             config(['ulid.numeric_route_fallback' => false]);
-            accountingUlidActor($permission);
+            accountingTransactionUlidActor($permission);
             $record = $model::factory()->create();
 
             getJson("/api/{$path}/{$record->id}")->assertNotFound();
@@ -105,7 +105,7 @@ foreach (accountingUlidCases() as $label => [$model, $table, $path, $permission]
 
         test('fallback numerik aktif tetap melayani id numerik selama transisi', function () use ($model, $path, $permission) {
             config(['ulid.numeric_route_fallback' => true]);
-            accountingUlidActor($permission);
+            accountingTransactionUlidActor($permission);
             $record = $model::factory()->create();
 
             getJson("/api/{$path}/{$record->id}")
@@ -114,7 +114,7 @@ foreach (accountingUlidCases() as $label => [$model, $table, $path, $permission]
         });
 
         test('index memuat ulid pada setiap baris', function () use ($model, $path, $permission) {
-            accountingUlidActor($permission);
+            accountingTransactionUlidActor($permission);
             $record = $model::factory()->create();
 
             getJson("/api/{$path}?per_page=100")
@@ -124,7 +124,7 @@ foreach (accountingUlidCases() as $label => [$model, $table, $path, $permission]
 
         test('lookup koleksi ?id= tanpa path numerik (fallback nonaktif)', function () use ($model, $path, $permission) {
             config(['ulid.numeric_route_fallback' => false]);
-            accountingUlidActor($permission);
+            accountingTransactionUlidActor($permission);
             $record = $model::factory()->create();
             $other = $model::factory()->create();
 
@@ -148,7 +148,7 @@ foreach (accountingUlidCases() as $label => [$model, $table, $path, $permission]
 
 foreach (['journal-entries' => [JournalEntry::class, 'journal_entry'], 'recurring-journals' => [RecurringJournal::class, 'recurring_journal'], 'period-closings' => [PeriodClosing::class, 'period_closing']] as $path => [$model, $permission]) {
     test("ulid {$path} milik perusahaan lain ditolak 403 pada show", function () use ($model, $path, $permission) {
-        accountingUlidActor($permission);
+        accountingTransactionUlidActor($permission);
         $foreign = $model::factory()->create(['company_id' => Company::factory()->create()->id]);
 
         getJson("/api/{$path}/{$foreign->ulid}")->assertForbidden()->assertJsonPath('error_code', 'company.scope_forbidden');
@@ -156,7 +156,7 @@ foreach (['journal-entries' => [JournalEntry::class, 'journal_entry'], 'recurrin
 
     test("lookup koleksi {$path}?id= tidak membocorkan id milik perusahaan lain", function () use ($model, $path, $permission) {
         config(['ulid.numeric_route_fallback' => false]);
-        accountingUlidActor($permission);
+        accountingTransactionUlidActor($permission);
         $foreign = $model::factory()->create(['company_id' => Company::factory()->create()->id]);
 
         expect(getJson("/api/{$path}?id={$foreign->id}&per_page=50")->assertOk()->json('data'))->toBe([]);
@@ -165,7 +165,7 @@ foreach (['journal-entries' => [JournalEntry::class, 'journal_entry'], 'recurrin
 
 describe('JournalEntry via ULID', function () {
     test('store, update, dan destroy memakai ulid; draft terhapus', function () {
-        accountingUlidActor('journal_entry');
+        accountingTransactionUlidActor('journal_entry');
         accountingUlidFiscalYear();
         [$lines] = accountingUlidBalancedLines();
 
@@ -190,7 +190,7 @@ describe('JournalEntry via ULID', function () {
     });
 
     test('jurnal posted tidak dapat dihapus lewat ulid', function () {
-        accountingUlidActor('journal_entry');
+        accountingTransactionUlidActor('journal_entry');
         $entry = JournalEntry::factory()->create(['status' => 'posted']);
 
         deleteJson("/api/journal-entries/{$entry->ulid}")->assertForbidden();
@@ -199,7 +199,7 @@ describe('JournalEntry via ULID', function () {
     });
 
     test('jurnal pada periode terkunci ditolak 422 saat store dan update lewat ulid (guard tutup buku)', function () {
-        accountingUlidActor('journal_entry');
+        accountingTransactionUlidActor('journal_entry');
         $fiscalYear = accountingUlidFiscalYear();
         PeriodClosing::factory()->closed()->create([
             'fiscal_year_id' => $fiscalYear->id,
@@ -234,7 +234,7 @@ describe('JournalEntry via ULID', function () {
 describe('RecurringJournal via ULID', function () {
     test('update, execute, dan destroy memakai ulid', function () {
         $this->travelTo('2026-01-15 10:00:00');
-        accountingUlidActor('recurring_journal');
+        accountingTransactionUlidActor('recurring_journal');
         $fiscalYear = accountingUlidFiscalYear();
         $coaVersion = CoaVersion::factory()->create(['status' => 'active']);
         $debit = Account::factory()->create(['coa_version_id' => $coaVersion->id, 'is_active' => true]);
@@ -280,7 +280,7 @@ describe('RecurringJournal via ULID', function () {
 
     test('execute lewat id numerik ditolak 404 saat fallback nonaktif', function () {
         config(['ulid.numeric_route_fallback' => false]);
-        accountingUlidActor('recurring_journal');
+        accountingTransactionUlidActor('recurring_journal');
         $journal = RecurringJournal::factory()->create();
 
         postJson("/api/recurring-journals/{$journal->id}/execute")->assertNotFound();
@@ -289,7 +289,7 @@ describe('RecurringJournal via ULID', function () {
 
 describe('PeriodClosing via ULID', function () {
     test('close lalu reopen memakai ulid dan mengunci/membuka periode', function () {
-        accountingUlidActor('period_closing');
+        accountingTransactionUlidActor('period_closing');
         $fiscalYear = accountingUlidFiscalYear();
         $closing = PeriodClosing::factory()->create([
             'fiscal_year_id' => $fiscalYear->id,
@@ -316,7 +316,7 @@ describe('PeriodClosing via ULID', function () {
 
     test('close dan reopen lewat id numerik ditolak 404 saat fallback nonaktif', function () {
         config(['ulid.numeric_route_fallback' => false]);
-        accountingUlidActor('period_closing');
+        accountingTransactionUlidActor('period_closing');
         $closing = PeriodClosing::factory()->create();
 
         postJson("/api/period-closings/{$closing->id}/close")->assertNotFound();
@@ -324,7 +324,7 @@ describe('PeriodClosing via ULID', function () {
     });
 
     test('close dan reopen periode perusahaan lain ditolak 403 lewat ulid', function () {
-        accountingUlidActor('period_closing');
+        accountingTransactionUlidActor('period_closing');
         $foreign = PeriodClosing::factory()->create(['company_id' => Company::factory()->create()->id]);
 
         postJson("/api/period-closings/{$foreign->ulid}/close")->assertForbidden();
@@ -343,7 +343,7 @@ describe('PeriodClosing via ULID', function () {
 
 describe('BankReconciliation via ULID', function () {
     test('auto-match, match item, unmatch, dan complete memakai ulid sedangkan item tetap numerik', function () {
-        accountingUlidActor('bank_reconciliation');
+        accountingTransactionUlidActor('bank_reconciliation');
         $account = Account::factory()->create();
         $fiscalYear = accountingUlidFiscalYear();
         $reconciliation = BankReconciliation::factory()->create([
@@ -392,7 +392,7 @@ describe('BankReconciliation via ULID', function () {
     });
 
     test('complete memakai ulid ketika selisih nol', function () {
-        accountingUlidActor('bank_reconciliation');
+        accountingTransactionUlidActor('bank_reconciliation');
         $reconciliation = BankReconciliation::factory()->create(['difference' => 0, 'status' => 'in_progress']);
 
         postJson("/api/bank-reconciliations/{$reconciliation->ulid}/complete")
@@ -402,7 +402,7 @@ describe('BankReconciliation via ULID', function () {
     });
 
     test('update dan destroy memakai ulid, aksi lewat id numerik ditolak 404 saat fallback nonaktif', function () {
-        accountingUlidActor('bank_reconciliation');
+        accountingTransactionUlidActor('bank_reconciliation');
         $reconciliation = BankReconciliation::factory()->create(['status' => 'in_progress']);
 
         config(['ulid.numeric_route_fallback' => false]);

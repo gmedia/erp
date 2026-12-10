@@ -9,7 +9,7 @@ import { expectResponseOk, login } from '../helpers';
 const LOCALE_KEY = 'app_locale';
 
 type ListResponse = { data: Array<{ id: number }> };
-type StocktakeResponse = { data: { id: number } };
+type StocktakeResponse = { data: { id: number; ulid: string } };
 type StocktakeDetailResponse = {
     data: { stock_adjustment_draft: { adjustment_number: string } };
 };
@@ -85,7 +85,7 @@ async function createStocktakeDraftAdjustment(page: Page): Promise<string> {
     await apiJson<StocktakeResponse>(
         page.request,
         bearer,
-        `/api/inventory-stocktakes/${created.data.id}`,
+        `/api/inventory-stocktakes/${created.data.ulid}`,
         {
             method: 'PUT',
             data: { status: 'completed' },
@@ -95,7 +95,7 @@ async function createStocktakeDraftAdjustment(page: Page): Promise<string> {
     const detail = await apiJson<StocktakeDetailResponse>(
         page.request,
         bearer,
-        `/api/inventory-stocktakes/${created.data.id}`,
+        `/api/inventory-stocktakes/${created.data.ulid}`,
     );
 
     return detail.data.stock_adjustment_draft.adjustment_number;
