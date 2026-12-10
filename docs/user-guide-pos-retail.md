@@ -166,8 +166,9 @@ Saat tablet kasir menyinkronkan transaksi offline dan stok fisik di gudang toko 
 
 1. Buka menu **POS Ritel → Selisih Stok POS**.
 2. Saring antrean memakai pencarian nomor pesanan/kode produk, filter status, atau filter cabang (pemilih cabang hanya muncul bagi pengguna dengan izin `view_all_branches`).
-3. Setiap baris menampilkan nomor pesanan, produk, gudang toko, jumlah kekurangan, biaya satuan sementara, nominal HPP sementara, mode pelacakan stok, dan status rekonsiliasi pesanan.
+3. Setiap baris menampilkan nomor pesanan, produk (kode dan nama), gudang toko, jumlah kekurangan, biaya satuan sementara, nominal HPP sementara, mode pelacakan stok, **status pajak pesanan** (mis. *Pajak siap*, *Menunggu tinjauan periode*, *Pajak terkirim*), **jumlah bukti bayar tertunda**, dan status rekonsiliasi pesanan. Lencana bukti bayar tertunda membantu supervisor menahan rekonsiliasi sebelum bukti transfer/QRIS lengkap.
 4. Klik **Rekonsiliasi** pada baris berstatus **Menunggu Tinjauan** (izin `pos.stock_variance.reconcile`). Baris yang sudah selesai tidak lagi menampilkan aksi ini.
+5. Ringkasan dialog menampilkan tanggal posting efektif, waktu transaksi, status/perlakuan pajak, bukti bayar tertunda, serta penyelesai dan nomor jurnal penyelesaian bila varians sudah pernah direkonsiliasi.
 
 ### Memilih Mode Rekonsiliasi
 

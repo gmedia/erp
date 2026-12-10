@@ -50,7 +50,6 @@ class PosStockVarianceController extends Controller
     public function index(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'search' => ['bail', 'nullable', 'string', 'max:120'],
             'status' => ['bail', 'nullable', 'string', 'max:40'],
             'branch_id' => ['bail', 'nullable', 'integer', 'min:1'],
             'warehouse_id' => ['bail', 'nullable', 'integer', 'min:1'],
@@ -70,11 +69,6 @@ class PosStockVarianceController extends Controller
         $variances = PosStockVariance::query()
             ->where('company_id', $companyId)
             ->when($branchId !== null, fn (Builder $query) => $query->where('branch_id', $branchId))
-            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $term) => $term
-                ->whereHas('posOrder', fn (Builder $order) => $order->where('order_number', 'like', "%{$search}%"))
-                ->orWhereHas('product', fn (Builder $product) => $product
-                    ->where('name', 'like', "%{$search}%")
-                    ->orWhere('code', 'like', "%{$search}%"))))
             ->when(isset($validated['status']), fn (Builder $query) => $query->where('status', (string) $validated['status']))
             ->when(isset($validated['branch_id']), fn (Builder $query) => $query->where('branch_id', (int) $validated['branch_id']))
             ->when(isset($validated['warehouse_id']), fn (Builder $query) => $query->where('warehouse_id', (int) $validated['warehouse_id']))
@@ -169,7 +163,7 @@ class PosStockVarianceController extends Controller
             'posOrder:id,ulid,order_number,status,stock_reconciliation_status,effective_posting_date,tax_status,tax_treatment,transacted_at',
             'posOrder.payments:id,pos_order_id,proof_status',
             'posOrderItem:id,quantity,allocated_quantity,shortage_quantity,scanned_serial_numbers,lot_reconciliation_status',
-            'product:id,name',
+            'product:id,code,name',
             'warehouse:id,name',
             'branch:id,name',
             'resolver:id,name',

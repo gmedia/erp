@@ -20,7 +20,7 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/contexts/i18n-context';
-import { formatCurrency } from '@/utils/formatters';
+import { formatCurrency, formatDateTime } from '@/utils/formatters';
 
 import type { AccountOption } from './pos-types';
 
@@ -39,6 +39,20 @@ export type PosStockVarianceOrder = {
     order_number: string;
     status: string;
     stock_reconciliation_status: string;
+    effective_posting_date: string | null;
+    tax_status: string | null;
+    tax_treatment: string | null;
+    transacted_at: string | null;
+    pending_payment_proofs_count: number;
+};
+
+export type PosStockVarianceOrderItem = {
+    id: number;
+    quantity: string;
+    allocated_quantity: string;
+    shortage_quantity: string;
+    scanned_serial_numbers: string[];
+    lot_reconciliation_status: string;
 };
 
 export type PosStockVariance = {
@@ -62,9 +76,16 @@ export type PosStockVariance = {
     created_at: string | null;
     updated_at: string | null;
     pos_order: PosStockVarianceOrder | null;
+    pos_order_item: PosStockVarianceOrderItem | null;
     product: { id: number; code: string | null; name: string } | null;
     warehouse: { id: number; name: string } | null;
     branch: { id: number; name: string } | null;
+    resolver: { id: number; name: string } | null;
+    resolution_journal_entry: {
+        id: number;
+        ulid: string;
+        entry_number: string;
+    } | null;
 };
 
 export type ReconcileStockVariancePayload = {
@@ -117,6 +138,72 @@ export function PosStockVarianceStatusBadge({
     };
 
     return <Badge variant={meta.variant}>{t(meta.key)}</Badge>;
+}
+
+export const POS_TAX_STATUS_META: Record<
+    string,
+    { key: string; fallback: string; variant: BadgeVariant }
+> = {
+    ready: {
+        key: 'page.pos_variances.tax_status_ready',
+        fallback: 'Tax ready',
+        variant: 'info',
+    },
+    pending_closed_period_review: {
+        key: 'page.pos_variances.tax_status_pending_closed_period_review',
+        fallback: 'Pending period review',
+        variant: 'warning',
+    },
+    exported: {
+        key: 'page.pos_variances.tax_status_exported',
+        fallback: 'Tax exported',
+        variant: 'success',
+    },
+    amendment_draft: {
+        key: 'page.pos_variances.tax_status_amendment_draft',
+        fallback: 'Tax amendment draft',
+        variant: 'warning',
+    },
+};
+
+const TAX_TREATMENT_LABEL_KEYS: Record<string, string> = {
+    digunggung: 'page.pos_variances.tax_treatment_digunggung',
+    standard_tax_invoice:
+        'page.pos_variances.tax_treatment_standard_tax_invoice',
+};
+
+export function PosTaxStatusBadge({
+    status,
+}: Readonly<{ status: string | null }>) {
+    const { t } = useTranslation();
+
+    if (status === null || status === '') {
+        return <span className="text-muted-foreground">-</span>;
+    }
+
+    const meta = POS_TAX_STATUS_META[status] ?? {
+        key: 'page.pos_variances.tax_status_ready',
+        fallback: 'Tax ready',
+        variant: 'neutral' as BadgeVariant,
+    };
+
+    return <Badge variant={meta.variant}>{t(meta.key)}</Badge>;
+}
+
+export function PosPendingProofsBadge({ count }: Readonly<{ count: number }>) {
+    const { t } = useTranslation();
+
+    if (!Number.isFinite(count) || count <= 0) {
+        return <span className="text-muted-foreground">-</span>;
+    }
+
+    return (
+        <Badge variant="warning">
+            {t('page.pos_variances.pending_payment_proofs_badge', {
+                count: String(count),
+            })}
+        </Badge>
+    );
 }
 
 const TRACKING_LABEL_KEYS: Record<PosStockVarianceTracking, string> = {
@@ -174,14 +261,15 @@ export function ReconcileStockVarianceDialog({
 }>) {
     const { t } = useTranslation();
 
-    const [mode, setMode] =
-        useState<ReconcileStockVariancePayload['resolution_mode']>(
-            'resolved_via_stocktake',
-        );
+    const [mode, setMode] = useState<
+        ReconcileStockVariancePayload['resolution_mode']
+    >('resolved_via_stocktake');
     const [notes, setNotes] = useState(variance.notes ?? '');
     const [counterAccountId, setCounterAccountId] = useState('');
     const [allowExpiredLot, setAllowExpiredLot] = useState(false);
-    const [serialRaw, setSerialRaw] = useState('');
+    const scannedSerials =
+        variance.pos_order_item?.scanned_serial_numbers ?? [];
+    const [serialRaw, setSerialRaw] = useState(() => scannedSerials.join('\n'));
 
     const replenishment = isReplenishmentMode(mode);
     const isLot = variance.tracking_mode === 'lot';
@@ -196,8 +284,11 @@ export function ReconcileStockVarianceDialog({
         replenishment &&
         serialNumbers.length > 0 &&
         serialNumbers.length !== Math.trunc(shortageCount);
+    const duplicateSerials =
+        new Set(serialNumbers).size !== serialNumbers.length;
     const notesTooLong = notes.trim().length > 2000;
-    const canSubmit = !isSubmitting && !serialMismatch && !notesTooLong;
+    const canSubmit =
+        !isSubmitting && !serialMismatch && !duplicateSerials && !notesTooLong;
 
     const submit = () => {
         if (!canSubmit) {
@@ -249,9 +340,7 @@ export function ReconcileStockVarianceDialog({
 
                 <div className="space-y-4">
                     <dl className="grid gap-1.5 rounded-lg border border-border bg-muted/40 p-3 text-sm">
-                        <DetailRow
-                            label={t('page.pos_variances.order_number')}
-                        >
+                        <DetailRow label={t('page.pos_variances.order_number')}>
                             {variance.pos_order?.order_number ?? '-'}
                         </DetailRow>
                         <DetailRow label={t('page.pos_variances.product')}>
@@ -263,12 +352,65 @@ export function ReconcileStockVarianceDialog({
                             {variance.warehouse?.name ?? '-'}
                         </DetailRow>
                         <DetailRow
+                            label={t(
+                                'page.pos_variances.effective_posting_date',
+                            )}
+                        >
+                            {variance.pos_order?.effective_posting_date ?? '-'}
+                        </DetailRow>
+                        <DetailRow
+                            label={t('page.pos_variances.transacted_at')}
+                        >
+                            {formatDateTime(variance.pos_order?.transacted_at, {
+                                fallback: '-',
+                            })}
+                        </DetailRow>
+                        <div className="flex items-baseline justify-between gap-3">
+                            <dt className="text-muted-foreground">
+                                {t('page.pos_variances.tax_status')}
+                            </dt>
+                            <dd>
+                                <PosTaxStatusBadge
+                                    status={
+                                        variance.pos_order?.tax_status ?? null
+                                    }
+                                />
+                            </dd>
+                        </div>
+                        <DetailRow
+                            label={t('page.pos_variances.tax_treatment')}
+                        >
+                            {variance.pos_order?.tax_treatment == null
+                                ? '-'
+                                : t(
+                                      TAX_TREATMENT_LABEL_KEYS[
+                                          variance.pos_order.tax_treatment
+                                      ] ??
+                                          'page.pos_variances.tax_treatment_standard_tax_invoice',
+                                  )}
+                        </DetailRow>
+                        <div className="flex items-baseline justify-between gap-3">
+                            <dt className="text-muted-foreground">
+                                {t('page.pos_variances.pending_payment_proofs')}
+                            </dt>
+                            <dd>
+                                <PosPendingProofsBadge
+                                    count={
+                                        variance.pos_order
+                                            ?.pending_payment_proofs_count ?? 0
+                                    }
+                                />
+                            </dd>
+                        </div>
+                        <DetailRow
                             label={t('page.pos_variances.shortage_quantity')}
                         >
                             {variance.shortage_quantity}
                         </DetailRow>
                         <DetailRow
-                            label={t('page.pos_variances.provisional_unit_cost')}
+                            label={t(
+                                'page.pos_variances.provisional_unit_cost',
+                            )}
                         >
                             {formatCurrency(variance.provisional_unit_cost)}
                         </DetailRow>
@@ -285,10 +427,25 @@ export function ReconcileStockVarianceDialog({
                             </dt>
                             <dd>
                                 <Badge variant="outline">
-                                    {t(TRACKING_LABEL_KEYS[variance.tracking_mode])}
+                                    {t(
+                                        TRACKING_LABEL_KEYS[
+                                            variance.tracking_mode
+                                        ],
+                                    )}
                                 </Badge>
                             </dd>
                         </div>
+                        <DetailRow label={t('page.pos_variances.resolver')}>
+                            {variance.resolver?.name ?? '-'}
+                        </DetailRow>
+                        <DetailRow
+                            label={t(
+                                'page.pos_variances.resolution_journal_entry',
+                            )}
+                        >
+                            {variance.resolution_journal_entry?.entry_number ??
+                                '-'}
+                        </DetailRow>
                     </dl>
 
                     <Alert>
@@ -306,23 +463,29 @@ export function ReconcileStockVarianceDialog({
                     </Alert>
 
                     <div className="space-y-2">
-                        <Label>
-                            {t('page.pos_variances.resolution_mode')}
-                        </Label>
+                        <Label>{t('page.pos_variances.resolution_mode')}</Label>
                         <RadioGroup
-                            value={mode}
-                            onValueChange={(value) =>
-                                setMode(
-                                    value as ReconcileStockVariancePayload['resolution_mode'],
-                                )
+                            value={
+                                replenishment ? 'replenishment' : 'stocktake'
                             }
+                            onValueChange={(value) => {
+                                if (value === 'replenishment') {
+                                    if (!isReplenishmentMode(mode)) {
+                                        setMode('resolved_via_receipt');
+                                    }
+
+                                    return;
+                                }
+
+                                setMode('resolved_via_stocktake');
+                            }}
                             className="gap-2"
                         >
                             <div className="rounded-lg border border-border p-3">
                                 <div className="flex items-start gap-2">
                                     <RadioGroupItem
                                         id="pos-variance-mode-replenishment"
-                                        value="resolved_via_receipt"
+                                        value="replenishment"
                                         className="mt-0.5"
                                     />
                                     <div className="space-y-1">
@@ -372,7 +535,7 @@ export function ReconcileStockVarianceDialog({
                                 <div className="flex items-start gap-2">
                                     <RadioGroupItem
                                         id="pos-variance-mode-stocktake"
-                                        value="resolved_via_stocktake"
+                                        value="stocktake"
                                         className="mt-0.5"
                                     />
                                     <div className="space-y-1">
@@ -407,9 +570,7 @@ export function ReconcileStockVarianceDialog({
                             />
                             <div className="space-y-1">
                                 <Label htmlFor="pos-variance-allow-expired-lot">
-                                    {t(
-                                        'page.pos_variances.allow_expired_lot',
-                                    )}
+                                    {t('page.pos_variances.allow_expired_lot')}
                                 </Label>
                                 <p className="text-xs text-muted-foreground">
                                     {canOverrideExpiredLot
@@ -440,6 +601,18 @@ export function ReconcileStockVarianceDialog({
                                     setSerialRaw(event.target.value)
                                 }
                             />
+                            {scannedSerials.length > 0 ? (
+                                <p className="text-xs text-muted-foreground">
+                                    {t(
+                                        'page.pos_variances.serial_numbers_scanned_hint',
+                                        {
+                                            count: String(
+                                                scannedSerials.length,
+                                            ),
+                                        },
+                                    )}
+                                </p>
+                            ) : null}
                             {serialMismatch ? (
                                 <p className="text-xs text-destructive-foreground">
                                     {t(
@@ -447,13 +620,21 @@ export function ReconcileStockVarianceDialog({
                                         { count: variance.shortage_quantity },
                                     )}
                                 </p>
-                            ) : (
+                            ) : null}
+                            {duplicateSerials ? (
+                                <p className="text-xs text-destructive-foreground">
+                                    {t(
+                                        'page.pos_variances.serial_numbers_duplicate',
+                                    )}
+                                </p>
+                            ) : null}
+                            {!serialMismatch && !duplicateSerials ? (
                                 <p className="text-xs text-muted-foreground">
                                     {t(
                                         'page.pos_variances.serial_numbers_hint',
                                     )}
                                 </p>
-                            )}
+                            ) : null}
                         </div>
                     ) : null}
 
@@ -463,8 +644,14 @@ export function ReconcileStockVarianceDialog({
                                 {t('page.pos_variances.counter_account')}
                             </Label>
                             <AsyncSelect<AccountOption>
-                                url="/api/accounts?type=expense&postable=1&is_active=1"
+                                url="/api/accounts?type=expense&has_children=0&is_active=1"
                                 value={counterAccountId || undefined}
+                                leadingOption={{
+                                    value: '',
+                                    label: t(
+                                        'page.pos_variances.counter_account_default',
+                                    ),
+                                }}
                                 placeholder={t(
                                     'page.pos_variances.counter_account_placeholder',
                                 )}
@@ -503,7 +690,9 @@ export function ReconcileStockVarianceDialog({
                         <Alert>
                             <AlertTriangle />
                             <AlertTitle>
-                                {t('page.pos_variances.replenishment_warning_title')}
+                                {t(
+                                    'page.pos_variances.replenishment_warning_title',
+                                )}
                             </AlertTitle>
                             <AlertDescription>
                                 {t(

@@ -14,13 +14,15 @@ import type { TranslatableLabel } from '@/components/common/TranslatedText';
 import {
     POS_BRANCH_FILTER_FIELD,
     PosBackofficeTableSection,
-    type PosBackofficeListResponse,
     usePosBackofficeList,
+    type PosBackofficeListResponse,
 } from '@/components/pos/PosBackofficeTableSection';
 import {
-    type PosStockVariance,
+    PosPendingProofsBadge,
     PosStockVarianceStatusBadge,
+    PosTaxStatusBadge,
     ReconcileStockVarianceDialog,
+    type PosStockVariance,
     type ReconcileStockVariancePayload,
 } from '@/components/pos/ReconcileStockVarianceDialog';
 import { Badge } from '@/components/ui/badge';
@@ -65,6 +67,14 @@ const RECONCILIATION_LABEL: TranslatableLabel = {
     key: 'page.pos_variances.stock_reconciliation_status',
     fallback: 'Stock reconciliation',
 };
+const TAX_STATUS_LABEL: TranslatableLabel = {
+    key: 'page.pos_variances.tax_status',
+    fallback: 'Tax status',
+};
+const PENDING_PROOFS_LABEL: TranslatableLabel = {
+    key: 'page.pos_variances.pending_payment_proofs',
+    fallback: 'Pending proofs',
+};
 const STATUS_LABEL: TranslatableLabel = {
     key: 'page.pos_variances.status',
     fallback: 'Status',
@@ -101,21 +111,19 @@ export default function PosStockVariancesPage() {
         enabled: canView,
     });
 
-    const pendingQuery = useQuery<PosBackofficeListResponse<PosStockVariance>>(
-        {
-            queryKey: [...QUERY_KEY, 'pending-summary'],
-            queryFn: async () => {
-                const { data } = await axios.get<
-                    PosBackofficeListResponse<PosStockVariance>
-                >(ENDPOINT, {
-                    params: { status: 'pending_review', per_page: 1 },
-                });
+    const pendingQuery = useQuery<PosBackofficeListResponse<PosStockVariance>>({
+        queryKey: [...QUERY_KEY, 'pending-summary'],
+        queryFn: async () => {
+            const { data } = await axios.get<
+                PosBackofficeListResponse<PosStockVariance>
+            >(ENDPOINT, {
+                params: { status: 'pending_review', per_page: 1 },
+            });
 
-                return data;
-            },
-            enabled: canView,
+            return data;
         },
-    );
+        enabled: canView,
+    });
 
     const pendingCount = pendingQuery.data?.meta.total ?? 0;
 
@@ -126,8 +134,7 @@ export default function PosStockVariancesPage() {
         }: {
             variance: PosStockVariance;
             payload: ReconcileStockVariancePayload;
-        }) =>
-            axios.post(`${ENDPOINT}/${variance.ulid}/reconcile`, payload),
+        }) => axios.post(`${ENDPOINT}/${variance.ulid}/reconcile`, payload),
         onSuccess: () => {
             list.invalidate();
             toast.success(t('page.pos_variances.reconcile_success'));
@@ -169,13 +176,17 @@ export default function PosStockVariancesPage() {
                 accessorKey: 'warehouse.name',
                 meta: { mobile: 'detail', mobileLabel: WAREHOUSE_LABEL },
                 ...createSortingHeader(WAREHOUSE_LABEL),
-                cell: ({ row }) => <div>{row.original.warehouse?.name ?? '-'}</div>,
+                cell: ({ row }) => (
+                    <div>{row.original.warehouse?.name ?? '-'}</div>
+                ),
             },
             {
                 accessorKey: 'branch.name',
                 meta: { mobile: 'detail', mobileLabel: BRANCH_LABEL },
                 ...createSortingHeader(BRANCH_LABEL),
-                cell: ({ row }) => <div>{row.original.branch?.name ?? '-'}</div>,
+                cell: ({ row }) => (
+                    <div>{row.original.branch?.name ?? '-'}</div>
+                ),
             },
             {
                 accessorKey: 'shortage_quantity',
@@ -208,6 +219,29 @@ export default function PosStockVariancesPage() {
                 ),
             },
             {
+                accessorKey: 'pos_order.tax_status',
+                meta: { mobile: 'detail', mobileLabel: TAX_STATUS_LABEL },
+                ...createSortingHeader(TAX_STATUS_LABEL),
+                cell: ({ row }) => (
+                    <PosTaxStatusBadge
+                        status={row.original.pos_order?.tax_status ?? null}
+                    />
+                ),
+            },
+            {
+                accessorKey: 'pos_order.pending_payment_proofs_count',
+                meta: { mobile: 'detail', mobileLabel: PENDING_PROOFS_LABEL },
+                ...createSortingHeader(PENDING_PROOFS_LABEL),
+                cell: ({ row }) => (
+                    <PosPendingProofsBadge
+                        count={
+                            row.original.pos_order
+                                ?.pending_payment_proofs_count ?? 0
+                        }
+                    />
+                ),
+            },
+            {
                 accessorKey: 'pos_order.stock_reconciliation_status',
                 meta: {
                     mobile: 'detail',
@@ -236,9 +270,7 @@ export default function PosStockVariancesPage() {
                 meta: { mobile: 'badge', mobileLabel: STATUS_LABEL },
                 ...createSortingHeader(STATUS_LABEL),
                 cell: ({ row }) => (
-                    <PosStockVarianceStatusBadge
-                        status={row.original.status}
-                    />
+                    <PosStockVarianceStatusBadge status={row.original.status} />
                 ),
             },
             {
@@ -340,9 +372,7 @@ export default function PosStockVariancesPage() {
                 <ReconcileStockVarianceDialog
                     key={reconciling.ulid}
                     variance={reconciling}
-                    canOverrideExpiredLot={can(
-                        'product_lot.override_expired',
-                    )}
+                    canOverrideExpiredLot={can('product_lot.override_expired')}
                     isSubmitting={reconcile.isPending}
                     onClose={() => setReconciling(null)}
                     onSubmit={(payload) =>
