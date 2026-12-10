@@ -353,6 +353,22 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `consolidation.elimination_not_manual` | 422 | `DELETE /api/consolidation-runs/{consolidation_run}/eliminations/{elimination}` | Automatic eliminations cannot be deleted. |
 | `consolidation.run_locked` | 422 | `POST .../recompute`, `POST`/`DELETE .../eliminations`, `POST .../lock` on `/api/consolidation-runs/{consolidation_run}` | This consolidation run is locked and can no longer be changed. |
 | `business_health_check.fiscal_year_missing` | 422 | `POST /api/business-health-checks` | No fiscal year covers the selected period. Create the fiscal year before running a business health check. |
+| `pos.token_scope_restricted` | 403 | Seluruh `/api/*` umum bila dipanggil dengan token aplikasi kasir (`pos:operate` / `pos_terminal_id`), kecuali `/api/pos/v1/*` dan `/api/uploads*` ber-purpose `pos_payment_proof` | This token is restricted to the POS cashier app and cannot access this resource. |
+| `pos.terminal_inactive` | 403 | `/api/pos/v1/*`, `POST /api/pos/v1/auth/authorize` | This POS terminal is inactive. |
+| `pos.terminal_access_denied` | 403 | `/api/pos/v1/*`, `POST /api/pos/v1/auth/authorize`, `POST /api/pos/v1/auth/exchange` | You do not have access to operate this POS terminal. |
+| `pos.pkce_invalid` | 401 | `POST /api/pos/v1/auth/authorize`, `POST /api/pos/v1/auth/exchange` | The POS sign-in session is invalid, expired, or already used. |
+| `pos.unsynced_logout_requires_supervisor` | 403 | `POST /api/pos/v1/auth/logout` | Unsynced transactions are pending. A different supervisor must authorize this sign-out. |
+| `pos.shift_already_open` | 409 | `POST /api/pos/v1/shifts` | This POS terminal still has an open shift. Close it before opening a new shift. |
+| `pos.shift_not_open` | 409 | `POST /api/pos/v1/cash-movements` | The POS shift is not open, so cash movements cannot be recorded. |
+| `pos.shift_already_closed` | 409 | `PATCH /api/pos/v1/shifts/{posShift}` | This POS shift is already closed. Replay the original closing request to retry idempotently. |
+| `pos.idempotency_key_conflict` | 409 | `POST /api/pos/v1/shifts`, `POST /api/pos/v1/cash-movements` | This idempotency key is already used by a different POS shift or cash movement. |
+| `pos.amount_invalid` | 422 | `POST /api/pos/v1/shifts`, `POST /api/pos/v1/cash-movements`, `PATCH /api/pos/v1/shifts/{posShift}` | The amount must be a plain decimal greater than zero with at most 16 integer digits and 2 decimal places. |
+| `pos.account_mapping_missing` | 422 | `POST /api/pos/v1/shifts`, `POST /api/pos/v1/cash-movements`, `PATCH /api/pos/v1/shifts/{posShift}` | A POS cash account has no active leaf counterpart in the COA effective on the posting date. |
+| `pos.posting_period_unavailable` | 422 | `POST /api/pos/v1/shifts`, `POST /api/pos/v1/cash-movements`, `PATCH /api/pos/v1/shifts/{posShift}` | No open fiscal period with an active COA is available for the POS posting date. |
+| `pos.variance_self_approval_forbidden` | 403 | `PATCH /api/pos/v1/shifts/{posShift}` | A cashier cannot approve their own cash variance; a different authorized supervisor is required. |
+| `pos.variance_supervisor_unauthorized` | 403 | `PATCH /api/pos/v1/shifts/{posShift}` | The supervisor credentials, permission, or branch access are not valid for this cash variance approval. |
+| `pos.variance_supervisor_throttled` | 429 | `PATCH /api/pos/v1/shifts/{posShift}` | Too many supervisor approval attempts for this cash variance. Try again later. |
+| `pos.counter_account_equals_drawer` | 422 | `POST /api/pos/v1/shifts`, `POST /api/pos/v1/cash-movements`, `PATCH /api/pos/v1/shifts/{posShift}` | The counter account must differ from the POS cash drawer account. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 

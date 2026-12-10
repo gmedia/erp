@@ -1,0 +1,38 @@
+<?php
+
+use App\Http\Controllers\Pos\V1\PosPkceAuthController;
+use App\Http\Controllers\Pos\V1\PosShiftController;
+use App\Http\Middleware\EnsurePosTerminalContext;
+use App\Http\Middleware\ResolveCompanyContext;
+use Illuminate\Support\Facades\Route;
+
+// POS native v1 (T6C-POS-PR4, #1248). Prefix `/api/pos/v1`. Handshake PKCE bersifat publik dengan
+// limiter ketat; endpoint lain hanya untuk token terminal `pos:operate` (konteks dikunci dari PosTerminal).
+// ResolveCompanyContext dikecualikan: header `X-Company-Id` basi tidak boleh memicu 403 sebelum
+// EnsurePosTerminalContext mengunci konteks dari record terminal.
+Route::prefix('pos/v1')
+    ->withoutMiddleware(ResolveCompanyContext::class)
+    ->group(function () {
+        Route::prefix('auth')->group(function () {
+            Route::post('session', [PosPkceAuthController::class, 'session'])->middleware('throttle:pos-auth');
+            Route::post('authorize', [PosPkceAuthController::class, 'authorizeSession'])->middleware('throttle:pos-auth');
+            Route::post('exchange', [PosPkceAuthController::class, 'exchange'])->middleware('throttle:pos-auth');
+
+            Route::middleware(['auth:sanctum', EnsurePosTerminalContext::class])->group(function () {
+                Route::post('logout', [PosPkceAuthController::class, 'logout']);
+                Route::post('logout-cashier', [PosPkceAuthController::class, 'logoutCashier']);
+            });
+        });
+
+        // Shift kasir, mutasi kas laci, dan X-Report/Z-Report (T6C-POS-PR6, #1255). Konteks terminal
+        // dikunci dari token; shift/mutasi milik perusahaan atau terminal lain dijawab uniform 404.
+        Route::middleware(['auth:sanctum', EnsurePosTerminalContext::class])->group(function () {
+            Route::get('shifts', [PosShiftController::class, 'index']);
+            Route::post('shifts', [PosShiftController::class, 'store']);
+            Route::get('shifts/{posShift}', [PosShiftController::class, 'show']);
+            Route::patch('shifts/{posShift}', [PosShiftController::class, 'update']);
+            Route::get('shifts/{posShift}/summary', [PosShiftController::class, 'summary']);
+            Route::get('cash-movements', [PosShiftController::class, 'cashMovements']);
+            Route::post('cash-movements', [PosShiftController::class, 'storeCashMovement']);
+        });
+    });
