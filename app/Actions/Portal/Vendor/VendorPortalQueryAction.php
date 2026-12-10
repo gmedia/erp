@@ -2,6 +2,7 @@
 
 namespace App\Actions\Portal\Vendor;
 
+use App\Actions\ApPayments\SyncApPaymentAllocationsAction;
 use App\Models\ApPayment;
 use App\Models\PortalAccount;
 use App\Models\PurchaseOrder;
@@ -23,6 +24,9 @@ class VendorPortalQueryAction
     public const PO_VISIBLE_STATUSES = ['confirmed', 'partially_received', 'fully_received', 'closed'];
 
     public const PO_OPEN_STATUSES = ['confirmed', 'partially_received'];
+
+    /** PO yang masih boleh ditagih vendor; `closed` hanya boleh dilihat, tidak untuk billing. */
+    public const PO_BILLABLE_STATUSES = ['confirmed', 'partially_received', 'fully_received'];
 
     public const BILL_PAYABLE_STATUSES = ['confirmed', 'partially_paid', 'overdue'];
 
@@ -49,7 +53,7 @@ class VendorPortalQueryAction
         $paidAmount = ApPayment::query()
             ->where('company_id', $companyId)
             ->where('supplier_id', $supplierId)
-            ->whereIn('status', ['confirmed', 'reconciled'])
+            ->whereIn('status', SyncApPaymentAllocationsAction::POSTED_STATUSES)
             ->whereBetween('payment_date', [now()->startOfYear()->toDateString(), now()->endOfYear()->toDateString()])
             ->pluck('total_amount')
             ->reduce(
@@ -154,7 +158,8 @@ class VendorPortalQueryAction
     }
 
     /**
-     * Draft pembayaran internal tidak pernah diekspos ke vendor.
+     * Hanya pembayaran yang sudah diposting (`confirmed`/`reconciled`) yang boleh terlihat vendor.
+     * `pending_approval`, `draft`, `cancelled`, dan `void` tidak pernah diekspos.
      *
      * @return Builder<ApPayment>
      */
@@ -163,7 +168,7 @@ class VendorPortalQueryAction
         return ApPayment::query()
             ->where('company_id', (int) $account->company_id)
             ->where('supplier_id', (int) $account->supplier_id)
-            ->where('status', '!=', 'draft');
+            ->whereIn('status', SyncApPaymentAllocationsAction::POSTED_STATUSES);
     }
 
     private function perPage(Request $request): int

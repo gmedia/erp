@@ -5,17 +5,20 @@ namespace App\Actions\Portal\Vendor;
 use App\Actions\AccountingPosting\PostGoodsReceiptJournalAction;
 use App\Actions\AccountingPosting\ResolveControlAccountAction;
 use App\Actions\Uploads\PromoteChunkedUploadAction;
+use App\Models\Branch;
 use App\Models\ChunkedUpload;
 use App\Models\FiscalYear;
 use App\Models\PortalAccount;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
+use App\Models\Supplier;
 use App\Models\SupplierBill;
 use App\Models\SupplierBillItem;
 use App\Models\Warehouse;
+use App\Services\Currency\DocumentFxSnapshotService;
+use App\Support\Database\TransactionRetrier;
 use App\Support\Portal\PortalMoney;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -38,6 +41,7 @@ class SubmitVendorBillAction
     public function __construct(
         private readonly PromoteChunkedUploadAction $promoteUpload,
         private readonly ResolveControlAccountAction $resolveControlAccount,
+        private readonly DocumentFxSnapshotService $fxSnapshot,
     ) {}
 
     /**
@@ -45,16 +49,31 @@ class SubmitVendorBillAction
      */
     public function execute(PortalAccount $account, array $data): SupplierBill
     {
-        return DB::transaction(function () use ($account, $data): SupplierBill {
+        return TransactionRetrier::run(function () use ($account, $data): SupplierBill {
             $purchaseOrder = $this->resolvePurchaseOrder($account, (int) $data['purchase_order_id']);
             $billDate = Carbon::parse((string) $data['bill_date'])->startOfDay();
             $dueDate = Carbon::parse((string) $data['due_date'])->startOfDay();
+
+            // Kunci baris supplier SEBELUM pemeriksaan duplikat: dua pengajuan paralel supplier yang
+            // sama (walau beda PO) harus antre di baris supplier agar tidak lolos bersamaan.
+            Supplier::query()
+                ->where('company_id', (int) $account->company_id)
+                ->whereKey((int) $account->supplier_id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
             $this->assertInvoiceNumberAvailable($account, (string) $data['supplier_invoice_number']);
 
             $branchId = Warehouse::query()->whereKey($purchaseOrder->warehouse_id)->value('branch_id');
 
-            if ($branchId === null) {
+            // Cabang gudang PO wajib milik perusahaan akun portal (bukan hanya ada).
+            if (
+                $branchId === null
+                || ! Branch::query()
+                    ->whereKey((int) $branchId)
+                    ->where('company_id', (int) $account->company_id)
+                    ->exists()
+            ) {
                 throw ValidationException::withMessages([
                     'purchase_order_id' => __('portal.branch_not_found'),
                 ]);
@@ -79,10 +98,15 @@ class SubmitVendorBillAction
             $lines = $this->buildLines($purchaseOrder, (array) $data['items'], $accountId);
             $totals = $this->calculateTotals($lines);
 
+            // Nomor dokumen dialokasikan SEBELUM promosi berkas: retry 1062 (indeks nomor dokumen)
+            // mengulang seluruh transaksi tanpa meninggalkan berkas permanen yatim.
+            $billNumber = $this->nextBillNumber();
+
             $upload = $this->resolveAttachmentUpload($account, (string) $data['attachment_upload_id']);
             $attachmentPath = $this->promoteUpload->execute((string) $upload->id, self::ATTACHMENT_PURPOSE);
 
             $bill = SupplierBill::query()->create([
+                'bill_number' => $billNumber,
                 'company_id' => (int) $account->company_id,
                 'supplier_id' => (int) $account->supplier_id,
                 'branch_id' => (int) $branchId,
@@ -98,10 +122,18 @@ class SubmitVendorBillAction
                 'tax_amount' => $totals['tax_amount'],
                 'discount_amount' => $totals['discount_amount'],
                 'grand_total' => $totals['grand_total'],
-                'exchange_rate' => (string) $purchaseOrder->exchange_rate,
-                'base_subtotal' => null,
-                'base_tax_amount' => null,
-                'base_grand_total' => null,
+                // PSAK 10: kurs & base_* di-snapshot pada `bill_date`, bukan menyalin kurs `order_date`
+                // PO. Base_* null memutus posting/kansel back-office dan rekonsiliasi PPh.
+                ...$this->fxSnapshot->invoiceTotals(
+                    (string) $purchaseOrder->currency,
+                    $billDate->toDateString(),
+                    (int) $branchId,
+                    (int) $account->company_id,
+                    null,
+                    $totals['subtotal'],
+                    $totals['tax_amount'],
+                    $totals['grand_total'],
+                ),
                 'amount_paid' => '0.00',
                 'amount_due' => '0.00',
                 'status' => 'draft',
@@ -125,6 +157,23 @@ class SubmitVendorBillAction
         });
     }
 
+    /**
+     * Nomor tagihan berurutan `BILL-{YYYY}-{000001}`, pola sama dengan
+     * `StoresItemsInTransaction::assignSequentialDocumentNumber()` tanpa instance model.
+     */
+    private function nextBillNumber(): string
+    {
+        $yearPrefix = 'BILL-' . now()->format('Y') . '-';
+
+        $lastSequence = SupplierBill::query()
+            ->where('bill_number', 'like', $yearPrefix . '%')
+            ->pluck('bill_number')
+            ->map(fn (mixed $value): int => (int) substr((string) $value, strlen($yearPrefix)))
+            ->max() ?? 0;
+
+        return $yearPrefix . str_pad((string) ($lastSequence + 1), 6, '0', STR_PAD_LEFT);
+    }
+
     private function resolvePurchaseOrder(PortalAccount $account, int $purchaseOrderId): PurchaseOrder
     {
         $purchaseOrder = PurchaseOrder::query()
@@ -134,7 +183,7 @@ class SubmitVendorBillAction
             ->lockForUpdate()
             ->firstOrFail();
 
-        if (! in_array($purchaseOrder->status, VendorPortalQueryAction::PO_VISIBLE_STATUSES, true)) {
+        if (! in_array($purchaseOrder->status, VendorPortalQueryAction::PO_BILLABLE_STATUSES, true)) {
             throw ValidationException::withMessages([
                 'purchase_order_id' => __('portal.purchase_order_not_billable'),
             ]);

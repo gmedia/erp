@@ -1396,6 +1396,7 @@
     "supplier_return.goods_receipt_mismatch": "The goods receipt must belong to the purchase order.",
     "supplier_return.gr_item_mismatch": "The GR item must belong to the selected goods receipt.",
     "supplier_return.returned_exceeds_received": "Returned quantity exceeds the remaining received quantity of this GR item.",
+    "supplier_bills.item_not_in_purchase_order": "The PO item must belong to the selected purchase order.",
     "inventory_stocktake.adjustment_note": "Draft from stocktake :stocktake",
     "goods_receipt.po_item_mismatch": "The PO item must belong to the selected purchase order.",
     "goods_receipt.po_not_approved": "Goods receipt can only be confirmed when the purchase order is confirmed or partially received.",

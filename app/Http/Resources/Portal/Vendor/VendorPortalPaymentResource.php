@@ -25,6 +25,10 @@ class VendorPortalPaymentResource extends JsonResource
                     'bill_ulid' => $allocation->supplierBill->ulid,
                     'bill_number' => $allocation->supplierBill->bill_number,
                     'allocated_amount' => (string) $allocation->allocated_amount,
+                    // Potongan & PPh yang dipotong saat pembayaran: vendor perlu melihat keduanya
+                    // agar selisih pelunasan tagihan dapat direkonsiliasi.
+                    'discount_taken' => (string) $allocation->discount_taken,
+                    'withholding_amount' => (string) $allocation->withholding_amount,
                 ])
                 ->values()
                 ->all();
