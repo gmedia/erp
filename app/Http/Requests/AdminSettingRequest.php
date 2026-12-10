@@ -139,7 +139,7 @@ class AdminSettingRequest extends AuthorizedFormRequest
             'pos_inventory_shortage_clearing_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
             'pos_cash_overage_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
             'pos_cash_shortage_account_id' => ['bail', 'nullable', 'integer', $this->postableAccountRule()],
-            'pos_shift_variance_approval_threshold' => ['bail', 'nullable', 'string', 'regex:/^\\d{1,16}(\\.\\d{1,2})?$/'],
+            'pos_shift_variance_approval_threshold' => ['bail', 'nullable', 'string', 'regex:/\\A\\d{1,16}(\\.\\d{1,2})?\\z/'],
 
             // Kesehatan sistem: ambang pemeriksaan (grup system_health) dan alamat admin notifikasi.
             'system_health_disk_warning_percent' => ['nullable', 'integer', 'min:1', 'max:100'],

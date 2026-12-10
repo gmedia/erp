@@ -26,7 +26,7 @@ return new class extends Migration
             $table->string('device_identity_hash', 128)->nullable();
             $table->foreignId('cash_drawer_account_id')->constrained('accounts')->restrictOnDelete();
             $table->foreignId('default_walkin_customer_id')->nullable()->constrained('customers')->restrictOnDelete();
-            $table->foreignId('payment_gateway_config_id')->nullable()->constrained('payment_gateway_configs')->nullOnDelete();
+            $table->foreignId('payment_gateway_config_id')->nullable()->constrained('payment_gateway_configs')->restrictOnDelete();
             $table->boolean('require_payment_proof')->default(false);
             $table->integer('rounding_step')->default(0);
             $table->text('receipt_header')->nullable();
@@ -73,7 +73,7 @@ return new class extends Migration
             $table->decimal('counted_cash_amount', 18, 2)->nullable();
             $table->decimal('cash_variance_amount', 18, 2)->default('0.00');
             $table->string('status', 32)->default('open');
-            $table->foreignId('closing_journal_entry_id')->nullable()->constrained('journal_entries')->nullOnDelete();
+            $table->foreignId('closing_journal_entry_id')->nullable()->constrained('journal_entries')->restrictOnDelete();
             $table->string('client_idempotency_key', 100);
             $table->text('notes')->nullable();
             $table->timestamps();
@@ -95,7 +95,7 @@ return new class extends Migration
             $table->string('reason', 255)->nullable();
             $table->foreignId('created_by')->constrained('users')->restrictOnDelete();
             $table->foreignId('approved_by')->nullable()->constrained('users')->restrictOnDelete();
-            $table->foreignId('journal_entry_id')->nullable()->constrained('journal_entries')->nullOnDelete();
+            $table->foreignId('journal_entry_id')->nullable()->constrained('journal_entries')->restrictOnDelete();
             $table->string('client_idempotency_key', 100);
             $table->timestamps();
 
