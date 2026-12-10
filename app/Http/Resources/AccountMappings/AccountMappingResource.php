@@ -17,6 +17,7 @@ class AccountMappingResource extends JsonResource
 
         return [
             'id' => $this->resource->id,
+            'ulid' => $this->resource->ulid,
             'source_account_id' => $this->resource->source_account_id,
             'target_account_id' => $this->resource->target_account_id,
             'type' => $this->resource->type,

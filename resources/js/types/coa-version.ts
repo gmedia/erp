@@ -1,6 +1,7 @@
 import { type EntityWithId } from './entity';
 
 export interface CoaVersion extends EntityWithId {
+    ulid: string;
     name: string;
     fiscal_year_id: number;
     fiscal_year?: {

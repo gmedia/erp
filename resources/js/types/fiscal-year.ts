@@ -1,6 +1,7 @@
 import { type BaseEntity } from './entity';
 
 export interface FiscalYear extends BaseEntity {
+    ulid: string;
     name: string;
     start_date: string;
     end_date: string;

@@ -15,6 +15,7 @@ class AccountResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'ulid' => $this->ulid,
             'coa_version_id' => $this->coa_version_id,
             'parent_id' => $this->parent_id,
             'code' => $this->code,

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\ReportConfigurationFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,6 +13,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property string $ulid
  * @property string $code
  * @property string $name
  * @property string|null $description
@@ -47,7 +49,7 @@ use Illuminate\Support\Carbon;
 class ReportConfiguration extends Model
 {
     /** @use HasFactory<ReportConfigurationFactory> */
-    use HasFactory;
+    use HasFactory, HasPublicUlid;
 
     public const TYPE_BALANCE_SHEET = 'balance_sheet';
 

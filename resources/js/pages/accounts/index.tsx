@@ -186,7 +186,7 @@ export default function AccountIndex() {
         try {
             if (selectedAccount) {
                 await axiosInstance.put(
-                    `/api/accounts/${selectedAccount.id}`,
+                    `/api/accounts/${selectedAccount.ulid}`,
                     data,
                 );
                 toast.success(
@@ -220,7 +220,7 @@ export default function AccountIndex() {
         if (!accountToDelete) return;
         setIsActionLoading(true);
         try {
-            await axiosInstance.delete(`/api/accounts/${accountToDelete.id}`);
+            await axiosInstance.delete(`/api/accounts/${accountToDelete.ulid}`);
             toast.success(
                 tToast('account_deleted', 'Account deleted successfully'),
             );
