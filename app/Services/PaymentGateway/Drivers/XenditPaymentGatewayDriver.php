@@ -14,8 +14,14 @@ use App\Models\Company;
 use App\Models\PaymentGatewayConfig;
 use App\Models\PaymentIntent;
 use App\Models\Setting;
+use App\Support\Accounting\BcMath;
 use Carbon\CarbonInterface;
+use Closure;
+use GuzzleHttp\Psr7\Response as PsrResponse;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -36,6 +42,13 @@ class XenditPaymentGatewayDriver implements PaymentGatewayDriver
 
     private const DISPLAY_NAME_MAX_LENGTH = 50;
 
+    /** Batas kolom provider_event_id (VARCHAR(191)). */
+    private const EVENT_ID_MAX_LENGTH = 191;
+
+    private const MAX_INTEGER_DIGITS = 16;
+
+    private const REDACTED = '[REDACTED]';
+
     public function driverKey(): string
     {
         return 'xendit';
@@ -52,10 +65,9 @@ class XenditPaymentGatewayDriver implements PaymentGatewayDriver
             'payment_method' => $this->paymentMethodPayload($config, $input),
         ];
 
-        $response = $this->client($config)
+        $response = $this->send($config, fn (PendingRequest $client): Response => $client
             ->withHeaders(['idempotency-key' => $input->merchantReference])
-            ->post('/payment_requests', $payload)
-            ->throw();
+            ->post('/payment_requests', $payload));
 
         /** @var array<string, mixed> $body */
         $body = (array) $response->json();
@@ -79,9 +91,8 @@ class XenditPaymentGatewayDriver implements PaymentGatewayDriver
             return;
         }
 
-        $this->client($config)
-            ->post('/payment_requests/' . rawurlencode($providerIntentId) . '/cancel')
-            ->throw();
+        $this->send($config, fn (PendingRequest $client): Response => $client
+            ->post('/payment_requests/' . rawurlencode($providerIntentId) . '/cancel'));
     }
 
     public function inquireStatus(PaymentGatewayConfig $config, PaymentIntent $intent): GatewayStatusInquiryResult
@@ -91,19 +102,19 @@ class XenditPaymentGatewayDriver implements PaymentGatewayDriver
             throw new InvalidArgumentException('Payment intent has no provider intent id to inquire.');
         }
 
-        $response = $this->client($config)
-            ->get('/payment_requests/' . rawurlencode($providerIntentId))
-            ->throw();
+        $response = $this->send($config, fn (PendingRequest $client): Response => $client
+            ->get('/payment_requests/' . rawurlencode($providerIntentId)));
 
         /** @var array<string, mixed> $body */
         $body = (array) $response->json();
-        $status = $this->mapStatus($this->stringValue($body['status'] ?? null));
+        // Respons GET /payment_requests/{id} tidak memiliki field `event`.
+        $status = $this->mapStatus($this->stringValue($body['status'] ?? null), '');
         $isPaid = $status === GatewayStatusInquiryResult::STATUS_PAID;
 
         return new GatewayStatusInquiryResult(
             status: $status,
             paidGrossAmount: $isPaid
-                ? $this->decimal($body['captured_amount'] ?? $body['request_amount'] ?? $body['amount'] ?? null)
+                ? $this->paidAmount($body)
                 : '0.00',
             gatewayFeeAmount: $isPaid ? $this->decimal($body['fee_amount'] ?? $body['fee'] ?? null) : '0.00',
             providerTransactionId: $this->nullableString($body['latest_payment_id'] ?? $body['payment_id'] ?? null),
@@ -120,7 +131,7 @@ class XenditPaymentGatewayDriver implements PaymentGatewayDriver
             throw WebhookSignatureException::invalid('Xendit callback token mismatch.');
         }
 
-        $this->assertFreshTimestamp($request->headers->get('webhook-timestamp'));
+        $this->assertFreshTimestamp($request);
 
         /** @var array<string, mixed> $payload */
         $payload = $request->json()->all();
@@ -132,25 +143,71 @@ class XenditPaymentGatewayDriver implements PaymentGatewayDriver
         $status = $this->mapStatus($this->stringValue($data['status'] ?? null), $event);
         $isPaid = $status === GatewayStatusInquiryResult::STATUS_PAID;
 
-        $paidGross = $isPaid
-            ? $this->decimal($data['captured_amount'] ?? $data['request_amount'] ?? $data['amount'] ?? null)
-            : '0.00';
+        $paidGross = $isPaid ? $this->paidAmount($data) : '0.00';
         $fee = $isPaid ? $this->decimal($data['fee_amount'] ?? $data['fee'] ?? null) : '0.00';
+        $providerTransactionId = $this->nullableString($data['payment_id'] ?? $data['latest_payment_id'] ?? null);
 
         return new VerifiedWebhookPayload(
-            providerEventId: $this->resolveEventId($request, $payload, $event, $providerIntentId, $status, $paidGross),
+            providerEventId: $this->resolveEventId(
+                $request,
+                $payload,
+                $event,
+                $providerIntentId ?? $merchantReference,
+                $providerTransactionId,
+                $status,
+                $paidGross,
+            ),
             merchantReference: $merchantReference,
             providerIntentId: $providerIntentId,
             status: $status,
             paidGrossAmount: $paidGross,
             gatewayFeeAmount: $fee,
-            providerTransactionId: $this->nullableString($data['payment_id'] ?? $data['latest_payment_id'] ?? null),
+            providerTransactionId: $providerTransactionId,
             paidAt: $isPaid ? $this->parseDate($data['updated'] ?? $data['created'] ?? $payload['created'] ?? null) : null,
             rawPayload: $payload,
         );
     }
 
-    private function client(PaymentGatewayConfig $config): PendingRequest
+    /**
+     * Menjalankan request dan memastikan secret_key tidak pernah bocor lewat pesan exception.
+     *
+     * @param  Closure(PendingRequest): Response  $call
+     */
+    private function send(PaymentGatewayConfig $config, Closure $call): Response
+    {
+        $secretKey = $this->secretKey($config);
+        $client = $this->client($config, $secretKey);
+
+        try {
+            return $call($client)->throw();
+        } catch (RequestException $e) {
+            $body = $this->redact($e->response->body(), $secretKey);
+            $headers = ['Content-Type' => $e->response->header('Content-Type') ?: 'application/json'];
+
+            // Tanpa `previous` agar jejak exception asli (dengan secret) tidak ikut ke log.
+            throw new RequestException(
+                new Response(new PsrResponse($e->response->status(), $headers, $body)),
+                $e->truncateExceptionsAt,
+            );
+        } catch (ConnectionException $e) {
+            throw new ConnectionException($this->redact($e->getMessage(), $secretKey), (int) $e->getCode());
+        }
+    }
+
+    private function redact(string $text, string $secretKey): string
+    {
+        $needles = [
+            base64_encode($secretKey . ':'),
+            rtrim(base64_encode($secretKey . ':'), '='),
+            base64_encode($secretKey),
+            rtrim(base64_encode($secretKey), '='),
+            $secretKey,
+        ];
+
+        return str_replace(array_values(array_unique($needles)), self::REDACTED, $text);
+    }
+
+    private function secretKey(PaymentGatewayConfig $config): string
     {
         $credentials = $config->credentials_encrypted;
 
@@ -159,14 +216,45 @@ class XenditPaymentGatewayDriver implements PaymentGatewayDriver
             throw new InvalidArgumentException('Xendit secret_key is not configured for this company.');
         }
 
-        $baseUrl = $credentials['base_url'] ?? null;
+        return $secretKey;
+    }
+
+    private function client(PaymentGatewayConfig $config, string $secretKey): PendingRequest
+    {
+        $credentials = $config->credentials_encrypted;
         $apiVersion = $credentials['api_version'] ?? null;
 
-        return Http::baseUrl(is_string($baseUrl) && $baseUrl !== '' ? rtrim($baseUrl, '/') : self::DEFAULT_BASE_URL)
+        return Http::baseUrl($this->baseUrl($credentials['base_url'] ?? null))
             ->withBasicAuth($secretKey, '')
             ->withHeaders(['api-version' => is_string($apiVersion) && $apiVersion !== '' ? $apiVersion : self::DEFAULT_API_VERSION])
             ->timeout(15)
             ->acceptJson();
+    }
+
+    /**
+     * Basic Auth hanya boleh dikirim lewat HTTPS dan base_url tidak boleh memuat userinfo.
+     */
+    private function baseUrl(mixed $baseUrl): string
+    {
+        if (! is_string($baseUrl) || trim($baseUrl) === '') {
+            return self::DEFAULT_BASE_URL;
+        }
+
+        $baseUrl = trim($baseUrl);
+        $parts = parse_url($baseUrl);
+
+        if (
+            $parts === false
+            || strtolower((string) ($parts['scheme'] ?? '')) !== 'https'
+            || ($parts['host'] ?? '') === ''
+            || ($parts['user'] ?? '') !== ''
+            || ($parts['pass'] ?? '') !== ''
+            || str_contains($baseUrl, '@')
+        ) {
+            throw new InvalidArgumentException('Xendit base_url must be an https URL without embedded credentials.');
+        }
+
+        return rtrim($baseUrl, '/');
     }
 
     /**
@@ -231,11 +319,23 @@ class XenditPaymentGatewayDriver implements PaymentGatewayDriver
 
     private function requestAmount(string $amount, string $currency): int|string
     {
-        if (! preg_match('/^\d+(\.\d+)?$/', $amount)) {
+        if (! preg_match('/^(\d+)(\.\d+)?$/', $amount, $matches)) {
             throw new InvalidArgumentException('Payment amount must be a plain decimal string.');
         }
 
+        if (strlen(ltrim($matches[1], '0')) > self::MAX_INTEGER_DIGITS) {
+            throw new InvalidArgumentException('Payment amount exceeds the supported number of integer digits.');
+        }
+
+        if (bccomp($amount, '0.00', 2) <= 0) {
+            throw new InvalidArgumentException('Payment amount must be greater than zero.');
+        }
+
         if ($currency === 'IDR') {
+            if (bccomp($amount, bcadd($amount, '0', 0), 2) !== 0) {
+                throw new InvalidArgumentException('IDR payment amount must be a whole number without fractional cents.');
+            }
+
             return (int) bcadd($amount, '0', 0);
         }
 
@@ -274,10 +374,16 @@ class XenditPaymentGatewayDriver implements PaymentGatewayDriver
     }
 
     /**
-     * Hanya SUCCEEDED yang berarti lunas. ACCEPTING_PAYMENTS / PENDING / REQUIRES_ACTION tetap pending.
+     * Hanya SUCCEEDED pada event pembayaran masuk (`payment.*` / `payment_request.*`) yang berarti lunas.
+     * Callback token berlaku untuk seluruh akun bisnis, jadi event lain (refund, payout, disbursement, ...)
+     * tidak pernah boleh dipetakan menjadi lunas. ACCEPTING_PAYMENTS / PENDING / REQUIRES_ACTION tetap pending.
      */
     private function mapStatus(string $status, string $event = ''): string
     {
+        if ($event !== '' && ! $this->isIncomingPaymentEvent($event)) {
+            return GatewayStatusInquiryResult::STATUS_PENDING;
+        }
+
         $status = strtoupper($status);
         if ($status === '') {
             $status = strtoupper($event);
@@ -287,19 +393,28 @@ class XenditPaymentGatewayDriver implements PaymentGatewayDriver
             $status === 'SUCCEEDED' || str_ends_with($status, '.SUCCEEDED') => GatewayStatusInquiryResult::STATUS_PAID,
             $status === 'EXPIRED' || str_ends_with($status, '.EXPIRED') => GatewayStatusInquiryResult::STATUS_EXPIRED,
             in_array($status, ['CANCELED', 'CANCELLED'], true) || str_ends_with($status, '.CANCELED') || str_ends_with($status, '.CANCELLED') => GatewayStatusInquiryResult::STATUS_CANCELLED,
-            $status === 'FAILED' || str_ends_with($status, '.FAILED') => GatewayStatusInquiryResult::STATUS_FAILED,
+            $status === 'FAILED' || str_ends_with($status, '.FAILED') || str_ends_with($status, '.FAILURE') => GatewayStatusInquiryResult::STATUS_FAILED,
             default => GatewayStatusInquiryResult::STATUS_PENDING,
         };
     }
 
-    private function assertFreshTimestamp(?string $timestamp): void
+    private function isIncomingPaymentEvent(string $event): bool
     {
-        if ($timestamp === null || $timestamp === '') {
+        $event = strtolower($event);
+
+        return str_starts_with($event, 'payment.') || str_starts_with($event, 'payment_request.');
+    }
+
+    private function assertFreshTimestamp(Request $request): void
+    {
+        if (! $request->headers->has('webhook-timestamp')) {
             return;
         }
 
-        if (! ctype_digit($timestamp) || abs(now()->timestamp - (int) $timestamp) > self::WEBHOOK_TOLERANCE_SECONDS) {
-            throw WebhookSignatureException::invalid('Xendit webhook timestamp is outside the tolerance window.');
+        $timestamp = $request->headers->get('webhook-timestamp');
+
+        if (! is_string($timestamp) || ! ctype_digit($timestamp) || abs(now()->timestamp - (int) $timestamp) > self::WEBHOOK_TOLERANCE_SECONDS) {
+            throw WebhookSignatureException::invalid('Xendit webhook timestamp is missing or outside the tolerance window.');
         }
     }
 
@@ -311,20 +426,51 @@ class XenditPaymentGatewayDriver implements PaymentGatewayDriver
         array $payload,
         string $event,
         ?string $providerIntentId,
+        ?string $providerTransactionId,
         string $status,
         string $paidGross,
     ): string {
         $headerId = $request->headers->get('webhook-id');
         if (is_string($headerId) && $headerId !== '') {
-            return $headerId;
+            return $this->fitEventId($headerId);
         }
 
         $id = $this->nullableString($payload['id'] ?? null);
         if ($id !== null && $event !== '') {
-            return $id . ':' . $event;
+            return $this->fitEventId($id . ':' . $event);
         }
 
-        return hash('sha256', "xendit:{$providerIntentId}:{$status}:{$paidGross}");
+        return hash('sha256', 'xendit:' . ($providerIntentId ?? '') . ':' . ($providerTransactionId ?? '') . ":{$status}:{$paidGross}");
+    }
+
+    private function fitEventId(string $eventId): string
+    {
+        return strlen($eventId) > self::EVENT_ID_MAX_LENGTH ? 'xendit:wh:' . hash('sha256', $eventId) : $eventId;
+    }
+
+    /**
+     * Nominal dibayar: captured_amount / request_amount / amount; bila kosong atau nol, jumlahkan captures[*].capture_amount.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function paidAmount(array $data): string
+    {
+        foreach (['captured_amount', 'request_amount', 'amount'] as $key) {
+            $amount = $this->decimal($data[$key] ?? null);
+            if (bccomp($amount, '0.00', 2) > 0) {
+                return $amount;
+            }
+        }
+
+        $total = '0.00';
+        $captures = is_array($data['captures'] ?? null) ? $data['captures'] : [];
+        foreach ($captures as $capture) {
+            if (is_array($capture)) {
+                $total = bcadd($total, $this->decimal($capture['capture_amount'] ?? null), 2);
+            }
+        }
+
+        return $total;
     }
 
     /**
@@ -334,7 +480,7 @@ class XenditPaymentGatewayDriver implements PaymentGatewayDriver
     {
         $value = match (true) {
             is_int($raw) => (string) $raw,
-            is_float($raw) => number_format($raw, 2, '.', ''),
+            is_float($raw) => number_format($raw, 6, '.', ''),
             is_string($raw) => $raw,
             default => '0',
         };
@@ -343,7 +489,7 @@ class XenditPaymentGatewayDriver implements PaymentGatewayDriver
             return '0.00';
         }
 
-        return bcadd($value, '0.00', 2);
+        return BcMath::round($value, 2);
     }
 
     private function parseDate(mixed $raw): ?CarbonInterface

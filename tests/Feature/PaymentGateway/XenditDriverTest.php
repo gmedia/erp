@@ -10,6 +10,7 @@ use App\Models\Setting;
 use App\Services\PaymentGateway\Drivers\XenditPaymentGatewayDriver;
 use App\Services\PaymentGateway\PaymentGatewayManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Request;
@@ -315,7 +316,7 @@ describe('XenditPaymentGatewayDriver verifyAndParseWebhook', function () {
             xenditWebhookRequest(xenditPaidPayload(), ['x-callback-token' => 'token-callback-rahasia']),
         );
 
-        expect($make()->providerEventId)->toBe(hash('sha256', 'xendit:pr-123:paid:1500000.00'))
+        expect($make()->providerEventId)->toBe(hash('sha256', 'xendit:pr-123:py-777:paid:1500000.00'))
             ->and($make()->providerEventId)->toBe($make()->providerEventId);
     });
 
@@ -388,5 +389,180 @@ describe('XenditPaymentGatewayDriver verifyAndParseWebhook', function () {
             ->and(fn () => $attempt((string) (now()->timestamp + 301)))->toThrow(WebhookSignatureException::class)
             ->and(fn () => $attempt('not-a-number'))->toThrow(WebhookSignatureException::class)
             ->and($attempt((string) (now()->timestamp - 60))->status)->toBe(GatewayStatusInquiryResult::STATUS_PAID);
+    });
+});
+
+describe('XenditPaymentGatewayDriver review regressions', function () {
+    function xenditParse(array $payload, array $headers = ['x-callback-token' => 'token-callback-rahasia'])
+    {
+        return app(PaymentGatewayManager::class)->driver('xendit')
+            ->verifyAndParseWebhook(xenditConfig(), xenditWebhookRequest($payload, $headers));
+    }
+
+    test('non-scalar webhook fields do not raise a TypeError', function (string $field) {
+        $payload = xenditPaidPayload();
+        if ($field === 'data') {
+            $payload['data'] = ['nested' => ['x' => 1]];
+        } elseif ($field === 'id') {
+            $payload['id'] = ['a' => 1];
+        } else {
+            $payload['data'][$field] = ['unexpected' => (object) ['k' => 'v']];
+        }
+
+        $result = xenditParse($payload);
+
+        expect($result->status)->toBeString()
+            ->and($result->paidGrossAmount)->toMatch('/^\d+\.\d{2}$/');
+    })->with(['amount', 'request_amount', 'reference_id', 'status', 'id', 'data']);
+
+    test('refund and payout events are never mapped to paid', function (string $event) {
+        $payload = xenditPaidPayload();
+        $payload['event'] = $event;
+        $payload['data']['status'] = 'SUCCEEDED';
+
+        $result = xenditParse($payload);
+
+        expect($result->status)->toBe(GatewayStatusInquiryResult::STATUS_PENDING)
+            ->and($result->status)->not->toBe('paid')
+            ->and($result->paidGrossAmount)->toBe('0.00')
+            ->and($result->paidAt)->toBeNull();
+    })->with(['refund.succeeded', 'payout.succeeded', 'disbursement.completed']);
+
+    test('payment capture and payment succeeded events remain paid', function (string $event) {
+        $payload = xenditPaidPayload();
+        $payload['event'] = $event;
+
+        expect(xenditParse($payload)->status)->toBe(GatewayStatusInquiryResult::STATUS_PAID);
+    })->with(['payment.succeeded', 'payment.capture', 'payment_request.succeeded']);
+
+    test('two partial payments with the same amount get distinct provider event ids', function () {
+        $first = xenditPaidPayload();
+        $first['data']['payment_id'] = 'py-1';
+        $second = xenditPaidPayload();
+        $second['data']['payment_id'] = 'py-2';
+
+        $a = xenditParse($first);
+        $b = xenditParse($second);
+
+        expect($a->providerEventId)->not->toBe($b->providerEventId)
+            ->and($a->providerEventId)->toBe(hash('sha256', 'xendit:pr-123:py-1:paid:1500000.00'));
+    });
+
+    test('falls back to the merchant reference when the provider intent id is missing', function () {
+        $payload = xenditPaidPayload();
+        unset($payload['data']['payment_request_id']);
+
+        expect(xenditParse($payload)->providerEventId)
+            ->toBe(hash('sha256', 'xendit:PI-01TESTREFERENCE:py-777:paid:1500000.00'));
+    });
+
+    test('hashes explicit webhook ids longer than 191 characters', function () {
+        $long = str_repeat('a', 192);
+
+        $result = xenditParse(xenditPaidPayload(), ['x-callback-token' => 'token-callback-rahasia', 'webhook-id' => $long]);
+
+        expect($result->providerEventId)->toBe('xendit:wh:' . hash('sha256', $long))
+            ->and(strlen($result->providerEventId))->toBeLessThanOrEqual(191);
+    });
+
+    test('rejects fractional IDR amounts and non-positive amounts', function (string $amount) {
+        Http::fake();
+
+        expect(fn () => app(PaymentGatewayManager::class)->driver('xendit')
+            ->createIntent(xenditConfig(), xenditInput('qris', 'QRIS', $amount)))
+            ->toThrow(InvalidArgumentException::class);
+
+        Http::assertNothingSent();
+    })->with(['fractional cents' => ['151553.50'], 'tiny cents' => ['100.01'], 'zero' => ['0.00'], 'too many digits' => ['12345678901234567']]);
+
+    test('accepts whole IDR amounts written with zero cents', function () {
+        Http::fake(['*' => Http::response(['id' => 'pr-whole'], 201)]);
+
+        app(PaymentGatewayManager::class)->driver('xendit')
+            ->createIntent(xenditConfig(), xenditInput('qris', 'QRIS', '151553.00'));
+
+        Http::assertSent(fn (ClientRequest $request) => $request->data()['amount'] === 151553);
+    });
+
+    test('rounds fractional provider amounts half up instead of truncating', function () {
+        $payload = xenditPaidPayload();
+        $payload['data']['fee_amount'] = 4440.556;
+
+        expect(xenditParse($payload)->gatewayFeeAmount)->toBe('4440.56');
+    });
+
+    test('reads the paid amount from captures when the amount fields are empty', function () {
+        $payload = xenditPaidPayload();
+        unset($payload['data']['request_amount']);
+        $payload['event'] = 'payment.capture';
+        $payload['data']['captured_amount'] = 0;
+        $payload['data']['captures'] = [['capture_amount' => 1000000.5], ['capture_amount' => '499999.50']];
+
+        expect(xenditParse($payload)->paidGrossAmount)->toBe('1500000.00');
+    });
+
+    test('redacts the secret key from provider error messages', function (int $status) {
+        $secret = 'xnd_development_rahasia';
+        Http::fake(['*' => Http::response([
+            'message' => "bad key {$secret} auth Basic " . base64_encode($secret . ':'),
+        ], $status)]);
+
+        $driver = app(PaymentGatewayManager::class)->driver('xendit');
+        $calls = [
+            fn () => $driver->createIntent(xenditConfig(), xenditInput('qris', 'QRIS')),
+            fn () => $driver->cancelIntent(xenditConfig(), new PaymentIntent(['provider_intent_id' => 'pr-1'])),
+            fn () => $driver->inquireStatus(xenditConfig(), new PaymentIntent(['provider_intent_id' => 'pr-1'])),
+        ];
+
+        foreach ($calls as $call) {
+            try {
+                $call();
+                $this->fail('Expected a RequestException.');
+            } catch (RequestException $e) {
+                expect($e->getMessage())->not->toContain($secret)
+                    ->and($e->getMessage())->not->toContain(base64_encode($secret . ':'))
+                    ->and($e->getMessage())->toContain('[REDACTED]')
+                    ->and($e->response->status())->toBe($status)
+                    ->and($e->response->body())->not->toContain($secret);
+            }
+        }
+    })->with([401, 500]);
+
+    test('redacts the secret key from connection failures', function () {
+        Http::fake(fn () => throw new ConnectionException('cURL error for https://xnd_development_rahasia:@api.xendit.co'));
+
+        try {
+            app(PaymentGatewayManager::class)->driver('xendit')
+                ->createIntent(xenditConfig(), xenditInput('qris', 'QRIS'));
+            $this->fail('Expected a ConnectionException.');
+        } catch (ConnectionException $e) {
+            expect($e->getMessage())->not->toContain('xnd_development_rahasia')
+                ->and($e->getMessage())->toContain('[REDACTED]');
+        }
+    });
+
+    test('rejects insecure or credential-bearing base urls', function (string $baseUrl) {
+        Http::fake();
+
+        expect(fn () => app(PaymentGatewayManager::class)->driver('xendit')
+            ->createIntent(xenditConfig(['base_url' => $baseUrl]), xenditInput('qris', 'QRIS')))
+            ->toThrow(InvalidArgumentException::class);
+
+        Http::assertNothingSent();
+    })->with([
+        'plain http' => ['http://api.xendit.co'],
+        'userinfo' => ['https://user:pass@api.xendit.co'],
+        'no scheme' => ['api.xendit.co'],
+    ]);
+
+    test('rejects an empty or non-numeric webhook timestamp header but allows an absent one', function (string $timestamp) {
+        expect(fn () => xenditParse(xenditPaidPayload(), [
+            'x-callback-token' => 'token-callback-rahasia',
+            'webhook-timestamp' => $timestamp,
+        ]))->toThrow(WebhookSignatureException::class);
+    })->with(['empty' => [''], 'letters' => ['abc'], 'negative' => ['-5']]);
+
+    test('accepts a webhook without any timestamp header', function () {
+        expect(xenditParse(xenditPaidPayload())->status)->toBe(GatewayStatusInquiryResult::STATUS_PAID);
     });
 });
