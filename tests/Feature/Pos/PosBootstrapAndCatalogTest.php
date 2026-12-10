@@ -172,6 +172,20 @@ describe('profil terminal', function () {
             ->and($response->json('data.active_shift.opening_cash_amount'))->toBe('500000.00');
     });
 
+    test('logo perusahaan muncul konsisten pada bootstrap, profil, dan komponen struk', function () {
+        $world = posCatalogWorld();
+        $world['company']->forceFill(['logo_path' => 'branding/logo-perusahaan.png'])->save();
+        Setting::query()->updateOrCreate(
+            ['key' => 'company_logo_path'],
+            ['group' => 'general', 'value' => 'branding/logo-perusahaan.png', 'type' => 'string'],
+        );
+        $headers = posCatalogHeaders($world);
+
+        expect(getJson('/api/pos/v1/bootstrap')->assertOk()->json('company_logo_url'))->toBeString()->not->toBeEmpty();
+        expect(getJson('/api/pos/v1/profile', $headers)->assertOk()->json('data.company.logo_url'))->toBeString()->not->toBeEmpty();
+        expect(getJson('/api/pos/v1/settings/receipt-components', $headers)->assertOk()->json('data.company_logo'))->toBeTrue();
+    });
+
     test('menolak token non-POS dengan 403', function () {
         $world = posCatalogWorld();
         $token = $world['user']->createToken('mobile_app');
@@ -208,6 +222,65 @@ describe('profil terminal', function () {
 
         $first = $response->json('data.0');
         expect(array_keys($first))->toBe(['id', 'name', 'email']);
+    });
+
+    test('perusahaan default tidak membocorkan pegawai terminasi, tanpa cabang, atau lintas perusahaan', function () {
+        $world = posCatalogWorld();
+        $world['company']->forceFill(['is_default' => true])->save();
+        $headers = posCatalogHeaders($world);
+
+        $terminatedNotCurrent = createTestUserWithPermissions(['pos.operate']);
+        Employment::factory()->create([
+            'employee_id' => $terminatedNotCurrent->employee->id,
+            'branch_id' => $world['branch']->id,
+            'company_id' => $world['company']->id,
+            'is_current' => false,
+            'termination_date' => now()->subMonth()->toDateString(),
+            'employment_status' => 'regular',
+        ]);
+
+        $terminatedCurrent = createTestUserWithPermissions(['pos.operate']);
+        Employment::factory()->create([
+            'employee_id' => $terminatedCurrent->employee->id,
+            'branch_id' => $world['branch']->id,
+            'company_id' => $world['company']->id,
+            'is_current' => true,
+            'termination_date' => now()->subDay()->toDateString(),
+            'employment_status' => 'regular',
+        ]);
+
+        $noBranch = createTestUserWithPermissions(['pos.operate']);
+        Employment::factory()->create([
+            'employee_id' => $noBranch->employee->id,
+            'branch_id' => null,
+            'company_id' => $world['company']->id,
+            'is_current' => true,
+            'employment_status' => 'regular',
+        ]);
+
+        $foreignCompany = Company::factory()->create();
+        $foreignBranch = Branch::factory()->create(['company_id' => $foreignCompany->id]);
+        $foreignTerminated = posCatalogUser($foreignBranch, ['pos.operate', 'view_all_branches']);
+        Employment::query()->where('employee_id', $foreignTerminated->employee->id)->update([
+            'termination_date' => now()->subDay()->toDateString(),
+        ]);
+
+        $regularActive = createTestUserWithPermissions(['pos.operate']);
+        Employment::factory()->create([
+            'employee_id' => $regularActive->employee->id,
+            'branch_id' => $world['branch']->id,
+            'company_id' => $world['company']->id,
+            'is_current' => true,
+            'employment_status' => 'regular',
+        ]);
+
+        $ids = collect(getJson('/api/pos/v1/cashiers', $headers)->assertOk()->json('data'))->pluck('id')->all();
+
+        expect($ids)->toContain($regularActive->id)
+            ->and($ids)->not->toContain($terminatedNotCurrent->id)
+            ->and($ids)->not->toContain($terminatedCurrent->id)
+            ->and($ids)->not->toContain($noBranch->id)
+            ->and($ids)->not->toContain($foreignTerminated->id);
     });
 });
 
@@ -251,6 +324,34 @@ describe('pengikatan perangkat', function () {
         $world = posCatalogWorld();
 
         postJson('/api/pos/v1/device-info', ['device_identity_hash' => 'short'], posCatalogHeaders($world))
+            ->assertStatus(422);
+    });
+
+    test('isolasi hash perangkat lintas perusahaan dan menolak input array', function () {
+        $world = posCatalogWorld();
+        $hash = str_repeat('e', 32);
+
+        $foreignCompany = Company::factory()->create();
+        $foreignBranch = Branch::factory()->create(['company_id' => $foreignCompany->id]);
+        $foreignWarehouse = Warehouse::factory()->create(['branch_id' => $foreignBranch->id]);
+        $foreignAccount = Account::factory()->create(['coa_version_id' => CoaVersion::factory()->create()->id]);
+        $foreignTerminal = PosTerminal::query()->create([
+            'company_id' => $foreignCompany->id,
+            'branch_id' => $foreignBranch->id,
+            'warehouse_id' => $foreignWarehouse->id,
+            'code' => 'KSR-03',
+            'name' => 'Kasir Perusahaan Lain',
+            'cash_drawer_account_id' => $foreignAccount->id,
+            'device_identity_hash' => $hash,
+        ]);
+
+        postJson('/api/pos/v1/device-info', ['device_identity_hash' => $hash], posCatalogHeaders($world))
+            ->assertOk()->assertJsonPath('data.device_bound', true);
+
+        expect($world['terminal']->fresh()->device_identity_hash)->toBe($hash)
+            ->and($foreignTerminal->fresh()->device_identity_hash)->toBe($hash);
+
+        postJson('/api/pos/v1/device-info', ['device_identity_hash' => [$hash]], posCatalogHeaders($world))
             ->assertStatus(422);
     });
 });
@@ -364,6 +465,93 @@ describe('katalog produk', function () {
         getJson('/api/pos/v1/products?per_page=500', $headers)->assertStatus(422);
     });
 
+    test('pencarian kosong tidak memotong katalog dan produk cabang/perusahaan lain tidak bocor', function () {
+        $world = posCatalogWorld();
+        $headers = posCatalogHeaders($world);
+
+        $own = posCatalogProduct($world, ['name' => 'Produk Cabang Terminal']);
+
+        $otherBranch = Branch::factory()->create(['company_id' => $world['company']->id]);
+        $otherBranchProduct = Product::factory()->create([
+            'company_id' => $world['company']->id,
+            'branch_id' => $otherBranch->id,
+            'name' => 'Produk Cabang Lain',
+            'status' => 'active',
+        ]);
+
+        $foreignCompany = Company::factory()->create();
+        $foreignBranch = Branch::factory()->create(['company_id' => $foreignCompany->id]);
+        $foreignProduct = Product::factory()->create([
+            'company_id' => $foreignCompany->id,
+            'branch_id' => $foreignBranch->id,
+            'name' => 'Produk Perusahaan Lain',
+            'status' => 'active',
+        ]);
+
+        $all = collect(getJson('/api/pos/v1/products?search=', $headers)->assertOk()->json('data'))->pluck('id')->all();
+        expect($all)->toContain($own->id)
+            ->and($all)->not->toContain($otherBranchProduct->id)
+            ->and($all)->not->toContain($foreignProduct->id);
+
+        $global = posCatalogProduct($world, ['branch_id' => null, 'name' => 'Produk Global']);
+        $withGlobal = collect(getJson('/api/pos/v1/products', $headers)->assertOk()->json('data'))->pluck('id')->all();
+        expect($withGlobal)->toContain($global->id);
+    });
+
+    test('harga cabang diprioritaskan di atas harga global dan harga perusahaan lain diabaikan', function () {
+        $world = posCatalogWorld();
+        $headers = posCatalogHeaders($world);
+        $product = posCatalogProduct($world, ['selling_price' => 25000]);
+
+        ProductPrice::query()->create([
+            'product_id' => $product->id,
+            'branch_id' => null,
+            'company_id' => $world['company']->id,
+            'price' => 20000,
+            'currency' => 'IDR',
+            'min_qty' => 1,
+            'is_tax_inclusive' => false,
+            'priority' => 10,
+            'is_active' => true,
+            'effective_from' => now()->subDay()->toDateString(),
+        ]);
+
+        $branchPrice = ProductPrice::query()->create([
+            'product_id' => $product->id,
+            'branch_id' => $world['branch']->id,
+            'company_id' => $world['company']->id,
+            'price' => 15000,
+            'currency' => 'IDR',
+            'min_qty' => 1,
+            'is_tax_inclusive' => false,
+            'priority' => 0,
+            'is_active' => true,
+            'effective_from' => now()->subDay()->toDateString(),
+        ]);
+
+        $foreignCompany = Company::factory()->create();
+        ProductPrice::query()->create([
+            'product_id' => $product->id,
+            'branch_id' => null,
+            'company_id' => $foreignCompany->id,
+            'price' => 1000,
+            'currency' => 'IDR',
+            'min_qty' => 1,
+            'is_tax_inclusive' => false,
+            'priority' => 99,
+            'is_active' => true,
+            'effective_from' => now()->subDay()->toDateString(),
+        ]);
+
+        $priceOf = fn (): string => (string) collect(getJson('/api/pos/v1/products', $headers)->assertOk()->json('data'))
+            ->firstWhere('id', $product->id)['unit_price'];
+
+        expect($priceOf())->toBe('15000.00');
+
+        $branchPrice->forceFill(['is_active' => false])->save();
+        expect($priceOf())->toBe('20000.00');
+    });
+
     test('kategori hanya dari produk aktif perusahaan terminal', function () {
         $world = posCatalogWorld();
         $headers = posCatalogHeaders($world);
@@ -445,6 +633,25 @@ describe('katalog produk', function () {
         $gateway->forceFill(['is_active' => false])->save();
         $disabled = collect(getJson('/api/pos/v1/payment-methods', $headers)->assertOk()->json('data'));
         expect($disabled->pluck('code')->all())->not->toContain('qris_dynamic');
+
+        $foreignCompany = Company::factory()->create();
+        $foreignGateway = PaymentGatewayConfig::query()->create([
+            'company_id' => $foreignCompany->id,
+            'driver' => 'qris',
+            'display_label' => 'QRIS Perusahaan Lain',
+            'is_active' => true,
+            'is_sandbox' => true,
+            'credentials_encrypted' => ['merchant_id' => 'M-2'],
+            'webhook_secret_encrypted' => 'secret-2',
+            'supported_channels' => ['qris'],
+            'clearing_account_id' => $world['account']->id,
+            'settlement_bank_account_id' => $world['account']->id,
+            'fee_expense_account_id' => $world['account']->id,
+        ]);
+        $world['terminal']->forceFill(['payment_gateway_config_id' => $foreignGateway->id])->save();
+
+        $crossCompany = collect(getJson('/api/pos/v1/payment-methods', $headers)->assertOk()->json('data'));
+        expect($crossCompany->pluck('code')->all())->not->toContain('qris_dynamic');
     });
 });
 

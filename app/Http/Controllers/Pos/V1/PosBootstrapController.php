@@ -15,9 +15,11 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Support\BrandingStorage;
 use App\Theme\ThemePresets;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
@@ -135,14 +137,32 @@ class PosBootstrapController extends Controller
     public function cashiers(Request $request): JsonResponse
     {
         $terminal = self::terminal($request);
+        $companyId = (int) $terminal->company_id;
+        $branchId = (int) $terminal->branch_id;
+        $today = now()->toDateString();
 
+        // Satu query terbatas: operator `pos.operate` dengan employment aktif (is_current) yang belum
+        // diterminasi dan terikat ketat ke perusahaan + cabang terminal. Tidak ada fallback perusahaan
+        // default dan tidak memakai `employment_status` (nilainya `regular`/`intern`, bukan `active`).
         $users = User::query()
-            ->whereHas('employee.permissions', fn ($query) => $query->where('name', 'pos.operate'))
+            ->whereHas('employee.permissions', fn (Builder $query) => $query->where('name', 'pos.operate'))
+            ->whereHas('employee.currentEmployment', function (Builder $query) use ($companyId, $branchId, $today): void {
+                $query
+                    ->where('is_current', true)
+                    ->where(fn (Builder $active) => $active->whereNull('termination_date')->orWhere('termination_date', '>', $today))
+                    ->where(fn (Builder $company) => $company
+                        ->where('company_id', $companyId)
+                        ->orWhere(fn (Builder $fallback) => $fallback
+                            ->whereNull('company_id')
+                            ->whereHas('branch', fn (Builder $branch) => $branch->where('company_id', $companyId))))
+                    ->where(fn (Builder $branch) => $branch
+                        ->where('branch_id', $branchId)
+                        ->orWhereHas('employee.permissions', fn (Builder $permission) => $permission->where('name', 'view_all_branches')));
+            })
             ->orderBy('name')
             ->orderBy('id')
-            ->get()
-            ->filter(fn (User $user): bool => EnsurePosTerminalContext::userMayOperate($user, $terminal))
-            ->take(self::MAX_CASHIERS)
+            ->limit(self::MAX_CASHIERS)
+            ->get(['id', 'name', 'email'])
             ->map(fn (User $user): array => self::cashierPayload($user))
             ->values();
 
@@ -153,27 +173,31 @@ class PosBootstrapController extends Controller
     {
         $terminal = self::terminal($request);
         $data = $request->validate([
-            'device_identity_hash' => ['required', 'string', 'min:16', 'max:128'],
-            'app_version' => ['nullable', 'string', 'max:40'],
+            'device_identity_hash' => ['bail', 'required', 'string', 'min:16', 'max:128'],
+            'app_version' => ['bail', 'nullable', 'string', 'max:40'],
         ]);
         $hash = $data['device_identity_hash'];
 
-        if ($terminal->device_identity_hash !== null && ! hash_equals($terminal->device_identity_hash, $hash)) {
-            throw self::deviceAlreadyBound();
-        }
-
-        $usedByOther = PosTerminal::query()
-            ->where('company_id', $terminal->company_id)
-            ->where('device_identity_hash', $hash)
-            ->whereKeyNot($terminal->id)
-            ->exists();
-
-        if ($usedByOther) {
-            throw self::deviceAlreadyBound();
-        }
-
         try {
-            $terminal->forceFill(['device_identity_hash' => $hash])->save();
+            DB::transaction(function () use ($terminal, $hash): void {
+                $locked = PosTerminal::query()->whereKey($terminal->id)->lockForUpdate()->firstOrFail();
+
+                if ($locked->device_identity_hash !== null && ! hash_equals($locked->device_identity_hash, $hash)) {
+                    throw self::deviceAlreadyBound();
+                }
+
+                $usedByOther = PosTerminal::query()
+                    ->where('company_id', $locked->company_id)
+                    ->where('device_identity_hash', $hash)
+                    ->whereKeyNot($locked->id)
+                    ->exists();
+
+                if ($usedByOther) {
+                    throw self::deviceAlreadyBound();
+                }
+
+                $locked->forceFill(['device_identity_hash' => $hash])->save();
+            });
         } catch (UniqueConstraintViolationException) {
             throw self::deviceAlreadyBound();
         }
@@ -222,10 +246,11 @@ class PosBootstrapController extends Controller
     public function receiptComponents(Request $request): JsonResponse
     {
         $terminal = self::terminal($request);
+        $companyLogoPath = Company::query()->whereKey($terminal->company_id)->value('logo_path');
 
         return response()->json(['data' => [
             'company_name' => true,
-            'company_logo' => self::logoUrl() !== null,
+            'company_logo' => self::logoUrl(is_string($companyLogoPath) ? $companyLogoPath : null) !== null,
             'branch_name' => true,
             'header' => $terminal->receipt_header !== null && $terminal->receipt_header !== '',
             'footer' => $terminal->receipt_footer !== null && $terminal->receipt_footer !== '',

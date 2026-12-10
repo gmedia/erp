@@ -30,9 +30,11 @@ class PosCatalogController extends Controller
 
     public function __construct(private readonly TaxRuleLookupService $taxRules) {}
 
-    private static function money(string $value): string
+    private static function money(string|int|float|null $value): string
     {
-        return bcadd($value, '0', 2);
+        $normalized = $value === null || $value === '' ? '0' : (string) $value;
+
+        return bcadd($normalized, '0', 2);
     }
 
     public function products(Request $request): JsonResponse
@@ -102,6 +104,7 @@ class PosCatalogController extends Controller
             ->whereIn('id', Product::query()
                 ->where('company_id', $terminal->company_id)
                 ->where('status', 'active')
+                ->where(fn (Builder $query) => $query->whereNull('branch_id')->orWhere('branch_id', $terminal->branch_id))
                 ->select('product_category_id'))
             ->orderBy('name')
             ->orderBy('id')
@@ -177,6 +180,7 @@ class PosCatalogController extends Controller
             ->where('effective_from', '<=', $today)
             ->where(fn (Builder $query) => $query->whereNull('effective_until')->orWhere('effective_until', '>=', $today))
             ->where('min_qty', '<=', 1)
+            ->where(fn (Builder $query) => $query->whereNull('company_id')->orWhere('company_id', $terminal->company_id))
             ->where(fn (Builder $query) => $query->whereNull('branch_id')->orWhere('branch_id', $terminal->branch_id))
             ->whereNull('customer_category_id')
             ->orderByRaw('branch_id IS NULL')
@@ -217,9 +221,14 @@ class PosCatalogController extends Controller
 
         $result = [];
         foreach ($rows as $row) {
-            $result[(int) $row->getAttribute('product_id')] = self::money(
-                bcsub((string) $row->getAttribute('total_in'), (string) $row->getAttribute('total_out'), 2),
-            );
+            $totalIn = $row->getAttribute('total_in');
+            $totalOut = $row->getAttribute('total_out');
+
+            $result[(int) $row->getAttribute('product_id')] = self::money(bcsub(
+                $totalIn === null || $totalIn === '' ? '0' : (string) $totalIn,
+                $totalOut === null || $totalOut === '' ? '0' : (string) $totalOut,
+                2,
+            ));
         }
 
         return $result;
@@ -237,6 +246,7 @@ class PosCatalogController extends Controller
             ->where('is_active', true)
             ->where('tax_category', 'vat')
             ->where(fn (Builder $query) => $query->whereNull('company_id')->orWhere('company_id', $terminal->company_id))
+            ->orderByRaw('company_id IS NULL')
             ->orderBy('id')
             ->pluck('id');
 
