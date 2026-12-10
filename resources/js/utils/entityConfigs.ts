@@ -358,6 +358,7 @@ export const departmentConfig = createSimpleEntityConfig({
     },
     permissionPrefix: 'department',
     formKey: 'departments',
+    identifierKey: 'ulid',
 });
 
 export const positionConfig = createSimpleEntityConfig({
@@ -375,6 +376,7 @@ export const positionConfig = createSimpleEntityConfig({
     permissionPrefix: 'position',
     defaultSorting: [{ id: 'created_at', desc: true }],
     formKey: 'positions',
+    identifierKey: 'ulid',
 });
 
 export const branchConfig = createComplexEntityConfig<Branch>({
@@ -406,6 +408,7 @@ export const branchConfig = createComplexEntityConfig<Branch>({
     permissionPrefix: 'branch',
     viewModalComponent: createSimpleEntityViewModal('Branch'),
     getDeleteMessage: createGenericDeleteMessage('Branch'),
+    identifierKey: 'ulid',
 });
 
 export const warehouseConfig = createComplexEntityConfig<Warehouse>({
@@ -472,6 +475,7 @@ export const employeeConfig = createComplexEntityConfig({
     viewModalComponent: EmployeeViewModal,
     getDeleteMessage: (employee: { name?: string }) =>
         `This action cannot be undone. This will permanently delete ${employee.name}'s employee record.`,
+    identifierKey: 'ulid',
 });
 
 // Configuration for complex entities (customers) - using factory for consistency

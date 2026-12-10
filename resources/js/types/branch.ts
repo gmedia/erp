@@ -5,6 +5,7 @@ import type {
 } from './tax-identity';
 
 export interface Branch extends BaseEntity, BranchTaxIdentity {
+    ulid: string;
     name: string;
     company_id: number | null;
 }

@@ -22,6 +22,7 @@ export interface Employment {
 }
 
 export interface Employee extends BaseEntity {
+    ulid: string;
     employee_id: string;
     name: string;
     email: string;
