@@ -3,6 +3,7 @@
 use App\Actions\PaymentGateway\PrunePaymentWebhookEventsAction;
 use App\Actions\PaymentGateway\SyncSubscriptionPaymentSettlementAction;
 use App\Models\Account;
+use App\Models\ArReceipt;
 use App\Models\BankReconciliation;
 use App\Models\BankReconciliationItem;
 use App\Models\Branch;
@@ -13,9 +14,11 @@ use App\Models\CustomerInvoice;
 use App\Models\CustomerSubscription;
 use App\Models\Employment;
 use App\Models\FiscalYear;
+use App\Models\JournalEntry;
 use App\Models\PaymentGatewayConfig;
 use App\Models\PaymentIntent;
 use App\Models\PaymentWebhookEvent;
+use App\Models\Permission;
 use App\Models\SubscriptionBillingRecord;
 use App\Models\SubscriptionPlan;
 use Illuminate\Console\Scheduling\Schedule;
@@ -347,6 +350,162 @@ describe('pencairan batch T+1', function () {
         expect($accountIds)->toContain($next['bank']->id, $next['clearing']->id)
             ->and($accountIds)->not->toContain($world['bank']->id)
             ->and($accountIds)->not->toContain($world['clearing']->id);
+    });
+});
+
+describe('isolasi cabang, anti-oracle {item}, dan kliring valas', function () {
+    test('{item} milik rekonsiliasi lain atau rekonsiliasi tingkat perusahaan oleh user satu cabang dijawab 404 meski body tidak valid', function () {
+        $world = gwSettleWorld();
+        $otherReconciliation = BankReconciliation::factory()->create([
+            'account_id' => $world['bank']->id, 'branch_id' => $world['branch']->id, 'fiscal_year_id' => $world['fiscalYear']->id, 'status' => 'in_progress',
+        ]);
+        $foreignItem = gwSettleItem($otherReconciliation, '100000.00');
+        $ownItem = gwSettleItem($world['reconciliation'], '100000.00');
+
+        postJson("/api/bank-reconciliations/{$world['reconciliation']->id}/items/{$foreignItem->id}/match-gateway-batch", ['payment_intents' => 'bukan-array'])->assertNotFound();
+        postJson("/api/bank-reconciliations/{$world['reconciliation']->id}/items/999999999/match-gateway-batch", ['payment_intents' => 'bukan-array'])->assertNotFound();
+        postJson("/api/bank-reconciliations/{$world['reconciliation']->id}/items/abc/match-gateway-batch", [])->assertNotFound();
+
+        $companyLevel = BankReconciliation::factory()->create([
+            'account_id' => $world['bank']->id, 'branch_id' => null, 'fiscal_year_id' => $world['fiscalYear']->id, 'status' => 'in_progress',
+        ]);
+        $companyItem = gwSettleItem($companyLevel, '100000.00');
+        $intent = gwSettleIntent($world, '100000.00');
+
+        postJson("/api/bank-reconciliations/{$companyLevel->id}/items/{$companyItem->id}/match-gateway-batch", ['payment_intents' => 'bukan-array'])->assertNotFound();
+        gwSettlePost($world, $companyItem, [$intent])->assertNotFound();
+
+        expect($intent->fresh()->settlement_journal_entry_id)->toBeNull()
+            ->and($ownItem->fresh()->is_reconciled)->toBeFalse();
+    });
+
+    test('filter paid_to saja tanpa paid_from diterima dan user satu cabang hanya menyapu intent cabangnya', function () {
+        $world = gwSettleWorld();
+        $otherBranch = Branch::factory()->create(['company_id' => $world['company']->id]);
+        $own = gwSettleIntent($world, '400000.00');
+        $foreign = gwSettleIntent($world, '600000.00', ['branch_id' => $otherBranch->id]);
+        $item = gwSettleItem($world['reconciliation'], '400000.00');
+
+        $response = postJson(
+            "/api/bank-reconciliations/{$item->bank_reconciliation_id}/items/{$item->id}/match-gateway-batch",
+            ['payment_gateway_config' => $world['config']->ulid, 'paid_to' => '2028-02-27'],
+        )->assertOk();
+
+        expect($response->json('data.intent_count'))->toBe(1)
+            ->and($response->json('data.clearing_total'))->toBe('400000.00')
+            ->and($own->fresh()->settlement_journal_entry_id)->not->toBeNull()
+            ->and($foreign->fresh()->settlement_journal_entry_id)->toBeNull();
+
+        // Intent cabang lain yang dipilih eksplisit oleh user satu cabang tidak boleh dicairkan.
+        $item2 = gwSettleItem($world['reconciliation'], '600000.00');
+        gwSettlePost($world, $item2, [$foreign])->assertStatus(422)->assertJsonPath('error_code', 'payment_gateway.settlement_intents_invalid');
+
+        // paid_to lebih awal dari paid_from tetap ditolak validasi.
+        postJson(
+            "/api/bank-reconciliations/{$item2->bank_reconciliation_id}/items/{$item2->id}/match-gateway-batch",
+            ['payment_gateway_config' => $world['config']->ulid, 'paid_from' => '2028-02-27', 'paid_to' => '2028-02-01'],
+        )->assertStatus(422)->assertJsonValidationErrors('paid_to');
+    });
+
+    test('pencairan HQ lintas dua cabang mengkredit 11130 per cabang dan menginjeksi kliring antar-cabang 1999-IBC', function () {
+        $world = gwSettleWorld();
+        $world['user']->employee->permissions()->attach(
+            Permission::firstOrCreate(['name' => 'view_all_branches'], ['display_name' => 'View All Branches'])->id,
+        );
+        $ibc = Account::factory()->create([
+            'coa_version_id' => $world['coa']->id, 'code' => '1999-IBC', 'name' => 'Inter-branch clearing', 'type' => 'asset', 'normal_balance' => 'debit', 'is_active' => true,
+        ]);
+        $branchB = Branch::factory()->create(['company_id' => $world['company']->id]);
+        $a = gwSettleIntent($world, '700000.00');
+        $b = gwSettleIntent($world, '300000.00', ['branch_id' => $branchB->id]);
+        $item = gwSettleItem($world['reconciliation'], '1000000.00');
+
+        $journalId = gwSettlePost($world, $item, [$a, $b])->assertOk()->json('data.journal_entry_id');
+
+        $perBranch = fn (int $accountId) => DB::table('journal_entry_lines')
+            ->where('journal_entry_id', $journalId)->where('account_id', $accountId)
+            ->selectRaw('branch_id, SUM(credit) AS credit, SUM(debit) AS debit')->groupBy('branch_id')->get()
+            ->mapWithKeys(fn ($row) => [(int) $row->branch_id => [number_format((float) $row->debit, 2, '.', ''), number_format((float) $row->credit, 2, '.', '')]])->all();
+
+        expect($perBranch($world['clearing']->id))->toBe([
+            $world['branch']->id => ['0.00', '700000.00'],
+            $branchB->id => ['0.00', '300000.00'],
+        ])->and($perBranch($ibc->id))->toBe([
+            $world['branch']->id => ['0.00', '300000.00'],
+            $branchB->id => ['300000.00', '0.00'],
+        ]);
+
+        $netByBranch = DB::table('journal_entry_lines')->where('journal_entry_id', $journalId)
+            ->selectRaw('branch_id, ROUND(SUM(debit) - SUM(credit), 2) AS net')->groupBy('branch_id')->pluck('net', 'branch_id')->map(fn ($n) => (float) $n)->all();
+        expect(array_filter($netByBranch))->toBe([]);
+    });
+
+    test('pencairan lintas cabang tanpa akun 1999-IBC ditolak 422 bersih dan tidak memposting jurnal', function () {
+        $world = gwSettleWorld();
+        $world['user']->employee->permissions()->attach(
+            Permission::firstOrCreate(['name' => 'view_all_branches'], ['display_name' => 'View All Branches'])->id,
+        );
+        $branchB = Branch::factory()->create(['company_id' => $world['company']->id]);
+        $a = gwSettleIntent($world, '700000.00');
+        $b = gwSettleIntent($world, '300000.00', ['branch_id' => $branchB->id]);
+        $item = gwSettleItem($world['reconciliation'], '1000000.00');
+        $journalCount = DB::table('journal_entries')->count();
+
+        gwSettlePost($world, $item, [$a, $b])->assertStatus(422)->assertJsonPath('error_code', 'payment_gateway.settlement_account_unresolved');
+
+        expect(DB::table('journal_entries')->count())->toBe($journalCount)
+            ->and($item->fresh()->is_reconciled)->toBeFalse();
+    });
+
+    test('kliring valas memakai saldo jurnal Tahap 1 sehingga 11130 nol tanpa selisih 0,01 IDR', function () {
+        $world = gwSettleWorld();
+        $stageOne = JournalEntry::factory()->create(['fiscal_year_id' => $world['fiscalYear']->id, 'status' => 'posted', 'entry_date' => '2028-02-26']);
+        // Tahap 1 mem-posting kliring dari total valas (100.04 x 15750.33), bukan jumlah komponen yang dibulatkan terpisah.
+        DB::table('journal_entry_lines')->insert([
+            ['journal_entry_id' => $stageOne->id, 'account_id' => $world['clearing']->id, 'branch_id' => $world['branch']->id, 'debit' => '1575663.01', 'credit' => '0.00', 'created_at' => now(), 'updated_at' => now()],
+            ['journal_entry_id' => $stageOne->id, 'account_id' => $world['bank']->id, 'branch_id' => $world['branch']->id, 'debit' => '0.00', 'credit' => '1575663.01', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+        $receipt = ArReceipt::factory()->confirmed()->create([
+            'branch_id' => $world['branch']->id, 'customer_id' => $world['customer']->id, 'fiscal_year_id' => $world['fiscalYear']->id,
+            'bank_account_id' => $world['bank']->id, 'journal_entry_id' => $stageOne->id,
+        ]);
+        $intent = gwSettleIntent($world, '100.04', [
+            'exchange_rate' => '15750.330000', 'requested_amount' => '99.02', 'customer_surcharge_amount' => '1.02',
+            'paid_gross_amount' => '100.04', 'gateway_fee_amount' => '0.00', 'net_settled_amount' => '100.04', 'ar_receipt_id' => $receipt->id,
+        ]);
+        $item = gwSettleItem($world['reconciliation'], '1575663.01');
+
+        $response = gwSettlePost($world, $item, [$intent])->assertOk();
+
+        expect($response->json('data.clearing_total'))->toBe('1575663.01')
+            ->and($response->json('data.additional_fee'))->toBe('0.00')
+            ->and(gwSettleJournal($response->json('data.journal_entry_id')))->toBe([
+                '11110' => ['debit' => '1575663.01', 'credit' => '0.00'],
+                '11130' => ['debit' => '0.00', 'credit' => '1575663.01'],
+            ]);
+
+        $balance = DB::table('journal_entry_lines')->where('account_id', $world['clearing']->id)->selectRaw('ROUND(SUM(debit) - SUM(credit), 2) AS net')->value('net');
+        expect((float) $balance)->toBe(0.0);
+    });
+
+    test('tanpa jurnal Tahap 1 kliring valas dihitung per komponen dan menolak kuitansi tidak terkonfirmasi', function () {
+        $world = gwSettleWorld();
+        $intent = gwSettleIntent($world, '100.04', [
+            'exchange_rate' => '15750.330000', 'requested_amount' => '99.02', 'customer_surcharge_amount' => '1.02',
+            'paid_gross_amount' => '100.04', 'gateway_fee_amount' => '0.00', 'net_settled_amount' => '100.04',
+        ]);
+        $item = gwSettleItem($world['reconciliation'], '1575663.02');
+
+        gwSettlePost($world, $item, [$intent])->assertOk()->assertJsonPath('data.clearing_total', '1575663.02');
+
+        $voidReceipt = ArReceipt::factory()->create([
+            'status' => 'void', 'branch_id' => $world['branch']->id, 'customer_id' => $world['customer']->id,
+            'fiscal_year_id' => $world['fiscalYear']->id, 'bank_account_id' => $world['bank']->id,
+        ]);
+        $voided = gwSettleIntent($world, '100000.00', ['ar_receipt_id' => $voidReceipt->id]);
+        $item2 = gwSettleItem($world['reconciliation'], '100000.00');
+
+        gwSettlePost($world, $item2, [$voided])->assertStatus(422)->assertJsonPath('error_code', 'payment_gateway.settlement_intents_invalid');
     });
 });
 

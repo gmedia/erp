@@ -135,6 +135,9 @@ class PaymentIntent extends Model
         return $this->belongsTo(CustomerSubscription::class);
     }
 
+    /**
+     * @return BelongsTo<ArReceipt, $this>
+     */
     public function arReceipt(): BelongsTo
     {
         return $this->belongsTo(ArReceipt::class);

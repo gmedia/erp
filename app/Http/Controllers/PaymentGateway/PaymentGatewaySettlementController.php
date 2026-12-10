@@ -12,6 +12,7 @@ use App\Models\BankReconciliation;
 use App\Models\BankReconciliationItem;
 use App\Models\PaymentGatewayConfig;
 use App\Models\PaymentIntent;
+use App\Support\Access\BranchScopeResolver;
 use Illuminate\Http\JsonResponse;
 
 class PaymentGatewaySettlementController extends Controller
@@ -32,11 +33,16 @@ class PaymentGatewaySettlementController extends Controller
             ->firstOrFail();
 
         $intentUlids = array_values((array) ($request->validated('payment_intents') ?? []));
+        $branchResolver = app(BranchScopeResolver::class);
         $intentIds = $intentUlids === []
             ? []
             : PaymentIntent::query()
                 ->where('company_id', $companyId)
                 ->where('payment_gateway_config_id', $config->id)
+                ->when(
+                    ! $branchResolver->userCanViewAllBranches($request->user()),
+                    fn ($query) => $query->whereIn('branch_id', $branchResolver->allowedBranchIds($request->user(), $companyId)),
+                )
                 ->whereIn('ulid', $intentUlids)
                 ->pluck('id')
                 ->map(fn ($id): int => (int) $id)

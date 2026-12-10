@@ -10,6 +10,7 @@ use App\Models\BankReconciliation;
 use App\Support\Access\BranchScopeResolver;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class MatchGatewaySettlementBatchRequest extends FormRequest
@@ -34,8 +35,25 @@ class MatchGatewaySettlementBatchRequest extends FormRequest
             throw new NotFoundHttpException;
         }
 
+        $branchResolver = app(BranchScopeResolver::class);
+
         if ($reconciliation->branch_id !== null
-            && ! in_array((int) $reconciliation->branch_id, app(BranchScopeResolver::class)->allowedBranchIds($user, $activeCompanyId), true)) {
+            && ! in_array((int) $reconciliation->branch_id, $branchResolver->allowedBranchIds($user, $activeCompanyId), true)) {
+            throw new NotFoundHttpException;
+        }
+
+        // Rekonsiliasi tingkat perusahaan (tanpa cabang) tidak boleh dimutasi user yang terkunci pada satu cabang.
+        if ($reconciliation->branch_id === null
+            && ! $branchResolver->userCanViewAllBranches($user)
+            && $branchResolver->resolveUserBranchId($user) !== null) {
+            throw new NotFoundHttpException;
+        }
+
+        // {item} wajib milik rekonsiliasi ini: 404 seragam sebelum rules() berjalan (anti-oracle 422 / TypeError 500).
+        $rawItem = $this->route('item');
+
+        if (preg_match('/\A[1-9]\d{0,17}\z/', (string) $rawItem) !== 1
+            || ! $reconciliation->items()->whereKey((int) $rawItem)->exists()) {
             throw new NotFoundHttpException;
         }
 
@@ -52,7 +70,7 @@ class MatchGatewaySettlementBatchRequest extends FormRequest
             'payment_intents' => ['bail', 'nullable', 'array', 'max:500'],
             'payment_intents.*' => ['bail', 'string', 'size:26', 'distinct'],
             'paid_from' => ['bail', 'nullable', 'date_format:Y-m-d'],
-            'paid_to' => ['bail', 'nullable', 'date_format:Y-m-d', 'after_or_equal:paid_from'],
+            'paid_to' => ['bail', 'nullable', 'date_format:Y-m-d', Rule::when($this->filled('paid_from'), ['after_or_equal:paid_from'])],
             'settlement_batch_ref' => ['bail', 'nullable', 'string', 'max:128'],
             'allow_large_fee_variance' => ['bail', 'nullable', 'boolean'],
         ];

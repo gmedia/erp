@@ -45,7 +45,7 @@ Route::middleware(['auth:sanctum', 'permission:bank_reconciliation,true'])->grou
         Route::post(
             'bank-reconciliations/{bank_reconciliation}/items/{item}/match-gateway-batch',
             [PaymentGatewaySettlementController::class, 'matchBatch']
-        );
+        )->whereNumber('item');
         Route::post(
             'bank-reconciliations/{bank_reconciliation}/items/{item}/unmatch',
             [BankReconciliationController::class, 'unmatchItem']

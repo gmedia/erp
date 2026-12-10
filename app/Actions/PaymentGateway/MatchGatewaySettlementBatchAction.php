@@ -12,12 +12,15 @@ use App\Models\BankReconciliation;
 use App\Models\BankReconciliationItem;
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\FiscalYear;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryLine;
 use App\Models\PaymentGatewayConfig;
 use App\Models\PaymentIntent;
 use App\Models\User;
 use App\Services\Currency\DocumentFxCalculator;
+use App\Services\InterBranchClearingService;
+use App\Support\Access\BranchScopeResolver;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -40,10 +43,15 @@ class MatchGatewaySettlementBatchAction
     /** @var list<string> */
     private const SETTLEABLE_STATUSES = [PaymentIntent::STATUS_SUCCEEDED, PaymentIntent::STATUS_OVERPAID_SETTLED];
 
+    private const RECEIPT_CONFIRMED_STATUS = 'confirmed';
+
     public function __construct(
         private readonly CreateJournalEntryAction $createJournalEntry,
         private readonly ResolveControlAccountAction $resolveAccount,
         private readonly DocumentFxCalculator $fx,
+        private readonly BranchScopeResolver $branchResolver,
+        private readonly InterBranchClearingService $interBranchClearing,
+        private readonly SyncSubscriptionPaymentSettlementAction $syncSubscription,
     ) {}
 
     /**
@@ -90,14 +98,24 @@ class MatchGatewaySettlementBatchAction
         }
 
         return DB::transaction(function () use (
-            $reconciliation, $item, $config, $paymentIntentIds, $settlementBatchRef, $paidWindow, $allowLargeFeeVariance, $companyId,
+            $reconciliation, $item, $config, $paymentIntentIds, $settlementBatchRef, $paidWindow, $allowLargeFeeVariance, $companyId, $actor,
         ): array {
             $lockedReconciliation = BankReconciliation::query()->whereKey($reconciliation->id)->lockForUpdate()->firstOrFail();
             $lockedItem = BankReconciliationItem::query()->whereKey($item->id)->lockForUpdate()->firstOrFail();
 
             $bankPayoutNet = $this->assertItemEligible($lockedReconciliation, $lockedItem);
-            $intents = $this->lockSettleableIntents($config, $companyId, $paymentIntentIds, $paidWindow);
-            $clearingTotal = $this->sumClearing($intents);
+            $intents = $this->lockSettleableIntents($config, $companyId, $paymentIntentIds, $paidWindow, $actor);
+
+            $entryDate = $lockedItem->transaction_date->format('Y-m-d');
+            $bankAccount = $this->resolveLeaf(Account::query()->find($lockedReconciliation->account_id), $entryDate);
+            $clearingAccount = $this->resolveLeaf(Account::query()->find($config->clearing_account_id), $entryDate);
+
+            $clearingByBranch = $this->sumClearingByBranch($intents, [(int) $config->clearing_account_id, (int) $clearingAccount->id]);
+            $clearingTotal = '0.00';
+
+            foreach ($clearingByBranch as $branchTotal) {
+                $clearingTotal = bcadd($clearingTotal, $branchTotal, self::MONEY_SCALE);
+            }
 
             if (bccomp($bankPayoutNet, $clearingTotal, self::MONEY_SCALE) > 0) {
                 throw ApiErrorException::translated(422, 'payment_gateway.settlement_exceeds_clearing', 'payment_gateway.settlement_exceeds_clearing');
@@ -106,9 +124,6 @@ class MatchGatewaySettlementBatchAction
             $additionalFee = bcsub($clearingTotal, $bankPayoutNet, self::MONEY_SCALE);
             $this->assertFeeVariance($additionalFee, $clearingTotal, $allowLargeFeeVariance);
 
-            $entryDate = $lockedItem->transaction_date->format('Y-m-d');
-            $bankAccount = $this->resolveLeaf(Account::query()->find($lockedReconciliation->account_id), $entryDate);
-            $clearingAccount = $this->resolveLeaf(Account::query()->find($config->clearing_account_id), $entryDate);
             $feeAccount = bccomp($additionalFee, '0', self::MONEY_SCALE) > 0
                 ? $this->resolveLeaf(Account::query()->find($config->fee_expense_account_id), $entryDate)
                 : null;
@@ -123,7 +138,7 @@ class MatchGatewaySettlementBatchAction
                 $feeAccount,
                 $bankPayoutNet,
                 $additionalFee,
-                $clearingTotal,
+                $clearingByBranch,
                 $settlementBatchRef,
             );
 
@@ -138,6 +153,8 @@ class MatchGatewaySettlementBatchAction
                     'settlement_journal_entry_id' => $journal->id,
                     'settlement_batch_ref' => $settlementBatchRef ?? $intent->settlement_batch_ref,
                 ])->save();
+
+                $this->syncSubscription->execute($intent);
             }
 
             $lockedReconciliation->recalculateBalances();
@@ -182,7 +199,7 @@ class MatchGatewaySettlementBatchAction
      * @param  array{paid_from?: string|null, paid_to?: string|null}|null  $paidWindow
      * @return Collection<int, PaymentIntent>
      */
-    private function lockSettleableIntents(PaymentGatewayConfig $config, int $companyId, array $paymentIntentIds, ?array $paidWindow): Collection
+    private function lockSettleableIntents(PaymentGatewayConfig $config, int $companyId, array $paymentIntentIds, ?array $paidWindow, ?User $actor): Collection
     {
         $ids = array_values(array_unique(array_map('intval', $paymentIntentIds)));
         $from = $paidWindow['paid_from'] ?? null;
@@ -197,9 +214,16 @@ class MatchGatewaySettlementBatchAction
             ->where('payment_gateway_config_id', $config->id)
             ->where(fn ($paid) => $paid
                 ->whereIn('status', self::SETTLEABLE_STATUSES)
-                ->orWhereNotNull('ar_receipt_id'))
+                ->orWhere(fn ($partial) => $partial
+                    ->where('status', PaymentIntent::STATUS_PARTIALLY_PAID)
+                    ->whereNotNull('ar_receipt_id')))
             ->whereNull('settled_bank_reconciliation_item_id')
             ->whereNull('settlement_journal_entry_id');
+
+        // Isolasi cabang: user terkunci satu cabang tidak boleh mencairkan intent cabang lain (filter paid_from/paid_to).
+        if ($actor !== null && ! $this->branchResolver->userCanViewAllBranches($actor)) {
+            $query->whereIn('branch_id', $this->branchResolver->allowedBranchIds($actor, $companyId));
+        }
 
         if ($ids !== []) {
             $query->whereIn('id', $ids);
@@ -220,33 +244,91 @@ class MatchGatewaySettlementBatchAction
             throw ApiErrorException::translated(422, 'payment_gateway.settlement_intents_invalid', 'payment_gateway.settlement_intents_invalid');
         }
 
+        // Intent bertaut ArReceipt hanya layak bila kuitansinya masih terkonfirmasi (bukan void/dibatalkan).
+        $intents->load('arReceipt');
+
+        foreach ($intents as $intent) {
+            if ($intent->ar_receipt_id !== null && $intent->arReceipt?->status !== self::RECEIPT_CONFIRMED_STATUS) {
+                throw ApiErrorException::translated(422, 'payment_gateway.settlement_intents_invalid', 'payment_gateway.settlement_intents_invalid');
+            }
+        }
+
         return $intents;
     }
 
     /**
-     * Saldo kliring 11130 mengambang per intent = net_settled_amount (gross - MDR Tahap 1), dalam IDR dasar.
+     * Saldo kliring 11130 mengambang per intent, dalam IDR dasar, dikelompokkan per cabang intent.
+     *
+     * Bila jurnal Tahap 1 tertaut (jurnal ArReceipt / jurnal fee intent), saldo = SUM(debit - credit) baris akun kliring
+     * pada jurnal itu sehingga bebas selisih pembulatan valas. Tanpa jurnal tertaut dihitung per komponen:
+     * (gross - surcharge) + surcharge - fee, masing-masing dikonversi ke IDR dasar.
      *
      * @param  Collection<int, PaymentIntent>  $intents
+     * @param  list<int>  $clearingAccountIds
+     * @return array<int, string> total kliring per branch_id (kunci terurut naik)
      */
-    private function sumClearing(Collection $intents): string
+    private function sumClearingByBranch(Collection $intents, array $clearingAccountIds): array
     {
-        $total = '0.00';
+        $byBranch = [];
 
         foreach ($intents as $intent) {
-            $net = (string) $intent->net_settled_amount;
+            $balance = $this->intentClearingBalance($intent, $clearingAccountIds);
 
-            if (bccomp($net, '0', self::MONEY_SCALE) <= 0) {
-                $net = bcsub((string) $intent->paid_gross_amount, (string) $intent->gateway_fee_amount, self::MONEY_SCALE);
+            if (bccomp($balance, '0', self::MONEY_SCALE) <= 0) {
+                throw ApiErrorException::translated(422, 'payment_gateway.settlement_intents_invalid', 'payment_gateway.settlement_intents_invalid');
             }
 
-            $total = bcadd($total, $this->fx->toBaseAmount($net, (string) $intent->exchange_rate), self::MONEY_SCALE);
+            $branchId = (int) $intent->branch_id;
+            $byBranch[$branchId] = bcadd($byBranch[$branchId] ?? '0.00', $balance, self::MONEY_SCALE);
         }
 
-        if (bccomp($total, '0', self::MONEY_SCALE) <= 0) {
-            throw ApiErrorException::translated(422, 'payment_gateway.settlement_intents_invalid', 'payment_gateway.settlement_intents_invalid');
+        ksort($byBranch);
+
+        return $byBranch;
+    }
+
+    /**
+     * @param  list<int>  $clearingAccountIds
+     */
+    private function intentClearingBalance(PaymentIntent $intent, array $clearingAccountIds): string
+    {
+        $journalIds = array_values(array_filter([
+            $intent->arReceipt?->journal_entry_id,
+            $intent->fee_journal_entry_id,
+        ], fn ($id): bool => $id !== null));
+
+        if ($journalIds !== []) {
+            $lines = JournalEntryLine::query()
+                ->whereIn('journal_entry_id', $journalIds)
+                ->whereIn('account_id', $clearingAccountIds)
+                ->get(['debit', 'credit']);
+
+            if ($lines->isNotEmpty()) {
+                $balance = '0.00';
+
+                foreach ($lines as $line) {
+                    $balance = bcadd($balance, bcsub((string) $line->debit, (string) $line->credit, self::MONEY_SCALE), self::MONEY_SCALE);
+                }
+
+                return $balance;
+            }
         }
 
-        return $total;
+        $rate = (string) $intent->exchange_rate;
+        $gross = (string) $intent->paid_gross_amount;
+
+        if (bccomp($gross, '0', self::MONEY_SCALE) === 0) {
+            return $this->fx->toBaseAmount((string) $intent->net_settled_amount, $rate);
+        }
+
+        $surcharge = (string) $intent->customer_surcharge_amount;
+        $principal = bcsub($gross, $surcharge, self::MONEY_SCALE);
+
+        return bcsub(
+            bcadd($this->fx->toBaseAmount($principal, $rate), $this->fx->toBaseAmount($surcharge, $rate), self::MONEY_SCALE),
+            $this->fx->toBaseAmount((string) $intent->gateway_fee_amount, $rate),
+            self::MONEY_SCALE,
+        );
     }
 
     private function assertFeeVariance(string $additionalFee, string $clearingTotal, bool $allowLargeFeeVariance): void
@@ -270,6 +352,9 @@ class MatchGatewaySettlementBatchAction
         return $resolved ?? throw ApiErrorException::translated(422, 'payment_gateway.settlement_account_unresolved', 'payment_gateway.settlement_account_unresolved');
     }
 
+    /**
+     * @param  array<int, string>  $clearingByBranch  total kliring per branch_id intent
+     */
     private function postJournal(
         BankReconciliation $reconciliation,
         BankReconciliationItem $item,
@@ -280,17 +365,24 @@ class MatchGatewaySettlementBatchAction
         ?Account $feeAccount,
         string $bankPayoutNet,
         string $additionalFee,
-        string $clearingTotal,
+        array $clearingByBranch,
         ?string $settlementBatchRef,
     ): JournalEntry {
         $memo = $settlementBatchRef !== null ? "Settlement {$settlementBatchRef}" : 'Payment gateway settlement';
-        $lines = [['account_id' => $bankAccount->id, 'debit' => $bankPayoutNet, 'credit' => '0.00', 'memo' => $memo]];
+        // Kaki bank/fee di cabang rekonsiliasi (tanpa cabang = cabang intent terkecil); kliring 11130 dikredit per cabang
+        // asal intent agar saldo 11130 tiap cabang nol (selisih antar cabang diinjeksi 1999-IBC oleh CreateJournalEntryAction).
+        $homeBranchId = $reconciliation->branch_id !== null ? (int) $reconciliation->branch_id : (int) array_key_first($clearingByBranch);
+        $lines = [['account_id' => $bankAccount->id, 'branch_id' => $homeBranchId, 'debit' => $bankPayoutNet, 'credit' => '0.00', 'memo' => $memo]];
 
         if ($feeAccount !== null) {
-            $lines[] = ['account_id' => $feeAccount->id, 'debit' => $additionalFee, 'credit' => '0.00', 'memo' => $memo];
+            $lines[] = ['account_id' => $feeAccount->id, 'branch_id' => $homeBranchId, 'debit' => $additionalFee, 'credit' => '0.00', 'memo' => $memo];
         }
 
-        $lines[] = ['account_id' => $clearingAccount->id, 'debit' => '0.00', 'credit' => $clearingTotal, 'memo' => $memo];
+        foreach ($clearingByBranch as $intentBranchId => $branchTotal) {
+            $lines[] = ['account_id' => $clearingAccount->id, 'branch_id' => $intentBranchId, 'debit' => '0.00', 'credit' => $branchTotal, 'memo' => $memo];
+        }
+
+        $this->assertInterBranchClearingConfigured($lines, $entryDate);
 
         return $this->createJournalEntry->execute([
             'entry_date' => $entryDate,
@@ -304,5 +396,25 @@ class MatchGatewaySettlementBatchAction
             'source_id' => $reconciliation->id,
             'lines' => $lines,
         ]);
+    }
+
+    /**
+     * Jurnal lintas cabang membutuhkan akun kliring antar-cabang (1999-IBC) pada COA aktif; tanpa itu 422 bersih.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     */
+    private function assertInterBranchClearingConfigured(array $lines, string $entryDate): void
+    {
+        $branchIds = array_unique(array_map(fn (array $line): int => (int) $line['branch_id'], $lines));
+
+        if (count($branchIds) <= 1) {
+            return;
+        }
+
+        $fiscalYearId = FiscalYear::query()->where('start_date', '<=', $entryDate)->where('end_date', '>=', $entryDate)->value('id');
+
+        if ($fiscalYearId !== null && $this->interBranchClearing->resolveAccountIdForFiscalYear((int) $fiscalYearId) === null) {
+            throw ApiErrorException::translated(422, 'payment_gateway.settlement_account_unresolved', 'payment_gateway.settlement_account_unresolved');
+        }
     }
 }
