@@ -76,7 +76,10 @@ it('notifies requester and flags overdue loans', function () {
 
     expect($loan->fresh()->is_overdue)->toBeTrue();
 
-    $notification = DatabaseNotification::where('notifiable_id', $loan->requester_id)->first();
+    $notification = DatabaseNotification::where('notifiable_id', $loan->requester_id)
+        ->where('data->event_key', 'vehicle_loan.return.due')
+        ->whereNull('data->channel')
+        ->first();
 
     expect($notification)->not->toBeNull()
         ->and($notification->data['event_key'])->toBe('vehicle_loan.return.due')

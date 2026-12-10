@@ -167,6 +167,7 @@ it('mirrors final approval status back to the vehicle loan', function () {
 
     $notification = DatabaseNotification::where('notifiable_id', $this->user->id)
         ->where('data->event_key', 'approval.request.approved')
+        ->whereNull('data->channel')
         ->first();
 
     expect($notification)->not->toBeNull()
