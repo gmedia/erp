@@ -38,8 +38,8 @@ class UserController extends Controller
             });
         }
 
-        // Return formatted for AsyncSelectField expect { id, name }
-        $users = $query->limit(50)->get(['id', 'name']);
+        // Return formatted for AsyncSelectField expect { id, ulid, name }
+        $users = $query->limit(50)->get(['id', 'ulid', 'name']);
 
         return response()->json([
             'data' => $users,
@@ -56,7 +56,7 @@ class UserController extends Controller
     {
         $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
 
-        $query = User::query()->with('employee:id,name,user_id');
+        $query = User::query()->with('employee:id,ulid,name,user_id');
 
         if ($search = trim((string) $request->input('search', ''))) {
             $query->where(function ($q) use ($search) {
@@ -78,6 +78,7 @@ class UserController extends Controller
         return response()->json([
             'data' => [
                 'id' => $user->id,
+                'ulid' => $user->ulid,
                 'name' => $user->name,
             ],
         ]);

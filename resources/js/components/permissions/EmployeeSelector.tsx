@@ -11,7 +11,7 @@ export function EmployeeSelector() {
             url="/api/employees"
             placeholder="Search for an employee..."
             labelFn={(item) => (typeof item.name === 'string' ? item.name : '')}
-            valueFn={(item) => String(item.id)}
+            valueFn={(item) => String(item.ulid ?? item.id)}
         />
     );
 }

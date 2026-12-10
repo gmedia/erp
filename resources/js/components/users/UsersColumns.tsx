@@ -8,9 +8,10 @@ import type { ColumnDef } from '@tanstack/react-table';
 
 export interface UserRow {
     id: number;
+    ulid: string;
     name: string;
     email: string;
-    employee: { id: number; name: string } | null;
+    employee: { id: number; ulid: string; name: string } | null;
 }
 
 type Translate = (key: string, params?: Record<string, string>) => string;

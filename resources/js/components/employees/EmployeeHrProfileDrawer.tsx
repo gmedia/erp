@@ -140,7 +140,7 @@ function EmployeeHrProfileForm({
     canEdit,
     onClose,
 }: Readonly<FormProps>) {
-    const save = useSaveEmployeeHrProfile(employee.id, onClose);
+    const save = useSaveEmployeeHrProfile(employee.ulid, onClose);
     const form = useEntityForm<EmployeeHrProfileFormData, EmployeeHrProfile>({
         schema: employeeHrProfileSchema,
         getDefaults: (item) => getDefaults(item, revealed),
@@ -320,7 +320,7 @@ function EmployeeHrProfileBody({
     const canReveal = can('hr_payroll.view_sensitive');
     const canEdit = can('employee.edit') || can('hr_payroll.edit');
     const { data, isLoading, isError } = useEmployeeHrProfile(
-        employee.id,
+        employee.ulid,
         revealed,
     );
 

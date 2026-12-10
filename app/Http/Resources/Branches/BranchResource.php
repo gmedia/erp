@@ -16,6 +16,7 @@ class BranchResource extends SimpleCrudResource
     public function toArray($request): array
     {
         return array_merge(parent::toArray($request), [
+            'ulid' => $this->resource->ulid,
             'company_id' => $this->resource->company_id,
             'npwp_16' => $this->resource->npwp_16,
             'nitku_22' => $this->resource->nitku_22,
