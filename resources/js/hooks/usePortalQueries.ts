@@ -1,5 +1,6 @@
 'use client';
 
+import { usePortalAuth } from '@/contexts/portal-auth-context';
 import portalAxios from '@/lib/portal-axios';
 import type {
     PortalInvoice,
@@ -20,6 +21,25 @@ const PORTAL_KEY = ['portal'] as const;
 export interface PublicBranding {
     companyName: string;
     companyLogoUrl: string | null;
+}
+
+/**
+ * Scope cache per akun portal (#1294).
+ *
+ * Key query diawali ULID akun aktif sehingga cache Customer A tidak pernah
+ * dibaca sebagai milik Customer B setelah logout/login di SPA yang sama.
+ * Query hanya berjalan untuk akun bertipe `customer`.
+ */
+function usePortalAccountScope(): {
+    accountKey: string;
+    isCustomer: boolean;
+} {
+    const { account } = usePortalAuth();
+
+    return {
+        accountKey: account?.ulid ?? 'guest',
+        isCustomer: account !== null && account.portal_type === 'customer',
+    };
 }
 
 export function usePublicBranding() {
@@ -67,9 +87,11 @@ async function fetchList<T>(
 }
 
 export function usePortalSummary(enabled = true) {
+    const { accountKey, isCustomer } = usePortalAccountScope();
+
     return useQuery({
-        queryKey: [...PORTAL_KEY, 'summary'],
-        enabled,
+        queryKey: [...PORTAL_KEY, accountKey, 'summary'],
+        enabled: enabled && isCustomer,
         retry: false,
         staleTime: 30_000,
         queryFn: async () => {
@@ -83,9 +105,11 @@ export function usePortalSummary(enabled = true) {
 }
 
 export function usePortalInvoices(params: PortalListParams, enabled = true) {
+    const { accountKey, isCustomer } = usePortalAccountScope();
+
     return useQuery({
-        queryKey: [...PORTAL_KEY, 'invoices', params],
-        enabled,
+        queryKey: [...PORTAL_KEY, accountKey, 'invoices', params],
+        enabled: enabled && isCustomer,
         retry: false,
         queryFn: () =>
             fetchList<PortalInvoice>(
@@ -96,9 +120,11 @@ export function usePortalInvoices(params: PortalListParams, enabled = true) {
 }
 
 export function usePortalOrders(params: PortalListParams, enabled = true) {
+    const { accountKey, isCustomer } = usePortalAccountScope();
+
     return useQuery({
-        queryKey: [...PORTAL_KEY, 'orders', params],
-        enabled,
+        queryKey: [...PORTAL_KEY, accountKey, 'orders', params],
+        enabled: enabled && isCustomer,
         retry: false,
         queryFn: () =>
             fetchList<PortalOrder>('/api/portal/v1/customer/orders', params),
@@ -106,9 +132,11 @@ export function usePortalOrders(params: PortalListParams, enabled = true) {
 }
 
 export function usePortalReceipts(params: PortalListParams, enabled = true) {
+    const { accountKey, isCustomer } = usePortalAccountScope();
+
     return useQuery({
-        queryKey: [...PORTAL_KEY, 'receipts', params],
-        enabled,
+        queryKey: [...PORTAL_KEY, accountKey, 'receipts', params],
+        enabled: enabled && isCustomer,
         retry: false,
         queryFn: () =>
             fetchList<PortalReceipt>(
@@ -119,9 +147,11 @@ export function usePortalReceipts(params: PortalListParams, enabled = true) {
 }
 
 export function usePortalInvoiceDetail(ulid: string | null) {
+    const { accountKey, isCustomer } = usePortalAccountScope();
+
     return useQuery({
-        queryKey: [...PORTAL_KEY, 'invoice', ulid],
-        enabled: ulid !== null,
+        queryKey: [...PORTAL_KEY, accountKey, 'invoice', ulid],
+        enabled: isCustomer && ulid !== null,
         retry: false,
         queryFn: async () => {
             const response = await portalAxios.get<{
@@ -134,9 +164,11 @@ export function usePortalInvoiceDetail(ulid: string | null) {
 }
 
 export function usePortalOrderDetail(ulid: string | null) {
+    const { accountKey, isCustomer } = usePortalAccountScope();
+
     return useQuery({
-        queryKey: [...PORTAL_KEY, 'order', ulid],
-        enabled: ulid !== null,
+        queryKey: [...PORTAL_KEY, accountKey, 'order', ulid],
+        enabled: isCustomer && ulid !== null,
         retry: false,
         queryFn: async () => {
             const response = await portalAxios.get<{ data: PortalOrderDetail }>(
@@ -149,9 +181,11 @@ export function usePortalOrderDetail(ulid: string | null) {
 }
 
 export function usePortalReceiptDetail(ulid: string | null) {
+    const { accountKey, isCustomer } = usePortalAccountScope();
+
     return useQuery({
-        queryKey: [...PORTAL_KEY, 'receipt', ulid],
-        enabled: ulid !== null,
+        queryKey: [...PORTAL_KEY, accountKey, 'receipt', ulid],
+        enabled: isCustomer && ulid !== null,
         retry: false,
         queryFn: async () => {
             const response = await portalAxios.get<{
@@ -190,9 +224,11 @@ export function usePortalTaxInvoiceDownload() {
 }
 
 export function usePortalPaymentChannels(enabled: boolean) {
+    const { accountKey, isCustomer } = usePortalAccountScope();
+
     return useQuery({
-        queryKey: [...PORTAL_KEY, 'payment-channels'],
-        enabled,
+        queryKey: [...PORTAL_KEY, accountKey, 'payment-channels'],
+        enabled: enabled && isCustomer,
         retry: false,
         staleTime: 60_000,
         queryFn: async () => {
@@ -214,6 +250,7 @@ interface PayInvoiceVariables {
 
 export function usePortalPayInvoice() {
     const queryClient = useQueryClient();
+    const { accountKey } = usePortalAccountScope();
 
     return useMutation({
         mutationFn: async (variables: PayInvoiceVariables) => {
@@ -233,13 +270,18 @@ export function usePortalPayInvoice() {
         },
         onSuccess: (_intent, variables) => {
             void queryClient.invalidateQueries({
-                queryKey: [...PORTAL_KEY, 'invoice', variables.invoiceUlid],
+                queryKey: [
+                    ...PORTAL_KEY,
+                    accountKey,
+                    'invoice',
+                    variables.invoiceUlid,
+                ],
             });
             void queryClient.invalidateQueries({
-                queryKey: [...PORTAL_KEY, 'summary'],
+                queryKey: [...PORTAL_KEY, accountKey, 'summary'],
             });
             void queryClient.invalidateQueries({
-                queryKey: [...PORTAL_KEY, 'invoices'],
+                queryKey: [...PORTAL_KEY, accountKey, 'invoices'],
             });
         },
     });

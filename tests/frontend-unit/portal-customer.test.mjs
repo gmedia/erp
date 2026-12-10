@@ -19,12 +19,14 @@ const outDir = mkdtempSync(join(tmpdir(), 'portal-customer-'));
 
 let formatModule;
 let storageModule;
+let queryCacheModule;
 
 before(async () => {
     await build({
         absWorkingDir: root,
         entryPoints: {
             'portal-format': 'resources/js/lib/portal/format.ts',
+            'portal-query-cache': 'resources/js/lib/portal/query-cache.ts',
             'portal-token-storage': 'resources/js/lib/portal-token-storage.ts',
         },
         outdir: outDir,
@@ -38,6 +40,9 @@ before(async () => {
 
     formatModule = await import(
         pathToFileURL(join(outDir, 'portal-format.js')).href
+    );
+    queryCacheModule = await import(
+        pathToFileURL(join(outDir, 'portal-query-cache.js')).href
     );
     storageModule = await import(
         pathToFileURL(join(outDir, 'portal-token-storage.js')).href
@@ -71,10 +76,16 @@ describe('portalStatusVariant', () => {
     });
 
     it('maps in-progress states to warning and unknown to neutral', () => {
-        assert.equal(formatModule.portalStatusVariant('awaiting_payment'), 'warning');
+        assert.equal(
+            formatModule.portalStatusVariant('awaiting_payment'),
+            'warning',
+        );
         assert.equal(formatModule.portalStatusVariant('dispatched'), 'warning');
         assert.equal(formatModule.portalStatusVariant('draft'), 'neutral');
-        assert.equal(formatModule.portalStatusVariant('something_new'), 'neutral');
+        assert.equal(
+            formatModule.portalStatusVariant('something_new'),
+            'neutral',
+        );
     });
 
     it('builds the translation key used by the portal badge', () => {
@@ -135,10 +146,7 @@ describe('principalAmount', () => {
     });
 
     it('keeps two decimal places without floating point drift', () => {
-        assert.equal(
-            formatModule.principalAmount('100.10', '0.05'),
-            '100.05',
-        );
+        assert.equal(formatModule.principalAmount('100.10', '0.05'), '100.05');
     });
 });
 
@@ -263,5 +271,48 @@ describe('portal token storage isolation', () => {
     it('returns no session outside a browser environment', () => {
         assert.equal(storageModule.getPortalToken(), null);
         assert.equal(storageModule.getCachedPortalAccount(), null);
+    });
+});
+
+describe('portal query cache isolation', () => {
+    it('matches customer and vendor portal keys but not internal caches', () => {
+        assert.equal(
+            queryCacheModule.isPortalQueryKey(['portal', 'summary']),
+            true,
+        );
+        assert.equal(
+            queryCacheModule.isPortalQueryKey(['portal-vendor', 'bills']),
+            true,
+        );
+        assert.equal(
+            queryCacheModule.isPortalQueryKey(['public-branding']),
+            false,
+        );
+        assert.equal(queryCacheModule.isPortalQueryKey(['dashboard']), false);
+        assert.equal(queryCacheModule.isPortalQueryKey([]), false);
+    });
+
+    it('evicts every portal query when the active account changes', () => {
+        const removed = [];
+        const fakeClient = {
+            removeQueries: ({ predicate }) => {
+                const keys = [
+                    ['portal', 'cust-a-ulid', 'summary'],
+                    ['portal-vendor', 'supp-b-ulid', 'bills'],
+                    ['public-branding'],
+                    ['dashboard'],
+                ];
+
+                for (const queryKey of keys) {
+                    if (predicate({ queryKey })) {
+                        removed.push(queryKey[0]);
+                    }
+                }
+            },
+        };
+
+        queryCacheModule.clearPortalQueryCache(fakeClient);
+
+        assert.deepEqual(removed, ['portal', 'portal-vendor']);
     });
 });
