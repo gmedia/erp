@@ -2,14 +2,16 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
- * Baris pesanan POS (T6C-POS-PR2, #1246); anak PosOrder sehingga tanpa ulid. Nominal uang berupa
- * string desimal (BCMath); pengali DPP presisi 8 desimal (mis. 11/12 = 0.91666667).
+ * Baris pesanan POS native (T6C-POS-PR2, #1246). Nominal uang berupa string desimal (BCMath);
+ * `dpp_multiplier_snapshot` menyimpan pengali DPP (mis. 11/12 = 0.91666667) agar pajak historis
+ * tidak bergeser saat aturan berubah.
  *
  * @property int $id
  * @property int $pos_order_id
@@ -26,12 +28,15 @@ use Illuminate\Support\Carbon;
  * @property string $tax_amount
  * @property string $line_total
  * @property string $unit_cost_snapshot
- * @property array<int, string>|null $scanned_serial_numbers
+ * @property list<string>|null $scanned_serial_numbers
  * @property string $lot_reconciliation_status
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
- *
- * @mixin \Eloquent
+ * @property-read PosOrder $posOrder
+ * @property-read Product $product
+ * @property-read Unit $unit
+ * @property-read TaxRule|null $taxRule
+ * @property-read Collection<int, PosStockVariance> $stockVariances
  */
 class PosOrderItem extends Model
 {
@@ -65,26 +70,41 @@ class PosOrderItem extends Model
         'lot_reconciliation_status',
     ];
 
+    /**
+     * @return BelongsTo<PosOrder, $this>
+     */
     public function posOrder(): BelongsTo
     {
         return $this->belongsTo(PosOrder::class);
     }
 
+    /**
+     * @return BelongsTo<Product, $this>
+     */
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
     }
 
+    /**
+     * @return BelongsTo<Unit, $this>
+     */
     public function unit(): BelongsTo
     {
         return $this->belongsTo(Unit::class);
     }
 
+    /**
+     * @return BelongsTo<TaxRule, $this>
+     */
     public function taxRule(): BelongsTo
     {
         return $this->belongsTo(TaxRule::class);
     }
 
+    /**
+     * @return HasMany<PosStockVariance, $this>
+     */
     public function stockVariances(): HasMany
     {
         return $this->hasMany(PosStockVariance::class);

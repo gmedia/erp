@@ -3,13 +3,15 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasPublicUlid;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
- * Shift kasir POS (T6C-POS-PR1, #1244). Nominal uang berupa string desimal (BCMath), bukan float.
+ * Shift kasir POS native (T6C-POS-PR1, #1244): kas awal, kas diharapkan, dan selisih kas Z-Report.
+ * Nominal uang berupa string desimal (BCMath), bukan float.
  *
  * @property int $id
  * @property string $ulid
@@ -33,6 +35,15 @@ use Illuminate\Support\Carbon;
  * @property string|null $notes
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read Company $company
+ * @property-read Branch $branch
+ * @property-read Warehouse $warehouse
+ * @property-read PosTerminal $posTerminal
+ * @property-read User $cashier
+ * @property-read User|null $closedBy
+ * @property-read User|null $approvedVarianceBy
+ * @property-read JournalEntry|null $closingJournalEntry
+ * @property-read Collection<int, PosCashMovement> $cashMovements
  *
  * @mixin \Eloquent
  */
@@ -70,46 +81,73 @@ class PosShift extends Model
         'notes',
     ];
 
+    /**
+     * @return BelongsTo<Company, $this>
+     */
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);
     }
 
+    /**
+     * @return BelongsTo<Branch, $this>
+     */
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);
     }
 
+    /**
+     * @return BelongsTo<Warehouse, $this>
+     */
     public function warehouse(): BelongsTo
     {
         return $this->belongsTo(Warehouse::class);
     }
 
+    /**
+     * @return BelongsTo<PosTerminal, $this>
+     */
     public function posTerminal(): BelongsTo
     {
         return $this->belongsTo(PosTerminal::class);
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function cashier(): BelongsTo
     {
         return $this->belongsTo(User::class, 'cashier_user_id');
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function closedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'closed_by_user_id');
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function approvedVarianceBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_variance_by_user_id');
     }
 
+    /**
+     * @return BelongsTo<JournalEntry, $this>
+     */
     public function closingJournalEntry(): BelongsTo
     {
         return $this->belongsTo(JournalEntry::class, 'closing_journal_entry_id');
     }
 
+    /**
+     * @return HasMany<PosCashMovement, $this>
+     */
     public function cashMovements(): HasMany
     {
         return $this->hasMany(PosCashMovement::class);

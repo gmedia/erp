@@ -3,13 +3,15 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasPublicUlid;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
- * Pesanan POS native (T6C-POS-PR2, #1246). Nominal uang berupa string desimal (BCMath), bukan float.
+ * Pesanan POS native (T6C-POS-PR2, #1246): checkout online, open bill, split payment, dan jurnal POS.
+ * Nominal uang berupa string desimal (BCMath), bukan float.
  *
  * @property int $id
  * @property string $ulid
@@ -55,8 +57,19 @@ use Illuminate\Support\Carbon;
  * @property string|null $notes
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
- *
- * @mixin \Eloquent
+ * @property-read Company $company
+ * @property-read Branch $branch
+ * @property-read Warehouse $warehouse
+ * @property-read PosTerminal $posTerminal
+ * @property-read PosShift $posShift
+ * @property-read User $cashier
+ * @property-read Customer|null $customer
+ * @property-read JournalEntry|null $salesJournalEntry
+ * @property-read JournalEntry|null $cogsJournalEntry
+ * @property-read Collection<int, PosOrderItem> $items
+ * @property-read Collection<int, PosPayment> $payments
+ * @property-read Collection<int, PosStockVariance> $stockVariances
+ * @property-read Collection<int, PaymentIntent> $paymentIntents
  */
 class PosOrder extends Model
 {
@@ -138,36 +151,57 @@ class PosOrder extends Model
         'notes',
     ];
 
+    /**
+     * @return BelongsTo<Company, $this>
+     */
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);
     }
 
+    /**
+     * @return BelongsTo<Branch, $this>
+     */
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);
     }
 
+    /**
+     * @return BelongsTo<Warehouse, $this>
+     */
     public function warehouse(): BelongsTo
     {
         return $this->belongsTo(Warehouse::class);
     }
 
+    /**
+     * @return BelongsTo<PosTerminal, $this>
+     */
     public function posTerminal(): BelongsTo
     {
         return $this->belongsTo(PosTerminal::class);
     }
 
+    /**
+     * @return BelongsTo<PosShift, $this>
+     */
     public function posShift(): BelongsTo
     {
         return $this->belongsTo(PosShift::class);
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function cashier(): BelongsTo
     {
         return $this->belongsTo(User::class, 'cashier_user_id');
     }
 
+    /**
+     * @return BelongsTo<Customer, $this>
+     */
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
@@ -183,11 +217,17 @@ class PosOrder extends Model
         return $this->belongsTo(CoretaxExportBatch::class);
     }
 
+    /**
+     * @return BelongsTo<JournalEntry, $this>
+     */
     public function salesJournalEntry(): BelongsTo
     {
         return $this->belongsTo(JournalEntry::class, 'sales_journal_entry_id');
     }
 
+    /**
+     * @return BelongsTo<JournalEntry, $this>
+     */
     public function cogsJournalEntry(): BelongsTo
     {
         return $this->belongsTo(JournalEntry::class, 'cogs_journal_entry_id');
@@ -198,21 +238,33 @@ class PosOrder extends Model
         return $this->belongsTo(User::class, 'voided_by_user_id');
     }
 
+    /**
+     * @return HasMany<PosOrderItem, $this>
+     */
     public function items(): HasMany
     {
         return $this->hasMany(PosOrderItem::class);
     }
 
+    /**
+     * @return HasMany<PosPayment, $this>
+     */
     public function payments(): HasMany
     {
         return $this->hasMany(PosPayment::class);
     }
 
+    /**
+     * @return HasMany<PosStockVariance, $this>
+     */
     public function stockVariances(): HasMany
     {
         return $this->hasMany(PosStockVariance::class);
     }
 
+    /**
+     * @return HasMany<PaymentIntent, $this>
+     */
     public function paymentIntents(): HasMany
     {
         return $this->hasMany(PaymentIntent::class);
