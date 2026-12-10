@@ -2,11 +2,10 @@
 
 namespace App\Http\Resources\Companies;
 
-use App\Actions\Uploads\PromoteChunkedUploadAction;
 use App\Models\Company;
+use App\Support\BrandingStorage;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 /**
@@ -62,7 +61,7 @@ class CompanyResource extends JsonResource
         }
 
         try {
-            return Storage::disk(PromoteChunkedUploadAction::diskFor('company_entity_logo'))->url($this->logo_path);
+            return BrandingStorage::url($this->logo_path);
         } catch (Throwable) {
             return null;
         }

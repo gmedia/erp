@@ -12,13 +12,13 @@ use App\Models\SecurityLog;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\SocialAuth\SocialLoginPolicy;
+use App\Support\BrandingStorage;
 use App\Support\I18n\LocaleCatalog;
 use App\Theme\ThemePresets;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -207,7 +207,7 @@ class AuthController extends Controller
             $logoPath = Setting::get('company_logo_path');
             $companyLogoUrl = (! is_string($logoPath) || $logoPath === '')
                 ? null
-                : Storage::disk(config('filesystems.default'))->url($logoPath);
+                : BrandingStorage::url($logoPath);
 
             return [
                 'companyName' => $companyName,

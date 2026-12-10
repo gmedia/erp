@@ -68,6 +68,18 @@ return [
 
     'export_disk' => env('EXPORT_DISK', 'public'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Branding Asset Disk
+    |--------------------------------------------------------------------------
+    |
+    | Disk untuk aset branding publik (logo, favicon). Kosong = otomatis:
+    | `public_assets` saat UPLOADS_DISK=s3, selain itu mengikuti disk unggahan.
+    |
+    */
+
+    'branding_disk' => env('BRANDING_DISK'),
+
     'export_url_ttl_minutes' => (int) env('EXPORT_URL_TTL_MINUTES', 30),
 
     /*
