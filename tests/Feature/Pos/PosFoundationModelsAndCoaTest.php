@@ -353,7 +353,9 @@ describe('COA, izin, dan setting GL', function () {
         expect(Account::query()->where('coa_version_id', $version->id)->whereIn('code', $codes)->count())->toBe(4)
             ->and(Permission::query()->where(fn ($q) => $q->where('name', 'pos')->orWhere('name', 'like', 'pos.%'))->count())->toBe(10);
 
-        // Tabel pesanan (000402) merujuk pos_shifts/pos_terminals, jadi harus dibongkar lebih dulu.
+        // Tabel refund (000403) dan pesanan (000402) merujuk pos_shifts/pos_terminals, jadi dibongkar lebih dulu.
+        $refunds = require database_path('migrations/2026_12_31_000403_create_pos_refunds_tables.php');
+        $refunds->down();
         $orders = require database_path('migrations/2026_12_31_000402_create_pos_orders_and_variances_tables.php');
         $orders->down();
 
@@ -367,6 +369,7 @@ describe('COA, izin, dan setting GL', function () {
 
         $tables->up();
         $orders->up();
+        $refunds->up();
 
         expect(Schema::hasTable('pos_terminals'))->toBeTrue()
             ->and(Schema::hasTable('pos_auth_sessions'))->toBeTrue()
