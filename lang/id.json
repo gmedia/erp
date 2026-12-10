@@ -9384,5 +9384,7 @@
     "pos.warehouse_branch_mismatch": "Gudang yang dipilih bukan milik cabang terminal.",
     "pos.shift_not_closing_review": "Hanya shift POS yang menunggu tinjauan selisih yang dapat disetujui.",
     "pos.redirect_uri_invalid": "URI pengalihan tidak diizinkan.",
-    "pos.auth_throttle": "Terlalu banyak percobaan masuk. Coba lagi dalam :seconds detik."
+    "pos.auth_throttle": "Terlalu banyak percobaan masuk. Coba lagi dalam :seconds detik.",
+    "auth.throttle": "Terlalu banyak percobaan. Coba lagi dalam :seconds detik.",
+    "validation.url": "Kolom :attribute harus berupa URL yang valid."
 }

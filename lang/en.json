@@ -9384,5 +9384,7 @@
     "pos.warehouse_branch_mismatch": "The selected warehouse does not belong to the terminal branch.",
     "pos.shift_not_closing_review": "Only a POS shift awaiting variance review can be approved.",
     "pos.redirect_uri_invalid": "The redirect URI is not allowed.",
-    "pos.auth_throttle": "Too many sign-in attempts. Try again in :seconds seconds."
+    "pos.auth_throttle": "Too many sign-in attempts. Try again in :seconds seconds.",
+    "auth.throttle": "Too many attempts. Please try again in :seconds seconds.",
+    "validation.url": "The :attribute field must be a valid URL."
 }

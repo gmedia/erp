@@ -358,7 +358,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `pos.terminal_access_denied` | 403 | `/api/pos/v1/*`, `POST /api/pos/v1/auth/authorize`, `POST /api/pos/v1/auth/exchange` | You do not have access to operate this POS terminal. |
 | `pos.pkce_invalid` | 401 | `POST /api/pos/v1/auth/authorize`, `POST /api/pos/v1/auth/exchange` | The POS sign-in session is invalid, expired, or already used. |
 | `pos.unsynced_logout_requires_supervisor` | 403 | `POST /api/pos/v1/auth/logout` | Unsynced transactions are pending. A different supervisor must authorize this sign-out. |
-| `pos.shift_not_open` | 409 | `POST /api/pos/v1/orders` | There is no open cashier shift on this POS terminal. Open a shift first. |
+| `pos.shift_not_open` | 409 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/cash-movements` | There is no open cashier shift on this POS terminal. Open a shift first. |
 | `pos.order_not_open_bill` | 409 | `PATCH /api/pos/v1/orders/{posOrder}`, `POST /api/pos/v1/orders/{posOrder}/payments` | Only open bills without recorded payments can be changed. |
 | `pos.payment_proof_required` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments` | This POS terminal requires a payment proof for non-cash payments. Upload it or defer the upload. |
 | `pos.payment_gateway_not_configured` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments` | This POS terminal has no active payment gateway configuration. |
