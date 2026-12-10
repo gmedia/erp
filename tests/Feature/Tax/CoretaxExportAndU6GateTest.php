@@ -211,11 +211,11 @@ function runCoretaxJob(CoretaxExportBatch $batch): void
 // Seeder template
 // ---------------------------------------------------------------------------
 
-test('seeder template idempoten, membuat delapan tipe, dan default belum disetujui U6', function (): void {
+test('seeder template idempoten, membuat sepuluh tipe, dan default belum disetujui U6', function (): void {
     $this->seed(CoretaxExportTemplateSeeder::class);
     $this->seed(CoretaxExportTemplateSeeder::class);
 
-    expect(CoretaxExportTemplate::query()->count())->toBe(8);
+    expect(CoretaxExportTemplate::query()->count())->toBe(10);
 
     foreach (CoretaxExportTemplate::EXPORT_TYPES as $type) {
         expect(CoretaxExportTemplate::query()->where('export_type', $type)->count())->toBe(1);

@@ -100,11 +100,17 @@ class PosStockVariance extends Model
         return $this->belongsTo(Product::class);
     }
 
+    /**
+     * @return BelongsTo<JournalEntry, $this>
+     */
     public function resolutionJournalEntry(): BelongsTo
     {
         return $this->belongsTo(JournalEntry::class, 'resolution_journal_entry_id');
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function resolver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'resolved_by');

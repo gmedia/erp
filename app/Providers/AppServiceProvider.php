@@ -271,6 +271,7 @@ class AppServiceProvider extends ServiceProvider
         $this->registerRateLimiter('assistant', 6, $isTesting);
         $this->registerRateLimiter('assistant-stream', 120, $isTesting);
         $this->registerRateLimiter('pos-auth', 20, $isTesting);
+        $this->registerRateLimiter('pos-bootstrap', 60, $isTesting);
         $this->registerPaymentWebhookRateLimiter($isTesting);
     }
 

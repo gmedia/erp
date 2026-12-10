@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Pos\V1\PosBootstrapController;
+use App\Http\Controllers\Pos\V1\PosCatalogController;
 use App\Http\Controllers\Pos\V1\PosOrderController;
 use App\Http\Controllers\Pos\V1\PosOrderSyncController;
 use App\Http\Controllers\Pos\V1\PosPaymentController;
@@ -17,6 +19,25 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('pos/v1')
     ->withoutMiddleware(ResolveCompanyContext::class)
     ->group(function () {
+        // Bootstrap white-label publik pra-login (T6C-POS-PR5, #1252).
+        Route::get('bootstrap', [PosBootstrapController::class, 'bootstrap'])->middleware('throttle:pos-bootstrap');
+
+        Route::middleware(['auth:sanctum', EnsurePosTerminalContext::class])->group(function () {
+            Route::get('profile', [PosBootstrapController::class, 'profile']);
+            Route::get('cashiers', [PosBootstrapController::class, 'cashiers']);
+            Route::post('device-info', [PosBootstrapController::class, 'deviceInfo']);
+            Route::get('app-version', [PosBootstrapController::class, 'appVersion']);
+            Route::get('settings/payment-proof', [PosBootstrapController::class, 'paymentProofSetting']);
+            Route::get('settings/receipt', [PosBootstrapController::class, 'receiptSetting']);
+            Route::get('settings/receipt-components', [PosBootstrapController::class, 'receiptComponents']);
+
+            Route::get('products', [PosCatalogController::class, 'products']);
+            Route::get('product-categories', [PosCatalogController::class, 'categories']);
+            Route::get('charges-and-taxes', [PosCatalogController::class, 'chargesAndTaxes']);
+            Route::get('orders/applicable-charges', [PosCatalogController::class, 'applicableCharges']);
+            Route::get('payment-methods', [PosCatalogController::class, 'paymentMethods']);
+        });
+
         Route::prefix('auth')->group(function () {
             Route::post('session', [PosPkceAuthController::class, 'session'])->middleware('throttle:pos-auth');
             Route::post('authorize', [PosPkceAuthController::class, 'authorizeSession'])->middleware('throttle:pos-auth');
