@@ -32,6 +32,7 @@ use Illuminate\Support\Carbon;
  * @property string $status
  * @property int|null $closing_journal_entry_id
  * @property string $client_idempotency_key
+ * @property string|null $closing_client_idempotency_key
  * @property string|null $notes
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -78,6 +79,7 @@ class PosShift extends Model
         'status',
         'closing_journal_entry_id',
         'client_idempotency_key',
+        'closing_client_idempotency_key',
         'notes',
     ];
 
