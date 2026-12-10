@@ -21,7 +21,10 @@ use InvalidArgumentException;
  */
 class CoretaxBatchDatasetResolver
 {
-    public function __construct(private readonly CoretaxBupot21Dataset $payroll) {}
+    public function __construct(
+        private readonly CoretaxBupot21Dataset $payroll,
+        private readonly CoretaxDigunggungDataset $digunggung,
+    ) {}
 
     /**
      * Record eligible untuk batch. Produksi hanya status siap; simulasi juga menerima status
@@ -31,6 +34,10 @@ class CoretaxBatchDatasetResolver
      */
     public function resolve(CoretaxExportBatch $batch): Collection
     {
+        if ($this->digunggung->isDigunggung($batch)) {
+            return $this->digunggung->rows($batch);
+        }
+
         if ($this->payroll->isBupot21($batch)) {
             return $this->payroll->rows($batch);
         }
@@ -149,11 +156,21 @@ class CoretaxBatchDatasetResolver
         $ruleIds = collect();
 
         foreach ($records as $record) {
-            // Baris array (payroll) tidak ber-TaxRule: fail-closed bila sampai di sini.
-            if (! $record instanceof Model) {
-                return true;
+            // Baris agregasi Digunggung adalah array DTO: U6 diverifikasi dari `tax_rule_id`
+            // eksplisit, bukan dengan menganggap semua baris array sebagai fail-closed.
+            if (is_array($record)) {
+                $ruleId = (int) ($record['tax_rule_id'] ?? 0);
+
+                if ($ruleId <= 0) {
+                    return true;
+                }
+
+                $ruleIds->push($ruleId);
+
+                continue;
             }
 
+            // Baris array lain (payroll) tidak ber-TaxRule sehingga sudah fail-closed di atas.
             $recordRuleIds = $this->isWithholdingType($batch)
                 ? $this->slipRuleIds($record)
                 : $this->invoiceRuleIds($record);

@@ -73,6 +73,67 @@ use Illuminate\Support\Carbon;
  *
  * @mixin \Eloquent
  */
+/**
+ * Pesanan POS native (T6C-POS-PR2, #1246): checkout online, open bill, split payment, dan jurnal POS.
+ *
+ * @property int $id
+ * @property string $ulid
+ * @property int $company_id
+ * @property int $branch_id
+ * @property int $warehouse_id
+ * @property int $pos_terminal_id
+ * @property int $pos_shift_id
+ * @property string $order_number
+ * @property string|null $client_ref_id
+ * @property string $client_idempotency_key
+ * @property int $cashier_user_id
+ * @property int|null $customer_id
+ * @property string $tax_treatment
+ * @property string|null $counterparty_name
+ * @property string|null $counterparty_npwp_16
+ * @property string|null $counterparty_nik
+ * @property string|null $counterparty_nitku_22
+ * @property string|null $counterparty_address
+ * @property Carbon $transacted_at
+ * @property Carbon $effective_posting_date
+ * @property int $tax_period_year
+ * @property int $tax_period_month
+ * @property string $tax_status
+ * @property string $currency
+ * @property string $subtotal
+ * @property string $discount_amount
+ * @property string $dpp_amount
+ * @property string $tax_amount
+ * @property string $rounding_amount
+ * @property string $grand_total
+ * @property string $paid_total
+ * @property string $change_amount
+ * @property string $cogs_total
+ * @property string $status
+ * @property string $stock_reconciliation_status
+ * @property int|null $tax_invoice_id
+ * @property int|null $coretax_export_batch_id
+ * @property int|null $sales_journal_entry_id
+ * @property int|null $cogs_journal_entry_id
+ * @property int|null $voided_by_user_id
+ * @property string|null $void_reason
+ * @property string|null $notes
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property-read Company $company
+ * @property-read Branch $branch
+ * @property-read Warehouse $warehouse
+ * @property-read PosTerminal $posTerminal
+ * @property-read PosShift $posShift
+ * @property-read User $cashier
+ * @property-read Customer|null $customer
+ * @property-read JournalEntry|null $salesJournalEntry
+ * @property-read JournalEntry|null $cogsJournalEntry
+ * @property-read Collection<int, PosOrderItem> $items
+ * @property-read Collection<int, PosPayment> $payments
+ * @property-read Collection<int, PosStockVariance> $stockVariances
+ * @property-read Collection<int, PaymentIntent> $paymentIntents
+ */
 class PosOrder extends Model
 {
     use HasPublicUlid;

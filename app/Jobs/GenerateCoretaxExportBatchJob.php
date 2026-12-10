@@ -12,6 +12,7 @@ use App\Models\WithholdingTaxSlip;
 use App\Services\Tax\CoretaxBatchDatasetResolver;
 use App\Services\Tax\CoretaxBupot21Dataset;
 use App\Services\Tax\CoretaxCsvExporter;
+use App\Services\Tax\CoretaxDigunggungDataset;
 use App\Services\Tax\CoretaxPayrollAccessGate;
 use App\Services\Tax\CoretaxXmlExporter;
 use App\Support\ExportStorage;
@@ -80,6 +81,11 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
                 $batch,
                 fn (Collection $rows) => $resolver->assertGate($batch, $template, $rows),
             );
+        } elseif ($this->isDigunggungBatch($batch)) {
+            $records = app(CoretaxDigunggungDataset::class)->claim(
+                $batch,
+                fn (Collection $rows) => $resolver->assertGate($batch, $template, $rows),
+            );
         } else {
             $records = $this->claimRecords($batch, $resolver, $template);
         }
@@ -124,6 +130,8 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
         if ($batch !== null && ! $batch->is_simulation) {
             if ($this->isPayrollBatch($batch)) {
                 app(CoretaxBupot21Dataset::class)->releaseClaims($batch);
+            } elseif ($this->isDigunggungBatch($batch)) {
+                app(CoretaxDigunggungDataset::class)->releaseClaims($batch);
             } else {
                 $this->releaseClaims($batch);
             }
@@ -224,6 +232,12 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
                 return;
             }
 
+            if ($this->isDigunggungBatch($batch)) {
+                app(CoretaxDigunggungDataset::class)->markExported($batch);
+
+                return;
+            }
+
             $modelClass = $this->recordModelClass($batch);
 
             $modelClass::query()
@@ -263,6 +277,23 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
     private function isPayrollRows(Collection $records): bool
     {
         return $records->isNotEmpty() && is_array($records->first());
+    }
+
+    /**
+     * Baris agregasi Digunggung dikenali dari kunci netto DPP/PPN-nya (bukan baris payroll).
+     *
+     * @param  Collection<int, covariant Model|array<string, mixed>>  $records
+     */
+    private function isDigunggungRows(Collection $records): bool
+    {
+        $first = $records->first();
+
+        return is_array($first) && array_key_exists('net_dpp', $first) && array_key_exists('net_vat', $first);
+    }
+
+    private function isDigunggungBatch(CoretaxExportBatch $batch): bool
+    {
+        return CoretaxDigunggungDataset::isDigunggungType((string) $batch->export_type);
     }
 
     private function isPayrollBatch(CoretaxExportBatch $batch): bool
@@ -305,6 +336,10 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
      */
     private function totals(Collection $records): array
     {
+        if ($this->isDigunggungRows($records)) {
+            return app(CoretaxDigunggungDataset::class)->totals($records);
+        }
+
         if ($this->isPayrollRows($records)) {
             return app(CoretaxBupot21Dataset::class)->totals($records);
         }
