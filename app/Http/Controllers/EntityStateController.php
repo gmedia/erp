@@ -9,6 +9,7 @@ use App\Exceptions\ApiErrorException;
 use App\Http\Requests\EntityStates\ExecuteTransitionRequest;
 use App\Http\Resources\EntityStates\EntityStateResource;
 use App\Http\Resources\EntityStates\StateTimelineResource;
+use App\Models\Concerns\HasPublicUlid;
 use App\Models\PipelineTransition;
 use Illuminate\Http\JsonResponse;
 
@@ -169,7 +170,13 @@ class EntityStateController extends Controller
             abort(404, "Unknown entity type: {$entityType}");
         }
 
-        $entity = app($modelClass)->resolveRouteBinding($entityId) ?? app($modelClass)->find($entityId);
+        $modelInstance = app($modelClass);
+
+        // Model ber-ULID: binding sudah menangani fallback numerik (config ulid.numeric_route_fallback);
+        // jangan di-bypass dengan find() agar fallback=false menghasilkan 404.
+        $entity = in_array(HasPublicUlid::class, class_uses_recursive($modelClass), true)
+            ? $modelInstance->resolveRouteBinding($entityId)
+            : ($modelInstance->resolveRouteBinding($entityId) ?? $modelInstance->find($entityId));
 
         if (! $entity) {
             throw ApiErrorException::translated(
