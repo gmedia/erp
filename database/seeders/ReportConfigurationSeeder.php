@@ -182,7 +182,7 @@ class ReportConfigurationSeeder extends Seeder
             ['gross_profit', 'LABA KOTOR', ReportSection::TYPE_SUBTOTAL, null, null, null, '{total_revenue} - {cost_of_goods_sold}', null],
 
             ['operating_expense_header', 'BEBAN OPERASIONAL', ReportSection::TYPE_HEADER, null, null, null, null, null],
-            ['operating_expense', 'Beban Operasional', ReportSection::TYPE_DETAIL, 'expense', null, null, null, ['52000', '52100', '52110', '52120', '52130']],
+            ['operating_expense', 'Beban Operasional', ReportSection::TYPE_DETAIL, 'expense', null, null, null, ['52000', '52100', '52110', '52120', '52130', '52210']],
             ['depreciation_expense', 'Beban Penyusutan', ReportSection::TYPE_DETAIL, 'expense', null, null, null, ['53000']],
             ['operating_income', 'LABA OPERASIONAL', ReportSection::TYPE_SUBTOTAL, null, null, null, '{gross_profit} - {operating_expense} - {depreciation_expense}', null],
 

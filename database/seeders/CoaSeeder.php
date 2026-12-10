@@ -109,6 +109,9 @@ class CoaSeeder extends Seeder
         // Akun Manufaktur: WIP (11320), overhead dibebankan (51100), selisih biaya produksi (51200) (T4B-PR1, #1071).
         $this->ensureManufacturingAccounts($coaVersion2026->id);
 
+        // Akun Payment Gateway: kliring (11130) dan beban biaya merchant (52210) (T5B-PG-PR1, #1195).
+        $this->ensurePaymentGatewayAccounts($coaVersion2026->id);
+
         // Fetch account maps from database for reliability
         $accountMap2025 = Account::where('coa_version_id', $coaVersion2025->id)
             ->pluck('id', 'code')
@@ -415,6 +418,21 @@ class CoaSeeder extends Seeder
             'manufacturing_wip_account_id' => ['11000', ['code' => '11320', 'name' => 'Work in Process Inventory', 'type' => 'asset', 'sub_type' => 'current_asset', 'normal_balance' => 'debit', 'level' => 3]],
             'manufacturing_overhead_applied_account_id' => ['50000', ['code' => '51100', 'name' => 'Manufacturing Overhead Applied', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
             'manufacturing_variance_account_id' => ['50000', ['code' => '51200', 'name' => 'Production Cost Variance', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
+        ];
+
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
+    }
+
+    /**
+     * Akun Payment Gateway (T5B-PG-PR1, #1195): kliring (11130) di bawah Current Assets (11000) dan
+     * beban biaya merchant (52210) di bawah grup beban (50000) — BUKAN di bawah daun aktif 52000.
+     * Idempoten; setting hanya diisi bila masih kosong.
+     */
+    private function ensurePaymentGatewayAccounts(int $coaVersionId): void
+    {
+        $accounts = [
+            'payment_gateway_clearing_account_id' => ['11000', ['code' => '11130', 'name' => 'Payment Gateway Clearing', 'type' => 'asset', 'sub_type' => 'current_asset', 'normal_balance' => 'debit', 'level' => 3, 'is_cash_flow' => true]],
+            'payment_gateway_fee_expense_account_id' => ['50000', ['code' => '52210', 'name' => 'Payment Gateway & Merchant Fee Expense', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2, 'is_cash_flow' => false]],
         ];
 
         $this->ensureAccountsWithSettings($coaVersionId, $accounts);
