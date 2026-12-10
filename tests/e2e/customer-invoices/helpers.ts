@@ -101,13 +101,13 @@ export async function editCustomerInvoice(page: Page, identifier: string, update
             const row = (findPayload.data || [])[0];
             if (!row?.id) return { ok: false, step: 'find' };
 
-            const detailResponse = await fetch(`/api/customer-invoices/${row.id}`, {
+            const detailResponse = await fetch(`/api/customer-invoices/${row.ulid}`, {
                 headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', Authorization: `Bearer ${apiToken}` },
             });
             const detail = (await detailResponse.json())?.data;
             if (!detail?.id) return { ok: false, step: 'show' };
 
-            const updateResponse = await fetch(`/api/customer-invoices/${row.id}`, {
+            const updateResponse = await fetch(`/api/customer-invoices/${row.ulid}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', Authorization: `Bearer ${apiToken}` },
                 body: JSON.stringify({

@@ -534,12 +534,12 @@ it('mengisolasi opname dan penyesuaian stok D3 serta ketepatan PO dan produksi p
 
     $supplier = Supplier::factory()->create();
     $po = fn (Warehouse $wh, int $companyId, string $due, string $status, ?string $receivedAt): int => tap(DB::table('purchase_orders')->insertGetId([
-        'company_id' => $companyId, 'supplier_id' => $supplier->id, 'warehouse_id' => $wh->id, 'order_date' => '2026-03-01',
+        'ulid' => (string) Str::ulid(), 'company_id' => $companyId, 'supplier_id' => $supplier->id, 'warehouse_id' => $wh->id, 'order_date' => '2026-03-01',
         'expected_delivery_date' => $due, 'status' => $status, 'created_at' => now(), 'updated_at' => now(),
     ]), function (int $id) use ($receivedAt, $wh): void {
         if ($receivedAt !== null) {
             DB::table('goods_receipts')->insert([
-                'purchase_order_id' => $id, 'warehouse_id' => $wh->id, 'receipt_date' => $receivedAt, 'status' => 'confirmed',
+                'ulid' => (string) Str::ulid(), 'purchase_order_id' => $id, 'warehouse_id' => $wh->id, 'receipt_date' => $receivedAt, 'status' => 'confirmed',
                 'created_at' => now(), 'updated_at' => now(),
             ]);
         }
@@ -671,7 +671,7 @@ it('mengisolasi dokumen pajak, ketepatan bayar tagihan, dan integritas buku besa
         ]);
         if ($paidAt !== null) {
             $payment = DB::table('ap_payments')->insertGetId([
-                'company_id' => $companyId, 'supplier_id' => $supplier->id, 'branch_id' => $br->id, 'fiscal_year_id' => $w['fy']->id,
+                'ulid' => (string) Str::ulid(), 'company_id' => $companyId, 'supplier_id' => $supplier->id, 'branch_id' => $br->id, 'fiscal_year_id' => $w['fy']->id,
                 'payment_date' => $paidAt, 'bank_account_id' => $w['acc']['cash']->id, 'status' => 'confirmed', 'created_at' => now(), 'updated_at' => now(),
             ]);
             DB::table('ap_payment_allocations')->insert([

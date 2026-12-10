@@ -153,7 +153,7 @@ export async function editApPayment(
                 return { ok: false, step: 'find', status: findResponse.status, body: findPayload };
             }
 
-            const detailResponse = await fetch(`/api/ap-payments/${row.id}`, {
+            const detailResponse = await fetch(`/api/ap-payments/${row.ulid}`, {
                 headers: {
                     Accept: 'application/json',
                     'X-Requested-With': 'XMLHttpRequest',
@@ -193,7 +193,7 @@ export async function editApPayment(
                 })),
             };
 
-            const updateResponse = await fetch(`/api/ap-payments/${row.id}`, {
+            const updateResponse = await fetch(`/api/ap-payments/${row.ulid}`, {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',

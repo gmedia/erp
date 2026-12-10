@@ -26,6 +26,7 @@ export interface SupplierBillItem {
 }
 
 export interface SupplierBill extends BaseEntity {
+    ulid: string;
     bill_number: string | null;
     supplier: SimpleEntity | null;
     branch: SimpleEntity | null;

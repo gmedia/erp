@@ -43,7 +43,7 @@ function buildSupplierReturnItemSchema(
 }
 
 function buildGoodsReceiptItemOptionsUrl(
-    goodsReceiptId: string,
+    goodsReceiptUlid: string,
     currentLineId?: string,
     supplierReturnId?: number,
 ): string {
@@ -57,7 +57,7 @@ function buildGoodsReceiptItemOptionsUrl(
     }
     const query = params.toString();
 
-    return `/api/goods-receipts/${goodsReceiptId}/item-options${query ? `?${query}` : ''}`;
+    return `/api/goods-receipts/${goodsReceiptUlid}/item-options${query ? `?${query}` : ''}`;
 }
 
 interface SupplierReturnItemFormDialogProps {
@@ -65,7 +65,8 @@ interface SupplierReturnItemFormDialogProps {
     readonly onOpenChange: (open: boolean) => void;
     readonly item: SupplierReturnItemFormData | null;
     readonly onSave: (data: SupplierReturnItemFormData) => void;
-    readonly goodsReceiptId?: string;
+    /** ULID publik GR (kunci route `item-options`); FK payload tetap `id` numerik. */
+    readonly goodsReceiptUlid?: string;
     readonly supplierReturnId?: number;
 }
 
@@ -74,7 +75,7 @@ export function SupplierReturnItemFormDialog({
     onOpenChange,
     item,
     onSave,
-    goodsReceiptId,
+    goodsReceiptUlid,
     supplierReturnId,
 }: SupplierReturnItemFormDialogProps) {
     const { t } = useTranslation();
@@ -141,9 +142,9 @@ export function SupplierReturnItemFormDialog({
                     open={open}
                     name="goods_receipt_item_id"
                     url={
-                        goodsReceiptId
+                        goodsReceiptUlid
                             ? buildGoodsReceiptItemOptionsUrl(
-                                  goodsReceiptId,
+                                  goodsReceiptUlid,
                                   item?.goods_receipt_item_id,
                                   supplierReturnId,
                               )
