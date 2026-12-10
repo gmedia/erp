@@ -17,10 +17,11 @@ import {
 } from '@/contexts/portal-auth-context';
 import { usePublicBranding } from '@/hooks/usePortalQueries';
 import { resolveApiAssetUrl } from '@/lib/api-assets';
+import type { PortalAccount } from '@/types/portal';
 import { Building2, LoaderCircle } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 function errorMessageKey(error: unknown): string {
     const code = (
@@ -40,25 +41,48 @@ function errorMessageKey(error: unknown): string {
     return 'portal_ui.login.failed';
 }
 
+type PortalLoginLocationState = { portalNotice?: string };
+
 function PortalLoginForm() {
     const { t } = useTranslation();
-    const { account, isLoading, login } = usePortalAuth();
+    const { account, isLoading, login, logout } = usePortalAuth();
     const branding = usePublicBranding();
     const navigate = useNavigate();
+    const location = useLocation();
     const [companyCode, setCompanyCode] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
-    const [errorKey, setErrorKey] = useState<string | null>(null);
+    const [errorKey, setErrorKey] = useState<string | null>(
+        () =>
+            (location.state as PortalLoginLocationState | null)?.portalNotice ??
+            null,
+    );
     const [processing, setProcessing] = useState(false);
     const companyName =
         branding.data?.companyName ?? t('portal_ui.brand_fallback');
     const logoUrl = resolveApiAssetUrl(branding.data?.companyLogoUrl);
 
+    const routeAfterLogin = useCallback(
+        async (next: PortalAccount): Promise<void> => {
+            if (next.portal_type === 'customer') {
+                void navigate('/portal/customer', { replace: true });
+
+                return;
+            }
+
+            // Portal vendor belum tersedia di build ini: jangan biarkan akun pemasok
+            // masuk ke /portal/customer (setiap request akan 403 portal.type_mismatch).
+            await logout();
+            setErrorKey('portal_ui.login.customer_only');
+        },
+        [logout, navigate],
+    );
+
     useEffect(() => {
         if (!isLoading && account !== null) {
-            void navigate('/portal/customer', { replace: true });
+            void routeAfterLogin(account);
         }
-    }, [account, isLoading, navigate]);
+    }, [account, isLoading, routeAfterLogin]);
 
     const submit = async (event: React.SubmitEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -67,7 +91,6 @@ function PortalLoginForm() {
 
         try {
             await login(companyCode.trim(), email.trim(), password);
-            void navigate('/portal/customer', { replace: true });
         } catch (error) {
             setErrorKey(errorMessageKey(error));
         } finally {

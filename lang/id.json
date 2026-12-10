@@ -4365,6 +4365,7 @@
             "tax_id_placeholder": "NPWP 16 digit",
             "is_pkp": "Pengusaha Kena Pajak (PKP)",
             "is_active": "Aktif",
+            "portal_enabled": "Aktifkan portal pelanggan dan pemasok",
             "logo": "Logo perusahaan",
             "logo_hint": "PNG, JPG, WebP, atau SVG maksimal 2 MB.",
             "logo_attached": "Logo sudah terpasang. Unggah berkas baru untuk menggantinya.",
@@ -9474,7 +9475,8 @@
             "submitting": "Sedang masuk...",
             "failed": "Gagal masuk. Periksa kode perusahaan dan kredensial Anda.",
             "disabled": "Akses portal dinonaktifkan untuk perusahaan ini.",
-            "inactive": "Akun portal ini tidak aktif."
+            "inactive": "Akun portal ini tidak aktif.",
+            "customer_only": "Portal ini hanya untuk akun pelanggan. Akun pemasok tidak dapat masuk di sini."
         },
         "dashboard": {
             "greeting": "Selamat datang, {name}",

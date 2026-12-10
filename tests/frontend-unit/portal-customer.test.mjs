@@ -224,6 +224,24 @@ describe('deliveryTimeline', () => {
         );
     });
 
+    it('keeps every step pending for a cancelled delivery', () => {
+        const timeline = formatModule.deliveryTimeline({
+            status: 'cancelled',
+            delivery_date: '2026-12-01',
+            shipped_at: '2026-12-02T10:00:00+00:00',
+            delivered_at: '2026-12-03',
+        });
+
+        assert.deepEqual(
+            timeline.map((entry) => [entry.step, entry.done]),
+            [
+                ['prepared', false],
+                ['shipped', false],
+                ['delivered', false],
+            ],
+        );
+    });
+
     it('returns an empty timeline without a delivery', () => {
         assert.deepEqual(formatModule.deliveryTimeline(null), []);
     });

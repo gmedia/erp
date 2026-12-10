@@ -154,12 +154,14 @@ export function deliveryTimeline(
         return [];
     }
 
-    const shipped = delivery.shipped_at !== null;
+    const active = delivery.status !== 'cancelled';
+    const shipped = active && delivery.shipped_at !== null;
     const delivered =
-        delivery.status === 'delivered' || delivery.delivered_at !== null;
+        active &&
+        (delivery.status === 'delivered' || delivery.delivered_at !== null);
 
     return [
-        { step: 'prepared', at: delivery.delivery_date, done: true },
+        { step: 'prepared', at: delivery.delivery_date, done: active },
         {
             step: 'shipped',
             at: delivery.shipped_at,

@@ -57,7 +57,7 @@ Untuk membayar:
 3. Tekan **Terbitkan Instruksi**.
 4. Salin **nomor VA** (tombol salin) atau pindai **kode QRIS** yang tampil.
 5. Selesaikan pembayaran di aplikasi bank/e-wallet Anda sebelum waktu kedaluwarsa.
-6. Tekan **Periksa Status** untuk meminta status terbaru. Status lunas akan memperbarui sisa tagihan pada ringkasan.
+6. Tutup dialog pembayaran, lalu tekan **Muat ulang** pada header portal untuk memuat ulang status pembayaran faktur. Status lunas akan memperbarui sisa tagihan pada ringkasan.
 
 Instruksi yang masih aktif dikembalikan apa adanya bila Anda menekan **Terbitkan Instruksi** lagi dengan kanal yang sama, sehingga tidak ada tagihan ganda. Bila kanal yang dipilih tidak lagi aktif, sistem menampilkan pesan agar memilih kanal lain.
 

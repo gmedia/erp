@@ -256,14 +256,14 @@ export function PortalInvoiceDetailDialog({
                                         header: t('portal_ui.invoice.dpp'),
                                         className: 'text-right tabular-nums',
                                         cell: (tax) =>
-                                            money(tax.dpp_idr, tax.currency),
+                                            money(tax.dpp_idr, 'IDR'),
                                     },
                                     {
                                         key: 'ppn',
                                         header: t('portal_ui.invoice.ppn'),
                                         className: 'text-right tabular-nums',
                                         cell: (tax) =>
-                                            money(tax.ppn_idr, tax.currency),
+                                            money(tax.ppn_idr, 'IDR'),
                                     },
                                 ]}
                                 getRowKey={(tax) => tax.ulid}

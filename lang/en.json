@@ -4365,6 +4365,7 @@
             "tax_id_placeholder": "16-digit NPWP",
             "is_pkp": "Taxable Entrepreneur (PKP)",
             "is_active": "Active",
+            "portal_enabled": "Enable customer and supplier portal",
             "logo": "Company logo",
             "logo_hint": "PNG, JPG, WebP, or SVG up to 2 MB.",
             "logo_attached": "A logo is already attached. Upload a new file to replace it.",
@@ -9474,7 +9475,8 @@
             "submitting": "Signing in...",
             "failed": "Sign-in failed. Check the company code and your credentials.",
             "disabled": "Portal access is disabled for this company.",
-            "inactive": "This portal account is inactive."
+            "inactive": "This portal account is inactive.",
+            "customer_only": "This portal is for customer accounts only. Supplier accounts cannot sign in here."
         },
         "dashboard": {
             "greeting": "Welcome, {name}",

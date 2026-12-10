@@ -63,7 +63,8 @@ export interface PortalPaginationMeta {
 
 export interface PortalPaginated<T> {
     data: T[];
-    meta: PortalPaginationMeta;
+    /** Optional: `$paginator->toArray()` menaruh kunci paginasi di level atas juga. */
+    meta?: PortalPaginationMeta;
 }
 
 export interface PortalInvoice {
