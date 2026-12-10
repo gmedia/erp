@@ -49,6 +49,12 @@ Tujuan arsip adalah disk `backups`: bila `FILESYSTEM_DISK=s3`, disk ini memakai 
 ```bash
 sha256sum arsip.zip | tee arsip.zip.sha256
 sha256sum -c arsip.zip.sha256
+
+# Arsip produksi terenkripsi AES-256 (BACKUP_ARCHIVE_PASSWORD): wajib 7z.
+7z t -p"$BACKUP_ARCHIVE_PASSWORD" arsip.zip
+7z x -p"$BACKUP_ARCHIVE_PASSWORD" arsip.zip 'db-dumps/*.sql.gz' -so | gzip -t
+
+# Arsip drill lokal tanpa enkripsi: Info-ZIP unzip cukup.
 unzip -l arsip.zip
 unzip -p arsip.zip 'db-dumps/*.sql.gz' | gzip -t
 ```
@@ -57,36 +63,40 @@ Arsip dengan checksum berbeda **tidak boleh** dipakai untuk pemulihan.
 
 ## 3. Pemulihan ke Host Bersih (Clean-Host Restore Drill)
 
-Urutan berikut **wajib** diikuti; jangan menukar langkah database dengan inisialisasi bucket.
+Urutan berikut **wajib** diikuti. [docker-compose.dist.yml](../../docker-compose.dist.yml) memakai `env_file: .env.production`, jadi file environment harus ada sebelum layanan apa pun dinyalakan; jangan menukar langkah database dengan inisialisasi bucket.
 
-1. **Provisi layanan.** Siapkan host bersih dengan Docker, salin repo pada versi yang sama, lalu nyalakan MariaDB, Valkey, MinIO/S3, dan aplikasi:
+1. **Pulihkan `.env.production` dan `APP_KEY` lebih dulu.** Siapkan host bersih dengan Docker dan salin repo pada versi yang sama, lalu salin `.env.production` dari vault (pada drill Sail: `.env`) dan `APP_KEY` **persis** dari sumber; `APP_KEY` yang berbeda membuat data terenkripsi dan cookie gagal dibuka. Jangan commit file ini; contoh kunci ada di [.env.example](../../.env.example). Verifikasi endpoint DB/ValKey/S3 di file tersebut menunjuk layanan yang akan dipulihkan.
+
+2. **Nyalakan hanya data tier.** Pastikan MariaDB, Valkey, dan MinIO/S3 hidup dan dapat dijangkau dari host pemulihan; **jangan** menyalakan `app`, `queue`, `assistant-queue`, atau `scheduler` sebelum data dipulihkan. Pada drill berbasis Sail:
 
    ```bash
-   docker compose -f docker-compose.dist.yml up -d
+   ./vendor/bin/sail up -d mariadb valkey minio
    ```
 
-   Container `app`, `scheduler`, `queue`, dan `assistant-queue` didefinisikan di [docker-compose.dist.yml](../../docker-compose.dist.yml).
+   Pada produksi, [docker-compose.dist.yml](../../docker-compose.dist.yml) memakai MariaDB/Valkey eksternal (definisi layanan dikomentari), sehingga data tier disediakan sesuai topologi pelanggan dan cukup dipastikan endpoint di `.env.production` hidup.
 
-2. **Pulihkan `APP_KEY` dan kredensial `.env`.** Ambil `.env` dari vault, salin `APP_KEY` persis dari sumber, lalu verifikasi koneksi DB/storage. Jangan commit `.env`; contoh kunci ada di [.env.example](../../.env.example).
-
-3. **Inisialisasi bucket.** Jalankan skrip idempoten:
+3. **Inisialisasi bucket privat dan publik.** Di produksi, jalankan `mc` langsung terhadap endpoint S3/MinIO:
 
    ```bash
-   bash scripts/minio-bucket.sh
+   mc alias set erp "$S3_ENDPOINT" "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY"
+   mc mb -p erp/<bucket-privat>
+   mc mb -p erp/<bucket-publik>
+   mc anonymous set none erp/<bucket-privat>
+   mc anonymous set download erp/<bucket-publik>
    ```
 
-   Skrip membuat bucket privat/publik dan, pada mode terisolasi, mengunci bucket privat (`mc anonymous set none`) serta membuka unduh publik hanya untuk bucket publik. Verifikasi:
+   Untuk drill berbasis Sail, gunakan skrip idempoten `bash scripts/minio-bucket.sh` yang membuat kedua bucket dan menerapkan locking yang sama. Verifikasi:
 
    ```bash
-   mc anonymous get myminio/<bucket-privat>   # harus "none"
-   mc anonymous get myminio/<bucket-publik>   # harus "download"
+   mc anonymous get erp/<bucket-privat>   # harus "none"
+   mc anonymous get erp/<bucket-publik>   # harus "download"
    ```
 
-4. **Restore database MariaDB.**
+4. **Restore database MariaDB.** Arsip produksi terenkripsi AES-256 (`BACKUP_ARCHIVE_PASSWORD`) wajib diekstrak dengan `7z`; Info-ZIP `unzip` tidak dapat membuka arsip terenkripsi:
 
    ```bash
-   # dari arsip ZIP backup:run
-   unzip arsip.zip 'db-dumps/*.sql.gz'
+   7z t -p"$BACKUP_ARCHIVE_PASSWORD" arsip.zip
+   7z x -p"$BACKUP_ARCHIVE_PASSWORD" arsip.zip 'db-dumps/*.sql.gz'
    gunzip -c db-dumps/*.sql.gz | mariadb -h <host> -u <user> -p <database>
 
    # dump manual dengan flag konsisten
@@ -95,11 +105,13 @@ Urutan berikut **wajib** diikuti; jangan menukar langkah database dengan inisial
    gunzip -c dump.sql.gz | mariadb -h <host> -u <user> -p <database>
    ```
 
+   Arsip drill lokal tanpa enkripsi boleh diekstrak dengan `unzip arsip.zip 'db-dumps/*.sql.gz'`.
+
 5. **Sinkronkan objek.** Salin bucket privat dan publik dari cadangan:
 
    ```bash
-   mc mirror --overwrite /backup/<bucket-privat> myminio/<bucket-privat>
-   mc mirror --overwrite /backup/<bucket-publik> myminio/<bucket-publik>
+   mc mirror --overwrite /backup/<bucket-privat> erp/<bucket-privat>
+   mc mirror --overwrite /backup/<bucket-publik> erp/<bucket-publik>
    ```
 
 6. **Jalankan migrasi yang tertunda.**
@@ -114,7 +126,13 @@ Urutan berikut **wajib** diikuti; jangan menukar langkah database dengan inisial
    php artisan optimize:clear
    ```
 
-8. **Nyalakan worker dan scheduler.**
+8. **Nyalakan aplikasi, worker, dan scheduler singleton.** Setelah data, objek, migrasi, dan cache siap:
+
+   ```bash
+   docker compose -f docker-compose.dist.yml up -d app queue assistant-queue scheduler
+   ```
+
+   `scheduler` wajib tepat satu replika (`deploy.replicas: 1`) agar tugas terjadwal tidak berjalan ganda. Bila dijalankan manual di dalam container, perintahnya:
 
    ```bash
    php artisan queue:work --queue=default --sleep=3 --tries=3 --max-time=3600
