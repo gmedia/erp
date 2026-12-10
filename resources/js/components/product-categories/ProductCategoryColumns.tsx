@@ -10,6 +10,7 @@ import { ColumnDef } from '@tanstack/react-table';
 
 export interface ProductCategory {
     id: number;
+    ulid?: string;
     name: string;
     description: string | null;
     created_at: string;

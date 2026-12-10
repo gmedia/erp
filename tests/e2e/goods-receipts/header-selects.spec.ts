@@ -112,14 +112,16 @@ async function seedGoodsReceiptFixtures(page: Page): Promise<SeedResult> {
         });
         const grPayload = await grResponse.json();
         const productJson = await (
-            await fetch(`/api/products/${productId}`, { headers })
+            await fetch(`/api/products?id=${productId}&per_page=1`, { headers })
         ).json();
 
         return {
             receiptNumber: String(grPayload?.data?.gr_number ?? ''),
             purchaseOrderId: po.id,
             purchaseOrderNumber: po.number,
-            productName: String(productJson?.data?.name ?? ''),
+            productName: String(
+                (productJson?.data ?? productJson)?.[0]?.name ?? '',
+            ),
             otherPurchaseOrderNumber: otherPo.number,
         };
     });

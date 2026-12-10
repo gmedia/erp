@@ -1,6 +1,7 @@
 import { BaseEntity } from './entity';
 
 export interface Warehouse extends BaseEntity {
+    ulid: string;
     code: string;
     name: string;
     branch_id: number;

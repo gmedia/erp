@@ -9056,5 +9056,7 @@
     "pos.variance_self_approval_forbidden": "A cashier cannot approve their own cash variance; a different authorized supervisor is required.",
     "pos.variance_supervisor_unauthorized": "The supervisor credentials, permission, or branch access are not valid for this cash variance approval.",
     "auth.throttle": "Too many attempts. Please try again in :seconds seconds.",
-    "validation.url": "The :attribute field must be a valid URL."
+    "validation.url": "The :attribute field must be a valid URL.",
+    "pos.redirect_uri_invalid": "The redirect URI is not allowed.",
+    "pos.too_many_attempts": "Too many sign-in attempts. Please try again later."
 }

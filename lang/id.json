@@ -9056,5 +9056,7 @@
     "pos.variance_self_approval_forbidden": "Kasir tidak boleh menyetujui selisih kasnya sendiri; diperlukan supervisor lain yang berizin.",
     "pos.variance_supervisor_unauthorized": "Kredensial, izin, atau akses cabang supervisor tidak sah untuk persetujuan selisih kas ini.",
     "auth.throttle": "Terlalu banyak percobaan. Coba lagi dalam :seconds detik.",
-    "validation.url": "Kolom :attribute harus berupa URL yang valid."
+    "validation.url": "Kolom :attribute harus berupa URL yang valid.",
+    "pos.redirect_uri_invalid": "URI pengalihan tidak diizinkan.",
+    "pos.too_many_attempts": "Terlalu banyak percobaan masuk. Silakan coba lagi nanti."
 }

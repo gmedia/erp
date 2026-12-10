@@ -15,6 +15,7 @@ class ProductResource extends JsonResource
     {
         return [
             'id' => $this->resource->id,
+            'ulid' => $this->resource->ulid,
             'code' => $this->resource->code,
             'name' => $this->resource->name,
             'description' => $this->resource->description,

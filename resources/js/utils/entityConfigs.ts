@@ -411,6 +411,7 @@ export const warehouseConfig = createComplexEntityConfig<Warehouse>({
     apiEndpoint: '/api/warehouses',
     exportEndpoint: '/api/warehouses/export',
     queryKey: ['warehouses'],
+    identifierKey: 'ulid',
     titleKey: 'page.warehouses.title',
     descriptionKey: 'page.warehouses.description',
     breadcrumbs: [
@@ -901,6 +902,7 @@ export const productCategoryConfig = createComplexEntityConfig<ProductCategory>(
         apiEndpoint: '/api/product-categories',
         exportEndpoint: '/api/product-categories/export',
         queryKey: ['product-categories'],
+        identifierKey: 'ulid',
         breadcrumbs: [
             {
                 title: 'Product Categories',
@@ -933,6 +935,7 @@ export const unitConfig = createComplexEntityConfig<Unit>({
     apiEndpoint: '/api/units',
     exportEndpoint: '/api/units/export',
     queryKey: ['units'],
+    identifierKey: 'ulid',
     breadcrumbs: [
         { title: 'Units', titleKey: 'page.units.title', href: '/units' },
     ],
@@ -959,6 +962,7 @@ export const productPriceConfig = createComplexEntityConfig<ProductPrice>({
     apiEndpoint: '/api/product-prices',
     exportEndpoint: '',
     queryKey: ['product-prices'],
+    identifierKey: 'ulid',
     titleKey: 'page.product_prices.title',
     descriptionKey: 'page.product_prices.description',
     breadcrumbs: [
@@ -1019,6 +1023,7 @@ export const productConfig = createComplexEntityConfig({
     apiEndpoint: '/api/products',
     exportEndpoint: '/api/products/export',
     queryKey: ['products'],
+    identifierKey: 'ulid',
     titleKey: 'page.products.title',
     descriptionKey: 'page.products.description',
     breadcrumbs: [

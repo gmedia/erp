@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\ProductPriceFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -10,6 +11,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property string $ulid
  * @property int $product_id
  * @property int|null $customer_category_id
  * @property int|null $branch_id
@@ -48,7 +50,7 @@ use Illuminate\Support\Carbon;
 class ProductPrice extends Model
 {
     /** @use HasFactory<ProductPriceFactory> */
-    use HasFactory;
+    use HasFactory, HasPublicUlid;
 
     /**
      * @var list<string>
