@@ -52,6 +52,7 @@ Asisten memiliki **24 alat (tool)**: 20 alat baca data dan 4 alat pembuat draf (
 | Ringkasan langganan (MRR/ARR) | `subscription_mrr_summary` | `subscription` | "Berapa MRR langganan saat ini?" |
 | Ringkasan manufaktur dan MRP | `manufacturing_summary` | Salah satu dari `bom`, `production_order`, `mrp_run` | "Berapa perintah produksi yang sedang berjalan?" |
 | Ringkasan konsolidasi grup | `consolidation_summary` | `view_all_companies` dan `consolidation_report` | "Bagaimana ringkasan konsolidasi grup?" |
+| Ringkasan Business Health Check | `business_health_summary` | `business_health_check.view` (laporan seluruh perusahaan hanya untuk pengguna yang dapat melihat semua cabang) | "Bagaimana skor kesehatan bisnis saat ini?" |
 
 ### Alat pembuat draf
 

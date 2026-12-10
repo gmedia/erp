@@ -76,6 +76,8 @@ function matrixFixtures(): array
         'subscription_mrr_summary' => ['perm' => 'subscription', 'args' => ['as_of_date' => '2026-01-31']],
         // T4D-PR9 (#1116): gerbang ganda lintas perusahaan; agregat tanpa cakupan cabang.
         'consolidation_summary' => ['perm' => 'consolidation_report', 'args' => [], 'extra' => ['view_all_companies']],
+        // BHC-PR5 (#1222): skor kesehatan; konsolidasi perusahaan hanya untuk view_all_branches (diuji di BhcAiEnricherAndToolSecurityTest).
+        'business_health_summary' => ['perm' => 'business_health_check.view', 'args' => []],
         // F2 draft (T2D-PR4, #1010): izin create sesuai menu/form, argumen minimal (semua opsional).
         'draft_vehicle_loan' => ['perm' => 'vehicle_loan.request', 'args' => []],
         'draft_purchase_request' => ['perm' => 'purchase_request.create', 'args' => []],
@@ -106,7 +108,7 @@ function matrixToolsWithScope(string $mode): array
             'manufacturing_summary',
         ],
         'owner' => ['my_pending_approvals', 'my_vehicle_loans'],
-        'none' => ['report_link', 'search_user_guide', 'consolidation_summary'],
+        'none' => ['report_link', 'search_user_guide', 'consolidation_summary', 'business_health_summary'],
     ];
 
     return array_map(fn (string $name): array => [$name], $byScope[$mode]);
@@ -337,7 +339,7 @@ test('registri berisi tepat tool F1 sesuai fixture matriks', function () {
     sort($registered);
     sort($expected);
 
-    expect($registered)->toBe($expected)->and($registered)->toHaveCount(24);
+    expect($registered)->toBe($expected)->and($registered)->toHaveCount(25);
 });
 
 test('setiap tool punya scopeMode valid dan izin atau auth-only', function (string $name) {
