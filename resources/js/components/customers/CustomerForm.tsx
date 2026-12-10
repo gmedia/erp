@@ -62,11 +62,11 @@ const getCustomerFormDefaults = (
         phone: entity.phone || '',
         address: entity.address,
         branch_id:
-            typeof entity.branch === 'object'
+            entity.branch && typeof entity.branch === 'object'
                 ? String(entity.branch.id)
                 : String(entity.branch),
         category_id:
-            typeof entity.category === 'object'
+            entity.category && typeof entity.category === 'object'
                 ? String(entity.category.id)
                 : String(entity.category_id),
         status: entity.status,
@@ -128,6 +128,16 @@ export const CustomerForm = memo<CustomerFormProps>(function CustomerForm({
                 fl={ft}
                 categoryUrl="/api/customer-categories"
                 categoryPlaceholder="Select a category"
+                branchInitialLabel={
+                    entity?.branch && typeof entity.branch === 'object'
+                        ? entity.branch.name
+                        : undefined
+                }
+                categoryInitialLabel={
+                    entity?.category && typeof entity.category === 'object'
+                        ? entity.category.name
+                        : undefined
+                }
             />
             <SelectField
                 name="status"

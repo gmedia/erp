@@ -168,11 +168,11 @@ test.describe('Identitas pajak customer & cabang', () => {
             is_pkp: true,
         });
         expect(created.status).toBe(201);
-        const customerId = (created.json.data as { id: number }).id;
+        const customerUlid = (created.json.data as { ulid: string }).ulid;
 
         const shown = await apiGet<{
             data: { npwp_16: string; nitku_22: string; is_pkp: boolean };
-        }>(page, `/api/customers/${customerId}`);
+        }>(page, `/api/customers/${customerUlid}`);
         expect(shown.data.npwp_16).toBe('0123456789012345');
         expect(shown.data.nitku_22).toBe('0123456789012345678901');
         expect(shown.data.is_pkp).toBe(true);

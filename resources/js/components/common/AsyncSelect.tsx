@@ -136,14 +136,31 @@ export function AsyncSelect<T extends object = Record<string, unknown>>({
                 !initialLabel
             ) {
                 try {
-                    // Try to fetch specific item by ID
-                    const [baseUrl] = url.split('?');
-                    const response = await axios.get(`${baseUrl}/${value}`, {
-                        headers: requestHeaders,
-                    });
-                    const data = response.data.data || response.data;
-                    if (data) {
-                        setSelectedLabel(labelFn(data));
+                    if (/^\d+$/.test(value)) {
+                        // PK numerik: resolusi lewat filter koleksi `?id=` (tetap
+                        // terbatas perusahaan aktif); tidak pernah ke path `/{id}`.
+                        const response = await axios.get(url, {
+                            params: { id: value, per_page: 50 },
+                            headers: requestHeaders,
+                        });
+                        const payload = response.data?.data ?? response.data;
+                        const rows: T[] = Array.isArray(payload) ? payload : [];
+                        const match = rows.find(
+                            (row) => String(valueFn(row)) === String(value),
+                        );
+                        if (match) {
+                            setSelectedLabel(labelFn(match));
+                        }
+                    } else {
+                        const [baseUrl] = url.split('?');
+                        const response = await axios.get(
+                            `${baseUrl}/${value}`,
+                            { headers: requestHeaders },
+                        );
+                        const data = response.data.data || response.data;
+                        if (data) {
+                            setSelectedLabel(labelFn(data));
+                        }
                     }
                 } catch {
                     // If fetch by ID fails, fallback to list fetch?
@@ -164,6 +181,7 @@ export function AsyncSelect<T extends object = Record<string, unknown>>({
         selectedLabel,
         initialLoadDone,
         labelFn,
+        valueFn,
         initialLabel,
         leadingOption,
         requestHeaders,

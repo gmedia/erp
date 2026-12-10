@@ -201,6 +201,7 @@ export interface SimpleEntityConfigOptions<T = unknown> {
     descriptionKey?: string;
     formKey?: string;
     breadcrumbTitleKey?: string;
+    identifierKey?: string;
 }
 
 export interface ComplexEntityConfigOptions<T = Record<string, unknown>> {
@@ -269,6 +270,7 @@ function createSimpleEntityConfig<
         descriptionKey,
         formKey,
         breadcrumbTitleKey,
+        identifierKey,
     } = options;
 
     return {
@@ -283,6 +285,7 @@ function createSimpleEntityConfig<
         apiEndpoint: `/api/${apiBase}`,
         exportEndpoint: `/api/${apiBase}/export`,
         queryKey: [apiBase],
+        identifierKey,
         breadcrumbs: [
             {
                 title: entityNamePlural,
@@ -476,6 +479,7 @@ export const customerConfig = createComplexEntityConfig({
     apiEndpoint: '/api/customers',
     exportEndpoint: '/api/customers/export',
     queryKey: ['customers'],
+    identifierKey: 'ulid',
     breadcrumbs: [
         {
             title: 'Customers',
@@ -511,6 +515,7 @@ export const supplierConfig = createComplexEntityConfig({
     apiEndpoint: '/api/suppliers',
     exportEndpoint: '/api/suppliers/export',
     queryKey: ['suppliers'],
+    identifierKey: 'ulid',
     breadcrumbs: [
         {
             title: 'Suppliers',
@@ -834,6 +839,7 @@ export const supplierCategoryConfig = createSimpleEntityConfig({
     },
     permissionPrefix: 'supplier_category',
     formKey: 'supplier_categories',
+    identifierKey: 'ulid',
 });
 
 export const customerCategoryConfig = createSimpleEntityConfig({
@@ -850,6 +856,7 @@ export const customerCategoryConfig = createSimpleEntityConfig({
     },
     permissionPrefix: 'customer_category',
     formKey: 'customer_categories',
+    identifierKey: 'ulid',
 });
 
 export const assetCategoryConfig = createComplexEntityConfig<AssetCategory>({
