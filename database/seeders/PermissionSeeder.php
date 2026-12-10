@@ -138,6 +138,11 @@ class PermissionSeeder extends Seeder
                         'child' => [],
                     ],
                     [
+                        'name' => 'warehouse_pick_wave.confirm_sortation',
+                        'display_name' => 'Confirm Warehouse Pick Sortation',
+                        'child' => [],
+                    ],
+                    [
                         'name' => 'warehouse_pick_wave.cancel',
                         'display_name' => 'Cancel Warehouse Pick Wave',
                         'child' => [],

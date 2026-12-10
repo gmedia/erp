@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\WarehouseBin;
 use App\Models\WarehousePickTask;
+use App\Models\WarehousePickTaskAllocation;
 use App\Models\WarehousePickWave;
 use App\Services\Wms\PlanWarehousePickTasksService;
 use App\Support\Database\TransactionRetrier;
@@ -166,6 +167,18 @@ class CreateWarehousePickWaveAction
             ->where('status', '!=', WarehousePickTask::STATUS_CANCELLED)
             ->whereHas('wave', fn ($query) => $query->whereIn('status', WarehousePickWave::ACTIVE_STATUSES))
             ->exists();
+
+        if (! $assigned) {
+            // Tugas batch tidak menyimpan delivery_order_item_id; porsi per pesanan ada di alokasi.
+            $assigned = WarehousePickTaskAllocation::query()
+                ->whereIn('delivery_order_item_id', $itemIds)
+                ->where('status', '!=', WarehousePickTaskAllocation::STATUS_CANCELLED)
+                ->whereHas(
+                    'task.wave',
+                    fn ($query) => $query->whereIn('status', WarehousePickWave::ACTIVE_STATUSES),
+                )
+                ->exists();
+        }
 
         if ($assigned) {
             throw ApiErrorException::translated(

@@ -9,12 +9,13 @@ use App\Models\Product;
 use App\Models\ProductLot;
 use App\Models\WarehouseBin;
 use App\Models\WarehousePickTask;
+use App\Models\WarehousePickTaskAllocation;
 use App\Models\WarehousePickWave;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Perencana tugas picking gelombang (T5C1-PR4, #1317).
+ * Perencana tugas picking gelombang & batch (T5C1-PR4 #1317, T5C1-PR5 #1318).
  *
  * Urutan rencana:
  * 1. Kebutuhan per baris `DeliveryOrderItem` = `quantity_ordered - quantity_delivered`.
@@ -22,8 +23,11 @@ use Illuminate\Support\Facades\DB;
  *    `qty_on_hand - qty_reserved`); produk tanpa lot memakai satu baris tanpa lot.
  * 3. Setiap alokasi lot dipecah ke bin sumber yang masih memiliki saldo movement
  *    (`stock_movements` + `stock_movement_lots`), diurutkan `warehouse_bins.pick_sequence`.
- *    Bila belum ada saldo level bin, seluruh kuantitas jatuh ke bin pickable pertama agar
- *    rencana tetap dapat dieksekusi (bin-level stock bersifat aditif).
+ *    Bila belum ada saldo level bin, seluruh kuantitas jatuh ke bin pickable pertama.
+ *
+ * Mode `batch` menggabungkan kebutuhan identik (produk, lot, bin) lintas `DeliveryOrder`
+ * menjadi satu tugas picking, lalu menyimpan porsi per pesanan di
+ * `warehouse_pick_task_allocations` untuk sortasi ke staging bin.
  *
  * Kuantitas lot dan bin yang sudah direncanakan untuk baris sebelumnya dikurangi dari state
  * perencanaan agar satu lot/bin tidak dialokasikan dua kali dalam wave yang sama.
@@ -79,7 +83,7 @@ class PlanWarehousePickTasksService
             );
         }
 
-        $rows = [];
+        $allocations = [];
 
         foreach ($orders as $order) {
             foreach ($order->items as $item) {
@@ -90,16 +94,16 @@ class PlanWarehousePickTasksService
                 }
 
                 foreach ($this->allocateItem($wave, $item, $bins, $remaining) as $row) {
-                    $rows[] = $row;
+                    $allocations[] = $row;
                 }
             }
         }
 
-        if ($rows === []) {
+        if ($allocations === []) {
             throw ApiErrorException::translated(422, 'wms.pick_wave_empty', 'wms_api.pick_wave_empty');
         }
 
-        usort($rows, fn (array $left, array $right): int => [
+        usort($allocations, fn (array $left, array $right): int => [
             $left['pick_sequence'],
             $left['source_bin_id'],
             $left['delivery_order_item_id'],
@@ -111,21 +115,14 @@ class PlanWarehousePickTasksService
             $right['product_lot_id'],
         ]);
 
-        foreach ($rows as $row) {
-            WarehousePickTask::query()->create([
-                'company_id' => $wave->company_id,
-                'warehouse_pick_wave_id' => $wave->id,
-                'delivery_order_id' => $row['delivery_order_id'],
-                'delivery_order_item_id' => $row['delivery_order_item_id'],
-                'product_id' => $row['product_id'],
-                'product_lot_id' => $row['product_lot_id'],
-                'source_bin_id' => $row['source_bin_id'],
-                'target_staging_bin_id' => $wave->staging_bin_id,
-                'pick_sequence' => $row['pick_sequence'],
-                'requested_qty' => $row['requested_qty'],
-                'picked_qty' => self::ZERO,
-                'status' => WarehousePickTask::STATUS_PENDING,
-            ]);
+        if ($wave->picking_mode === WarehousePickWave::PICKING_MODE_BATCH) {
+            $this->createBatchTasks($wave, $allocations);
+
+            return;
+        }
+
+        foreach ($allocations as $row) {
+            $this->createTask($wave, $row, $row['delivery_order_id'], $row['delivery_order_item_id'], $row['qty']);
         }
     }
 
@@ -146,7 +143,7 @@ class PlanWarehousePickTasksService
      *     product_lot_id: int|null,
      *     source_bin_id: int,
      *     pick_sequence: int,
-     *     requested_qty: string
+     *     qty: string
      * }>
      */
     private function allocateItem(
@@ -284,8 +281,85 @@ class PlanWarehousePickTasksService
             'product_lot_id' => $lotId,
             'source_bin_id' => (int) $bin->id,
             'pick_sequence' => (int) $bin->pick_sequence,
-            'requested_qty' => bcadd($quantity, '0', self::SCALE),
+            'qty' => bcadd($quantity, '0', self::SCALE),
         ];
+    }
+
+    /**
+     * Mode batch: gabungkan kebutuhan identik (produk, lot, bin) lintas pesanan.
+     *
+     * @param  list<array<string, mixed>>  $allocations
+     */
+    private function createBatchTasks(WarehousePickWave $wave, array $allocations): void
+    {
+        if ($wave->staging_bin_id === null) {
+            throw ApiErrorException::translated(
+                422,
+                'wms.pick_wave_staging_bin_required',
+                'wms_api.pick_wave_staging_bin_required',
+            );
+        }
+
+        $groups = [];
+
+        foreach ($allocations as $row) {
+            $key = $row['product_id'] . ':' . ($row['product_lot_id'] ?? 'none') . ':' . $row['source_bin_id'];
+
+            $groups[$key] ??= ['row' => $row, 'qty' => self::ZERO, 'allocations' => []];
+            $groups[$key]['qty'] = bcadd($groups[$key]['qty'], $row['qty'], self::SCALE);
+            $groups[$key]['allocations'][] = $row;
+        }
+
+        uasort($groups, fn (array $left, array $right): int => [
+            $left['row']['pick_sequence'],
+            $left['row']['source_bin_id'],
+        ] <=> [
+            $right['row']['pick_sequence'],
+            $right['row']['source_bin_id'],
+        ]);
+
+        foreach ($groups as $group) {
+            $task = $this->createTask($wave, $group['row'], null, null, $group['qty']);
+
+            foreach ($group['allocations'] as $allocation) {
+                WarehousePickTaskAllocation::query()->create([
+                    'company_id' => $wave->company_id,
+                    'warehouse_pick_task_id' => $task->id,
+                    'delivery_order_id' => $allocation['delivery_order_id'],
+                    'delivery_order_item_id' => $allocation['delivery_order_item_id'],
+                    'target_staging_bin_id' => $wave->staging_bin_id,
+                    'allocated_qty' => $allocation['qty'],
+                    'sorted_qty' => self::ZERO,
+                    'status' => WarehousePickTaskAllocation::STATUS_PENDING,
+                ]);
+            }
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    private function createTask(
+        WarehousePickWave $wave,
+        array $row,
+        ?int $deliveryOrderId,
+        ?int $deliveryOrderItemId,
+        string $quantity,
+    ): WarehousePickTask {
+        return WarehousePickTask::query()->create([
+            'company_id' => $wave->company_id,
+            'warehouse_pick_wave_id' => $wave->id,
+            'delivery_order_id' => $deliveryOrderId,
+            'delivery_order_item_id' => $deliveryOrderItemId,
+            'product_id' => $row['product_id'],
+            'product_lot_id' => $row['product_lot_id'],
+            'source_bin_id' => $row['source_bin_id'],
+            'target_staging_bin_id' => $wave->staging_bin_id,
+            'pick_sequence' => $row['pick_sequence'],
+            'requested_qty' => $quantity,
+            'picked_qty' => self::ZERO,
+            'status' => WarehousePickTask::STATUS_PENDING,
+        ]);
     }
 
     /**

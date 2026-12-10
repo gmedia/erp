@@ -87,6 +87,14 @@ class WarehousePickWaveRequest extends AuthorizedFormRequest
             ];
         }
 
+        if ($this->routeIs('warehouse-pick-waves.confirm-sortation')) {
+            return [
+                'allocations' => ['required', 'array', 'min:1', 'max:200'],
+                'allocations.*.ulid' => ['required', 'string', 'size:26', 'distinct'],
+                'allocations.*.sorted_qty' => ['nullable', 'string', 'regex:/^\d{1,14}(\.\d{1,4})?$/'],
+            ];
+        }
+
         return [];
     }
 

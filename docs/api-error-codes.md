@@ -154,6 +154,9 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `wms.pick_qty_exceeds_requested` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/tasks/{warehousePickTask}/confirm-pick` | The picked quantity cannot exceed the requested quantity. |
 | `wms.pick_scan_bin_mismatch` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/tasks/{warehousePickTask}/confirm-pick` | The scanned bin code does not match the task source bin. |
 | `wms.pick_scan_product_mismatch` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/tasks/{warehousePickTask}/confirm-pick` | The scanned product or lot code does not match the task. |
+| `wms.pick_wave_staging_bin_required` | 422 | `POST /api/warehouse-pick-waves` | Batch picking requires a staging bin on the wave. |
+| `wms.sortation_already_confirmed` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/confirm-sortation` | The sortation allocation has already been confirmed. |
+| `wms.sortation_qty_exceeds_allocated` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/confirm-sortation` | The sorted quantity cannot exceed the allocated quantity. |
 | `crm.lead_already_converted` | 422 | `PUT /api/crm-leads/{lead}`, `DELETE /api/crm-leads/{lead}`, `POST /api/crm-leads/{lead}/convert` | This lead has already been converted. |
 | `crm.lead_unqualified` | 422 | `POST /api/crm-leads/{lead}/convert` | Unqualified leads cannot be converted. |
 | `crm.lead_email_required` | 422 | `POST /api/crm-leads/{lead}/convert` | The lead needs an email address to create a customer. |

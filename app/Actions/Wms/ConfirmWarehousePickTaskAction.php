@@ -5,6 +5,7 @@ namespace App\Actions\Wms;
 use App\Exceptions\ApiErrorException;
 use App\Models\User;
 use App\Models\WarehousePickTask;
+use App\Models\WarehousePickTaskAllocation;
 use App\Models\WarehousePickWave;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Support\Carbon;
@@ -86,7 +87,12 @@ class ConfirmWarehousePickTaskAction
                 ->where('status', WarehousePickTask::STATUS_PENDING)
                 ->exists();
 
-            if (! $hasOpenTasks) {
+            $hasPendingSortation = WarehousePickTaskAllocation::query()
+                ->whereHas('task', fn ($query) => $query->where('warehouse_pick_wave_id', $lockedWave->id))
+                ->where('status', WarehousePickTaskAllocation::STATUS_PENDING)
+                ->exists();
+
+            if (! $hasOpenTasks && ! $hasPendingSortation) {
                 $lockedWave->status = WarehousePickWave::STATUS_COMPLETED;
                 $lockedWave->completed_at = Carbon::now();
             }
@@ -94,8 +100,8 @@ class ConfirmWarehousePickTaskAction
             $lockedWave->save();
 
             return [
-                'wave' => $lockedWave->refresh()->load(['warehouse', 'stagingBin', 'creator', 'releaser', 'tasks.product', 'tasks.lot', 'tasks.sourceBin']),
-                'task' => $lockedTask->refresh()->load(['product', 'lot', 'sourceBin', 'targetStagingBin', 'pickedBy']),
+                'wave' => $lockedWave->refresh()->load(['warehouse', 'stagingBin', 'creator', 'releaser', 'tasks.product', 'tasks.lot', 'tasks.sourceBin', 'tasks.allocations']),
+                'task' => $lockedTask->refresh()->load(['product', 'lot', 'sourceBin', 'targetStagingBin', 'pickedBy', 'allocations']),
             ];
         }, 'concurrency.conflict');
     }
