@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
 use App\Models\Concerns\LogsFinancialActivity;
 use Database\Factories\FiscalYearFactory;
 use Illuminate\Database\Eloquent\Collection;
@@ -13,6 +14,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property string $ulid
  * @property string $name
  * @property Carbon $start_date
  * @property Carbon $end_date
@@ -44,7 +46,7 @@ use Illuminate\Support\Carbon;
 class FiscalYear extends Model
 {
     /** @use HasFactory<FiscalYearFactory> */
-    use HasFactory, LogsFinancialActivity;
+    use HasFactory, HasPublicUlid, LogsFinancialActivity;
 
     /**
      * The attributes that are mass assignable.

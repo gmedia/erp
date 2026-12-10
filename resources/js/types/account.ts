@@ -9,6 +9,7 @@ export type AccountType =
 export type NormalBalance = 'debit' | 'credit';
 
 export interface Account extends EntityWithId {
+    ulid: string;
     coa_version_id: number;
     parent_id: number | null;
     code: string;

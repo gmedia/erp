@@ -31,6 +31,7 @@ export interface ReportSection {
 
 export interface ReportConfiguration {
     id: number;
+    ulid: string;
     code: string;
     name: string;
     description?: string | null;
