@@ -39,6 +39,7 @@ class StockTransferResource extends JsonResource
 
         return [
             'id' => $this->resource->id,
+            'ulid' => $this->resource->ulid,
             'transfer_number' => $this->resource->transfer_number,
             'from_warehouse' => [
                 'id' => $this->resource->from_warehouse_id,

@@ -122,7 +122,7 @@ export async function editSupplierBill(
                 return { ok: false, step: 'find', status: findResponse.status, body: findPayload };
             }
 
-            const detailResponse = await fetch(`/api/supplier-bills/${row.id}`, {
+            const detailResponse = await fetch(`/api/supplier-bills/${row.ulid}`, {
                 headers: {
                     Accept: 'application/json',
                     'X-Requested-With': 'XMLHttpRequest',
@@ -169,7 +169,7 @@ export async function editSupplierBill(
                 })),
             };
 
-            const updateResponse = await fetch(`/api/supplier-bills/${row.id}`, {
+            const updateResponse = await fetch(`/api/supplier-bills/${row.ulid}`, {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',

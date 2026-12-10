@@ -24,6 +24,7 @@ export interface InventoryStocktakeItem {
 }
 
 export interface InventoryStocktake extends BaseEntity {
+    ulid: string;
     stocktake_number: string | null;
     warehouse: { id: number; name: string } | null;
     stocktake_date: string;

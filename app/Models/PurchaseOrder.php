@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Actions\EntityStates\AssignPipelineAction;
 use App\Models\Concerns\AssignsCompanyId;
 use App\Models\Concerns\BuildsAttributeCasts;
+use App\Models\Concerns\HasPublicUlid;
 use App\Models\Concerns\HasSupplierRelation;
 use App\Traits\HasPipeline;
 use Database\Factories\PurchaseOrderFactory;
@@ -18,6 +19,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property string $ulid
  * @property int|null $company_id
  * @property string|null $po_number
  * @property int $supplier_id
@@ -79,7 +81,7 @@ use Illuminate\Support\Carbon;
 class PurchaseOrder extends Model
 {
     /** @use HasFactory<PurchaseOrderFactory> */
-    use AssignsCompanyId, BuildsAttributeCasts, HasFactory, HasPipeline, HasSupplierRelation;
+    use AssignsCompanyId, BuildsAttributeCasts, HasFactory, HasPipeline, HasPublicUlid, HasSupplierRelation;
 
     /**
      * Statuses that are only produced by the approval flow, the pipeline submit, or

@@ -512,7 +512,7 @@ it('mengisolasi opname dan penyesuaian stok D3 serta ketepatan PO dan produksi p
     bhcMove($o['a1'], $p, '2026-01-05 09:00:00', '100.00', '0.00', '100.00', '10.00');
 
     $stocktake = fn (Warehouse $wh, string $variance): int => tap(DB::table('inventory_stocktakes')->insertGetId([
-        'warehouse_id' => $wh->id, 'stocktake_date' => '2026-03-15', 'status' => 'completed', 'created_at' => now(), 'updated_at' => now(),
+        'ulid' => PublicUlidColumn::generate(), 'warehouse_id' => $wh->id, 'stocktake_date' => '2026-03-15', 'status' => 'completed', 'created_at' => now(), 'updated_at' => now(),
     ]), fn (int $id) => DB::table('inventory_stocktake_items')->insert([
         'inventory_stocktake_id' => $id, 'product_id' => $p->id, 'unit_id' => $p->unit_id, 'system_quantity' => '100.00',
         'counted_quantity' => '95.00', 'variance' => $variance, 'result' => 'deficit', 'created_at' => now(), 'updated_at' => now(),
@@ -522,7 +522,7 @@ it('mengisolasi opname dan penyesuaian stok D3 serta ketepatan PO dan produksi p
 
     $adjust = fn (Warehouse $wh, string $cost, ?int $stocktakeId = null) => DB::table('stock_adjustment_items')->insert([
         'stock_adjustment_id' => DB::table('stock_adjustments')->insertGetId([
-            'company_id' => $wh->branch->company_id, 'warehouse_id' => $wh->id, 'adjustment_date' => '2026-03-20', 'adjustment_type' => 'damage',
+            'ulid' => PublicUlidColumn::generate(), 'company_id' => $wh->branch->company_id, 'warehouse_id' => $wh->id, 'adjustment_date' => '2026-03-20', 'adjustment_type' => 'damage',
             'status' => 'approved', 'inventory_stocktake_id' => $stocktakeId, 'created_at' => now(), 'updated_at' => now(),
         ]),
         'product_id' => $p->id, 'unit_id' => $p->unit_id, 'quantity_before' => '100.00', 'quantity_adjusted' => '-3.00', 'quantity_after' => '97.00',
@@ -534,12 +534,12 @@ it('mengisolasi opname dan penyesuaian stok D3 serta ketepatan PO dan produksi p
 
     $supplier = Supplier::factory()->create();
     $po = fn (Warehouse $wh, int $companyId, string $due, string $status, ?string $receivedAt): int => tap(DB::table('purchase_orders')->insertGetId([
-        'company_id' => $companyId, 'supplier_id' => $supplier->id, 'warehouse_id' => $wh->id, 'order_date' => '2026-03-01',
+        'ulid' => (string) Str::ulid(), 'company_id' => $companyId, 'supplier_id' => $supplier->id, 'warehouse_id' => $wh->id, 'order_date' => '2026-03-01',
         'expected_delivery_date' => $due, 'status' => $status, 'created_at' => now(), 'updated_at' => now(),
     ]), function (int $id) use ($receivedAt, $wh): void {
         if ($receivedAt !== null) {
             DB::table('goods_receipts')->insert([
-                'purchase_order_id' => $id, 'warehouse_id' => $wh->id, 'receipt_date' => $receivedAt, 'status' => 'confirmed',
+                'ulid' => (string) Str::ulid(), 'purchase_order_id' => $id, 'warehouse_id' => $wh->id, 'receipt_date' => $receivedAt, 'status' => 'confirmed',
                 'created_at' => now(), 'updated_at' => now(),
             ]);
         }
@@ -671,7 +671,7 @@ it('mengisolasi dokumen pajak, ketepatan bayar tagihan, dan integritas buku besa
         ]);
         if ($paidAt !== null) {
             $payment = DB::table('ap_payments')->insertGetId([
-                'company_id' => $companyId, 'supplier_id' => $supplier->id, 'branch_id' => $br->id, 'fiscal_year_id' => $w['fy']->id,
+                'ulid' => (string) Str::ulid(), 'company_id' => $companyId, 'supplier_id' => $supplier->id, 'branch_id' => $br->id, 'fiscal_year_id' => $w['fy']->id,
                 'payment_date' => $paidAt, 'bank_account_id' => $w['acc']['cash']->id, 'status' => 'confirmed', 'created_at' => now(), 'updated_at' => now(),
             ]);
             DB::table('ap_payment_allocations')->insert([

@@ -26,9 +26,10 @@ export function CustomerInvoiceRowActions(
         queryKey: 'customer-invoices',
         successMessages: { cancel: 'Invoice cancelled.' },
         failedMessage: 'Failed to cancel invoice.',
-        request: (_action, id) => ({
+        routeKey: 'ulid',
+        request: (_action, ulid) => ({
             method: 'put',
-            url: `/api/customer-invoices/${id}`,
+            url: `/api/customer-invoices/${ulid}`,
             body: { status: 'cancelled' },
         }),
     });

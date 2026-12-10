@@ -19,6 +19,7 @@ export interface StockTransferItem {
 }
 
 export interface StockTransfer extends BaseEntity {
+    ulid: string;
     transfer_number: string | null;
     from_warehouse: { id: number; name: string } | null;
     to_warehouse: { id: number; name: string } | null;

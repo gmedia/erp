@@ -358,6 +358,7 @@ export const departmentConfig = createSimpleEntityConfig({
     },
     permissionPrefix: 'department',
     formKey: 'departments',
+    identifierKey: 'ulid',
 });
 
 export const positionConfig = createSimpleEntityConfig({
@@ -375,6 +376,7 @@ export const positionConfig = createSimpleEntityConfig({
     permissionPrefix: 'position',
     defaultSorting: [{ id: 'created_at', desc: true }],
     formKey: 'positions',
+    identifierKey: 'ulid',
 });
 
 export const branchConfig = createComplexEntityConfig<Branch>({
@@ -406,6 +408,7 @@ export const branchConfig = createComplexEntityConfig<Branch>({
     permissionPrefix: 'branch',
     viewModalComponent: createSimpleEntityViewModal('Branch'),
     getDeleteMessage: createGenericDeleteMessage('Branch'),
+    identifierKey: 'ulid',
 });
 
 export const warehouseConfig = createComplexEntityConfig<Warehouse>({
@@ -472,6 +475,7 @@ export const employeeConfig = createComplexEntityConfig({
     viewModalComponent: EmployeeViewModal,
     getDeleteMessage: (employee: { name?: string }) =>
         `This action cannot be undone. This will permanently delete ${employee.name}'s employee record.`,
+    identifierKey: 'ulid',
 });
 
 // Configuration for complex entities (customers) - using factory for consistency
@@ -553,6 +557,7 @@ export const stockTransferConfig = createComplexEntityConfig<StockTransfer>({
     description:
         'Move stock between warehouses with approval and receipt tracking.',
     apiEndpoint: '/api/stock-transfers',
+    identifierKey: 'ulid',
     exportEndpoint: '/api/stock-transfers/export',
     queryKey: ['stock-transfers'],
     titleKey: 'page.stock_transfers.title',
@@ -594,6 +599,7 @@ export const inventoryStocktakeConfig =
         description:
             'Physical counts of warehouse stock with variance results.',
         apiEndpoint: '/api/inventory-stocktakes',
+        identifierKey: 'ulid',
         exportEndpoint: '/api/inventory-stocktakes/export',
         queryKey: ['inventory-stocktakes'],
         titleKey: 'page.inventory_stocktakes.title',
@@ -630,6 +636,7 @@ export const stockAdjustmentConfig = createComplexEntityConfig<StockAdjustment>(
         description:
             'Record stock corrections with approval and journal posting.',
         apiEndpoint: '/api/stock-adjustments',
+        identifierKey: 'ulid',
         exportEndpoint: '/api/stock-adjustments/export',
         queryKey: ['stock-adjustments'],
         titleKey: 'page.stock_adjustments.title',
@@ -705,6 +712,7 @@ export const purchaseRequestConfig = createComplexEntityConfig<PurchaseRequest>(
         getDeleteMessage: (purchaseRequest: { pr_number?: string | null }) =>
             `This action cannot be undone. This will cancel purchase request ${purchaseRequest.pr_number || ''}.`,
         permissionPrefix: 'purchase_request',
+        identifierKey: 'ulid',
     },
 );
 
@@ -748,6 +756,7 @@ export const purchaseOrderConfig = createComplexEntityConfig<PurchaseOrder>({
     getDeleteMessage: (purchaseOrder: { po_number?: string | null }) =>
         `This action cannot be undone. This will delete purchase order ${purchaseOrder.po_number || ''}.`,
     permissionPrefix: 'purchase_order',
+    identifierKey: 'ulid',
 });
 
 export const goodsReceiptConfig = createComplexEntityConfig<GoodsReceipt>({
@@ -785,6 +794,7 @@ export const goodsReceiptConfig = createComplexEntityConfig<GoodsReceipt>({
     getDeleteMessage: (goodsReceipt: { gr_number?: string | null }) =>
         `This action cannot be undone. This will delete goods receipt ${goodsReceipt.gr_number || ''}.`,
     permissionPrefix: 'goods_receipt',
+    identifierKey: 'ulid',
 });
 
 export const supplierReturnConfig = createComplexEntityConfig<SupplierReturn>({
@@ -829,6 +839,7 @@ export const supplierReturnConfig = createComplexEntityConfig<SupplierReturn>({
     getDeleteMessage: (supplierReturn: { return_number?: string | null }) =>
         `This action cannot be undone. This will delete supplier return ${supplierReturn.return_number || ''}.`,
     permissionPrefix: 'supplier_return',
+    identifierKey: 'ulid',
 });
 
 export const supplierCategoryConfig = createSimpleEntityConfig({
@@ -1573,6 +1584,7 @@ export const supplierBillConfig = createComplexEntityConfig<SupplierBill>({
     getDeleteMessage: (bill: { bill_number?: string | null }) =>
         `This action cannot be undone. This will delete supplier bill ${bill.bill_number || ''}.`,
     permissionPrefix: 'supplier_bill',
+    identifierKey: 'ulid',
 });
 
 export const apPaymentConfig = createComplexEntityConfig<ApPayment>({
@@ -1620,6 +1632,7 @@ export const apPaymentConfig = createComplexEntityConfig<ApPayment>({
     getDeleteMessage: (payment: { payment_number?: string | null }) =>
         `This action cannot be undone. This will delete AP payment ${payment.payment_number || ''}.`,
     permissionPrefix: 'ap_payment',
+    identifierKey: 'ulid',
 });
 
 export const approvalDelegationConfig =
@@ -1711,6 +1724,7 @@ export const customerInvoiceConfig = createComplexEntityConfig<CustomerInvoice>(
         apiEndpoint: '/api/customer-invoices',
         exportEndpoint: '/api/customer-invoices/export',
         queryKey: ['customer-invoices'],
+        identifierKey: 'ulid',
         titleKey: 'menu.customer_invoice',
         descriptionKey: 'page.customer_invoices.description',
         breadcrumbs: [
@@ -1935,6 +1949,7 @@ export const arReceiptConfig = createComplexEntityConfig<ArReceipt>({
     apiEndpoint: '/api/ar-receipts',
     exportEndpoint: '/api/ar-receipts/export',
     queryKey: ['ar-receipts'],
+    identifierKey: 'ulid',
     loadDetailOnEdit: true,
     detailLoadErrorMessage:
         'Failed to load AR receipt details. Please try again.',
@@ -1983,6 +1998,7 @@ export const creditNoteConfig = createComplexEntityConfig<CreditNote>({
     permissionPrefix: 'credit_note',
     exportEndpoint: '/api/credit-notes/export',
     queryKey: ['credit-notes'],
+    identifierKey: 'ulid',
     titleKey: 'menu.credit_note',
     descriptionKey: 'page.credit_notes.description',
     breadcrumbs: [

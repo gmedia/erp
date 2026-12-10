@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\StockAdjustments\SyncStockAdjustmentItemsAction;
 use App\Http\Controllers\Concerns\HandlesNestedItemsResponse;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\StockAdjustments\UpdateStockAdjustmentItemsRequest;
 use App\Models\StockAdjustment;
 use Illuminate\Http\JsonResponse;
@@ -11,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 class StockAdjustmentItemController extends Controller
 {
     use HandlesNestedItemsResponse;
+    use ResolvesCompanyScope;
 
     public function getItems(StockAdjustment $stockAdjustment): JsonResponse
     {

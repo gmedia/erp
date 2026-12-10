@@ -21,6 +21,7 @@ export function ApPaymentRowActions(
         ApPaymentAction
     >({
         endpoint: '/api/ap-payments',
+        routeKey: 'ulid',
         queryKey: 'ap-payments',
         successMessages: { cancel: 'Payment cancelled.' },
         failedMessage: 'Failed to cancel payment.',

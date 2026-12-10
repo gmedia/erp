@@ -22,6 +22,7 @@ export interface PurchaseRequestItem {
 }
 
 export interface PurchaseRequest extends BaseEntity {
+    ulid: string;
     pr_number: string | null;
     branch: SimpleEntity | null;
     department: SimpleEntity | null;

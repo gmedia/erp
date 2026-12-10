@@ -29,6 +29,7 @@ export interface CreditNoteItem {
 }
 
 export interface CreditNote extends BaseEntity {
+    ulid: string;
     credit_note_number: string | null;
     customer: SimpleEntity | null;
     customer_invoice: { id: number; invoice_number: string } | null;
