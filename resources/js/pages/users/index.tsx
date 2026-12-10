@@ -138,7 +138,7 @@ function useUsersManager() {
 
     const openEdit = (row: UserRow) => {
         if (!row.employee) return;
-        form.reset({ ...EMPTY_FORM, employee_id: String(row.employee.id) });
+        form.reset({ ...EMPTY_FORM, employee_id: row.employee.ulid });
         setLockedEmployee(true);
         setDialogOpen(true);
     };
