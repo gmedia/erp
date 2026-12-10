@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\AssignsCompanyId;
 use App\Models\Concerns\BuildsAttributeCasts;
 use App\Models\Concerns\HasPublicUlid;
+use App\Models\Concerns\ScopesByCompanyOrGlobalBranch;
 use Database\Factories\ProductFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -79,7 +80,7 @@ use Illuminate\Support\Carbon;
 class Product extends Model
 {
     /** @use HasFactory<ProductFactory> */
-    use AssignsCompanyId, BuildsAttributeCasts, HasFactory, HasPublicUlid;
+    use AssignsCompanyId, BuildsAttributeCasts, HasFactory, HasPublicUlid, ScopesByCompanyOrGlobalBranch;
 
     public const TRACKING_NONE = 'none';
 
