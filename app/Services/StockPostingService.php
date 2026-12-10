@@ -26,6 +26,7 @@ use App\Models\StockTransfer;
 use App\Models\SupplierReturn;
 use App\Models\Warehouse;
 use App\Services\Wms\AllocateStockLotsService;
+use App\Services\Wms\BinAllocationService;
 use App\Support\Accounting\BcMath;
 use App\Support\Database\TransactionRetrier;
 use Carbon\Carbon;
@@ -74,13 +75,19 @@ class StockPostingService
 
     private readonly AllocateStockLotsService $lotAllocator;
 
+    private readonly BinAllocationService $binAllocator;
+
     /**
      * Alokasi lot/serial (T2B-PR2, #998) bersifat aditif: produk `tracking_mode = none`
-     * tidak menyentuh tabel lot/serial sama sekali.
+     * tidak menyentuh tabel lot/serial sama sekali. Alokasi bin (T5C1-PR3, #1311) juga aditif:
+     * baris tanpa `warehouse_bin_id` tetap diposting di level gudang seperti sebelumnya.
      */
-    public function __construct(?AllocateStockLotsService $lotAllocator = null)
-    {
+    public function __construct(
+        ?AllocateStockLotsService $lotAllocator = null,
+        ?BinAllocationService $binAllocator = null,
+    ) {
         $this->lotAllocator = $lotAllocator ?? app(AllocateStockLotsService::class);
+        $this->binAllocator = $binAllocator ?? app(BinAllocationService::class);
     }
 
     /**
@@ -187,6 +194,21 @@ class StockPostingService
 
         $goodsReceipt->load('items.product');
         $scopes = [];
+        $companyId = $goodsReceipt->company_id !== null
+            ? (int) $goodsReceipt->company_id
+            : StockMovement::companyIdFromWarehouse((int) $goodsReceipt->warehouse_id);
+
+        // T5C1-PR3: bin eksplisit tetap divalidasi saat posting (defense-in-depth) agar perubahan
+        // gudang/status bin setelah draft tidak menghasilkan pergerakan di bin yang salah.
+        foreach ($goodsReceipt->items as $item) {
+            if ($item->warehouse_bin_id !== null) {
+                $this->binAllocator->assertPutawayBinUsable(
+                    (int) $item->warehouse_bin_id,
+                    (int) $goodsReceipt->warehouse_id,
+                    $companyId,
+                );
+            }
+        }
 
         foreach ($goodsReceipt->items as $item) {
             $quantity = (float) $item->quantity_accepted;
@@ -202,6 +224,7 @@ class StockPostingService
                 'reference_number' => $goodsReceipt->gr_number,
                 'source_line_id' => (int) $item->id,
                 'warehouse_id' => (int) $goodsReceipt->warehouse_id,
+                'warehouse_bin_id' => $item->warehouse_bin_id !== null ? (int) $item->warehouse_bin_id : null,
                 'product_id' => (int) $item->product_id,
                 'quantity_in' => $quantity,
                 'quantity_out' => 0,
@@ -406,16 +429,36 @@ class StockPostingService
         $this->assertDeliveryFiscalYearOpen($deliveryOrder, $movedAt);
 
         $outflows = [];
+        $binOutflows = [];
 
         foreach ($deliveryOrder->items as $item) {
             $quantity = (float) $item->quantity_delivered;
 
             if ($quantity > 0) {
                 $outflows[] = [(int) $item->product_id, (int) $deliveryOrder->warehouse_id, $quantity];
+
+                // T5C1-PR3: baris ber-bin wajib punya saldo bin cukup saat dispatch (bukan hanya
+                // saldo gudang), dan bin harus tetap pickable.
+                if ($item->warehouse_bin_id !== null) {
+                    $binOutflows[] = [
+                        (int) $item->product_id,
+                        (int) $deliveryOrder->warehouse_id,
+                        (int) $item->warehouse_bin_id,
+                        (string) $quantity,
+                    ];
+                }
             }
         }
 
         $this->assertNoNegativeStock($outflows);
+
+        if ($binOutflows !== []) {
+            foreach ($binOutflows as [$productId, $warehouseId, $binId]) {
+                $this->binAllocator->assertPickingBinUsable($binId, $warehouseId, $deliveryOrder->company_id);
+            }
+
+            $this->binAllocator->assertBinStockSufficient($binOutflows);
+        }
 
         $scopes = [];
 
@@ -433,6 +476,7 @@ class StockPostingService
                 'reference_number' => $deliveryOrder->delivery_number,
                 'source_line_id' => (int) $item->id,
                 'warehouse_id' => (int) $deliveryOrder->warehouse_id,
+                'warehouse_bin_id' => $item->warehouse_bin_id !== null ? (int) $item->warehouse_bin_id : null,
                 'product_id' => (int) $item->product_id,
                 'quantity_in' => 0,
                 'quantity_out' => $quantity,
@@ -1201,6 +1245,7 @@ class StockPostingService
             // jurnal pembalik (#357, error entry_date), bukan guard stok, agar kontrak
             // batal yang sudah ada tetap.
             $this->recalculateFromMovedAt($scopes, enforceOpenPeriod: false, baseline: $snapshot);
+            $this->assertDocumentBinsNotNegative($referenceType, $referenceId);
         });
     }
 
@@ -1231,6 +1276,7 @@ class StockPostingService
             $repost();
 
             $this->recalculateFromMovedAt($scopes, baseline: $snapshot);
+            $this->assertDocumentBinsNotNegative($referenceType, $referenceId);
         });
     }
 
@@ -1831,6 +1877,7 @@ class StockPostingService
                 'reference_number' => $original->reference_number,
                 'source_line_id' => $original->source_line_id,
                 'warehouse_id' => $original->warehouse_id,
+                'warehouse_bin_id' => $original->warehouse_bin_id,
                 'product_id' => $original->product_id,
                 'quantity_in' => (float) $original->quantity_out,
                 'quantity_out' => (float) $original->quantity_in,
@@ -1846,6 +1893,32 @@ class StockPostingService
         }
 
         return $scopes;
+    }
+
+    /**
+     * Saldo bin dokumen (setelah pembalik/repost) tidak boleh negatif. Dipanggil setelah
+     * recalculateFromMovedAt agar edit GR (pembalik lalu repost ke bin yang sama) dinilai
+     * pada keadaan akhir, bukan keadaan antara.
+     */
+    private function assertDocumentBinsNotNegative(string $referenceType, int $referenceId): void
+    {
+        $scopes = StockMovement::query()
+            ->where('reference_type', $referenceType)
+            ->where('reference_id', $referenceId)
+            ->whereNotNull('warehouse_bin_id')
+            ->get(['product_id', 'warehouse_id', 'warehouse_bin_id'])
+            ->map(static fn (StockMovement $movement): array => [
+                (int) $movement->product_id,
+                (int) $movement->warehouse_id,
+                (int) $movement->warehouse_bin_id,
+            ])
+            ->unique(static fn (array $scope): string => implode(':', $scope))
+            ->values()
+            ->all();
+
+        if ($scopes !== []) {
+            $this->binAllocator->assertBinsNotNegative($scopes);
+        }
     }
 
     /**
@@ -2139,6 +2212,7 @@ class StockPostingService
                 'reference_number' => $original->reference_number,
                 'source_line_id' => $original->source_line_id,
                 'warehouse_id' => $original->warehouse_id,
+                'warehouse_bin_id' => $original->warehouse_bin_id,
                 'product_id' => $original->product_id,
                 'quantity_in' => (float) $original->quantity_out,
                 'quantity_out' => (float) $original->quantity_in,

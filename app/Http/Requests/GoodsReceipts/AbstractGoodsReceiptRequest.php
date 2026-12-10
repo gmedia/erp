@@ -77,6 +77,9 @@ abstract class AbstractGoodsReceiptRequest extends AuthorizedFormRequest
             'items.*.purchase_order_item_id' => $this->requiredIntegerItemRule('exists:purchase_order_items,id'),
             'items.*.product_id' => $this->requiredIntegerItemRule('exists:products,id'),
             'items.*.unit_id' => $this->requiredIntegerItemRule('exists:units,id'),
+            // T5C1-PR3: bin opsional; cakupan gudang/perusahaan divalidasi di BinAllocationService (422).
+            'items.*.warehouse_bin_id' => ['nullable', 'integer', 'min:1'],
+            'items.*.auto_allocate_bin' => $this->withSometimes(['boolean']),
             'items.*.quantity_received' => $this->requiredNumericItemRule('gt:0'),
             'items.*.quantity_accepted' => $this->requiredNumericItemRule('min:0'),
             'items.*.quantity_rejected' => $this->nullableNumericItemRule('min:0'),

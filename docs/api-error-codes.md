@@ -141,6 +141,10 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `wms.serial_already_in_stock` | 422 | posting masuk serial yang masih `in_stock` (`StockPostingService`) | This serial number is already in stock. |
 | `wms.serial_quantity_must_be_integer` | 422 | posting produk berserial dengan kuantitas pecahan (`StockPostingService`) | The quantity of serialized products must be a whole number. |
 | `wms.override_expired_forbidden` | 403 | posting pengeluaran dengan `overrideExpired` tanpa izin `product_lot.override_expired` (`AllocateStockLotsService`) | You do not have permission to use expired lots. |
+| `wms.bin_scope_mismatch` | 422 | `POST/PUT /api/goods-receipts`, `POST/PUT /api/delivery-orders` (`BinAllocationService`) | The selected bin does not belong to the document warehouse and company. |
+| `wms.bin_putaway_forbidden` | 422 | `POST/PUT /api/goods-receipts`, konfirmasi GR ber-bin (`BinAllocationService`) | The selected bin is inactive or not allowed for putaway. |
+| `wms.bin_pick_forbidden` | 422 | `POST/PUT /api/delivery-orders`, dispatch DO ber-bin (`BinAllocationService`) | The selected bin is inactive or not allowed for picking. |
+| `wms.bin_insufficient` | 422 | dispatch DO ber-bin dan pembatalan GR ber-bin (`StockPostingService`) | The selected bin does not have enough stock for this outbound quantity. |
 | `crm.lead_already_converted` | 422 | `PUT /api/crm-leads/{lead}`, `DELETE /api/crm-leads/{lead}`, `POST /api/crm-leads/{lead}/convert` | This lead has already been converted. |
 | `crm.lead_unqualified` | 422 | `POST /api/crm-leads/{lead}/convert` | Unqualified leads cannot be converted. |
 | `crm.lead_email_required` | 422 | `POST /api/crm-leads/{lead}/convert` | The lead needs an email address to create a customer. |
