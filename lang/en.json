@@ -9185,6 +9185,7 @@
     "pos.quantity_must_be_positive": "The quantity must be greater than zero.",
     "pos.discount_exceeds_amount": "The discount exceeds the line or order amount.",
     "pos.scanned_serials_invalid": "The scanned serial numbers must be a list.",
+    "pos.serial_quantity_must_be_integer": "The serial quantity must be a whole number.",
     "pos.invalid_decimal_amount": "The :attribute must be a plain decimal amount without scientific notation.",
     "pos.customer_not_found": "The selected customer is not available in this company.",
     "pos.payment_amount_must_be_positive": "The payment amount must be greater than zero.",
