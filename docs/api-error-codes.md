@@ -398,6 +398,10 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `pos.terminal_has_active_shift` | 422 | `PUT /api/pos/terminals/{posTerminal}` | This POS terminal still has an open or closing-review shift. Close the shift before changing its branch, warehouse, or cash drawer account. |
 | `pos.warehouse_branch_mismatch` | 422 | `POST /api/pos/terminals`, `PUT /api/pos/terminals/{posTerminal}` | The selected warehouse does not belong to the terminal branch. |
 | `pos.stock_variance_order_not_reconcilable` | 409 | `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | A voided or cancelled POS order cannot be reconciled. |
+| `wms.putaway_rule_not_found` | 422 | `POST /api/warehouses/{warehouse}/putaway-recommendations` | No active putaway rule matches this product in the selected warehouse. |
+| `wms.putaway_no_capacity` | 422 | `POST /api/warehouses/{warehouse}/putaway-recommendations` | No putaway bin currently satisfies the capacity and storage constraints for this quantity. |
+| `wms.putaway_lot_mismatch` | 422 | `POST /api/warehouses/{warehouse}/putaway-recommendations` | The selected lot does not belong to the selected product and warehouse. |
+| `wms.putaway_rule_scope_mismatch` | 422 | `POST /api/warehouse-putaway-rules`, `PUT /api/warehouse-putaway-rules/{warehousePutawayRule}` | The selected zone, product, or category does not belong to the same company, warehouse, and product category. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 

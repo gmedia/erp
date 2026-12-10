@@ -119,6 +119,27 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'warehouse_putaway_rule',
+                'display_name' => 'Warehouse Putaway Rule',
+                'child' => [
+                    [
+                        'name' => 'warehouse_putaway_rule.create',
+                        'display_name' => 'Create Warehouse Putaway Rule',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'warehouse_putaway_rule.edit',
+                        'display_name' => 'Edit Warehouse Putaway Rule',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'warehouse_putaway_rule.delete',
+                        'display_name' => 'Delete Warehouse Putaway Rule',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
                 'name' => 'purchase_request',
                 'display_name' => 'Purchase Request',
                 'child' => [

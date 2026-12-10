@@ -1,0 +1,76 @@
+<?php
+
+namespace App\Http\Requests\Wms;
+
+use App\Http\Requests\AuthorizedFormRequest;
+use Closure;
+use Illuminate\Validation\Rule;
+
+/**
+ * Validasi permintaan rekomendasi bin putaway (T5C1-PR2, #1310).
+ *
+ * Kuantitas dan metrik per unit divalidasi sebagai desimal non-negatif lalu diproses BCMath
+ * oleh RecommendPutawayBinsAction. `quantity` wajib > 0; nilai kosong tidak pernah masuk bcmath.
+ */
+class PutawayRecommendationRequest extends AuthorizedFormRequest
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        return [
+            'product_id' => ['required', 'integer', Rule::exists('products', 'id')],
+            'quantity' => ['required', 'numeric', $this->positiveDecimalRule(4)],
+            'product_lot_id' => ['nullable', 'integer', Rule::exists('product_lots', 'id')],
+            'unit_weight_kg' => ['nullable', 'numeric', $this->nonNegativeDecimalRule(4)],
+            'unit_volume_m3' => ['nullable', 'numeric', $this->nonNegativeDecimalRule(6)],
+            'limit' => ['nullable', 'integer', 'min:1', 'max:50'],
+        ];
+    }
+
+    /**
+     * @return Closure(string, mixed, Closure(string): void): void
+     */
+    private function positiveDecimalRule(int $scale): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($scale): void {
+            $normalized = $this->normalizeDecimal($value, $scale);
+
+            if ($normalized === null || bccomp($normalized, '0', $scale) <= 0) {
+                $fail('The :attribute must be a decimal number greater than zero.');
+            }
+        };
+    }
+
+    /**
+     * @return Closure(string, mixed, Closure(string): void): void
+     */
+    private function nonNegativeDecimalRule(int $scale): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($scale): void {
+            if ($value === null || $value === '') {
+                return;
+            }
+
+            if ($this->normalizeDecimal($value, $scale) === null) {
+                $fail('The :attribute must be a non-negative decimal number.');
+            }
+        };
+    }
+
+    private function normalizeDecimal(mixed $value, int $scale): ?string
+    {
+        if (is_int($value)) {
+            $value = (string) $value;
+        } elseif (is_float($value)) {
+            $value = (string) $value;
+        }
+
+        if (! is_string($value) || $value === '' || preg_match('/^\d+(\.\d+)?$/', $value) !== 1) {
+            return null;
+        }
+
+        return bcadd($value, '0', $scale);
+    }
+}
