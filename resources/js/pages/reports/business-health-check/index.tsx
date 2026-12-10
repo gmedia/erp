@@ -563,23 +563,7 @@ export default function BusinessHealthCheckIndexPage() {
                                         }}
                                         labelFn={(item) => item.name}
                                     />
-                                ) : (
-                                    <AsyncSelectField<{
-                                        id: number;
-                                        name: string;
-                                    }>
-                                        name="branch_id"
-                                        label={t(
-                                            'business_health_check.form.branch',
-                                        )}
-                                        url="/api/branches"
-                                        placeholder={t(
-                                            'business_health_check.form.branch_placeholder',
-                                        )}
-                                        labelFn={(item) => item.name}
-                                        disabled
-                                    />
-                                )}
+                                ) : null}
                                 <SelectField
                                     name="industry_benchmark_profile"
                                     label={t(

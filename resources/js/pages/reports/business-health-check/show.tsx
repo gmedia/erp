@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/table';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useCanonicalUlidRedirect } from '@/hooks/useCanonicalUlidRedirect';
+import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
 import { cn } from '@/lib/utils';
@@ -245,6 +246,8 @@ export default function BusinessHealthCheckShowPage() {
     const { t, locale } = useTranslation();
     const { ulid } = useParams<{ ulid: string }>();
     const [downloading, setDownloading] = useState(false);
+    const { can } = usePermissions();
+    const canExport = can('business_health_check.export');
 
     const detailQuery = useQuery({
         queryKey: ['business-health-check', ulid],
@@ -325,7 +328,7 @@ export default function BusinessHealthCheckShowPage() {
                                     {t('business_health_check.detail.back')}
                                 </Link>
                             </Button>
-                            {detail && (
+                            {detail && canExport && (
                                 <Button
                                     size="sm"
                                     onClick={downloadPdf}
@@ -538,8 +541,10 @@ export default function BusinessHealthCheckShowPage() {
                                     ) : (
                                         <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
                                             {detail.executive_summary.positive_highlights.map(
-                                                (highlight) => (
-                                                    <li key={highlight}>
+                                                (highlight, index) => (
+                                                    <li
+                                                        key={`${highlight}-${index}`}
+                                                    >
                                                         {highlight}
                                                     </li>
                                                 ),
@@ -564,8 +569,10 @@ export default function BusinessHealthCheckShowPage() {
                                     ) : (
                                         <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
                                             {detail.executive_summary.warning_highlights.map(
-                                                (highlight) => (
-                                                    <li key={highlight}>
+                                                (highlight, index) => (
+                                                    <li
+                                                        key={`${highlight}-${index}`}
+                                                    >
                                                         {highlight}
                                                     </li>
                                                 ),
@@ -629,9 +636,9 @@ export default function BusinessHealthCheckShowPage() {
                                 ) : (
                                     <ul className="space-y-3">
                                         {detail.priority_recommendations.map(
-                                            (recommendation) => (
+                                            (recommendation, index) => (
                                                 <li
-                                                    key={`${recommendation.indicator_code}-${recommendation.priority_level}`}
+                                                    key={`${recommendation.indicator_code}-${recommendation.priority_level}-${index}`}
                                                     className="rounded-md border p-3"
                                                     data-testid="bhc-recommendation"
                                                 >
