@@ -92,7 +92,7 @@ it('promotes the selfie token to the permanent folder and marks it used', functi
     $loan = approvedLoanForChunkedPhoto($this->user);
     $upload = completedChunkedUpload($this->user, 'vehicle_loan_selfie', 'selfie.jpg');
 
-    postJson("/api/vehicle-loans/{$loan->id}/pickups", [
+    postJson("/api/vehicle-loans/{$loan->ulid}/pickups", [
         'photo_mode' => 'with_driver',
         'selfie_upload_id' => $upload->id,
     ])->assertCreated();
@@ -117,7 +117,7 @@ it('keeps the token and leaves no permanent file when the pickup transaction rol
     $this->withoutExceptionHandling();
     failOnceOnCreating(VehicleLoanPickup::class);
 
-    expect(fn () => postJson("/api/vehicle-loans/{$loan->id}/pickups", [
+    expect(fn () => postJson("/api/vehicle-loans/{$loan->ulid}/pickups", [
         'photo_mode' => 'with_driver',
         'selfie_upload_id' => $upload->id,
     ]))->toThrow(RuntimeException::class);
@@ -139,7 +139,7 @@ it('keeps both return tokens unused and leaves no permanent photos when the retu
     $this->withoutExceptionHandling();
     failOnceOnCreating(VehicleLoanReturn::class);
 
-    expect(fn () => postJson("/api/vehicle-loans/pickups/{$pickup->id}/returns", [
+    expect(fn () => postJson("/api/vehicle-loans/pickups/{$pickup->ulid}/returns", [
         'handover_upload_id' => $handover->id,
         'condition_upload_id' => $condition->id,
         'incident' => false,
@@ -158,7 +158,7 @@ it('rejects a selfie token that belongs to another user with 422', function () {
     $other = User::factory()->create();
     $foreign = completedChunkedUpload($other, 'vehicle_loan_selfie', 'selfie.jpg');
 
-    postJson("/api/vehicle-loans/{$loan->id}/pickups", [
+    postJson("/api/vehicle-loans/{$loan->ulid}/pickups", [
         'photo_mode' => 'with_driver',
         'selfie_upload_id' => $foreign->id,
     ])->assertUnprocessable()
@@ -180,7 +180,7 @@ it('rejects a token issued for a different purpose with 422', function () {
     // Token khusus foto pengembalian dipakai sebagai selfie pengambilan.
     $wrongPurpose = completedChunkedUpload($this->user, 'vehicle_loan_handover_photo', 'handover.jpg');
 
-    postJson("/api/vehicle-loans/{$loan->id}/pickups", [
+    postJson("/api/vehicle-loans/{$loan->ulid}/pickups", [
         'photo_mode' => 'with_driver',
         'selfie_upload_id' => $wrongPurpose->id,
     ])->assertUnprocessable()
@@ -192,7 +192,7 @@ it('rejects a token that was already used with 422', function () {
     $upload = completedChunkedUpload($this->user, 'vehicle_loan_selfie', 'selfie.jpg');
     $upload->update(['status' => ChunkedUpload::STATUS_USED, 'used_at' => now()]);
 
-    postJson("/api/vehicle-loans/{$loan->id}/pickups", [
+    postJson("/api/vehicle-loans/{$loan->ulid}/pickups", [
         'photo_mode' => 'with_driver',
         'selfie_upload_id' => $upload->id,
     ])->assertUnprocessable()
@@ -215,7 +215,7 @@ it('still serves photos stored before the chunked upload migration', function ()
         'picked_at' => now(),
     ]);
 
-    $this->get("/api/vehicle-loans/photos/pickups/{$pickup->id}")
+    $this->get("/api/vehicle-loans/photos/pickups/{$pickup->ulid}")
         ->assertOk()
         ->assertHeader('Content-Type', 'image/jpeg');
 });

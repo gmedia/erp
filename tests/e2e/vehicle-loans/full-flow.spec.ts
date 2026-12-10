@@ -16,6 +16,7 @@ import {
     uploadPhotoToken,
     waitForChunkedUploadComplete,
 } from './helpers';
+import { resolveArtisanRunner } from '../php-runner';
 
 const enLang = JSON.parse(
     readFileSync(resolve(process.cwd(), 'lang/en.json'), 'utf8'),
@@ -84,9 +85,10 @@ test.describe('Vehicle loan full flow', () => {
     test.use({ locale: 'en-US' });
 
     test.beforeAll(() => {
+        const runner = resolveArtisanRunner();
         execFileSync(
-            './vendor/bin/sail',
-            ['artisan', 'tinker', `--execute=${FIXTURE_PHP}`],
+            runner.command,
+            [...runner.baseArgs, 'tinker', `--execute=${FIXTURE_PHP}`],
             { stdio: 'inherit' },
         );
     });

@@ -185,7 +185,7 @@ export async function seedApprovedLoan(page: Page): Promise<string> {
     const submit = await apiRequest(
         page,
         'post',
-        `/api/vehicle-loans/${id}/submit`,
+        `/api/vehicle-loans/${ulid}/submit`,
     );
     expect(submit.ok()).toBeTruthy();
 

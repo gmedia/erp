@@ -79,7 +79,8 @@ it('notifies requester and flags overdue loans', function () {
     $notification = DatabaseNotification::where('notifiable_id', $loan->requester_id)->first();
 
     expect($notification)->not->toBeNull()
-        ->and($notification->data['event_key'])->toBe('vehicle_loan.return.due');
+        ->and($notification->data['event_key'])->toBe('vehicle_loan.return.due')
+        ->and($notification->data['target_url'])->toBe("/vehicle-loans/{$loan->ulid}");
 });
 
 it('does not re-notify already overdue loans', function () {
