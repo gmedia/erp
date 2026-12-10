@@ -9048,5 +9048,7 @@
     "pos.terminal_access_denied": "You do not have access to operate this POS terminal.",
     "pos.pkce_invalid": "The POS sign-in session is invalid, expired, or already used.",
     "pos.unsynced_logout_requires_supervisor": "Unsynced transactions are pending. A different supervisor must authorize this sign-out.",
-    "pos.device_already_bound": "This terminal is already bound to a different device, or this device is already bound to another terminal."
+    "pos.device_already_bound": "This terminal is already bound to a different device, or this device is already bound to another terminal.",
+    "pos.redirect_uri_invalid": "The redirect URI is not allowed.",
+    "pos.too_many_attempts": "Too many sign-in attempts. Please try again later."
 }

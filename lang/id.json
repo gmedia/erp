@@ -9048,5 +9048,7 @@
     "pos.terminal_access_denied": "Anda tidak memiliki akses untuk mengoperasikan terminal POS ini.",
     "pos.pkce_invalid": "Sesi masuk POS tidak valid, kedaluwarsa, atau sudah digunakan.",
     "pos.unsynced_logout_requires_supervisor": "Masih ada transaksi yang belum tersinkron. Supervisor lain harus mengotorisasi keluar ini.",
-    "pos.device_already_bound": "Terminal ini sudah terikat ke perangkat lain, atau perangkat ini sudah terikat ke terminal lain."
+    "pos.device_already_bound": "Terminal ini sudah terikat ke perangkat lain, atau perangkat ini sudah terikat ke terminal lain.",
+    "pos.redirect_uri_invalid": "URI pengalihan tidak diizinkan.",
+    "pos.too_many_attempts": "Terlalu banyak percobaan masuk. Silakan coba lagi nanti."
 }
