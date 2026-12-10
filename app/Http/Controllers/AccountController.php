@@ -12,6 +12,7 @@ use App\Http\Requests\Accounts\UpdateAccountRequest;
 use App\Http\Resources\Accounts\AccountCollection;
 use App\Http\Resources\Accounts\AccountResource;
 use App\Models\Account;
+use App\Models\BankStatementImport;
 use App\Models\IntercompanyTransaction;
 use Illuminate\Http\JsonResponse;
 
@@ -57,6 +58,15 @@ class AccountController extends Controller
 
         if (IntercompanyTransaction::referencesMaster('account', (int) $account->id)) {
             throw ApiErrorException::translated(422, 'intercompany.in_use', 'intercompany.in_use');
+        }
+
+        // FK bank_statement_imports.bank_account_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
+        if (BankStatementImport::query()->where('bank_account_id', $account->id)->exists()) {
+            throw ApiErrorException::translated(
+                422,
+                'account.has_bank_statement_imports',
+                'account_api.has_bank_statement_imports',
+            );
         }
 
         $account->delete();

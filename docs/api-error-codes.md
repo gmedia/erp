@@ -399,6 +399,15 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `pos.warehouse_branch_mismatch` | 422 | `POST /api/pos/terminals`, `PUT /api/pos/terminals/{posTerminal}` | The selected warehouse does not belong to the terminal branch. |
 | `pos.stock_variance_order_not_reconcilable` | 409 | `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | A voided or cancelled POS order cannot be reconciled. |
 
+## Guard in-use impor mutasi bank (T5B-PR8, #1300)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `bank_reconciliation.has_statement_imports` | 422 | `DELETE /api/bank-reconciliations/{bank_reconciliation}` | This bank reconciliation has statement imports and cannot be deleted. |
+| `bank_reconciliation.account_locked` | 422 | `PUT /api/bank-reconciliations/{bank_reconciliation}` | The bank account cannot be changed after statement imports exist. |
+| `company.has_bank_statement_imports` | 422 | `DELETE /api/companies/{company}` | This company still has bank statement imports and cannot be deleted. |
+| `account.has_bank_statement_imports` | 422 | `DELETE /api/accounts/{account}` | This account still has bank statement imports and cannot be deleted. |
+
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 
 ## Menambah kode baru
