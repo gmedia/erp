@@ -4,8 +4,11 @@ use App\DTOs\BusinessHealthCheck\BhcMetricSnapshot;
 use App\Models\Account;
 use App\Models\ArReceipt;
 use App\Models\ArReceiptAllocation;
+use App\Models\Asset;
 use App\Models\BankReconciliation;
 use App\Models\Branch;
+use App\Models\Budget;
+use App\Models\BudgetLine;
 use App\Models\BusinessHealthCheck;
 use App\Models\CoaVersion;
 use App\Models\Company;
@@ -27,7 +30,8 @@ uses(RefreshDatabase::class)->group('business-health-check');
  */
 function bhcWorld(): array
 {
-    $a = Company::factory()->create();
+    Company::query()->update(['is_default' => false]);
+    $a = Company::factory()->create(['is_default' => true]);
     $b = Company::factory()->create();
     $b1 = Branch::factory()->create(['company_id' => $a->id]);
     $b2 = Branch::factory()->create(['company_id' => $a->id]);
@@ -306,4 +310,118 @@ it('membatasi cakupan bank pada akun daun dan menghormati penutupan tahunan', fu
     expect($s->cashAccountsTotal)->toBe(1)
         ->and($s->cashAccountsReconciled)->toBe(0)
         ->and($s->previousMonthClosed)->toBeTrue();
+});
+
+it('mengagregasi aset tetap in-service per perusahaan/cabang dan target pendapatan Budget aktif', function (): void {
+    $w = bhcWorld();
+    $other = Branch::factory()->create(['company_id' => $w['b']->id]);
+    $asset = fn (Branch $b, string $status, string $cost, string $book): Asset => Asset::factory()->create([
+        'branch_id' => $b->id, 'status' => $status, 'purchase_cost' => $cost, 'book_value' => $book,
+        'accumulated_depreciation' => bcsub($cost, $book, 2), 'currency' => 'IDR', 'exchange_rate' => '1.000000',
+        'base_purchase_cost' => $cost,
+    ]);
+    $asset($w['b1'], 'active', '1000.00', '600.00');
+    $asset($w['b1'], 'maintenance', '500.00', '100.00');
+    $asset($w['b1'], 'disposed', '9000.00', '0.00');
+    $asset($w['b1'], 'draft', '8000.00', '8000.00');
+    $asset($w['b2'], 'active', '200.00', '150.00');
+    $asset($other, 'active', '7777.00', '7777.00');
+
+    $revenueAccount = $w['acc']['rev'];
+    $line = fn (string $status, string $amount, string $start = '2026-03-01', string $end = '2026-03-31', ?Account $account = null): BudgetLine => BudgetLine::factory()->create([
+        'budget_id' => Budget::factory()->create(['fiscal_year_id' => $w['fy']->id, 'status' => $status])->id,
+        'account_id' => ($account ?? $revenueAccount)->id, 'period_start' => $start, 'period_end' => $end, 'allocated_amount' => $amount,
+    ]);
+
+    expect(bhcBuild($w, null)->budgetRevenueTarget)->toBeNull();
+
+    $line('approved', '4000.00');
+    $line('locked', '1000.50');
+    $line('draft', '99999.00');
+    $line('approved', '88888.00', '2026-05-01', '2026-05-31');
+    $line('approved', '77777.00', '2026-03-01', '2026-03-31', $w['acc']['cogs']);
+
+    $company = bhcBuild($w, null);
+    $branch = bhcBuild($w, $w['b1']);
+
+    expect($company->fixedAssetsGrossCost)->toBe('1700.00')
+        ->and($company->fixedAssetsNetBookValue)->toBe('850.00')
+        ->and($branch->fixedAssetsGrossCost)->toBe('1500.00')
+        ->and($branch->fixedAssetsNetBookValue)->toBe('700.00')
+        ->and($company->budgetRevenueTarget)->toBe('5000.50')
+        ->and($branch->budgetRevenueTarget)->toBeNull()
+        ->and($company->periodDays())->toBe(31);
+});
+
+function bhcCreatorIn(?Company $company): User
+{
+    $user = User::factory()->create();
+    if ($company !== null) {
+        $employee = Employee::factory()->create(['user_id' => $user->id]);
+        Employment::factory()->create([
+            'employee_id' => $employee->id,
+            'company_id' => $company->id,
+            'branch_id' => Branch::factory()->create(['company_id' => $company->id])->id,
+            'is_current' => true,
+        ]);
+    }
+
+    return $user;
+}
+
+function bhcBudgetLine(array $w, User $creator, string $amount, string $start = '2026-03-01', string $end = '2026-03-31'): void
+{
+    BudgetLine::factory()->create([
+        'budget_id' => Budget::factory()->create([
+            'fiscal_year_id' => $w['fy']->id, 'status' => 'approved', 'created_by' => $creator->id,
+        ])->id,
+        'account_id' => $w['acc']['rev']->id, 'period_start' => $start, 'period_end' => $end, 'allocated_amount' => $amount,
+    ]);
+}
+
+it('mengisolasi Budget per perusahaan berdasarkan perusahaan pembuatnya', function (): void {
+    $w = bhcWorld();
+
+    bhcBudgetLine($w, bhcCreatorIn($w['a']), '4000.00');
+    bhcBudgetLine($w, bhcCreatorIn($w['b']), '700.00');
+    bhcBudgetLine($w, bhcCreatorIn(null), '50.00');
+
+    $asCompany = fn (Company $c) => app(BhcMetricContext::class)->build($c->id, null, '2026-03-01', '2026-03-31')->budgetRevenueTarget;
+
+    expect($asCompany($w['a']))->toBe('4050.00')
+        ->and($asCompany($w['b']))->toBe('700.00');
+});
+
+it('tidak membocorkan Budget perusahaan A ke perusahaan B', function (): void {
+    $w = bhcWorld();
+    bhcBudgetLine($w, bhcCreatorIn($w['a']), '4000.00');
+
+    $b = app(BhcMetricContext::class)->build($w['b']->id, null, '2026-03-01', '2026-03-31');
+
+    expect($b->budgetRevenueTarget)->toBeNull();
+});
+
+it('memprorata BudgetLine tahunan pada irisan hari periode BHC bulanan', function (): void {
+    $w = bhcWorld();
+    $creator = bhcCreatorIn($w['a']);
+    bhcBudgetLine($w, $creator, '36500.00', '2026-01-01', '2026-12-31');
+
+    $month = app(BhcMetricContext::class)->build($w['a']->id, null, '2026-03-01', '2026-03-31')->budgetRevenueTarget;
+    $year = app(BhcMetricContext::class)->build($w['a']->id, null, '2026-01-01', '2026-12-31')->budgetRevenueTarget;
+
+    expect($month)->toBe('3100.00')
+        ->and($year)->toBe('36500.00');
+});
+
+it('menghitung bruto dan neto aset tetap valas dalam IDR dasar saat base_purchase_cost null', function (): void {
+    $w = bhcWorld();
+    Asset::factory()->create([
+        'branch_id' => $w['b1']->id, 'status' => 'active', 'currency' => 'USD', 'exchange_rate' => '16000.000000',
+        'purchase_cost' => '1000.00', 'book_value' => '600.00', 'base_purchase_cost' => null,
+    ]);
+
+    $s = bhcBuild($w, $w['b1']);
+
+    expect($s->fixedAssetsGrossCost)->toBe('16000000.00')
+        ->and($s->fixedAssetsNetBookValue)->toBe('9600000.00');
 });

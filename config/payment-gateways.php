@@ -1,5 +1,7 @@
 <?php
 
+use App\Services\PaymentGateway\Drivers\DuitkuPaymentGatewayDriver;
+
 return [
 
     /*
@@ -14,7 +16,9 @@ return [
     |
     */
 
-    'drivers' => [],
+    'drivers' => [
+        'duitku' => DuitkuPaymentGatewayDriver::class,
+    ],
 
     /*
     |--------------------------------------------------------------------------
