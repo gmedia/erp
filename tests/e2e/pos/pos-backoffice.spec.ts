@@ -1,7 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
 
-import { expectResponseOk, login, selectAsyncOption } from '../helpers';
+import {
+    expectResponseOk,
+    login,
+    searchAndWaitForApi,
+    selectAsyncOption,
+} from '../helpers';
+import { resolveArtisanRunner } from '../php-runner';
 
 type BackofficeFixture = {
     suffix: string;
@@ -27,8 +33,28 @@ function seedBackofficeFixtures(): BackofficeFixture {
         `$employee = \\App\\Models\\Employee::query()->where('user_id', $admin->id)->first();`,
         `$employment = $employee?->currentEmployment;`,
         `$companyId = (int) ($employment?->company_id ?? \\App\\Models\\Company::query()->orderByDesc('is_default')->orderBy('id')->value('id'));`,
-        `$branch = \\App\\Models\\Branch::query()->where('company_id', $companyId)->orderBy('id')->firstOrFail();`,
+        `$branch = \\App\\Models\\Branch::query()`,
+        `    ->where('company_id', $companyId)`,
+        `    ->when($employment?->branch_id !== null, fn ($query) => $query->whereKey((int) $employment->branch_id))`,
+        `    ->whereIn('id', \\App\\Models\\Warehouse::query()->select('branch_id'))`,
+        `    ->orderBy('id')`,
+        `    ->first()`,
+        `    ?? \\App\\Models\\Branch::query()`,
+        `        ->where('company_id', $companyId)`,
+        `        ->whereIn('id', \\App\\Models\\Warehouse::query()->select('branch_id'))`,
+        `        ->orderBy('id')`,
+        `        ->firstOrFail();`,
         `$warehouse = \\App\\Models\\Warehouse::query()->where('branch_id', $branch->id)->orderBy('id')->firstOrFail();`,
+        `$supervisor = \\App\\Models\\User::query()->where('email', 'rina.kartika@example.com')->first();`,
+        `$supervisorEmployee = $supervisor?->employee;`,
+        `if ($supervisorEmployee !== null) {`,
+        `    $supervisorEmployee->permissions()->syncWithoutDetaching(`,
+        `        \\App\\Models\\Permission::query()`,
+        `            ->whereIn('name', ['pos.operate', 'pos.shift.view', 'pos.shift.approve_variance', 'view_all_branches'])`,
+        `            ->pluck('id')`,
+        `            ->all(),`,
+        `    );`,
+        `}`,
         `$coa = \\App\\Models\\CoaVersion::query()->where('status', 'active')->orderByDesc('id')->firstOrFail();`,
         `$drawer = \\App\\Models\\Account::query()->where('coa_version_id', $coa->id)->where('code', '11140')->first()`,
         `    ?? \\App\\Models\\Account::query()->where('coa_version_id', $coa->id)->where('type', 'asset')->whereDoesntHave('children')->firstOrFail();`,
@@ -79,9 +105,11 @@ function seedBackofficeFixtures(): BackofficeFixture {
         `]);`,
     ].join('\n');
 
+    const runner = resolveArtisanRunner();
+
     const output = execFileSync(
-        './vendor/bin/sail',
-        ['artisan', 'tinker', `--execute=${php}`],
+        runner.command,
+        [...runner.baseArgs, 'tinker', '--no-interaction', `--execute=${php}`],
         { encoding: 'utf8' },
     );
     const line = output
@@ -194,7 +222,14 @@ test.describe.serial('POS Back-Office', () => {
         await expect(page).toHaveTitle(/POS Shifts/);
 
         const search = page.getByPlaceholder('Search shift number...');
-        await search.fill(fixtures.shiftNumber);
+        await searchAndWaitForApi(
+            page,
+            search,
+            fixtures.shiftNumber,
+            (url) =>
+                url.includes('/api/pos/shifts') &&
+                new URL(url).searchParams.get('search') === fixtures.shiftNumber,
+        );
 
         const row = page
             .getByRole('row')
