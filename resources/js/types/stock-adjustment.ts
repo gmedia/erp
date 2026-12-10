@@ -28,6 +28,7 @@ export interface StockAdjustmentItem {
 }
 
 export interface StockAdjustment extends BaseEntity {
+    ulid: string;
     adjustment_number: string | null;
     warehouse: { id: number; name: string } | null;
     adjustment_date: string;

@@ -425,13 +425,13 @@ export async function editStockTransfer(
     const firstRow = page.locator('tbody tr').first();
     await firstRow.getByRole('button').last().click();
 
-    await page.getByRole('menuitem', { name: 'Edit' }).click();
-
     // Wait for the GET detail request
     const detailResponse = page.waitForResponse(
-        (r) => !!r.url().match(/\/api\/stock-transfers\/\d+$/) && r.request().method() === 'GET',
+        (r) => !!r.url().match(/\/api\/stock-transfers\/[0-9a-z]{26}$/i) && r.request().method() === 'GET',
         { timeout: 15000 }
     );
+
+    await page.getByRole('menuitem', { name: 'Edit' }).click();
 
     const dialog = page.getByRole('dialog', { name: /Edit Stock Transfer/i });
     await expect(dialog).toBeVisible();

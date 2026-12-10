@@ -236,8 +236,10 @@ export const StockTransferForm = memo<StockTransferFormProps>(
 
         useEffect(() => {
             const loadDetail = async () => {
-                if (!open) return;
-                if (!activeStockTransfer?.id) return;
+                if (!open || !activeStockTransfer?.id) {
+                    loadedIdRef.current = null;
+                    return;
+                }
                 if (loadedIdRef.current === activeStockTransfer.id) return;
                 if (
                     activeStockTransfer.items &&
@@ -249,7 +251,7 @@ export const StockTransferForm = memo<StockTransferFormProps>(
 
                 try {
                     const response = await axios.get(
-                        `/api/stock-transfers/${activeStockTransfer.id}`,
+                        `/api/stock-transfers/${activeStockTransfer.ulid}`,
                     );
                     const data = response.data?.data ?? response.data;
                     form.reset(getStockTransferFormDefaults(data));
@@ -260,7 +262,13 @@ export const StockTransferForm = memo<StockTransferFormProps>(
             };
 
             void loadDetail();
-        }, [open, activeStockTransfer?.id, activeStockTransfer?.items, form]);
+        }, [
+            open,
+            activeStockTransfer?.id,
+            activeStockTransfer?.ulid,
+            activeStockTransfer?.items,
+            form,
+        ]);
 
         return (
             <EntityForm<StockTransferFormInput, StockTransferFormData>
