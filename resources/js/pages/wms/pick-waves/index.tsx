@@ -63,7 +63,7 @@ export default function WmsPickWavesPage() {
         queryFn: async () => {
             const { data } = await axios.get<
                 PaginatedResponse<WarehouseOption>
-            >('/api/warehouses', { params: { per_page: 200 } });
+            >('/api/warehouses', { params: { per_page: 100 } });
 
             return data.data;
         },
@@ -229,6 +229,7 @@ export default function WmsPickWavesPage() {
                     }}
                     isLoading={waves.isLoading}
                     entityName={t('page.wms_pick_waves.title')}
+                    searchPlaceholder="Search..."
                     getExtraActionItems={(wave) => [
                         <DropdownMenuItem
                             key="pick-list"

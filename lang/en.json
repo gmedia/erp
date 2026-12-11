@@ -2425,6 +2425,29 @@
         }
     },
     "page": {
+        "wms_bin_occupancy": {
+        "title": "Bin Occupancy & Utilization",
+        "description": "Current on-hand units and weight/volume/unit utilization per warehouse, zone, and bin.",
+        "bin": "Bin",
+        "bin_type": "Bin type",
+        "on_hand_units": "On-hand units",
+        "unit_utilization": "Unit utilization",
+        "weight": "Weight (kg)",
+        "volume": "Volume (m³)",
+        "flags": "Flags",
+        "empty": "Empty",
+        "quarantine": "Quarantine",
+        "over_capacity": "Over capacity",
+        "all_zones": "All zones",
+        "only_empty": "Empty only",
+        "only_over_capacity": "Over capacity only",
+        "summary_bins": "Bins",
+        "summary_empty": "Empty active bins",
+        "summary_quarantine": "Quarantine bins",
+        "summary_over": "Over capacity",
+        "summary_units": "On-hand units",
+        "summary_units_hint": "Sum of positive stock movements per bin"
+    },
         "wms_locations": {
             "title": "WMS Locations",
             "description": "Manage warehouse zones, racks, and bins for bin-level putaway and picking.",

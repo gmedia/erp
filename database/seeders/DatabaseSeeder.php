@@ -270,6 +270,8 @@ class DatabaseSeeder extends Seeder
             SalesO2cDemoSeeder::class,
             // Prospek, peluang, dan aktivitas CRM di semua tahap; memakai cabang, pelanggan, dan pipeline yang sudah ada (#1162).
             CrmDemoSeeder::class,
+            // Hierarki zona/rak/bin, stok ber-lot per bin, dan wave/batch picking di gudang demo terpisah (T5C1-PR7, #1320).
+            DemoWmsBinWaveSeeder::class,
         ]);
 
         $this->spreadIdenticalAuditTimestamps();

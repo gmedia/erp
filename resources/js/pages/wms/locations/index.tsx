@@ -61,7 +61,7 @@ function useWarehouses() {
         queryFn: async () => {
             const { data } = await axios.get<
                 PaginatedResponse<WarehouseOption>
-            >('/api/warehouses', { params: { per_page: 200 } });
+            >('/api/warehouses', { params: { per_page: 100 } });
 
             return data.data;
         },
@@ -70,7 +70,7 @@ function useWarehouses() {
 
 function useLocations<T>(entity: WmsLocationEntity, enabled: boolean) {
     const [page, setPage] = useState(1);
-    const [perPage, setPerPage] = useState(25);
+    const [perPage, setPerPage] = useState(100);
     const [search, setSearch] = useState('');
     const [warehouseId, setWarehouseId] = useState('');
 
@@ -381,6 +381,7 @@ export default function WmsLocationsPage() {
                     }}
                     onDelete={(record) => setDeleting(record)}
                     entityName={t(`page.wms_locations.tab_${entity}s`)}
+                    searchPlaceholder="Search..."
                 />
             </div>
 

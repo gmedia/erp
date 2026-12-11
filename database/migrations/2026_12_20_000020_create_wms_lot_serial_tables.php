@@ -92,6 +92,13 @@ return new class extends Migration
 
     public function down(): void
     {
+        // Tabel wave/batch picking (2027) mereferensikan product_lots. Saat migrasi ini
+        // di-rollback di luar urutan normal (mis. uji skema), dependen tersebut dilepas
+        // lebih dulu agar FK tidak memblokir drop product_lots.
+        Schema::dropIfExists('warehouse_pick_task_allocations');
+        Schema::dropIfExists('warehouse_pick_tasks');
+        Schema::dropIfExists('warehouse_pick_waves');
+
         Schema::dropIfExists('document_lot_allocations');
         Schema::dropIfExists('stock_movement_lots');
         Schema::dropIfExists('product_serials');

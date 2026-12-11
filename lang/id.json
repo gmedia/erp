@@ -2425,6 +2425,29 @@
         }
     },
     "page": {
+        "wms_bin_occupancy": {
+        "title": "Okupansi & Utilisasi Bin",
+        "description": "Unit on-hand terkini dan utilisasi berat/volume/unit per gudang, zona, dan bin.",
+        "bin": "Bin",
+        "bin_type": "Tipe bin",
+        "on_hand_units": "Unit on-hand",
+        "unit_utilization": "Utilisasi unit",
+        "weight": "Berat (kg)",
+        "volume": "Volume (m³)",
+        "flags": "Penanda",
+        "empty": "Kosong",
+        "quarantine": "Karantina",
+        "over_capacity": "Kelebihan kapasitas",
+        "all_zones": "Semua zona",
+        "only_empty": "Hanya kosong",
+        "only_over_capacity": "Hanya kelebihan kapasitas",
+        "summary_bins": "Bin",
+        "summary_empty": "Bin aktif kosong",
+        "summary_quarantine": "Bin karantina",
+        "summary_over": "Kelebihan kapasitas",
+        "summary_units": "Unit on-hand",
+        "summary_units_hint": "Jumlah pergerakan stok positif per bin"
+    },
         "wms_locations": {
             "title": "Lokasi WMS",
             "description": "Kelola zona, rak, dan bin gudang untuk putaway dan picking level bin.",

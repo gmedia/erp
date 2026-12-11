@@ -720,6 +720,16 @@ class MenuSeeder extends Seeder
                         'url' => 'wms/pick-waves',
                         'child' => [],
                     ],
+                    [
+                        'name' => 'wms_bin_occupancy',
+                        'display_name' => 'Bin Occupancy',
+                        'permissions' => [
+                            'wms_bin_occupancy_report',
+                        ],
+                        'icon' => 'LayoutGrid',
+                        'url' => 'reports/wms-bin-occupancy',
+                        'child' => [],
+                    ],
                 ],
             ],
             [
