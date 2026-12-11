@@ -20,6 +20,8 @@ use App\Http\Requests\ApPayments\StoreApPaymentRequest;
 use App\Http\Requests\ApPayments\UpdateApPaymentRequest;
 use App\Http\Resources\ApPayments\ApPaymentCollection;
 use App\Http\Resources\ApPayments\ApPaymentResource;
+use App\Models\ApDisbursementBatch;
+use App\Models\ApDisbursementBatchItem;
 use App\Models\ApPayment;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -121,7 +123,15 @@ class ApPaymentController extends Controller
             $this->cancelPostedDocument(
                 document: $apPayment,
                 attributes: $validated,
-                blockers: [],
+                blockers: [
+                    [
+                        static fn (ApPayment $payment): bool => ApDisbursementBatchItem::query()
+                            ->where('ap_payment_id', $payment->id)
+                            ->whereHas('batch', fn ($query) => $query->whereIn('status', ApDisbursementBatch::ACTIVE_STATUSES))
+                            ->exists(),
+                        __('banking.h2h_payment_in_active_batch'),
+                    ],
+                ],
                 reference: $apPayment->payment_number,
                 label: 'Payment',
                 reverseJournal: $reverseJournal,

@@ -413,6 +413,32 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'ap_disbursement_batches',
+                'display_name' => 'AP Disbursement Batches (Bank H2H)',
+                'child' => [
+                    [
+                        'name' => 'ap_disbursement_batches.create',
+                        'display_name' => 'Create AP Disbursement Batch',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'ap_disbursement_batches.approve',
+                        'display_name' => 'Approve AP Disbursement Batch',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'ap_disbursement_batches.export',
+                        'display_name' => 'Export AP Disbursement Batch',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'ap_disbursement_batches.cancel',
+                        'display_name' => 'Cancel AP Disbursement Batch',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
                 'name' => 'budget',
                 'display_name' => 'Budget',
                 'child' => [
