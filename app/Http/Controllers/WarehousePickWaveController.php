@@ -7,7 +7,6 @@ use App\Actions\Wms\ConfirmWarehousePickSortationAction;
 use App\Actions\Wms\ConfirmWarehousePickTaskAction;
 use App\Actions\Wms\CreateWarehousePickWaveAction;
 use App\Actions\Wms\ReleaseWarehousePickWaveAction;
-use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Wms\WarehousePickWaveRequest;
@@ -54,7 +53,7 @@ class WarehousePickWaveController extends Controller
             ->with(['warehouse', 'stagingBin', 'creator', 'releaser'])
             ->withCount('tasks');
 
-        $allowedBranchId = $this->allowedBranchId();
+        $allowedBranchId = $this->allowedBranchId($request);
 
         if ($allowedBranchId !== null) {
             $query->whereHas('warehouse', fn (Builder $warehouse) => $warehouse->where('branch_id', $allowedBranchId));
@@ -123,7 +122,7 @@ class WarehousePickWaveController extends Controller
             ? (int) $warehouse->company_id
             : WarehousePickWave::companyIdFromWarehouse($warehouseId);
 
-        $allowedBranchId = $this->allowedBranchId();
+        $allowedBranchId = $this->allowedBranchId($request);
 
         if (($warehouseCompanyId !== null && $warehouseCompanyId !== $companyId)
             || ($allowedBranchId !== null && (int) $warehouse->branch_id !== $allowedBranchId)) {
@@ -257,6 +256,18 @@ class WarehousePickWaveController extends Controller
         return true;
     }
 
+    /**
+     * Scope payload FK divalidasi di `WarehousePickWaveRequest` dengan 422 terlokalisasi
+     * (`wms.pick_wave_scope_mismatch`), bukan 403 generik, agar gudang yang tidak ada dan
+     * gudang perusahaan lain menghasilkan respons yang sama (anti existence-oracle).
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function ensurePayloadInCompanyScope(Request $request, array $validated): void
+    {
+        // Intentionally empty. Payload scope ditangani FormRequest dengan 422 terlokalisasi.
+    }
+
     private function loadWave(WarehousePickWave $wave): WarehousePickWave
     {
         return $wave->load([
@@ -286,19 +297,12 @@ class WarehousePickWaveController extends Controller
         return $user;
     }
 
-    private function activeCompanyId(Request $request): int
-    {
-        $companyId = app(CompanyScopeResolver::class)->resolve($request);
-
-        return $companyId ?? throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
-    }
-
-    private function allowedBranchId(): ?int
+    private function allowedBranchId(Request $request): ?int
     {
         return app(BranchScopeResolver::class)->resolve(
             Auth::user(),
             null,
-            companyId: app(CompanyScopeResolver::class)->resolve(request()),
+            companyId: $this->activeCompanyId($request),
         );
     }
 }

@@ -148,12 +148,8 @@ class WarehousePickWaveRequest extends AuthorizedFormRequest
                 throw $this->scopeMismatch('warehouse_id');
             }
 
-            $allowedBranchId = $this->allowedBranchId();
-
-            if ($allowedBranchId !== null && (int) $warehouse->branch_id !== $allowedBranchId) {
-                throw new NotFoundHttpException;
-            }
-
+            // Cek kepemilikan perusahaan SEBELUM cabang: gudang perusahaan lain harus menghasilkan 422
+            // yang identik dengan gudang tidak ada, bukan 404 yang membocorkan keberadaan gudang.
             // Gudang legacy tanpa company_id: warisi cabang, lalu perusahaan default.
             $companyId = $warehouse->company_id !== null
                 ? (int) $warehouse->company_id
@@ -161,6 +157,12 @@ class WarehousePickWaveRequest extends AuthorizedFormRequest
 
             if ($companyId !== null && $companyId !== $this->activeCompanyId()) {
                 throw $this->scopeMismatch('warehouse_id');
+            }
+
+            $allowedBranchId = $this->allowedBranchId();
+
+            if ($allowedBranchId !== null && (int) $warehouse->branch_id !== $allowedBranchId) {
+                throw new NotFoundHttpException;
             }
         }
 

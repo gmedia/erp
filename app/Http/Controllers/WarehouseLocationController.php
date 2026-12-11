@@ -320,6 +320,23 @@ class WarehouseLocationController extends Controller
         ) {
             throw $this->locationInUse();
         }
+
+        // FK wave/tugas picking memakai RESTRICT: bin yang dirujuk wave/tugas tidak boleh dipindah
+        // gudang (cermin `binDestroy()`), tolak 422 in-use alih-alih data hierarki jadi tidak konsisten.
+        if (
+            $location instanceof WarehouseBin
+            && $warehouseChanged
+            && (
+                WarehousePickWave::query()->where('staging_bin_id', $location->id)->exists()
+                || WarehousePickTask::query()
+                    ->where(fn (Builder $query) => $query
+                        ->where('source_bin_id', $location->id)
+                        ->orWhere('target_staging_bin_id', $location->id))
+                    ->exists()
+            )
+        ) {
+            throw $this->pickWaveInUse();
+        }
     }
 
     /**
