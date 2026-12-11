@@ -454,6 +454,15 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `customer.has_portal_accounts` | 422 | `DELETE /api/customers/{customer}` | This customer still has a portal account and cannot be deleted. |
 | `supplier.has_portal_accounts` | 422 | `DELETE /api/suppliers/{supplier}` | This supplier still has a portal account and cannot be deleted. |
 
+## Guard in-use impor mutasi bank (T5B-PR8, #1300)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `bank_reconciliation.has_statement_imports` | 422 | `DELETE /api/bank-reconciliations/{bank_reconciliation}` | This bank reconciliation has statement imports and cannot be deleted. |
+| `bank_reconciliation.account_locked` | 422 | `PUT /api/bank-reconciliations/{bank_reconciliation}` | The bank account cannot be changed after statement imports exist. |
+| `company.has_bank_statement_imports` | 422 | `DELETE /api/companies/{company}` | This company still has bank statement imports and cannot be deleted. |
+| `account.has_bank_statement_imports` | 422 | `DELETE /api/accounts/{account}` | This account still has bank statement imports and cannot be deleted. |
+
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 
 ## Menambah kode baru
