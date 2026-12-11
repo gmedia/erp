@@ -7,6 +7,7 @@ namespace App\Services\Pjap\Drivers;
 use App\Contracts\Pjap\PjapSubmissionDriver;
 use App\Models\CoretaxExportBatch;
 use App\Models\PjapConfig;
+use App\Services\Webhooks\WebhookUrlValidator;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -33,6 +34,8 @@ class GenericHttpsPjapSubmissionDriver implements PjapSubmissionDriver
         'rejected',
     ];
 
+    public function __construct(private readonly WebhookUrlValidator $urlValidator) {}
+
     public function driverKey(): string
     {
         return PjapConfig::DRIVER_GENERIC_HTTPS;
@@ -46,16 +49,36 @@ class GenericHttpsPjapSubmissionDriver implements PjapSubmissionDriver
             return $this->result('failed', null, 'endpoint_url_missing', 'PJAP endpoint URL is not configured.');
         }
 
+        // Guard SSRF + DNS-rebinding diulang tepat sebelum percobaan kirim (bukan hanya saat simpan
+        // konfigurasi). URL privat/http/metadata/kredensial ditolak 422 sebelum panggilan keluar.
+        $target = $this->urlValidator->validate($endpoint);
+
         $document = $this->documentPayload($batch);
 
         if ($document === null) {
             return $this->result('failed', null, 'document_missing', 'The export file is missing from storage.');
         }
 
+        $curlOptions = [
+            CURLOPT_PROTOCOLS => $target->scheme === 'https' ? CURLPROTO_HTTPS : CURLPROTO_HTTP,
+            CURLOPT_MAXREDIRS => 0,
+        ];
+
+        // Host literal IP tidak butuh pin DNS (dan entri RESOLVE untuk `[v6]` tidak pernah cocok).
+        $resolveEntry = $target->curlResolveEntry();
+
+        if ($resolveEntry !== null) {
+            $curlOptions[CURLOPT_RESOLVE] = [$resolveEntry];
+        }
+
         $request = Http::acceptJson()
             ->asJson()
             ->timeout(self::TIMEOUT_SECONDS)
-            ->withHeaders(['Idempotency-Key' => $idempotencyKey]);
+            ->withHeaders(['Idempotency-Key' => $idempotencyKey])
+            ->withOptions([
+                'allow_redirects' => false,
+                'curl' => $curlOptions,
+            ]);
 
         $apiKey = trim((string) $config->api_key_encrypted);
 
@@ -64,7 +87,7 @@ class GenericHttpsPjapSubmissionDriver implements PjapSubmissionDriver
         }
 
         try {
-            $response = $request->post($endpoint, [
+            $response = $request->post($target->url, [
                 'idempotency_key' => $idempotencyKey,
                 'batch' => [
                     'company_id' => $batch->company_id,

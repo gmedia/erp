@@ -8673,6 +8673,8 @@
     "company.cannot_delete_has_bank_statement_imports": "Perusahaan ini masih memiliki impor mutasi bank dan tidak dapat dihapus.",
     "company.cannot_delete_has_bank_reconciliation_rules": "Perusahaan ini masih memiliki aturan pencocokan rekonsiliasi bank dan tidak dapat dihapus.",
     "company.cannot_delete_has_portal_accounts": "Perusahaan ini masih memiliki akun portal dan tidak dapat dihapus.",
+    "company.cannot_delete_has_pjap_config": "Perusahaan ini masih memiliki konfigurasi PJAP dan tidak dapat dihapus.",
+    "company.cannot_delete_has_pjap_submissions": "Perusahaan ini masih memiliki riwayat pengiriman PJAP dan tidak dapat dihapus.",
     "customer.cannot_delete_has_portal_accounts": "Pelanggan ini masih memiliki akun portal dan tidak dapat dihapus.",
     "supplier.cannot_delete_has_portal_accounts": "Pemasok ini masih memiliki akun portal dan tidak dapat dihapus.",
     "company.cannot_deactivate_default": "Perusahaan default tidak dapat dinonaktifkan atau dicabut status defaultnya.",

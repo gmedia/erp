@@ -3,11 +3,15 @@
 namespace App\Http\Controllers\Tax;
 
 use App\Actions\Tax\SubmitCoretaxBatchToPjapAction;
+use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
+use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Models\CoretaxExportBatch;
 use App\Models\PjapConfig;
 use App\Models\PjapSubmission;
+use App\Services\Tax\CoretaxPayrollAccessGate;
+use App\Services\Webhooks\WebhookUrlValidator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,9 +28,14 @@ use Illuminate\Validation\Rule;
  */
 class PjapController extends Controller
 {
+    use EnforcesBranchRecordScope;
+    use ResolvesBranchScope;
     use ResolvesCompanyScope;
 
-    public function __construct(private readonly SubmitCoretaxBatchToPjapAction $submitAction) {}
+    public function __construct(
+        private readonly SubmitCoretaxBatchToPjapAction $submitAction,
+        private readonly CoretaxPayrollAccessGate $payrollGate,
+    ) {}
 
     public function showConfig(Request $request): JsonResponse
     {
@@ -44,21 +53,37 @@ class PjapController extends Controller
         $willBeActive = $request->has('is_active')
             ? $request->boolean('is_active')
             : (bool) ($existing->is_active ?? false);
+        $existingEndpoint = trim((string) ($existing?->endpoint_url ?? ''));
 
         $validated = $request->validate([
             'driver' => ['sometimes', 'string', Rule::in(array_keys(SubmitCoretaxBatchToPjapAction::drivers()))],
-            'endpoint_url' => ['nullable', 'url', 'max:2048', Rule::requiredIf($willBeActive)],
+            // `endpoint_url` hanya wajib bila aktivasi dan URL efektif (payload atau tersimpan) kosong.
+            'endpoint_url' => [
+                'nullable',
+                'url',
+                'max:2048',
+                Rule::requiredIf(fn (): bool => $willBeActive
+                    && trim((string) $request->input('endpoint_url', $existingEndpoint)) === ''),
+            ],
             'api_key' => ['nullable', 'string', 'min:8', 'max:4096'],
             'webhook_secret' => ['nullable', 'string', 'min:8', 'max:4096'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
+
+        // Guard SSRF + DNS-rebinding untuk URL yang dikirim (nonaktif = tidak ada panggilan keluar).
+        if (array_key_exists('endpoint_url', $validated) && $validated['endpoint_url'] !== null) {
+            app(WebhookUrlValidator::class)->validate((string) $validated['endpoint_url']);
+        }
 
         $config = DB::transaction(function () use ($request, $validated, $existing, $companyId, $willBeActive): PjapConfig {
             $config = $existing ?? new PjapConfig(['company_id' => $companyId]);
 
             $config->fill([
                 'driver' => $validated['driver'] ?? $config->driver ?? PjapConfig::DRIVER_GENERIC_HTTPS,
-                'endpoint_url' => $validated['endpoint_url'] ?? null,
+                // PUT parsial tanpa `endpoint_url` tidak boleh menghapus URL tersimpan.
+                'endpoint_url' => array_key_exists('endpoint_url', $validated)
+                    ? $validated['endpoint_url']
+                    : $config->endpoint_url,
                 'is_active' => $willBeActive,
                 'updated_by_user_id' => $request->user()?->id,
             ]);
@@ -81,6 +106,9 @@ class PjapController extends Controller
 
     public function submit(Request $request, CoretaxExportBatch $coretaxExportBatch): JsonResponse
     {
+        $this->ensureRecordInAllowedBranch($coretaxExportBatch->branch_id, $this->resolveBranchScope(null));
+        $this->payrollGate->authorize($request->user(), $coretaxExportBatch->export_type);
+
         $submission = $this->submitAction->execute(
             $coretaxExportBatch,
             $this->activeCompanyId($request),
@@ -92,6 +120,9 @@ class PjapController extends Controller
 
     public function submissions(Request $request, CoretaxExportBatch $coretaxExportBatch): JsonResponse
     {
+        $this->ensureRecordInAllowedBranch($coretaxExportBatch->branch_id, $this->resolveBranchScope(null));
+        $this->payrollGate->authorize($request->user(), $coretaxExportBatch->export_type);
+
         $items = PjapSubmission::query()
             ->where('company_id', $this->activeCompanyId($request))
             ->where('coretax_export_batch_id', $coretaxExportBatch->id)

@@ -64,6 +64,8 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `company.has_subsidiaries` | 422 | `DELETE /api/companies/{company}` | This company still has subsidiaries and cannot be deleted. |
 | `company.has_employments` | 422 | `DELETE /api/companies/{company}` | The company still has employment records and cannot be deleted. |
 | `company.has_consolidation` | 422 | `DELETE /api/companies/{company}` | The company is used in consolidation runs and cannot be deleted. |
+| `company.has_pjap_config` | 422 | `DELETE /api/companies/{company}` | This company still has a PJAP configuration and cannot be deleted. |
+| `company.has_pjap_submissions` | 422 | `DELETE /api/companies/{company}` | This company still has PJAP submission history and cannot be deleted. |
 | `company.logo_upload_failed` | 422 | `POST/PUT /api/companies` | Failed to store the company logo. Please upload it again. |
 | `api_key.invalid` | 401 | `/api/external/v1/*` | The API key is missing or invalid. |
 | `api_key.revoked` | 401 | `/api/external/v1/*` | This API key has been revoked. |
