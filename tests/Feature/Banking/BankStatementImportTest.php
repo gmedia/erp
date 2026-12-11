@@ -14,7 +14,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
+use Tests\Support\Banking\CustomFixedBankStatementParser;
 
+use function Pest\Laravel\deleteJson;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
 use function Pest\Laravel\putJson;
@@ -31,6 +33,9 @@ beforeEach(function () {
     $this->user = createTestUserWithPermissions([
         'bank_reconciliation',
         'bank_reconciliation.edit',
+        'bank_reconciliation.delete',
+        'account',
+        'account.delete',
         'view_all_branches',
     ]);
 
@@ -147,7 +152,8 @@ test('imports through the real chunked upload api flow', function () {
         ->assertJsonPath('data.total_debit', '10.00')
         ->assertJsonPath('data.total_credit', '0.00');
 
-    expect(BankStatementLine::count())->toBe(1);
+    expect(BankStatementLine::count())->toBe(1)
+        ->and(BankStatementLine::query()->firstOrFail()->running_balance)->toBeNull();
 });
 
 test('re-importing an overlapping statement skips duplicate lines idempotently', function () {
@@ -320,4 +326,92 @@ test('lists imported statement lines with id and ulid', function () {
                 'match_status',
             ]],
         ]);
+});
+
+test('imports through a custom bank statement parser driver registered in config', function () {
+    config()->set('banking.statement_drivers.custom_fixed', CustomFixedBankStatementParser::class);
+
+    $upload = bsiUpload($this->user, 'custom driver payload');
+
+    postJson(
+        "/api/bank-reconciliations/{$this->reconciliation->ulid}/statement-imports",
+        bsiPayload($upload, ['driver' => 'custom_fixed']),
+    )
+        ->assertCreated()
+        ->assertJsonPath('data.driver', 'custom_fixed')
+        ->assertJsonPath('data.imported_rows_count', 1)
+        ->assertJsonPath('data.total_debit', '0.00')
+        ->assertJsonPath('data.total_credit', '100.00');
+
+    expect(BankStatementLine::query()->firstOrFail()->description)->toBe('Custom driver row');
+});
+
+test('rejects an amount that exceeds the decimal(18,2) column capacity with 422', function () {
+    $csv = "date,description,amount\n2026-01-02,Oversized,12345678901234567.00\n";
+    $upload = bsiUpload($this->user, $csv);
+
+    postJson(
+        "/api/bank-reconciliations/{$this->reconciliation->ulid}/statement-imports",
+        bsiPayload($upload),
+    )->assertUnprocessable()->assertJsonValidationErrors('upload_id');
+
+    expect(BankStatementImport::count())->toBe(0)
+        ->and(BankStatementLine::count())->toBe(0);
+});
+
+test('rejects an empty payload to a cross-company ulid with 404 before validation', function () {
+    $otherCompany = Company::factory()->create();
+    $otherBranch = Branch::factory()->create(['company_id' => $otherCompany->id]);
+    $foreign = BankReconciliation::factory()->create([
+        'account_id' => Account::factory()->create()->id,
+        'branch_id' => $otherBranch->id,
+        'fiscal_year_id' => FiscalYear::factory()->create(['status' => 'open'])->id,
+        'status' => 'in_progress',
+    ]);
+
+    postJson("/api/bank-reconciliations/{$foreign->ulid}/statement-imports", [])
+        ->assertNotFound();
+});
+
+test('blocks deleting a bank reconciliation that has statement imports', function () {
+    postJson(
+        "/api/bank-reconciliations/{$this->reconciliation->ulid}/statement-imports",
+        bsiPayload(bsiUpload($this->user, "date,description,amount\n2026-01-02,Fee,10\n")),
+    )->assertCreated();
+
+    deleteJson("/api/bank-reconciliations/{$this->reconciliation->ulid}")
+        ->assertUnprocessable()
+        ->assertJsonPath('error_code', 'bank_reconciliation.has_statement_imports');
+
+    expect(BankReconciliation::query()->whereKey($this->reconciliation->id)->exists())->toBeTrue();
+});
+
+test('blocks changing the bank account after statement imports exist', function () {
+    postJson(
+        "/api/bank-reconciliations/{$this->reconciliation->ulid}/statement-imports",
+        bsiPayload(bsiUpload($this->user, "date,description,amount\n2026-01-02,Fee,10\n")),
+    )->assertCreated();
+
+    putJson("/api/bank-reconciliations/{$this->reconciliation->ulid}", [
+        'account_id' => Account::factory()->create()->id,
+        'fiscal_year_id' => $this->reconciliation->fiscal_year_id,
+        'reconciliation_date' => $this->reconciliation->reconciliation_date->format('Y-m-d'),
+        'period_start' => $this->reconciliation->period_start->format('Y-m-d'),
+        'period_end' => $this->reconciliation->period_end->format('Y-m-d'),
+        'statement_balance' => (string) $this->reconciliation->statement_balance,
+        'book_balance' => (string) $this->reconciliation->book_balance,
+    ])
+        ->assertUnprocessable()
+        ->assertJsonPath('error_code', 'bank_reconciliation.account_locked');
+});
+
+test('blocks deleting an account that has bank statement imports', function () {
+    postJson(
+        "/api/bank-reconciliations/{$this->reconciliation->ulid}/statement-imports",
+        bsiPayload(bsiUpload($this->user, "date,description,amount\n2026-01-02,Fee,10\n")),
+    )->assertCreated();
+
+    deleteJson("/api/accounts/{$this->account->id}")
+        ->assertUnprocessable()
+        ->assertJsonPath('error_code', 'account.has_bank_statement_imports');
 });

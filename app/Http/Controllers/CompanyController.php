@@ -8,6 +8,7 @@ use App\Http\Requests\Companies\IndexCompanyRequest;
 use App\Http\Requests\Companies\StoreCompanyRequest;
 use App\Http\Requests\Companies\UpdateCompanyRequest;
 use App\Http\Resources\Companies\CompanyResource;
+use App\Models\BankStatementImport;
 use App\Models\Company;
 use App\Models\ConsolidationElimination;
 use App\Models\ConsolidationRun;
@@ -177,6 +178,15 @@ class CompanyController extends Controller
 
         if (IntercompanyTransaction::referencesMaster('company', (int) $company->id)) {
             throw ApiErrorException::translated(422, 'intercompany.in_use', 'intercompany.in_use');
+        }
+
+        // FK bank_statement_imports.company_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
+        if (BankStatementImport::query()->where('company_id', $company->id)->exists()) {
+            throw ApiErrorException::translated(
+                422,
+                'company.has_bank_statement_imports',
+                'company.cannot_delete_has_bank_statement_imports',
+            );
         }
 
         // FK employments.company_id bersifat CASCADE: tanpa guard ini data kepegawaian ikut terhapus diam-diam.
