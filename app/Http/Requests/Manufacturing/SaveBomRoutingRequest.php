@@ -5,6 +5,7 @@ namespace App\Http\Requests\Manufacturing;
 use App\Domain\Company\CompanyScopeResolver;
 use App\Models\BillOfMaterial;
 use App\Models\BomRouting;
+use App\Models\BomVersion;
 use App\Models\WorkCenter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator as ValidatorFacade;
@@ -44,7 +45,7 @@ class SaveBomRoutingRequest
                 ? (int) $request->input('bill_of_material_id')
                 : $current?->bill_of_material_id;
 
-            self::validateBillOfMaterial($validator, $billOfMaterialId, $companyId);
+            self::validateBillOfMaterial($validator, $billOfMaterialId, $companyId, $scopedBranchId);
 
             if (array_key_exists('operations', $data)) {
                 self::validateWorkCenters($validator, $data['operations'], $companyId, $scopedBranchId);
@@ -91,11 +92,11 @@ class SaveBomRoutingRequest
         ];
     }
 
-    private static function validateBillOfMaterial(Validator $validator, ?int $billOfMaterialId, int $companyId): void
+    private static function validateBillOfMaterial(Validator $validator, ?int $billOfMaterialId, int $companyId, ?int $scopedBranchId): void
     {
         $line = $billOfMaterialId === null
             ? null
-            : BillOfMaterial::query()->with('version.header:id,company_id')->find($billOfMaterialId);
+            : BillOfMaterial::query()->with('version.header:id,company_id,branch_id')->find($billOfMaterialId);
 
         if ($line === null) {
             $validator->errors()->add('bill_of_material_id', __('manufacturing.bill_of_material_not_found'));
@@ -110,6 +111,22 @@ class SaveBomRoutingRequest
 
         if ($effectiveCompanyId !== $companyId) {
             $validator->errors()->add('bill_of_material_id', __('manufacturing.bill_of_material_not_found'));
+
+            return;
+        }
+
+        // Routing hanya untuk versi BOM aktif; versi draft adalah jalur pembuatan yang paling mudah dijangkau.
+        if ($line->version->status !== BomVersion::STATUS_ACTIVE) {
+            $validator->errors()->add('bill_of_material_id', __('manufacturing.bom_version_must_be_active'));
+
+            return;
+        }
+
+        // Isolasi cabang header BOM: `branch_id` null = BOM bersama yang boleh dipakai cabang mana pun.
+        $headerBranchId = $line->version->header->branch_id;
+
+        if ($scopedBranchId !== null && $headerBranchId !== null && (int) $headerBranchId !== $scopedBranchId) {
+            $validator->errors()->add('bill_of_material_id', __('manufacturing.scope_mismatch'));
         }
     }
 

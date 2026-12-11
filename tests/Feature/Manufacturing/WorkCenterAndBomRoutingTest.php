@@ -421,3 +421,113 @@ it('guards deletion of in-use work centers, BOMs, companies, and branches', func
     deleteJson("/api/bom-routings/{$routing->json('data.ulid')}")->assertNoContent();
     deleteJson("/api/work-centers/{$center->ulid}")->assertNoContent();
 });
+
+it('blocks replacing BOM lines that are referenced by a routing', function () {
+    ['company' => $company] = t6bCompanyBranch();
+    $bom = t6bBom($company);
+    t6bActor(['bom', 'bom.edit']);
+
+    // Versi draft kedua pada header yang sama; barisnya sudah dirujuk routing warisan.
+    $draft = BomVersion::factory()->create([
+        'bom_header_id' => $bom['header']->id,
+        'version_number' => 2,
+        'status' => BomVersion::STATUS_DRAFT,
+    ]);
+    $draftLine = BillOfMaterial::factory()->create([
+        'company_id' => $company->id,
+        'bom_version_id' => $draft->id,
+        'finished_product_id' => $bom['header']->finished_product_id,
+        'raw_material_id' => $bom['line']->raw_material_id,
+        'quantity' => '1',
+        'waste_percentage' => '0',
+        'unit_id' => $bom['line']->unit_id,
+    ]);
+    BomRouting::query()->create([
+        'company_id' => $company->id,
+        'bill_of_material_id' => $draftLine->id,
+        'code' => 'RT-LEGACY',
+        'name' => 'Routing Warisan',
+    ]);
+
+    putJson("/api/boms/{$bom['header']->ulid}", [
+        'version_ulid' => $draft->ulid,
+        'lines' => [[
+            'raw_material_id' => $bom['line']->raw_material_id,
+            'quantity' => '5',
+            'waste_percentage' => '0',
+            'unit_id' => $bom['line']->unit_id,
+        ]],
+    ])->assertStatus(422)
+        ->assertJsonPath('error_code', 'manufacturing.bom_routing_in_use');
+
+    // Baris tidak terhapus saat guard menolak: 422, bukan 500 dari FK restrict.
+    expect(BillOfMaterial::query()->whereKey($draftLine->id)->exists())->toBeTrue();
+});
+
+it('rejects routing creation on a non-active BOM version', function () {
+    ['company' => $company] = t6bCompanyBranch();
+    $bom = t6bBom($company);
+    $bom['version']->update(['status' => BomVersion::STATUS_DRAFT]);
+    t6bActor();
+
+    $center = WorkCenter::query()->create([
+        ...t6bWorkCenterPayload(['code' => 'WC-DRAFT']),
+        'company_id' => $company->id,
+    ]);
+
+    postJson('/api/bom-routings', t6bRoutingPayload($bom['line']->id, [
+        t6bOperation($center->id, 1),
+    ]))->assertStatus(422)
+        ->assertJsonPath('message', 'Only an active BOM version can have a routing.');
+});
+
+it('rejects update and delete of shared work centers for branch-scoped users', function () {
+    ['company' => $company, 'branch' => $branch] = t6bCompanyBranch();
+    t6bActor([], $branch);
+
+    $shared = WorkCenter::query()->create([
+        ...t6bWorkCenterPayload(['code' => 'WC-SHARED', 'branch_id' => null]),
+        'company_id' => $company->id,
+    ]);
+
+    // Baca tetap boleh: work center bersama terlihat semua cabang.
+    getJson("/api/work-centers/{$shared->ulid}")->assertOk()->assertJsonPath('data.branch_id', null);
+
+    putJson("/api/work-centers/{$shared->ulid}", ['name' => 'Nama Baru'])->assertNotFound();
+    deleteJson("/api/work-centers/{$shared->ulid}")->assertNotFound();
+
+    expect(WorkCenter::query()->whereKey($shared->id)->exists())->toBeTrue();
+});
+
+it('isolates routings by BOM header branch for branch-scoped users', function () {
+    ['company' => $company, 'branch' => $branchA] = t6bCompanyBranch();
+    $branchB = Branch::factory()->create(['company_id' => $company->id]);
+    t6bActor([], $branchA);
+
+    $centerA = WorkCenter::query()->create([
+        ...t6bWorkCenterPayload(['code' => 'WC-BRANCH-A', 'branch_id' => $branchA->id]),
+        'company_id' => $company->id,
+    ]);
+    $bomB = t6bBom($company, $branchB);
+
+    // Membuat routing pada BOM cabang lain ditolak 422 seragam.
+    postJson('/api/bom-routings', t6bRoutingPayload($bomB['line']->id, [
+        t6bOperation($centerA->id, 1),
+    ]))->assertStatus(422)
+        ->assertJsonPath('message', 'The selected record does not belong to your branch.');
+
+    // Routing yang sudah ada pada BOM cabang lain tidak terlihat dan tidak dapat diubah/dihapus.
+    $foreignRouting = BomRouting::query()->create([
+        'company_id' => $company->id,
+        'bill_of_material_id' => $bomB['line']->id,
+        'code' => 'RT-BRANCH-B',
+        'name' => 'Routing Cabang B',
+    ]);
+
+    getJson("/api/bom-routings/{$foreignRouting->ulid}")->assertNotFound();
+    putJson("/api/bom-routings/{$foreignRouting->ulid}", ['name' => 'Hijack'])->assertNotFound();
+    deleteJson("/api/bom-routings/{$foreignRouting->ulid}")->assertNotFound();
+
+    // Index menyembunyikan routing cabang lain (hasil kosong seragam).
+    expect(getJson('/api/bom-routings')->json('data'))->toBe([]);
+});
