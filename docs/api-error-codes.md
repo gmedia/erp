@@ -446,6 +446,18 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `customer.has_portal_accounts` | 422 | `DELETE /api/customers/{customer}` | This customer still has a portal account and cannot be deleted. |
 | `supplier.has_portal_accounts` | 422 | `DELETE /api/suppliers/{supplier}` | This supplier still has a portal account and cannot be deleted. |
 
+| `qc.scope_mismatch` | 422 | `POST/PUT /api/qc-inspection-plans`, `POST/PUT /api/qc-inspections` | The selected branch, product, category, lot, or inspection plan does not belong to the active company or your branch. |
+| `qc.source_mismatch` | 422 | `POST/PUT /api/qc-inspections` | The source document does not belong to the same company and branch as this inspection. |
+| `qc.quantity_invariant_violated` | 422 | `POST /api/qc-inspections/{qcInspection}/record`, `POST/PUT /api/qc-inspections` | The sum of passed and failed quantities cannot exceed the inspected quantity. |
+| `qc.invalid_status_transition` | 422 | `POST /api/qc-inspections/{qcInspection}/record` | This inspection status transition is not allowed. |
+| `qc.plan_code_duplicate` | 422 | `POST/PUT /api/qc-inspection-plans` | This QC inspection plan code is already used in this company. |
+| `qc.inspection_number_duplicate` | 422 | `POST/PUT /api/qc-inspections` | This inspection number is already used in this company. |
+| `qc.plan_in_use` | 422 | `DELETE /api/qc-inspection-plans/{qcInspectionPlan}` | This QC inspection plan is still referenced by inspection records and cannot be deleted. |
+| `qc.product_in_use` | 422 | `DELETE /api/products/{product}` | This product is still referenced by QC inspection records and cannot be deleted. |
+| `qc.product_category_in_use` | 422 | `DELETE /api/product-categories/{productCategory}` | This product category is still referenced by QC inspection plans and cannot be deleted. |
+| `qc.branch_in_use` | 422 | `DELETE /api/branches/{branch}` | This branch is still referenced by QC inspection records and cannot be deleted. |
+| `qc.company_in_use` | 422 | `DELETE /api/companies/{company}` | This company is still referenced by QC inspection records and cannot be deleted. |
+
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 
 ## Menambah kode baru

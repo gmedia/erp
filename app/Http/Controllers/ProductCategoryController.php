@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\ProductCategories\ExportProductCategoriesAction;
 use App\Actions\ProductCategories\IndexProductCategoriesAction;
+use App\Exceptions\ApiErrorException;
 use App\Http\Requests\ProductCategories\ExportProductCategoryRequest;
 use App\Http\Requests\ProductCategories\IndexProductCategoryRequest;
 use App\Http\Requests\ProductCategories\StoreProductCategoryRequest;
@@ -11,6 +12,7 @@ use App\Http\Requests\ProductCategories\UpdateProductCategoryRequest;
 use App\Http\Resources\ProductCategories\ProductCategoryCollection;
 use App\Http\Resources\ProductCategories\ProductCategoryResource;
 use App\Models\ProductCategory;
+use App\Models\QcInspectionPlan;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -67,6 +69,11 @@ class ProductCategoryController extends Controller
      */
     public function destroy(ProductCategory $productCategory): JsonResponse
     {
+        // FK qc_inspection_plans.product_category_id RESTRICT: 422 in-use, bukan 500.
+        if (QcInspectionPlan::query()->where('product_category_id', $productCategory->id)->exists()) {
+            throw ApiErrorException::translated(422, 'qc.product_category_in_use', 'qc_api.product_category_in_use');
+        }
+
         return $this->destroyModel($productCategory);
     }
 
