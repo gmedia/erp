@@ -122,7 +122,7 @@ class WarehousePickWaveController extends Controller
             ? (int) $warehouse->company_id
             : WarehousePickWave::companyIdFromWarehouse($warehouseId);
 
-        $allowedBranchId = $this->allowedBranchId();
+        $allowedBranchId = $this->allowedBranchId($request);
 
         if (($warehouseCompanyId !== null && $warehouseCompanyId !== $companyId)
             || ($allowedBranchId !== null && (int) $warehouse->branch_id !== $allowedBranchId)) {
