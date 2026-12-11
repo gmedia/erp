@@ -26,6 +26,7 @@ import { toast } from 'sonner';
 
 interface Loan {
     id: number;
+    ulid: string;
     code: string;
     start_at: string;
     end_at: string;
@@ -66,7 +67,7 @@ export default function VehicleLoanPickupPage() {
         }
     }
 
-    const selected = loans.find((loan) => String(loan.id) === loanId);
+    const selected = loans.find((loan) => loan.ulid === loanId);
 
     async function submit() {
         const submittedLoanId = loanId;
@@ -178,7 +179,7 @@ export default function VehicleLoanPickupPage() {
                                     {loans.map((loan) => (
                                         <SelectItem
                                             key={loan.id}
-                                            value={String(loan.id)}
+                                            value={loan.ulid}
                                         >
                                             {loan.code} —{' '}
                                             {loan.plate_number ??

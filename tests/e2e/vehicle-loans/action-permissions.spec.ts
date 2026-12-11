@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expectResponseOk, login } from '../helpers';
+import { resolveArtisanRunner } from '../php-runner';
 import { VEHICLE_LOAN_REQUEST_PATH } from './helpers';
 
 const enPage = (
@@ -41,9 +42,10 @@ const FIXTURE_PHP = [
 ].join('\n');
 
 function ensureVehicleLoanFixtures(): void {
+    const runner = resolveArtisanRunner();
     execFileSync(
-        './vendor/bin/sail',
-        ['artisan', 'tinker', `--execute=${FIXTURE_PHP}`],
+        runner.command,
+        [...runner.baseArgs, 'tinker', `--execute=${FIXTURE_PHP}`],
         { stdio: 'inherit' },
     );
 }

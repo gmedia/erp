@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
 use Carbon\Carbon;
 use Database\Factories\VehicleLoanPickupFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * @property int $id
+ * @property string $ulid
  * @property int $vehicle_loan_id
  * @property int $requester_id
  * @property string $photo_mode
@@ -32,6 +34,7 @@ class VehicleLoanPickup extends Model
 {
     /** @use HasFactory<VehicleLoanPickupFactory> */
     use HasFactory;
+    use HasPublicUlid;
 
     /**
      * @var list<string>

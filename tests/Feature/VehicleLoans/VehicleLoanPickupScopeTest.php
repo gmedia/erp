@@ -142,7 +142,7 @@ it('keeps the pickup queue aligned with the pickup action authorization', functi
 
     $ownSelfie = completedChunkedUpload($requester, 'vehicle_loan_selfie', 'selfie.jpg');
 
-    postJson("/api/vehicle-loans/{$ownApproved->id}/pickups", [
+    postJson("/api/vehicle-loans/{$ownApproved->ulid}/pickups", [
         'photo_mode' => 'with_driver',
         'selfie_upload_id' => $ownSelfie->id,
     ])->assertCreated();
@@ -151,7 +151,7 @@ it('keeps the pickup queue aligned with the pickup action authorization', functi
     // lolos, lalu pemeriksaan pemilik loan (403) yang menolak.
     $freshSelfie = completedChunkedUpload($requester, 'vehicle_loan_selfie', 'selfie.jpg');
 
-    postJson("/api/vehicle-loans/{$otherApproved->id}/pickups", [
+    postJson("/api/vehicle-loans/{$otherApproved->ulid}/pickups", [
         'photo_mode' => 'with_driver',
         'selfie_upload_id' => $freshSelfie->id,
     ])

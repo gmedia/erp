@@ -41,7 +41,7 @@ class VehicleLoanDueEvent implements NotifiableEvent
 
     public function targetUrl(): string
     {
-        return '/vehicle-loans/' . $this->loan->id;
+        return '/vehicle-loans/' . $this->loan->ulid;
     }
 
     public function dedupeIdentity(): string

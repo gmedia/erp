@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
 use Carbon\Carbon;
 use Database\Factories\VehicleDriverFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property int $id
+ * @property string $ulid
  * @property int $employee_id
  * @property string|null $license_number
  * @property string|null $license_type
@@ -26,6 +28,7 @@ class VehicleDriver extends Model
 {
     /** @use HasFactory<VehicleDriverFactory> */
     use HasFactory;
+    use HasPublicUlid;
 
     /**
      * @var list<string>

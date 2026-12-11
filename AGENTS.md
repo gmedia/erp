@@ -93,7 +93,7 @@ Host RAM/CPU is limited. Parallel `Read`/`Edit`/`task` batches have **killed Ope
 - **Pest satu proses & ber-timeout**: jangan menjalankan dua proses Pest bersamaan (DB `testing` saling mengunci) — cek `pgrep -af 'artisan test|vendor/bin/pest'` dulu; bungkus dengan `timeout` dan alihkan log ke `/tmp/opencode/`. Test yang butuh data seed memanggil seeder spesifik di test (`$this->seed(CoaSeeder::class)`). Untuk test baca-saja yang butuh seluruh data demo, gunakan trait `Tests\Concerns\RefreshDatabaseSeededOnce`: trait men-seed `DatabaseSeeder` sekali per proses (bukan per test) lalu membungkus tiap test dengan transaksi rollback.
 - **E2E lokal ramping**: jalankan hanya spec yang diubah/ditambah (+ maksimal satu spec modul yang langsung terdampak), sekali; `--last-failed` sekali bila perlu. Folder modul penuh dan suite besar diserahkan ke CI.
 
-- **E2E Octane mingguan** (`.github/workflows/e2e-octane.yml`, Minggu 19:00 UTC + manual, 6 shard): menjalankan E2E dengan `octane:swoole` lewat `docker-compose.override.yml` (`SUPERVISOR_PHP_COMMAND`), tidak menahan merge; `tests.yml` tidak diubah.
+- **E2E Octane mingguan** (`.github/workflows/e2e-octane.yml`, Minggu 19:00 UTC + manual, 6 shard): menjalankan E2E dengan dua node `octane:swoole` stateless di belakang LB Nginx round-robin (`SAIL_FILES=docker-compose.yml:docker/compose/docker-compose.octane-ha.yml`) berbagi MariaDB/Valkey/MinIO, tidak menahan merge; `tests.yml` tidak diubah.
 
 ### Verifikasi & Lingkup Sebelum Push
 

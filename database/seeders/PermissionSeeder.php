@@ -98,6 +98,27 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'warehouse_location',
+                'display_name' => 'Warehouse Location (Zone/Rack/Bin)',
+                'child' => [
+                    [
+                        'name' => 'warehouse_location.create',
+                        'display_name' => 'Create Warehouse Location',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'warehouse_location.edit',
+                        'display_name' => 'Edit Warehouse Location',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'warehouse_location.delete',
+                        'display_name' => 'Delete Warehouse Location',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
                 'name' => 'purchase_request',
                 'display_name' => 'Purchase Request',
                 'child' => [
@@ -387,6 +408,32 @@ class PermissionSeeder extends Seeder
                     [
                         'name' => 'bank_reconciliation.delete',
                         'display_name' => 'Delete Bank Reconciliation',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'ap_disbursement_batches',
+                'display_name' => 'AP Disbursement Batches (Bank H2H)',
+                'child' => [
+                    [
+                        'name' => 'ap_disbursement_batches.create',
+                        'display_name' => 'Create AP Disbursement Batch',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'ap_disbursement_batches.approve',
+                        'display_name' => 'Approve AP Disbursement Batch',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'ap_disbursement_batches.export',
+                        'display_name' => 'Export AP Disbursement Batch',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'ap_disbursement_batches.cancel',
+                        'display_name' => 'Cancel AP Disbursement Batch',
                         'child' => [],
                     ],
                 ],
