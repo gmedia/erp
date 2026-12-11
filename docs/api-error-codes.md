@@ -98,6 +98,16 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `payment_gateway.intent_not_in_review` | 422 | `POST /api/payment-intents/{paymentIntent}/replay` (status bukan `late_period_review`) | Only payments awaiting period review can be replayed. |
 | `payment_gateway.period_still_closed` | 422 | `POST /api/payment-intents/{paymentIntent}/replay` (periode/COA belum siap) | The posting period or chart of accounts is still not ready. Open the fiscal period or complete the account mapping, then replay again. |
 | `payment_gateway.config_in_use` | 422 | `DELETE /api/payment-gateway-configs/{paymentGatewayConfig}` (sudah punya payment intent atau riwayat webhook) | This configuration already has payment instructions or webhook history and cannot be deleted. Deactivate it instead. |
+| `banking.h2h_self_approval_forbidden` | 403 | `POST /api/ap-disbursement-batches/{apDisbursementBatch}/approve` (pembuat batch = penyetuju) | The preparer cannot approve their own H2H disbursement batch. |
+| `banking.h2h_batch_not_draft` | 422 | `POST /api/ap-disbursement-batches/{apDisbursementBatch}/approve` (status bukan `draft`) | Only draft H2H disbursement batches can be approved. |
+| `banking.h2h_batch_not_approved` | 422 | `POST /api/ap-disbursement-batches/{apDisbursementBatch}/export` (status bukan `approved`) | Only approved H2H disbursement batches can be exported. |
+| `banking.h2h_batch_not_exported` | 422 | `GET /api/ap-disbursement-batches/{apDisbursementBatch}/download` (status bukan `exported`) | The H2H disbursement batch has not been exported yet. |
+| `banking.h2h_batch_not_cancellable` | 422 | `POST /api/ap-disbursement-batches/{apDisbursementBatch}/cancel` (status `exported`/`cancelled`) | Only draft or approved H2H disbursement batches can be cancelled. |
+| `banking.h2h_file_missing` | 422 | `GET /api/ap-disbursement-batches/{apDisbursementBatch}/download` (berkas tidak ada di disk privat) | The generated bank instruction file is missing from private storage. |
+| `banking.h2h_driver_not_registered` | 422 | Aksi batch pembayaran H2H (driver tidak terdaftar pada registri) | The bank disbursement export driver :driver is not registered. |
+| `banking.h2h_payment_in_active_batch` | 422 | `PUT /api/ap-payments/{apPayment}` (pembatalan; payment masih di batch H2H aktif) | This AP payment is still part of an active H2H disbursement batch. Cancel the batch before cancelling the payment. |
+| `banking.account_in_use` | 422 | `DELETE /api/accounts/{account}` (dirujuk batch pembayaran H2H) | This account is referenced by an H2H disbursement batch and cannot be deleted. |
+| `banking.company_in_use` | 422 | `DELETE /api/companies/{company}` (masih punya batch pembayaran H2H) | This company still has H2H disbursement batches and cannot be deleted. |
 | `accounting.gl_setting_not_configured` | 422 | `ResolveControlAccountAction::resolveSettingAccount()` (posting konsolidasi/antar perusahaan) | The GL account for :setting is not configured, inactive, or not available in the applicable COA. |
 | `fx.rate_overlap` | 422 | `POST/PUT /api/exchange-rates` (kunci pesan validasi pada `effective_from`) | An exchange rate for this currency pair and rate type already covers part of this period. |
 | `fx.rate_not_found` | 422 | `GET /api/exchange-rates/resolve`; resolusi kurs internal (`ResolveExchangeRateAction`, dipakai transaksi valas) | No exchange rate for :from to :to on :date. Resolution fails closed and never falls back to an older rate. |
@@ -394,6 +404,30 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `pos.variance_supervisor_unauthorized` | 403 | `PATCH /api/pos/v1/shifts/{posShift}` | The supervisor credentials, permission, or branch access are not valid for this cash variance approval. |
 | `pos.variance_supervisor_throttled` | 429 | `PATCH /api/pos/v1/shifts/{posShift}` | Too many supervisor approval attempts for this cash variance. Try again later. |
 | `pos.counter_account_equals_drawer` | 422 | `POST /api/pos/v1/shifts`, `POST /api/pos/v1/cash-movements`, `PATCH /api/pos/v1/shifts/{posShift}` | The counter account must differ from the POS cash drawer account. |
+| `pos.shift_not_open` | 409 | `POST /api/pos/v1/cash-movements` | The POS shift is not open, so cash movements cannot be recorded. |
+| `pos.shift_not_open` | 409 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/cancel`, `POST /api/pos/v1/orders/{posOrder}/refunds` | There is no open cashier shift on this POS terminal. Open a shift first. |
+| `pos.order_not_open_bill` | 409 | `PATCH /api/pos/v1/orders/{posOrder}`, `POST /api/pos/v1/orders/{posOrder}/payments` | Only open bills without recorded payments can be changed. |
+| `pos.payment_proof_required` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments` | This POS terminal requires a payment proof for non-cash payments. Upload it or defer the upload. |
+| `pos.payment_gateway_not_configured` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments` | This POS terminal has no active payment gateway configuration. |
+| `pos.qris_dynamic_initiate_single` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments` | Dynamic QRIS must be initiated through `initiate_only` with exactly one `qris_dynamic` payment. |
+| `pos.customer_required_for_qris` | 422 | `POST /api/pos/v1/orders/{posOrder}/payments` | A customer is required to create a dynamic QRIS payment instruction. |
+| `pos.payment_exceeds_remaining` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments` | A non-cash payment exceeds the remaining amount due. |
+| `pos.insufficient_online_stock` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments` | Online stock at this POS warehouse is insufficient to complete the order. |
+| `pos.no_open_posting_period` | 422 | `POST /api/pos/v1/orders`, `POST /api/pos/v1/orders/{posOrder}/payments`, `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | No open fiscal period is available for the POS order posting date. |
+| `pos.resource_not_found` | 404 | `GET\|PATCH /api/pos/v1/orders/{posOrder}`, `GET /api/pos/v1/orders/{posOrder}/receipt`, `GET /api/pos/v1/orders/{posOrder}/payment-status`, `POST /api/pos/v1/payments/{posPayment}/proof` | The POS order or payment was not found for this company and branch. |
+| `pos.order_not_voidable` | 409 | `POST /api/pos/v1/orders/{posOrder}/cancel` | Only open bills or completed orders can be cancelled or voided. Completed orders with a tax invoice, CoreTax export, or a closed posting period must be refunded via Nota Retur instead. |
+| `pos.order_not_refundable` | 409 | `POST /api/pos/v1/orders/{posOrder}/refunds` | Only completed orders can be refunded. |
+| `pos.order_already_refunded` | 409 | `POST /api/pos/v1/orders/{posOrder}/cancel`, `POST /api/pos/v1/orders/{posOrder}/refunds` | This order already has a refund or has been fully refunded. |
+| `pos.refund_exceeds_order` | 422 | `POST /api/pos/v1/orders/{posOrder}/refunds` | The refund quantity or amount exceeds the original order. |
+| `pos.refund_item_not_found` | 422 | `POST /api/pos/v1/orders/{posOrder}/refunds` | The refund item does not belong to this order. |
+| `pos.refund_mode_invalid` | 422 | `POST /api/pos/v1/orders/{posOrder}/refunds` | The refund mode must be cash or product_return. |
+| `pos.idempotency_key_conflict` | 409 | `POST /api/pos/v1/orders/{posOrder}/refunds` | This idempotency key was already used for another POS order. |
+| `pos.void_refund_self_approval_forbidden` | 403 | `POST /api/pos/v1/orders/{posOrder}/cancel`, `POST /api/pos/v1/orders/{posOrder}/refunds` | You cannot approve a void or refund for your own transaction. A different supervisor is required. |
+| `pos.void_refund_supervisor_unauthorized` | 403 | `POST /api/pos/v1/orders/{posOrder}/cancel`, `POST /api/pos/v1/orders/{posOrder}/refunds` | The supervisor credentials are invalid or the supervisor lacks void/refund approval access for this terminal. |
+| `pos.stock_variance_already_resolved` | 409 | `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | This stock variance has already been reconciled. |
+| `pos.variance_replenishment_stock_insufficient` | 422 | `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | Physical stock, lots, or serials at the POS warehouse are still insufficient to reconcile this variance. |
+| `pos.stock_variance_counter_account_invalid` | 422 | `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | The counter account is invalid, not postable, or the same as the POS inventory shortage clearing account. |
+| `pos.stock_variance_order_not_reconcilable` | 409 | `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | A voided or cancelled POS order cannot be reconciled. |
 | `pos.terminal_in_use` | 422 | `DELETE /api/pos/terminals/{posTerminal}` | This POS terminal already has shifts or orders and cannot be deleted. Deactivate it instead. |
 | `pos.shift_not_closing_review` | 409 | `POST /api/pos/shifts/{posShift}/approve-variance` | Only a POS shift awaiting variance review can be approved. |
 | `pos.terminal_has_active_shift` | 422 | `PUT /api/pos/terminals/{posTerminal}` | This POS terminal still has an open or closing-review shift. Close the shift before changing its branch, warehouse, or cash drawer account. |
