@@ -73,7 +73,7 @@ class WarehousePickWaveController extends Controller
         );
         $query->when(
             $validated['search'] ?? null,
-            fn (Builder $builder, mixed $search) => $builder->where('wave_number', 'like', '%' . $search . '%'),
+            fn (Builder $builder, mixed $search) => $builder->where('wave_number', 'like', '%' . addcslashes((string) $search, '%_\\') . '%'),
         );
 
         $perPage = (int) ($validated['per_page'] ?? 50);

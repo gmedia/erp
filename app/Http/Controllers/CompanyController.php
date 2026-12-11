@@ -13,8 +13,12 @@ use App\Models\ConsolidationElimination;
 use App\Models\ConsolidationRun;
 use App\Models\IntercompanyTransaction;
 use App\Models\PortalAccount;
+use App\Models\WarehouseBin;
 use App\Models\WarehousePickTask;
+use App\Models\WarehousePickTaskAllocation;
 use App\Models\WarehousePickWave;
+use App\Models\WarehouseRack;
+use App\Models\WarehouseZone;
 use App\Support\BrandingStorage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -203,8 +207,22 @@ class CompanyController extends Controller
 
         // FK wave/tugas picking memakai RESTRICT: tolak dengan 422 in-use, bukan 500.
         if (WarehousePickWave::query()->where('company_id', $company->id)->exists()
-            || WarehousePickTask::query()->where('company_id', $company->id)->exists()) {
+            || WarehousePickTask::query()->where('company_id', $company->id)->exists()
+            || WarehousePickTaskAllocation::query()->where('company_id', $company->id)->exists()) {
             throw ApiErrorException::translated(422, 'wms.pick_wave_in_use', 'wms_api.pick_wave_in_use');
+        }
+
+        // FK warehouse_zones/racks/bins.company_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
+        if (
+            WarehouseZone::query()->where('company_id', $company->id)->exists()
+            || WarehouseRack::query()->where('company_id', $company->id)->exists()
+            || WarehouseBin::query()->where('company_id', $company->id)->exists()
+        ) {
+            throw ApiErrorException::translated(
+                422,
+                'company.has_warehouse_locations',
+                'company.cannot_delete_has_warehouse_locations',
+            );
         }
     }
 

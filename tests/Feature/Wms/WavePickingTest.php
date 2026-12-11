@@ -408,3 +408,76 @@ it('mengembalikan 404 (bukan 422) untuk confirm-pick wave perusahaan lain tanpa 
     postJson("/api/warehouse-pick-waves/{$otherWave->ulid}/tasks/{$taskUlid}/confirm-pick", [])
         ->assertNotFound();
 });
+
+it('menolak hapus dan ganti baris DO yang masih direferensikan tugas picking wave cancelled', function () {
+    [$company, $branch, , $warehouse, $binA] = wmsPickFixture();
+    $product = wmsPickProduct();
+    $lot = wmsPickLot($product, $warehouse, 'LOT-CANCEL-GUARD', '5.00');
+    wmsPickInbound($warehouse, $binA, $product, $lot, '5.00');
+    [$order, $items] = wmsPickDeliveryOrder($company, $branch, $warehouse, [$product->id => '2.00']);
+    $user = wmsPickUser($branch, [...WMS_PICK_PERMISSIONS, 'delivery_order', 'delivery_order.delete', 'delivery_order.edit']);
+    Sanctum::actingAs($user, ['*']);
+
+    $waveUlid = postJson('/api/warehouse-pick-waves', [
+        'warehouse_id' => $warehouse->id,
+        'delivery_order_ids' => [$order->id],
+    ])->assertCreated()->json('data.ulid');
+
+    postJson("/api/warehouse-pick-waves/{$waveUlid}/cancel")->assertOk();
+
+    $this->deleteJson("/api/delivery-orders/{$order->ulid}")
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'wms.pick_wave_in_use');
+
+    $this->putJson("/api/delivery-orders/{$order->ulid}", [
+        'items' => [[
+            'sales_order_item_id' => $items[0]->sales_order_item_id,
+            'quantity_delivered' => '1.00',
+        ]],
+    ])->assertStatus(422)->assertJsonPath('error_code', 'wms.pick_wave_in_use');
+});
+
+it('menolak hapus dan ganti baris DO yang masih direferensikan tugas picking wave completed', function () {
+    [$company, $branch, , $warehouse, $binA] = wmsPickFixture();
+    $product = wmsPickProduct();
+    $lot = wmsPickLot($product, $warehouse, 'LOT-COMPLETE-GUARD', '5.00');
+    wmsPickInbound($warehouse, $binA, $product, $lot, '5.00');
+    [$order, $items] = wmsPickDeliveryOrder($company, $branch, $warehouse, [$product->id => '2.00']);
+    $user = wmsPickUser($branch, [...WMS_PICK_PERMISSIONS, 'delivery_order', 'delivery_order.delete', 'delivery_order.edit']);
+    Sanctum::actingAs($user, ['*']);
+
+    $waveUlid = postJson('/api/warehouse-pick-waves', [
+        'warehouse_id' => $warehouse->id,
+        'delivery_order_ids' => [$order->id],
+    ])->assertCreated()->json('data.ulid');
+
+    WarehousePickWave::query()->where('ulid', $waveUlid)->update(['status' => WarehousePickWave::STATUS_COMPLETED]);
+
+    $this->deleteJson("/api/delivery-orders/{$order->ulid}")
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'wms.pick_wave_in_use');
+
+    $this->putJson("/api/delivery-orders/{$order->ulid}", [
+        'items' => [[
+            'sales_order_item_id' => $items[0]->sales_order_item_id,
+            'quantity_delivered' => '1.00',
+        ]],
+    ])->assertStatus(422)->assertJsonPath('error_code', 'wms.pick_wave_in_use');
+});
+
+it('menolak alokasi stok non-lot melebihi saldo dalam satu wave (4 + 4 saat stok 5)', function () {
+    [$company, $branch, $user, $warehouse, $binA] = wmsPickFixture();
+    $product = wmsPickProduct(['tracking_mode' => Product::TRACKING_NONE]);
+    wmsPickUnlotInbound($warehouse, $binA, $product, '5.00');
+
+    [$orderA] = wmsPickDeliveryOrder($company, $branch, $warehouse, [$product->id => '4.00']);
+    [$orderB] = wmsPickDeliveryOrder($company, $branch, $warehouse, [$product->id => '4.00']);
+    Sanctum::actingAs($user, ['*']);
+
+    postJson('/api/warehouse-pick-waves', [
+        'warehouse_id' => $warehouse->id,
+        'delivery_order_ids' => [$orderA->id, $orderB->id],
+    ])->assertStatus(422)->assertJsonPath('error_code', 'wms.pick_wave_insufficient_stock');
+
+    expect(WarehousePickTask::query()->where('warehouse_pick_wave_id', '!=', 0)->exists())->toBeFalse();
+});
