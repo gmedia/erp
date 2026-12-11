@@ -5,10 +5,12 @@
 > **Empirical repo baseline:** pascabiruprint pra-`v1.9.0` (`main @ b7dedd6e`, 2026-12-11) — `119` API route
 > files (`routes/api/*.php`), `167` menu entries (`MenuSeeder` hasil seed), `77` user guides
 > (`docs/user-guide-*.md`), `204` top-level models (`app/Models/*.php`), `273` migrations
-> (`database/migrations/*.php`), `80` top-level seeders (`database/seeders/*.php`), `221` tabel aktif
-> (`information_schema.tables` pada DB hasil `migrate` + seed), `138` model memakai `HasPublicUlid`,
+> (`database/migrations/*.php`), `80` top-level seeders (`database/seeders/*.php`), `218` tabel aktif
+> (`Schema::getTableListing()` pada DB bersih hasil `migrate` + seed: `201` pada `v1.8.0` + `17` tabel baru
+> pascabiruprint; `217` pada MariaDB bersih tanpa `sqlite_sequence`), `138` model memakai `HasPublicUlid`,
 > `1.015` berkas `*Test.php` (`1.022` berkas PHP di `tests/Feature` + `tests/Unit`), `298` spec Playwright web,
-> `3` spec Android, dan `143` direktori E2E yang dijalankan CI. Baseline rilis `v1.8.0` (`main @ b32f40ad`):
+> dan `3` spec Android (cakupan direktori E2E CI ditemukan otomatis oleh `.github/workflows/tests.yml` dengan
+> pengecualian `.github/ci/e2e-excluded.txt` — lihat juga `docs/module-registry.md`). Baseline rilis `v1.8.0` (`main @ b32f40ad`):
 > `113` route API, `158` menu, `74` panduan, `187` model, `241` migrasi, `67` seeder top-level. Baseline sebelumnya:
 > `v1.4.0` (`HEAD a57cc6bc`: `74` route, `107` menu, `62` panduan, `109` model, `157` migrasi).
 >
@@ -158,17 +160,19 @@ Rincian ringkas modul 39–50 pada tabel *Status Ringkas*. Seluruh `92/92` PR at
 
 ### ✅ Track Pascabiruprint (`main @ b7dedd6e`)
 
-Track berikut sudah ter-merge ke `main` dan menambah `17` tabel baru (total tabel aktif `201 → 221`):
+Track berikut sudah ter-merge ke `main` dan menambah `17` tabel baru (total tabel aktif `201 → 218` pada metode
+`Schema::getTableListing()` yang sama dengan `v1.8.0`, atau `200 → 217` pada MariaDB bersih tanpa `sqlite_sequence`;
+tanpa tabel di-drop pada rentang `6c6c7993..b7dedd6e`):
 
 | Track | PR | Cakupan | Status |
 |-------|----|---------|--------|
-| `BHC-PR1..7` | #1198, #1205, #1214, #1220, #1226, #1230 | Business Health Check 6 dimensi/24 indikator, profil industri, rekomendasi prioritas, ekspor PDF direksi | ✅ `7/7` merged |
+| `BHC-PR1..7` | #1198, #1205, #1214, #1220, #1226 (`BHC-PR5` + `BHC-PR6`), #1230 | Business Health Check 6 dimensi/24 indikator, profil industri, rekomendasi prioritas, ekspor PDF direksi (`BHC-PR5` zero-PII AI enricher digabung ke #1226) | ✅ `7/7` cakupan (`6` PR) |
 | `T5B-PG-PR1..7` | #1199, #1204, #1207, #1209, #1213, #1218, #1228 | Adapter payment gateway opsional Xendit & Duitku, VA/QRIS, webhook bertanda tangan, MDR `52210` via kliring `11130` | ✅ `7/7` merged |
-| `T5A-PR1..12` | #1197, #1221, #1233, #1235, #1237, #1239, #1240, #1243, #1245, #1247, #1266, #1279, #1280, #1298, #1306 | URL publik ULID untuk `52` model legacy ber-route API; audit `${id}` pada path URL | ✅ `12/12` merged |
-| `T5D-PR1..6` | #1201, #1216, #1287, #1288, #1289, #1290, #1291 | Blueprint HA multi-node, replika baca, dual-bucket MinIO, E2E Octane multi-node, ISO 27001, runbook DR teruji | ✅ `6/6` merged |
+| `T5A-PR1..12` | #1197, #1221, #1233, #1235, #1237, #1239, #1240, #1243, #1245, #1247, #1266, #1279, #1280, #1298, #1306 | URL publik ULID untuk `52` model legacy ber-route API (Wave 1 dipecah 4 PR `#1221, #1233, #1235, #1237`; Wave 4 dipecah 3 PR `#1279, #1280, #1298`; +1 fix uji `#1266`) | ✅ `12/12` slot (`15` PR) |
+| `T5D-PR1..6` | #1201, #1216, #1287, #1288, #1289, #1290, #1291 | Blueprint HA multi-node, replika baca, dual-bucket MinIO (`T5D-PR3` dipecah `#1201` + `#1216`), E2E Octane multi-node, ISO 27001, runbook DR teruji | ✅ `6/6` item (`7` PR) |
 | `T5B-PR1` | #1297 | Identitas portal pelanggan/pemasok (`PortalAccount`) | ✅ merged |
 | `T5B-PR10` | #1313 | Bank H2H AP Disbursement Batch (maker-checker, checksum SHA-256, disk privat) | ✅ merged |
-| `T6C-POS-PR1..14` | #1249, #1251, #1253, #1254, #1257, #1258, #1264, #1267, #1269, #1272, #1273, #1274, #1275 | Backend POS `/api/pos/v1`, 10 tabel POS, kliring `21160`, Digunggung/B2B CoreTax, back-office & E2E; klien Flutter fork `gmedia/erp-pos-client` PR #1–#6 | ✅ `14/14` merged |
+| `T6C-POS-PR1..14` | #1249, #1251, #1253, #1254, #1257, #1258, #1264 (`PR7+PR8`), #1267, #1269, #1272, #1273, #1274, #1275 | Backend POS `/api/pos/v1`, 10 tabel POS, kliring `21160`, Digunggung/B2B CoreTax, back-office & E2E (`T6C-POS-PR7` digabung ke #1264); klien Flutter fork `gmedia/erp-pos-client` PR #1–#6 | ✅ `14/14` cakupan (`13` PR) |
 
 **Tabel baru (17):** `business_health_checks`, `payment_gateway_configs`, `payment_intents`,
 `payment_webhook_events`, `portal_accounts`, `ap_disbursement_batches`, `ap_disbursement_batch_items`,
@@ -465,13 +469,13 @@ Lihat roadmap kanonis terbaru dan prioritas pengembangan berikutnya di:
 |-------|------------------|---------|
 | Pest (all) | `1.015` berkas `*Test.php` (`1.022` berkas PHP; 2026-12-11) | `./vendor/bin/sail test` |
 | Pest (products) | 54 | `./vendor/bin/sail test --group products` |
-| E2E | `298` spec web + `3` spec Android; `143` direktori dijalankan CI | `./vendor/bin/sail npm run test:e2e` |
+| E2E | `298` spec web + `3` spec Android (cakupan direktori CI otomatis via `.github/workflows/tests.yml` & `.github/ci/e2e-excluded.txt`; lihat `docs/module-registry.md`) | `./vendor/bin/sail npm run test:e2e` |
 
 ### Completed Milestones
 
 | Date | Milestone |
 |------|-----------|
-| 2026-12-11 | Reconcile `IMPLEMENTATION_STATUS.md` ke snapshot pascabiruprint `main @ b7dedd6e` (`119` route API, `167` menu, `77` panduan, `204` model top-level, `273` migrasi, `80` seeder top-level, `221` tabel aktif, `138` model ULID); tambah modul Business Health Check, Payment Gateway opsional, Portal Identity, Bank H2H AP Disbursement, Native POS, serta track 5A/5D — #1330 |
+| 2026-12-11 | Reconcile `IMPLEMENTATION_STATUS.md` ke snapshot pascabiruprint `main @ b7dedd6e` (`119` route API, `167` menu, `77` panduan, `204` model top-level, `273` migrasi, `80` seeder top-level, `218` tabel aktif [`201 + 17`], `138` model ULID); tambah modul Business Health Check, Payment Gateway opsional, Portal Identity, Bank H2H AP Disbursement, Native POS, serta track 5A/5D — #1330 |
 | 2026-12-08 | Reconcile `IMPLEMENTATION_STATUS.md` ke baseline `v1.8.0` (113 route files, 158 menu entries, 74 user guides, 187 models, 241 migrations, 67 seeders); 5 stub V2 + `Company` → `✅ Implemented`; tambah modul Phase 1–4 (Tax/CoreTax, Sales O2C, Multi-Currency FX, Treasury, Advanced WMS, HRM/Payroll/ESS, CRM, Subscriptions, Manufacturing/MRP, Projects/PSA, Multi-Entity Consolidation, Webhooks & API Keys) — #1156 |
 | 2026-12-05 | Reconcile `IMPLEMENTATION_STATUS.md` dengan baseline `HEAD a57cc6bc` (74 API route files, 107 menu entries, 62 user guides, 109 top-level models, 157 migrations); tambah Asisten AI F0+F1, Inter-Branch Clearing (`1999-IBC`), IDR-Only Currency Policy, Chunked Uploads, Capacitor Mobile Multi-Company Build; audit jujur 5 model stub V2 + `Company` stub; rekonsiliasi Pending Decisions #1–#3 & retire legacy `Fase 1–4` ke `docs/roadmap/module-priority-roadmap.md` |
 | 2026-11-28 | Status modul baru: vehicle-loans, system-health, security-logs, audit-logs, notifications, device-tokens, user-guide, social-login, backup |

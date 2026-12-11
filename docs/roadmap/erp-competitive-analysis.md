@@ -68,7 +68,7 @@ Snapshot ini dihitung ulang langsung dari `main @ b7dedd6e` (2026-12-11) setelah
 | Model Eloquent tingkat atas | `find app/Models -maxdepth 1 -name '*.php' \| wc -l` | **187** | **204** | +17 |
 | Model memakai `HasPublicUlid` | `rg -l 'HasPublicUlid' app/Models` tanpa berkas trait | **73** | **138** | +65 |
 | Berkas migrasi | `find database/migrations -name '*.php' \| wc -l` | **242** | **273** | +31 |
-| Tabel aktif | `information_schema.tables` (`table_schema = database()`, `BASE TABLE`) setelah `migrate` + seed | **201** | **221** | +20 |
+| Tabel aktif | `Schema::getTableListing()` pada DB bersih hasil `migrate` + seed (`199` tabel app aktif + `migrations` + `sqlite_sequence` = `201` di `v1.8.0`, `+17` tabel baru tanpa `drop` di `6c6c7993..b7dedd6e` = `218`; pada MariaDB bersih tanpa `sqlite_sequence`: `200 → 217`) | **201** | **218** | +17 |
 | Berkas seeder | `find database/seeders -name '*.php'` (rekursif) | **81** | **85** | +4 |
 | Entri menu navigasi | baris tabel `menus` setelah `MenuSeeder` | **158** | **167** | +9 |
 | Ikon menu tak terdaftar | `npm run check:menu-icons` | **0 missing** | **0 missing** (`97` ikon) | — |
@@ -84,14 +84,14 @@ Snapshot ini dihitung ulang langsung dari `main @ b7dedd6e` (2026-12-11) setelah
 
 **Track pascabiruprint yang terverifikasi di `main`:**
 
-- **Business Health Check & Executive Board PDF** (`BHC-PR1..7`, `7/7`; #1198, #1205, #1214, #1220, #1226, #1230): 6 dimensi/24 indikator, profil industri, rekomendasi prioritas, ekspor PDF direksi (Dompdf `isRemoteEnabled=false`, `isPhpEnabled=false`, `chroot=base_path('public')`).
-- **Payment Gateway opsional** (`T5B-PG-PR1..7`, `7/7`; #1199, #1204, #1207, #1209, #1213, #1218, #1228): adapter Xendit & Duitku (`is_active=false` bawaan), VA/QRIS, webhook bertanda tangan, MDR `52210` via kliring dua-tahap `11130`.
-- **Track 5A — ULID 52 model legacy** (`T5A-PR1..12`, `12/12`; #1197, #1221, #1233, #1235, #1237, #1239, #1240, #1243, #1245, #1247, #1266, #1279, #1280, #1298, #1306).
-- **Track 5D — HA, read-replica, dual-bucket MinIO, multi-node Octane, ISO 27001 & DR teruji** (`T5D-PR1..6`, `6/6`; #1201, #1216, #1287, #1288, #1289, #1290, #1291).
-- **Track 6C — POS ritel native** (`T6C-POS-PR1..14`, `14/14`; #1249, #1251, #1253, #1254, #1257, #1258, #1264, #1267, #1269, #1272, #1273, #1274, #1275): `/api/pos/v1`, 10 tabel POS, `pos_stock_variances` + kliring `21160`, Digunggung/B2B CoreTax, back-office & E2E; klien Flutter *white-label* fork `gmedia/erp-pos-client` (PR #1–#6).
+- **Business Health Check & Executive Board PDF** (`BHC-PR1..7`, `7/7` cakupan dalam `6` PR; #1198, #1205, #1214, #1220, #1226 [menggabungkan `BHC-PR5` zero-PII AI enricher + `BHC-PR6` API/PDF], #1230): 6 dimensi/24 indikator, profil industri, rekomendasi prioritas, ekspor PDF direksi (Dompdf `isRemoteEnabled=false`, `isPhpEnabled=false`, `chroot=base_path('public')`).
+- **Payment Gateway opsional** (`T5B-PG-PR1..7`, `7/7` PR; #1199, #1204, #1207, #1209, #1213, #1218, #1228): adapter Xendit & Duitku (`is_active=false` bawaan), VA/QRIS, webhook bertanda tangan, MDR `52210` via kliring dua-tahap `11130`.
+- **Track 5A — ULID 52 model legacy** (`T5A-PR1..12`, `12/12` slot blueprint dalam `15` PR; #1197, #1221, #1233, #1235, #1237, #1239, #1240, #1243, #1245, #1247, #1266, #1279, #1280, #1298, #1306 — Wave 1 dipecah 4 PR `#1221, #1233, #1235, #1237`, Wave 4 dipecah 3 PR `#1279, #1280, #1298`, ditambah PR fix uji `#1266`).
+- **Track 5D — HA, read-replica, dual-bucket MinIO, multi-node Octane, ISO 27001 & DR teruji** (`T5D-PR1..6`, `6/6` item blueprint dalam `7` PR; #1201, #1216, #1287, #1288, #1289, #1290, #1291 — `T5D-PR3` dipecah menjadi `#1201` isolasi bucket MinIO + `#1216` cutover aset merek).
+- **Track 6C — POS ritel native** (`T6C-POS-PR1..14`, `14/14` cakupan dalam `13` PR; #1249, #1251, #1253, #1254, #1257, #1258, #1264 [menggabungkan `T6C-POS-PR7+PR8`], #1267, #1269, #1272, #1273, #1274, #1275): `/api/pos/v1`, 10 tabel POS, `pos_stock_variances` + kliring `21160`, Digunggung/B2B CoreTax, back-office & E2E; klien Flutter *white-label* fork `gmedia/erp-pos-client` (PR #1–#6).
 - **Track 5B — sebagian** (`T5B-PR1` #1297 identitas portal; `T5B-PR10` #1313 batch ekspor bank H2H AP). Sisa portal/bank/PJAP masih dalam antrean merge.
 
-**17 tabel baru:** `business_health_checks`, `payment_gateway_configs`, `payment_intents`, `payment_webhook_events`, `portal_accounts`, `ap_disbursement_batches`, `ap_disbursement_batch_items`, `pos_terminals`, `pos_auth_sessions`, `pos_shifts`, `pos_orders`, `pos_order_items`, `pos_payments`, `pos_refunds`, `pos_refund_items`, `pos_cash_movements`, `pos_stock_variances`.
+**17 tabel baru (`201 + 17 = 218`, tanpa tabel di-drop di `6c6c7993..b7dedd6e`):** `business_health_checks`, `payment_gateway_configs`, `payment_intents`, `payment_webhook_events`, `portal_accounts`, `ap_disbursement_batches`, `ap_disbursement_batch_items`, `pos_terminals`, `pos_auth_sessions`, `pos_shifts`, `pos_orders`, `pos_order_items`, `pos_payments`, `pos_refunds`, `pos_refund_items`, `pos_cash_movements`, `pos_stock_variances`.
 
 ---
 
@@ -133,7 +133,7 @@ Benchmark disusun terhadap lima edisi ERP yang umum dievaluasi oleh organisasi U
 
 ## 3. Matriks Komparatif 12 Domain
 
-Label posisi jujur ERP ini pada `v1.8.0` (menggantikan skala `P0/P1/P2` edisi `v1.4.0`):
+Label posisi jujur ERP ini pada snapshot pascabiruprint (`v1.8.0` + `main @ b7dedd6e`, menggantikan skala `P0/P1/P2` edisi `v1.4.0`):
 - **Unggul**: keunggulan struktural yang sulit/mahal ditiru kompetitor pada model lisensi mereka.
 - **Paritas Kuat**: fungsi inti setara ERP menengah, dengan bukti kode dan uji di repo.
 - **Paritas Menengah**: fungsi inti tersedia dan teruji, tetapi kedalaman/ekosistem di bawah pemimpin pasar.
@@ -141,7 +141,7 @@ Label posisi jujur ERP ini pada `v1.8.0` (menggantikan skala `P0/P1/P2` edisi `v
 
 Kolom kompetitor seluruhnya bersifat kualitatif `[inferred]` (periode `2025–2026`) kecuali dinyatakan lain; kolom ERP ini bersandar pada bukti repo.
 
-| # | Domain | ERP Ini `v1.8.0` (evolusi dari `v1.4.0`) | NetSuite OneWorld | SAP S/4HANA Cloud | Dynamics 365 BC *(F&O note)* | Odoo Enterprise/SaaS (v18/19) | HashMicro Core | Posisi `v1.8.0` |
+| # | Domain | ERP Ini (`v1.8.0` + pascabiruprint `b7dedd6e`) | NetSuite OneWorld | SAP S/4HANA Cloud | Dynamics 365 BC *(F&O note)* | Odoo Enterprise/SaaS (v18/19) | HashMicro Core | Posisi (snapshot `b7dedd6e`) |
 |---|---|---|---|---|---|---|---|---|
 | 1 | **R2R, Multi-Currency FX & Multi-Entity** | COA multi-versi, `Budget`, rekonsiliasi bank, `PeriodClosing`, `1999-IBC`; **kini** multi-currency (kurs komersial vs `tax_kmk`), `FxRevaluation`, multi-company, intercompany, konsolidasi. *(`v1.4.0`: IDR-only, 1 perusahaan — celah `P1`/`P2` tertutup.)* | Konsolidasi multi-entitas/multi-currency *real-time* sebagai fitur inti `[inferred]` | *Universal Journal*, buku paralel, konsolidasi grup `[inferred]` | Multi-currency + *inter-company*; konsolidasi korporat lebih kuat di F&O `[inferred]` | Multi-company + multi-currency; konsolidasi lanjutan sering via modul tambahan `[inferred]` | Multi-cabang/perusahaan sesuai paket `[inferred]` | **Paritas Menengah** *(fungsi lengkap; belum ada buku paralel/IFRS multi-ledger penuh dan portal grup)* |
 | 2 | **P2P (Purchasing & AP)** | PR → PO → GR → Return → Bill → AP Payment + auto-posting, approval berjenjang, laporan status PO/AP. Belum ada portal vendor. | P2P + *3-way match* + portal vendor `[inferred]` | Sourcing/contract mendalam `[inferred]` | P2P + *approval* `[inferred]` | P2P + *blanket order* `[inferred]` | P2P + portal supplier `[inferred]` | **Paritas Kuat** *(portal vendor = celah, Track 5B)* |
@@ -156,7 +156,7 @@ Kolom kompetitor seluruhnya bersifat kualitatif `[inferred]` (periode `2025–20
 | 11 | **Embedded AI, Mobile & Integrasi** | **Asisten AI** `73` berkas / **25 tool** RBAC, `AssistantUrlGuard`, `PersonPseudonymizer`, BYO/self-hosted LLM; **Capacitor Android** per perusahaan + FCM; **Webhook HMAC + API Key ber-scope**; **pascabiruprint** menambah API POS `/api/pos/v1`, identitas portal eksternal, dan klien Flutter POS *white-label*. **Belum:** iOS, mode offline-first, alur portal penuh/PJAP. | AI terikat cloud Oracle `[inferred]` | *Joule* terikat cloud SAP `[inferred]` | *Copilot* terikat cloud Microsoft `[inferred]` | AI via konektor eksternal; app mobile resmi iOS/Android `[inferred]` | Belum menonjolkan AI self-hosted `[inferred]` | **Unggul** *(AI on-premise, API & POS)* / **Tertinggal** *(iOS & offline)* |
 | 12 | **Keamanan, Arsitektur & TCO** *(domain baru)* | 100% on-premise, **nol biaya per-seat**, Laravel Octane (Swoole) lulus `6/6` shard E2E; audit keamanan 4 gelombang (isolasi company/cabang, SoD, SSRF, unggah, XSS); **pascabiruprint** menambah blueprint HA multi-node + read-replica, dual-bucket MinIO, E2E Octane multi-node, pemetaan ISO/IEC 27001:2022, runbook DR teruji, retensi fiskal `10` tahun, dan `138` model ULID publik. **Belum:** sertifikasi ISO/audit eksternal. | SaaS multi-tenant; SOC/ISO oleh vendor, biaya per-seat tinggi `[inferred]` | SaaS; sertifikasi vendor matang, TCO tinggi `[inferred]` | SaaS; sertifikasi vendor, lisensi per-user `[inferred]` | SaaS atau on-premise Enterprise; lisensi per-user `[inferred]` | Cloud/private cloud; lisensi *unlimited user* per paket `[inferred]` | **Unggul** *(TCO & kedaulatan data)* / **Paritas Menengah** *(HA/ISO blueprint teruji; sertifikasi eksternal belum)* |
 
-> **Catatan snapshot:** sel kolom "ERP Ini" pada matriks di atas sudah diperbarui ke artefak pascabiruprint (payment gateway, POS Digunggung, bank H2H, POS/portal, HA/ISO/DR); evolusi skor per dimensi ada di §4.3. Kolom kompetitor tetap `[inferred]`.
+> **Catatan snapshot:** tabel §3 memperbarui kolom "ERP Ini" dan "Posisi" ke snapshot pascabiruprint (`main @ b7dedd6e`), sedangkan §3.1 tetap mencatat evolusi murni `v1.4.0 → v1.8.0` (`6c6c7993`). Kolom kompetitor tetap `[inferred]`.
 
 ### 3.1 Evolusi Posisi `v1.4.0` → `v1.8.0`
 
@@ -263,7 +263,7 @@ Skor `v1.8.0` dipertahankan sebagai pembanding. Perubahan hanya diberikan bila a
 | G3 | **Mobile**: hanya Android; tanpa iOS dan tanpa antrean sinkronisasi offline | tidak ada direktori `ios/`; tidak ada service worker/IndexedDB di `resources/js`; plan iOS ditunda di [capacitor-mobile-implementation-plan.md](../capacitor-mobile-implementation-plan.md) | Track 5C |
 | G4 | **HA & sertifikasi**: blueprint HA multi-node, replika baca, isolasi bucket publik/privat, pemetaan ISO/IEC 27001:2022, dan runbook DR sudah ada & teruji. **Belum:** audit eksternal/sertifikasi ISO | `docs/operations/high-availability-blueprint.md`, `disaster-recovery-runbook.md`, `iso-27001-control-mapping.md`; `HighAvailabilityBlueprintTest` & `DisasterRecoveryReadinessTest` | **Sebagian tertutup** — Track 5D selesai; sertifikasi eksternal di luar lingkup |
 | G5 | **Ekstensibilitas low-code & BI**: tanpa custom field/form extensibility dan ad-hoc pivot/BI builder (kontras Odoo Studio, NetSuite SuiteAnalytics, Power BI) | `rg -i 'custom_field' app routes database/migrations resources/js` = `0` berkas; laporan hanya berupa agregasi tetap per-laporan (mis. `GetProfitLossByDepartmentAction`), bukan pivot ad-hoc | Track 6A |
-| G6 | **Vertikal lanjutan**: POS ritel native **selesai**; **belum** manufaktur lanjutan (work center/routing/CRP/QC/subkontrak), CRM omnichannel, HR talent & absensi biometrik | `routes/api/pos-v1.php` + `tests/Feature/Pos/`; `rg -i 'work_center\|routing\|quality_inspection\|subcontract\|whatsapp\|recruit\|zkteco'` = `0` berkas | Track 6B, 6D (POS selesai) |
+| G6 | **Vertikal lanjutan**: POS ritel native **selesai**; **belum** manufaktur lanjutan (work center/routing/CRP/QC/subkontrak), CRM omnichannel, HR talent & absensi biometrik | `routes/api/pos-v1.php` + `tests/Feature/Pos/`; `rg -i 'work_center\|routing\|quality_inspection\|subcontract\|whatsapp\|recruit\|zkteco'` = `0` berkas | Track 6B, 6C (sisa CRM omnichannel/field sales/marketplace; POS ritel selesai), 6D |
 
 Tambahan utang teknis fondasi: **66** dari **204** model belum memakai `HasPublicUlid`. **52 model legacy ber-route API sudah dimigrasikan** ke URL `ulid` pada Track 5A (`All52LegacyModelsPublicUlidAuditTest`); sisa model tanpa ULID publik perlu diaudit bila kelak memperoleh route publik.
 
