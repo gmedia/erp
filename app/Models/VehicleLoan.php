@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
 use Carbon\Carbon;
 use Database\Factories\VehicleLoanFactory;
 use Illuminate\Database\Eloquent\Collection;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * @property int $id
+ * @property string $ulid
  * @property string $code
  * @property int $requester_id
  * @property int|null $department_id
@@ -55,6 +57,7 @@ class VehicleLoan extends Model
 {
     /** @use HasFactory<VehicleLoanFactory> */
     use HasFactory;
+    use HasPublicUlid;
     use SoftDeletes;
 
     /**

@@ -32,6 +32,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $logo_path
  * @property bool $is_default
  * @property bool $is_active
+ * @property bool $portal_enabled
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Company|null $parentCompany
@@ -76,6 +77,7 @@ class Company extends Model
         'is_active' => true,
         'is_default' => false,
         'is_pkp' => false,
+        'portal_enabled' => false,
         'ownership_percentage' => '100.00',
         'consolidation_method' => self::CONSOLIDATION_FULL,
     ];
@@ -101,6 +103,7 @@ class Company extends Model
         'logo_path',
         'is_default',
         'is_active',
+        'portal_enabled',
     ];
 
     /**
@@ -112,6 +115,7 @@ class Company extends Model
         'is_pkp' => 'boolean',
         'is_default' => 'boolean',
         'is_active' => 'boolean',
+        'portal_enabled' => 'boolean',
         'base_currency_id' => 'integer',
         'parent_company_id' => 'integer',
         'ownership_percentage' => 'decimal:2',

@@ -4,7 +4,7 @@ import { apiRequest, seedApprovedLoan } from './helpers';
 
 const VEHICLE_LOAN_MY_PATH = '/vehicle-loans/my';
 
-async function fetchLoanCode(page: Page, loanId: number): Promise<string> {
+async function fetchLoanCode(page: Page, loanId: string): Promise<string> {
     const response = await apiRequest(
         page,
         'get',
@@ -22,7 +22,7 @@ async function fetchLoanCode(page: Page, loanId: number): Promise<string> {
  */
 async function seedOwnLoanAndOpenMyLoans(
     page: Page,
-): Promise<{ loanId: number; code: string }> {
+): Promise<{ loanId: string; code: string }> {
     await page.addInitScript(() => localStorage.setItem('app_locale', 'id'));
     await login(page);
 

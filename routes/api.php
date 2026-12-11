@@ -31,6 +31,11 @@ require __DIR__ . '/api/mobile-app.php';
 // === POS NATIVE v1 (PKCE publik + token terminal `pos:operate`, T6C-POS-PR4 #1248) ===
 require __DIR__ . '/api/pos-v1.php';
 
+// === EXTERNAL PORTAL v1 (T5B-PR1, #1292) ===
+// Login portal publik + endpoint akun portal (`portal:customer|supplier`) dan admin back-office
+// internal (`permission:portal_accounts*`). Token portal ditolak di seluruh `/api/*` umum.
+require __DIR__ . '/api/portal.php';
+
 // === EXTERNAL v1 (API key terlingkup, T4E-PR1 #1088) ===
 // Limiter per-key (Valkey) di middleware `api.key` adalah satu-satunya pembatas laju: `throttle:api`
 // dikecualikan. Bukan sanctum: konteks perusahaan diisi dari API key, bukan dari user.
