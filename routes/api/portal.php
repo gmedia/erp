@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Portal\CustomerPortalInvoiceController;
 use App\Http\Controllers\Portal\CustomerPortalOrderController;
+use App\Http\Controllers\Portal\CustomerPortalPaymentChannelController;
 use App\Http\Controllers\Portal\CustomerPortalReceiptController;
 use App\Http\Controllers\Portal\CustomerPortalSummaryController;
 use App\Http\Controllers\Portal\PortalAccountController;
@@ -34,6 +35,7 @@ Route::prefix('portal/v1')
             // selalu berasal dari akun portal di EnsureExternalPortalContext, bukan dari URL/payload.
             Route::middleware(EnsureExternalPortalContext::class . ':customer')->group(function (): void {
                 Route::get('customer/summary', CustomerPortalSummaryController::class);
+                Route::get('customer/payment-channels', CustomerPortalPaymentChannelController::class);
 
                 Route::get('customer/invoices', [CustomerPortalInvoiceController::class, 'index']);
                 Route::get('customer/invoices/{invoiceUlid}', [CustomerPortalInvoiceController::class, 'show']);
