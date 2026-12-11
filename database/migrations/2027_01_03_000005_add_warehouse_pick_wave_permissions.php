@@ -22,7 +22,6 @@ return new class extends Migration
                 'warehouse_pick_wave.create' => 'Create Warehouse Pick Wave',
                 'warehouse_pick_wave.release' => 'Release Warehouse Pick Wave',
                 'warehouse_pick_wave.confirm_pick' => 'Confirm Warehouse Pick Task',
-                'warehouse_pick_wave.confirm_sortation' => 'Confirm Warehouse Pick Sortation',
                 'warehouse_pick_wave.cancel' => 'Cancel Warehouse Pick Wave',
             ],
         ],

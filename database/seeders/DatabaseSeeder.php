@@ -268,6 +268,9 @@ class DatabaseSeeder extends Seeder
             TaxCoretaxDemoSeeder::class,
             // Order-to-Cash: daftar harga, penawaran, pesanan, surat jalan, retur, dan reservasi di semua tahap (#1160).
             SalesO2cDemoSeeder::class,
+            // POS ritel native: terminal, shift Z-Report & closing review, transaksi Digunggung/B2B,
+            // refund ber-SoD, dan antrean selisih stok dua mode rekonsiliasi (T6C-POS-PR14, #1271).
+            DemoPosRetailSeeder::class,
             // Prospek, peluang, dan aktivitas CRM di semua tahap; memakai cabang, pelanggan, dan pipeline yang sudah ada (#1162).
             CrmDemoSeeder::class,
             // Hierarki zona/rak/bin, stok ber-lot per bin, dan wave/batch picking di gudang demo terpisah (T5C1-PR7, #1320).

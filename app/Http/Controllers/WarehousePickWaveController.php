@@ -179,7 +179,7 @@ class WarehousePickWaveController extends Controller
                 'ulid' => $order->ulid,
                 'delivery_number' => $order->delivery_number,
                 'delivery_date' => $order->delivery_date->toDateString(),
-                'customer_name' => $order->customer?->name,
+                'customer_name' => $order->customer->name,
                 'item_count' => (int) $order->items_count,
             ])->values(),
         ]);

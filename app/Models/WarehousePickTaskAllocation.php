@@ -19,8 +19,8 @@ use Illuminate\Support\Carbon;
  * @property string $ulid
  * @property int $company_id
  * @property int $warehouse_pick_task_id
- * @property int|null $delivery_order_id
- * @property int|null $delivery_order_item_id
+ * @property int $delivery_order_id
+ * @property int $delivery_order_item_id
  * @property int|null $target_staging_bin_id
  * @property string $allocated_qty
  * @property string $sorted_qty
@@ -30,8 +30,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read WarehousePickTask $task
- * @property-read DeliveryOrder|null $deliveryOrder
- * @property-read DeliveryOrderItem|null $deliveryOrderItem
+ * @property-read DeliveryOrder $deliveryOrder
+ * @property-read DeliveryOrderItem $deliveryOrderItem
  * @property-read WarehouseBin|null $targetStagingBin
  * @property-read User|null $sortedBy
  */

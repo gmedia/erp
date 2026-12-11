@@ -610,10 +610,19 @@ class PlanWarehousePickTasksService
         int $productId,
         ?int $lotId,
     ): string {
-        $sum = $this->committedTaskQuery($wave, $warehouseId, $productId, $lotId)
-            ->sum('requested_qty');
+        $taskQuantity = $this->amount(
+            $this->committedTaskQuery($wave, $warehouseId, $productId, $lotId)->sum('requested_qty'),
+            self::SCALE,
+        );
 
-        return $this->amount($sum, self::SCALE);
+        $batchQuantity = self::ZERO;
+
+        foreach ($this->committedBatchAllocationQuery($wave, $warehouseId, $productId, $lotId)
+            ->pluck('warehouse_pick_task_allocations.allocated_qty') as $allocatedQty) {
+            $batchQuantity = bcadd($batchQuantity, $this->amount($allocatedQty, self::SCALE), self::SCALE);
+        }
+
+        return bcadd($taskQuantity, $batchQuantity, self::SCALE);
     }
 
     /**
@@ -630,8 +639,23 @@ class PlanWarehousePickTasksService
         foreach ($this->committedTaskQuery($wave, $warehouseId, $productId, $lotId)
             ->selectRaw('source_bin_id, SUM(requested_qty) as qty')
             ->groupBy('source_bin_id')
-            ->get() as $row) {
-            $committed[(int) $row->source_bin_id] = $this->amount($row->qty, self::SCALE);
+            ->get()
+            ->map(fn (WarehousePickTask $task): array => $task->toArray()) as $row) {
+            $committed[(int) $row['source_bin_id']] = $this->amount($row['qty'], self::SCALE);
+        }
+
+        foreach ($this->committedBatchAllocationQuery($wave, $warehouseId, $productId, $lotId)
+            ->get([
+                'warehouse_pick_tasks.source_bin_id as bin_id',
+                'warehouse_pick_task_allocations.allocated_qty as qty',
+            ])
+            ->map(fn (WarehousePickTaskAllocation $allocation): array => $allocation->toArray()) as $row) {
+            $binId = (int) $row['bin_id'];
+            $committed[$binId] = bcadd(
+                $committed[$binId] ?? self::ZERO,
+                $this->amount($row['qty'], self::SCALE),
+                self::SCALE,
+            );
         }
 
         return $committed;
@@ -640,6 +664,8 @@ class PlanWarehousePickTasksService
     /**
      * Tugas non-cancelled pada wave aktif lain (bukan wave berjalan) untuk produk/lot yang sama,
      * terbatas pada DO draft di gudang yang sama.
+     *
+     * @return Builder<WarehousePickTask>
      */
     private function committedTaskQuery(
         WarehousePickWave $wave,
@@ -659,6 +685,48 @@ class PlanWarehousePickTasksService
             ->whereHas('wave', fn ($query) => $query
                 ->where('warehouse_id', $warehouseId)
                 ->whereIn('status', WarehousePickWave::ACTIVE_STATUSES))
+            ->whereHas('deliveryOrder', fn ($query) => $query->where('status', DeliveryOrder::STATUS_DRAFT));
+    }
+
+    /**
+     * Alokasi batch pada wave aktif lain untuk produk/lot yang sama, dengan DO draft.
+     *
+     * Tugas batch menyimpan `delivery_order_id` null (porsi per pesanan ada di tabel alokasi),
+     * sehingga `committedTaskQuery()` tidak menghitungnya. Query ini mengurangi komitmen wave
+     * batch aktif dari stok yang tersedia agar satu lot/bin tidak dialokasikan dua kali.
+     *
+     * @return Builder<WarehousePickTaskAllocation>
+     */
+    private function committedBatchAllocationQuery(
+        WarehousePickWave $wave,
+        int $warehouseId,
+        int $productId,
+        ?int $lotId,
+    ): Builder {
+        return WarehousePickTaskAllocation::query()
+            ->join(
+                'warehouse_pick_tasks',
+                'warehouse_pick_tasks.id',
+                '=',
+                'warehouse_pick_task_allocations.warehouse_pick_task_id',
+            )
+            ->join(
+                'warehouse_pick_waves',
+                'warehouse_pick_waves.id',
+                '=',
+                'warehouse_pick_tasks.warehouse_pick_wave_id',
+            )
+            ->where('warehouse_pick_task_allocations.status', '!=', WarehousePickTaskAllocation::STATUS_CANCELLED)
+            ->where('warehouse_pick_tasks.status', '!=', WarehousePickTask::STATUS_CANCELLED)
+            ->where('warehouse_pick_tasks.product_id', $productId)
+            ->where('warehouse_pick_tasks.warehouse_pick_wave_id', '!=', (int) $wave->id)
+            ->when(
+                $lotId === null,
+                fn ($query) => $query->whereNull('warehouse_pick_tasks.product_lot_id'),
+                fn ($query) => $query->where('warehouse_pick_tasks.product_lot_id', $lotId),
+            )
+            ->where('warehouse_pick_waves.warehouse_id', $warehouseId)
+            ->whereIn('warehouse_pick_waves.status', WarehousePickWave::ACTIVE_STATUSES)
             ->whereHas('deliveryOrder', fn ($query) => $query->where('status', DeliveryOrder::STATUS_DRAFT));
     }
 
