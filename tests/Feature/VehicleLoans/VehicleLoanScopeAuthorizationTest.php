@@ -137,7 +137,7 @@ it('menolak show untuk pengguna lain di cabang yang sama tanpa peran terkait', f
     $stranger = vlScopeUser($branch, ['vehicle_loan', 'vehicle_loan.request']);
     Sanctum::actingAs($stranger, ['*']);
 
-    getJson("/api/vehicle-loans/{$loan->id}")
+    getJson("/api/vehicle-loans/{$loan->ulid}")
         ->assertForbidden()
         ->assertJsonPath('error_code', 'vehicle_loan.access_denied');
 });
@@ -151,7 +151,7 @@ it('menolak show untuk pengguna cabang lain meskipun memiliki izin peninjau', fu
     $securityB = vlScopeUser($branchB, ['vehicle_loan', 'vehicle_loan.security', 'vehicle_loan.report']);
     Sanctum::actingAs($securityB, ['*']);
 
-    getJson("/api/vehicle-loans/{$loan->id}")->assertForbidden();
+    getJson("/api/vehicle-loans/{$loan->ulid}")->assertForbidden();
 });
 
 it('menolak update draf milik orang lain walau berada di cabang sama', function () {
@@ -163,7 +163,7 @@ it('menolak update draf milik orang lain walau berada di cabang sama', function 
     $other = vlScopeUser($branch, ['vehicle_loan', 'vehicle_loan.request']);
     Sanctum::actingAs($other, ['*']);
 
-    putJson("/api/vehicle-loans/{$loan->id}", [
+    putJson("/api/vehicle-loans/{$loan->ulid}", [
         'start_at' => now()->addDay()->toDateTimeString(),
         'end_at' => now()->addDays(2)->toDateTimeString(),
         'purpose' => 'diubah pihak lain',
@@ -182,7 +182,7 @@ it('menolak update draf milik orang lain dari cabang lain', function () {
     $other = vlScopeUser($branchB, ['vehicle_loan', 'vehicle_loan.request']);
     Sanctum::actingAs($other, ['*']);
 
-    putJson("/api/vehicle-loans/{$loan->id}", [
+    putJson("/api/vehicle-loans/{$loan->ulid}", [
         'start_at' => now()->addDay()->toDateTimeString(),
         'end_at' => now()->addDays(2)->toDateTimeString(),
         'purpose' => 'diubah pihak lain',
@@ -197,7 +197,7 @@ it('menolak destroy draf milik orang lain walau berada di cabang sama', function
     $other = vlScopeUser($branch, ['vehicle_loan', 'vehicle_loan.request']);
     Sanctum::actingAs($other, ['*']);
 
-    deleteJson("/api/vehicle-loans/{$loan->id}")->assertForbidden();
+    deleteJson("/api/vehicle-loans/{$loan->ulid}")->assertForbidden();
 
     expect($loan->fresh()->status)->toBe('draft');
 });
@@ -211,7 +211,7 @@ it('menolak destroy draf milik orang lain dari cabang lain', function () {
     $other = vlScopeUser($branchB, ['vehicle_loan', 'vehicle_loan.request']);
     Sanctum::actingAs($other, ['*']);
 
-    deleteJson("/api/vehicle-loans/{$loan->id}")->assertForbidden();
+    deleteJson("/api/vehicle-loans/{$loan->ulid}")->assertForbidden();
 
     expect($loan->fresh()->status)->toBe('rejected');
 });
@@ -228,7 +228,7 @@ it('menolak handover kunci untuk pickup di cabang lain walau memiliki izin secur
     $securityB = vlScopeUser($branchB, ['vehicle_loan', 'vehicle_loan.security']);
     Sanctum::actingAs($securityB, ['*']);
 
-    postJson("/api/vehicle-loans/pickups/{$pickup->id}/handover")
+    postJson("/api/vehicle-loans/pickups/{$pickup->ulid}/handover")
         ->assertForbidden()
         ->assertJsonPath('error_code', 'vehicle_loan.access_denied');
 
@@ -246,15 +246,15 @@ it('mengizinkan requester melihat, mengubah, dan membatalkan drafnya sendiri', f
 
     Sanctum::actingAs($requester, ['*']);
 
-    getJson("/api/vehicle-loans/{$loan->id}")->assertOk();
+    getJson("/api/vehicle-loans/{$loan->ulid}")->assertOk();
 
-    putJson("/api/vehicle-loans/{$loan->id}", [
+    putJson("/api/vehicle-loans/{$loan->ulid}", [
         'start_at' => now()->addDay()->toDateTimeString(),
         'end_at' => now()->addDays(2)->toDateTimeString(),
         'purpose' => 'perubahan pemohon',
     ])->assertOk();
 
-    deleteJson("/api/vehicle-loans/{$loan->id}")->assertOk();
+    deleteJson("/api/vehicle-loans/{$loan->ulid}")->assertOk();
     expect($loan->fresh()->status)->toBe('cancelled');
 });
 
@@ -269,7 +269,7 @@ it('mengizinkan approver relevan melihat loan walau berbeda cabang', function ()
 
     Sanctum::actingAs($approver, ['*']);
 
-    getJson("/api/vehicle-loans/{$loan->id}")->assertOk();
+    getJson("/api/vehicle-loans/{$loan->ulid}")->assertOk();
 });
 
 it('mengizinkan approver yang sudah memutuskan tetap melihat riwayat loannya', function () {
@@ -282,7 +282,7 @@ it('mengizinkan approver yang sudah memutuskan tetap melihat riwayat loannya', f
 
     Sanctum::actingAs($approver, ['*']);
 
-    getJson("/api/vehicle-loans/{$loan->id}")->assertOk();
+    getJson("/api/vehicle-loans/{$loan->ulid}")->assertOk();
 });
 
 it('mengizinkan security dan peninjau di cabang yang sama melihat loan', function (string $permission) {
@@ -293,7 +293,7 @@ it('mengizinkan security dan peninjau di cabang yang sama melihat loan', functio
     $reviewer = vlScopeUser($branch, ['vehicle_loan', $permission]);
     Sanctum::actingAs($reviewer, ['*']);
 
-    getJson("/api/vehicle-loans/{$loan->id}")->assertOk();
+    getJson("/api/vehicle-loans/{$loan->ulid}")->assertOk();
 })->with(['vehicle_loan.security', 'vehicle_loan.report', 'vehicle_loan.master']);
 
 it('mengizinkan security cabang yang sama melakukan handover kunci', function () {
@@ -307,7 +307,7 @@ it('mengizinkan security cabang yang sama melakukan handover kunci', function ()
     $securitySame = vlScopeUser($branch, ['vehicle_loan', 'vehicle_loan.security']);
     Sanctum::actingAs($securitySame, ['*']);
 
-    postJson("/api/vehicle-loans/pickups/{$pickup->id}/handover")->assertOk();
+    postJson("/api/vehicle-loans/pickups/{$pickup->ulid}/handover")->assertOk();
     expect($pickup->fresh()->key_handover_at)->not->toBeNull();
 });
 
@@ -323,6 +323,6 @@ it('mengizinkan view_all_branches melihat, mengubah, dan handover lintas cabang'
     $admin = vlScopeUser($branchB, ['vehicle_loan', 'vehicle_loan.security', 'view_all_branches']);
     Sanctum::actingAs($admin, ['*']);
 
-    getJson("/api/vehicle-loans/{$loan->id}")->assertOk();
-    postJson("/api/vehicle-loans/pickups/{$pickup->id}/handover")->assertOk();
+    getJson("/api/vehicle-loans/{$loan->ulid}")->assertOk();
+    postJson("/api/vehicle-loans/pickups/{$pickup->ulid}/handover")->assertOk();
 });
