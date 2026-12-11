@@ -42,6 +42,7 @@ type LoanFormErrors = Partial<Record<keyof LoanForm, string>>;
 
 interface VehicleLoanDraft {
     id: number;
+    ulid: string;
     status: string;
     start_at: string | null;
     end_at: string | null;
@@ -57,6 +58,8 @@ interface AssignmentOptions {
 
 const ASSIGNMENT_TRIGGER_CLASS =
     'h-11 min-w-0 text-left sm:h-8 [&_[data-slot=select-value]]:block [&_[data-slot=select-value]]:truncate [&_[data-slot=select-value]]:whitespace-nowrap';
+
+const PUBLIC_ULID_PATTERN = /^[0-9A-HJKMNP-TV-Z]{26}$/i;
 
 const emptyForm: LoanForm = {
     start_at: '',
@@ -108,8 +111,8 @@ function loanFormFromDraft(prefill: Record<string, unknown>): LoanForm {
 export default function VehicleLoanRequestPage() {
     const [form, setForm] = useState<LoanForm>(emptyForm);
     const [errors, setErrors] = useState<LoanFormErrors>({});
-    const [draftId, setDraftId] = useState<number | null>(null);
-    const [hydratedDraftId, setHydratedDraftId] = useState<number | null>(null);
+    const [draftId, setDraftId] = useState<string | null>(null);
+    const [hydratedDraftId, setHydratedDraftId] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
     const [searchParams] = useSearchParams();
     const draftPrefill = useConsumeAssistantDraftPrefill(
@@ -125,12 +128,13 @@ export default function VehicleLoanRequestPage() {
     const tPage = useVehicleLoanPageText();
 
     const draftParam = searchParams.get('draft');
-    const resumeDraftId =
-        draftParam !== null && /^\d+$/.test(draftParam)
-            ? Number(draftParam)
+    const resumeDraftKey =
+        draftParam !== null &&
+        (/^\d+$/.test(draftParam) || PUBLIC_ULID_PATTERN.test(draftParam))
+            ? draftParam
             : null;
     const isResumeMode = draftParam !== null;
-    const invalidResumeParam = isResumeMode && resumeDraftId === null;
+    const invalidResumeParam = isResumeMode && resumeDraftKey === null;
 
     const {
         data: draft,
@@ -138,19 +142,19 @@ export default function VehicleLoanRequestPage() {
         isFetching: isDraftFetching,
         refetch: refetchDraft,
     } = useQuery<VehicleLoanDraft>({
-        queryKey: ['vehicle-loans', 'draft', resumeDraftId],
+        queryKey: ['vehicle-loans', 'draft', resumeDraftKey],
         queryFn: async () => {
-            if (resumeDraftId === null) {
-                throw new Error('Draft id is missing');
+            if (resumeDraftKey === null) {
+                throw new Error('Draft key is missing');
             }
 
             const response = await axios.get<{ data: VehicleLoanDraft }>(
-                `/api/vehicle-loans/${resumeDraftId}`,
+                `/api/vehicle-loans/${resumeDraftKey}`,
             );
 
             return response.data.data;
         },
-        enabled: resumeDraftId !== null,
+        enabled: resumeDraftKey !== null,
         retry: false,
     });
 
@@ -159,7 +163,7 @@ export default function VehicleLoanRequestPage() {
             return;
         }
 
-        if (hydratedDraftId === draft.id) {
+        if (hydratedDraftId === draft.ulid) {
             return;
         }
 
@@ -172,8 +176,8 @@ export default function VehicleLoanRequestPage() {
                 ? String(draft.vehicle_unit_id)
                 : '',
         });
-        setDraftId(draft.id);
-        setHydratedDraftId(draft.id);
+        setDraftId(draft.ulid);
+        setHydratedDraftId(draft.ulid);
     }, [draft, hydratedDraftId]);
 
     useEffect(() => {
@@ -187,12 +191,13 @@ export default function VehicleLoanRequestPage() {
     const showResumeLoading =
         isResumeMode &&
         !showResumeLoadError &&
-        (!draft || (draft.status === 'draft' && hydratedDraftId !== draft.id));
+        (!draft ||
+            (draft.status === 'draft' && hydratedDraftId !== draft.ulid));
     const showResumeBlocked =
         isResumeMode && draft !== undefined && draft.status !== 'draft';
     const showForm =
         !isResumeMode ||
-        (draft?.status === 'draft' && hydratedDraftId === draft.id);
+        (draft?.status === 'draft' && hydratedDraftId === draft.ulid);
 
     const loadErrorMessage = tCrudToast(
         'load_failed',
@@ -270,33 +275,38 @@ export default function VehicleLoanRequestPage() {
         return Object.keys(next).length === 0;
     }
 
-    async function persistDraft(notifySaved: boolean): Promise<number | null> {
+    async function persistDraft(notifySaved: boolean): Promise<string | null> {
         setLoading(true);
         try {
             const response = draftId
                 ? await axios.put(`/api/vehicle-loans/${draftId}`, form)
                 : await axios.post('/api/vehicle-loans', form);
-            const id = Number(
-                response.data.id ?? response.data.data?.id ?? draftId,
-            );
             const savedDraft = response.data.data as
                 | VehicleLoanDraft
                 | undefined;
+            const ulid =
+                savedDraft?.ulid ?? (response.data.ulid as string | undefined);
 
-            setDraftId(id);
-
-            if (savedDraft?.id) {
-                queryClient.setQueryData(
-                    ['vehicle-loans', 'draft', savedDraft.id],
-                    savedDraft,
+            if (!ulid) {
+                toast.error(
+                    tToast('request_draft_failed', 'Gagal menyimpan draft.'),
                 );
+
+                return null;
             }
+
+            setDraftId(ulid);
+
+            queryClient.setQueryData(
+                ['vehicle-loans', 'draft', ulid],
+                savedDraft,
+            );
 
             if (notifySaved) {
                 toast.success(tToast('request_draft_saved', 'Draft disimpan.'));
             }
 
-            return id;
+            return ulid;
         } catch {
             toast.error(
                 tToast('request_draft_failed', 'Gagal menyimpan draft.'),
@@ -307,7 +317,7 @@ export default function VehicleLoanRequestPage() {
         }
     }
 
-    async function saveDraft(): Promise<number | null> {
+    async function saveDraft(): Promise<string | null> {
         return persistDraft(true);
     }
 
