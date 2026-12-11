@@ -74,7 +74,7 @@ class MatchBankReconciliationItemAction
         // Cegah kebocoran GL lintas perusahaan: jurnal target harus milik perusahaan rekonsiliasi.
         // Baris legacy tanpa company_id hanya boleh dipakai perusahaan default.
         $companyId = $this->companyResolver->resolve($reconciliation);
-        $lineCompanyId = $line->journalEntry?->company_id !== null
+        $lineCompanyId = $line->journalEntry->company_id !== null
             ? (int) $line->journalEntry->company_id
             : null;
 
