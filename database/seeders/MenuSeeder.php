@@ -537,6 +537,8 @@ class MenuSeeder extends Seeder
                     'stock_adjustment',
                     'stock_movement',
                     'stock_monitor',
+                    'warehouse_location',
+                    'warehouse_pick_wave',
                 ],
                 'icon' => 'Box',
                 'url' => null,

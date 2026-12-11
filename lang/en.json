@@ -1841,7 +1841,9 @@
         "pos_retail": "POS Retail",
         "pos_terminals": "POS Terminals",
         "pos_shifts": "POS Shifts",
-        "pos_variances": "POS Stock Variances"
+        "pos_variances": "POS Stock Variances",
+        "wms_locations": "WMS Locations",
+        "wms_pick_waves": "Pick Waves"
     },
     "column": {
         "max_amount_per_claim": "Max per claim",
@@ -2489,7 +2491,8 @@
             "bin_type_storage": "Storage",
             "bin_type_pick_face": "Pick face",
             "bin_type_staging": "Staging",
-            "bin_type_quarantine": "Quarantine"
+            "bin_type_quarantine": "Quarantine",
+            "no_rack": "None"
         },
         "wms_pick_waves": {
             "title": "Pick Waves",
@@ -2523,7 +2526,10 @@
             "status_cancelled": "Cancelled",
             "created": "Pick wave created.",
             "released": "Pick wave released.",
-            "cancelled": "Pick wave cancelled."
+            "cancelled": "Pick wave cancelled.",
+            "load_error": "Could not load dropdown options.",
+            "retry": "Retry",
+            "no_active_bins": "No active bins for this warehouse."
         },
         "wms_pick_list": {
             "title": "Pick List",
@@ -2539,7 +2545,10 @@
             "total_tasks": "Tasks",
             "total_allocations": "Allocations",
             "total_requested": "Requested qty",
-            "total_picked": "Picked qty"
+            "total_picked": "Picked qty",
+            "load_error": "Could not load the pick list.",
+            "retry": "Retry",
+            "empty": "Pick list not found."
         },
         "wms_scanner": {
             "title": "Pick Scanner",
@@ -2563,7 +2572,19 @@
             "sortation_confirmed": "Sortation confirmed.",
             "error_bin": "Scanned bin does not match this task.",
             "error_product": "Scanned product does not match this task.",
-            "error_lot": "Scanned lot does not match this task."
+            "error_lot": "Scanned lot does not match this task.",
+            "load_error": "Could not load the pick wave.",
+            "retry": "Retry",
+            "empty": "Pick wave not found.",
+            "status_draft_title": "Wave is still a draft",
+            "status_draft_hint": "Release the wave before scanning tasks.",
+            "status_cancelled_title": "Wave is cancelled",
+            "status_cancelled_hint": "This wave can no longer be picked or sorted.",
+            "status_completed_title": "Wave is completed",
+            "status_completed_hint": "All tasks and sortations are already confirmed.",
+            "sorted_qty": "Sorted qty",
+            "remaining_qty": "Picked qty: {qty}",
+            "sortation_after_pick": "Sortation is available after all tasks are picked."
         },
         "consolidation_reports": {
             "title": "Consolidated Financial Statements",

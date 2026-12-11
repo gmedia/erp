@@ -1,5 +1,6 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -22,8 +23,15 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/contexts/i18n-context';
+import axios from '@/lib/axios';
 
-import type { WarehouseOption, WmsBin, WmsRack, WmsZone } from './wms-types';
+import type {
+    PaginatedResponse,
+    WarehouseOption,
+    WmsBin,
+    WmsRack,
+    WmsZone,
+} from './wms-types';
 
 export type WmsLocationEntity = 'zone' | 'rack' | 'bin';
 
@@ -149,18 +157,66 @@ export function LocationFormDialog({
         initialState(entity, record),
     );
 
+    const zonesQuery = useQuery({
+        queryKey: ['wms-location-form', 'zones', form.warehouse_id],
+        queryFn: async () => {
+            const { data } = await axios.get<PaginatedResponse<WmsZone>>(
+                '/api/warehouse-zones',
+                {
+                    params: {
+                        warehouse_id: Number(form.warehouse_id),
+                        per_page: 200,
+                    },
+                },
+            );
+
+            return data.data;
+        },
+        enabled: form.warehouse_id !== '',
+    });
+
+    const racksQuery = useQuery({
+        queryKey: [
+            'wms-location-form',
+            'racks',
+            form.warehouse_id,
+            form.warehouse_zone_id,
+        ],
+        queryFn: async () => {
+            const { data } = await axios.get<PaginatedResponse<WmsRack>>(
+                '/api/warehouse-racks',
+                {
+                    params: {
+                        warehouse_id: Number(form.warehouse_id),
+                        warehouse_zone_id:
+                            form.warehouse_zone_id === ''
+                                ? undefined
+                                : Number(form.warehouse_zone_id),
+                        per_page: 200,
+                    },
+                },
+            );
+
+            return data.data;
+        },
+        enabled: form.warehouse_id !== '',
+    });
+
+    const zoneOptions = zonesQuery.data ?? zones;
+    const rackOptions = racksQuery.data ?? racks;
+
     const filteredZones = useMemo(
         () =>
-            zones.filter(
+            zoneOptions.filter(
                 (zone) =>
                     form.warehouse_id === '' ||
                     String(zone.warehouse_id) === form.warehouse_id,
             ),
-        [zones, form.warehouse_id],
+        [zoneOptions, form.warehouse_id],
     );
     const filteredRacks = useMemo(
         () =>
-            racks.filter(
+            rackOptions.filter(
                 (rack) =>
                     (form.warehouse_id === '' ||
                         String(rack.warehouse_id) === form.warehouse_id) &&
@@ -168,7 +224,7 @@ export function LocationFormDialog({
                         String(rack.warehouse_zone_id) ===
                             form.warehouse_zone_id),
             ),
-        [racks, form.warehouse_id, form.warehouse_zone_id],
+        [rackOptions, form.warehouse_id, form.warehouse_zone_id],
     );
 
     const set = <K extends keyof LocationFormState>(
@@ -180,7 +236,7 @@ export function LocationFormDialog({
         form.warehouse_id !== '' &&
         form.code.trim() !== '' &&
         (entity === 'zone' || form.warehouse_zone_id !== '') &&
-        (entity !== 'rack' || form.name.trim() !== '');
+        (entity === 'bin' || form.name.trim() !== '');
 
     const buildPayload = (): Record<string, unknown> => {
         const base = {
@@ -331,9 +387,16 @@ export function LocationFormDialog({
                                 {t('page.wms_locations.rack')}
                             </Label>
                             <Select
-                                value={form.warehouse_rack_id}
+                                value={
+                                    form.warehouse_rack_id === ''
+                                        ? 'none'
+                                        : form.warehouse_rack_id
+                                }
                                 onValueChange={(value) =>
-                                    set('warehouse_rack_id', value)
+                                    set(
+                                        'warehouse_rack_id',
+                                        value === 'none' ? '' : value,
+                                    )
                                 }
                             >
                                 <SelectTrigger id="wms-rack">
@@ -344,6 +407,9 @@ export function LocationFormDialog({
                                     />
                                 </SelectTrigger>
                                 <SelectContent>
+                                    <SelectItem value="none">
+                                        {t('page.wms_locations.no_rack')}
+                                    </SelectItem>
                                     {filteredRacks.map((rack) => (
                                         <SelectItem
                                             key={rack.id}

@@ -1841,7 +1841,9 @@
         "pos_retail": "POS Ritel",
         "pos_terminals": "Terminal POS",
         "pos_shifts": "Shift POS",
-        "pos_variances": "Selisih Stok POS"
+        "pos_variances": "Selisih Stok POS",
+        "wms_locations": "Lokasi WMS",
+        "wms_pick_waves": "Gelombang Picking"
     },
     "column": {
         "max_amount_per_claim": "Maks per klaim",
@@ -2489,7 +2491,8 @@
             "bin_type_storage": "Penyimpanan",
             "bin_type_pick_face": "Pick face",
             "bin_type_staging": "Staging",
-            "bin_type_quarantine": "Karantina"
+            "bin_type_quarantine": "Karantina",
+            "no_rack": "Tidak ada"
         },
         "wms_pick_waves": {
             "title": "Wave Picking",
@@ -2523,7 +2526,10 @@
             "status_cancelled": "Dibatalkan",
             "created": "Wave picking dibuat.",
             "released": "Wave picking dirilis.",
-            "cancelled": "Wave picking dibatalkan."
+            "cancelled": "Wave picking dibatalkan.",
+            "load_error": "Gagal memuat opsi dropdown.",
+            "retry": "Coba lagi",
+            "no_active_bins": "Tidak ada bin aktif untuk gudang ini."
         },
         "wms_pick_list": {
             "title": "Pick List",
@@ -2539,7 +2545,10 @@
             "total_tasks": "Tugas",
             "total_allocations": "Alokasi",
             "total_requested": "Qty diminta",
-            "total_picked": "Qty terambil"
+            "total_picked": "Qty terambil",
+            "load_error": "Gagal memuat pick list.",
+            "retry": "Coba lagi",
+            "empty": "Pick list tidak ditemukan."
         },
         "wms_scanner": {
             "title": "Pemindai Picking",
@@ -2563,7 +2572,19 @@
             "sortation_confirmed": "Sortasi dikonfirmasi.",
             "error_bin": "Bin yang dipindai tidak cocok dengan tugas ini.",
             "error_product": "Produk yang dipindai tidak cocok dengan tugas ini.",
-            "error_lot": "Lot yang dipindai tidak cocok dengan tugas ini."
+            "error_lot": "Lot yang dipindai tidak cocok dengan tugas ini.",
+            "load_error": "Gagal memuat gelombang picking.",
+            "retry": "Coba lagi",
+            "empty": "Gelombang picking tidak ditemukan.",
+            "status_draft_title": "Gelombang masih draft",
+            "status_draft_hint": "Rilis gelombang sebelum memindai tugas.",
+            "status_cancelled_title": "Gelombang dibatalkan",
+            "status_cancelled_hint": "Gelombang ini tidak dapat dipicking atau disortir lagi.",
+            "status_completed_title": "Gelombang selesai",
+            "status_completed_hint": "Seluruh tugas dan sortasi sudah dikonfirmasi.",
+            "sorted_qty": "Kuantitas sortasi",
+            "remaining_qty": "Kuantitas picked: {qty}",
+            "sortation_after_pick": "Sortasi tersedia setelah seluruh tugas dipicking."
         },
         "consolidation_reports": {
             "title": "Laporan Keuangan Konsolidasi",

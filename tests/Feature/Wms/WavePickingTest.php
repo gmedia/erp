@@ -8,6 +8,7 @@ use App\Models\WarehousePickTask;
 use App\Models\WarehousePickWave;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\Sanctum;
 
@@ -273,6 +274,27 @@ it('menampilkan surat jalan draft yang belum masuk wave aktif', function () {
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.id', $orderB->id)
         ->assertJsonPath('data.0.item_count', 1);
+});
+
+it('menampilkan DO draft legacy tanpa company_id dan 404 seragam untuk gudang yang tidak ada', function () {
+    [$company, $branch, $user, $warehouse] = wmsPickFixture();
+
+    // Perusahaan fixture harus menjadi satu-satunya default agar baris legacy (company_id null)
+    // dianggap miliknya oleh CompanyQueryScope.
+    Company::query()->where('id', '!=', $company->id)->update(['is_default' => false]);
+
+    $product = wmsPickProduct();
+    [$order] = wmsPickDeliveryOrder($company, $branch, $warehouse, [$product->id => '2.00']);
+    DB::table('delivery_orders')->where('id', $order->id)->update(['company_id' => null]);
+    Sanctum::actingAs($user, ['*']);
+
+    getJson('/api/warehouse-pick-waves/eligible-delivery-orders?warehouse_id=' . $warehouse->id)
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $order->id);
+
+    getJson('/api/warehouse-pick-waves/eligible-delivery-orders?warehouse_id=999999')
+        ->assertNotFound();
 });
 
 it('menolak pembuatan wave tanpa izin aksi create', function () {

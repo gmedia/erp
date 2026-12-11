@@ -1,8 +1,9 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -14,6 +15,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { Skeleton } from '@/components/ui/skeleton';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
     Select,
@@ -30,6 +32,7 @@ import type {
 } from '@/components/wms/wms-types';
 import { useTranslation } from '@/contexts/i18n-context';
 import axios from '@/lib/axios';
+import { parseApiError } from '@/utils/errorHandling';
 
 export function CreateWaveDialog({
     warehouses,
@@ -48,6 +51,7 @@ export function CreateWaveDialog({
     }) => void;
 }>) {
     const { t } = useTranslation();
+    const queryClient = useQueryClient();
     const [warehouseId, setWarehouseId] = useState('');
     const [pickingMode, setPickingMode] = useState('wave');
     const [stagingBinId, setStagingBinId] = useState('');
@@ -61,6 +65,7 @@ export function CreateWaveDialog({
                 {
                     params: {
                         warehouse_id: Number(warehouseId),
+                        is_active: 1,
                         per_page: 200,
                     },
                 },
@@ -116,6 +121,32 @@ export function CreateWaveDialog({
                         {t('page.wms_pick_waves.create_description')}
                     </DialogDescription>
                 </DialogHeader>
+
+                {(binsQuery.isError || ordersQuery.isError) && (
+                    <Alert variant="destructive">
+                        <AlertTitle>
+                            {t('page.wms_pick_waves.load_error')}
+                        </AlertTitle>
+                        <AlertDescription className="flex items-center justify-between gap-2">
+                            <span>
+                                {parseApiError(
+                                    binsQuery.error ?? ordersQuery.error,
+                                ).message}
+                            </span>
+                            <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => {
+                                    void queryClient.invalidateQueries({
+                                        queryKey: ['wms-pick-waves'],
+                                    });
+                                }}
+                            >
+                                {t('page.wms_pick_waves.retry')}
+                            </Button>
+                        </AlertDescription>
+                    </Alert>
+                )}
 
                 <form
                     className="space-y-4"
@@ -199,6 +230,7 @@ export function CreateWaveDialog({
                             <Select
                                 value={stagingBinId}
                                 onValueChange={setStagingBinId}
+                                disabled={binsQuery.isLoading}
                             >
                                 <SelectTrigger id="wave-staging">
                                     <SelectValue
@@ -208,6 +240,20 @@ export function CreateWaveDialog({
                                     />
                                 </SelectTrigger>
                                 <SelectContent>
+                                    {binsQuery.isLoading && (
+                                        <div className="space-y-2 p-2">
+                                            <Skeleton className="h-4 w-full" />
+                                            <Skeleton className="h-4 w-3/4" />
+                                        </div>
+                                    )}
+                                    {!binsQuery.isLoading &&
+                                        (binsQuery.data ?? []).length === 0 && (
+                                            <p className="p-2 text-xs text-muted-foreground">
+                                                {t(
+                                                    'page.wms_pick_waves.no_active_bins',
+                                                )}
+                                            </p>
+                                        )}
                                     {(binsQuery.data ?? []).map((bin) => (
                                         <SelectItem
                                             key={bin.id}

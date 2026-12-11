@@ -59,7 +59,7 @@ class WarehousePickWaveRequest extends AuthorizedFormRequest
     {
         if ($this->routeIs('warehouse-pick-waves.eligible-delivery-orders')) {
             return [
-                'warehouse_id' => ['required', 'integer', 'exists:warehouses,id'],
+                'warehouse_id' => ['required', 'integer', 'min:1'],
             ];
         }
 
