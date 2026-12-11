@@ -4,10 +4,18 @@ use App\Http\Controllers\Pos\PosBackofficeController;
 use App\Http\Controllers\Pos\PosStockVarianceController;
 use Illuminate\Support\Facades\Route;
 
-// Back-office POS (T6C-POS-PR11 #1265 + T6C-POS-PR12 #1268). Semua parameter rute memakai ULID
-// (route key `ulid`); token kasir `pos:operate` ditolak middleware `RejectRestrictedTokenOnGeneralApi`
-// di grup induk `routes/api.php`.
+// Back-office POS (T6C-POS-PR11 #1265, T6C-POS-PR12 #1268): antrean rekonsiliasi selisih stok,
+// master terminal kasir, dan audit Z-Report shift. Semua parameter rute memakai ULID (route key
+// `ulid`); token kasir `pos:operate` ditolak middleware `RejectRestrictedTokenOnGeneralApi` di
+// grup induk `routes/api.php`.
 Route::prefix('pos')->group(function () {
+    Route::middleware('permission:pos.stock_variance.view,true')->group(function () {
+        Route::get('stock-variances', [PosStockVarianceController::class, 'index']);
+        Route::get('stock-variances/{posStockVariance}', [PosStockVarianceController::class, 'show']);
+    });
+
+    Route::post('stock-variances/{posStockVariance}/reconcile', [PosStockVarianceController::class, 'reconcile'])
+        ->middleware('permission:pos.stock_variance.reconcile,true');
     Route::get('terminals', [PosBackofficeController::class, 'terminals'])
         ->middleware('permission:pos.terminal.view,true');
 
@@ -32,11 +40,4 @@ Route::prefix('pos')->group(function () {
     Route::post('shifts/{posShift}/approve-variance', [PosBackofficeController::class, 'approveShiftVariance'])
         ->middleware('permission:pos.shift.approve_variance,true');
 
-    Route::middleware('permission:pos.stock_variance.view,true')->group(function () {
-        Route::get('stock-variances', [PosStockVarianceController::class, 'index']);
-        Route::get('stock-variances/{posStockVariance}', [PosStockVarianceController::class, 'show']);
-    });
-
-    Route::post('stock-variances/{posStockVariance}/reconcile', [PosStockVarianceController::class, 'reconcile'])
-        ->middleware('permission:pos.stock_variance.reconcile,true');
 });
