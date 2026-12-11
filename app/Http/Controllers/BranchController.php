@@ -15,6 +15,7 @@ use App\Http\Resources\Branches\BranchResource;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\IntercompanyTransaction;
+use App\Models\WorkCenter;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -78,6 +79,11 @@ class BranchController extends Controller
     {
         if (IntercompanyTransaction::referencesMaster('branch', (int) $branch->id)) {
             throw ApiErrorException::translated(422, 'intercompany.in_use', 'intercompany.in_use');
+        }
+
+        // FK work_centers.branch_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
+        if (WorkCenter::query()->where('branch_id', $branch->id)->exists()) {
+            throw ApiErrorException::translated(422, 'branch.has_work_centers', 'branch.cannot_delete_has_work_centers');
         }
 
         return $this->destroyModel($branch);

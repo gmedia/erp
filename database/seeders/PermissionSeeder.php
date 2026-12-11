@@ -1622,6 +1622,24 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'work_center',
+                'display_name' => 'Work Center',
+                'child' => [
+                    ['name' => 'work_center.create', 'display_name' => 'Buat Work Center', 'child' => []],
+                    ['name' => 'work_center.edit', 'display_name' => 'Ubah Work Center', 'child' => []],
+                    ['name' => 'work_center.delete', 'display_name' => 'Hapus Work Center', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'bom_routing',
+                'display_name' => 'Routing BOM',
+                'child' => [
+                    ['name' => 'bom_routing.create', 'display_name' => 'Buat Routing BOM', 'child' => []],
+                    ['name' => 'bom_routing.edit', 'display_name' => 'Ubah Routing BOM', 'child' => []],
+                    ['name' => 'bom_routing.delete', 'display_name' => 'Hapus Routing BOM', 'child' => []],
+                ],
+            ],
+            [
                 'name' => 'payment_gateway_config',
                 'display_name' => 'Konfigurasi Payment Gateway',
                 'child' => [

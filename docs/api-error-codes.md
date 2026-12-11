@@ -338,6 +338,14 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `subscription.branch_required` | 422 | `POST /api/subscription-billing-runs/execute`, `POST /api/subscription-billing-records/{billingRecord}/retry` (langganan tanpa cabang) | The branch is required. |
 | `concurrency.conflict` | 409 | `POST /api/subscription-billing-runs/execute`, `POST /api/subscription-billing-records/{billingRecord}/retry` (penagihan periode yang sama sedang diproses) | The data is being processed by another user. Reload the page and try again. |
 | `manufacturing.mrp_branch_required` | 422 | `POST /api/mrp-runs/{mrpRun}/generate` | The warehouse of this MRP line has no branch, so a draft document cannot be created. Assign a branch to the warehouse first. |
+| `manufacturing.work_center_not_found` | 422 | `POST /api/bom-routings`, `PUT /api/bom-routings/{bomRouting}` | The selected work center was not found in this company. (field `operations.*.work_center_id`) |
+| `manufacturing.work_center_inactive` | 422 | `POST /api/bom-routings`, `PUT /api/bom-routings/{bomRouting}` | The selected work center is inactive and cannot be used in a routing. |
+| `manufacturing.work_center_in_use` | 422 | `DELETE /api/work-centers/{workCenter}` | This work center is used by BOM routing operations and cannot be deleted. |
+| `manufacturing.bill_of_material_not_found` | 422 | `POST /api/bom-routings` | The selected BOM line was not found in this company. (field `bill_of_material_id`) |
+| `manufacturing.bom_routing_in_use` | 422 | `DELETE /api/boms/{bom}` | This BOM is used by a routing and cannot be deleted. |
+| `company.has_work_centers` | 422 | `DELETE /api/companies/{company}` | This company still has work centers and cannot be deleted. |
+| `company.has_bom_routings` | 422 | `DELETE /api/companies/{company}` | This company still has BOM routings and cannot be deleted. |
+| `branch.has_work_centers` | 422 | `DELETE /api/branches/{branch}` | This branch still has work centers and cannot be deleted. |
 | `intercompany.same_company_not_allowed` | 422 | `POST /api/intercompany-transactions`, `PUT /api/intercompany-transactions/{intercompany_transaction}` | Source and target company must be different. Use inter-branch clearing for transfers within one company. |
 | `intercompany.company_inactive` | 422 | `POST`/`PUT /api/intercompany-transactions` | Both the source and target company must exist and be active. |
 | `intercompany.currency_inactive` | 422 | `POST`/`PUT /api/intercompany-transactions` | The selected currency is not active. |

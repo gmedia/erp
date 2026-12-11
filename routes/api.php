@@ -176,6 +176,7 @@ Route::middleware(['auth:sanctum', RejectRestrictedTokenOnGeneralApi::class])->g
     require __DIR__ . '/api/petty-cash.php';
     require __DIR__ . '/api/treasury-expenses.php';
     require __DIR__ . '/api/manufacturing.php';
+    require __DIR__ . '/api/manufacturing-routing.php';
     require __DIR__ . '/api/warehouses.php';
     require __DIR__ . '/api/wms-barcode.php';
 });

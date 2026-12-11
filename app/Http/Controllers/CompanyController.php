@@ -9,11 +9,13 @@ use App\Http\Requests\Companies\StoreCompanyRequest;
 use App\Http\Requests\Companies\UpdateCompanyRequest;
 use App\Http\Resources\Companies\CompanyResource;
 use App\Models\ApDisbursementBatch;
+use App\Models\BomRouting;
 use App\Models\Company;
 use App\Models\ConsolidationElimination;
 use App\Models\ConsolidationRun;
 use App\Models\IntercompanyTransaction;
 use App\Models\PortalAccount;
+use App\Models\WorkCenter;
 use App\Support\BrandingStorage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -203,6 +205,15 @@ class CompanyController extends Controller
         // FK ap_disbursement_batches.company_id bersifat RESTRICT: tolak dengan 422 in-use, bukan 500.
         if (ApDisbursementBatch::query()->where('company_id', $company->id)->exists()) {
             throw ApiErrorException::translated(422, 'banking.company_in_use', 'banking.company_in_use');
+        }
+
+        // FK work_centers/bom_routings.company_id bersifat RESTRICT: tolak dengan 422 in-use, bukan 500.
+        if (WorkCenter::query()->where('company_id', $company->id)->exists()) {
+            throw ApiErrorException::translated(422, 'company.has_work_centers', 'company.cannot_delete_has_work_centers');
+        }
+
+        if (BomRouting::query()->where('company_id', $company->id)->exists()) {
+            throw ApiErrorException::translated(422, 'company.has_bom_routings', 'company.cannot_delete_has_bom_routings');
         }
     }
 
