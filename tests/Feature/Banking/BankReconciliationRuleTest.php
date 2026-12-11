@@ -116,12 +116,12 @@ test('rules are scoped to the active company and hide foreign records', function
         ->assertOk()
         ->assertJsonMissing(['ulid' => $foreignRule->ulid]);
 
-    getJson("/api/bank-reconciliation-rules/{$foreignRule->ulid}")->assertForbidden();
+    getJson("/api/bank-reconciliation-rules/{$foreignRule->ulid}")->assertNotFound();
 
     putJson("/api/bank-reconciliation-rules/{$foreignRule->ulid}", ['name' => 'Hijacked'])
-        ->assertForbidden();
+        ->assertNotFound();
 
-    deleteJson("/api/bank-reconciliation-rules/{$foreignRule->ulid}")->assertForbidden();
+    deleteJson("/api/bank-reconciliation-rules/{$foreignRule->ulid}")->assertNotFound();
 
     expect($foreignRule->refresh()->name)->toBe('Foreign rule');
 });

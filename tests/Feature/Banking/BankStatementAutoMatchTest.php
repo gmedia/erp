@@ -401,5 +401,5 @@ test('auto-match rejects closed reconciliations and cross-company statement line
     ]);
 
     postJson("/api/bank-reconciliations/{$this->reconciliation->ulid}/statement-lines/{$foreignLine->ulid}/unmatch")
-        ->assertForbidden();
+        ->assertNotFound();
 });

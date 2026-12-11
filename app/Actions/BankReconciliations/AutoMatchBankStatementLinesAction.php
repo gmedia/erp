@@ -3,6 +3,7 @@
 namespace App\Actions\BankReconciliations;
 
 use App\Domain\Banking\ReconciliationCompanyResolver;
+use App\Domain\Company\CompanyScopeResolver;
 use App\Models\BankReconciliation;
 use App\Models\BankReconciliationItem;
 use App\Models\BankReconciliationRule;
@@ -36,14 +37,21 @@ class AutoMatchBankStatementLinesAction
     public function execute(BankReconciliation $bankReconciliation): array
     {
         return DB::transaction(function () use ($bankReconciliation): array {
+            // Lock rekonsiliasi lebih dulu (serialisasi semua mutasi match), lalu baris statement
+            // dan baris jurnal kandidat (urutan id) sebelum cek eksklusivitas lintas tabel.
+            $bankReconciliation = BankReconciliation::query()
+                ->whereKey($bankReconciliation->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
             $companyId = $this->companyResolver->resolve($bankReconciliation);
 
             /** @var Collection<int, BankStatementLine> $lines */
             $lines = BankStatementLine::query()
                 ->where('bank_reconciliation_id', $bankReconciliation->id)
                 ->where('match_status', BankStatementLine::MATCH_STATUS_UNMATCHED)
-                ->orderBy('transaction_date')
                 ->orderBy('id')
+                ->lockForUpdate()
                 ->get();
 
             if ($lines->isEmpty()) {
@@ -169,12 +177,18 @@ class AutoMatchBankStatementLinesAction
                             return;
                         }
 
-                        // Baris legacy tanpa company_id diperlakukan sebagai perusahaan default.
-                        $companyQuery->where('company_id', $companyId)->orWhereNull('company_id');
+                        // Baris legacy tanpa company_id hanya boleh dipakai perusahaan default.
+                        $companyQuery->where('company_id', $companyId);
+
+                        if ($companyId === app(CompanyScopeResolver::class)->defaultCompanyId()) {
+                            $companyQuery->orWhereNull('company_id');
+                        }
                     })
                     ->whereBetween('entry_date', [$windowStart->toDateString(), $windowEnd->toDateString()]);
             })
             ->with(['journalEntry:id,entry_date,reference,description,company_id'])
+            ->orderBy('id')
+            ->lockForUpdate()
             ->get();
     }
 

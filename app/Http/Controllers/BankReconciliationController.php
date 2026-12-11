@@ -20,6 +20,7 @@ use App\Actions\BankReconciliations\UnmatchBankReconciliationItemAction;
 use App\Actions\BankReconciliations\UpdateBankReconciliationAction;
 use App\Actions\Uploads\ConsumeImportSpreadsheetAction;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
+use App\Http\Controllers\Concerns\ResolvesReconciliationScope;
 use App\Http\Requests\BankReconciliations\AddBankReconciliationItemRequest;
 use App\Http\Requests\BankReconciliations\AssignBankReconciliationItemAccountRequest;
 use App\Http\Requests\BankReconciliations\ExportBankReconciliationRequest;
@@ -41,6 +42,7 @@ use Illuminate\Validation\ValidationException;
 class BankReconciliationController extends Controller
 {
     use LoadsResourceRelations;
+    use ResolvesReconciliationScope;
 
     public function index(IndexBankReconciliationRequest $request, IndexBankReconciliationsAction $action): JsonResponse
     {
@@ -164,7 +166,7 @@ class BankReconciliationController extends Controller
     ): JsonResponse {
         if (in_array($bankReconciliation->status, ['completed', 'cancelled'], true)) {
             throw ValidationException::withMessages([
-                'status' => 'Bank reconciliation is already ' . $bankReconciliation->status . '.',
+                'status' => __('bank_reconciliation.already_final', ['status' => $bankReconciliation->status]),
             ]);
         }
 
