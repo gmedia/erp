@@ -40,11 +40,17 @@ class BomRoutingController extends Controller
 
         $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
         $activeCompanyId = $this->activeCompanyId($request);
+        $scopedBranchId = $this->resolveBranchScope(null);
         $search = $request->input('search');
 
         $routings = BomRouting::query()
             ->tap(fn ($query) => CompanyQueryScope::apply($query, $activeCompanyId))
             ->with(BomRouting::RESOURCE_RELATIONS)
+            // Isolasi cabang lewat header BOM (routing -> baris -> versi -> header); `branch_id` null = BOM bersama.
+            ->when($scopedBranchId !== null, fn ($query) => $query->whereHas(
+                'billOfMaterial.version.header',
+                fn ($header) => $header->where(fn ($inner) => $inner->where('branch_id', $scopedBranchId)->orWhereNull('branch_id')),
+            ))
             ->when($request->filled('bill_of_material_id'), fn ($query) => $query->where('bill_of_material_id', (int) $request->input('bill_of_material_id')))
             ->when($request->filled('is_active'), fn ($query) => $query->where('is_active', filter_var($request->input('is_active'), FILTER_VALIDATE_BOOLEAN)))
             ->when($request->filled('is_default'), fn ($query) => $query->where('is_default', filter_var($request->input('is_default'), FILTER_VALIDATE_BOOLEAN)))
@@ -61,7 +67,7 @@ class BomRoutingController extends Controller
 
     public function show(Request $request, BomRouting $bomRouting): JsonResponse
     {
-        $this->ensureCompanyInScope($request, $bomRouting);
+        $this->ensureInScope($request, $bomRouting);
 
         return $this->present($bomRouting);
     }
@@ -95,7 +101,7 @@ class BomRoutingController extends Controller
 
     public function update(Request $request, BomRouting $bomRouting): JsonResponse
     {
-        $this->ensureCompanyInScope($request, $bomRouting);
+        $this->ensureInScope($request, $bomRouting);
 
         $companyId = (int) $bomRouting->company_id;
         $scopedBranchId = $this->resolveBranchScope(null);
@@ -124,7 +130,7 @@ class BomRoutingController extends Controller
 
     public function destroy(Request $request, BomRouting $bomRouting): JsonResponse
     {
-        $this->ensureCompanyInScope($request, $bomRouting);
+        $this->ensureInScope($request, $bomRouting);
 
         return $this->destroyModel($bomRouting);
     }
@@ -170,12 +176,28 @@ class BomRoutingController extends Controller
         }
     }
 
-    private function ensureCompanyInScope(Request $request, BomRouting $routing): void
+    /**
+     * Cakupan perusahaan + cabang header BOM. Ketidakcocokan menjadi 404 seragam (anti-oracle).
+     * `branch_id` header null = BOM bersama, tetap terbaca cabang mana pun.
+     */
+    private function ensureInScope(Request $request, BomRouting $routing): void
     {
         $activeCompanyId = app(CompanyScopeResolver::class)->resolve($request);
         $recordCompanyId = (int) $routing->company_id;
 
         if ($activeCompanyId !== null && $recordCompanyId !== $activeCompanyId) {
+            throw new NotFoundHttpException;
+        }
+
+        $scopedBranchId = $this->resolveBranchScope(null);
+
+        if ($scopedBranchId === null) {
+            return;
+        }
+
+        $headerBranchId = $routing->billOfMaterial->version->header->branch_id;
+
+        if ($headerBranchId !== null && (int) $headerBranchId !== $scopedBranchId) {
             throw new NotFoundHttpException;
         }
     }

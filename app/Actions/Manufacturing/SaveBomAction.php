@@ -7,6 +7,7 @@ use App\Exceptions\ApiErrorException;
 use App\Http\Requests\Manufacturing\SaveBomRequest;
 use App\Models\BillOfMaterial;
 use App\Models\BomHeader;
+use App\Models\BomRouting;
 use App\Models\BomVersion;
 use App\Models\Product;
 use App\Services\Manufacturing\BomCycleDetector;
@@ -242,6 +243,15 @@ class SaveBomAction
      */
     private function replaceLines(BomHeader $header, BomVersion $version, array $lines): void
     {
+        $lineIds = BillOfMaterial::query()->where('bom_version_id', $version->id)->pluck('id');
+
+        // FK bom_routings.bill_of_material_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
+        // Routing hanya boleh menempel pada versi aktif, tetapi baris versi draft lama bisa saja
+        // sudah dirujuk, jadi guard ini berlaku untuk versi apa pun yang sedang diganti barisnya.
+        if ($lineIds->isNotEmpty() && BomRouting::query()->whereIn('bill_of_material_id', $lineIds)->exists()) {
+            throw ApiErrorException::translated(422, 'manufacturing.bom_routing_in_use', 'manufacturing.bom_routing_in_use');
+        }
+
         BillOfMaterial::query()->where('bom_version_id', $version->id)->delete();
 
         foreach ($lines as $line) {

@@ -95,7 +95,7 @@ class WorkCenterController extends Controller
 
     public function update(Request $request, WorkCenter $workCenter): JsonResponse
     {
-        $this->ensureInScope($request, $workCenter);
+        $this->ensureInScope($request, $workCenter, writable: true);
 
         $companyId = (int) $workCenter->company_id;
         $data = SaveWorkCenterRequest::validate($request, $workCenter, $companyId);
@@ -122,7 +122,7 @@ class WorkCenterController extends Controller
 
     public function destroy(Request $request, WorkCenter $workCenter): JsonResponse
     {
-        $this->ensureInScope($request, $workCenter);
+        $this->ensureInScope($request, $workCenter, writable: true);
 
         // FK bom_routing_operations.work_center_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
         if (BomRoutingOperation::query()->where('work_center_id', $workCenter->id)->exists()) {
@@ -144,7 +144,7 @@ class WorkCenterController extends Controller
      * Perusahaan aktif + cabang yang diizinkan. Setiap ketidakcocokan menjadi 404 seragam (anti-oracle)
      * dan diperiksa SEBELUM validasi payload.
      */
-    private function ensureInScope(Request $request, WorkCenter $workCenter): void
+    private function ensureInScope(Request $request, WorkCenter $workCenter, bool $writable = false): void
     {
         $activeCompanyId = app(CompanyScopeResolver::class)->resolve($request);
         $recordCompanyId = (int) $workCenter->company_id;
@@ -155,7 +155,17 @@ class WorkCenterController extends Controller
 
         $scopedBranchId = $this->resolveBranchScope(null);
 
-        // `branch_id` null = work center bersama; hanya record milik cabang lain yang ditolak.
+        if ($writable) {
+            // Work center bersama (`branch_id` null) hanya boleh diubah/dihapus pengguna tanpa batasan cabang.
+            // Samakan dengan precedent {@see BillOfMaterialController::ensureWritable()}.
+            if ($scopedBranchId !== null && (int) $workCenter->branch_id !== $scopedBranchId) {
+                throw new NotFoundHttpException;
+            }
+
+            return;
+        }
+
+        // Baca `show()`: `branch_id` null = work center bersama; hanya record milik cabang lain yang ditolak.
         if ($workCenter->branch_id !== null && $scopedBranchId !== null && (int) $workCenter->branch_id !== $scopedBranchId) {
             throw new NotFoundHttpException;
         }
