@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $company_id
  * @property int $product_id
  * @property int $warehouse_id
+ * @property int|null $warehouse_bin_id
  * @property string $movement_type
  * @property numeric $quantity_in
  * @property numeric $quantity_out
@@ -34,6 +35,7 @@ use Illuminate\Support\Carbon;
  * @property-read User|null $createdBy
  * @property-read Product $product
  * @property-read Warehouse $warehouse
+ * @property-read WarehouseBin|null $warehouseBin
  *
  * @method static \Database\Factories\StockMovementFactory factory($count = null, $state = [])
  * @method static \Illuminate\Database\Eloquent\Builder<static>|StockMovement newModelQuery()
@@ -101,6 +103,7 @@ class StockMovement extends Model
     protected $fillable = [
         'product_id',
         'warehouse_id',
+        'warehouse_bin_id',
         'movement_type',
         'quantity_in',
         'quantity_out',
@@ -119,6 +122,16 @@ class StockMovement extends Model
     public function warehouse(): BelongsTo
     {
         return $this->belongsTo(Warehouse::class);
+    }
+
+    /**
+     * Lokasi bin opsional (T5C1-PR1): null = pergerakan level gudang (perilaku lama).
+     *
+     * @return BelongsTo<WarehouseBin, $this>
+     */
+    public function warehouseBin(): BelongsTo
+    {
+        return $this->belongsTo(WarehouseBin::class);
     }
 
     public function createdBy(): BelongsTo
@@ -140,6 +153,7 @@ class StockMovement extends Model
             ...$this->integerCasts([
                 'product_id',
                 'warehouse_id',
+                'warehouse_bin_id',
                 'reference_id',
                 'created_by',
             ]),
