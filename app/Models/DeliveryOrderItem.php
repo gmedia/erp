@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $notes
  * @property-read DeliveryOrder $deliveryOrder
  * @property-read SalesOrderItem $salesOrderItem
- * @property-read Product $product
+ * @property-read Product|null $product
  * @property-read Unit|null $unit
  */
 class DeliveryOrderItem extends Model
