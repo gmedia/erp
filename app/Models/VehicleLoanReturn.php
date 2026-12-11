@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
 use Carbon\Carbon;
 use Database\Factories\VehicleLoanReturnFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * @property int $id
+ * @property string $ulid
  * @property int $pickup_id
  * @property int $vehicle_loan_id
  * @property int $returner_id
@@ -32,6 +34,7 @@ class VehicleLoanReturn extends Model
 {
     /** @use HasFactory<VehicleLoanReturnFactory> */
     use HasFactory;
+    use HasPublicUlid;
 
     /**
      * @var list<string>

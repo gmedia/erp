@@ -32,19 +32,20 @@ const PNG = {
 };
 
 interface ReadyLoan {
-    id: number;
+    ulid: string;
     code: string;
     requesterName: string;
 }
 
 interface SecurityQueueItem {
     id: number;
+    ulid: string;
     code: string;
     requester_name: string;
 }
 
 async function seedReadyLoan(page: Page): Promise<ReadyLoan> {
-    const loanId = await seedApprovedLoan(page);
+    const loanUlid = await seedApprovedLoan(page);
 
     const selfieUploadId = await uploadPhotoToken(
         page,
@@ -54,7 +55,7 @@ async function seedReadyLoan(page: Page): Promise<ReadyLoan> {
     const pickup = await apiRequest(
         page,
         'post',
-        `/api/vehicle-loans/${loanId}/pickups`,
+        `/api/vehicle-loans/${loanUlid}/pickups`,
         {
             multipart: {
                 photo_mode: 'with_driver',
@@ -73,13 +74,13 @@ async function seedReadyLoan(page: Page): Promise<ReadyLoan> {
     const payload = (await queue.json()) as {
         data?: SecurityQueueItem[];
     };
-    const found = payload.data?.find((item) => item.id === loanId);
+    const found = payload.data?.find((item) => item.ulid === loanUlid);
     if (!found) {
-        throw new Error(`Seeded loan ${loanId} is missing from security queue`);
+        throw new Error(`Seeded loan ${loanUlid} is missing from security queue`);
     }
 
     return {
-        id: loanId,
+        ulid: loanUlid,
         code: found.code,
         requesterName: found.requester_name,
     };

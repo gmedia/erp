@@ -39,6 +39,9 @@ return [
 
     'env' => env('APP_ENV', 'production'),
 
+    // Proxy/LB tepercaya untuk header X-Forwarded-* (topologi HA multi-node, #1283).
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Debug Mode

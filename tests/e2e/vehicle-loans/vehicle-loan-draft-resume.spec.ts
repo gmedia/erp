@@ -22,13 +22,15 @@ interface AssignmentOptions {
 }
 
 interface LoanPayload {
-    data?: { id?: number };
+    data?: { id?: number; ulid?: string };
     id?: number;
+    ulid?: string;
 }
 
 interface LoanDetail {
     data: {
         id: number;
+        ulid: string;
         status: string;
         purpose: string | null;
         driver_id: number | null;
@@ -43,7 +45,7 @@ function pad(value: number): string {
 async function createDraft(
     page: Page,
     overrides: Record<string, unknown> = {},
-): Promise<{ id: number; start: Date; end: Date }> {
+): Promise<{ id: number; ulid: string; start: Date; end: Date }> {
     const start = new Date(Date.now() + 120 * 24 * 60 * 60 * 1000);
     start.setMinutes(0, 0, 0);
     const end = new Date(start.getTime() + 3 * 60 * 60 * 1000);
@@ -60,16 +62,20 @@ async function createDraft(
     expect(response.ok()).toBeTruthy();
     const payload = (await response.json()) as LoanPayload;
     const id = payload.data?.id ?? payload.id;
+    const ulid = payload.data?.ulid ?? payload.ulid;
 
-    if (!id) {
-        throw new Error('Vehicle loan draft POST returned no id');
+    if (!id || !ulid) {
+        throw new Error('Vehicle loan draft POST returned no id/ulid');
     }
 
-    return { id, start, end };
+    return { id, ulid, start, end };
 }
 
-async function fetchLoan(page: Page, id: number): Promise<LoanDetail['data']> {
-    const response = await apiRequest(page, 'get', `/api/vehicle-loans/${id}`);
+async function fetchLoan(
+    page: Page,
+    key: string,
+): Promise<LoanDetail['data']> {
+    const response = await apiRequest(page, 'get', `/api/vehicle-loans/${key}`);
     expect(response.ok()).toBeTruthy();
     const payload = (await response.json()) as LoanDetail;
 
@@ -103,13 +109,13 @@ test.describe('Vehicle loan draft resume', () => {
         }
 
         const purpose = 'E2E lanjutkan draf lengkap';
-        const { id, start } = await createDraft(page, {
+        const { ulid, start } = await createDraft(page, {
             purpose,
             driver_id: driver.id,
             vehicle_unit_id: unit.id,
         });
 
-        await page.goto(`/vehicle-loans/${id}`);
+        await page.goto(`/vehicle-loans/${ulid}`);
         const continueLink = page.getByRole('link', {
             name: pageText.detail_page.action_request,
         });
@@ -117,7 +123,7 @@ test.describe('Vehicle loan draft resume', () => {
         await continueLink.click();
 
         await expect(page).toHaveURL(
-            new RegExp(`/vehicle-loans/request\\?draft=${id}$`),
+            new RegExp(`/vehicle-loans/request\\?draft=${ulid}$`),
         );
         await expect(page.locator('#purpose')).toHaveValue(purpose);
         await expect(page.locator('#start_at_date')).not.toHaveText(
@@ -139,9 +145,9 @@ test.describe('Vehicle loan draft resume', () => {
         page,
     }) => {
         const purpose = 'E2E draf identitas tetap';
-        const { id } = await createDraft(page, { purpose });
+        const { id, ulid } = await createDraft(page, { purpose });
 
-        await page.goto(`/vehicle-loans/request?draft=${id}`);
+        await page.goto(`/vehicle-loans/request?draft=${ulid}`);
         await expect(page.locator('#purpose')).toHaveValue(purpose);
 
         const editedPurpose = 'E2E draf identitas tetap diperbarui';
@@ -149,7 +155,7 @@ test.describe('Vehicle loan draft resume', () => {
 
         const saveResponsePromise = page.waitForResponse(
             (response) =>
-                response.url().endsWith(`/api/vehicle-loans/${id}`) &&
+                response.url().endsWith(`/api/vehicle-loans/${ulid}`) &&
                 response.request().method() === 'PUT',
         );
         await page
@@ -160,13 +166,13 @@ test.describe('Vehicle loan draft resume', () => {
         const saveResponse = await saveResponsePromise;
         await expectResponseOk(saveResponse);
 
-        const saved = await fetchLoan(page, id);
+        const saved = await fetchLoan(page, ulid);
         expect(saved.id).toBe(id);
         expect(saved.purpose).toBe(editedPurpose);
         expect(saved.status).toBe('draft');
 
         await page.goto('/vehicle-loans/dashboard');
-        await page.goto(`/vehicle-loans/request?draft=${id}`);
+        await page.goto(`/vehicle-loans/request?draft=${ulid}`);
         await expect(page.locator('#purpose')).toHaveValue(editedPurpose);
 
         const submitPurpose = 'E2E draf identitas tetap dikirim';
@@ -174,7 +180,7 @@ test.describe('Vehicle loan draft resume', () => {
 
         const submitResponsePromise = page.waitForResponse(
             (response) =>
-                response.url().endsWith(`/api/vehicle-loans/${id}/submit`) &&
+                response.url().endsWith(`/api/vehicle-loans/${ulid}/submit`) &&
                 response.request().method() === 'POST',
         );
         await page
@@ -184,7 +190,7 @@ test.describe('Vehicle loan draft resume', () => {
             .click();
         await expectResponseOk(await submitResponsePromise);
 
-        const submitted = await fetchLoan(page, id);
+        const submitted = await fetchLoan(page, ulid);
         expect(submitted.id).toBe(id);
         expect(submitted.status).toBe('pending');
         expect(submitted.purpose).toBe(submitPurpose);
@@ -209,20 +215,20 @@ test.describe('Vehicle loan draft resume', () => {
         page,
     }) => {
         const purpose = 'E2E draf tidak berubah';
-        const { id } = await createDraft(page, { purpose });
+        const { id, ulid } = await createDraft(page, { purpose });
 
-        await page.goto(`/vehicle-loans/request?draft=${id}`);
+        await page.goto(`/vehicle-loans/request?draft=${ulid}`);
         await expect(page.locator('#purpose')).toHaveValue(purpose);
 
         await page
             .locator('#purpose')
             .fill('E2E perubahan yang tidak disimpan');
         await page.goto('/vehicle-loans/dashboard');
-        await page.goto(`/vehicle-loans/request?draft=${id}`);
+        await page.goto(`/vehicle-loans/request?draft=${ulid}`);
 
         await expect(page.locator('#purpose')).toHaveValue(purpose);
 
-        const loan = await fetchLoan(page, id);
+        const loan = await fetchLoan(page, ulid);
         expect(loan.id).toBe(id);
         expect(loan.status).toBe('draft');
         expect(loan.purpose).toBe(purpose);
@@ -232,8 +238,8 @@ test.describe('Vehicle loan draft resume', () => {
         page,
     }) => {
         const purpose = 'E2E draf gagal dimuat';
-        const { id } = await createDraft(page, { purpose });
-        const draftUrl = `**/api/vehicle-loans/${id}`;
+        const { ulid } = await createDraft(page, { purpose });
+        const draftUrl = `**/api/vehicle-loans/${ulid}`;
 
         await page.route(draftUrl, async (route) => {
             await route.fulfill({
@@ -243,7 +249,7 @@ test.describe('Vehicle loan draft resume', () => {
             });
         });
 
-        await page.goto(`/vehicle-loans/request?draft=${id}`);
+        await page.goto(`/vehicle-loans/request?draft=${ulid}`);
 
         const loadError = crudToast.load_failed.replace(
             '{entity}',
@@ -259,7 +265,7 @@ test.describe('Vehicle loan draft resume', () => {
 
         const retryResponse = page.waitForResponse(
             (response) =>
-                response.url().endsWith(`/api/vehicle-loans/${id}`) &&
+                response.url().endsWith(`/api/vehicle-loans/${ulid}`) &&
                 response.request().method() === 'GET',
         );
         await page.getByRole('button', { name: shellText.refresh }).click();
@@ -271,11 +277,11 @@ test.describe('Vehicle loan draft resume', () => {
         page,
     }) => {
         const purpose = 'E2E draf viewport ponsel';
-        const { id } = await createDraft(page, { purpose });
+        const { ulid } = await createDraft(page, { purpose });
 
         for (const width of [360, 390]) {
             await page.setViewportSize({ width, height: 844 });
-            await page.goto(`/vehicle-loans/request?draft=${id}`);
+            await page.goto(`/vehicle-loans/request?draft=${ulid}`);
 
             await expect(page.locator('#purpose')).toHaveValue(purpose);
             await expect(page.locator('#start_at_date')).toBeVisible();

@@ -28,7 +28,7 @@ const PNG = {
     ),
 };
 
-async function fetchLoanCode(page: Page, loanId: number): Promise<string> {
+async function fetchLoanCode(page: Page, loanId: string): Promise<string> {
     const response = await apiRequest(
         page,
         'get',
@@ -40,7 +40,7 @@ async function fetchLoanCode(page: Page, loanId: number): Promise<string> {
     return body.data.code;
 }
 
-async function expectHighlightedMyLoan(page: Page, loanId: number) {
+async function expectHighlightedMyLoan(page: Page, loanId: string) {
     await expect(page).toHaveURL(
         new RegExp(`/vehicle-loans/my\\?highlight=${loanId}$`),
     );
