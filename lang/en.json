@@ -8650,6 +8650,9 @@
     "company.cannot_delete_has_employments": "The company still has employment records and cannot be deleted.",
     "company.cannot_delete_has_consolidation": "This company is used in consolidation runs and cannot be deleted.",
     "company.cannot_delete_has_bank_statement_imports": "This company still has bank statement imports and cannot be deleted.",
+    "company.cannot_delete_has_portal_accounts": "This company still has portal accounts and cannot be deleted.",
+    "customer.cannot_delete_has_portal_accounts": "This customer still has a portal account and cannot be deleted.",
+    "supplier.cannot_delete_has_portal_accounts": "This supplier still has a portal account and cannot be deleted.",
     "company.cannot_deactivate_default": "The default company cannot be deactivated or unmarked as default.",
     "company.parent_cycle": "The selected parent company would create a circular hierarchy.",
     "company.parent_self": "A company cannot be its own parent.",
@@ -9421,6 +9424,12 @@
     "pos.warehouse_branch_mismatch": "The selected warehouse does not belong to the terminal branch.",
     "pos.shift_not_closing_review": "Only a POS shift awaiting variance review can be approved.",
     "pos.redirect_uri_invalid": "The redirect URI is not allowed.",
+    "portal.disabled": "Portal access is disabled for this company.",
+    "portal.account_inactive": "This portal account is inactive.",
+    "portal.external_account_required": "This endpoint requires an external portal account.",
+    "portal.type_mismatch": "The portal token does not match the required portal type.",
+    "portal.token_scope_restricted": "This token is restricted to the external portal and cannot access this resource.",
+    "portal.invalid_credentials": "Invalid portal credentials.",
     "auth.throttle": "Too many attempts. Please try again in :seconds seconds.",
     "validation.url": "The :attribute field must be a valid URL."
 }
