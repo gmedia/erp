@@ -155,7 +155,7 @@ class CreateWarehousePickWaveAction
         // DO legacy tanpa company_id: warisi cabang, lalu perusahaan default.
         $orderCompanyId = $this->resolveCompanyId(
             $order->company_id !== null ? (int) $order->company_id : null,
-            $order->branch_id !== null ? (int) $order->branch_id : null,
+            (int) $order->branch_id,
         );
 
         if ((int) $order->warehouse_id !== (int) $warehouse->id
