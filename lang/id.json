@@ -1259,7 +1259,7 @@
     "budget_api.only_approved_can_be_locked": "Hanya Anggaran yang sudah disetujui yang dapat dikunci.",
     "account_api.has_child_accounts": "Akun yang memiliki sub-akun tidak dapat dihapus.",
     "account_api.has_journal_entries": "Akun yang memiliki jurnal tidak dapat dihapus.",
-    "account_api.has_bank_statement_imports": "Akun ini masih memiliki impor mutasi bank dan tidak dapat dihapus.",
+    "bank_statement_import.account_has_statement_imports": "Akun ini masih memiliki impor mutasi bank dan tidak dapat dihapus.",
     "journal_entry_api.posted_cannot_be_deleted": "Jurnal Umum yang sudah diposting tidak dapat dihapus.",
     "vehicle_loan_api.only_draft_can_be_updated": "Hanya Peminjaman Kendaraan berstatus draf yang dapat diubah.",
     "vehicle_loan_api.only_draft_or_rejected_can_be_cancelled": "Hanya Peminjaman Kendaraan berstatus draf atau ditolak yang dapat dibatalkan.",
