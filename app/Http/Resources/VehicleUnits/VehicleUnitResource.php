@@ -13,6 +13,7 @@ class VehicleUnitResource extends SimpleCrudResource
     {
         return [
             'id' => $this->resource->id,
+            'ulid' => $this->resource->ulid,
             'asset_id' => $this->resource->asset_id,
             'asset_name' => $this->resource->asset?->name,
             'plate_number' => $this->resource->plate_number,

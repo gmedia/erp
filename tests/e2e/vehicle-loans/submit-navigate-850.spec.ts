@@ -40,7 +40,7 @@ test.describe('Vehicle Loans submit kembali ke Peminjaman Saya (#850, #859)', ()
 
         const submitResponse = page.waitForResponse(
             (response) =>
-                /\/api\/vehicle-loans\/\d+\/submit$/.test(
+                /\/api\/vehicle-loans\/[0-9A-HJKMNP-TV-Z]{26}\/submit$/i.test(
                     new URL(response.url()).pathname,
                 ) && response.request().method() === 'POST',
         );
@@ -49,8 +49,10 @@ test.describe('Vehicle Loans submit kembali ke Peminjaman Saya (#850, #859)', ()
             .click();
         const response = await submitResponse;
         await expectResponseOk(response);
-        const id = /\/vehicle-loans\/(\d+)\/submit/.exec(response.url())?.[1];
-        if (!id) throw new Error('Submit response URL has no loan id');
+        const id = /\/vehicle-loans\/([0-9A-HJKMNP-TV-Z]{26})\/submit/i.exec(
+            response.url(),
+        )?.[1];
+        if (!id) throw new Error('Submit response URL has no loan ulid');
 
         await expect(page).toHaveURL(
             new RegExp(`/vehicle-loans/my\\?highlight=${id}$`),

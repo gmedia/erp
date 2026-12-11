@@ -7,6 +7,7 @@ use App\Actions\Suppliers\ImportSuppliersAction;
 use App\Actions\Suppliers\IndexSuppliersAction;
 use App\Actions\Uploads\ConsumeImportSpreadsheetAction;
 use App\Domain\Suppliers\SupplierFilterService;
+use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Suppliers\ExportSupplierRequest;
 use App\Http\Requests\Suppliers\ImportSupplierRequest;
@@ -15,6 +16,7 @@ use App\Http\Requests\Suppliers\StoreSupplierRequest;
 use App\Http\Requests\Suppliers\UpdateSupplierRequest;
 use App\Http\Resources\Suppliers\SupplierCollection;
 use App\Http\Resources\Suppliers\SupplierResource;
+use App\Models\PortalAccount;
 use App\Models\Supplier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\UploadedFile;
@@ -73,6 +75,11 @@ class SupplierController extends Controller
      */
     public function destroy(Supplier $supplier): JsonResponse
     {
+        // FK portal_accounts.supplier_id bersifat RESTRICT: tolak dengan 422 in-use, bukan 500.
+        if (PortalAccount::query()->where('supplier_id', $supplier->id)->exists()) {
+            throw ApiErrorException::translated(422, 'supplier.has_portal_accounts', 'supplier.cannot_delete_has_portal_accounts');
+        }
+
         return $this->destroyModel($supplier);
     }
 

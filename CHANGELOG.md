@@ -7,6 +7,36 @@ Semua perubahan penting pada produk ERP ini dicatat di berkas ini. Format mengik
 
 ## [Unreleased]
 
+### Upgrade On-Premise: v1.8.0 → v1.9.0
+
+Rilis `v1.9.0` menuntaskan migrasi URL publik ULID untuk **52 model legacy** ber-route API
+(#817; rincian per gelombang di [docs/roadmap/v1.9-v2.0-roadmap.md](./docs/roadmap/v1.9-v2.0-roadmap.md) §3.1).
+Seluruh migrasi tetap **aditif**: primary key `bigint` tidak berubah, sehingga foreign key, impor/ekspor,
+laporan, dan payload integrasi tetap memakai `id` numerik. Hanya URL API/SPA yang beralih ke `ulid`.
+
+1. **Backup** database dan `.env` sebelum upgrade, lalu jalankan migrasi seperti biasa:
+   ```bash
+   php artisan migrate --force
+   ```
+2. **Backfill kolom `ulid` pada tabel besar berjalan per chunk** (`PublicUlidColumn::CHUNK_SIZE = 1000`)
+   dengan urutan aman: tambah kolom nullable → isi ULID per chunk berdasarkan PK (memakai `created_at`
+   agar urutan waktu tetap) → unique index → `NOT NULL`. Tabel dengan jutaan baris tetap dapat diproses,
+   tetapi tetap **jadwalkan maintenance window** karena langkah `ALTER TABLE` (unique index dan `NOT NULL`)
+   mengunci tabel sebentar. Migrasi idempoten: aman diulang bila terputus, dan baris yang sudah ber-ULID
+   tidak diubah.
+3. **`notifications.target_url` dimigrasikan otomatis dan idempoten** oleh `NotificationTargetUrlUlidMigrator`
+   (dipanggil dari migrasi): URL lama ber-`id` numerik untuk entitas terdaftar diubah ke URL ber-ULID,
+   query string/hash dipertahankan, dan baris yang sudah ber-ULID atau menunjuk entitas terhapus dilewati.
+4. **Fallback numerik masih aktif secara bawaan** pada `v1.9.0` (`ULID_NUMERIC_ROUTE_FALLBACK=true`,
+   keputusan pemilik #817). URL berisi `id` numerik tetap dilayani selama 1–2 rilis sampai APK mobile
+   ber-ULID dan banner pembaruan terpasang, dan setiap pemakaian dicatat ke log dengan pesan
+   `ulid.numeric_route_fallback` (channel mengikuti `ULID_LOG_CHANNEL`, default `stack`). Pantau entri log
+   tersebut untuk menemukan integrasi eksternal yang masih mengirim `id` numerik.
+5. **Validasi mode ULID-only di staging** sebelum mematikan fallback: set `ULID_NUMERIC_ROUTE_FALLBACK=false`,
+   jalankan ulang aplikasi, lalu pastikan seluruh integrasi, tautan notifikasi, dan APK lama sudah memakai
+   ULID (URL numerik akan menghasilkan `404`). Setelah bersih, nilai yang sama dapat dipakai di produksi
+   pada rilis berikutnya; default aplikasi tidak diubah pada `v1.9.0`.
+
 ## [1.8.0] - 2026-12-09
 
 Rilis penutup Fase 1–4 (`92/92` PR). Produk tetap **on-premise dan multi-perusahaan**: tidak ada
