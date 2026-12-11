@@ -23,6 +23,11 @@ const TwoFactorChallenge = lazy(
 );
 const SocialCallback = lazy(() => import('./pages/auth/social-callback'));
 
+// --- External customer portal (isolated auth, T5B-PR3 #1294) ---
+const PortalLogin = lazy(() => import('./pages/portal/login'));
+const PortalCustomer = lazy(() => import('./pages/portal/customer/index'));
+const PortalAccounts = lazy(() => import('./pages/portal-accounts/index'));
+
 // --- Main pages ---
 const Dashboard = lazy(() => import('./pages/dashboard'));
 
@@ -375,6 +380,10 @@ export default function AppRoutes() {
                         </GuestRoute>
                     }
                 />
+
+                {/* External customer portal: token portal terpisah dari sesi staf. */}
+                <Route path="/portal/login" element={<PortalLogin />} />
+                <Route path="/portal/customer" element={<PortalCustomer />} />
 
                 {/* Dashboard */}
                 <Route
@@ -1374,6 +1383,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <PaymentGateways />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/portal-accounts"
+                    element={
+                        <P>
+                            <PortalAccounts />
                         </P>
                     }
                 />
