@@ -32,6 +32,9 @@ const PUTAWAY_PERMISSIONS = [
  */
 function putawayCompanyBranch(): array
 {
+    // Migrasi menyisipkan satu perusahaan default (id 1); jadikan perusahaan uji ini satu-satunya
+    // default agar `putawayProduct()` (yang memakai default) berada di perusahaan aktif user uji.
+    Company::query()->where('is_default', true)->update(['is_default' => false]);
     $company = Company::factory()->create(['is_default' => true]);
     $branch = Branch::factory()->create(['company_id' => $company->id]);
 
@@ -92,7 +95,12 @@ function putawayRule(Warehouse $warehouse, array $overrides = []): WarehousePuta
 
 function putawayProduct(array $overrides = []): Product
 {
-    return Product::factory()->create(array_merge(['status' => 'active'], $overrides));
+    return Product::factory()->create(array_merge([
+        'status' => 'active',
+        // Produk harus berada di perusahaan aktif agar lolos scope `visibleToCompany()`.
+        'company_id' => Company::query()->orderByDesc('is_default')->orderBy('id')->value('id'),
+        'branch_id' => null,
+    ], $overrides));
 }
 
 function putawayMovement(

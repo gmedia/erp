@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Products\ExportProductsAction;
 use App\Actions\Products\IndexProductsAction;
 use App\Domain\Products\ProductFilterService;
+use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Products\ExportProductRequest;
 use App\Http\Requests\Products\IndexProductRequest;
@@ -13,6 +14,7 @@ use App\Http\Requests\Products\UpdateProductRequest;
 use App\Http\Resources\Products\ProductCollection;
 use App\Http\Resources\Products\ProductResource;
 use App\Models\Product;
+use App\Models\WarehousePutawayRule;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -72,6 +74,15 @@ class ProductController extends Controller
      */
     public function destroy(Product $product): JsonResponse
     {
+        // FK warehouse_putaway_rules.product_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
+        if (WarehousePutawayRule::query()->where('product_id', $product->id)->exists()) {
+            throw ApiErrorException::translated(
+                422,
+                'wms.product_has_putaway_rules',
+                'wms_api.product_has_putaway_rules',
+            );
+        }
+
         return $this->destroyModel($product);
     }
 
