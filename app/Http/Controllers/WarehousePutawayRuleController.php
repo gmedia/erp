@@ -212,11 +212,9 @@ class WarehousePutawayRuleController extends Controller
 
         $zone = WarehouseZone::query()->whereKey((int) $zoneId)->first(['id', 'company_id', 'warehouse_id']);
 
-        if ($zone === null) {
-            throw new NotFoundHttpException;
-        }
-
-        if ((int) $zone->warehouse_id !== (int) $warehouse->id || (int) $zone->company_id !== $companyId) {
+        // Zona yang tidak ada dan zona milik perusahaan/gudang lain menghasilkan 422 identik
+        // (anti existence-oracle), bukan 404 yang membedakan keberadaan baris.
+        if ($zone === null || (int) $zone->warehouse_id !== (int) $warehouse->id || (int) $zone->company_id !== $companyId) {
             throw $this->scopeMismatch();
         }
     }
@@ -231,18 +229,33 @@ class WarehousePutawayRuleController extends Controller
         $productId = array_key_exists('product_id', $data)
             ? $data['product_id']
             : $current?->getAttribute('product_id');
+
+        if ($productId === null || $productId === '') {
+            return;
+        }
+
+        // Kepemilikan/keberadaan produk divalidasi terpisah dari kategori: tanpa ini, payload
+        // `product_id` milik perusahaan lain dengan `product_category_id` kosong lolos (IDOR antar-tenant).
+        $product = Product::query()
+            ->visibleToCompany($companyId)
+            ->whereKey((int) $productId)
+            ->first(['id', 'product_category_id']);
+
+        if ($product === null) {
+            throw $this->scopeMismatch();
+        }
+
         $categoryId = array_key_exists('product_category_id', $data)
             ? $data['product_category_id']
             : $current?->getAttribute('product_category_id');
 
-        if ($productId === null || $productId === '' || $categoryId === null || $categoryId === '') {
+        if ($categoryId === null || $categoryId === '') {
             return;
         }
 
-        $productCategoryId = Product::query()
-            ->visibleToCompany($companyId)
-            ->whereKey((int) $productId)
-            ->value('product_category_id');
+        // `getAttribute` mengembalikan tipe mentah kolom (mixed), bukan tipe properti model yang
+        // diasumsikan non-null oleh PHPStan; kolom ini memang nullable di database.
+        $productCategoryId = $product->getAttribute('product_category_id');
 
         if ($productCategoryId === null || (int) $productCategoryId !== (int) $categoryId) {
             throw $this->scopeMismatch();

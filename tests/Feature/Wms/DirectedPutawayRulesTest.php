@@ -626,3 +626,163 @@ it('mewajibkan permission warehouse_putaway_rule untuk baca, tulis, dan rekomend
         'name' => 'Tanpa Izin Tulis',
     ])->assertForbidden();
 });
+
+it('menolak produk perusahaan lain walau kategori produk kosong (422, anti-IDOR)', function () {
+    [, $branch] = putawayCompanyBranch();
+    $warehouse = putawayWarehouse($branch);
+    $foreignCompany = Company::factory()->create();
+    $foreignProduct = Product::factory()->create([
+        'status' => 'active',
+        'company_id' => $foreignCompany->id,
+        'branch_id' => null,
+    ]);
+    Sanctum::actingAs(putawayUser($branch));
+
+    // `product_category_id` tidak dikirim (null): sebelumnya validasi kategori dilewati sehingga
+    // `product_id` milik perusahaan lain lolos. Sekarang kepemilikan produk selalu diperiksa.
+    $this->postJson('/api/warehouse-putaway-rules', [
+        'warehouse_id' => $warehouse->id,
+        'name' => 'Produk Lintas Perusahaan',
+        'product_id' => $foreignProduct->id,
+    ])
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'wms.putaway_rule_scope_mismatch');
+
+    expect(WarehousePutawayRule::query()->where('name', 'Produk Lintas Perusahaan')->exists())->toBeFalse();
+});
+
+it('memberi respons identik untuk id tak ada vs milik perusahaan lain', function () {
+    [, $branch] = putawayCompanyBranch();
+    $warehouse = putawayWarehouse($branch);
+    $rule = putawayRule($warehouse);
+    $product = putawayProduct();
+
+    [, $otherBranch] = putawayCompanyBranch();
+    $foreignWarehouse = putawayWarehouse($otherBranch);
+    $foreignZone = putawayZone($foreignWarehouse);
+    $foreignCompany = Company::factory()->create();
+    $foreignProduct = Product::factory()->create([
+        'status' => 'active',
+        'company_id' => $foreignCompany->id,
+        'branch_id' => null,
+    ]);
+    $foreignLot = ProductLot::factory()->create([
+        'branch_id' => $otherBranch->id,
+        'company_id' => $otherBranch->company_id,
+        'product_id' => $product->id,
+        'warehouse_id' => $foreignWarehouse->id,
+    ]);
+
+    Sanctum::actingAs(putawayUser($branch));
+
+    $missingId = 999999;
+
+    // store: warehouse tidak ada vs perusahaan lain -> 404 identik (bukan 422 `exists`).
+    $this->postJson('/api/warehouse-putaway-rules', ['warehouse_id' => $missingId, 'name' => 'Gudang Hilang'])
+        ->assertNotFound();
+    $this->postJson('/api/warehouse-putaway-rules', ['warehouse_id' => $foreignWarehouse->id, 'name' => 'Gudang Lintas'])
+        ->assertNotFound();
+
+    // store: produk tidak ada vs perusahaan lain -> 422 identik.
+    $missingProduct = $this->postJson('/api/warehouse-putaway-rules', [
+        'warehouse_id' => $warehouse->id,
+        'name' => 'Produk Hilang',
+        'product_id' => $missingId,
+    ]);
+    $foreignProductResponse = $this->postJson('/api/warehouse-putaway-rules', [
+        'warehouse_id' => $warehouse->id,
+        'name' => 'Produk Lintas',
+        'product_id' => $foreignProduct->id,
+    ]);
+    expect($missingProduct->status())->toBe(422)
+        ->and($foreignProductResponse->status())->toBe(422)
+        ->and($missingProduct->json('error_code'))->toBe($foreignProductResponse->json('error_code'))
+        ->and($missingProduct->json('error_code'))->toBe('wms.putaway_rule_scope_mismatch');
+
+    // store: zona target tidak ada vs perusahaan lain -> 422 identik.
+    $missingZone = $this->postJson('/api/warehouse-putaway-rules', [
+        'warehouse_id' => $warehouse->id,
+        'name' => 'Zona Hilang',
+        'target_zone_id' => $missingId,
+    ]);
+    $foreignZoneResponse = $this->postJson('/api/warehouse-putaway-rules', [
+        'warehouse_id' => $warehouse->id,
+        'name' => 'Zona Lintas',
+        'target_zone_id' => $foreignZone->id,
+    ]);
+    expect($missingZone->status())->toBe(422)
+        ->and($foreignZoneResponse->status())->toBe(422)
+        ->and($missingZone->json('error_code'))->toBe($foreignZoneResponse->json('error_code'));
+
+    // update: produk tidak ada vs perusahaan lain -> 422 identik.
+    $missingUpdate = $this->putJson("/api/warehouse-putaway-rules/{$rule->ulid}", ['product_id' => $missingId]);
+    $foreignUpdate = $this->putJson("/api/warehouse-putaway-rules/{$rule->ulid}", ['product_id' => $foreignProduct->id]);
+    expect($missingUpdate->status())->toBe(422)
+        ->and($foreignUpdate->status())->toBe(422)
+        ->and($missingUpdate->json('error_code'))->toBe($foreignUpdate->json('error_code'));
+
+    // recommend: produk tidak ada vs perusahaan lain -> 404 identik.
+    $this->postJson("/api/warehouses/{$warehouse->ulid}/putaway-recommendations", [
+        'product_id' => $missingId,
+        'quantity' => '1',
+    ])->assertNotFound();
+    $this->postJson("/api/warehouses/{$warehouse->ulid}/putaway-recommendations", [
+        'product_id' => $foreignProduct->id,
+        'quantity' => '1',
+    ])->assertNotFound();
+
+    // recommend: lot tidak ada vs gudang/produk lain -> 422 identik.
+    $missingLot = $this->postJson("/api/warehouses/{$warehouse->ulid}/putaway-recommendations", [
+        'product_id' => $product->id,
+        'product_lot_id' => $missingId,
+        'quantity' => '1',
+    ]);
+    $foreignLotResponse = $this->postJson("/api/warehouses/{$warehouse->ulid}/putaway-recommendations", [
+        'product_id' => $product->id,
+        'product_lot_id' => $foreignLot->id,
+        'quantity' => '1',
+    ]);
+    expect($missingLot->status())->toBe(422)
+        ->and($foreignLotResponse->status())->toBe(422)
+        ->and($missingLot->json('error_code'))->toBe($foreignLotResponse->json('error_code'))
+        ->and($missingLot->json('error_code'))->toBe('wms.putaway_lot_mismatch');
+});
+
+it('menolak payload tidak valid ke record cabang lain dengan 404 sebelum validasi', function () {
+    [, $branch] = putawayCompanyBranch();
+    $otherBranch = Branch::factory()->create(['company_id' => $branch->company_id]);
+    $otherWarehouse = putawayWarehouse($otherBranch);
+    $otherRule = putawayRule($otherWarehouse);
+    Sanctum::actingAs(putawayUser($branch));
+
+    // `warehouse_id` bukan integer: bila validasi jalan lebih dulu hasilnya 422. Kontrak 404
+    // (record route-bound cabang lain) harus menang sebelum validasi.
+    $this->putJson("/api/warehouse-putaway-rules/{$otherRule->ulid}", ['warehouse_id' => 'bukan-angka'])
+        ->assertNotFound();
+
+    $this->getJson("/api/warehouse-putaway-rules/{$otherRule->ulid}")->assertNotFound();
+
+    // Gudang cabang lain dengan payload tidak valid -> tetap 404, bukan 422 validasi.
+    $this->postJson("/api/warehouses/{$otherWarehouse->ulid}/putaway-recommendations", [
+        'product_id' => 'bukan-angka',
+        'quantity' => '1',
+    ])->assertNotFound();
+});
+
+it('menolak memindah gudang zona yang masih dirujuk aturan putaway', function () {
+    [, $branch] = putawayCompanyBranch();
+    $warehouseA = putawayWarehouse($branch);
+    $warehouseB = putawayWarehouse($branch);
+    $zone = putawayZone($warehouseA);
+    putawayRule($warehouseA, ['target_zone_id' => $zone->id]);
+    Sanctum::actingAs(CreatesBranchScopedUser::make($branch->id, ['warehouse_location', 'warehouse_location.edit']));
+
+    $this->putJson("/api/warehouse-zones/{$zone->ulid}", [
+        'name' => 'Zona Dipindah',
+        'warehouse_id' => $warehouseB->id,
+    ])
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'wms.location_in_use');
+
+    expect((int) WarehouseZone::query()->whereKey($zone->id)->value('warehouse_id'))->toBe($warehouseA->id);
+});
