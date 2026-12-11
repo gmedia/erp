@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 
 /**
  * Data awal portal eksternal, rekonsiliasi bank, ekspor H2H AP, dan adapter PJAP (T5B-PR12, #1304).
@@ -113,7 +114,7 @@ class DemoExternalPortalAndBankH2hSeeder extends Seeder
                 'customer_id' => (int) $customers->get(0)->id,
                 'supplier_id' => null,
                 'name' => 'Siti Rahmawati',
-                'email' => 'siti.rahmawati@maju-bersama.example',
+                'email' => 'siti.rahmawati@example.com',
                 'is_active' => true,
             ];
         }
@@ -124,7 +125,7 @@ class DemoExternalPortalAndBankH2hSeeder extends Seeder
                 'customer_id' => (int) $customers->get(1)->id,
                 'supplier_id' => null,
                 'name' => 'Rudi Hartono',
-                'email' => 'rudi.hartono@sejahtera-abadi.example',
+                'email' => 'rudi.hartono@example.com',
                 'is_active' => false,
             ];
         }
@@ -135,7 +136,7 @@ class DemoExternalPortalAndBankH2hSeeder extends Seeder
                 'customer_id' => null,
                 'supplier_id' => (int) $suppliers->get(0)->id,
                 'name' => 'Budi Santoso',
-                'email' => 'budi.santoso@sumber-makmur.example',
+                'email' => 'budi.santoso@example.com',
                 'is_active' => true,
             ];
         }
@@ -146,7 +147,7 @@ class DemoExternalPortalAndBankH2hSeeder extends Seeder
                 'customer_id' => null,
                 'supplier_id' => (int) $suppliers->get(1)->id,
                 'name' => 'Dewi Lestari',
-                'email' => 'dewi.lestari@nusantara-elektronik.example',
+                'email' => 'dewi.lestari@example.com',
                 'is_active' => false,
             ];
         }
@@ -251,7 +252,9 @@ class DemoExternalPortalAndBankH2hSeeder extends Seeder
                     ? (string) $journalLines['incoming']->debit
                     : '25000000.00',
                 'journal_line_id' => $journalLines['incoming']?->id,
-                'match_status' => BankStatementLine::MATCH_STATUS_MATCHED,
+                'match_status' => $journalLines['incoming'] !== null
+                    ? BankStatementLine::MATCH_STATUS_MATCHED
+                    : BankStatementLine::MATCH_STATUS_UNMATCHED,
             ],
             [
                 'date' => $periodStart->copy()->addDays(3),
@@ -262,7 +265,9 @@ class DemoExternalPortalAndBankH2hSeeder extends Seeder
                     : '7500000.00',
                 'credit' => '0.00',
                 'journal_line_id' => $journalLines['outgoing']?->id,
-                'match_status' => BankStatementLine::MATCH_STATUS_PROPOSED,
+                'match_status' => $journalLines['outgoing'] !== null
+                    ? BankStatementLine::MATCH_STATUS_PROPOSED
+                    : BankStatementLine::MATCH_STATUS_UNMATCHED,
             ],
             [
                 'date' => $periodStart->copy()->addDays(4),
@@ -277,19 +282,29 @@ class DemoExternalPortalAndBankH2hSeeder extends Seeder
 
         $totalDebit = '0.00';
         $totalCredit = '0.00';
-        $csv = "date,description,reference,debit,credit\n";
+        $stream = fopen('php://temp', 'r+');
+
+        if ($stream === false) {
+            throw new RuntimeException('Unable to open a temporary stream for the bank statement CSV.');
+        }
+
+        fputcsv($stream, ['date', 'description', 'reference', 'debit', 'credit']);
 
         foreach ($rows as $row) {
             $totalDebit = bcadd($totalDebit, $row['debit'], 2);
             $totalCredit = bcadd($totalCredit, $row['credit'], 2);
-            $csv .= implode(',', [
+            fputcsv($stream, [
                 $row['date']->toDateString(),
                 $row['description'],
                 $row['reference'],
                 $row['debit'],
                 $row['credit'],
-            ]) . "\n";
+            ]);
         }
+
+        rewind($stream);
+        $csv = (string) stream_get_contents($stream);
+        fclose($stream);
 
         $import = BankStatementImport::query()->updateOrCreate(
             [
@@ -446,7 +461,13 @@ class DemoExternalPortalAndBankH2hSeeder extends Seeder
             'exported_at' => $exportedAt,
         ]);
 
-        $csv = "payment_number,beneficiary_name,bank_code,account_number,amount,reference\n";
+        $stream = fopen('php://temp', 'r+');
+
+        if ($stream === false) {
+            throw new RuntimeException('Unable to open a temporary stream for the H2H disbursement CSV.');
+        }
+
+        fputcsv($stream, ['payment_number', 'beneficiary_name', 'bank_code', 'account_number', 'amount', 'reference']);
 
         foreach ($payments as $payment) {
             $supplier = Supplier::query()->find($payment->supplier_id);
@@ -465,15 +486,19 @@ class DemoExternalPortalAndBankH2hSeeder extends Seeder
                 'reference_note' => $reference,
             ]);
 
-            $csv .= implode(',', [
+            fputcsv($stream, [
                 $reference,
                 $beneficiaryName,
                 $bankCode,
                 $accountNumber,
                 (string) $payment->total_amount,
                 'Pembayaran utang usaha',
-            ]) . "\n";
+            ]);
         }
+
+        rewind($stream);
+        $csv = (string) stream_get_contents($stream);
+        fclose($stream);
 
         if ($status === ApDisbursementBatch::STATUS_EXPORTED) {
             $filePath = 'banking/disbursements/' . $batchNumber . '.csv';
@@ -571,6 +596,7 @@ class DemoExternalPortalAndBankH2hSeeder extends Seeder
             ->where('company_id', $companyId)
             ->where('status', 'confirmed')
             ->where('currency', 'IDR')
+            ->whereNotNull('bank_account_id')
             ->whereNotIn('id', $batched)
             ->where('total_amount', '>', 0)
             ->orderBy('id')

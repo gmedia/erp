@@ -4,6 +4,7 @@ use App\Models\Account;
 use App\Models\ApDisbursementBatch;
 use App\Models\ApPayment;
 use App\Models\BankReconciliation;
+use App\Models\BankReconciliationRule;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\CoretaxExportBatch;
@@ -25,8 +26,10 @@ use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\Traits\CreatesBranchScopedUser;
 
+use function Pest\Laravel\deleteJson;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
+use function Pest\Laravel\putJson;
 
 uses(RefreshDatabase::class)->group('portal-banking-hardening');
 
@@ -158,12 +161,18 @@ test('login portal dibatasi oleh limiter portal-auth', function () {
 
 test('anti-IDOR portal pelanggan menolak faktur pelanggan lain dan lintas perusahaan', function () {
     $world = pbhCustomerWorld('Utama');
-    $siblingWorld = pbhCustomerWorld('Saudara');
-    $siblingWorld['company']->update(['portal_enabled' => true]);
+
+    // Cross-party dalam perusahaan yang SAMA: pelanggan lain di company/branch yang sama
+    // tidak boleh terlihat oleh akun portal pelanggan pertama.
+    $siblingCustomer = Customer::factory()->create([
+        'company_id' => $world['company']->id,
+        'branch_id' => $world['branch']->id,
+    ]);
 
     $ownInvoice = pbhCustomerInvoice($world);
-    $siblingInvoice = pbhCustomerInvoice($siblingWorld);
+    $siblingInvoice = pbhCustomerInvoice([...$world, 'customer' => $siblingCustomer]);
 
+    // Cross-company: perusahaan lain tetap harus 404.
     $foreignWorld = pbhCustomerWorld('Asing');
     $foreignInvoice = pbhCustomerInvoice($foreignWorld);
 
@@ -184,7 +193,15 @@ test('anti-IDOR portal pelanggan menolak faktur pelanggan lain dan lintas perusa
 
 test('anti-IDOR portal vendor menolak pesanan, tagihan, dan pembayaran pemasok lain', function () {
     $world = pbhVendorWorld('Utama');
-    $siblingWorld = pbhVendorWorld('Saudara');
+
+    // Cross-party dalam perusahaan yang SAMA: pemasok lain, gudang lain di branch yang sama.
+    $siblingSupplier = Supplier::factory()->create([
+        'company_id' => $world['company']->id,
+        'branch_id' => $world['branch']->id,
+    ]);
+    $siblingWarehouse = Warehouse::factory()->create(['branch_id' => $world['branch']->id]);
+
+    // Cross-company: perusahaan lain tetap harus 404.
     $foreignWorld = pbhVendorWorld('Asing');
 
     $ownPo = PurchaseOrder::factory()->create([
@@ -194,9 +211,9 @@ test('anti-IDOR portal vendor menolak pesanan, tagihan, dan pembayaran pemasok l
         'status' => 'confirmed',
     ]);
     $siblingPo = PurchaseOrder::factory()->create([
-        'company_id' => $siblingWorld['company']->id,
-        'supplier_id' => $siblingWorld['supplier']->id,
-        'warehouse_id' => $siblingWorld['warehouse']->id,
+        'company_id' => $world['company']->id,
+        'supplier_id' => $siblingSupplier->id,
+        'warehouse_id' => $siblingWarehouse->id,
         'status' => 'confirmed',
     ]);
     $foreignPo = PurchaseOrder::factory()->create([
@@ -213,10 +230,10 @@ test('anti-IDOR portal vendor menolak pesanan, tagihan, dan pembayaran pemasok l
         'fiscal_year_id' => $world['fiscal_year']->id,
     ]);
     $siblingBill = SupplierBill::factory()->confirmed()->create([
-        'company_id' => $siblingWorld['company']->id,
-        'supplier_id' => $siblingWorld['supplier']->id,
-        'branch_id' => $siblingWorld['branch']->id,
-        'fiscal_year_id' => $siblingWorld['fiscal_year']->id,
+        'company_id' => $world['company']->id,
+        'supplier_id' => $siblingSupplier->id,
+        'branch_id' => $world['branch']->id,
+        'fiscal_year_id' => $world['fiscal_year']->id,
     ]);
     $foreignBill = SupplierBill::factory()->confirmed()->create([
         'company_id' => $foreignWorld['company']->id,
@@ -232,10 +249,10 @@ test('anti-IDOR portal vendor menolak pesanan, tagihan, dan pembayaran pemasok l
         'fiscal_year_id' => $world['fiscal_year']->id,
     ]);
     $siblingPayment = ApPayment::factory()->confirmed()->create([
-        'company_id' => $siblingWorld['company']->id,
-        'supplier_id' => $siblingWorld['supplier']->id,
-        'branch_id' => $siblingWorld['branch']->id,
-        'fiscal_year_id' => $siblingWorld['fiscal_year']->id,
+        'company_id' => $world['company']->id,
+        'supplier_id' => $siblingSupplier->id,
+        'branch_id' => $world['branch']->id,
+        'fiscal_year_id' => $world['fiscal_year']->id,
     ]);
     $foreignPayment = ApPayment::factory()->confirmed()->create([
         'company_id' => $foreignWorld['company']->id,
@@ -309,6 +326,42 @@ test('anti-IDOR rekonsiliasi bank menolak rekonsiliasi perusahaan lain', functio
     postJson('/api/bank-reconciliations/' . $foreignReconciliation->ulid . '/statement-imports', [
         'upload_id' => $upload->id,
     ])->assertNotFound();
+});
+
+test('anti-IDOR aturan rekonsiliasi bank menyembunyikan aturan perusahaan lain', function () {
+    $world = pbhWorld('Aturan');
+    $foreignWorld = pbhWorld('Aturan Asing');
+
+    $ownRule = BankReconciliationRule::factory()->create([
+        'company_id' => $world['company']->id,
+        'name' => 'Aturan Rekonsiliasi Utama',
+    ]);
+    $foreignRule = BankReconciliationRule::factory()->create([
+        'company_id' => $foreignWorld['company']->id,
+        'name' => 'Aturan Rekonsiliasi Asing',
+    ]);
+
+    $user = CreatesBranchScopedUser::make($world['branch']->id, [
+        'bank_reconciliation',
+        'bank_reconciliation.edit',
+        'bank_reconciliation.delete',
+    ]);
+    Sanctum::actingAs($user, ['*']);
+
+    getJson('/api/bank-reconciliation-rules/' . $ownRule->ulid)
+        ->assertOk()
+        ->assertJsonPath('data.ulid', $ownRule->ulid);
+
+    getJson('/api/bank-reconciliation-rules/' . $foreignRule->ulid)->assertNotFound();
+    putJson('/api/bank-reconciliation-rules/' . $foreignRule->ulid, ['name' => 'Diambil Alih'])
+        ->assertNotFound();
+    deleteJson('/api/bank-reconciliation-rules/' . $foreignRule->ulid)->assertNotFound();
+
+    getJson('/api/bank-reconciliation-rules?per_page=100')
+        ->assertOk()
+        ->assertJsonMissing(['ulid' => $foreignRule->ulid]);
+
+    expect($foreignRule->refresh()->name)->toBe('Aturan Rekonsiliasi Asing');
 });
 
 test('H2H AP menegakkan pemisahan tugas dan menyembunyikan batch perusahaan lain', function () {
