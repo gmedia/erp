@@ -1,8 +1,18 @@
 # Implementation Status — Database Modules
 
-> **Last updated:** 2026-12-08
+> **Last updated:** 2026-12-11
 >
-> **Empirical repo baseline:** `v1.8.0` (`main @ b32f40ad`, Phase 1–4 selesai `92/92` PR) — `113` API route files (`routes/api/*.php`), `158` menu entries (`MenuSeeder`), `74` user guides (`docs/user-guide-*.md`), `187` top-level models (`app/Models/*.php`), `241` migrations (`database/migrations/*.php`), `67` top-level seeders (`database/seeders/*.php`). Baseline sebelumnya: `v1.4.0` (`HEAD a57cc6bc`: `74` route, `107` menu, `62` panduan, `109` model, `157` migrasi).
+> **Empirical repo baseline:** pascabiruprint pra-`v1.9.0` (`main @ b7dedd6e`, 2026-12-11) — `119` API route
+> files (`routes/api/*.php`), `167` menu entries (`MenuSeeder` hasil seed), `77` user guides
+> (`docs/user-guide-*.md`), `204` top-level models (`app/Models/*.php`), `273` migrations
+> (`database/migrations/*.php`), `80` top-level seeders (`database/seeders/*.php`), `218` tabel aktif
+> (`Schema::getTableListing()` pada DB bersih hasil `migrate` + seed: `201` pada `v1.8.0` + `17` tabel baru
+> pascabiruprint; `217` pada MariaDB bersih tanpa `sqlite_sequence`), `138` model memakai `HasPublicUlid`,
+> `1.015` berkas `*Test.php` (`1.022` berkas PHP di `tests/Feature` + `tests/Unit`), `298` spec Playwright web,
+> dan `3` spec Android (cakupan direktori E2E CI ditemukan otomatis oleh `.github/workflows/tests.yml` dengan
+> pengecualian `.github/ci/e2e-excluded.txt` — lihat juga `docs/module-registry.md`). Baseline rilis `v1.8.0` (`main @ b32f40ad`):
+> `113` route API, `158` menu, `74` panduan, `187` model, `241` migrasi, `67` seeder top-level. Baseline sebelumnya:
+> `v1.4.0` (`HEAD a57cc6bc`: `74` route, `107` menu, `62` panduan, `109` model, `157` migrasi).
 >
 > **Purpose:** Referensi cepat untuk AI agent dan developer tentang status implementasi setiap modul database. Dokumen ini adalah satu-satunya sumber kebenaran untuk status implementasi — jangan duplikasi informasi ini di file desain individual.
 >
@@ -48,10 +58,10 @@
 | 27 | Audit Logs | — | ✅ Implemented | Read-only + export (`AuditLogController`); recording perubahan entitas |
 | 28 | Notifications | — | ✅ Implemented | In-app + push FCM; device token API |
 | 29 | Device Tokens | — | ✅ Implemented | Registrasi/penghapusan token perangkat (push notification) |
-| 30 | User Guide | — | ✅ Implemented | API `/api/user-guide` untuk halaman Panduan Pengguna (74 user guide) |
+| 30 | User Guide | — | ✅ Implemented | API `/api/user-guide` untuk halaman Panduan Pengguna (77 user guide) |
 | 31 | Social Login | `docs/social-login-design.md` | ✅ Implemented | OAuth state, policy, 2FA, ticket cleanup |
 | 32 | Backup | — | ✅ Implemented | Scheduler `backup:run`/`clean`, hanya database (lihat `routes/console.php`, #694) |
-| 33 | Asisten AI (F0 + F1 + F2) | `docs/ai-assistant-design.md` | ✅ Implemented | `routes/api/assistant.php`, 72 files di `app/Services/Assistant/`, 24 tools (20 read-only F1 + 4 draft actions F2), SSE streaming (`AssistantSseStreamResponder`), local `KnowledgeSearch`; user chat (`AssistantChatPanel`), guide-only O2, & admin usage statistics (`AssistantUsagePanel`, gated `assistant.admin`) di `pages/assistant/`; admin connection & chat test UI (`AssistantSettingsSection` / `AssistantConnectionTestPanel`) di `pages/admin-settings/` |
+| 33 | Asisten AI (F0 + F1 + F2) | `docs/ai-assistant-design.md` | ✅ Implemented | `routes/api/assistant.php`, 73 files di `app/Services/Assistant/`, 25 tools (21 read-only F1 + 4 draft actions F2), SSE streaming (`AssistantSseStreamResponder`), local `KnowledgeSearch`; user chat (`AssistantChatPanel`), guide-only O2, & admin usage statistics (`AssistantUsagePanel`, gated `assistant.admin`) di `pages/assistant/`; admin connection & chat test UI (`AssistantSettingsSection` / `AssistantConnectionTestPanel`) di `pages/admin-settings/` |
 | 34 | Inter-Branch Clearing (`1999-IBC`) | `docs/user-guide-inter-branch-clearing.md` | ✅ Implemented | Per-line `branch_id` pada jurnal; auto-insert baris balancing Due From (asset) / Due To (liability) via akun `1999-IBC` |
 | 35 | Currency Policy (IDR-Only → Multi-Currency FX) | `docs/user-guide-multi-currency.md` | ✅ Implemented | Kebijakan IDR-only (`v1.4.0`) telah digantikan Multi-Currency FX Phase 2A (lihat modul 41); IDR tetap mata uang fungsional default |
 | 36 | Chunked Uploads | — | ✅ Implemented | `routes/api/uploads.php`, `app/Models/ChunkedUpload.php` (#813) |
@@ -69,6 +79,11 @@
 | 48 | Project Accounting & PSA (Phase 4C) | `docs/user-guide-projects-psa.md` | ✅ Implemented | `Project`, `ProjectTask`, `ProjectMilestone`, `ProjectTimesheet`, `ProjectRevenueRecognition` (`routes/api/projects.php`); Pest `tests/Feature/Projects/`; E2E `projects` |
 | 49 | Webhooks & Scoped API Keys (Phase 4E) | `docs/user-guide-webhooks-api-keys.md` | ✅ Implemented | `WebhookEndpoint`, `WebhookDelivery`, `ApiKey`, `ApiKeyUsageLog` (`routes/api/webhooks.php`, `api-keys.php`, `external-v1.php`); Pest `tests/Feature/WebhooksApi/` |
 | 50 | Multi-Entity Consolidation (Phase 4D) | `docs/user-guide-multi-entity-consolidation.md` | ✅ Implemented | `Company`, `IntercompanyTransaction`, `IntercompanyEliminationRule`, `ConsolidationRun`, `ConsolidationElimination` (`routes/api/companies.php`, `intercompany.php`, `consolidation.php`); E2E `multi-entity` |
+| 51 | Business Health Check & Executive Board PDF (`BHC-PR1..7`) | `docs/user-guide-business-health-check.md` | ✅ Implemented | `BusinessHealthCheck`, `app/Actions/BusinessHealthCheck/`, `app/Services/BusinessHealthCheck/` (24 indikator/6 dimensi), `routes/api/business-health-checks.php`, `pages/reports/business-health-check/`; ekspor PDF Dompdf terkunci (`isRemoteEnabled=false`, `isPhpEnabled=false`, `chroot=base_path('public')`); Pest `tests/Feature/BusinessHealthCheck/` (4 berkas) + E2E `tests/e2e/reports/business-health-check.spec.ts` |
+| 52 | Payment Gateway Adapters — Xendit & Duitku (`T5B-PG-PR1..7`) | `docs/user-guide-payment-gateways.md` | ✅ Implemented (opsional, nonaktif bawaan) | `PaymentGatewayConfig`, `PaymentIntent`, `PaymentWebhookEvent`, `app/Services/PaymentGateway/Drivers/`, `routes/api/payment-gateways.php`; VA/QRIS + webhook bertanda tangan; MDR `52210` via kliring dua-tahap `11130`; `is_active=false` bawaan; Pest `tests/Feature/PaymentGateway/` (7 berkas) + E2E `tests/e2e/payment-gateways/` |
+| 53 | External Portal Identity — Pelanggan & Pemasok (`T5B-PR1` #1297) | `routes/api/portal.php` | ✅ Implemented (fondasi) | `PortalAccount` (ULID, terpisah dari `User`, terkunci `company_id` + `customer_id`/`supplier_id`), `routes/api/portal.php`, middleware `EnsureExternalPortalContext`; sisa alur portal pelanggan/vendor pada Track 5B |
+| 54 | Bank H2H — AP Disbursement Batches (`T5B-PR10` #1313) | `routes/api/ap-disbursement-batches.php` | ✅ Implemented | `ApDisbursementBatch`, `ApDisbursementBatchItem`; maker-checker (SoD), checksum SHA-256, berkas instruksi bank pada disk privat, unduhan ber-otorisasi; AP Payment `confirmed` terkunci per batch |
+| 55 | Native Retail POS (`T6C-POS-PR1..14`) | `docs/user-guide-pos-retail.md` | ✅ Implemented | `/api/pos/v1` + `pos-backoffice`; `PosTerminal`, `PosAuthSession`, `PosShift`, `PosOrder`, `PosOrderItem`, `PosPayment`, `PosRefund`, `PosRefundItem`, `PosCashMovement`, `PosStockVariance` (10 tabel); `pos_stock_variances` + kliring selisih stok `21160`; pajak Digunggung & B2B CoreTax; Pest `tests/Feature/Pos/` (12 berkas) + E2E `tests/e2e/pos/`; klien Flutter *white-label* di fork `gmedia/erp-pos-client` |
 
 ---
 
@@ -140,6 +155,29 @@ Rincian ringkas modul 39–50 pada tabel *Status Ringkas*. Seluruh `92/92` PR at
 | 4C | Project Accounting & PSA | ✅ Implemented |
 | 4D | Multi-Entity Consolidation | ✅ Implemented |
 | 4E | Webhooks & Scoped API Keys | ✅ Implemented |
+
+---
+
+### ✅ Track Pascabiruprint (`main @ b7dedd6e`)
+
+Track berikut sudah ter-merge ke `main` dan menambah `17` tabel baru (total tabel aktif `201 → 218` pada metode
+`Schema::getTableListing()` yang sama dengan `v1.8.0`, atau `200 → 217` pada MariaDB bersih tanpa `sqlite_sequence`;
+tanpa tabel di-drop pada rentang `6c6c7993..b7dedd6e`):
+
+| Track | PR | Cakupan | Status |
+|-------|----|---------|--------|
+| `BHC-PR1..7` | #1198, #1205, #1214, #1220, #1226 (`BHC-PR5` + `BHC-PR6`), #1230 | Business Health Check 6 dimensi/24 indikator, profil industri, rekomendasi prioritas, ekspor PDF direksi (`BHC-PR5` zero-PII AI enricher digabung ke #1226) | ✅ `7/7` cakupan (`6` PR) |
+| `T5B-PG-PR1..7` | #1199, #1204, #1207, #1209, #1213, #1218, #1228 | Adapter payment gateway opsional Xendit & Duitku, VA/QRIS, webhook bertanda tangan, MDR `52210` via kliring `11130` | ✅ `7/7` merged |
+| `T5A-PR1..12` | #1197, #1221, #1233, #1235, #1237, #1239, #1240, #1243, #1245, #1247, #1266, #1279, #1280, #1298, #1306 | URL publik ULID untuk `52` model legacy ber-route API (Wave 1 dipecah 4 PR `#1221, #1233, #1235, #1237`; Wave 4 dipecah 3 PR `#1279, #1280, #1298`; +1 fix uji `#1266`) | ✅ `12/12` slot (`15` PR) |
+| `T5D-PR1..6` | #1201, #1216, #1287, #1288, #1289, #1290, #1291 | Blueprint HA multi-node, replika baca, dual-bucket MinIO (`T5D-PR3` dipecah `#1201` + `#1216`), E2E Octane multi-node, ISO 27001, runbook DR teruji | ✅ `6/6` item (`7` PR) |
+| `T5B-PR1` | #1297 | Identitas portal pelanggan/pemasok (`PortalAccount`) | ✅ merged |
+| `T5B-PR10` | #1313 | Bank H2H AP Disbursement Batch (maker-checker, checksum SHA-256, disk privat) | ✅ merged |
+| `T6C-POS-PR1..14` | #1249, #1251, #1253, #1254, #1257, #1258, #1264 (`PR7+PR8`), #1267, #1269, #1272, #1273, #1274, #1275 | Backend POS `/api/pos/v1`, 10 tabel POS, kliring `21160`, Digunggung/B2B CoreTax, back-office & E2E (`T6C-POS-PR7` digabung ke #1264); klien Flutter fork `gmedia/erp-pos-client` PR #1–#6 | ✅ `14/14` cakupan (`13` PR) |
+
+**Tabel baru (17):** `business_health_checks`, `payment_gateway_configs`, `payment_intents`,
+`payment_webhook_events`, `portal_accounts`, `ap_disbursement_batches`, `ap_disbursement_batch_items`,
+`pos_terminals`, `pos_auth_sessions`, `pos_shifts`, `pos_orders`, `pos_order_items`, `pos_payments`,
+`pos_refunds`, `pos_refund_items`, `pos_cash_movements`, `pos_stock_variances`.
 
 ---
 
@@ -353,7 +391,7 @@ Rincian ringkas modul 39–50 pada tabel *Status Ringkas*. Seluruh `92/92` PR at
 
 | Module | Design / Guide Doc | Key Artifacts | Status |
 |--------|--------------------|---------------|--------|
-| Asisten AI (F0 + F1 + F2) | `docs/ai-assistant-design.md` | `routes/api/assistant.php`, 72 files di `app/Services/Assistant/` (Orchestrator, StreamBuffer, Guard `TurnLock`/`UsageTracker`, Knowledge `GuideParser`/`KnowledgeSearch`, LLM `OpenAiCompatibleClient`/`FakeLlmClient`/`AssistantUrlGuard`, Evaluation `GoldenSetEvaluator`, `PersonPseudonymizer`, 24 tools: 20 read-only F1 + 4 draft actions F2 `DraftVehicleLoanTool`/`DraftPurchaseRequestTool`/`DraftSalesQuotationTool`/`DraftSalesOrderTool`, SSE streaming via `AssistantSseStreamResponder`), `app/Http/Controllers/Assistant/`, `resources/js/pages/assistant/` (user chat `AssistantChatPanel`, guide-only O2, & admin usage statistics `AssistantUsagePanel` gated `assistant.admin`), serta `resources/js/pages/admin-settings/` via `AssistantSettingsSection` & `AssistantConnectionTestPanel` (admin connection & chat test UI via `POST admin-settings/test-assistant` & `POST admin-settings/test-assistant-chat` di `routes/api/admin-settings.php` & `AdminSettingController`) | ✅ Implemented |
+| Asisten AI (F0 + F1 + F2) | `docs/ai-assistant-design.md` | `routes/api/assistant.php`, 73 files di `app/Services/Assistant/` (Orchestrator, StreamBuffer, Guard `TurnLock`/`UsageTracker`, Knowledge `GuideParser`/`KnowledgeSearch`, LLM `OpenAiCompatibleClient`/`FakeLlmClient`/`AssistantUrlGuard`, Evaluation `GoldenSetEvaluator`, `PersonPseudonymizer`, 25 tools: 21 read-only F1 + 4 draft actions F2 `DraftVehicleLoanTool`/`DraftPurchaseRequestTool`/`DraftSalesQuotationTool`/`DraftSalesOrderTool`, SSE streaming via `AssistantSseStreamResponder`), `app/Http/Controllers/Assistant/`, `resources/js/pages/assistant/` (user chat `AssistantChatPanel`, guide-only O2, & admin usage statistics `AssistantUsagePanel` gated `assistant.admin`), serta `resources/js/pages/admin-settings/` via `AssistantSettingsSection` & `AssistantConnectionTestPanel` (admin connection & chat test UI via `POST admin-settings/test-assistant` & `POST admin-settings/test-assistant-chat` di `routes/api/admin-settings.php` & `AdminSettingController`) | ✅ Implemented |
 | Inter-Branch Clearing (`1999-IBC`) | `docs/user-guide-inter-branch-clearing.md` | Per-line `branch_id` pada baris jurnal; multi-branch journal entry otomatis menyisipkan baris balancing Due From (asset) / Due To (liability) via akun kliring `1999-IBC` | ✅ Implemented |
 | Currency Policy (IDR-Only Enforcement) | `docs/user-guide-multi-currency.md` | Baseline `v1.4.0`: IDR-only pada PO, Supplier Bill, Customer Invoice, AP Payment, AR Receipt, dan Asset. Digantikan Multi-Currency FX Phase 2A (`H3-Wave2`; modul 41) pada `v1.8.0` | ✅ Implemented (superseded oleh FX) |
 | Chunked Uploads | — | `routes/api/uploads.php`, `app/Models/ChunkedUpload.php` (#813; `POST /`, `GET {upload}`, `PUT {upload}/chunks/{index}`, `POST {upload}/complete`; status `uploading`/`completed`/`used`) | ✅ Implemented |
@@ -393,6 +431,8 @@ Lihat roadmap kanonis terbaru dan prioritas pengembangan berikutnya di:
 - **[phase-1a-tax-coretax-blueprint.md](../roadmap/phase-1a-tax-coretax-blueprint.md)** — Blueprint teknis Track 1A untuk Tax Engine data-driven, dual-mode jurnal `v1.4.0`, Faktur Pajak/Bukti Potong, & ekspor Coretax DJP (`T1A-PR1`–`T1A-PR8`).
 - **[phase-1b-o2c-pricing-blueprint.md](../roadmap/phase-1b-o2c-pricing-blueprint.md)** — Blueprint teknis Track 1B untuk O2C, Pricing (`ProductPrice` V2), dan `document_sequences` (`T1B-PR1`–`T1B-PR8`).
 - **[phase-1-rollout-and-operations.md](../roadmap/phase-1-rollout-and-operations.md)** — Panduan rollout on-premise (`U4`), IT Ops & Laravel Octane (`U5`), Audit/Sign-off Pajak (`U6`), & tata kelola UU PDP/UU KUP.
+- **[dokfin-capability-blueprint.md](../roadmap/dokfin-capability-blueprint.md)** — Blueprint & backlog PR atomik pascabiruprint `v1.9.0`–`v2.0.0` (Business Health Check, Payment Gateway, POS native, portal, HA/DR).
+- **[high-availability-blueprint.md](../operations/high-availability-blueprint.md)**, **[disaster-recovery-runbook.md](../operations/disaster-recovery-runbook.md)**, **[iso-27001-control-mapping.md](../operations/iso-27001-control-mapping.md)** — Topologi HA multi-node, runbook DR teruji, dan pemetaan kontrol ISO/IEC 27001:2022 + retensi fiskal `10` tahun.
 - **[erp-competitive-analysis.md](../roadmap/erp-competitive-analysis.md)** & **[platform-differentiation-strategy.md](../roadmap/platform-differentiation-strategy.md)** — Analisis kompetitif dan strategi diferensiasi Asisten AI, Mobile Barcode/Offline, & Hub Fase 4.
 
 ---
@@ -427,14 +467,15 @@ Lihat roadmap kanonis terbaru dan prioritas pengembangan berikutnya di:
 
 | Suite | Count (snapshot) | Command |
 |-------|------------------|---------|
-| Pest (all) | ~2,005 (2026-06-25 Sonar batch E) | `./vendor/bin/sail test` |
+| Pest (all) | `1.015` berkas `*Test.php` (`1.022` berkas PHP; 2026-12-11) | `./vendor/bin/sail test` |
 | Pest (products) | 54 | `./vendor/bin/sail test --group products` |
-| E2E | See `docs/module-registry.md` | `./vendor/bin/sail npm run test:e2e` |
+| E2E | `298` spec web + `3` spec Android (cakupan direktori CI otomatis via `.github/workflows/tests.yml` & `.github/ci/e2e-excluded.txt`; lihat `docs/module-registry.md`) | `./vendor/bin/sail npm run test:e2e` |
 
 ### Completed Milestones
 
 | Date | Milestone |
 |------|-----------|
+| 2026-12-11 | Reconcile `IMPLEMENTATION_STATUS.md` ke snapshot pascabiruprint `main @ b7dedd6e` (`119` route API, `167` menu, `77` panduan, `204` model top-level, `273` migrasi, `80` seeder top-level, `218` tabel aktif [`201 + 17`], `138` model ULID); tambah modul Business Health Check, Payment Gateway opsional, Portal Identity, Bank H2H AP Disbursement, Native POS, serta track 5A/5D — #1330 |
 | 2026-12-08 | Reconcile `IMPLEMENTATION_STATUS.md` ke baseline `v1.8.0` (113 route files, 158 menu entries, 74 user guides, 187 models, 241 migrations, 67 seeders); 5 stub V2 + `Company` → `✅ Implemented`; tambah modul Phase 1–4 (Tax/CoreTax, Sales O2C, Multi-Currency FX, Treasury, Advanced WMS, HRM/Payroll/ESS, CRM, Subscriptions, Manufacturing/MRP, Projects/PSA, Multi-Entity Consolidation, Webhooks & API Keys) — #1156 |
 | 2026-12-05 | Reconcile `IMPLEMENTATION_STATUS.md` dengan baseline `HEAD a57cc6bc` (74 API route files, 107 menu entries, 62 user guides, 109 top-level models, 157 migrations); tambah Asisten AI F0+F1, Inter-Branch Clearing (`1999-IBC`), IDR-Only Currency Policy, Chunked Uploads, Capacitor Mobile Multi-Company Build; audit jujur 5 model stub V2 + `Company` stub; rekonsiliasi Pending Decisions #1–#3 & retire legacy `Fase 1–4` ke `docs/roadmap/module-priority-roadmap.md` |
 | 2026-11-28 | Status modul baru: vehicle-loans, system-health, security-logs, audit-logs, notifications, device-tokens, user-guide, social-login, backup |
