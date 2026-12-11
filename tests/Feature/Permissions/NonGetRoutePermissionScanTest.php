@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureExternalPortalContext;
 use App\Http\Middleware\EnsurePosTerminalContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Route;
@@ -54,6 +55,8 @@ function nonGetPermissionExemptions(): array
         'POST api/pos/v1/auth/exchange' => 'Penukaran code_verifier PKCE S256 ke token Sanctum pos:operate.',
         'POST api/pos/v1/auth/session' => 'Handshake PKCE publik pra-login terminal POS; '
             . 'dibatasi throttle:pos-auth.',
+        'POST api/portal/v1/auth/login' => 'Login portal pelanggan/vendor publik; '
+            . 'dibatasi limiter portal-auth dan hak akses ditentukan tipe akun portal.',
     ];
 }
 
@@ -85,7 +88,9 @@ function nonGetApiRoutesWithPermissionFlag(): array
                 ) || (
                     str_starts_with($middleware, 'permission-any:') && trim(substr($middleware, 15)) !== ''
                 ) || $middleware === EnsurePosTerminalContext::class
-                    || str_starts_with($middleware, EnsurePosTerminalContext::class . ':'));
+                    || str_starts_with($middleware, EnsurePosTerminalContext::class . ':')
+                    || $middleware === EnsureExternalPortalContext::class
+                    || str_starts_with($middleware, EnsureExternalPortalContext::class . ':'));
 
             $key = "{$method} {$uri}";
             $rows[$key] = [$key, $hasPermission];
