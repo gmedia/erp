@@ -8,12 +8,14 @@ import { Helmet } from 'react-helmet-async';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
+import { Skeleton } from '@/components/ui/skeleton';
 import type { PickWave } from '@/components/wms/wms-types';
 import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -33,6 +35,7 @@ export default function WmsPickScannerPage() {
     const [productCode, setProductCode] = useState('');
     const [lotNumber, setLotNumber] = useState('');
     const [pickedQty, setPickedQty] = useState('');
+    const [sortedQuantities, setSortedQuantities] = useState<Record<string, string>>({});
 
     const waveQuery = useQuery({
         queryKey: ['wms-pick-wave', waveUlid],
@@ -59,15 +62,40 @@ export default function WmsPickScannerPage() {
     const currentTask = tasks.find((task) => task.status === 'pending') ?? null;
     const doneCount = tasks.filter((task) => task.status !== 'pending').length;
 
-    const pendingAllocations = useMemo(
+    const pendingSortation = useMemo(
         () =>
             tasks.flatMap((task) =>
-                (task.allocations ?? []).filter(
-                    (allocation) => allocation.status === 'pending',
-                ),
+                (task.allocations ?? [])
+                    .filter((allocation) => allocation.status === 'pending')
+                    .map((allocation) => ({ allocation, task })),
             ),
         [tasks],
     );
+
+    const allPicked = tasks.length > 0 && doneCount === tasks.length;
+    const waveSortable =
+        wave?.status === 'released' || wave?.status === 'in_progress';
+    const canSort = waveSortable && allPicked && pendingSortation.length > 0;
+    const scanReady =
+        binCode.trim() !== '' &&
+        productCode.trim() !== '' &&
+        (!currentTask?.lot || lotNumber.trim() !== '');
+
+    useEffect(() => {
+        setSortedQuantities((previous) => {
+            const next = { ...previous };
+            let changed = false;
+
+            for (const { allocation } of pendingSortation) {
+                if (next[allocation.ulid] === undefined) {
+                    next[allocation.ulid] = allocation.allocated_qty;
+                    changed = true;
+                }
+            }
+
+            return changed ? next : previous;
+        });
+    }, [pendingSortation]);
 
     useEffect(() => {
         if (currentTask) {
@@ -80,6 +108,10 @@ export default function WmsPickScannerPage() {
             queryKey: ['wms-pick-wave', waveUlid],
         });
         void queryClient.invalidateQueries({ queryKey: ['wms-pick-waves'] });
+    };
+
+    const retry = () => {
+        void waveQuery.refetch();
     };
 
     const confirmPick = useMutation({
@@ -140,8 +172,11 @@ export default function WmsPickScannerPage() {
             await axios.post(
                 `/api/warehouse-pick-waves/${waveUlid}/confirm-sortation`,
                 {
-                    allocations: pendingAllocations.map((allocation) => ({
+                    allocations: pendingSortation.map(({ allocation }) => ({
                         ulid: allocation.ulid,
+                        sorted_qty:
+                            sortedQuantities[allocation.ulid] ??
+                            allocation.allocated_qty,
                     })),
                 },
             );
@@ -182,6 +217,73 @@ export default function WmsPickScannerPage() {
                         </Badge>
                     )}
                 </div>
+
+                {waveQuery.isLoading && (
+                    <div className="space-y-2">
+                        <Skeleton className="h-6 w-40" />
+                        <Skeleton className="h-4 w-64" />
+                        <Skeleton className="h-2 w-full" />
+                    </div>
+                )}
+
+                {waveQuery.isError && (
+                    <Alert variant="destructive">
+                        <AlertTitle>
+                            {t('page.wms_scanner.load_error')}
+                        </AlertTitle>
+                        <AlertDescription className="flex items-center justify-between gap-2">
+                            <span>{parseApiError(waveQuery.error).message}</span>
+                            <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={retry}
+                            >
+                                {t('page.wms_scanner.retry')}
+                            </Button>
+                        </AlertDescription>
+                    </Alert>
+                )}
+
+                {!waveQuery.isLoading && !waveQuery.isError && !wave && (
+                    <Card>
+                        <CardContent className="py-8 text-center text-sm text-muted-foreground">
+                            {t('page.wms_scanner.empty')}
+                        </CardContent>
+                    </Card>
+                )}
+
+                {wave?.status === 'draft' && (
+                    <Alert>
+                        <AlertTitle>
+                            {t('page.wms_scanner.status_draft_title')}
+                        </AlertTitle>
+                        <AlertDescription>
+                            {t('page.wms_scanner.status_draft_hint')}
+                        </AlertDescription>
+                    </Alert>
+                )}
+
+                {wave?.status === 'cancelled' && (
+                    <Alert variant="destructive">
+                        <AlertTitle>
+                            {t('page.wms_scanner.status_cancelled_title')}
+                        </AlertTitle>
+                        <AlertDescription>
+                            {t('page.wms_scanner.status_cancelled_hint')}
+                        </AlertDescription>
+                    </Alert>
+                )}
+
+                {wave?.status === 'completed' && (
+                    <Alert>
+                        <AlertTitle>
+                            {t('page.wms_scanner.status_completed_title')}
+                        </AlertTitle>
+                        <AlertDescription>
+                            {t('page.wms_scanner.status_completed_hint')}
+                        </AlertDescription>
+                    </Alert>
+                )}
 
                 {wave && (
                     <div className="space-y-2">
@@ -335,7 +437,7 @@ export default function WmsPickScannerPage() {
                     </Card>
                 )}
 
-                {pendingAllocations.length > 0 && (
+                {canSort && (
                     <Card>
                         <CardHeader>
                             <CardTitle className="text-base">
@@ -345,24 +447,73 @@ export default function WmsPickScannerPage() {
                         <CardContent className="space-y-3">
                             <p className="text-sm text-muted-foreground">
                                 {t('page.wms_scanner.sortation_hint', {
-                                    count: String(pendingAllocations.length),
+                                    count: String(pendingSortation.length),
                                 })}
                             </p>
-                            <div className="space-y-1 text-sm">
-                                {pendingAllocations.map((allocation) => (
+                            <div className="space-y-2 text-sm">
+                                {pendingSortation.map(({ allocation, task }) => (
                                     <div
                                         key={allocation.ulid}
-                                        className="flex items-center justify-between rounded-md bg-secondary/50 px-3 py-2"
+                                        className="space-y-2 rounded-md bg-secondary/50 px-3 py-2"
                                     >
-                                        <span className="font-medium">
-                                            {allocation.delivery_order
-                                                ?.delivery_number ?? '—'}
-                                        </span>
-                                        <span className="tabular-nums">
-                                            {allocation.allocated_qty} →{' '}
-                                            {allocation.target_staging_bin
-                                                ?.code ?? '—'}
-                                        </span>
+                                        <div className="flex items-center justify-between">
+                                            <span className="font-medium">
+                                                {allocation.delivery_order
+                                                    ?.delivery_number ?? '—'}
+                                            </span>
+                                            <span className="tabular-nums text-muted-foreground">
+                                                {allocation.allocated_qty} →{' '}
+                                                {allocation.target_staging_bin
+                                                    ?.code ?? '—'}
+                                            </span>
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label
+                                                htmlFor={`sorted-${allocation.ulid}`}
+                                            >
+                                                {t(
+                                                    'page.wms_scanner.sorted_qty',
+                                                )}
+                                            </Label>
+                                            <Input
+                                                id={`sorted-${allocation.ulid}`}
+                                                className="h-9 tabular-nums"
+                                                inputMode="decimal"
+                                                value={
+                                                    sortedQuantities[
+                                                        allocation.ulid
+                                                    ] ??
+                                                    allocation.allocated_qty
+                                                }
+                                                onChange={(event) => {
+                                                    const raw =
+                                                        event.target.value;
+                                                    const capped =
+                                                        raw === '' ||
+                                                        Number(raw) <=
+                                                            Number(
+                                                                task.picked_qty,
+                                                            )
+                                                            ? raw
+                                                            : task.picked_qty;
+                                                    setSortedQuantities(
+                                                        (previous) => ({
+                                                            ...previous,
+                                                            [allocation.ulid]:
+                                                                capped,
+                                                        }),
+                                                    );
+                                                }}
+                                            />
+                                            <p className="text-xs text-muted-foreground">
+                                                {t(
+                                                    'page.wms_scanner.remaining_qty',
+                                                    {
+                                                        qty: task.picked_qty,
+                                                    },
+                                                )}
+                                            </p>
+                                        </div>
                                     </div>
                                 ))}
                             </div>
@@ -380,6 +531,13 @@ export default function WmsPickScannerPage() {
                         </CardContent>
                     </Card>
                 )}
+
+                {waveSortable && !allPicked && (
+                    <p className="text-center text-xs text-muted-foreground">
+                        {t('page.wms_scanner.sortation_after_pick')}
+                    </p>
+                )}
+
             </div>
 
             {currentTask && (
@@ -388,6 +546,7 @@ export default function WmsPickScannerPage() {
                         <Button
                             className="h-12 w-full text-base"
                             disabled={
+                                !scanReady ||
                                 !can('warehouse_pick_wave.confirm_pick') ||
                                 confirmPick.isPending
                             }

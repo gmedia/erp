@@ -62,6 +62,15 @@ class PlanWarehousePickTasksService
     private array $binState = [];
 
     /**
+     * Saldo gudang yang belum dialokasikan wave berjalan per produk `none`/`serial`
+     * (product_id => remaining). Dimutasi setiap baris agar dua baris DO dalam satu wave
+     * tidak mengalokasikan stok yang sama (mis. 4 + 4 saat hanya ada 5).
+     *
+     * @var array<int, string>
+     */
+    private array $warehouseStockState = [];
+
+    /**
      * Membuat tugas picking untuk seluruh baris DeliveryOrder pada wave.
      *
      * @param  list<int>  $deliveryOrderIds
@@ -70,6 +79,7 @@ class PlanWarehousePickTasksService
     {
         $this->lotState = [];
         $this->binState = [];
+        $this->warehouseStockState = [];
 
         $orders = DeliveryOrder::query()
             ->whereIn('id', $deliveryOrderIds)
@@ -187,11 +197,19 @@ class PlanWarehousePickTasksService
         Collection $bins,
         string $remaining,
     ): array {
-        $available = $this->warehouseUncommittedQuantity($wave, $product);
+        $productId = (int) $product->id;
+
+        if (! isset($this->warehouseStockState[$productId])) {
+            $this->warehouseStockState[$productId] = $this->warehouseUncommittedQuantity($wave, $product);
+        }
+
+        $available = $this->warehouseStockState[$productId];
 
         if (bccomp($available, $remaining, self::SCALE) < 0) {
             throw $this->insufficientStock();
         }
+
+        $this->warehouseStockState[$productId] = bcsub($available, $remaining, self::SCALE);
 
         return $this->taskRows(
             $item,

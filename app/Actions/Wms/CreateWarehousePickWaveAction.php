@@ -61,9 +61,12 @@ class CreateWarehousePickWaveAction
             $this->assertStagingBin($attributes['staging_bin_id'] ?? null, $warehouse);
 
             $orderIds = array_map('intval', $attributes['delivery_order_ids']);
+            // Kunci DO lebih dulu (urutan id, cegah deadlock) SEBELUM cek status draft dan
+            // mengunci baris item, agar dua wave bersamaan tidak lolos cek status/duplikasi.
             $orders = DeliveryOrder::query()
                 ->whereIn('id', $orderIds)
                 ->orderBy('id')
+                ->lockForUpdate()
                 ->get();
 
             if ($orders->count() !== count(array_unique($orderIds))) {
@@ -128,7 +131,7 @@ class CreateWarehousePickWaveAction
             return;
         }
 
-        $bin = WarehouseBin::query()->whereKey((int) $stagingBinId)->first(['id', 'warehouse_id']);
+        $bin = WarehouseBin::query()->whereKey((int) $stagingBinId)->first(['id', 'warehouse_id', 'is_active']);
 
         if ($bin === null) {
             throw new NotFoundHttpException;
@@ -136,6 +139,14 @@ class CreateWarehousePickWaveAction
 
         if ((int) $bin->warehouse_id !== (int) $warehouse->id) {
             throw $this->scopeMismatch('staging_bin_id');
+        }
+
+        if (! $bin->is_active) {
+            throw ApiErrorException::translated(
+                422,
+                'wms.pick_wave_staging_bin_inactive',
+                'wms_api.pick_wave_staging_bin_inactive',
+            );
         }
     }
 

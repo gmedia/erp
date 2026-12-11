@@ -46,20 +46,23 @@ export function verifyPickScan(
 ): PickScanResult {
     const bin = normalize(input.binCode);
 
-    if (bin !== '') {
-        const binMatches = [task.source_bin?.barcode, task.source_bin?.code]
-            .map(normalize)
-            .filter((value) => value !== '')
-            .includes(bin);
+    // Wajib dipindai: input kosong tidak boleh melewati verifikasi (bypass scanner).
+    if (bin === '') {
+        return { ok: false, error: 'bin' };
+    }
 
-        if (!binMatches) {
-            return { ok: false, error: 'bin' };
-        }
+    const binMatches = [task.source_bin?.barcode, task.source_bin?.code]
+        .map(normalize)
+        .filter((value) => value !== '')
+        .includes(bin);
+
+    if (!binMatches) {
+        return { ok: false, error: 'bin' };
     }
 
     const product = normalize(input.productCode);
 
-    if (product !== '' && product !== normalize(task.product?.code)) {
+    if (product === '' || product !== normalize(task.product?.code)) {
         return { ok: false, error: 'product' };
     }
 
@@ -74,7 +77,7 @@ export function verifyPickScan(
         return { ok: true };
     }
 
-    if (lot !== expectedLot) {
+    if (lot === '' || lot !== expectedLot) {
         return { ok: false, error: 'lot' };
     }
 

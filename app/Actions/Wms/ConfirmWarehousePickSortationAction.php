@@ -44,12 +44,45 @@ class ConfirmWarehousePickSortationAction
             $allocations = WarehousePickTaskAllocation::query()
                 ->whereIn('ulid', $ulids)
                 ->whereHas('task', fn ($query) => $query->where('warehouse_pick_wave_id', $lockedWave->id))
+                ->orderBy('id')
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('ulid');
 
             if ($allocations->count() !== count($ulids)) {
                 throw new NotFoundHttpException;
+            }
+
+            // Kunci task induk dalam urutan id (cegah deadlock) sebelum validasi status & batas qty.
+            $taskIds = $allocations
+                ->pluck('warehouse_pick_task_id')
+                ->unique()
+                ->sort()
+                ->values()
+                ->all();
+
+            $tasks = WarehousePickTask::query()
+                ->whereIn('id', $taskIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            // Total sorted_qty yang sudah tercatat untuk seluruh alokasi task (bukan hanya yang
+            // dikirim di request ini), agar batas kumulatif picked_qty tidak bisa dilewati bertahap.
+            $sortedByTask = [];
+
+            foreach (WarehousePickTaskAllocation::query()
+                ->whereIn('warehouse_pick_task_id', $taskIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get(['warehouse_pick_task_id', 'sorted_qty']) as $allocation) {
+                $taskId = (int) $allocation->warehouse_pick_task_id;
+                $sortedByTask[$taskId] = bcadd(
+                    (string) ($sortedByTask[$taskId] ?? '0'),
+                    (string) $allocation->sorted_qty,
+                    self::SCALE,
+                );
             }
 
             foreach ($rows as $row) {
@@ -63,7 +96,18 @@ class ConfirmWarehousePickSortationAction
                     );
                 }
 
-                $sortedQty = bcadd((string) ($row['sorted_qty'] ?? $allocation->allocated_qty), '0', self::SCALE);
+                $task = $tasks->get((int) $allocation->warehouse_pick_task_id);
+
+                if (! $task instanceof WarehousePickTask
+                    || ! in_array($task->status, WarehousePickTask::DONE_STATUSES, true)) {
+                    throw ApiErrorException::translated(
+                        422,
+                        'wms.sortation_task_not_picked',
+                        'wms_api.sortation_task_not_picked',
+                    );
+                }
+
+                $sortedQty = $this->sortedQuantity($row['sorted_qty'] ?? null, (string) $allocation->allocated_qty);
 
                 if (bccomp($sortedQty, (string) $allocation->allocated_qty, self::SCALE) > 0) {
                     throw ApiErrorException::translated(
@@ -72,6 +116,19 @@ class ConfirmWarehousePickSortationAction
                         'wms_api.sortation_qty_exceeds_allocated',
                     );
                 }
+
+                $taskId = (int) $task->id;
+                $cumulative = bcadd($sortedByTask[$taskId] ?? '0', $sortedQty, self::SCALE);
+
+                if (bccomp($cumulative, (string) $task->picked_qty, self::SCALE) > 0) {
+                    throw ApiErrorException::translated(
+                        422,
+                        'wms.sortation_qty_exceeds_picked',
+                        'wms_api.sortation_qty_exceeds_picked',
+                    );
+                }
+
+                $sortedByTask[$taskId] = $cumulative;
 
                 $allocation->forceFill([
                     'sorted_qty' => $sortedQty,
@@ -116,5 +173,22 @@ class ConfirmWarehousePickSortationAction
                 'tasks.allocations.targetStagingBin',
             ]);
         }, 'concurrency.conflict');
+    }
+
+    /**
+     * `sorted_qty` kosong (PHP 8.4: BCMath menolak string kosong) dianggap 0 (short sort);
+     * bila kunci tidak dikirim sama sekali, default ke kuantitas alokasi penuh.
+     */
+    private function sortedQuantity(mixed $raw, string $allocatedQty): string
+    {
+        if ($raw === null) {
+            return bcadd($allocatedQty, '0', self::SCALE);
+        }
+
+        if (is_string($raw) && trim($raw) === '') {
+            return bcadd('0', '0', self::SCALE);
+        }
+
+        return bcadd((string) $raw, '0', self::SCALE);
     }
 }

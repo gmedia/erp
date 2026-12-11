@@ -62,6 +62,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `company.has_employments` | 422 | `DELETE /api/companies/{company}` | The company still has employment records and cannot be deleted. |
 | `company.has_consolidation` | 422 | `DELETE /api/companies/{company}` | The company is used in consolidation runs and cannot be deleted. |
 | `company.has_portal_accounts` | 422 | `DELETE /api/companies/{company}` | This company still has portal accounts and cannot be deleted. |
+| `company.has_warehouse_locations` | 422 | `DELETE /api/companies/{company}` | This company still has warehouse zones, racks, or bins and cannot be deleted. |
 | `company.logo_upload_failed` | 422 | `POST/PUT /api/companies` | Failed to store the company logo. Please upload it again. |
 | `api_key.invalid` | 401 | `/api/external/v1/*` | The API key is missing or invalid. |
 | `api_key.revoked` | 401 | `/api/external/v1/*` | This API key has been revoked. |
@@ -98,6 +99,16 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `payment_gateway.intent_not_in_review` | 422 | `POST /api/payment-intents/{paymentIntent}/replay` (status bukan `late_period_review`) | Only payments awaiting period review can be replayed. |
 | `payment_gateway.period_still_closed` | 422 | `POST /api/payment-intents/{paymentIntent}/replay` (periode/COA belum siap) | The posting period or chart of accounts is still not ready. Open the fiscal period or complete the account mapping, then replay again. |
 | `payment_gateway.config_in_use` | 422 | `DELETE /api/payment-gateway-configs/{paymentGatewayConfig}` (sudah punya payment intent atau riwayat webhook) | This configuration already has payment instructions or webhook history and cannot be deleted. Deactivate it instead. |
+| `banking.h2h_self_approval_forbidden` | 403 | `POST /api/ap-disbursement-batches/{apDisbursementBatch}/approve` (pembuat batch = penyetuju) | The preparer cannot approve their own H2H disbursement batch. |
+| `banking.h2h_batch_not_draft` | 422 | `POST /api/ap-disbursement-batches/{apDisbursementBatch}/approve` (status bukan `draft`) | Only draft H2H disbursement batches can be approved. |
+| `banking.h2h_batch_not_approved` | 422 | `POST /api/ap-disbursement-batches/{apDisbursementBatch}/export` (status bukan `approved`) | Only approved H2H disbursement batches can be exported. |
+| `banking.h2h_batch_not_exported` | 422 | `GET /api/ap-disbursement-batches/{apDisbursementBatch}/download` (status bukan `exported`) | The H2H disbursement batch has not been exported yet. |
+| `banking.h2h_batch_not_cancellable` | 422 | `POST /api/ap-disbursement-batches/{apDisbursementBatch}/cancel` (status `exported`/`cancelled`) | Only draft or approved H2H disbursement batches can be cancelled. |
+| `banking.h2h_file_missing` | 422 | `GET /api/ap-disbursement-batches/{apDisbursementBatch}/download` (berkas tidak ada di disk privat) | The generated bank instruction file is missing from private storage. |
+| `banking.h2h_driver_not_registered` | 422 | Aksi batch pembayaran H2H (driver tidak terdaftar pada registri) | The bank disbursement export driver :driver is not registered. |
+| `banking.h2h_payment_in_active_batch` | 422 | `PUT /api/ap-payments/{apPayment}` (pembatalan; payment masih di batch H2H aktif) | This AP payment is still part of an active H2H disbursement batch. Cancel the batch before cancelling the payment. |
+| `banking.account_in_use` | 422 | `DELETE /api/accounts/{account}` (dirujuk batch pembayaran H2H) | This account is referenced by an H2H disbursement batch and cannot be deleted. |
+| `banking.company_in_use` | 422 | `DELETE /api/companies/{company}` (masih punya batch pembayaran H2H) | This company still has H2H disbursement batches and cannot be deleted. |
 | `accounting.gl_setting_not_configured` | 422 | `ResolveControlAccountAction::resolveSettingAccount()` (posting konsolidasi/antar perusahaan) | The GL account for :setting is not configured, inactive, or not available in the applicable COA. |
 | `fx.rate_overlap` | 422 | `POST/PUT /api/exchange-rates` (kunci pesan validasi pada `effective_from`) | An exchange rate for this currency pair and rate type already covers part of this period. |
 | `fx.rate_not_found` | 422 | `GET /api/exchange-rates/resolve`; resolusi kurs internal (`ResolveExchangeRateAction`, dipakai transaksi valas) | No exchange rate for :from to :to on :date. Resolution fails closed and never falls back to an older rate. |
@@ -156,8 +167,11 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `wms.pick_scan_bin_mismatch` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/tasks/{warehousePickTask}/confirm-pick` | The scanned bin code does not match the task source bin. |
 | `wms.pick_scan_product_mismatch` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/tasks/{warehousePickTask}/confirm-pick` | The scanned product or lot code does not match the task. |
 | `wms.pick_wave_staging_bin_required` | 422 | `POST /api/warehouse-pick-waves` | Batch picking requires a staging bin on the wave. |
+| `wms.pick_wave_staging_bin_inactive` | 422 | `POST /api/warehouse-pick-waves` | The selected staging bin is inactive. |
 | `wms.sortation_already_confirmed` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/confirm-sortation` | The sortation allocation has already been confirmed. |
 | `wms.sortation_qty_exceeds_allocated` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/confirm-sortation` | The sorted quantity cannot exceed the allocated quantity. |
+| `wms.sortation_task_not_picked` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/confirm-sortation` | Sortation can only be confirmed for fully picked tasks. |
+| `wms.sortation_qty_exceeds_picked` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/confirm-sortation` | The total sorted quantity cannot exceed the task picked quantity. |
 | `wms.pick_wave_in_use` | 422 | `DELETE /api/warehouse-locations/bins/{warehouseBin}`, `DELETE /api/warehouses/{warehouse}`, `DELETE /api/companies/{company}`, `DELETE /api/products/{product}`, `DELETE /api/delivery-orders/{delivery_order}`, `PUT /api/delivery-orders/{delivery_order}` | This record is still referenced by an active warehouse pick wave or task. |
 | `crm.lead_already_converted` | 422 | `PUT /api/crm-leads/{lead}`, `DELETE /api/crm-leads/{lead}`, `POST /api/crm-leads/{lead}/convert` | This lead has already been converted. |
 | `crm.lead_unqualified` | 422 | `POST /api/crm-leads/{lead}/convert` | Unqualified leads cannot be converted. |
@@ -179,6 +193,9 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `wms.reorder_mixed_branches` | 422 | `POST /api/warehouse-reorder-points/generate-purchase-request` | All reorder points must belong to the same branch to create a single purchase request. |
 | `wms.reorder_product_unit_missing` | 422 | `POST /api/warehouse-reorder-points/generate-purchase-request` | One or more products have no unit of measure and cannot be purchased. |
 | `wms.warehouse_branch_missing` | 422 | `POST /api/warehouse-reorder-points`, `PUT /api/warehouse-reorder-points/{warehouseReorderPoint}`, `POST /api/product-lots` | The selected warehouse is not assigned to a branch. |
+| `wms.location_hierarchy_mismatch` | 422 | `POST/PUT /api/warehouse-zones`, `/api/warehouse-racks`, `/api/warehouse-bins` (FK lintas perusahaan/gudang/zona) | The selected :field does not belong to the same company, warehouse, and zone. |
+| `wms.location_in_use` | 422 | `DELETE /api/warehouse-zones|racks|bins/{record}` dan `PUT` re-parent lokasi non-kosong | The location is still referenced by racks, bins, or stock movements. |
+| `wms.warehouse_in_use` | 422 | `DELETE /api/warehouses/{warehouse}` (masih punya zona/rak/bin) | This warehouse still has zones, racks, or bins and cannot be deleted. |
 | `wms.product_not_lot_tracked` | 422 | `POST /api/product-lots` | This product is not tracked by lot. Set its tracking mode to lot or serial first. |
 | `bpjs.rate_config_missing` | 422 | `POST /api/payroll-rules/preview-tax` | No active BPJS rate configuration for :program on :date. |
 | `bpjs.jkk_risk_group_invalid` | 422 | `POST /api/payroll-rules/preview-tax` | A valid JKK risk group (jkk_very_low to jkk_very_high) is required. |
