@@ -353,7 +353,9 @@ export default function MyApprovalsPage() {
 
         setProcessing(true);
         const approvalId = actionDialog.requestStep.request.ulid;
-        const loanId = actionDialog.requestStep.request.approvable_id;
+        const loanId =
+            actionDialog.requestStep.request.approvable?.ulid ??
+            actionDialog.requestStep.request.approvable_id;
 
         const submitDecision = async (): Promise<void> => {
             if (
@@ -433,7 +435,7 @@ export default function MyApprovalsPage() {
             return `/assets/${ulid || id}`;
         }
         if (type === 'VehicleLoan') {
-            return `/vehicle-loans/${id}`;
+            return `/vehicle-loans/${ulid || id}`;
         }
 
         return '#';

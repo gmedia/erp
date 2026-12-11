@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\VehicleUnitFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property int $id
+ * @property string $ulid
  * @property int $asset_id
  * @property string $plate_number
  * @property string $vehicle_type
@@ -24,6 +26,7 @@ class VehicleUnit extends Model
 {
     /** @use HasFactory<VehicleUnitFactory> */
     use HasFactory;
+    use HasPublicUlid;
 
     /**
      * @var list<string>

@@ -9,6 +9,7 @@ import {
 
 const PICKUP_LOAN = {
     id: 826001,
+    ulid: '01J826001AAAAAAAAAAAAAAAA',
     code: 'VL-E2E-826',
     plate_number: 'B 8261 XYZ',
     requester_name: 'Budi Santoso',
@@ -53,7 +54,9 @@ for (const viewport of CHUNKED_PHOTO_VIEWPORTS) {
                 (response) =>
                     response
                         .url()
-                        .includes('/api/vehicle-loans/826001/pickups') &&
+                        .includes(
+                            `/api/vehicle-loans/${PICKUP_LOAN.ulid}/pickups`,
+                        ) &&
                     response.request().method() === 'POST',
             );
             await page

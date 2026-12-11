@@ -14,6 +14,7 @@ const PNG_BYTES = Buffer.from(
 
 const PICKUP_LOAN = {
     id: 809001,
+    ulid: '01J809001AAAAAAAAAAAAAAAA',
     code: 'VL-E2E-809',
     plate_number: 'B 8091 XYZ',
     requester_name: 'Budi Santoso',
@@ -23,6 +24,7 @@ const PICKUP_LOAN = {
     end_at: '2026-12-01T17:00:00+07:00',
     pickup: {
         id: 809101,
+        ulid: '01J809101AAAAAAAAAAAAAAAA',
         vehicle_loan_id: 809001,
         key_handover_at: '2026-12-01T08:05:00+07:00',
     },
@@ -49,7 +51,7 @@ test('return 422 shows the server validation message in the toast (locale id, 39
     );
 
     await page.route(
-        `**/api/vehicle-loans/pickups/${PICKUP_LOAN.pickup.id}/returns`,
+        `**/api/vehicle-loans/pickups/${PICKUP_LOAN.pickup.ulid}/returns`,
         (route) =>
             route.fulfill({
                 status: 422,
