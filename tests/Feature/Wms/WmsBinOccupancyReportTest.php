@@ -69,7 +69,7 @@ function binOccBin(
     ]);
 }
 
-function binOccProduct(string $weight, string $volume): Product
+function binOccProduct(?string $weight, ?string $volume): Product
 {
     return Product::factory()->create([
         'status' => 'active',
@@ -129,6 +129,27 @@ it('menghitung unit, berat, volume, dan utilisasi per bin dengan BCMath', functi
         ->and($response->json('summary.empty_active_bins'))->toBe(1)
         ->and($response->json('summary.on_hand_units'))->toBe('10.0000')
         ->and($response->json('summary.weight_used_kg'))->toBe('20.0000');
+});
+
+it('mengembalikan null berat/volume untuk bin berisi produk tanpa dimensi', function () {
+    [$company, $branch, $user, $warehouse] = binOccFixture();
+    $zone = binOccZone($warehouse, 'STO', 'storage');
+    $bin = binOccBin($zone, 'A-02-01', 'storage', '100.0000', '50.00', '1.0000');
+    $product = binOccProduct(null, null);
+
+    binOccStock($warehouse, $bin, $product, '12.00');
+    Sanctum::actingAs($user, ['*']);
+
+    $response = getJson('/api/reports/wms-bin-occupancy?warehouse_id=' . $warehouse->id)->assertOk();
+    $row = collect($response->json('data'))->firstWhere('bin_code', 'A-02-01');
+
+    expect($row['on_hand_units'])->toBe('12.0000')
+        ->and($row['is_empty'])->toBeFalse()
+        ->and($row['weight_used_kg'])->toBeNull()
+        ->and($row['volume_used_m3'])->toBeNull()
+        ->and($row['weight_utilization_percent'])->toBeNull()
+        ->and($row['volume_utilization_percent'])->toBeNull()
+        ->and($row['is_over_capacity'])->toBeFalse();
 });
 
 it('menandai bin karantina dan kelebihan kapasitas serta mendukung filter', function () {

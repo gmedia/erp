@@ -230,7 +230,6 @@ export default function WmsPickWavesPage() {
                     }}
                     isLoading={waves.isLoading}
                     entityName={t('page.wms_pick_waves.title')}
-                    searchPlaceholder="Search..."
                     getExtraActionItems={(wave) => [
                         <DropdownMenuItem
                             key="pick-list"

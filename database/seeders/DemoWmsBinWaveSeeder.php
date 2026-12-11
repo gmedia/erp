@@ -4,9 +4,15 @@ namespace Database\Seeders;
 
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\Customer;
+use App\Models\DeliveryOrder;
+use App\Models\DeliveryOrderItem;
+use App\Models\FiscalYear;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductLot;
+use App\Models\SalesOrder;
+use App\Models\SalesOrderItem;
 use App\Models\StockMovement;
 use App\Models\StockMovementLot;
 use App\Models\Unit;
@@ -55,7 +61,7 @@ class DemoWmsBinWaveSeeder extends Seeder
         $lots = $this->lots($branch, $company, $warehouse, $products);
         $this->stock($warehouse, $bins, $products, $lots);
 
-        $this->waves($company, $warehouse, $user, $bins, $products, $lots);
+        $this->waves($company, $branch, $warehouse, $user, $bins, $products, $lots);
     }
 
     /**
@@ -107,7 +113,7 @@ class DemoWmsBinWaveSeeder extends Seeder
         }
 
         return User::query()->firstOrCreate(
-            ['email' => 'petugas.gudang@perusahaan.contoh'],
+            ['email' => 'petugas.gudang@example.com'],
             [
                 'name' => 'Rizky Pratama',
                 'password' => bcrypt(Str::random(32)),
@@ -387,6 +393,7 @@ class DemoWmsBinWaveSeeder extends Seeder
      */
     private function waves(
         Company $company,
+        Branch $branch,
         Warehouse $warehouse,
         User $user,
         array $bins,
@@ -402,26 +409,113 @@ class DemoWmsBinWaveSeeder extends Seeder
         $released = $this->wave($company, $warehouse, $user, 'WAVE-' . $year . '-000102', WarehousePickWave::STATUS_RELEASED, WarehousePickWave::PICKING_MODE_WAVE, $bins['staging_1']);
         $this->task($released, $products['soap'], $lots['soap_pick'], $bins['pick_3'], '10.0000', WarehousePickTask::STATUS_PENDING);
 
+        $inProgress = $this->wave($company, $warehouse, $user, 'WAVE-' . $year . '-000105', WarehousePickWave::STATUS_IN_PROGRESS, WarehousePickWave::PICKING_MODE_WAVE, $bins['staging_1']);
+        $this->task($inProgress, $products['oil'], $lots['oil_storage_1'], $bins['storage_1'], '4.0000', WarehousePickTask::STATUS_PICKED);
+        $this->task($inProgress, $products['rice'], $lots['rice_storage'], $bins['storage_3'], '4.0000', WarehousePickTask::STATUS_PENDING);
+
         $completed = $this->wave($company, $warehouse, $user, 'WAVE-' . $year . '-000103', WarehousePickWave::STATUS_COMPLETED, WarehousePickWave::PICKING_MODE_WAVE, $bins['staging_1']);
         $this->task($completed, $products['water'], $lots['water_storage'], $bins['storage_1'], '6.0000', WarehousePickTask::STATUS_PICKED);
+        $this->shortTask($completed, $products['oil'], $lots['oil_storage_2'], $bins['storage_2'], '6.0000', '4.0000');
+
+        $cancelled = $this->wave($company, $warehouse, $user, 'WAVE-' . $year . '-000106', WarehousePickWave::STATUS_CANCELLED, WarehousePickWave::PICKING_MODE_WAVE, $bins['staging_1']);
+        $this->task($cancelled, $products['soap'], $lots['soap_pick'], $bins['pick_3'], '2.0000', WarehousePickTask::STATUS_CANCELLED);
 
         $batch = $this->wave($company, $warehouse, $user, 'WAVE-' . $year . '-000104', WarehousePickWave::STATUS_RELEASED, WarehousePickWave::PICKING_MODE_BATCH, $bins['staging_2']);
         $batchTask = $this->task($batch, $products['oil'], $lots['oil_pick'], $bins['pick_1'], '8.0000', WarehousePickTask::STATUS_PENDING);
 
         if (! $batchTask->allocations()->exists()) {
-            foreach (['5.0000', '3.0000'] as $quantity) {
+            [$delivery, $items] = $this->batchDeliveryOrder($company, $branch, $warehouse, $products);
+
+            foreach ([['qty' => '5.0000', 'status' => WarehousePickTaskAllocation::STATUS_PENDING], ['qty' => '3.0000', 'status' => WarehousePickTaskAllocation::STATUS_SORTED]] as $index => $allocation) {
                 WarehousePickTaskAllocation::query()->create([
                     'company_id' => $company->id,
                     'warehouse_pick_task_id' => $batchTask->id,
-                    'delivery_order_id' => null,
-                    'delivery_order_item_id' => null,
+                    'delivery_order_id' => $delivery->id,
+                    'delivery_order_item_id' => $items[$index]->id,
                     'target_staging_bin_id' => $bins['staging_2']->id,
-                    'allocated_qty' => $quantity,
-                    'sorted_qty' => '0.0000',
-                    'status' => WarehousePickTaskAllocation::STATUS_PENDING,
+                    'allocated_qty' => $allocation['qty'],
+                    'sorted_qty' => $allocation['status'] === WarehousePickTaskAllocation::STATUS_SORTED ? $allocation['qty'] : '0.0000',
+                    'status' => $allocation['status'],
                 ]);
             }
         }
+    }
+
+    /**
+     * DO draft demo untuk alokasi batch (FK alokasi non-nullable). Idempoten by nomor DO.
+     *
+     * @param  array<string, Product>  $products
+     * @return array{0: DeliveryOrder, 1: list<DeliveryOrderItem>}
+     */
+    private function batchDeliveryOrder(
+        Company $company,
+        Branch $branch,
+        Warehouse $warehouse,
+        array $products,
+    ): array {
+        $number = 'DO-WMS-' . Carbon::now()->format('Y') . '-0001';
+        $existing = DeliveryOrder::query()->where('delivery_number', $number)->first();
+
+        if ($existing !== null) {
+            return [$existing, $existing->items()->orderBy('id')->get()->all()];
+        }
+
+        $fiscalYear = FiscalYear::query()
+            ->where('start_date', '<=', Carbon::today()->toDateString())
+            ->where('end_date', '>=', Carbon::today()->toDateString())
+            ->first()
+            ?? FiscalYear::factory()->create();
+
+        $customer = Customer::factory()->create([
+            'email' => 'pelanggan.gudang@example.com',
+            'name' => 'Toko Sinar Jaya',
+            'branch_id' => $branch->id,
+        ]);
+
+        $order = SalesOrder::factory()->create([
+            'branch_id' => $branch->id,
+            'company_id' => $company->id,
+            'customer_id' => $customer->id,
+            'default_warehouse_id' => $warehouse->id,
+            'status' => SalesOrder::STATUS_CONFIRMED,
+        ]);
+
+        $delivery = DeliveryOrder::query()->create([
+            'ulid' => (string) Str::ulid(),
+            'delivery_number' => $number,
+            'sales_order_id' => $order->id,
+            'customer_id' => $customer->id,
+            'branch_id' => $branch->id,
+            'warehouse_id' => $warehouse->id,
+            'company_id' => $company->id,
+            'fiscal_year_id' => $fiscalYear->id,
+            'delivery_date' => Carbon::today()->toDateString(),
+            'status' => DeliveryOrder::STATUS_DRAFT,
+        ]);
+
+        $items = [];
+
+        foreach ([['product' => 'oil', 'qty' => '5.0000'], ['product' => 'rice', 'qty' => '3.0000']] as $definition) {
+            $soItem = SalesOrderItem::factory()->create([
+                'sales_order_id' => $order->id,
+                'product_id' => $products[$definition['product']]->id,
+                'warehouse_id' => $warehouse->id,
+                'quantity' => $definition['qty'],
+                'delivered_quantity' => '0.00',
+            ]);
+
+            $items[] = DeliveryOrderItem::query()->create([
+                'delivery_order_id' => $delivery->id,
+                'sales_order_item_id' => $soItem->id,
+                'product_id' => $products[$definition['product']]->id,
+                'quantity_ordered' => $definition['qty'],
+                'quantity_delivered' => $definition['qty'],
+                'unit_cost' => '0.00',
+                'cogs_amount' => '0.00',
+            ]);
+        }
+
+        return [$delivery, $items];
     }
 
     private function wave(
@@ -454,6 +548,43 @@ class DemoWmsBinWaveSeeder extends Seeder
                     : null,
             ],
         );
+    }
+
+    private function shortTask(
+        WarehousePickWave $wave,
+        Product $product,
+        ProductLot $lot,
+        WarehouseBin $bin,
+        string $requested,
+        string $picked,
+    ): WarehousePickTask {
+        $existing = WarehousePickTask::query()
+            ->where('warehouse_pick_wave_id', $wave->id)
+            ->where('product_id', $product->id)
+            ->where('product_lot_id', $lot->id)
+            ->where('source_bin_id', $bin->id)
+            ->first();
+
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        return WarehousePickTask::query()->create([
+            'company_id' => $wave->company_id,
+            'warehouse_pick_wave_id' => $wave->id,
+            'delivery_order_id' => null,
+            'delivery_order_item_id' => null,
+            'product_id' => $product->id,
+            'product_lot_id' => $lot->id,
+            'source_bin_id' => $bin->id,
+            'target_staging_bin_id' => $wave->staging_bin_id,
+            'pick_sequence' => $bin->pick_sequence,
+            'requested_qty' => $requested,
+            'picked_qty' => $picked,
+            'status' => WarehousePickTask::STATUS_SHORT_PICKED,
+            'picked_by_user_id' => $wave->created_by_user_id,
+            'picked_at' => Carbon::today()->subDays(2)->setTime(14, 0),
+        ]);
     }
 
     private function task(

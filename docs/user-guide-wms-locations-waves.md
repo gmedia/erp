@@ -17,10 +17,12 @@ memakai gudang, sedangkan bin menjadi lokasi opsional yang memperjelas jalur pic
 | Pick Waves | `/wms/pick-waves` | Buat, rilis, batalkan wave, cetak pick-list, dan buka pemindai |
 | Pick List | `/wms/pick-waves/{wave}/pick-list` | Dokumen pick-list siap cetak |
 | Scanner | `/wms/pick-waves/{wave}/scan` | Konfirmasi picking lewat pindai barcode di perangkat seluler |
+| Bin Occupancy | `/reports/wms-bin-occupancy` | Laporan okupansi & utilisasi kapasitas bin |
 
 Hak akses mengikuti permission `warehouse_location` dan `warehouse_pick_wave` beserta aksi
 turunannya (`create`, `edit`, `delete`, `release`, `confirm_pick`, `confirm_sortation`,
-`cancel`). Jika menu tidak terlihat, minta administrator memberikan izin yang sesuai.
+`cancel`). Laporan bin memakai permission `wms_bin_occupancy_report` (baca-saja). Jika menu
+tidak terlihat, minta administrator memberikan izin yang sesuai.
 
 ---
 

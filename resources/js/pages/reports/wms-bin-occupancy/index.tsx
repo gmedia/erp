@@ -7,7 +7,9 @@ import { Helmet } from 'react-helmet-async';
 
 import { DataTable } from '@/components/common/DataTableCore';
 import { PageHeader } from '@/components/common/PageHeader';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import {
     Select,
@@ -25,6 +27,7 @@ import type {
 import { useTranslation } from '@/contexts/i18n-context';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
+import { parseApiError } from '@/utils/errorHandling';
 
 type BinOccupancyRow = {
     bin_id: number;
@@ -87,13 +90,17 @@ function SummaryCard({
     hint,
 }: Readonly<{ label: string; value: string; hint?: string }>) {
     return (
-        <div className="rounded-xl bg-card p-4">
-            <div className="text-sm text-muted-foreground">{label}</div>
-            <div className="text-2xl font-semibold tabular-nums">{value}</div>
-            {hint ? (
-                <div className="text-xs text-muted-foreground">{hint}</div>
-            ) : null}
-        </div>
+        <Card>
+            <CardContent className="space-y-1 p-4">
+                <div className="text-sm text-muted-foreground">{label}</div>
+                <div className="text-2xl font-semibold tabular-nums">
+                    {value}
+                </div>
+                {hint ? (
+                    <div className="text-xs text-muted-foreground">{hint}</div>
+                ) : null}
+            </CardContent>
+        </Card>
     );
 }
 
@@ -394,8 +401,12 @@ export default function WmsBinOccupancyReportPage() {
                         </Select>
                     </div>
 
-                    <label className="flex items-center gap-2 pb-2 text-sm">
+                    <Label
+                        htmlFor="only-empty"
+                        className="flex items-center gap-2 pb-2 text-sm"
+                    >
                         <Switch
+                            id="only-empty"
                             checked={onlyEmpty}
                             onCheckedChange={(checked) => {
                                 setOnlyEmpty(checked);
@@ -403,10 +414,14 @@ export default function WmsBinOccupancyReportPage() {
                             }}
                         />
                         {t('page.wms_bin_occupancy.only_empty')}
-                    </label>
+                    </Label>
 
-                    <label className="flex items-center gap-2 pb-2 text-sm">
+                    <Label
+                        htmlFor="only-over-capacity"
+                        className="flex items-center gap-2 pb-2 text-sm"
+                    >
                         <Switch
+                            id="only-over-capacity"
                             checked={onlyOverCapacity}
                             onCheckedChange={(checked) => {
                                 setOnlyOverCapacity(checked);
@@ -414,8 +429,26 @@ export default function WmsBinOccupancyReportPage() {
                             }}
                         />
                         {t('page.wms_bin_occupancy.only_over_capacity')}
-                    </label>
+                    </Label>
                 </div>
+
+                {report.isError && (
+                    <Alert variant="destructive">
+                        <AlertTitle>
+                            {t('page.wms_bin_occupancy.load_error')}
+                        </AlertTitle>
+                        <AlertDescription className="flex items-center justify-between gap-2">
+                            <span>{parseApiError(report.error).message}</span>
+                            <button
+                                type="button"
+                                className="text-sm font-medium underline"
+                                onClick={() => void report.refetch()}
+                            >
+                                {t('page.wms_bin_occupancy.retry')}
+                            </button>
+                        </AlertDescription>
+                    </Alert>
+                )}
 
                 <DataTable<BinOccupancyRow>
                     columns={columns}
@@ -450,7 +483,7 @@ export default function WmsBinOccupancyReportPage() {
                     }}
                     isLoading={report.isLoading}
                     entityName={t('page.wms_bin_occupancy.title')}
-                    searchPlaceholder="Search..."
+                    searchPlaceholder={t('common.search')}
                 />
             </div>
         </AppLayout>

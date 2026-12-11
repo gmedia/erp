@@ -394,7 +394,6 @@ export default function WmsLocationsPage() {
                             : undefined
                     }
                     entityName={t(`page.wms_locations.tab_${entity}s`)}
-                    searchPlaceholder="Search..."
                 />
             </div>
 

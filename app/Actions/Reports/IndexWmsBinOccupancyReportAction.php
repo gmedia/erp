@@ -96,7 +96,7 @@ class IndexWmsBinOccupancyReportAction
                 fn ($query, mixed $type) => $query->where('bin_type', (string) $type),
             )
             ->when($filters['search'] ?? null, function ($query, mixed $search): void {
-                $term = '%' . $search . '%';
+                $term = '%' . addcslashes((string) $search, '%_\\') . '%';
 
                 $query->where(function ($inner) use ($term): void {
                     $inner->where('code', 'like', $term)
@@ -118,12 +118,21 @@ class IndexWmsBinOccupancyReportAction
      */
     private function stockByBin(array $binIds)
     {
-        return DB::table('stock_movements')
-            ->selectRaw('warehouse_bin_id as bin_id, product_id, SUM(quantity_in - quantity_out) as on_hand')
-            ->whereNotNull('warehouse_bin_id')
-            ->whereIn('warehouse_bin_id', $binIds)
-            ->groupBy('warehouse_bin_id', 'product_id')
-            ->get();
+        $rows = collect();
+
+        // Chunk agar `whereIn` tetap ramping pada gudang besar (ribuan bin).
+        foreach (array_chunk($binIds, 500) as $chunk) {
+            $rows = $rows->merge(
+                DB::table('stock_movements')
+                    ->selectRaw('warehouse_bin_id as bin_id, product_id, SUM(quantity_in - quantity_out) as on_hand')
+                    ->whereNotNull('warehouse_bin_id')
+                    ->whereIn('warehouse_bin_id', $chunk)
+                    ->groupBy('warehouse_bin_id', 'product_id')
+                    ->get(),
+            );
+        }
+
+        return $rows;
     }
 
     /**
@@ -195,8 +204,11 @@ class IndexWmsBinOccupancyReportAction
     private function row(WarehouseBin $bin, ?array $aggregate): array
     {
         $units = $aggregate['units'] ?? '0.0000';
-        $weight = $aggregate['weight'] ?? null;
-        $volume = $aggregate['volume'] ?? null;
+
+        // Dimensi yang tidak dimiliki produk (berat/volume null) TIDAK boleh tampil sebagai 0 /
+        // 0.00%: null menandakan "tidak diukur", berbeda dari "kosong".
+        $weight = ($aggregate['has_weight'] ?? false) ? $aggregate['weight'] : null;
+        $volume = ($aggregate['has_volume'] ?? false) ? $aggregate['volume'] : null;
 
         $unitPercent = $this->percent($units, $bin->max_units, self::UNIT_SCALE);
         $weightPercent = $weight === null ? null : $this->percent($weight, $bin->max_weight_kg, self::WEIGHT_SCALE);

@@ -33,8 +33,8 @@ it('idempoten dan mencakup seluruh zona, rak, bin, serta tahap wave', function (
     expect($first['warehouses'])->toBe(1)
         ->and($first['bins'])->toBe(11)
         ->and($first['products'])->toBe(4)
-        ->and($first['waves'])->toBe(4)
-        ->and($first['tasks'])->toBe(5)
+        ->and($first['waves'])->toBe(6)
+        ->and($first['tasks'])->toBe(9)
         ->and($first['allocations'])->toBe(2)
         ->and($first['movements'])->toBe(8);
 
@@ -47,9 +47,25 @@ it('idempoten dan mencakup seluruh zona, rak, bin, serta tahap wave', function (
     expect($statuses)->toContain(
         WarehousePickWave::STATUS_DRAFT,
         WarehousePickWave::STATUS_RELEASED,
+        WarehousePickWave::STATUS_IN_PROGRESS,
         WarehousePickWave::STATUS_COMPLETED,
+        WarehousePickWave::STATUS_CANCELLED,
     )->and(WarehousePickWave::query()->where('picking_mode', WarehousePickWave::PICKING_MODE_BATCH)->exists())
         ->toBeTrue();
+
+    $taskStatuses = WarehousePickTask::query()->pluck('status')->unique()->values()->all();
+    expect($taskStatuses)->toContain(
+        WarehousePickTask::STATUS_PENDING,
+        WarehousePickTask::STATUS_PICKED,
+        WarehousePickTask::STATUS_SHORT_PICKED,
+        WarehousePickTask::STATUS_CANCELLED,
+    );
+
+    $allocationStatuses = WarehousePickTaskAllocation::query()->pluck('status')->unique()->values()->all();
+    expect($allocationStatuses)->toContain(
+        WarehousePickTaskAllocation::STATUS_PENDING,
+        WarehousePickTaskAllocation::STATUS_SORTED,
+    );
 
     $binTypes = WarehouseBin::query()->pluck('bin_type')->unique()->values()->all();
 

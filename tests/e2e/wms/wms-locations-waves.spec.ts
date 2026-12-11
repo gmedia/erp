@@ -87,18 +87,23 @@ async function createLocations(
     return page.evaluate(
         async ({ warehouseId, suffix }) => {
             const token = localStorage.getItem('api_token') ?? '';
-            const headers = {
+            const activeCompany = localStorage.getItem('active_company_id');
+            const headers: Record<string, string> = {
                 Accept: 'application/json',
                 'Content-Type': 'application/json',
                 'X-Requested-With': 'XMLHttpRequest',
                 Authorization: `Bearer ${token}`,
             };
 
+            if (activeCompany) {
+                headers['X-Company-Id'] = activeCompany;
+            }
+
             const zoneCode = `Z-E2E-${suffix}`;
             const rackCode = `R-E2E-${suffix}`;
             const binCode = `B-E2E-${suffix}`;
 
-            const zone = await fetch('/api/warehouse-zones', {
+            const zoneResponse = await fetch('/api/warehouse-zones', {
                 method: 'POST',
                 headers,
                 body: JSON.stringify({
@@ -109,9 +114,17 @@ async function createLocations(
                     temperature_class: 'ambient',
                     is_active: true,
                 }),
-            }).then((response) => response.json());
+            });
 
-            const rack = await fetch('/api/warehouse-racks', {
+            if (!zoneResponse.ok) {
+                throw new Error(
+                    `zone ${zoneResponse.status}: ${(await zoneResponse.text()).slice(0, 300)}`,
+                );
+            }
+
+            const zone = await zoneResponse.json();
+
+            const rackResponse = await fetch('/api/warehouse-racks', {
                 method: 'POST',
                 headers,
                 body: JSON.stringify({
@@ -122,9 +135,17 @@ async function createLocations(
                     aisle: 'E2E',
                     is_active: true,
                 }),
-            }).then((response) => response.json());
+            });
 
-            await fetch('/api/warehouse-bins', {
+            if (!rackResponse.ok) {
+                throw new Error(
+                    `rack ${rackResponse.status}: ${(await rackResponse.text()).slice(0, 300)}`,
+                );
+            }
+
+            const rack = await rackResponse.json();
+
+            const binResponse = await fetch('/api/warehouse-bins', {
                 method: 'POST',
                 headers,
                 body: JSON.stringify({
@@ -140,7 +161,13 @@ async function createLocations(
                     is_putaway_allowed: true,
                     is_active: true,
                 }),
-            }).then((response) => response.json());
+            });
+
+            if (!binResponse.ok) {
+                throw new Error(
+                    `bin ${binResponse.status}: ${(await binResponse.text()).slice(0, 300)}`,
+                );
+            }
 
             return { zoneCode, rackCode, binCode };
         },
@@ -149,7 +176,7 @@ async function createLocations(
 }
 
 async function searchTable(page: Page, term: string): Promise<void> {
-    const search = page.getByPlaceholder('Search...').first();
+    const search = page.getByPlaceholder(/^Search/).first();
     await search.fill(term);
     await search.press('Enter');
 }
@@ -187,11 +214,23 @@ test.describe('WMS locations, waves, scanner, and bin occupancy', () => {
         await searchTable(page, created.zoneCode);
         await expect(page.getByText(created.zoneCode).first()).toBeVisible();
 
+        const racksResponse = page.waitForResponse(
+            (response) =>
+                response.url().includes('/api/warehouse-racks') &&
+                response.request().method() === 'GET',
+        );
         await page.getByRole('tab', { name: 'Racks' }).click();
+        await racksResponse;
         await searchTable(page, created.rackCode);
         await expect(page.getByText(created.rackCode).first()).toBeVisible();
 
+        const binsResponse = page.waitForResponse(
+            (response) =>
+                response.url().includes('/api/warehouse-bins') &&
+                response.request().method() === 'GET',
+        );
         await page.getByRole('tab', { name: 'Bins' }).click();
+        await binsResponse;
         await searchTable(page, created.binCode);
         await expect(page.getByText(created.binCode).first()).toBeVisible();
     });

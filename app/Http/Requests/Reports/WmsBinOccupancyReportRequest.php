@@ -17,8 +17,8 @@ class WmsBinOccupancyReportRequest extends AuthorizedFormRequest
     public function rules(): array
     {
         return [
-            'warehouse_id' => ['nullable', 'integer', 'exists:warehouses,id'],
-            'warehouse_zone_id' => ['nullable', 'integer', 'exists:warehouse_zones,id'],
+            'warehouse_id' => ['nullable', 'integer', 'min:1'],
+            'warehouse_zone_id' => ['nullable', 'integer', 'min:1'],
             'bin_type' => ['nullable', Rule::in(WarehouseLocationRequest::BIN_TYPES)],
             'only_empty' => ['nullable', 'boolean'],
             'only_over_capacity' => ['nullable', 'boolean'],
