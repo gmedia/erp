@@ -83,6 +83,11 @@ class WarehouseController extends Controller
             throw ApiErrorException::translated(422, 'wms.pick_wave_in_use', 'wms_api.pick_wave_in_use');
         }
 
+        // FK warehouse_zones/racks/bins.warehouse_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
+        if ($warehouse->zones()->exists() || $warehouse->racks()->exists() || $warehouse->bins()->exists()) {
+            throw ApiErrorException::translated(422, 'wms.warehouse_in_use', 'wms.warehouse_in_use');
+        }
+
         return $this->destroyModel($warehouse);
     }
 
