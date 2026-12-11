@@ -730,3 +730,63 @@ it('menolak pembuatan wave tanpa izin aksi create', function () {
         'delivery_order_ids' => [$order->id],
     ])->assertForbidden();
 });
+
+it('menyamakan 422 tersamar untuk warehouse_id perusahaan lain dan warehouse_id yang tidak ada', function () {
+    [$company, $branch, $user, $warehouse, $binA] = wavePickFixture();
+    $product = wavePickProduct();
+    $lot = wavePickLot($product, $warehouse, 'LOT-ORACLE-WH', '5.00');
+    wavePickInbound($warehouse, $binA, $product, $lot, '5.00');
+    [$order] = wavePickDeliveryOrder($company, $branch, $warehouse, [$product->id => '1.00']);
+
+    $foreignCompany = Company::factory()->create();
+    $foreignBranch = Branch::factory()->create(['company_id' => $foreignCompany->id]);
+    $foreignWarehouse = wavePickWarehouse($foreignBranch);
+
+    // Gudang di perusahaan lain tidak boleh bocor lewat 404/403: harus 422 identik dengan gudang yang tidak ada.
+    $missingWarehouseId = (int) Warehouse::query()->max('id') + 1000;
+
+    Sanctum::actingAs($user, ['*']);
+
+    $payload = fn (int $warehouseId): array => [
+        'warehouse_id' => $warehouseId,
+        'delivery_order_ids' => [$order->id],
+    ];
+
+    $foreignResponse = postJson('/api/warehouse-pick-waves', $payload($foreignWarehouse->id))
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'wms.pick_wave_scope_mismatch');
+
+    $missingResponse = postJson('/api/warehouse-pick-waves', $payload($missingWarehouseId))
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'wms.pick_wave_scope_mismatch');
+
+    expect($foreignResponse->json())->toBe($missingResponse->json());
+});
+
+it('mengembalikan daftar kosong seragam untuk warehouse_id perusahaan lain dan yang tidak ada', function () {
+    [$company, $branch, $user, $warehouse] = wavePickFixture();
+    $product = wavePickProduct();
+    $lot = wavePickLot($product, $warehouse, 'LOT-ORACLE-LIST', '5.00');
+    wavePickInbound($warehouse, WarehouseBin::query()->where('warehouse_id', $warehouse->id)->firstOrFail(), $product, $lot, '5.00');
+    [$order] = wavePickDeliveryOrder($company, $branch, $warehouse, [$product->id => '1.00']);
+
+    $foreignCompany = Company::factory()->create();
+    $foreignBranch = Branch::factory()->create(['company_id' => $foreignCompany->id]);
+    $foreignWarehouse = wavePickWarehouse($foreignBranch);
+
+    $missingWarehouseId = (int) Warehouse::query()->max('id') + 1000;
+
+    Sanctum::actingAs($user, ['*']);
+
+    // Wave lokal agar daftar tidak kosong secara default, membuktikan filter warehouse_id yang mengosongkan.
+    postJson('/api/warehouse-pick-waves', [
+        'warehouse_id' => $warehouse->id,
+        'delivery_order_ids' => [$order->id],
+    ])->assertCreated();
+
+    $foreign = getJson('/api/warehouse-pick-waves?warehouse_id=' . $foreignWarehouse->id)->assertOk();
+    $missing = getJson('/api/warehouse-pick-waves?warehouse_id=' . $missingWarehouseId)->assertOk();
+
+    expect($foreign->json('data'))->toBe([])
+        ->and($missing->json('data'))->toBe([]);
+});
