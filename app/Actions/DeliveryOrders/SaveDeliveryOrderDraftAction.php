@@ -9,6 +9,7 @@ use App\Models\FiscalYear;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Models\WarehousePickTask;
+use App\Models\WarehousePickTaskAllocation;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
@@ -148,7 +149,10 @@ class SaveDeliveryOrderDraftAction
 
         $inUse = WarehousePickTask::query()
             ->where('delivery_order_id', $delivery->id)
-            ->exists();
+            ->exists()
+            || WarehousePickTaskAllocation::query()
+                ->where('delivery_order_id', $delivery->id)
+                ->exists();
 
         if ($inUse) {
             throw ApiErrorException::translated(422, 'wms.pick_wave_in_use', 'wms_api.pick_wave_in_use');
