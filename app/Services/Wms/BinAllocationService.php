@@ -5,6 +5,7 @@ namespace App\Services\Wms;
 use App\Actions\Wms\RecommendPutawayBinsAction;
 use App\Exceptions\ApiErrorException;
 use App\Models\Product;
+use App\Models\ProductLot;
 use App\Models\StockMovement;
 use App\Models\Warehouse;
 use App\Models\WarehouseBin;
@@ -180,6 +181,21 @@ class BinAllocationService
             }
 
             $checked[$key] = true;
+        }
+
+        // Kunci baris bin dalam urutan id agar dua posting bersamaan terserialisasi tanpa deadlock.
+        $binIds = array_values(array_unique(array_map(
+            static fn (array $scope): int => (int) $scope[2],
+            $scopes,
+        )));
+
+        if ($binIds !== []) {
+            WarehouseBin::query()->whereIn('id', $binIds)->orderBy('id')->lockForUpdate()->get(['id']);
+        }
+
+        foreach (array_keys($checked) as $key) {
+            [$productId, $warehouseId, $binId] = array_map('intval', explode(':', (string) $key));
+
             $available = $this->binNetQuantities($warehouseId, $productId, [$binId])[$binId] ?? self::ZERO;
 
             if (bccomp($available, self::ZERO, self::SCALE) < 0) {
@@ -201,6 +217,10 @@ class BinAllocationService
             ->when($companyId !== null, fn ($query) => $query->where('company_id', $companyId))
             ->where('is_active', true)
             ->where('is_pickable', true)
+            ->whereHas('zone', fn ($zone) => $zone->where('is_active', true))
+            ->where(fn ($rack) => $rack
+                ->whereNull('warehouse_rack_id')
+                ->orWhereHas('rack', fn ($inner) => $inner->where('is_active', true)))
             ->orderBy('pick_sequence')
             ->orderBy('code')
             ->orderBy('id')
@@ -308,7 +328,11 @@ class BinAllocationService
             ->where('stock_movements.warehouse_id', $warehouseId)
             ->where('stock_movements.product_id', $productId)
             ->whereIn('stock_movements.warehouse_bin_id', $binIds)
-            ->whereNotNull('product_lots.expiry_date')
+            // FEFO hanya boleh memeringkat lot aktif yang belum kedaluwarsa (selaras pickingQuery).
+            ->where('product_lots.status', ProductLot::STATUS_ACTIVE)
+            ->where(fn ($query) => $query
+                ->whereNull('product_lots.expiry_date')
+                ->orWhere('product_lots.expiry_date', '>=', now()->toDateString()))
             ->select([
                 'stock_movements.warehouse_bin_id',
                 'product_lots.id as lot_id',
@@ -442,10 +466,18 @@ class BinAllocationService
 
     private function findBin(int $binId, int $warehouseId, ?int $companyId): WarehouseBin
     {
+        // Legacy gudang tanpa `company_id`: resolusi ke perusahaan default agar bin perusahaan lain
+        // tidak pernah cocok saat pemanggil mengirim `companyId` null.
+        $companyId = $this->resolveCompanyId($companyId, $warehouseId);
+
         $bin = WarehouseBin::query()
             ->whereKey($binId)
             ->where('warehouse_id', $warehouseId)
             ->when($companyId !== null, fn ($query) => $query->where('company_id', $companyId))
+            ->whereHas('zone', fn ($zone) => $zone->where('is_active', true))
+            ->where(fn ($rack) => $rack
+                ->whereNull('warehouse_rack_id')
+                ->orWhereHas('rack', fn ($inner) => $inner->where('is_active', true)))
             ->first();
 
         if ($bin === null) {

@@ -1112,6 +1112,7 @@
     "wms_api.bin_putaway_forbidden": "Bin yang dipilih tidak aktif atau tidak diizinkan untuk putaway.",
     "wms_api.bin_pick_forbidden": "Bin yang dipilih tidak aktif atau tidak diizinkan untuk picking.",
     "wms_api.bin_insufficient": "Bin :bin tidak memiliki stok yang cukup untuk :product (tersedia :available, dibutuhkan :required).",
+    "wms_api.bin_has_stock_documents": "Bin ini masih dirujuk oleh baris penerimaan barang atau surat jalan dan tidak dapat dihapus.",
     "wms.reorder_point_inactive": "Satu atau lebih titik pemesanan ulang tidak aktif sehingga tidak dapat dipakai untuk membuat permintaan pembelian.",
     "wms.reorder_max_below_min": "Kuantitas maksimum harus lebih besar atau sama dengan kuantitas minimum.",
     "wms.reorder_point_duplicate": "Titik pemesanan ulang untuk produk ini sudah ada di gudang yang dipilih.",

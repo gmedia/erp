@@ -147,6 +147,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `wms.bin_putaway_forbidden` | 422 | `POST/PUT /api/goods-receipts`, konfirmasi GR ber-bin (`BinAllocationService`) | The selected bin is inactive or not allowed for putaway. |
 | `wms.bin_pick_forbidden` | 422 | `POST/PUT /api/delivery-orders`, dispatch DO ber-bin (`BinAllocationService`) | The selected bin is inactive or not allowed for picking. |
 | `wms.bin_insufficient` | 422 | dispatch DO ber-bin dan pembatalan GR ber-bin (`StockPostingService`) | The selected bin does not have enough stock for this outbound quantity. |
+| `wms.bin_has_stock_documents` | 422 | `DELETE /api/warehouse-bins/{warehouseBin}` | This bin is still referenced by goods receipt or delivery order items and cannot be deleted. |
 | `crm.lead_already_converted` | 422 | `PUT /api/crm-leads/{lead}`, `DELETE /api/crm-leads/{lead}`, `POST /api/crm-leads/{lead}/convert` | This lead has already been converted. |
 | `crm.lead_unqualified` | 422 | `POST /api/crm-leads/{lead}/convert` | Unqualified leads cannot be converted. |
 | `crm.lead_email_required` | 422 | `POST /api/crm-leads/{lead}/convert` | The lead needs an email address to create a customer. |

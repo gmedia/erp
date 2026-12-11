@@ -80,10 +80,10 @@ abstract class AbstractGoodsReceiptRequest extends AuthorizedFormRequest
             // T5C1-PR3: bin opsional; cakupan gudang/perusahaan divalidasi di BinAllocationService (422).
             'items.*.warehouse_bin_id' => ['nullable', 'integer', 'min:1'],
             'items.*.auto_allocate_bin' => $this->withSometimes(['boolean']),
-            'items.*.quantity_received' => $this->requiredNumericItemRule('gt:0'),
-            'items.*.quantity_accepted' => $this->requiredNumericItemRule('min:0'),
-            'items.*.quantity_rejected' => $this->nullableNumericItemRule('min:0'),
-            'items.*.unit_price' => $this->requiredNumericItemRule('min:0'),
+            'items.*.quantity_received' => [...$this->requiredNumericItemRule('gt:0'), 'regex:/^\d+(\.\d+)?$/'],
+            'items.*.quantity_accepted' => [...$this->requiredNumericItemRule('min:0'), 'regex:/^\d+(\.\d+)?$/'],
+            'items.*.quantity_rejected' => [...$this->nullableNumericItemRule('min:0'), 'regex:/^\d+(\.\d+)?$/'],
+            'items.*.unit_price' => [...$this->requiredNumericItemRule('min:0'), 'regex:/^\d+(\.\d+)?$/'],
             'items.*.notes' => $this->nullableStringItemRule(),
         ];
     }
@@ -107,21 +107,43 @@ abstract class AbstractGoodsReceiptRequest extends AuthorizedFormRequest
                 continue;
             }
 
-            $received = $item['quantity_received'] ?? null;
-            $accepted = $item['quantity_accepted'] ?? null;
+            $received = $this->decimalString($item['quantity_received'] ?? null);
+            $accepted = $this->decimalString($item['quantity_accepted'] ?? null);
 
-            if (! is_numeric($received) || ! is_numeric($accepted)) {
+            if ($received === null || $accepted === null) {
                 continue;
             }
 
-            $rejected = is_numeric($item['quantity_rejected'] ?? null) ? (float) $item['quantity_rejected'] : 0.0;
+            $rejected = $this->decimalString($item['quantity_rejected'] ?? null) ?? '0';
 
-            if ((float) $accepted + $rejected > (float) $received + 0.00001) {
+            if (bccomp(bcadd($accepted, $rejected, 4), $received, 4) > 0) {
                 $validator->errors()->add(
                     "items.{$index}.quantity_accepted",
                     __('goods_receipt.accepted_exceeds_received'),
                 );
             }
         }
+    }
+
+    /**
+     * Desimal eksak (menerima bilangan bulat/pecahan tanpa notasi ilmiah); null bila tidak valid.
+     */
+    private function decimalString(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if (! is_scalar($value)) {
+            return null;
+        }
+
+        $value = (string) $value;
+
+        if (preg_match('/^\d+(\.\d+)?$/', $value) !== 1) {
+            return null;
+        }
+
+        return bcadd($value, '0', 4);
     }
 }
