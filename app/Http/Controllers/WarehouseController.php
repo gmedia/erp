@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Warehouses\ExportWarehousesAction;
 use App\Actions\Warehouses\IndexWarehousesAction;
 use App\Domain\Warehouses\WarehouseFilterService;
+use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Warehouses\ExportWarehouseRequest;
@@ -14,6 +15,7 @@ use App\Http\Requests\Warehouses\UpdateWarehouseRequest;
 use App\Http\Resources\Warehouses\WarehouseCollection;
 use App\Http\Resources\Warehouses\WarehouseResource;
 use App\Models\Warehouse;
+use App\Models\WarehousePutawayRule;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -76,6 +78,19 @@ class WarehouseController extends Controller
      */
     public function destroy(Warehouse $warehouse): JsonResponse
     {
+        // FK warehouse_zones/racks/bins.warehouse_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
+        if ($warehouse->zones()->exists() || $warehouse->racks()->exists() || $warehouse->bins()->exists()) {
+            throw ApiErrorException::translated(422, 'wms.warehouse_in_use', 'wms.warehouse_in_use');
+        }
+
+        if (WarehousePutawayRule::query()->where('warehouse_id', $warehouse->id)->exists()) {
+            throw ApiErrorException::translated(
+                422,
+                'wms.warehouse_has_putaway_rules',
+                'wms_api.warehouse_has_putaway_rules',
+            );
+        }
+
         return $this->destroyModel($warehouse);
     }
 

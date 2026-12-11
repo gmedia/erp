@@ -45,10 +45,12 @@ class WarehousePutawayRuleRequest extends AuthorizedFormRequest
      */
     private function indexRules(): array
     {
+        // Filter GET tidak memakai `exists:` lintas tenant: query sudah di-scope `company_id`,
+        // sehingga id milik perusahaan lain tidak boleh menjadi oracle keberadaan data.
         return [
-            'warehouse_id' => ['nullable', 'integer', Rule::exists('warehouses', 'id')],
-            'product_id' => ['nullable', 'integer', Rule::exists('products', 'id')],
-            'product_category_id' => ['nullable', 'integer', Rule::exists('product_categories', 'id')],
+            'warehouse_id' => ['nullable', 'integer'],
+            'product_id' => ['nullable', 'integer'],
+            'product_category_id' => ['nullable', 'integer'],
             'is_active' => ['nullable', 'boolean'],
             'search' => ['nullable', 'string', 'max:255'],
             'page' => ['nullable', 'integer', 'min:1'],

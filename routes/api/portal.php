@@ -1,0 +1,47 @@
+<?php
+
+use App\Http\Controllers\Portal\PortalAccountController;
+use App\Http\Controllers\Portal\PortalAuthController;
+use App\Http\Middleware\EnsureExternalPortalContext;
+use App\Http\Middleware\RejectRestrictedTokenOnGeneralApi;
+use App\Http\Middleware\ResolveCompanyContext;
+use Illuminate\Support\Facades\Route;
+
+// Portal eksternal pelanggan/vendor (T5B-PR1, #1292). Prefix `/api/portal/v1`.
+// ResolveCompanyContext dikecualikan: `PortalAccount` bukan `App\Models\User`; konteks perusahaan
+// selalu dikunci dari record akun oleh EnsureExternalPortalContext (anti-IDOR lintas tenant).
+Route::prefix('portal/v1')
+    ->withoutMiddleware(ResolveCompanyContext::class)
+    ->group(function (): void {
+        // Login publik satu-satunya; dibatasi limiter `portal-auth` (bukan `throttle:api` per-user).
+        Route::post('auth/login', [PortalAuthController::class, 'login'])
+            ->middleware('throttle:portal-auth');
+
+        Route::middleware([
+            'auth:sanctum',
+            RejectRestrictedTokenOnGeneralApi::class,
+            EnsureExternalPortalContext::class,
+        ])->group(function (): void {
+            Route::get('auth/me', [PortalAuthController::class, 'me']);
+            Route::post('auth/logout', [PortalAuthController::class, 'logout']);
+        });
+    });
+
+// Admin back-office internal: wajib token internal (token portal/POS ditolak
+// RejectRestrictedTokenOnGeneralApi), izin `portal_accounts*`, dan cakupan perusahaan aktif
+// (ResolveCompanyContext + ResolvesCompanyScope di controller). Parameter rute memakai ULID (Rule 10).
+Route::middleware(['auth:sanctum', RejectRestrictedTokenOnGeneralApi::class])->group(function (): void {
+    Route::middleware('permission:portal_accounts,true')->group(function (): void {
+        Route::get('portal-accounts', [PortalAccountController::class, 'index']);
+        Route::get('portal-accounts/{portalAccount}', [PortalAccountController::class, 'show']);
+
+        Route::post('portal-accounts', [PortalAccountController::class, 'store'])
+            ->middleware('permission:portal_accounts.create,true');
+
+        Route::put('portal-accounts/{portalAccount}', [PortalAccountController::class, 'update'])
+            ->middleware('permission:portal_accounts.edit,true');
+
+        Route::delete('portal-accounts/{portalAccount}', [PortalAccountController::class, 'destroy'])
+            ->middleware('permission:portal_accounts.delete,true');
+    });
+});

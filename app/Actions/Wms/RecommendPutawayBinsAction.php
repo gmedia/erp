@@ -70,6 +70,10 @@ class RecommendPutawayBinsAction
             ->where('warehouse_id', $warehouse->id)
             ->where('is_active', true)
             ->where('is_putaway_allowed', true)
+            ->whereHas('zone', fn (Builder $zone) => $zone->where('is_active', true))
+            ->where(fn (Builder $rack) => $rack
+                ->whereNull('warehouse_rack_id')
+                ->orWhereHas('rack', fn (Builder $inner) => $inner->where('is_active', true)))
             ->orderBy('pick_sequence')
             ->orderBy('code')
             ->orderBy('id')

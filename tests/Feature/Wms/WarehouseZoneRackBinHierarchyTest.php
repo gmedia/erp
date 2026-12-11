@@ -386,6 +386,49 @@ it('menolak hapus zona, rak, atau bin yang masih dipakai dengan 422', function (
     expect($zoneOfBin->fresh())->not->toBeNull();
 });
 
+it('menolak re-parent lokasi non-kosong dan hapus gudang yang masih dipakai', function () {
+    [, $branch] = wmsLocationCompanyBranch();
+    $warehouseA = wmsLocationWarehouse($branch);
+    $warehouseB = wmsLocationWarehouse($branch);
+    $zone = wmsLocationZone($warehouseA);
+    $zoneB = wmsLocationZone($warehouseB);
+    $rack = wmsLocationRack($zone);
+    wmsLocationBin($zone, $rack);
+
+    Sanctum::actingAs(wmsLocationUser($branch, ['warehouse', 'warehouse.delete']));
+
+    $this->putJson("/api/warehouse-zones/{$zone->ulid}", ['warehouse_id' => $warehouseB->id])
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'wms.location_in_use');
+
+    $this->putJson("/api/warehouse-racks/{$rack->ulid}", [
+        'warehouse_id' => $warehouseB->id,
+        'warehouse_zone_id' => $zoneB->id,
+    ])
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'wms.location_in_use');
+
+    $this->deleteJson("/api/warehouses/{$warehouseA->ulid}")
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'wms.warehouse_in_use');
+});
+
+it('menolak desimal yang melebihi digit integer kolom', function () {
+    [, $branch] = wmsLocationCompanyBranch();
+    $warehouse = wmsLocationWarehouse($branch);
+    $zone = wmsLocationZone($warehouse);
+
+    Sanctum::actingAs(wmsLocationUser($branch));
+
+    $this->postJson('/api/warehouse-racks', [
+        'warehouse_id' => $warehouse->id,
+        'warehouse_zone_id' => $zone->id,
+        'code' => 'R-BIG',
+        'name' => 'Rak Besar',
+        'max_weight_kg' => '1000000000000.00',
+    ])->assertUnprocessable()->assertJsonValidationErrors('max_weight_kg');
+});
+
 it('menolak ULID milik perusahaan lain dengan 404 dan menyembunyikannya dari daftar', function () {
     [, $branch] = wmsLocationCompanyBranch();
     $warehouse = wmsLocationWarehouse($branch);
@@ -516,6 +559,63 @@ it('menjaga pergerakan stok level gudang tetap kompatibel dengan bin opsional', 
         ->and($binLevel->warehouse_bin_id)->toBe($bin->id)
         ->and($binLevel->warehouseBin?->ulid)->toBe($bin->ulid)
         ->and(StockMovement::query()->whereKey($warehouseLevel->id)->value('warehouse_bin_id'))->toBeNull();
+});
+
+it('membaca company_id gudang saat mengakses lokasi perusahaan non-default tanpa cabang', function () {
+    $company = Company::factory()->create(['is_default' => false]);
+    $branch = Branch::factory()->create(['company_id' => $company->id]);
+    $warehouse = Warehouse::factory()->create(['company_id' => $company->id, 'branch_id' => null]);
+    $zone = wmsLocationZone($warehouse);
+    Sanctum::actingAs(wmsLocationUser($branch, ['view_all_branches']));
+
+    $this->putJson("/api/warehouse-zones/{$zone->ulid}", ['name' => 'Nama Baru'])
+        ->assertOk()
+        ->assertJsonPath('data.company_id', $company->id)
+        ->assertJsonPath('data.name', 'Nama Baru');
+});
+
+it('menolak warehouse_id berawalan plus yang menunjuk gudang lain tanpa 500', function () {
+    [, $branch] = wmsLocationCompanyBranch();
+    $warehouseA = wmsLocationWarehouse($branch);
+    $warehouseB = wmsLocationWarehouse($branch);
+    $zoneA = wmsLocationZone($warehouseA, ['code' => 'Z-PLUS-A']);
+    wmsLocationZone($warehouseB, ['code' => 'Z-PLUS-B']);
+    Sanctum::actingAs(wmsLocationUser($branch));
+
+    $this->putJson("/api/warehouse-zones/{$zoneA->ulid}", [
+        'warehouse_id' => '+' . $warehouseB->id,
+        'code' => 'Z-PLUS-B',
+    ])->assertUnprocessable()->assertJsonValidationErrors('code');
+});
+
+it('mengembalikan daftar kosong seragam untuk filter gudang asing maupun tidak ada', function () {
+    [, $branch] = wmsLocationCompanyBranch();
+    $warehouse = wmsLocationWarehouse($branch);
+    wmsLocationZone($warehouse);
+    [, $otherBranch] = wmsLocationCompanyBranch();
+    $otherWarehouse = wmsLocationWarehouse($otherBranch);
+    Sanctum::actingAs(wmsLocationUser($branch));
+
+    $this->getJson('/api/warehouse-zones?' . http_build_query(['warehouse_id' => $otherWarehouse->id]))
+        ->assertOk()
+        ->assertJsonCount(0, 'data');
+
+    $this->getJson('/api/warehouse-zones?' . http_build_query(['warehouse_id' => 999999]))
+        ->assertOk()
+        ->assertJsonCount(0, 'data');
+});
+
+it('menolak re-parent tanpa code bila kode lama bentrok di gudang tujuan (bukan HTTP 500)', function () {
+    [, $branch] = wmsLocationCompanyBranch();
+    $warehouseA = wmsLocationWarehouse($branch);
+    $warehouseB = wmsLocationWarehouse($branch);
+    $zoneA = wmsLocationZone($warehouseA, ['code' => 'Z-REPARENT']);
+    wmsLocationZone($warehouseB, ['code' => 'Z-REPARENT']);
+    Sanctum::actingAs(wmsLocationUser($branch));
+
+    $this->putJson("/api/warehouse-zones/{$zoneA->ulid}", ['warehouse_id' => $warehouseB->id])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('code');
 });
 
 it('mewajibkan permission warehouse_location untuk baca dan aksi tulis', function () {

@@ -26,7 +26,7 @@ export const VEHICLE_LOAN_QR_CODES_PATH = '/vehicle-loans/qr-codes';
 export async function submitVehicleLoanRequest(
     page: Page,
     purpose = 'E2E perjalanan dinas',
-): Promise<number> {
+): Promise<string> {
     await page.goto(VEHICLE_LOAN_REQUEST_PATH);
 
     const startDate = page.locator('#start_at_date');
@@ -55,12 +55,13 @@ export async function submitVehicleLoanRequest(
     const response = await responsePromise;
     await expectResponseOk(response);
     const body = (await response.json()) as {
-        data?: { id?: number };
+        data?: { id?: number; ulid?: string };
         id?: number;
+        ulid?: string;
     };
-    const id = body.data?.id ?? body.id;
-    if (!id) throw new Error('Vehicle loan POST returned no id');
-    return id;
+    const ulid = body.data?.ulid ?? body.ulid;
+    if (!ulid) throw new Error('Vehicle loan POST returned no ulid');
+    return ulid;
 }
 
 export const CHUNKED_PHOTO_PNG = Buffer.from(
@@ -145,7 +146,7 @@ export async function apiRequest(
     return request.post(path, { ...options, headers });
 }
 
-export async function seedApprovedLoan(page: Page): Promise<number> {
+export async function seedApprovedLoan(page: Page): Promise<string> {
     const response = await apiRequest(page, 'post', '/api/vehicle-loans', {
         data: {
             start_at: new Date(
@@ -159,11 +160,15 @@ export async function seedApprovedLoan(page: Page): Promise<number> {
     });
     expect(response.ok()).toBeTruthy();
     const payload = (await response.json()) as {
-        data?: { id?: number };
+        data?: { id?: number; ulid?: string };
         id?: number;
+        ulid?: string;
     };
     const id = payload.data?.id ?? payload.id;
-    if (!id) throw new Error('Failed to seed approved loan: no id returned');
+    const ulid = payload.data?.ulid ?? payload.ulid;
+    if (!id || !ulid) {
+        throw new Error('Failed to seed approved loan: no id/ulid returned');
+    }
 
     const flowResponse = await apiRequest(page, 'get', '/api/approval-flows');
     expect(flowResponse.ok()).toBeTruthy();
@@ -180,7 +185,7 @@ export async function seedApprovedLoan(page: Page): Promise<number> {
     const submit = await apiRequest(
         page,
         'post',
-        `/api/vehicle-loans/${id}/submit`,
+        `/api/vehicle-loans/${ulid}/submit`,
     );
     expect(submit.ok()).toBeTruthy();
 
@@ -194,7 +199,7 @@ export async function seedApprovedLoan(page: Page): Promise<number> {
     const afterFirst = await apiRequest(
         page,
         'get',
-        `/api/vehicle-loans/${id}`,
+        `/api/vehicle-loans/${ulid}`,
     );
     const afterFirstBody = (await afterFirst.json()) as {
         data?: { status?: string };
@@ -217,7 +222,7 @@ export async function seedApprovedLoan(page: Page): Promise<number> {
                 const check = await apiRequest(
                     page,
                     'get',
-                    `/api/vehicle-loans/${id}`,
+                    `/api/vehicle-loans/${ulid}`,
                 );
                 if (!check.ok()) {
                     return undefined;
@@ -229,13 +234,13 @@ export async function seedApprovedLoan(page: Page): Promise<number> {
                 return detail.data?.status ?? detail.status;
             },
             {
-                message: `Seeded loan ${id} did not reach approved status`,
+                message: `Seeded loan ${ulid} did not reach approved status`,
                 timeout: 5000,
                 intervals: [250],
             },
         )
         .toBe('approved');
-    return id;
+    return ulid;
 }
 
 export async function pickVehicleLoanDate(
@@ -326,7 +331,7 @@ export async function submitVehicleLoanPickup(
     await expectResponseOk(await responsePromise);
 }
 
-export async function seedHandedOverPickup(page: Page): Promise<number> {
+export async function seedHandedOverPickup(page: Page): Promise<string> {
     await seedApprovedLoan(page);
 
     const loans = await apiRequest(
@@ -336,18 +341,20 @@ export async function seedHandedOverPickup(page: Page): Promise<number> {
     );
     expect(loans.ok()).toBeTruthy();
     const loanPayload = (await loans.json()) as {
-        data?: Array<{ id: number }>;
+        data?: Array<{ id: number; ulid: string }>;
     };
-    const loanId = loanPayload.data?.[0]?.id;
-    if (!loanId) throw new Error('No approved loan available for pickup seed');
+    const loanUlid = loanPayload.data?.[0]?.ulid;
+    if (!loanUlid) {
+        throw new Error('No approved loan available for pickup seed');
+    }
 
-    return seedHandedOverPickupForLoan(page, loanId);
+    return seedHandedOverPickupForLoan(page, loanUlid);
 }
 
 export async function seedHandedOverPickupForLoan(
     page: Page,
-    loanId: number,
-): Promise<number> {
+    loanUlid: string,
+): Promise<string> {
     const png = {
         name: 'selfie.png',
         mimeType: 'image/png',
@@ -365,7 +372,7 @@ export async function seedHandedOverPickupForLoan(
     const pickup = await apiRequest(
         page,
         'post',
-        `/api/vehicle-loans/${loanId}/pickups`,
+        `/api/vehicle-loans/${loanUlid}/pickups`,
         {
             multipart: {
                 photo_mode: 'with_driver',
@@ -374,18 +381,22 @@ export async function seedHandedOverPickupForLoan(
         },
     );
     expect(pickup.ok()).toBeTruthy();
-    const pickupPayload = (await pickup.json()) as { id?: number };
-    if (!pickupPayload.id)
-        throw new Error('Pickup seed failed: no id returned');
+    const pickupPayload = (await pickup.json()) as {
+        id?: number;
+        ulid?: string;
+    };
+    if (!pickupPayload.ulid) {
+        throw new Error('Pickup seed failed: no ulid returned');
+    }
 
     const handover = await apiRequest(
         page,
         'post',
-        `/api/vehicle-loans/pickups/${pickupPayload.id}/handover`,
+        `/api/vehicle-loans/pickups/${pickupPayload.ulid}/handover`,
     );
     expect(handover.ok()).toBeTruthy();
 
-    return pickupPayload.id;
+    return pickupPayload.ulid;
 }
 
 export async function submitVehicleLoanReturn(page: Page): Promise<void> {

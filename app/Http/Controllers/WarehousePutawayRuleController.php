@@ -5,11 +5,12 @@ namespace App\Http\Controllers;
 use App\Actions\Wms\RecommendPutawayBinsAction;
 use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Wms\PutawayRecommendationRequest;
 use App\Http\Requests\Wms\WarehousePutawayRuleRequest;
 use App\Http\Resources\Wms\PutawayRecommendationResource;
 use App\Http\Resources\Wms\WarehousePutawayRuleResource;
-use App\Models\Branch;
 use App\Models\Product;
 use App\Models\ProductLot;
 use App\Models\Warehouse;
@@ -31,6 +32,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 class WarehousePutawayRuleController extends Controller
 {
+    use ResolvesBranchScope;
+    use ResolvesCompanyScope;
+
     public function index(WarehousePutawayRuleRequest $request): JsonResponse
     {
         $validated = $request->validated();
@@ -113,7 +117,10 @@ class WarehousePutawayRuleController extends Controller
         $this->ensureWarehouseReadable($request, $warehouse, $companyId);
 
         $validated = $request->validated();
-        $product = Product::query()->whereKey((int) $validated['product_id'])->first();
+        $product = Product::query()
+            ->visibleToCompany($companyId)
+            ->whereKey((int) $validated['product_id'])
+            ->first();
 
         if ($product === null) {
             throw new NotFoundHttpException;
@@ -145,6 +152,26 @@ class WarehousePutawayRuleController extends Controller
     }
 
     /**
+     * Aturan lintas perusahaan disamarkan sebagai 404 (bukan 403) sebelum FormRequest validasi.
+     */
+    protected function hidesForeignCompanyRecords(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Scope payload FK ditegakkan di `preparePayload`/`ensureWarehouseReadable` (404) dan
+     * `assertTargetZoneScope`/`assertProductCategoryScope` (422), bukan 403 generik, agar gudang
+     * yang tidak ada dan gudang perusahaan lain menghasilkan respons yang sama (anti existence-oracle).
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function ensurePayloadInCompanyScope(Request $request, array $validated): void
+    {
+        // Intentionally empty. Scope payload ditangani controller dengan 404/422 terlokalisasi.
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function preparePayload(WarehousePutawayRuleRequest $request, ?WarehousePutawayRule $current = null): array
@@ -159,9 +186,9 @@ class WarehousePutawayRuleController extends Controller
 
         $this->ensureWarehouseReadable($request, $warehouse, $this->activeCompanyId($request));
 
-        $data['company_id'] = $this->warehouseCompanyId($warehouse) ?? $this->activeCompanyId($request);
+        $data['company_id'] = $this->warehouseCompanyId((int) $warehouse->getKey()) ?? $this->activeCompanyId($request);
         $this->assertTargetZoneScope($data, $warehouse, $current, (int) $data['company_id']);
-        $this->assertProductCategoryScope($data);
+        $this->assertProductCategoryScope($data, $current, (int) $data['company_id']);
 
         return $data;
     }
@@ -197,16 +224,25 @@ class WarehousePutawayRuleController extends Controller
     /**
      * @param  array<string, mixed>  $data
      */
-    private function assertProductCategoryScope(array $data): void
+    private function assertProductCategoryScope(array $data, ?WarehousePutawayRule $current, int $companyId): void
     {
-        $productId = $data['product_id'] ?? null;
-        $categoryId = $data['product_category_id'] ?? null;
+        // PUT parsial: pakai nilai efektif (payload bila ada, selain itu nilai tersimpan) agar produk
+        // dan kategori selalu konsisten setelah update, meski hanya salah satu field yang dikirim.
+        $productId = array_key_exists('product_id', $data)
+            ? $data['product_id']
+            : $current?->getAttribute('product_id');
+        $categoryId = array_key_exists('product_category_id', $data)
+            ? $data['product_category_id']
+            : $current?->getAttribute('product_category_id');
 
         if ($productId === null || $productId === '' || $categoryId === null || $categoryId === '') {
             return;
         }
 
-        $productCategoryId = Product::query()->whereKey((int) $productId)->value('product_category_id');
+        $productCategoryId = Product::query()
+            ->visibleToCompany($companyId)
+            ->whereKey((int) $productId)
+            ->value('product_category_id');
 
         if ($productCategoryId === null || (int) $productCategoryId !== (int) $categoryId) {
             throw $this->scopeMismatch();
@@ -230,7 +266,7 @@ class WarehousePutawayRuleController extends Controller
 
     private function ensureWarehouseReadable(Request $request, Warehouse $warehouse, int $companyId): void
     {
-        $warehouseCompanyId = $this->warehouseCompanyId($warehouse);
+        $warehouseCompanyId = $this->warehouseCompanyId((int) $warehouse->getKey());
 
         if ($warehouseCompanyId !== null && $warehouseCompanyId !== $companyId) {
             throw new NotFoundHttpException;
@@ -252,13 +288,6 @@ class WarehousePutawayRuleController extends Controller
             ->exists();
     }
 
-    private function activeCompanyId(Request $request): int
-    {
-        $companyId = app(CompanyScopeResolver::class)->resolve($request);
-
-        return $companyId ?? throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
-    }
-
     private function allowedBranchId(): ?int
     {
         return app(BranchScopeResolver::class)->resolve(
@@ -266,21 +295,6 @@ class WarehousePutawayRuleController extends Controller
             null,
             companyId: app(CompanyScopeResolver::class)->resolve(request()),
         );
-    }
-
-    private function warehouseCompanyId(Warehouse $warehouse): ?int
-    {
-        if ($warehouse->company_id !== null) {
-            return (int) $warehouse->company_id;
-        }
-
-        if ($warehouse->branch_id !== null) {
-            $companyId = Branch::query()->whereKey($warehouse->branch_id)->value('company_id');
-
-            return $companyId !== null ? (int) $companyId : null;
-        }
-
-        return null;
     }
 
     private function scopeMismatch(): ApiErrorException
