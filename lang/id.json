@@ -1121,6 +1121,7 @@
     "wms_api.pick_qty_exceeds_requested": "Kuantitas terambil tidak boleh melebihi kuantitas yang diminta.",
     "wms_api.pick_scan_bin_mismatch": "Kode bin yang dipindai tidak cocok dengan bin sumber tugas.",
     "wms_api.pick_scan_product_mismatch": "Kode produk atau lot yang dipindai tidak cocok dengan tugas.",
+    "wms_api.pick_wave_in_use": "Data ini masih direferensikan oleh wave atau tugas picking yang aktif.",
     "wms.reorder_point_inactive": "Satu atau lebih titik pemesanan ulang tidak aktif sehingga tidak dapat dipakai untuk membuat permintaan pembelian.",
     "wms.reorder_max_below_min": "Kuantitas maksimum harus lebih besar atau sama dengan kuantitas minimum.",
     "wms.reorder_point_duplicate": "Titik pemesanan ulang untuk produk ini sudah ada di gudang yang dipilih.",

@@ -13,6 +13,8 @@ use App\Models\ConsolidationElimination;
 use App\Models\ConsolidationRun;
 use App\Models\IntercompanyTransaction;
 use App\Models\PortalAccount;
+use App\Models\WarehousePickTask;
+use App\Models\WarehousePickWave;
 use App\Support\BrandingStorage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -197,6 +199,12 @@ class CompanyController extends Controller
         // FK portal_accounts.company_id bersifat RESTRICT: tolak dengan 422 in-use, bukan 500.
         if (PortalAccount::query()->where('company_id', $company->id)->exists()) {
             throw ApiErrorException::translated(422, 'company.has_portal_accounts', 'company.cannot_delete_has_portal_accounts');
+        }
+
+        // FK wave/tugas picking memakai RESTRICT: tolak dengan 422 in-use, bukan 500.
+        if (WarehousePickWave::query()->where('company_id', $company->id)->exists()
+            || WarehousePickTask::query()->where('company_id', $company->id)->exists()) {
+            throw ApiErrorException::translated(422, 'wms.pick_wave_in_use', 'wms_api.pick_wave_in_use');
         }
     }
 

@@ -122,15 +122,16 @@ class WarehousePickWaveRequest extends AuthorizedFormRequest
 
     private function assertPayloadScope(): void
     {
-        $warehouseId = $this->input('warehouse_id');
+        $warehouseId = $this->digitInteger($this->input('warehouse_id'));
 
         if ($warehouseId !== null) {
             $warehouse = Warehouse::query()
-                ->whereKey((int) $warehouseId)
+                ->whereKey($warehouseId)
                 ->first(['id', 'branch_id', 'company_id']);
 
+            // Baris tidak ada: biarkan `rules()` (`exists`) menjawab 422, bukan 404 dari sini.
             if ($warehouse === null) {
-                throw new NotFoundHttpException;
+                return;
             }
 
             $allowedBranchId = $this->allowedBranchId();
@@ -139,25 +140,27 @@ class WarehousePickWaveRequest extends AuthorizedFormRequest
                 throw new NotFoundHttpException;
             }
 
+            // Gudang legacy tanpa company_id: warisi cabang, lalu perusahaan default.
             $companyId = $warehouse->company_id !== null
                 ? (int) $warehouse->company_id
-                : $this->companyIdFromBranch($warehouse->branch_id);
+                : ($this->companyIdFromBranch($warehouse->branch_id) ?? app(CompanyScopeResolver::class)->defaultCompanyId());
 
             if ($companyId !== null && $companyId !== $this->activeCompanyId()) {
                 throw $this->scopeMismatch('warehouse_id');
             }
         }
 
-        $stagingBinId = $this->input('staging_bin_id');
+        $stagingBinId = $this->digitInteger($this->input('staging_bin_id'));
 
         if ($stagingBinId !== null && $warehouseId !== null) {
-            $bin = WarehouseBin::query()->whereKey((int) $stagingBinId)->first(['id', 'warehouse_id']);
+            $bin = WarehouseBin::query()->whereKey($stagingBinId)->first(['id', 'warehouse_id']);
 
+            // Baris tidak ada: `rules()` (`exists`) -> 422.
             if ($bin === null) {
-                throw new NotFoundHttpException;
+                return;
             }
 
-            if ((int) $bin->warehouse_id !== (int) $warehouseId) {
+            if ((int) $bin->warehouse_id !== $warehouseId) {
                 throw $this->scopeMismatch('staging_bin_id');
             }
         }
@@ -165,19 +168,55 @@ class WarehousePickWaveRequest extends AuthorizedFormRequest
         $orderIds = $this->input('delivery_order_ids');
 
         if (is_array($orderIds) && $warehouseId !== null) {
+            $ids = [];
+
+            foreach ($orderIds as $raw) {
+                $id = $this->digitInteger($raw);
+
+                // Bentuk ID tidak valid: `rules()` (`integer`) -> 422.
+                if ($id === null) {
+                    return;
+                }
+
+                $ids[] = $id;
+            }
+
             $orders = DeliveryOrder::query()
-                ->whereIn('id', array_map('intval', $orderIds))
-                ->get(['id', 'warehouse_id', 'company_id']);
+                ->whereIn('id', $ids)
+                ->get(['id', 'warehouse_id', 'company_id', 'branch_id']);
+
+            // Ada ID yang tidak ada: `rules()` (`exists`) -> 422.
+            if ($orders->count() !== count(array_unique($ids))) {
+                return;
+            }
 
             foreach ($orders as $order) {
-                $orderCompanyId = $order->company_id === null ? null : (int) $order->company_id;
+                // DO legacy tanpa company_id: warisi cabang, lalu perusahaan default.
+                $orderCompanyId = $order->company_id !== null
+                    ? (int) $order->company_id
+                    : ($this->companyIdFromBranch($order->branch_id) ?? app(CompanyScopeResolver::class)->defaultCompanyId());
 
-                if ((int) $order->warehouse_id !== (int) $warehouseId
+                if ((int) $order->warehouse_id !== $warehouseId
                     || ($orderCompanyId !== null && $orderCompanyId !== $this->activeCompanyId())) {
                     throw $this->scopeMismatch('delivery_order_ids');
                 }
             }
         }
+    }
+
+    /**
+     * Parse ID integer positif secara aman; null (bukan exception) bila bentuknya bukan digit,
+     * agar `rules()` Laravel yang melaporkan 422 `integer`/`exists` alih-alih 404 dari authorize.
+     */
+    private function digitInteger(mixed $value): ?int
+    {
+        if (! is_scalar($value)) {
+            return null;
+        }
+
+        $id = filter_var($value, FILTER_VALIDATE_INT);
+
+        return $id === false || $id < 1 ? null : $id;
     }
 
     private function companyIdFromBranch(mixed $branchId): ?int

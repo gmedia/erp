@@ -94,6 +94,7 @@ function wavePickBin(WarehouseZone $zone, string $code, int $sequence, ?string $
 function wavePickProduct(array $overrides = []): Product
 {
     return Product::factory()->create(array_merge([
+        'type' => 'finished_good',
         'status' => 'active',
         'tracking_mode' => Product::TRACKING_LOT,
         'picking_strategy' => Product::PICKING_FIFO,
@@ -153,6 +154,59 @@ function wavePickInbound(Warehouse $warehouse, WarehouseBin $bin, Product $produ
 }
 
 /**
+ * Pergerakan stok masuk tanpa lot untuk produk `none`/`serial`.
+ */
+function wavePickUnlotInbound(Warehouse $warehouse, WarehouseBin $bin, Product $product, string $quantity): void
+{
+    StockMovement::factory()->create([
+        'product_id' => $product->id,
+        'warehouse_id' => $warehouse->id,
+        'warehouse_bin_id' => $bin->id,
+        'movement_type' => 'goods_receipt',
+        'quantity_in' => $quantity,
+        'quantity_out' => '0.0000',
+        'balance_after' => $quantity,
+        'unit_cost' => '1000.00',
+        'average_cost_after' => '1000.00',
+    ]);
+}
+
+/**
+ * SO terkonfirmasi tanpa DO, untuk membuat DO draft via endpoint.
+ *
+ * @param  array<int, string>  $productQuantities  product_id => quantity
+ * @return array{0: SalesOrder, 1: array<int, SalesOrderItem>} product_id => SO item
+ */
+function wavePickSalesOrder(Company $company, Branch $branch, Warehouse $warehouse, array $productQuantities): array
+{
+    $customer = Customer::factory()->create();
+    $order = SalesOrder::factory()->create([
+        'branch_id' => $branch->id,
+        'company_id' => $company->id,
+        'customer_id' => $customer->id,
+        'default_warehouse_id' => $warehouse->id,
+        'status' => SalesOrder::STATUS_CONFIRMED,
+    ]);
+
+    $items = [];
+
+    foreach ($productQuantities as $productId => $quantity) {
+        $items[$productId] = SalesOrderItem::factory()->create([
+            'sales_order_id' => $order->id,
+            'product_id' => $productId,
+            'warehouse_id' => $warehouse->id,
+            'item_type' => SalesOrderItem::ITEM_TYPE_STOCKABLE,
+            'quantity' => $quantity,
+            'delivered_quantity' => '0.00',
+            'unit_price' => '100000.00',
+            'line_total' => '100000.00',
+        ]);
+    }
+
+    return [$order, $items];
+}
+
+/**
  * @param  array<int, string>  $productQuantities  product_id => quantity
  * @return array{0: DeliveryOrder, 1: list<DeliveryOrderItem>}
  */
@@ -200,8 +254,9 @@ function wavePickDeliveryOrder(
             'delivery_order_id' => $deliveryOrder->id,
             'sales_order_item_id' => $soItem->id,
             'product_id' => $productId,
+            // Selaras SaveDeliveryOrderDraftAction: ordered = baris SO penuh, delivered = kirim DO ini.
             'quantity_ordered' => $quantity,
-            'quantity_delivered' => '0.00',
+            'quantity_delivered' => $quantity,
             'unit_cost' => '1000.00',
             'cogs_amount' => '0.00',
         ]);
@@ -460,6 +515,132 @@ it('mengembalikan 404 untuk wave milik perusahaan lain dan tugas dari wave berbe
     postJson("/api/warehouse-pick-waves/{$waveUlid}/tasks/{$foreignTaskUlid}/confirm-pick", [
         'picked_qty' => '1.0000',
     ])->assertNotFound();
+});
+
+it('merencanakan kuantitas kirim partial surat jalan draft, bukan sisa SO', function () {
+    [$company, $branch, $user, $warehouse, $binA] = wavePickFixture();
+    $product = wavePickProduct();
+    $lot = wavePickLot($product, $warehouse, 'LOT-PARTIAL', '10.00');
+    wavePickInbound($warehouse, $binA, $product, $lot, '10.00');
+
+    FiscalYear::factory()->create([
+        'name' => '2026',
+        'start_date' => '2026-01-01',
+        'end_date' => '2026-12-31',
+        'status' => 'open',
+    ]);
+
+    [$order, $soItems] = wavePickSalesOrder($company, $branch, $warehouse, [$product->id => '10.00']);
+
+    Sanctum::actingAs(wavePickUser($branch, [
+        ...WAVE_PICK_PERMISSIONS,
+        'delivery_order',
+        'delivery_order.create',
+    ]), ['*']);
+
+    $deliveryId = postJson('/api/delivery-orders', [
+        'sales_order_id' => $order->id,
+        'warehouse_id' => $warehouse->id,
+        'delivery_date' => '2026-01-15',
+        'items' => [[
+            'sales_order_item_id' => $soItems[$product->id]->id,
+            'quantity_delivered' => '3.00',
+        ]],
+    ])->assertCreated()->json('data.id');
+
+    $tasks = postJson('/api/warehouse-pick-waves', [
+        'warehouse_id' => $warehouse->id,
+        'delivery_order_ids' => [$deliveryId],
+    ])->assertCreated()->json('data.tasks');
+
+    expect($tasks)->toHaveCount(1)
+        ->and($tasks[0]['requested_qty'])->toBe('3.0000');
+});
+
+it('menolak wave saat stok produk non-lot di gudang nol', function () {
+    [$company, $branch, $user, $warehouse] = wavePickFixture();
+    $product = wavePickProduct(['tracking_mode' => Product::TRACKING_NONE]);
+
+    [$order] = wavePickDeliveryOrder($company, $branch, $warehouse, [$product->id => '2.00']);
+    Sanctum::actingAs($user, ['*']);
+
+    postJson('/api/warehouse-pick-waves', [
+        'warehouse_id' => $warehouse->id,
+        'delivery_order_ids' => [$order->id],
+    ])->assertStatus(422)->assertJsonPath('error_code', 'wms.pick_wave_insufficient_stock');
+});
+
+it('menolak wave saat stok produk serial di gudang nol', function () {
+    [$company, $branch, $user, $warehouse] = wavePickFixture();
+    $product = wavePickProduct(['tracking_mode' => Product::TRACKING_SERIAL]);
+
+    [$order] = wavePickDeliveryOrder($company, $branch, $warehouse, [$product->id => '2.00']);
+    Sanctum::actingAs($user, ['*']);
+
+    postJson('/api/warehouse-pick-waves', [
+        'warehouse_id' => $warehouse->id,
+        'delivery_order_ids' => [$order->id],
+    ])->assertStatus(422)->assertJsonPath('error_code', 'wms.pick_wave_insufficient_stock');
+});
+
+it('tidak mengalokasikan stok yang sama ke dua wave aktif pada DO draft berbeda', function () {
+    [$company, $branch, $user, $warehouse, $binA] = wavePickFixture();
+    $product = wavePickProduct(['tracking_mode' => Product::TRACKING_NONE]);
+    wavePickUnlotInbound($warehouse, $binA, $product, '5.00');
+
+    [$orderA] = wavePickDeliveryOrder($company, $branch, $warehouse, [$product->id => '4.00']);
+    [$orderB] = wavePickDeliveryOrder($company, $branch, $warehouse, [$product->id => '4.00']);
+    Sanctum::actingAs($user, ['*']);
+
+    postJson('/api/warehouse-pick-waves', [
+        'warehouse_id' => $warehouse->id,
+        'delivery_order_ids' => [$orderA->id],
+    ])->assertCreated()->assertJsonPath('data.tasks.0.requested_qty', '4.0000');
+
+    postJson('/api/warehouse-pick-waves', [
+        'warehouse_id' => $warehouse->id,
+        'delivery_order_ids' => [$orderB->id],
+    ])->assertStatus(422)->assertJsonPath('error_code', 'wms.pick_wave_insufficient_stock');
+});
+
+it('mengembalikan 404 (bukan 422) untuk confirm-pick wave perusahaan lain tanpa payload', function () {
+    [$company, $branch, $user, $warehouse, $binA] = wavePickFixture();
+    $product = wavePickProduct();
+    $lot = wavePickLot($product, $warehouse, 'LOT-FOREIGN-EMPTY', '10.00');
+    wavePickInbound($warehouse, $binA, $product, $lot, '10.00');
+
+    [$order] = wavePickDeliveryOrder($company, $branch, $warehouse, [$product->id => '2.00']);
+
+    $otherCompany = Company::factory()->create();
+    $otherWave = WarehousePickWave::query()->create([
+        'company_id' => $otherCompany->id,
+        'warehouse_id' => $warehouse->id,
+        'wave_number' => 'WAVE-FOREIGN-EMPTY',
+        'status' => WarehousePickWave::STATUS_DRAFT,
+        'picking_mode' => WarehousePickWave::PICKING_MODE_WAVE,
+        'created_by_user_id' => $user->id,
+    ]);
+
+    Sanctum::actingAs($user, ['*']);
+
+    $taskUlid = WarehousePickTask::query()
+        ->where('delivery_order_id', $order->id)
+        ->value('ulid');
+
+    // Baris tugas dibuat lewat wave lokal agar route binding punya task valid.
+    if ($taskUlid === null) {
+        postJson('/api/warehouse-pick-waves', [
+            'warehouse_id' => $warehouse->id,
+            'delivery_order_ids' => [$order->id],
+        ])->assertCreated();
+
+        $taskUlid = WarehousePickTask::query()
+            ->where('delivery_order_id', $order->id)
+            ->value('ulid');
+    }
+
+    postJson("/api/warehouse-pick-waves/{$otherWave->ulid}/tasks/{$taskUlid}/confirm-pick", [])
+        ->assertNotFound();
 });
 
 it('menolak pembuatan wave tanpa izin aksi create', function () {

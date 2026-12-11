@@ -7,9 +7,11 @@ use App\Models\DeliveryOrder;
 use App\Models\DeliveryOrderItem;
 use App\Models\Product;
 use App\Models\ProductLot;
+use App\Models\ProductSerial;
 use App\Models\WarehouseBin;
 use App\Models\WarehousePickTask;
 use App\Models\WarehousePickWave;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -17,24 +19,26 @@ use Illuminate\Support\Facades\DB;
  * Perencana tugas picking gelombang (T5C1-PR4, #1317).
  *
  * Urutan rencana:
- * 1. Kebutuhan per baris `DeliveryOrderItem` = `quantity_ordered - quantity_delivered`.
+ * 1. Kebutuhan per baris `DeliveryOrderItem` = `quantity_delivered` (kuantitas kirim DO ini).
+ *    `quantity_ordered` adalah kuantitas baris SO penuh, bukan sisa; hanya dipakai sebagai
+ *    fallback baris legacy/sintetis yang belum mencatat `quantity_delivered`.
  * 2. Produk ber-lot dialokasikan FIFO/FEFO dari `product_lots` (kuantitas tersedia =
- *    `qty_on_hand - qty_reserved`); produk tanpa lot memakai satu baris tanpa lot.
- * 3. Setiap alokasi lot dipecah ke bin sumber yang masih memiliki saldo movement
+ *    `qty_on_hand - qty_reserved`). Produk `none`/`serial` tidak memakai lot: stok gudang
+ *    (`stock_movements` atau `ProductSerial` in-stock) diverifikasi lebih dulu.
+ * 3. Setiap alokasi dipecah ke bin sumber yang masih memiliki saldo movement
  *    (`stock_movements` + `stock_movement_lots`), diurutkan `warehouse_bins.pick_sequence`.
- *    Bila belum ada saldo level bin, seluruh kuantitas jatuh ke bin pickable pertama agar
+ *    Bila belum ada saldo level bin, sisa kuantitas jatuh ke bin pickable pertama agar
  *    rencana tetap dapat dieksekusi (bin-level stock bersifat aditif).
  *
- * Kuantitas lot dan bin yang sudah direncanakan untuk baris sebelumnya dikurangi dari state
- * perencanaan agar satu lot/bin tidak dialokasikan dua kali dalam wave yang sama.
+ * Kuantitas lot dan bin yang sudah direncanakan untuk baris sebelumnya (wave berjalan) DAN
+ * kuantitas yang sudah dikomit ke wave aktif lain pada DO draft dikurangi dari state
+ * perencanaan agar satu lot/bin tidak dialokasikan dua kali.
  *
  * Semua aritmetika memakai BCMath skala 4 (kolom tugas decimal(18,4)); tidak ada cast float.
  */
 class PlanWarehousePickTasksService
 {
     private const SCALE = 4;
-
-    private const LOT_SCALE = 2;
 
     private const ZERO = '0.0000';
 
@@ -131,10 +135,17 @@ class PlanWarehousePickTasksService
 
     private function remainingQuantity(DeliveryOrderItem $item): string
     {
-        $ordered = $this->amount($item->quantity_ordered, self::LOT_SCALE);
-        $delivered = $this->amount($item->quantity_delivered, self::LOT_SCALE);
+        // `SaveDeliveryOrderDraftAction::syncItems` menyimpan `quantity_ordered` = kuantitas baris
+        // SO penuh dan `quantity_delivered` = kuantitas kirim DO INI. Jadi kuantitas yang harus
+        // dipicking adalah `quantity_delivered`, bukan selisihnya (selisih = 0 pada DO penuh).
+        $delivered = $this->amount($item->quantity_delivered, self::SCALE);
 
-        return bcsub($ordered, $delivered, self::SCALE);
+        if (bccomp($delivered, self::ZERO, self::SCALE) > 0) {
+            return $delivered;
+        }
+
+        // Baris legacy/sintetis tanpa kuantitas kirim: jatuh ke kuantitas baris SO.
+        return $this->amount($item->quantity_ordered, self::SCALE);
     }
 
     /**
@@ -157,18 +168,41 @@ class PlanWarehousePickTasksService
     ): array {
         $product = $item->product;
 
-        if (! $product->requiresTracking()) {
-            return $this->taskRows(
-                $item,
-                $product,
-                null,
-                $bins,
-                $this->binRows((int) $wave->warehouse_id, (int) $product->id, null),
-                $remaining,
-            );
+        if (! $product->usesLotTracking()) {
+            return $this->allocateUnlotItem($wave, $item, $product, $bins, $remaining);
         }
 
         return $this->allocateTrackedItem($wave, $item, $product, $bins, $remaining);
+    }
+
+    /**
+     * Produk `none`/`serial` tidak punya lot: verifikasi stok gudang lebih dulu, lalu alokasikan
+     * ke bin berdasarkan saldo movement. Stok nol TIDAK boleh jatuh ke bin pertama.
+     *
+     * @param  Collection<int, WarehouseBin>  $bins
+     * @return list<array<string, mixed>>
+     */
+    private function allocateUnlotItem(
+        WarehousePickWave $wave,
+        DeliveryOrderItem $item,
+        Product $product,
+        Collection $bins,
+        string $remaining,
+    ): array {
+        $available = $this->warehouseUncommittedQuantity($wave, $product);
+
+        if (bccomp($available, $remaining, self::SCALE) < 0) {
+            throw $this->insufficientStock();
+        }
+
+        return $this->taskRows(
+            $item,
+            $product,
+            null,
+            $bins,
+            $this->binRows($wave, (int) $product->id, null),
+            $remaining,
+        );
     }
 
     /**
@@ -184,7 +218,7 @@ class PlanWarehousePickTasksService
     ): array {
         $rows = [];
 
-        foreach ($this->lotStateFor((int) $wave->warehouse_id, $product) as $index => $state) {
+        foreach ($this->lotStateFor($wave, $product) as $index => $state) {
             if (bccomp($remaining, self::ZERO, self::SCALE) <= 0) {
                 break;
             }
@@ -204,7 +238,7 @@ class PlanWarehousePickTasksService
                     $product,
                     (int) $state['lot']->id,
                     $bins,
-                    $this->binRows((int) $wave->warehouse_id, (int) $product->id, (int) $state['lot']->id),
+                    $this->binRows($wave, (int) $product->id, (int) $state['lot']->id),
                     $take,
                 ),
             ];
@@ -214,14 +248,19 @@ class PlanWarehousePickTasksService
         }
 
         if (bccomp($remaining, self::ZERO, self::SCALE) > 0) {
-            throw ApiErrorException::translated(
-                422,
-                'wms.pick_wave_insufficient_stock',
-                'wms_api.pick_wave_insufficient_stock',
-            );
+            throw $this->insufficientStock();
         }
 
         return $rows;
+    }
+
+    private function insufficientStock(): ApiErrorException
+    {
+        return ApiErrorException::translated(
+            422,
+            'wms.pick_wave_insufficient_stock',
+            'wms_api.pick_wave_insufficient_stock',
+        );
     }
 
     /**
@@ -307,10 +346,11 @@ class PlanWarehousePickTasksService
 
     /**
      * State lot per produk untuk wave berjalan (dimuat sekali, lalu dikurangi saat dipakai).
+     * Saldo lot dikurangi kuantitas yang sudah dikomit ke wave aktif lain pada DO draft.
      *
      * @return list<array{lot: ProductLot, remaining: string}>
      */
-    private function lotStateFor(int $warehouseId, Product $product): array
+    private function lotStateFor(WarehousePickWave $wave, Product $product): array
     {
         $productId = (int) $product->id;
 
@@ -318,11 +358,19 @@ class PlanWarehousePickTasksService
             return $this->lotState[$productId];
         }
 
+        $warehouseId = (int) $wave->warehouse_id;
+
         $this->lotState[$productId] = $this->pickingLots($warehouseId, $productId, $product)
-            ->map(fn (ProductLot $lot): array => [
-                'lot' => $lot,
-                'remaining' => $this->amount($lot->availableQuantity(), self::LOT_SCALE),
-            ])
+            ->map(function (ProductLot $lot) use ($wave, $warehouseId, $productId): array {
+                $available = $this->amount($lot->availableQuantity(), self::SCALE);
+                $committed = $this->committedQuantity($wave, $warehouseId, $productId, (int) $lot->id);
+                $remaining = bcsub($available, $committed, self::SCALE);
+
+                return [
+                    'lot' => $lot,
+                    'remaining' => bccomp($remaining, self::ZERO, self::SCALE) > 0 ? $remaining : self::ZERO,
+                ];
+            })
             ->values()
             ->all();
 
@@ -375,18 +423,21 @@ class PlanWarehousePickTasksService
 
     /**
      * Saldo per bin dari pergerakan stok. Produk ber-lot memakai `stock_movement_lots`;
-     * produk tanpa lot memakai kuantitas movement langsung. State disimpan agar
-     * alokasi baris berikutnya tidak memakai saldo bin yang sama.
+     * produk tanpa lot memakai kuantitas movement langsung. Saldo dikurangi kuantitas yang
+     * sudah dikomit ke wave aktif lain pada DO draft. State disimpan agar alokasi baris
+     * berikutnya tidak memakai saldo bin yang sama.
      *
      * @return array<int, string> bin_id => kuantitas (>= 0)
      */
-    private function binRows(int $warehouseId, int $productId, ?int $lotId): array
+    private function binRows(WarehousePickWave $wave, int $productId, ?int $lotId): array
     {
         $binKey = $this->binKey($productId, $lotId);
 
         if (isset($this->binState[$binKey])) {
             return $this->binState[$binKey];
         }
+
+        $warehouseId = (int) $wave->warehouse_id;
 
         $query = $lotId === null
             ? DB::table('stock_movements')
@@ -407,19 +458,115 @@ class PlanWarehousePickTasksService
                 ->whereNotNull('stock_movements.warehouse_bin_id')
                 ->groupBy('stock_movements.warehouse_bin_id');
 
+        $committed = $this->committedBinQuantities($wave, $warehouseId, $productId, $lotId);
         $availability = [];
 
         foreach ($query->get() as $row) {
             $quantity = $this->amount($row->qty, self::SCALE);
+            $reserved = $committed[(int) $row->bin_id] ?? self::ZERO;
+            $net = bcsub($quantity, $reserved, self::SCALE);
 
-            if (bccomp($quantity, self::ZERO, self::SCALE) > 0) {
-                $availability[(int) $row->bin_id] = $quantity;
+            if (bccomp($net, self::ZERO, self::SCALE) > 0) {
+                $availability[(int) $row->bin_id] = $net;
             }
         }
 
         $this->binState[$binKey] = $availability;
 
         return $availability;
+    }
+
+    /**
+     * Stok gudang yang belum dikomit untuk produk `none`/`serial`, setelah dikurangi
+     * kuantitas yang sudah direncanakan wave aktif lain pada DO draft.
+     */
+    private function warehouseUncommittedQuantity(WarehousePickWave $wave, Product $product): string
+    {
+        $warehouseId = (int) $wave->warehouse_id;
+        $productId = (int) $product->id;
+
+        if ($product->usesSerialTracking()) {
+            $onHand = ProductSerial::query()
+                ->where('warehouse_id', $warehouseId)
+                ->where('product_id', $productId)
+                ->where('status', ProductSerial::STATUS_IN_STOCK)
+                ->count();
+        } else {
+            $onHand = DB::table('stock_movements')
+                ->selectRaw('COALESCE(SUM(quantity_in - quantity_out), 0) as qty')
+                ->where('warehouse_id', $warehouseId)
+                ->where('product_id', $productId)
+                ->value('qty');
+        }
+
+        $available = bcsub(
+            $this->amount($onHand, self::SCALE),
+            $this->committedQuantity($wave, $warehouseId, $productId, null),
+            self::SCALE,
+        );
+
+        return bccomp($available, self::ZERO, self::SCALE) > 0 ? $available : self::ZERO;
+    }
+
+    /**
+     * Kuantitas produk/lot yang sudah direncanakan wave aktif lain (DO draft) di gudang yang sama.
+     */
+    private function committedQuantity(
+        WarehousePickWave $wave,
+        int $warehouseId,
+        int $productId,
+        ?int $lotId,
+    ): string {
+        $sum = $this->committedTaskQuery($wave, $warehouseId, $productId, $lotId)
+            ->sum('requested_qty');
+
+        return $this->amount($sum, self::SCALE);
+    }
+
+    /**
+     * @return array<int, string> bin_id => kuantitas terkomit
+     */
+    private function committedBinQuantities(
+        WarehousePickWave $wave,
+        int $warehouseId,
+        int $productId,
+        ?int $lotId,
+    ): array {
+        $committed = [];
+
+        foreach ($this->committedTaskQuery($wave, $warehouseId, $productId, $lotId)
+            ->selectRaw('source_bin_id, SUM(requested_qty) as qty')
+            ->groupBy('source_bin_id')
+            ->get() as $row) {
+            $committed[(int) $row->source_bin_id] = $this->amount($row->qty, self::SCALE);
+        }
+
+        return $committed;
+    }
+
+    /**
+     * Tugas non-cancelled pada wave aktif lain (bukan wave berjalan) untuk produk/lot yang sama,
+     * terbatas pada DO draft di gudang yang sama.
+     */
+    private function committedTaskQuery(
+        WarehousePickWave $wave,
+        int $warehouseId,
+        int $productId,
+        ?int $lotId,
+    ): Builder {
+        return WarehousePickTask::query()
+            ->where('product_id', $productId)
+            ->where('status', '!=', WarehousePickTask::STATUS_CANCELLED)
+            ->where('warehouse_pick_wave_id', '!=', (int) $wave->id)
+            ->when(
+                $lotId === null,
+                fn ($query) => $query->whereNull('product_lot_id'),
+                fn ($query) => $query->where('product_lot_id', $lotId),
+            )
+            ->whereHas('wave', fn ($query) => $query
+                ->where('warehouse_id', $warehouseId)
+                ->whereIn('status', WarehousePickWave::ACTIVE_STATUSES))
+            ->whereHas('deliveryOrder', fn ($query) => $query->where('status', DeliveryOrder::STATUS_DRAFT));
     }
 
     private function binKey(int $productId, ?int $lotId): string

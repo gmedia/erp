@@ -1303,6 +1303,7 @@
     "wms_api.pick_qty_exceeds_requested": "The picked quantity cannot exceed the requested quantity.",
     "wms_api.pick_scan_bin_mismatch": "The scanned bin code does not match the task source bin.",
     "wms_api.pick_scan_product_mismatch": "The scanned product or lot code does not match the task.",
+    "wms_api.pick_wave_in_use": "This record is still referenced by an active warehouse pick wave or task.",
     "payment_gateway_api.driver_not_registered": "The payment gateway driver :driver is not registered.",
     "payment_gateway_api.config_not_found": "The payment gateway configuration was not found.",
     "payment_gateway_api.config_inactive": "The payment gateway configuration is not active.",
