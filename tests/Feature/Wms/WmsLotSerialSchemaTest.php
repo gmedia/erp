@@ -169,11 +169,34 @@ it('down() migrasi lot serial melepas tabel dan tiga kolom products, lalu up() m
         : null;
     $rolledBackDependent = false;
 
+    $qcInspectionFile = '2027_01_12_000002_create_qc_inspections_table.php';
+    $qcInspection = is_file(database_path("migrations/{$qcInspectionFile}"))
+        ? wmsMigration($qcInspectionFile)
+        : null;
+    $rolledBackQcInspection = false;
+
+    $qcInspectionPlanFile = '2027_01_12_000001_create_qc_inspection_plans_table.php';
+    $qcInspectionPlan = is_file(database_path("migrations/{$qcInspectionPlanFile}"))
+        ? wmsMigration($qcInspectionPlanFile)
+        : null;
+    $rolledBackQcInspectionPlan = false;
+
     try {
         // Migrasi 000044 menambah FK production_order_items.product_lot_id -> product_lots; lepas dulu sebelum 000020 down().
         if ($dependent !== null && Schema::hasColumn('production_order_items', 'product_lot_id')) {
             $dependent->down();
             $rolledBackDependent = true;
+        }
+
+        // T6B-PR3 menambah FK qc_inspections.product_lot_id -> product_lots; lepas anak sebelum induk.
+        if ($qcInspection !== null && Schema::hasTable('qc_inspections')) {
+            $qcInspection->down();
+            $rolledBackQcInspection = true;
+        }
+
+        if ($qcInspectionPlan !== null && Schema::hasTable('qc_inspection_plans')) {
+            $qcInspectionPlan->down();
+            $rolledBackQcInspectionPlan = true;
         }
 
         $migration->down();
@@ -188,6 +211,14 @@ it('down() migrasi lot serial melepas tabel dan tiga kolom products, lalu up() m
     } finally {
         if (! Schema::hasTable('product_lots')) {
             $migration->up();
+        }
+
+        if ($rolledBackQcInspectionPlan && $qcInspectionPlan !== null) {
+            $qcInspectionPlan->up();
+        }
+
+        if ($rolledBackQcInspection && $qcInspection !== null) {
+            $qcInspection->up();
         }
 
         if ($rolledBackDependent && $dependent !== null) {
