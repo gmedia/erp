@@ -21,6 +21,7 @@ use App\Models\WarehousePickTask;
 use App\Models\WarehousePickTaskAllocation;
 use App\Models\WarehousePickWave;
 use App\Support\Access\BranchScopeResolver;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -73,7 +74,7 @@ class WarehousePickWaveController extends Controller
         );
         $query->when(
             $validated['search'] ?? null,
-            fn (Builder $builder, mixed $search) => $builder->where('wave_number', 'like', '%' . $search . '%'),
+            fn (Builder $builder, mixed $search) => $builder->where('wave_number', 'like', '%' . addcslashes((string) $search, '%_\\') . '%'),
         );
 
         $perPage = (int) ($validated['per_page'] ?? 50);
@@ -150,8 +151,13 @@ class WarehousePickWaveController extends Controller
 
         $excludedItemIds = array_values(array_unique([...$assignedItemIds, ...$assignedAllocationItemIds]));
 
-        $orders = DeliveryOrder::query()
-            ->where('company_id', $companyId)
+        $orders = DeliveryOrder::query();
+
+        // DO draft legacy tanpa `company_id` dianggap milik perusahaan default (CompanyQueryScope),
+        // selaras filter daftar; bukan hanya `where company_id = aktif`.
+        CompanyQueryScope::apply($orders, $companyId);
+
+        $orders = $orders
             ->where('warehouse_id', $warehouseId)
             ->where('status', DeliveryOrder::STATUS_DRAFT)
             ->whereHas('items', function (Builder $query) use ($excludedItemIds): void {
@@ -174,7 +180,7 @@ class WarehousePickWaveController extends Controller
                 'ulid' => $order->ulid,
                 'delivery_number' => $order->delivery_number,
                 'delivery_date' => $order->delivery_date->toDateString(),
-                'customer_name' => $order->customer->name,
+                'customer_name' => $order->customer?->name,
                 'item_count' => (int) $order->items_count,
             ])->values(),
         ]);

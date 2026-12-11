@@ -6,6 +6,7 @@ import { Helmet } from 'react-helmet-async';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { PageHeader } from '@/components/common/PageHeader';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -17,9 +18,11 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import type { PickListDocument } from '@/components/wms/wms-types';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/contexts/i18n-context';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
+import { parseApiError } from '@/utils/errorHandling';
 
 export default function WmsPickListPage() {
     const { t } = useTranslation();
@@ -75,6 +78,37 @@ export default function WmsPickListPage() {
                         </>
                     }
                 />
+
+                {document.isLoading && (
+                    <div className="space-y-3">
+                        <Skeleton className="h-24 w-full" />
+                        <Skeleton className="h-48 w-full" />
+                    </div>
+                )}
+
+                {document.isError && (
+                    <Alert variant="destructive">
+                        <AlertTitle>
+                            {t('page.wms_pick_list.load_error')}
+                        </AlertTitle>
+                        <AlertDescription className="flex items-center justify-between gap-2">
+                            <span>{parseApiError(document.error).message}</span>
+                            <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => void document.refetch()}
+                            >
+                                {t('page.wms_pick_list.retry')}
+                            </Button>
+                        </AlertDescription>
+                    </Alert>
+                )}
+
+                {!document.isLoading && !document.isError && !pickList && (
+                    <p className="rounded-xl bg-card p-6 text-center text-sm text-muted-foreground">
+                        {t('page.wms_pick_list.empty')}
+                    </p>
+                )}
 
                 {pickList && (
                     <div className="space-y-4">

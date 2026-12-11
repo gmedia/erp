@@ -16,7 +16,7 @@ use App\Models\DeliveryOrder;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Models\WarehousePickTask;
-use App\Models\WarehousePickWave;
+use App\Models\WarehousePickTaskAllocation;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -218,15 +218,17 @@ class DeliveryOrderController extends Controller
     }
 
     /**
-     * FK tugas picking memakai RESTRICT: tolak hapus DO yang masih direferensikan wave/tugas aktif.
+     * FK tugas picking memakai RESTRICT: tolak hapus DO bila ADA tugas picking yang merujuknya,
+     * termasuk wave yang sudah completed/cancelled (baris task tetap memakai `delivery_order_id`).
      */
     private function guardNotInActivePickWave(DeliveryOrder $deliveryOrder): void
     {
         $inUse = WarehousePickTask::query()
             ->where('delivery_order_id', $deliveryOrder->id)
-            ->where('status', '!=', WarehousePickTask::STATUS_CANCELLED)
-            ->whereHas('wave', fn ($query) => $query->whereIn('status', WarehousePickWave::ACTIVE_STATUSES))
-            ->exists();
+            ->exists()
+            || WarehousePickTaskAllocation::query()
+                ->where('delivery_order_id', $deliveryOrder->id)
+                ->exists();
 
         if ($inUse) {
             throw ApiErrorException::translated(422, 'wms.pick_wave_in_use', 'wms_api.pick_wave_in_use');

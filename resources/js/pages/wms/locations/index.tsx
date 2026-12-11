@@ -371,15 +371,28 @@ export default function WmsLocationsPage() {
                         active.setPage(1);
                     }}
                     isLoading={active.query.isLoading}
-                    onAdd={() => {
-                        setEditing(null);
-                        setDialogOpen(true);
-                    }}
-                    onEdit={(record) => {
-                        setEditing(record);
-                        setDialogOpen(true);
-                    }}
-                    onDelete={(record) => setDeleting(record)}
+                    searchPlaceholder={t('common.search')}
+                    onAdd={
+                        can('warehouse_location.create')
+                            ? () => {
+                                  setEditing(null);
+                                  setDialogOpen(true);
+                              }
+                            : undefined
+                    }
+                    onEdit={
+                        can('warehouse_location.edit')
+                            ? (record) => {
+                                  setEditing(record as LocationRecord);
+                                  setDialogOpen(true);
+                              }
+                            : undefined
+                    }
+                    onDelete={
+                        can('warehouse_location.delete')
+                            ? (record) => setDeleting(record as LocationRecord)
+                            : undefined
+                    }
                     entityName={t(`page.wms_locations.tab_${entity}s`)}
                     searchPlaceholder="Search..."
                 />

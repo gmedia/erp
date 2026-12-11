@@ -221,6 +221,7 @@ export default function WmsPickWavesPage() {
                         setPage(1);
                     }}
                     filterValue={search}
+                    searchPlaceholder={t('common.search')}
                     filters={{}}
                     onFilterChange={() => undefined}
                     onResetFilters={() => {
