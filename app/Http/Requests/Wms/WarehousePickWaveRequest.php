@@ -59,7 +59,7 @@ class WarehousePickWaveRequest extends AuthorizedFormRequest
     {
         if ($this->isMethodSafe()) {
             return [
-                'warehouse_id' => ['nullable', 'integer', 'exists:warehouses,id'],
+                'warehouse_id' => ['nullable', 'integer', 'min:1'],
                 'status' => ['nullable', Rule::in(self::STATUSES)],
                 'picking_mode' => ['nullable', Rule::in(WarehousePickWave::PICKING_MODES)],
                 'search' => ['nullable', 'string', 'max:255'],
@@ -70,11 +70,11 @@ class WarehousePickWaveRequest extends AuthorizedFormRequest
 
         if ($this->isMethod('post') && $this->routeIs('warehouse-pick-waves.store')) {
             return [
-                'warehouse_id' => ['required', 'integer', 'exists:warehouses,id'],
+                'warehouse_id' => ['required', 'integer', 'min:1'],
                 'picking_mode' => ['sometimes', Rule::in(WarehousePickWave::PICKING_MODES)],
-                'staging_bin_id' => ['nullable', 'integer', 'exists:warehouse_bins,id'],
+                'staging_bin_id' => ['nullable', 'integer', 'min:1'],
                 'delivery_order_ids' => ['required', 'array', 'min:1', 'max:100'],
-                'delivery_order_ids.*' => ['required', 'integer', 'distinct', 'exists:delivery_orders,id'],
+                'delivery_order_ids.*' => ['required', 'integer', 'min:1', 'distinct'],
             ];
         }
 
@@ -129,9 +129,9 @@ class WarehousePickWaveRequest extends AuthorizedFormRequest
                 ->whereKey($warehouseId)
                 ->first(['id', 'branch_id', 'company_id']);
 
-            // Baris tidak ada: biarkan `rules()` (`exists`) menjawab 422, bukan 404 dari sini.
+            // Gudang tidak ada dan gudang perusahaan lain -> 422 identik (anti existence-oracle).
             if ($warehouse === null) {
-                return;
+                throw $this->scopeMismatch('warehouse_id');
             }
 
             $allowedBranchId = $this->allowedBranchId();
@@ -155,9 +155,9 @@ class WarehousePickWaveRequest extends AuthorizedFormRequest
         if ($stagingBinId !== null && $warehouseId !== null) {
             $bin = WarehouseBin::query()->whereKey($stagingBinId)->first(['id', 'warehouse_id']);
 
-            // Baris tidak ada: `rules()` (`exists`) -> 422.
+            // Bin tidak ada dan bin gudang lain -> 422 identik (anti existence-oracle).
             if ($bin === null) {
-                return;
+                throw $this->scopeMismatch('staging_bin_id');
             }
 
             if ((int) $bin->warehouse_id !== $warehouseId) {
@@ -185,9 +185,9 @@ class WarehousePickWaveRequest extends AuthorizedFormRequest
                 ->whereIn('id', $ids)
                 ->get(['id', 'warehouse_id', 'company_id', 'branch_id']);
 
-            // Ada ID yang tidak ada: `rules()` (`exists`) -> 422.
+            // Ada ID yang tidak ada / lintas perusahaan -> 422 identik (anti existence-oracle).
             if ($orders->count() !== count(array_unique($ids))) {
-                return;
+                throw $this->scopeMismatch('delivery_order_ids');
             }
 
             foreach ($orders as $order) {

@@ -9,7 +9,6 @@ use App\Models\FiscalYear;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Models\WarehousePickTask;
-use App\Models\WarehousePickWave;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
@@ -134,8 +133,9 @@ class SaveDeliveryOrderDraftAction
     }
 
     /**
-     * DO yang sudah direferensikan wave/tugas picking aktif tidak boleh diubah gudangnya atau
-     * dibuatkan ulang barisnya: rencana picking akan menunjuk baris/bin yang sudah basi.
+     * DO yang pernah direferensikan tugas picking tidak boleh diubah gudangnya atau dibuatkan ulang
+     * barisnya; baris task tetap memakai `delivery_order_id`/`delivery_order_item_id` (FK RESTRICT)
+     * sehingga mengganti baris akan menghasilkan HTTP 500, termasuk wave completed/cancelled.
      */
     private function assertNotLockedByActivePickWave(DeliveryOrder $delivery, array $header, ?array $items): void
     {
@@ -148,8 +148,6 @@ class SaveDeliveryOrderDraftAction
 
         $inUse = WarehousePickTask::query()
             ->where('delivery_order_id', $delivery->id)
-            ->where('status', '!=', WarehousePickTask::STATUS_CANCELLED)
-            ->whereHas('wave', fn ($query) => $query->whereIn('status', WarehousePickWave::ACTIVE_STATUSES))
             ->exists();
 
         if ($inUse) {

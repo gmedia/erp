@@ -60,9 +60,12 @@ class CreateWarehousePickWaveAction
             $this->assertStagingBin($attributes['staging_bin_id'] ?? null, $warehouse);
 
             $orderIds = array_map('intval', $attributes['delivery_order_ids']);
+            // Kunci DO lebih dulu (urutan id, cegah deadlock) SEBELUM cek status draft dan
+            // mengunci baris item, agar dua wave bersamaan tidak lolos cek status/duplikasi.
             $orders = DeliveryOrder::query()
                 ->whereIn('id', $orderIds)
                 ->orderBy('id')
+                ->lockForUpdate()
                 ->get();
 
             if ($orders->count() !== count(array_unique($orderIds))) {
