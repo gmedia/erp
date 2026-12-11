@@ -13,6 +13,7 @@ class VehicleLoanResource extends SimpleCrudResource
     {
         return [
             'id' => $this->resource->id,
+            'ulid' => $this->resource->ulid,
             'code' => $this->resource->code,
             'requester_id' => $this->resource->requester_id,
             'requester_name' => $this->resource->requester?->name,
