@@ -30,6 +30,7 @@ export interface Company {
     logo_url: string | null;
     is_default: boolean;
     is_active: boolean;
+    portal_enabled: boolean;
     branches_count?: number;
     subsidiaries_count?: number;
     created_at: string | null;
@@ -50,5 +51,6 @@ export interface CompanyPayload {
     acquisition_date: string | null;
     acquisition_exchange_rate: string | null;
     is_active: boolean;
+    portal_enabled: boolean;
     logo_upload_id?: string;
 }

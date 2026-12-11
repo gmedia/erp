@@ -43,6 +43,7 @@ export const companyFormSchema = z.object({
             message: 'validation.company.rate_format',
         }),
     is_active: z.boolean(),
+    portal_enabled: z.boolean(),
     logo_upload_id: z.string(),
 });
 
