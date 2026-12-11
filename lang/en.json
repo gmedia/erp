@@ -9296,6 +9296,8 @@
     "manufacturing.work_center_in_use": "This work center is used by BOM routing operations and cannot be deleted.",
     "manufacturing.bill_of_material_not_found": "The selected BOM line was not found in this company.",
     "manufacturing.bom_routing_in_use": "This BOM is used by a routing and cannot be deleted.",
+    "manufacturing.crp_end_before_start": "The end date must not be before the start date.",
+    "manufacturing.crp_range_too_long": "The CRP period must not exceed 366 days.",
     "company.cannot_delete_has_work_centers": "This company still has work centers and cannot be deleted.",
     "company.cannot_delete_has_bom_routings": "This company still has BOM routings and cannot be deleted.",
     "branch.cannot_delete_has_work_centers": "This branch still has work centers and cannot be deleted.",

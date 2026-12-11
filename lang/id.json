@@ -9296,6 +9296,8 @@
     "manufacturing.work_center_in_use": "Work center ini dipakai operasi routing BOM dan tidak dapat dihapus.",
     "manufacturing.bill_of_material_not_found": "Baris BOM yang dipilih tidak ditemukan pada perusahaan ini.",
     "manufacturing.bom_routing_in_use": "BOM ini dipakai routing dan tidak dapat dihapus.",
+    "manufacturing.crp_end_before_start": "Tanggal akhir tidak boleh sebelum tanggal mulai.",
+    "manufacturing.crp_range_too_long": "Periode CRP tidak boleh melebihi 366 hari.",
     "company.cannot_delete_has_work_centers": "Perusahaan ini masih memiliki work center dan tidak dapat dihapus.",
     "company.cannot_delete_has_bom_routings": "Perusahaan ini masih memiliki routing BOM dan tidak dapat dihapus.",
     "branch.cannot_delete_has_work_centers": "Cabang ini masih memiliki work center dan tidak dapat dihapus.",
