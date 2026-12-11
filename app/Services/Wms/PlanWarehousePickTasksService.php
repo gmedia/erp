@@ -556,7 +556,7 @@ class PlanWarehousePickTasksService
             ->selectRaw('source_bin_id, SUM(requested_qty) as qty')
             ->groupBy('source_bin_id')
             ->get() as $row) {
-            $committed[(int) $row->source_bin_id] = $this->amount($row->qty, self::SCALE);
+            $committed[(int) $row->getAttribute('source_bin_id')] = $this->amount($row->getAttribute('qty'), self::SCALE);
         }
 
         return $committed;
