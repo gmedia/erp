@@ -56,7 +56,7 @@ it('accepts return handover and condition tokens (the 20 MB limit applies at chu
     $handover = completedChunkedUpload($this->user, 'vehicle_loan_handover_photo', 'handover.jpg');
     $condition = completedChunkedUpload($this->user, 'vehicle_loan_condition_photo', 'condition.jpg');
 
-    $response = postJson("/api/vehicle-loans/pickups/{$pickup->id}/returns", [
+    $response = postJson("/api/vehicle-loans/pickups/{$pickup->ulid}/returns", [
         'handover_upload_id' => $handover->id,
         'condition_upload_id' => $condition->id,
         'incident' => false,

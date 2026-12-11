@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\VehicleDriver;
 use App\Models\VehicleLoan;
 use App\Models\VehicleLoanActivityLog;
+use App\Models\VehicleLoanReturn;
 use App\Models\VehicleUnit;
 use App\Notifications\GenericAppNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -59,12 +60,13 @@ it('manages vehicle drivers through the master API', function () {
         'is_active' => true,
     ])->assertCreated();
 
-    $id = $created->json('data.id');
+    $ulid = $created->json('data.ulid');
+    expect($ulid)->toBeString()->not->toBeEmpty();
 
     getJson('/api/vehicle-drivers')->assertOk();
-    getJson("/api/vehicle-drivers/{$id}")->assertOk();
+    getJson("/api/vehicle-drivers/{$ulid}")->assertOk();
 
-    putJson("/api/vehicle-drivers/{$id}", [
+    putJson("/api/vehicle-drivers/{$ulid}", [
         'employee_id' => $employee->id,
         'license_number' => 'SIM-222',
         'license_type' => 'B',
@@ -72,7 +74,7 @@ it('manages vehicle drivers through the master API', function () {
         'is_active' => false,
     ])->assertOk()->assertJsonPath('data.license_number', 'SIM-222');
 
-    deleteJson("/api/vehicle-drivers/{$id}")->assertNoContent();
+    deleteJson("/api/vehicle-drivers/{$ulid}")->assertNoContent();
 });
 
 it('manages vehicle units through the master API', function () {
@@ -86,12 +88,13 @@ it('manages vehicle units through the master API', function () {
         'is_active' => true,
     ])->assertCreated();
 
-    $id = $created->json('data.id');
+    $ulid = $created->json('data.ulid');
+    expect($ulid)->toBeString()->not->toBeEmpty();
 
     getJson('/api/vehicle-units')->assertOk();
-    getJson("/api/vehicle-units/{$id}")->assertOk();
+    getJson("/api/vehicle-units/{$ulid}")->assertOk();
 
-    putJson("/api/vehicle-units/{$id}", [
+    putJson("/api/vehicle-units/{$ulid}", [
         'asset_id' => $asset->id,
         'plate_number' => 'AB9999ZZ',
         'vehicle_type' => 'car',
@@ -99,7 +102,56 @@ it('manages vehicle units through the master API', function () {
         'is_active' => false,
     ])->assertOk()->assertJsonPath('data.plate_number', 'AB9999ZZ');
 
-    deleteJson("/api/vehicle-units/{$id}")->assertNoContent();
+    deleteJson("/api/vehicle-units/{$ulid}")->assertNoContent();
+});
+
+it('rejects numeric ids and unknown ulids when numeric route fallback is disabled', function () {
+    config(['ulid.numeric_route_fallback' => false]);
+
+    $driver = VehicleDriver::factory()->create();
+    $unit = VehicleUnit::factory()->create();
+    $loan = VehicleLoan::factory()->create([
+        'requester_id' => $this->user->id,
+        'status' => 'pickup_done',
+    ]);
+
+    $pickup = $loan->pickup()->create([
+        'requester_id' => $this->user->id,
+        'photo_mode' => 'with_driver',
+        'selfie_photo_path' => 'vehicle-loans/pickups/fallback-regression.jpg',
+        'selfie_photo_name' => 'selfie.jpg',
+        'picked_at' => now(),
+    ]);
+
+    $return = VehicleLoanReturn::factory()->create([
+        'pickup_id' => $pickup->id,
+        'vehicle_loan_id' => $loan->id,
+        'returner_id' => $this->user->id,
+        'handover_photo_path' => 'vehicle-loans/returns/fallback-regression.jpg',
+    ]);
+
+    Storage::disk('local')->put('vehicle-loans/pickups/fallback-regression.jpg', 'image-bytes');
+    Storage::disk('local')->put('vehicle-loans/returns/fallback-regression.jpg', 'image-bytes');
+
+    $unknownUlid = strtolower((string) Str::ulid());
+
+    getJson("/api/vehicle-drivers/{$driver->id}")->assertNotFound();
+    getJson("/api/vehicle-units/{$unit->id}")->assertNotFound();
+    getJson("/api/vehicle-loans/{$loan->id}")->assertNotFound();
+    get("/api/vehicle-loans/photos/pickups/{$pickup->id}")->assertNotFound();
+    get("/api/vehicle-loans/photos/returns/{$return->id}/handover")->assertNotFound();
+
+    getJson("/api/vehicle-drivers/{$unknownUlid}")->assertNotFound();
+    getJson("/api/vehicle-units/{$unknownUlid}")->assertNotFound();
+    getJson("/api/vehicle-loans/{$unknownUlid}")->assertNotFound();
+    get("/api/vehicle-loans/photos/pickups/{$unknownUlid}")->assertNotFound();
+    get("/api/vehicle-loans/photos/returns/{$unknownUlid}/handover")->assertNotFound();
+
+    getJson("/api/vehicle-drivers/{$driver->ulid}")->assertOk();
+    getJson("/api/vehicle-units/{$unit->ulid}")->assertOk();
+    getJson("/api/vehicle-loans/{$loan->ulid}")->assertOk();
+    get("/api/vehicle-loans/photos/pickups/{$pickup->ulid}")->assertOk();
+    get("/api/vehicle-loans/photos/returns/{$return->ulid}/handover")->assertOk();
 });
 
 it('exposes mobile config and assignment options', function () {
@@ -127,13 +179,13 @@ it('lists filters shows updates and cancels loans', function () {
     getJson('/api/vehicle-loans')->assertOk();
     getJson('/api/vehicle-loans?status=draft&mine=1')->assertOk();
     getJson('/api/vehicle-loans/my')->assertOk();
-    getJson("/api/vehicle-loans/{$loan->id}")->assertOk();
+    getJson("/api/vehicle-loans/{$loan->ulid}")->assertOk();
 
-    putJson("/api/vehicle-loans/{$loan->id}", [
+    putJson("/api/vehicle-loans/{$loan->ulid}", [
         'purpose' => 'Perjalanan dinas ke cabang',
     ])->assertOk()->assertJsonPath('data.purpose', 'Perjalanan dinas ke cabang');
 
-    deleteJson("/api/vehicle-loans/{$loan->id}")->assertOk();
+    deleteJson("/api/vehicle-loans/{$loan->ulid}")->assertOk();
 
     $this->assertDatabaseHas('vehicle_loans', [
         'id' => $loan->id,
@@ -161,7 +213,7 @@ it('completes pickup, key handover and return', function () {
 
     $selfie = completedChunkedUpload($this->user, 'vehicle_loan_selfie', 'selfie.jpg');
 
-    postJson("/api/vehicle-loans/{$loan->id}/pickups", [
+    postJson("/api/vehicle-loans/{$loan->ulid}/pickups", [
         'photo_mode' => 'with_driver',
         'selfie_upload_id' => $selfie->id,
     ])->assertCreated();
@@ -193,7 +245,7 @@ it('completes pickup, key handover and return', function () {
     ]);
     Sanctum::actingAs($security, ['*']);
 
-    postJson("/api/vehicle-loans/pickups/{$pickup->id}/handover")->assertOk();
+    postJson("/api/vehicle-loans/pickups/{$pickup->ulid}/handover")->assertOk();
     expect($pickup->fresh()->key_handover_at)->not->toBeNull();
 
     Sanctum::actingAs($this->user, ['*']);
@@ -201,7 +253,7 @@ it('completes pickup, key handover and return', function () {
     $handover = completedChunkedUpload($this->user, 'vehicle_loan_handover_photo', 'handover.jpg');
     $condition = completedChunkedUpload($this->user, 'vehicle_loan_condition_photo', 'condition.jpg');
 
-    postJson("/api/vehicle-loans/pickups/{$pickup->id}/returns", [
+    postJson("/api/vehicle-loans/pickups/{$pickup->ulid}/returns", [
         'handover_upload_id' => $handover->id,
         'condition_upload_id' => $condition->id,
         'incident' => false,
@@ -229,7 +281,7 @@ it('streams private photos only to authorized users', function () {
         'picked_at' => now(),
     ]);
 
-    get("/api/vehicle-loans/photos/pickups/{$pickup->id}")->assertOk();
+    get("/api/vehicle-loans/photos/pickups/{$pickup->ulid}")->assertOk();
 
     $this->assertDatabaseHas('vehicle_loan_activity_logs', [
         'vehicle_loan_id' => $loan->id,
@@ -239,7 +291,7 @@ it('streams private photos only to authorized users', function () {
     $other = $this->createTestUserWithPermissions(['vehicle_loan']);
     Sanctum::actingAs($other, ['*']);
 
-    get("/api/vehicle-loans/photos/pickups/{$pickup->id}")->assertForbidden();
+    get("/api/vehicle-loans/photos/pickups/{$pickup->ulid}")->assertForbidden();
 });
 
 it('lets the current approver change driver and unit', function () {
@@ -286,7 +338,7 @@ it('lets the current approver change driver and unit', function () {
     $driver = VehicleDriver::factory()->create();
     $unit = VehicleUnit::factory()->create();
 
-    postJson("/api/vehicle-loans/{$loan->id}/review-assignment", [
+    postJson("/api/vehicle-loans/{$loan->ulid}/review-assignment", [
         'driver_id' => $driver->id,
         'vehicle_unit_id' => $unit->id,
         'review_notes' => 'Assigned by approver',
@@ -346,7 +398,7 @@ it('exposes approval timeline and activity logs on detail', function () {
         'actor_user_id' => $this->user->id,
     ]);
 
-    getJson("/api/vehicle-loans/{$loan->id}")
+    getJson("/api/vehicle-loans/{$loan->ulid}")
         ->assertOk()
         ->assertJsonPath('data.approval_requests.0.steps.0.step_order', 1)
         ->assertJsonPath('data.approval_requests.0.steps.0.approver_name', $this->user->name)
@@ -442,7 +494,7 @@ it('honors notification preferences', function () {
         'status' => 'draft',
     ]);
 
-    postJson("/api/vehicle-loans/{$loan->id}/submit")->assertOk();
+    postJson("/api/vehicle-loans/{$loan->ulid}/submit")->assertOk();
 
     expect(
         DatabaseNotification::where('notifiable_id', $approver->id)
@@ -471,7 +523,7 @@ it('returns not_draft when updating a loan that is no longer draft', function ()
         'status' => 'submitted',
     ]);
 
-    putJson("/api/vehicle-loans/{$loan->id}", [
+    putJson("/api/vehicle-loans/{$loan->ulid}", [
         'purpose' => 'Perubahan setelah diajukan',
     ])
         ->assertStatus(422)
@@ -485,7 +537,7 @@ it('returns not_cancellable when cancelling a loan that is not draft or rejected
         'status' => 'approved',
     ]);
 
-    deleteJson("/api/vehicle-loans/{$loan->id}")
+    deleteJson("/api/vehicle-loans/{$loan->ulid}")
         ->assertStatus(422)
         ->assertJsonPath('error_code', 'vehicle_loan.not_cancellable')
         ->assertJsonPath('message', 'Only draft or rejected loans can be cancelled.');
@@ -497,7 +549,7 @@ it('returns approval_request_not_found when reviewing a loan without approval re
         'status' => 'in_progress',
     ]);
 
-    postJson("/api/vehicle-loans/{$loan->id}/review-assignment", [
+    postJson("/api/vehicle-loans/{$loan->ulid}/review-assignment", [
         'driver_id' => VehicleDriver::factory()->create()->id,
         'vehicle_unit_id' => VehicleUnit::factory()->create()->id,
     ])
@@ -512,7 +564,7 @@ it('returns only_requester_can_perform_action when another user submits the loan
         'status' => 'draft',
     ]);
 
-    postJson("/api/vehicle-loans/{$loan->id}/submit")
+    postJson("/api/vehicle-loans/{$loan->ulid}/submit")
         ->assertStatus(403)
         ->assertJsonPath('error_code', 'vehicle_loan.only_requester_can_perform_action')
         ->assertJsonPath('message', 'Only the requester can perform this action.');

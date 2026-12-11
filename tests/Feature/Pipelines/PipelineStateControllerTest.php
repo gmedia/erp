@@ -127,7 +127,7 @@ it('cannot update a pipeline state belonging to another pipeline', function () {
         'type' => 'final',
     ];
 
-    $response = $this->actingAs($this->user)->putJson("/api/pipelines/{$pipeline2->id}/states/{$state->id}", $payload);
+    $response = $this->actingAs($this->user)->putJson("/api/pipelines/{$pipeline2->ulid}/states/{$state->id}", $payload);
 
     $response->assertStatus(404);
 });
