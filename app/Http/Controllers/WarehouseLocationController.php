@@ -321,6 +321,23 @@ class WarehouseLocationController extends Controller
         ) {
             throw $this->locationInUse();
         }
+
+        // FK goods_receipt_items/delivery_order_items.warehouse_bin_id bersifat RESTRICT: bin yang
+        // masih dirujuk baris dokumen draft tidak boleh dipindah gudang.
+        if (
+            $location instanceof WarehouseBin
+            && $warehouseChanged
+            && (
+                GoodsReceiptItem::query()->where('warehouse_bin_id', $location->id)->exists()
+                || DeliveryOrderItem::query()->where('warehouse_bin_id', $location->id)->exists()
+            )
+        ) {
+            throw ApiErrorException::translated(
+                422,
+                'wms.bin_has_stock_documents',
+                'wms_api.bin_has_stock_documents',
+            );
+        }
     }
 
     /**

@@ -513,8 +513,8 @@ class StockPostingService
                 ->value('unit_cost'));
 
             $item->forceFill([
-                'unit_cost' => bcadd($unitCost, '0', 2),
-                'cogs_amount' => bcmul($quantity, $unitCost, 2),
+                'unit_cost' => BcMath::round($unitCost, 2),
+                'cogs_amount' => BcMath::round(bcmul($quantity, $unitCost, 6), 2),
             ])->save();
         }
 
@@ -691,7 +691,7 @@ class StockPostingService
 
             $item->forceFill([
                 'unit_cost' => $unitCost,
-                'cogs_amount' => bcmul($quantity, $this->decimalString((string) $unitCost), 2),
+                'cogs_amount' => BcMath::round(bcmul($quantity, $this->decimalString((string) $unitCost), 6), 2),
             ])->save();
 
             $scopes[] = [(int) $item->product_id, (int) $salesReturn->warehouse_id];

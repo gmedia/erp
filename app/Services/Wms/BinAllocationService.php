@@ -153,6 +153,11 @@ class BinAllocationService
             return $a <=> $b;
         });
 
+        $this->lockBins(array_map(
+            static fn (string $key): int => (int) explode(':', $key)[2],
+            array_keys($required),
+        ));
+
         foreach ($required as $key => $quantity) {
             [$productId, $warehouseId, $binId] = array_map('intval', explode(':', $key));
 
@@ -189,19 +194,34 @@ class BinAllocationService
             $scopes,
         )));
 
-        if ($binIds !== []) {
-            WarehouseBin::query()->whereIn('id', $binIds)->orderBy('id')->lockForUpdate()->get(['id']);
-        }
+        $this->lockBins($binIds);
 
         foreach (array_keys($checked) as $key) {
             [$productId, $warehouseId, $binId] = array_map('intval', explode(':', (string) $key));
 
-            $available = $this->binNetQuantities($warehouseId, $productId, [$binId])[$binId] ?? self::ZERO;
+            // Current read (SELECT ... FOR UPDATE) supaya REPEATABLE READ tidak memakai snapshot
+            // lama yang tidak melihat movement dari transaksi lain yang baru commit.
+            $available = $this->lockedBinBalance($productId, $warehouseId, $binId);
 
             if (bccomp($available, self::ZERO, self::SCALE) < 0) {
                 $this->throwBinInsufficient($binId, $productId, $available, self::ZERO);
             }
         }
+    }
+
+    /**
+     * Kunci baris `warehouse_bins` berurutan id. Dipakai oleh jalur validasi pra- dan pasca-posting
+     * dengan urutan identik agar tidak terjadi deadlock AB-BA antar transaksi konkuren.
+     *
+     * @param  list<int>  $binIds
+     */
+    private function lockBins(array $binIds): void
+    {
+        if ($binIds === []) {
+            return;
+        }
+
+        WarehouseBin::query()->whereIn('id', $binIds)->orderBy('id')->lockForUpdate()->get(['id']);
     }
 
     /**
@@ -353,7 +373,7 @@ class BinAllocationService
                 ? bcsub('0', $quantity, self::LOT_SCALE)
                 : $quantity;
 
-            $expiryByLot[$lotId] = (string) $row->expiry_date;
+            $expiryByLot[$lotId] = $row->expiry_date !== null ? (string) $row->expiry_date : null;
             $netByBinLot[$binId][$lotId] = bcadd($netByBinLot[$binId][$lotId] ?? '0', $signed, self::LOT_SCALE);
         }
 
@@ -367,7 +387,10 @@ class BinAllocationService
 
                 $expiry = $expiryByLot[$lotId] ?? null;
 
-                if ($expiry === null) {
+                // Lot tanpa expiry_date (non-expiring) tidak boleh menang FEFO: abaikan dari map
+                // expiry terdekat agar bin yang hanya berisi lot non-expiring mendapat `null`
+                // (diurutkan SETELAH bin berlot bertanggal oleh sortByNearestExpiry).
+                if ($expiry === null || $expiry === '') {
                     continue;
                 }
 

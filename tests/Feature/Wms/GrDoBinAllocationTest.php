@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\DeliveryOrder;
 use App\Models\FiscalYear;
 use App\Models\GoodsReceipt;
+use App\Models\GoodsReceiptItem;
 use App\Models\Product;
 use App\Models\ProductLot;
 use App\Models\PurchaseOrder;
@@ -677,4 +678,204 @@ it('copies the bin to the sales reversal when the delivery order is reversed', f
 
     expect($reversal->warehouse_bin_id)->toBe($bin->id)
         ->and(grdoBinNet($product->id, $warehouse->id, $bin->id))->toBe('10.00');
+});
+
+it('prefers a dated active lot over a non-expiring lot in FEFO', function () {
+    $fiscalYear = grdoBinFiscalYear();
+    grdoBinAccounts($fiscalYear);
+    [$company, $branch] = grdoBinCompanyBranch();
+    grdoBinActingUser($branch);
+    $warehouse = grdoBinWarehouse($branch);
+    $zone = grdoBinZone($warehouse);
+    // Bin non-expiring sengaja pick_sequence lebih kecil agar kegagalan FEFO terasa (bukan tie-break).
+    $nonExpiringBin = grdoBinBin($zone, ['pick_sequence' => 10]);
+    $datedBin = grdoBinBin($zone, ['pick_sequence' => 100]);
+    $product = Product::factory()->create([
+        'type' => 'finished_good',
+        'tracking_mode' => Product::TRACKING_LOT,
+        'picking_strategy' => Product::PICKING_FEFO,
+    ]);
+
+    $nonExpiringLot = ProductLot::query()->create([
+        'branch_id' => $branch->id,
+        'company_id' => $company->id,
+        'product_id' => $product->id,
+        'warehouse_id' => $warehouse->id,
+        'lot_number' => 'LOT-NO-EXPIRY',
+        'expiry_date' => null,
+        'qty_on_hand' => '10.00',
+        'qty_reserved' => '0.00',
+        'unit_cost' => '5000.00',
+        'status' => ProductLot::STATUS_ACTIVE,
+    ]);
+    $datedLot = ProductLot::query()->create([
+        'branch_id' => $branch->id,
+        'company_id' => $company->id,
+        'product_id' => $product->id,
+        'warehouse_id' => $warehouse->id,
+        'lot_number' => 'LOT-DATED',
+        'expiry_date' => '2027-06-01',
+        'qty_on_hand' => '10.00',
+        'qty_reserved' => '0.00',
+        'unit_cost' => '5000.00',
+        'status' => ProductLot::STATUS_ACTIVE,
+    ]);
+
+    $nonExpiringMovement = grdoBinSeedStock($product, $warehouse, $nonExpiringBin, '10.00', '2026-01-05', '10.00');
+    $datedMovement = grdoBinSeedStock($product, $warehouse, $datedBin, '10.00', '2026-01-10', '20.00');
+
+    StockMovementLot::query()->create([
+        'stock_movement_id' => $nonExpiringMovement->id,
+        'product_lot_id' => $nonExpiringLot->id,
+        'quantity' => '10.00',
+        'unit_cost' => '5000.00',
+    ]);
+    StockMovementLot::query()->create([
+        'stock_movement_id' => $datedMovement->id,
+        'product_lot_id' => $datedLot->id,
+        'quantity' => '10.00',
+        'unit_cost' => '5000.00',
+    ]);
+
+    $context = grdoBinConfirmedOrder($company, $branch, $warehouse, $product, '5.00');
+
+    // Lot bertanggal harus menang FEFO walau lot non-expiring ada di bin dengan pick_sequence lebih kecil.
+    postJson('/api/delivery-orders', [
+        ...grdoBinDraftPayload($warehouse, $context['item'], '4.00', ['auto_allocate_bin' => true]),
+        'sales_order_id' => $context['order']->id,
+    ])->assertCreated()->assertJsonPath('data.items.0.warehouse_bin_id', $datedBin->id);
+});
+
+it('excludes expired and quarantined lots from FEFO ranking', function () {
+    $fiscalYear = grdoBinFiscalYear();
+    grdoBinAccounts($fiscalYear);
+    [$company, $branch] = grdoBinCompanyBranch();
+    grdoBinActingUser($branch);
+    $warehouse = grdoBinWarehouse($branch);
+    $zone = grdoBinZone($warehouse);
+    $expiredBin = grdoBinBin($zone, ['pick_sequence' => 1]);
+    $quarantinedBin = grdoBinBin($zone, ['pick_sequence' => 2]);
+    $activeBin = grdoBinBin($zone, ['pick_sequence' => 100]);
+    $product = Product::factory()->create([
+        'type' => 'finished_good',
+        'tracking_mode' => Product::TRACKING_LOT,
+        'picking_strategy' => Product::PICKING_FEFO,
+    ]);
+
+    $expiredLot = ProductLot::query()->create([
+        'branch_id' => $branch->id,
+        'company_id' => $company->id,
+        'product_id' => $product->id,
+        'warehouse_id' => $warehouse->id,
+        'lot_number' => 'LOT-EXPIRED',
+        'expiry_date' => '2025-12-31',
+        'qty_on_hand' => '10.00',
+        'qty_reserved' => '0.00',
+        'unit_cost' => '5000.00',
+        'status' => ProductLot::STATUS_ACTIVE,
+    ]);
+    $quarantinedLot = ProductLot::query()->create([
+        'branch_id' => $branch->id,
+        'company_id' => $company->id,
+        'product_id' => $product->id,
+        'warehouse_id' => $warehouse->id,
+        'lot_number' => 'LOT-QUARANTINE',
+        'expiry_date' => '2026-06-01',
+        'qty_on_hand' => '10.00',
+        'qty_reserved' => '0.00',
+        'unit_cost' => '5000.00',
+        'status' => 'quarantine',
+    ]);
+    $activeLot = ProductLot::query()->create([
+        'branch_id' => $branch->id,
+        'company_id' => $company->id,
+        'product_id' => $product->id,
+        'warehouse_id' => $warehouse->id,
+        'lot_number' => 'LOT-ACTIVE',
+        'expiry_date' => '2027-06-01',
+        'qty_on_hand' => '10.00',
+        'qty_reserved' => '0.00',
+        'unit_cost' => '5000.00',
+        'status' => ProductLot::STATUS_ACTIVE,
+    ]);
+
+    $expiredMovement = grdoBinSeedStock($product, $warehouse, $expiredBin, '10.00', '2026-01-05', '10.00');
+    $quarantinedMovement = grdoBinSeedStock($product, $warehouse, $quarantinedBin, '10.00', '2026-01-06', '20.00');
+    $activeMovement = grdoBinSeedStock($product, $warehouse, $activeBin, '10.00', '2026-01-10', '30.00');
+
+    StockMovementLot::query()->create([
+        'stock_movement_id' => $expiredMovement->id,
+        'product_lot_id' => $expiredLot->id,
+        'quantity' => '10.00',
+        'unit_cost' => '5000.00',
+    ]);
+    StockMovementLot::query()->create([
+        'stock_movement_id' => $quarantinedMovement->id,
+        'product_lot_id' => $quarantinedLot->id,
+        'quantity' => '10.00',
+        'unit_cost' => '5000.00',
+    ]);
+    StockMovementLot::query()->create([
+        'stock_movement_id' => $activeMovement->id,
+        'product_lot_id' => $activeLot->id,
+        'quantity' => '10.00',
+        'unit_cost' => '5000.00',
+    ]);
+
+    $context = grdoBinConfirmedOrder($company, $branch, $warehouse, $product, '5.00');
+
+    // Lot kedaluwarsa & karantina dipangkas walau expiry/pick_sequence-nya lebih dulu.
+    postJson('/api/delivery-orders', [
+        ...grdoBinDraftPayload($warehouse, $context['item'], '4.00', ['auto_allocate_bin' => true]),
+        'sales_order_id' => $context['order']->id,
+    ])->assertCreated()->assertJsonPath('data.items.0.warehouse_bin_id', $activeBin->id);
+});
+
+it('blocks bin reparenting when referenced by a draft goods receipt or delivery order item', function () {
+    $fiscalYear = grdoBinFiscalYear();
+    grdoBinAccounts($fiscalYear);
+    [$company, $branch] = grdoBinCompanyBranch();
+    $warehouseA = grdoBinWarehouse($branch);
+    $warehouseB = grdoBinWarehouse($branch);
+    $zoneB = grdoBinZone($warehouseB);
+    grdoBinActingUser($branch);
+
+    // Draft goods receipt item referencing its bin.
+    $goodsReceiptBin = grdoBinBin(grdoBinZone($warehouseA));
+    $goodsReceiptContext = grdoBinGoodsReceiptContext($warehouseA);
+    GoodsReceiptItem::factory()->create([
+        'goods_receipt_id' => $goodsReceiptContext['goodsReceipt']->id,
+        'purchase_order_item_id' => $goodsReceiptContext['purchaseOrderItem']->id,
+        'product_id' => $goodsReceiptContext['product']->id,
+        'unit_id' => $goodsReceiptContext['unit']->id,
+        'warehouse_bin_id' => $goodsReceiptBin->id,
+    ]);
+
+    // Draft delivery order item referencing its bin.
+    $deliveryOrderBin = grdoBinBin(grdoBinZone($warehouseA));
+    $product = Product::factory()->create(['type' => 'finished_good']);
+    $orderContext = grdoBinConfirmedOrder($company, $branch, $warehouseA, $product, '5.00');
+    postJson('/api/delivery-orders', [
+        ...grdoBinDraftPayload($warehouseA, $orderContext['item'], '2.00', ['warehouse_bin_id' => $deliveryOrderBin->id]),
+        'sales_order_id' => $orderContext['order']->id,
+    ])->assertCreated()->assertJsonPath('data.items.0.warehouse_bin_id', $deliveryOrderBin->id);
+
+    Sanctum::actingAs(CreatesBranchScopedUser::make($branch->id, ['warehouse_location', 'warehouse_location.edit']));
+
+    putJson("/api/warehouse-bins/{$goodsReceiptBin->ulid}", [
+        'warehouse_id' => $warehouseB->id,
+        'warehouse_zone_id' => $zoneB->id,
+    ])
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'wms.bin_has_stock_documents');
+
+    putJson("/api/warehouse-bins/{$deliveryOrderBin->ulid}", [
+        'warehouse_id' => $warehouseB->id,
+        'warehouse_zone_id' => $zoneB->id,
+    ])
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'wms.bin_has_stock_documents');
+
+    expect((int) WarehouseBin::query()->whereKey($goodsReceiptBin->id)->value('warehouse_id'))->toBe($warehouseA->id)
+        ->and((int) WarehouseBin::query()->whereKey($deliveryOrderBin->id)->value('warehouse_id'))->toBe($warehouseA->id);
 });
