@@ -1657,6 +1657,11 @@ class PermissionSeeder extends Seeder
                 'child' => [],
             ],
             [
+                'name' => 'subcontract_goods_receipt',
+                'display_name' => 'Penerimaan Barang Jadi Subkontrak',
+                'child' => [],
+            ],
+            [
                 'name' => 'payment_gateway_config',
                 'display_name' => 'Konfigurasi Payment Gateway',
                 'child' => [

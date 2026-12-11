@@ -36,6 +36,7 @@ use Illuminate\Support\Carbon;
  * @property-read ProductionOrder|null $productionOrder
  * @property-read Collection<int, SubcontractOrderItem> $items
  * @property-read Collection<int, SubcontractComponentIssue> $componentIssues
+ * @property-read Collection<int, GoodsReceipt> $goodsReceipts
  */
 class SubcontractOrder extends Model
 {
@@ -147,6 +148,11 @@ class SubcontractOrder extends Model
     public function componentIssues(): HasMany
     {
         return $this->hasMany(SubcontractComponentIssue::class);
+    }
+
+    public function goodsReceipts(): HasMany
+    {
+        return $this->hasMany(GoodsReceipt::class);
     }
 
     public function canTransitionTo(string $status): bool
