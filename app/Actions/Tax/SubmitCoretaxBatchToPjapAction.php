@@ -8,10 +8,18 @@ use App\Models\CoretaxExportBatch;
 use App\Models\CoretaxExportTemplate;
 use App\Models\PjapConfig;
 use App\Models\PjapSubmission;
+use App\Models\PosOrder;
+use App\Models\PosOrderItem;
+use App\Models\PosRefund;
+use App\Models\PosRefundItem;
+use App\Models\TaxDocumentLine;
 use App\Models\TaxInvoice;
+use App\Models\TaxRule;
 use App\Models\WithholdingTaxSlip;
 use App\Services\Pjap\Drivers\GenericHttpsPjapSubmissionDriver;
+use App\Services\Webhooks\WebhookUrlValidator;
 use App\Support\Company\CompanyQueryScope;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -57,25 +65,54 @@ class SubmitCoretaxBatchToPjapAction
             throw ApiErrorException::translated(422, 'tax.pjap_disabled', 'tax.pjap_disabled');
         }
 
-        $this->assertBatchInCompany($batch, $companyId);
-        $this->assertU6Gate($batch);
+        // Tolak endpoint tidak aman SEBELUM baris `pending` dibuat agar percobaan SSRF tidak
+        // meninggalkan jejak submission. Driver mengulang guard ini tepat sebelum kirim.
+        $endpoint = trim((string) $config->endpoint_url);
 
-        $idempotencyKey = $this->idempotencyKey($batch);
-        $existing = PjapSubmission::query()
-            ->where('company_id', $companyId)
-            ->where('coretax_export_batch_id', $batch->id)
-            ->first();
-
-        if ($existing !== null && in_array($existing->status, PjapSubmission::IDEMPOTENT_STATUSES, true)) {
-            return $existing;
+        if ($endpoint !== '') {
+            app(WebhookUrlValidator::class)->validate($endpoint);
         }
 
+        $this->assertBatchInCompany($batch, $companyId);
+        $idempotencyKey = $this->idempotencyKey($batch);
         $driver = $this->driver($config);
 
-        $submission = $this->markPending($batch, $config, $companyId, $userId, $idempotencyKey, $existing);
+        // Kunci batch sebelum mengecek/membuat submission agar dua request paralel tidak mengirim
+        // dua kali (submission `pending` juga idempoten, jadi request kedua mendapat baris yang sama).
+        [$submission, $alreadySubmitted] = DB::transaction(function () use (
+            $batch,
+            $config,
+            $companyId,
+            $userId,
+            $idempotencyKey,
+        ): array {
+            $locked = CoretaxExportBatch::query()->whereKey($batch->getKey())->lockForUpdate()->firstOrFail();
+
+            $this->assertBatchInCompany($locked, $companyId);
+            $this->assertU6Gate($locked);
+
+            $existing = PjapSubmission::query()
+                ->where('company_id', $companyId)
+                ->where('coretax_export_batch_id', $locked->id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($existing !== null && in_array($existing->status, PjapSubmission::IDEMPOTENT_STATUSES, true)) {
+                return [$existing, true];
+            }
+
+            return [$this->markPending($locked, $config, $companyId, $userId, $idempotencyKey, $existing), false];
+        });
+
+        if ($alreadySubmitted) {
+            return $submission;
+        }
 
         try {
             $result = $driver->submit($config, $batch, $idempotencyKey);
+        } catch (ApiErrorException $exception) {
+            // SSRF guard dkk. harus tetap tampil sebagai 422, bukan disamarkan menjadi status failed.
+            throw $exception;
         } catch (Throwable $exception) {
             report($exception);
             $result = [
@@ -136,6 +173,149 @@ class SubmitCoretaxBatchToPjapAction
         if ($this->hasUnapprovedConstituentDocuments($batch)) {
             $this->failU6();
         }
+
+        // Defense-in-depth: persetujuan U6 bisa dicabut setelah batch selesai. Periksa ulang TaxRule
+        // seluruh dokumen konstituen (termasuk agregat Digunggung) tepat sebelum kirim.
+        $this->assertConstituentTaxRulesApproved($batch);
+    }
+
+    /**
+     * Pastikan seluruh TaxRule yang dirujuk dokumen konstituen batch masih disetujui konsultan.
+     * Bukti Potong PPh 21 payroll tidak memakai TaxRule (dihitung dari payroll), jadi dilewati.
+     */
+    private function assertConstituentTaxRulesApproved(CoretaxExportBatch $batch): void
+    {
+        if (in_array($batch->export_type, CoretaxExportTemplate::BUPOT21_TYPES, true)) {
+            return;
+        }
+
+        $ruleIds = $this->constituentTaxRuleIds($batch);
+
+        if ($ruleIds->isEmpty() || $ruleIds->contains(static fn (int $id): bool => $id <= 0)) {
+            $this->failU6();
+        }
+
+        $unique = $ruleIds->unique()->values();
+
+        $approvedCount = TaxRule::query()
+            ->whereIn('id', $unique->all())
+            ->whereNotNull('consultant_approved_at')
+            ->count();
+
+        if ($approvedCount !== $unique->count()) {
+            $this->failU6();
+        }
+    }
+
+    /**
+     * @return Collection<int, int>
+     */
+    private function constituentTaxRuleIds(CoretaxExportBatch $batch): Collection
+    {
+        $type = (string) $batch->export_type;
+
+        if (in_array($type, CoretaxExportTemplate::DIGUNGGUNG_TYPES, true)) {
+            return $this->digunggungTaxRuleIds($batch);
+        }
+
+        if (in_array($type, [
+            CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_XML,
+            CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_CSV,
+        ], true)) {
+            return WithholdingTaxSlip::query()
+                ->where('coretax_export_batch_id', $batch->id)
+                ->pluck('tax_rule_id')
+                ->map(static fn ($id): int => (int) $id)
+                ->unique()
+                ->values();
+        }
+
+        return $this->invoiceTaxRuleIds($batch);
+    }
+
+    /**
+     * Faktur/nota retur konstituen batch memakai TaxDocumentLine cabang yang sama; nota retur tanpa
+     * rincian sendiri mewarisi rincian faktur asal (selaras CoretaxBatchDatasetResolver).
+     *
+     * @return Collection<int, int>
+     */
+    private function invoiceTaxRuleIds(CoretaxExportBatch $batch): Collection
+    {
+        $invoices = TaxInvoice::query()
+            ->with('replacedTaxInvoice')
+            ->where('coretax_export_batch_id', $batch->id)
+            ->get();
+
+        $ruleIds = collect();
+
+        foreach ($invoices as $invoice) {
+            $ids = $this->invoiceLineTaxRuleIds($invoice);
+
+            if ($ids->isEmpty() && $invoice->document_kind === TaxInvoice::KIND_NOTA_RETUR) {
+                $replaced = $invoice->replacedTaxInvoice;
+
+                if ($replaced instanceof TaxInvoice) {
+                    $ids = $this->invoiceLineTaxRuleIds($replaced);
+                }
+            }
+
+            // Faktur tanpa rincian ber-TaxRule = fail-closed.
+            if ($ids->isEmpty()) {
+                return collect([0]);
+            }
+
+            $ruleIds = $ruleIds->merge($ids);
+        }
+
+        return $ruleIds
+            ->map(static fn ($id): int => (int) $id)
+            ->unique()
+            ->values();
+    }
+
+    /**
+     * @return Collection<int, int>
+     */
+    private function invoiceLineTaxRuleIds(TaxInvoice $invoice): Collection
+    {
+        return TaxDocumentLine::query()
+            ->where('branch_id', $invoice->branch_id)
+            ->where('taxable_type', (string) $invoice->source_type)
+            ->where('taxable_id', (int) $invoice->source_id)
+            ->where('is_withholding', false)
+            ->pluck('tax_rule_id')
+            ->map(static fn ($id): int => (int) $id)
+            ->unique()
+            ->values();
+    }
+
+    /**
+     * Baris agregat Digunggung merujuk TaxRule lewat item pesanan POS; refund memakai TaxRule dari
+     * item pesanan asal. Batch yang tidak punya pesanan/refund konstituen = fail-closed.
+     *
+     * @return Collection<int, int>
+     */
+    private function digunggungTaxRuleIds(CoretaxExportBatch $batch): Collection
+    {
+        $orderRuleIds = PosOrderItem::query()
+            ->whereIn('pos_order_id', PosOrder::query()
+                ->where('coretax_export_batch_id', $batch->id)
+                ->select('id'))
+            ->pluck('tax_rule_id')
+            ->map(static fn ($id): int => (int) $id);
+
+        $refundRuleIds = PosRefundItem::query()
+            ->with('orderItem:id,tax_rule_id')
+            ->whereIn('pos_refund_id', PosRefund::query()
+                ->where('coretax_export_batch_id', $batch->id)
+                ->select('id'))
+            ->get()
+            ->map(static fn (PosRefundItem $item): int => (int) ($item->orderItem?->tax_rule_id ?? 0));
+
+        return $orderRuleIds
+            ->merge($refundRuleIds)
+            ->unique()
+            ->values();
     }
 
     /**

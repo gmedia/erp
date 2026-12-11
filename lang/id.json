@@ -8640,6 +8640,8 @@
     "company.cannot_delete_has_employments": "Perusahaan ini masih memiliki data kepegawaian dan tidak dapat dihapus.",
     "company.cannot_delete_has_consolidation": "Perusahaan ini dipakai pada proses konsolidasi dan tidak dapat dihapus.",
     "company.cannot_delete_has_portal_accounts": "Perusahaan ini masih memiliki akun portal dan tidak dapat dihapus.",
+    "company.cannot_delete_has_pjap_config": "Perusahaan ini masih memiliki konfigurasi PJAP dan tidak dapat dihapus.",
+    "company.cannot_delete_has_pjap_submissions": "Perusahaan ini masih memiliki riwayat pengiriman PJAP dan tidak dapat dihapus.",
     "customer.cannot_delete_has_portal_accounts": "Pelanggan ini masih memiliki akun portal dan tidak dapat dihapus.",
     "supplier.cannot_delete_has_portal_accounts": "Pemasok ini masih memiliki akun portal dan tidak dapat dihapus.",
     "company.cannot_deactivate_default": "Perusahaan default tidak dapat dinonaktifkan atau dicabut status defaultnya.",

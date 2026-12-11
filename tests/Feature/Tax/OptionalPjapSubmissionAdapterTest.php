@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Tests\Traits\CreatesBranchScopedUser;
+use Tests\Traits\WebhookTestSupport;
 
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
@@ -143,6 +144,9 @@ function pjapCompletedBatch(
         Storage::disk((string) $batch->storage_disk)->put($batch->storage_path, pjapXmlDocument());
     }
 
+    // Dokumen konstituen nyata selalu ber-TaxRule yang disetujui U6 sebelum batch selesai.
+    pjapAttachApprovedRule($invoice);
+
     return ['batch' => $batch, 'template' => $template, 'invoice' => $invoice];
 }
 
@@ -160,6 +164,8 @@ function pjapFakeAccepted(): void
 
 beforeEach(function (): void {
     Storage::fake(ExportStorage::privateDiskName());
+    // Host `pjap.example.test` tidak punya DNS nyata; guard SSRF tetap diuji dengan IP privat literal.
+    WebhookTestSupport::fakeDns(['pjap.example.test' => ['93.184.216.34']]);
     Http::preventStrayRequests();
 });
 
@@ -491,6 +497,92 @@ test('PUT pjap-config menolak aktivasi tanpa endpoint', function (): void {
         'driver' => PjapConfig::DRIVER_GENERIC_HTTPS,
         'is_active' => true,
     ])->assertStatus(422)->assertJsonValidationErrors('endpoint_url');
+});
+
+test('PUT pjap-config parsial mempertahankan endpoint dan boleh aktivasi dengan endpoint tersimpan', function (): void {
+    $world = pjapWorld();
+    $config = pjapConfigRecord($world, ['is_active' => false]);
+    Sanctum::actingAs($world['user'], ['*']);
+
+    putJson('/api/tax/pjap-config', ['api_key' => 'pjap-api-key-baru-123'])
+        ->assertOk()
+        ->assertJsonPath('data.endpoint_url', 'https://pjap.example.test/v1/submissions')
+        ->assertJsonPath('data.is_active', false);
+
+    putJson('/api/tax/pjap-config', ['is_active' => true])
+        ->assertOk()
+        ->assertJsonPath('data.endpoint_url', 'https://pjap.example.test/v1/submissions')
+        ->assertJsonPath('data.is_active', true);
+
+    expect($config->refresh()->endpoint_url)->toBe('https://pjap.example.test/v1/submissions');
+});
+
+test('PUT pjap-config menolak endpoint http dan IP privat/metadata dengan 422', function (): void {
+    $world = pjapWorld();
+    Sanctum::actingAs($world['user'], ['*']);
+
+    putJson('/api/tax/pjap-config', [
+        'endpoint_url' => 'http://169.254.169.254/latest/meta-data',
+        'is_active' => true,
+    ])->assertStatus(422)->assertJsonPath('error_code', 'webhook.url_scheme_not_allowed');
+
+    putJson('/api/tax/pjap-config', [
+        'endpoint_url' => 'https://10.0.0.5/v1/submissions',
+        'is_active' => true,
+    ])->assertStatus(422)->assertJsonPath('error_code', 'webhook.url_ip_not_allowed');
+
+    $this->assertDatabaseCount('pjap_configs', 0);
+});
+
+test('submit-pjap menolak endpoint privat tersimpan dengan 422 tanpa membuat submission', function (): void {
+    $world = pjapWorld();
+    $ctx = pjapCompletedBatch($world);
+    pjapConfigRecord($world, ['endpoint_url' => 'https://10.0.0.5/v1/submissions']);
+
+    Sanctum::actingAs($world['user'], ['*']);
+
+    postJson("/api/coretax-exports/batches/{$ctx['batch']->ulid}/submit-pjap")
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'webhook.url_ip_not_allowed');
+
+    Http::assertNothingSent();
+    $this->assertDatabaseCount('pjap_submissions', 0);
+});
+
+test('submit-pjap menolak 403 batch Bukti Potong PPh 21 tanpa izin payroll sensitif', function (): void {
+    $world = pjapWorld();
+    $ctx = pjapCompletedBatch(
+        $world,
+        templateOverrides: ['export_type' => CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML],
+        batchOverrides: ['export_type' => CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML],
+    );
+    pjapConfigRecord($world);
+
+    Sanctum::actingAs($world['user'], ['*']);
+
+    postJson("/api/coretax-exports/batches/{$ctx['batch']->ulid}/submit-pjap")
+        ->assertForbidden()
+        ->assertJsonPath('error_code', 'permission.denied');
+
+    Http::assertNothingSent();
+    $this->assertDatabaseCount('pjap_submissions', 0);
+});
+
+test('submit-pjap menolak 422 tax.u6_review_required bila TaxRule konstituen dicabut', function (): void {
+    $world = pjapWorld();
+    $ctx = pjapCompletedBatch($world);
+    pjapConfigRecord($world);
+
+    TaxRule::query()->update(['consultant_approved_at' => null]);
+
+    Sanctum::actingAs($world['user'], ['*']);
+
+    postJson("/api/coretax-exports/batches/{$ctx['batch']->ulid}/submit-pjap")
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'tax.u6_review_required');
+
+    Http::assertNothingSent();
+    $this->assertDatabaseCount('pjap_submissions', 0);
 });
 
 // ---------------------------------------------------------------------------
