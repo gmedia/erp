@@ -5,6 +5,9 @@ use App\Actions\Tax\WithholdingTaxSlipAction;
 use App\Models\Company;
 use App\Models\CoretaxExportBatch;
 use App\Models\CoretaxExportTemplate;
+use App\Models\CustomerInvoice;
+use App\Models\PosOrder;
+use App\Models\SupplierBill;
 use App\Models\TaxGroup;
 use App\Models\TaxInvoice;
 use App\Models\TaxRule;
@@ -73,13 +76,29 @@ it('mengisi Bukti Potong PPh di lima tahap dan batch ekspor Coretax di empat tah
 });
 
 it('menjaga angka pajak konsisten dengan dokumen sumber dan berkas batch selesai ada', function () {
-    foreach (TaxInvoice::query()->with('source')->get() as $invoice) {
+    $coretaxInvoices = TaxInvoice::query()
+        ->with('source')
+        ->whereIn('source_type', [CustomerInvoice::class, SupplierBill::class])
+        ->get();
+
+    expect($coretaxInvoices)->toHaveCount(9);
+
+    foreach ($coretaxInvoices as $invoice) {
         $source = $invoice->source;
 
         expect(bccomp((string) $invoice->ppn_idr, (string) $source->tax_amount, 2))->toBe(0)
             ->and($invoice->counterparty_npwp_16)->toMatch('/^\d{16}$/')
             ->and($invoice->tax_invoice_number)->toMatch('/^01[01]\.\d{3}-\d{2}\.\d{8}$/');
     }
+
+    // Faktur B2B POS memakai penomoran dokumen POS (`{PREFIX}-{YYYY}-{SEQ}`), bukan serial Coretax
+    // manual milik TaxCoretaxDemoSeeder, sehingga divalidasi terpisah agar tetap konsisten.
+    $posInvoice = TaxInvoice::query()->where('source_type', PosOrder::class)->sole();
+
+    expect($posInvoice->document_kind)->toBe(TaxInvoice::KIND_FAKTUR_PAJAK)
+        ->and($posInvoice->direction)->toBe(TaxInvoice::DIRECTION_OUTPUT)
+        ->and($posInvoice->tax_invoice_number)->toMatch('/^010-\d{4}-\d{6}$/')
+        ->and($posInvoice->counterparty_npwp_16)->toMatch('/^\d{16}$/');
 
     foreach (WithholdingTaxSlip::query()->with('taxRule')->get() as $slip) {
         expect(bccomp((string) $slip->rate_percent_snapshot, (string) $slip->taxRule->rate_percent, 4))->toBe(0)
@@ -108,7 +127,7 @@ it('idempoten: menjalankan TaxRuleSeeder dan TaxCoretaxDemoSeeder dua kali tidak
     }
 
     expect(taxDemoRowCounts())->toBe($before)
-        ->and($before['tax_invoices'])->toBe(9)
+        ->and($before['tax_invoices'])->toBe(10)
         ->and($before['withholding_tax_slips'])->toBe(5)
         ->and($before['coretax_export_batches'])->toBe(6);
 });
