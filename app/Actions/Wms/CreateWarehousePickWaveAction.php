@@ -131,7 +131,7 @@ class CreateWarehousePickWaveAction
             return;
         }
 
-        $bin = WarehouseBin::query()->whereKey((int) $stagingBinId)->first(['id', 'warehouse_id']);
+        $bin = WarehouseBin::query()->whereKey((int) $stagingBinId)->first(['id', 'warehouse_id', 'is_active']);
 
         if ($bin === null) {
             throw new NotFoundHttpException;
@@ -139,6 +139,14 @@ class CreateWarehousePickWaveAction
 
         if ((int) $bin->warehouse_id !== (int) $warehouse->id) {
             throw $this->scopeMismatch('staging_bin_id');
+        }
+
+        if (! $bin->is_active) {
+            throw ApiErrorException::translated(
+                422,
+                'wms.pick_wave_staging_bin_inactive',
+                'wms_api.pick_wave_staging_bin_inactive',
+            );
         }
     }
 

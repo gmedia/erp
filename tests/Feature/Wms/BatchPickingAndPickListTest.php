@@ -1,9 +1,11 @@
 <?php
 
+use App\Models\WarehouseBin;
 use App\Models\WarehousePickTask;
 use App\Models\WarehousePickTaskAllocation;
 use App\Models\WarehousePickWave;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\getJson;
@@ -262,6 +264,83 @@ it('mengembalikan 404 saat sortasi memakai alokasi dari wave lain', function () 
     postJson("/api/warehouse-pick-waves/{$waveAUlid}/confirm-sortation", [
         'allocations' => [['ulid' => $foreignAllocations[0]]],
     ])->assertNotFound();
+});
+
+it('mewajibkan tugas selesai dipicking sebelum sortasi dan membatasi total sorted_qty ke picked_qty', function () {
+    [$company, $branch, $user, $warehouse, $binA, $binB] = wmsPickFixture();
+    $product = wmsPickProduct();
+    $lot = wmsPickLot($product, $warehouse, 'LOT-SORT-GUARD', '10.00');
+    wmsPickInbound($warehouse, $binA, $product, $lot, '10.00');
+
+    [$orderA] = wmsPickDeliveryOrder($company, $branch, $warehouse, [$product->id => '4.00']);
+    [$orderB] = wmsPickDeliveryOrder($company, $branch, $warehouse, [$product->id => '6.00']);
+    Sanctum::actingAs($user, ['*']);
+
+    ['wave_ulid' => $waveUlid, 'task_ulid' => $taskUlid, 'allocation_ulids' => $allocationUlids] = batchPickCreateReleasedWave(
+        $warehouse->id,
+        $binB->id,
+        [$orderA->id, $orderB->id],
+    );
+
+    postJson("/api/warehouse-pick-waves/{$waveUlid}/confirm-sortation", [
+        'allocations' => [['ulid' => $allocationUlids[0]]],
+    ])->assertStatus(422)->assertJsonPath('error_code', 'wms.sortation_task_not_picked');
+
+    // Picked 5 dari total alokasi 10: sortasi tetap tidak boleh melebihi kuantitas picked.
+    postJson("/api/warehouse-pick-waves/{$waveUlid}/tasks/{$taskUlid}/confirm-pick", [
+        'picked_qty' => '5.0000',
+    ])->assertOk();
+
+    postJson("/api/warehouse-pick-waves/{$waveUlid}/confirm-sortation", [
+        'allocations' => [['ulid' => $allocationUlids[0], 'sorted_qty' => '2.0000']],
+    ])->assertOk();
+
+    expect(WarehousePickTaskAllocation::query()->where('ulid', $allocationUlids[0])->value('status'))
+        ->toBe(WarehousePickTaskAllocation::STATUS_SHORT);
+
+    postJson("/api/warehouse-pick-waves/{$waveUlid}/confirm-sortation", [
+        'allocations' => [['ulid' => $allocationUlids[1], 'sorted_qty' => '4.0000']],
+    ])->assertStatus(422)->assertJsonPath('error_code', 'wms.sortation_qty_exceeds_picked');
+});
+
+it('memakai foreign key non-nullable dan menolak hapus bin staging yang masih dipakai', function () {
+    foreach (['delivery_order_id', 'delivery_order_item_id'] as $column) {
+        $definition = collect(Schema::getColumns('warehouse_pick_task_allocations'))->firstWhere('name', $column);
+
+        expect($definition)->not->toBeNull()->and($definition['nullable'])->toBeFalse();
+    }
+
+    [$company, $branch, , $warehouse, $binA, $binB] = wmsPickFixture();
+    $product = wmsPickProduct();
+    $lot = wmsPickLot($product, $warehouse, 'LOT-BIN-GUARD', '10.00');
+    wmsPickInbound($warehouse, $binA, $product, $lot, '10.00');
+
+    [$order] = wmsPickDeliveryOrder($company, $branch, $warehouse, [$product->id => '2.00']);
+    Sanctum::actingAs(wmsPickUser($branch, [...WMS_PICK_PERMISSIONS, 'warehouse_location', 'warehouse_location.delete']), ['*']);
+
+    batchPickCreateReleasedWave($warehouse->id, $binB->id, [$order->id]);
+
+    $this->deleteJson("/api/warehouse-bins/{$binB->ulid}")
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'wms.pick_wave_in_use');
+});
+
+it('menolak staging bin staging yang tidak aktif saat membuat wave batch', function () {
+    [$company, $branch, $user, $warehouse, $binA, $binB] = wmsPickFixture();
+    $product = wmsPickProduct();
+    $lot = wmsPickLot($product, $warehouse, 'LOT-INACTIVE-STAGE', '5.00');
+    wmsPickInbound($warehouse, $binA, $product, $lot, '5.00');
+
+    [$order] = wmsPickDeliveryOrder($company, $branch, $warehouse, [$product->id => '2.00']);
+    WarehouseBin::query()->whereKey($binB->id)->update(['is_active' => false]);
+    Sanctum::actingAs($user, ['*']);
+
+    postJson('/api/warehouse-pick-waves', [
+        'warehouse_id' => $warehouse->id,
+        'picking_mode' => 'batch',
+        'staging_bin_id' => $binB->id,
+        'delivery_order_ids' => [$order->id],
+    ])->assertStatus(422)->assertJsonPath('error_code', 'wms.pick_wave_staging_bin_inactive');
 });
 
 it('menyediakan pick-list mode wave tanpa alokasi sortasi', function () {

@@ -15,6 +15,7 @@ use App\Models\IntercompanyTransaction;
 use App\Models\PortalAccount;
 use App\Models\WarehouseBin;
 use App\Models\WarehousePickTask;
+use App\Models\WarehousePickTaskAllocation;
 use App\Models\WarehousePickWave;
 use App\Models\WarehouseRack;
 use App\Models\WarehouseZone;
@@ -206,7 +207,8 @@ class CompanyController extends Controller
 
         // FK wave/tugas picking memakai RESTRICT: tolak dengan 422 in-use, bukan 500.
         if (WarehousePickWave::query()->where('company_id', $company->id)->exists()
-            || WarehousePickTask::query()->where('company_id', $company->id)->exists()) {
+            || WarehousePickTask::query()->where('company_id', $company->id)->exists()
+            || WarehousePickTaskAllocation::query()->where('company_id', $company->id)->exists()) {
             throw ApiErrorException::translated(422, 'wms.pick_wave_in_use', 'wms_api.pick_wave_in_use');
         }
 

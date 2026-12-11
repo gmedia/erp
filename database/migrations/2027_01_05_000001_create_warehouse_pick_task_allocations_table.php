@@ -22,9 +22,10 @@ return new class extends Migration
             $table->foreignId('warehouse_pick_task_id')
                 ->constrained('warehouse_pick_tasks')
                 ->cascadeOnDelete();
-            $table->foreignId('delivery_order_id')->nullable()->constrained('delivery_orders')->restrictOnDelete();
+            // Non-nullable: setiap alokasi sortasi selalu berasal dari satu baris DO. FK RESTRICT
+            // mencegah DO/barisnya dihapus saat alokasi masih ada (controller memberi 422 lebih dulu).
+            $table->foreignId('delivery_order_id')->constrained('delivery_orders')->restrictOnDelete();
             $table->foreignId('delivery_order_item_id')
-                ->nullable()
                 ->constrained('delivery_order_items')
                 ->restrictOnDelete();
             $table->foreignId('target_staging_bin_id')
