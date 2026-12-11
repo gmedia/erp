@@ -31,7 +31,10 @@ class SaveBankReconciliationRuleRequest extends AuthorizedFormRequest
                 'min:' . BankReconciliationRule::MIN_DATE_TOLERANCE_DAYS,
                 'max:' . BankReconciliationRule::MAX_DATE_TOLERANCE_DAYS,
             ],
-            'amount_tolerance' => ['sometimes', 'numeric', 'min:0', 'max:9999999999999999.99', 'decimal:0,2'],
+            // Regex menolak angka > decimal(18,2) dan notasi eksponen (mis. `1e2`) sebelum
+            // pembandingan float/BCMath; `max:` terlewati oleh float IEEE-754 sehingga
+            // MariaDB bisa menolak dengan 500. Batas: 16 digit utuh + maksimal 2 desimal.
+            'amount_tolerance' => ['sometimes', 'numeric', 'min:0', 'decimal:0,2', 'regex:/^\d{1,16}(?:\.\d{1,2})?$/'],
             'reference_pattern' => ['nullable', 'string', 'max:120'],
             'description_keyword' => ['nullable', 'string', 'max:120'],
             'auto_confirm_exact' => ['sometimes', 'boolean'],

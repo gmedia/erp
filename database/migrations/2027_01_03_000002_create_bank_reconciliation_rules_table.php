@@ -24,7 +24,7 @@ return new class extends Migration
             $table->foreignId('bank_account_id')
                 ->nullable()
                 ->constrained('accounts')
-                ->nullOnDelete();
+                ->restrictOnDelete();
             $table->string('name');
             $table->integer('priority')->default(100);
             $table->boolean('is_active')->default(true);
