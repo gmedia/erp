@@ -62,6 +62,8 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `company.has_employments` | 422 | `DELETE /api/companies/{company}` | The company still has employment records and cannot be deleted. |
 | `company.has_consolidation` | 422 | `DELETE /api/companies/{company}` | The company is used in consolidation runs and cannot be deleted. |
 | `company.has_portal_accounts` | 422 | `DELETE /api/companies/{company}` | This company still has portal accounts and cannot be deleted. |
+| `company.has_pjap_config` | 422 | `DELETE /api/companies/{company}` | This company still has a PJAP configuration and cannot be deleted. |
+| `company.has_pjap_submissions` | 422 | `DELETE /api/companies/{company}` | This company still has PJAP submission history and cannot be deleted. |
 | `company.has_warehouse_locations` | 422 | `DELETE /api/companies/{company}` | This company still has warehouse zones, racks, or bins and cannot be deleted. |
 | `company.logo_upload_failed` | 422 | `POST/PUT /api/companies` | Failed to store the company logo. Please upload it again. |
 | `api_key.invalid` | 401 | `/api/external/v1/*` | The API key is missing or invalid. |
@@ -134,6 +136,9 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `coretax_export.template_u6_required` | 422 | `POST /api/coretax-exports` | The export template has not been approved by the external tax consultant (U6) for production. |
 | `coretax_export.no_eligible_records` | 422 | `POST /api/coretax-exports` | No documents are eligible for this period. |
 | `coretax_export.tax_rule_u6_required` | 422 | `POST /api/coretax-exports` | A tax rule on a document in this batch has not been approved by the external tax consultant (U6). |
+| `tax.pjap_disabled` | 422 | `POST /api/coretax-exports/batches/{coretax_export_batch}/submit-pjap` | PJAP submission is not enabled for this company. |
+| `tax.u6_review_required` | 422 | `POST /api/coretax-exports/batches/{coretax_export_batch}/submit-pjap` | The export batch has not passed the mandatory U6 tax-consultant review/approval gate. |
+| `tax.pjap_driver_not_registered` | 422 | `POST /api/coretax-exports/batches/{coretax_export_batch}/submit-pjap` | The PJAP submission driver is not registered. |
 | `sales_return.not_draft` | 422 | `PUT /api/sales-returns/{sales_return}`, `POST /api/sales-returns/{sales_return}/confirm` | Only draft sales returns can be edited or confirmed. |
 | `sales_return.delivery_not_dispatched` | 422 | `POST /api/delivery-orders/{delivery_order}/sales-returns` | The delivery order must be dispatched before a sales return can be created. |
 | `sales_return.over_return` | 422 | `POST /api/delivery-orders/{delivery_order}/sales-returns`, `PUT /api/sales-returns/{sales_return}`, `POST /api/sales-returns/{sales_return}/confirm` | The returned quantity exceeds the quantity delivered minus quantities already returned. |
@@ -458,6 +463,15 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `pos.stock_variance_order_not_reconcilable` | 409 | `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | A voided or cancelled POS order cannot be reconciled. |
 | `customer.has_portal_accounts` | 422 | `DELETE /api/customers/{customer}` | This customer still has a portal account and cannot be deleted. |
 | `supplier.has_portal_accounts` | 422 | `DELETE /api/suppliers/{supplier}` | This supplier still has a portal account and cannot be deleted. |
+
+## Guard in-use impor mutasi bank (T5B-PR8, #1300)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `bank_reconciliation.has_statement_imports` | 422 | `DELETE /api/bank-reconciliations/{bank_reconciliation}` | This bank reconciliation has statement imports and cannot be deleted. |
+| `bank_reconciliation.account_locked` | 422 | `PUT /api/bank-reconciliations/{bank_reconciliation}` | The bank account cannot be changed after statement imports exist. |
+| `company.has_bank_statement_imports` | 422 | `DELETE /api/companies/{company}` | This company still has bank statement imports and cannot be deleted. |
+| `account.has_bank_statement_imports` | 422 | `DELETE /api/accounts/{account}` | This account still has bank statement imports and cannot be deleted. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 
