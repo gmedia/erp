@@ -14,6 +14,8 @@ use App\Models\ConsolidationElimination;
 use App\Models\ConsolidationRun;
 use App\Models\IntercompanyTransaction;
 use App\Models\PortalAccount;
+use App\Models\SubcontractComponentIssue;
+use App\Models\SubcontractOrder;
 use App\Models\WarehouseBin;
 use App\Models\WarehouseRack;
 use App\Models\WarehouseZone;
@@ -219,6 +221,14 @@ class CompanyController extends Controller
         // FK ap_disbursement_batches.company_id bersifat RESTRICT: tolak dengan 422 in-use, bukan 500.
         if (ApDisbursementBatch::query()->where('company_id', $company->id)->exists()) {
             throw ApiErrorException::translated(422, 'banking.company_in_use', 'banking.company_in_use');
+        }
+
+        // FK subcontract_orders/subcontract_component_issues.company_id bersifat RESTRICT: tolak 422 in-use.
+        if (
+            SubcontractOrder::query()->where('company_id', $company->id)->exists()
+            || SubcontractComponentIssue::query()->where('company_id', $company->id)->exists()
+        ) {
+            throw ApiErrorException::translated(422, 'company.has_subcontract_orders', 'company.cannot_delete_has_subcontract_orders');
         }
     }
 

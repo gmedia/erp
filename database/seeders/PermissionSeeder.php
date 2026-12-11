@@ -1643,6 +1643,20 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'subcontract_order',
+                'display_name' => 'Pesanan Subkontrak',
+                'child' => [
+                    ['name' => 'subcontract_order.create', 'display_name' => 'Buat Pesanan Subkontrak', 'child' => []],
+                    ['name' => 'subcontract_order.edit', 'display_name' => 'Ubah Pesanan Subkontrak', 'child' => []],
+                    ['name' => 'subcontract_order.delete', 'display_name' => 'Hapus Pesanan Subkontrak', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'subcontract_component_issue',
+                'display_name' => 'Pengeluaran Komponen Subkontrak',
+                'child' => [],
+            ],
+            [
                 'name' => 'payment_gateway_config',
                 'display_name' => 'Konfigurasi Payment Gateway',
                 'child' => [

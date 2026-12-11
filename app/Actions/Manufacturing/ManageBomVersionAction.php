@@ -6,6 +6,7 @@ use App\Exceptions\ApiErrorException;
 use App\Models\BillOfMaterial;
 use App\Models\BomHeader;
 use App\Models\BomVersion;
+use App\Models\SubcontractOrder;
 use App\Services\Manufacturing\BomCycleDetector;
 use Illuminate\Support\Facades\DB;
 
@@ -137,6 +138,16 @@ class ManageBomVersionAction
             }
 
             if (DB::table('production_orders')->where('product_id', $locked->finished_product_id)->exists()) {
+                throw ApiErrorException::translated(422, 'manufacturing.bom_in_use', 'manufacturing.bom_in_use');
+            }
+
+            // FK subcontract_orders.bill_of_material_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
+            $componentIds = BillOfMaterial::query()
+                ->whereIn('bom_version_id', $versions->pluck('id')->all())
+                ->pluck('id')
+                ->all();
+
+            if ($componentIds !== [] && SubcontractOrder::query()->whereIn('bill_of_material_id', $componentIds)->exists()) {
                 throw ApiErrorException::translated(422, 'manufacturing.bom_in_use', 'manufacturing.bom_in_use');
             }
 

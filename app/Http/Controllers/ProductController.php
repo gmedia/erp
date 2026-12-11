@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Products\ExportProductsAction;
 use App\Actions\Products\IndexProductsAction;
 use App\Domain\Products\ProductFilterService;
+use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Products\ExportProductRequest;
 use App\Http\Requests\Products\IndexProductRequest;
@@ -13,6 +14,8 @@ use App\Http\Requests\Products\UpdateProductRequest;
 use App\Http\Resources\Products\ProductCollection;
 use App\Http\Resources\Products\ProductResource;
 use App\Models\Product;
+use App\Models\SubcontractComponentIssue;
+use App\Models\SubcontractOrderItem;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -72,6 +75,14 @@ class ProductController extends Controller
      */
     public function destroy(Product $product): JsonResponse
     {
+        // FK subcontract_order_items/subcontract_component_issues.product_id bersifat RESTRICT.
+        if (
+            SubcontractOrderItem::query()->where('product_id', $product->id)->exists()
+            || SubcontractComponentIssue::query()->where('product_id', $product->id)->exists()
+        ) {
+            throw ApiErrorException::translated(422, 'manufacturing.product_in_use', 'manufacturing.product_has_subcontract_records');
+        }
+
         return $this->destroyModel($product);
     }
 
