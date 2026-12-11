@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Warehouses\ExportWarehousesAction;
 use App\Actions\Warehouses\IndexWarehousesAction;
 use App\Domain\Warehouses\WarehouseFilterService;
+use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Warehouses\ExportWarehouseRequest;
@@ -14,6 +15,7 @@ use App\Http\Requests\Warehouses\UpdateWarehouseRequest;
 use App\Http\Resources\Warehouses\WarehouseCollection;
 use App\Http\Resources\Warehouses\WarehouseResource;
 use App\Models\Warehouse;
+use App\Models\WarehousePickWave;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -76,6 +78,11 @@ class WarehouseController extends Controller
      */
     public function destroy(Warehouse $warehouse): JsonResponse
     {
+        // FK wave/tugas picking memakai RESTRICT: tolak dengan 422 in-use, bukan 500.
+        if (WarehousePickWave::query()->where('warehouse_id', $warehouse->id)->exists()) {
+            throw ApiErrorException::translated(422, 'wms.pick_wave_in_use', 'wms_api.pick_wave_in_use');
+        }
+
         return $this->destroyModel($warehouse);
     }
 

@@ -6,6 +6,7 @@ use App\Actions\Customers\ExportCustomersAction;
 use App\Actions\Customers\IndexCustomersAction;
 use App\Domain\Customers\CustomerFilterService;
 use App\DTOs\Customers\UpdateCustomerData;
+use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Customers\ExportCustomerRequest;
 use App\Http\Requests\Customers\IndexCustomerRequest;
@@ -14,6 +15,7 @@ use App\Http\Requests\Customers\UpdateCustomerRequest;
 use App\Http\Resources\Customers\CustomerCollection;
 use App\Http\Resources\Customers\CustomerResource;
 use App\Models\Customer;
+use App\Models\PortalAccount;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -78,6 +80,11 @@ class CustomerController extends Controller
      */
     public function destroy(Customer $customer): JsonResponse
     {
+        // FK portal_accounts.customer_id bersifat RESTRICT: tolak dengan 422 in-use, bukan 500.
+        if (PortalAccount::query()->where('customer_id', $customer->id)->exists()) {
+            throw ApiErrorException::translated(422, 'customer.has_portal_accounts', 'customer.cannot_delete_has_portal_accounts');
+        }
+
         return $this->destroyModel($customer);
     }
 
