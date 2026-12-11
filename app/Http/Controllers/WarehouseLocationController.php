@@ -186,7 +186,7 @@ class WarehouseLocationController extends Controller
         }
 
         $query->when($validated['search'] ?? null, function (Builder $builder, mixed $search) use ($modelClass): void {
-            $term = '%' . $search . '%';
+            $term = '%' . addcslashes((string) $search, '%_\\') . '%';
 
             $builder->where(function (Builder $inner) use ($term, $modelClass): void {
                 $inner->where('code', 'like', $term);
@@ -234,10 +234,55 @@ class WarehouseLocationController extends Controller
         $this->ensureRecordAccessible($request, $location);
 
         $payload = $this->preparePayload($request, $location::class, $location);
+        $this->guardReparenting($location, $payload);
         $location->update($payload);
         $location->load($this->relationsFor($location::class));
 
         return (new WarehouseLocationResource($location))->response();
+    }
+
+    /**
+     * Tolak 422 bila lokasi non-kosong dipindah gudang/zona induk: FK turunan bersifat RESTRICT
+     * sehingga re-parent akan memutus hierarki data yang masih dipakai.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function guardReparenting(Model $location, array $payload): void
+    {
+        $warehouseChanged = array_key_exists('warehouse_id', $payload)
+            && (int) $payload['warehouse_id'] !== (int) $location->getAttribute('warehouse_id');
+        $zoneChanged = array_key_exists('warehouse_zone_id', $payload)
+            && (int) $payload['warehouse_zone_id'] !== (int) $location->getAttribute('warehouse_zone_id');
+
+        if (! $warehouseChanged && ! $zoneChanged) {
+            return;
+        }
+
+        if (
+            $location instanceof WarehouseZone
+            && $warehouseChanged
+            && (
+                WarehouseRack::query()->where('warehouse_zone_id', $location->id)->exists()
+                || WarehouseBin::query()->where('warehouse_zone_id', $location->id)->exists()
+            )
+        ) {
+            throw $this->locationInUse();
+        }
+
+        if (
+            $location instanceof WarehouseRack
+            && WarehouseBin::query()->where('warehouse_rack_id', $location->id)->exists()
+        ) {
+            throw $this->locationInUse();
+        }
+
+        if (
+            $location instanceof WarehouseBin
+            && $warehouseChanged
+            && StockMovement::query()->where('warehouse_bin_id', $location->id)->exists()
+        ) {
+            throw $this->locationInUse();
+        }
     }
 
     /**
@@ -362,28 +407,29 @@ class WarehouseLocationController extends Controller
         if ($warehouse->branch_id !== null) {
             $companyId = Branch::query()->whereKey($warehouse->branch_id)->value('company_id');
 
-            return $companyId !== null ? (int) $companyId : null;
+            if ($companyId !== null) {
+                return (int) $companyId;
+            }
         }
 
-        return null;
+        // Gudang legacy tanpa company_id/cabang dianggap milik perusahaan default agar perusahaan
+        // lain tidak bisa menaruh lokasi di dalamnya.
+        return app(CompanyScopeResolver::class)->defaultCompanyId();
     }
 
     private function hierarchyMismatch(string $field): ApiErrorException
     {
-        return new ApiErrorException(
+        return ApiErrorException::translated(
             422,
             'wms.location_hierarchy_mismatch',
-            "The selected {$field} does not belong to the same company, warehouse, and zone.",
+            'wms.location_hierarchy_mismatch',
+            ['field' => $field],
         );
     }
 
     private function locationInUse(): ApiErrorException
     {
-        return new ApiErrorException(
-            422,
-            'wms.location_in_use',
-            'The location is still referenced by racks, bins, or stock movements.',
-        );
+        return ApiErrorException::translated(422, 'wms.location_in_use', 'wms.location_in_use');
     }
 
     /**

@@ -62,6 +62,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `company.has_employments` | 422 | `DELETE /api/companies/{company}` | The company still has employment records and cannot be deleted. |
 | `company.has_consolidation` | 422 | `DELETE /api/companies/{company}` | The company is used in consolidation runs and cannot be deleted. |
 | `company.has_portal_accounts` | 422 | `DELETE /api/companies/{company}` | This company still has portal accounts and cannot be deleted. |
+| `company.has_warehouse_locations` | 422 | `DELETE /api/companies/{company}` | This company still has warehouse zones, racks, or bins and cannot be deleted. |
 | `company.logo_upload_failed` | 422 | `POST/PUT /api/companies` | Failed to store the company logo. Please upload it again. |
 | `api_key.invalid` | 401 | `/api/external/v1/*` | The API key is missing or invalid. |
 | `api_key.revoked` | 401 | `/api/external/v1/*` | This API key has been revoked. |
@@ -162,6 +163,9 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `wms.reorder_mixed_branches` | 422 | `POST /api/warehouse-reorder-points/generate-purchase-request` | All reorder points must belong to the same branch to create a single purchase request. |
 | `wms.reorder_product_unit_missing` | 422 | `POST /api/warehouse-reorder-points/generate-purchase-request` | One or more products have no unit of measure and cannot be purchased. |
 | `wms.warehouse_branch_missing` | 422 | `POST /api/warehouse-reorder-points`, `PUT /api/warehouse-reorder-points/{warehouseReorderPoint}`, `POST /api/product-lots` | The selected warehouse is not assigned to a branch. |
+| `wms.location_hierarchy_mismatch` | 422 | `POST/PUT /api/warehouse-zones`, `/api/warehouse-racks`, `/api/warehouse-bins` (FK lintas perusahaan/gudang/zona) | The selected :field does not belong to the same company, warehouse, and zone. |
+| `wms.location_in_use` | 422 | `DELETE /api/warehouse-zones|racks|bins/{record}` dan `PUT` re-parent lokasi non-kosong | The location is still referenced by racks, bins, or stock movements. |
+| `wms.warehouse_in_use` | 422 | `DELETE /api/warehouses/{warehouse}` (masih punya zona/rak/bin) | This warehouse still has zones, racks, or bins and cannot be deleted. |
 | `wms.product_not_lot_tracked` | 422 | `POST /api/product-lots` | This product is not tracked by lot. Set its tracking mode to lot or serial first. |
 | `bpjs.rate_config_missing` | 422 | `POST /api/payroll-rules/preview-tax` | No active BPJS rate configuration for :program on :date. |
 | `bpjs.jkk_risk_group_invalid` | 422 | `POST /api/payroll-rules/preview-tax` | A valid JKK risk group (jkk_very_low to jkk_very_high) is required. |

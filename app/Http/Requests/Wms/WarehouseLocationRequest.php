@@ -211,7 +211,7 @@ class WarehouseLocationRequest extends AuthorizedFormRequest
                 $normalized = bcadd($string, '0', $scale);
                 [$integerPart] = explode('.', $normalized, 2);
 
-                if (strlen($integerPart) > $precision) {
+                if (strlen($integerPart) > ($precision - $scale)) {
                     $fail("The :attribute may not have more than {$precision} digits.");
                 }
             },
@@ -386,10 +386,14 @@ class WarehouseLocationRequest extends AuthorizedFormRequest
         if ($warehouse->branch_id !== null) {
             $companyId = Branch::query()->whereKey($warehouse->branch_id)->value('company_id');
 
-            return $companyId !== null ? (int) $companyId : null;
+            if ($companyId !== null) {
+                return (int) $companyId;
+            }
         }
 
-        return null;
+        // Gudang legacy tanpa company_id/cabang dianggap milik perusahaan default agar perusahaan
+        // lain tidak bisa menaruh lokasi di dalamnya.
+        return app(CompanyScopeResolver::class)->defaultCompanyId();
     }
 
     private function activeCompanyId(): int
