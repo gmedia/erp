@@ -207,6 +207,13 @@ function CompanyFormFields({ entity }: Readonly<{ entity?: Company | null }>) {
                 label={label('is_active', 'Active')}
                 disabled={Boolean(entity?.is_default)}
             />
+            <SwitchField
+                name="portal_enabled"
+                label={label(
+                    'portal_enabled',
+                    'Enable customer and supplier portal',
+                )}
+            />
             <LogoField hasExistingLogo={Boolean(entity?.logo_path)} />
         </>
     );
