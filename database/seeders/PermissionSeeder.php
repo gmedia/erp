@@ -98,6 +98,27 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'warehouse_location',
+                'display_name' => 'Warehouse Location (Zone/Rack/Bin)',
+                'child' => [
+                    [
+                        'name' => 'warehouse_location.create',
+                        'display_name' => 'Create Warehouse Location',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'warehouse_location.edit',
+                        'display_name' => 'Edit Warehouse Location',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'warehouse_location.delete',
+                        'display_name' => 'Delete Warehouse Location',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
                 'name' => 'purchase_request',
                 'display_name' => 'Purchase Request',
                 'child' => [
