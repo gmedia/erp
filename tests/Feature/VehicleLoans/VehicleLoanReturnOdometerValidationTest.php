@@ -91,7 +91,7 @@ it('accepts a reasonable odometer_end when the vehicle has no prior return', fun
     $pickup = odometerPickupForUnit($this->user, $unit);
 
     postJson(
-        "/api/vehicle-loans/pickups/{$pickup->id}/returns",
+        "/api/vehicle-loans/pickups/{$pickup->ulid}/returns",
         odometerReturnPayload($this->user, ['odometer_end' => 100000]),
         ['X-Locale' => 'id'],
     )->assertCreated();
@@ -105,7 +105,7 @@ it('does not fail with a gte error when odometer_start is not sent', function ()
     $pickup = odometerPickupForUnit($this->user, $unit);
 
     $response = postJson(
-        "/api/vehicle-loans/pickups/{$pickup->id}/returns",
+        "/api/vehicle-loans/pickups/{$pickup->ulid}/returns",
         odometerReturnPayload($this->user, ['odometer_end' => 100000]),
         ['X-Locale' => 'en'],
     );
@@ -120,7 +120,7 @@ it('rejects an odometer_end lower than the last return of the same vehicle with 
     $pickup = odometerPickupForUnit($this->user, $unit);
 
     $response = postJson(
-        "/api/vehicle-loans/pickups/{$pickup->id}/returns",
+        "/api/vehicle-loans/pickups/{$pickup->ulid}/returns",
         odometerReturnPayload($this->user, ['odometer_end' => 119999]),
         ['X-Locale' => 'id'],
     );
@@ -137,7 +137,7 @@ it('rejects a lower odometer_end with the reference in the english message', fun
     $pickup = odometerPickupForUnit($this->user, $unit);
 
     $response = postJson(
-        "/api/vehicle-loans/pickups/{$pickup->id}/returns",
+        "/api/vehicle-loans/pickups/{$pickup->ulid}/returns",
         odometerReturnPayload($this->user, ['odometer_end' => 119999]),
         ['X-Locale' => 'en'],
     );
@@ -153,7 +153,7 @@ it('accepts an odometer_end equal to the last return reading', function () {
     $pickup = odometerPickupForUnit($this->user, $unit);
 
     postJson(
-        "/api/vehicle-loans/pickups/{$pickup->id}/returns",
+        "/api/vehicle-loans/pickups/{$pickup->ulid}/returns",
         odometerReturnPayload($this->user, ['odometer_end' => 120000]),
         ['X-Locale' => 'id'],
     )->assertCreated();
@@ -165,7 +165,7 @@ it('falls back to odometer_start of the last return when its odometer_end is emp
     $pickup = odometerPickupForUnit($this->user, $unit);
 
     postJson(
-        "/api/vehicle-loans/pickups/{$pickup->id}/returns",
+        "/api/vehicle-loans/pickups/{$pickup->ulid}/returns",
         odometerReturnPayload($this->user, ['odometer_end' => 89999]),
         ['X-Locale' => 'id'],
     )->assertUnprocessable()
@@ -179,7 +179,7 @@ it('ignores returns of other vehicles when checking the reference', function () 
     $pickup = odometerPickupForUnit($this->user, $unit);
 
     postJson(
-        "/api/vehicle-loans/pickups/{$pickup->id}/returns",
+        "/api/vehicle-loans/pickups/{$pickup->ulid}/returns",
         odometerReturnPayload($this->user, ['odometer_end' => 45230]),
         ['X-Locale' => 'id'],
     )->assertCreated();

@@ -61,6 +61,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `company.has_subsidiaries` | 422 | `DELETE /api/companies/{company}` | This company still has subsidiaries and cannot be deleted. |
 | `company.has_employments` | 422 | `DELETE /api/companies/{company}` | The company still has employment records and cannot be deleted. |
 | `company.has_consolidation` | 422 | `DELETE /api/companies/{company}` | The company is used in consolidation runs and cannot be deleted. |
+| `company.has_portal_accounts` | 422 | `DELETE /api/companies/{company}` | This company still has portal accounts and cannot be deleted. |
 | `company.logo_upload_failed` | 422 | `POST/PUT /api/companies` | Failed to store the company logo. Please upload it again. |
 | `api_key.invalid` | 401 | `/api/external/v1/*` | The API key is missing or invalid. |
 | `api_key.revoked` | 401 | `/api/external/v1/*` | This API key has been revoked. |
@@ -157,6 +158,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `wms.pick_wave_staging_bin_required` | 422 | `POST /api/warehouse-pick-waves` | Batch picking requires a staging bin on the wave. |
 | `wms.sortation_already_confirmed` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/confirm-sortation` | The sortation allocation has already been confirmed. |
 | `wms.sortation_qty_exceeds_allocated` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/confirm-sortation` | The sorted quantity cannot exceed the allocated quantity. |
+| `wms.pick_wave_in_use` | 422 | `DELETE /api/warehouse-locations/bins/{warehouseBin}`, `DELETE /api/warehouses/{warehouse}`, `DELETE /api/companies/{company}`, `DELETE /api/products/{product}`, `DELETE /api/delivery-orders/{delivery_order}`, `PUT /api/delivery-orders/{delivery_order}` | This record is still referenced by an active warehouse pick wave or task. |
 | `crm.lead_already_converted` | 422 | `PUT /api/crm-leads/{lead}`, `DELETE /api/crm-leads/{lead}`, `POST /api/crm-leads/{lead}/convert` | This lead has already been converted. |
 | `crm.lead_unqualified` | 422 | `POST /api/crm-leads/{lead}/convert` | Unqualified leads cannot be converted. |
 | `crm.lead_email_required` | 422 | `POST /api/crm-leads/{lead}/convert` | The lead needs an email address to create a customer. |
@@ -413,7 +415,15 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `pos.shift_not_closing_review` | 409 | `POST /api/pos/shifts/{posShift}/approve-variance` | Only a POS shift awaiting variance review can be approved. |
 | `pos.terminal_has_active_shift` | 422 | `PUT /api/pos/terminals/{posTerminal}` | This POS terminal still has an open or closing-review shift. Close the shift before changing its branch, warehouse, or cash drawer account. |
 | `pos.warehouse_branch_mismatch` | 422 | `POST /api/pos/terminals`, `PUT /api/pos/terminals/{posTerminal}` | The selected warehouse does not belong to the terminal branch. |
+| `portal.disabled` | 403 | `POST /api/portal/v1/auth/login`, seluruh `/api/portal/v1/*` | Portal access is disabled for this installation. |
+| `portal.invalid_credentials` | 401 | `POST /api/portal/v1/auth/login` | Invalid portal credentials. |
+| `portal.account_inactive` | 403 | `POST /api/portal/v1/auth/login`, seluruh `/api/portal/v1/*` | This portal account is inactive. |
+| `portal.external_account_required` | 403 | seluruh `/api/portal/v1/*` | This endpoint requires an external portal account. |
+| `portal.type_mismatch` | 403 | seluruh `/api/portal/v1/*` | The portal token does not match the required portal type. |
+| `portal.token_scope_restricted` | 403 | Seluruh `/api/*` internal dan `/api/pos/v1/*` bila dipanggil dengan token portal | This token is restricted to the external portal and cannot access this resource. |
 | `pos.stock_variance_order_not_reconcilable` | 409 | `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | A voided or cancelled POS order cannot be reconciled. |
+| `customer.has_portal_accounts` | 422 | `DELETE /api/customers/{customer}` | This customer still has a portal account and cannot be deleted. |
+| `supplier.has_portal_accounts` | 422 | `DELETE /api/suppliers/{supplier}` | This supplier still has a portal account and cannot be deleted. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 

@@ -9,6 +9,7 @@ use App\Actions\Wms\CreateWarehousePickWaveAction;
 use App\Actions\Wms\ReleaseWarehousePickWaveAction;
 use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Wms\WarehousePickWaveRequest;
 use App\Http\Resources\Wms\WarehousePickListResource;
 use App\Http\Resources\Wms\WarehousePickTaskResource;
@@ -34,6 +35,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 class WarehousePickWaveController extends Controller
 {
+    use ResolvesCompanyScope;
+
     public function __construct(
         private readonly CreateWarehousePickWaveAction $createWave,
         private readonly ReleaseWarehousePickWaveAction $releaseWave,
@@ -237,6 +240,15 @@ class WarehousePickWaveController extends Controller
                 'task' => (new WarehousePickTaskResource($result['task']))->resolve(),
             ],
         ]);
+    }
+
+    /**
+     * Record route-bound milik perusahaan lain -> 404 SEBELUM FormRequest divalidasi, termasuk
+     * `confirm-pick` dengan body kosong: jangan pernah membocorkan 422 lintas perusahaan.
+     */
+    protected function hidesForeignCompanyRecords(): bool
+    {
+        return true;
     }
 
     private function loadWave(WarehousePickWave $wave): WarehousePickWave

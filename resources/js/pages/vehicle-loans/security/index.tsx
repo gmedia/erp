@@ -36,6 +36,7 @@ import { toast } from 'sonner';
 
 interface SecurityLoan {
     id: number;
+    ulid: string;
     code: string;
     status: string;
     requester_name: string;
@@ -45,7 +46,11 @@ interface SecurityLoan {
     end_at: string;
     is_overdue?: boolean;
     approval_requests?: Array<{ status: string }>;
-    pickup?: { id: number; key_handover_at: string | null } | null;
+    pickup?: {
+        id: number;
+        ulid: string;
+        key_handover_at: string | null;
+    } | null;
 }
 
 type QueueFilter = 'all' | 'ready' | 'handed';
@@ -99,14 +104,16 @@ export default function VehicleLoanSecurityPage() {
     async function confirmHandover() {
         if (!pendingLoan || submittingRef.current) return;
 
-        const pickupId = pendingLoan.pickup?.id;
-        if (!pickupId) return;
+        const pickupUlid = pendingLoan.pickup?.ulid;
+        if (!pickupUlid) return;
 
         submittingRef.current = true;
         setProcessing(true);
 
         try {
-            await axios.post(`/api/vehicle-loans/pickups/${pickupId}/handover`);
+            await axios.post(
+                `/api/vehicle-loans/pickups/${pickupUlid}/handover`,
+            );
             toast.success(
                 tToast('security_key_handed_over', 'Kunci diserahkan.'),
             );
@@ -410,7 +417,7 @@ export default function VehicleLoanSecurityPage() {
                                                 asChild
                                             >
                                                 <Link
-                                                    to={`/vehicle-loans/${loan.id}`}
+                                                    to={`/vehicle-loans/${loan.ulid}`}
                                                 >
                                                     {tPage(
                                                         'security.detail_button',
