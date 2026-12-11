@@ -57,7 +57,7 @@ class PjapController extends Controller
         $willBeActive = $request->has('is_active')
             ? $request->boolean('is_active')
             : (bool) ($existing->is_active ?? false);
-        $existingEndpoint = trim((string) ($existing?->endpoint_url ?? ''));
+        $existingEndpoint = trim((string) ($existing->endpoint_url ?? ''));
 
         $validated = $request->validate([
             'driver' => ['sometimes', 'string', Rule::in(array_keys(SubmitCoretaxBatchToPjapAction::drivers()))],
