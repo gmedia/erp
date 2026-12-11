@@ -64,6 +64,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `company.has_subsidiaries` | 422 | `DELETE /api/companies/{company}` | This company still has subsidiaries and cannot be deleted. |
 | `company.has_employments` | 422 | `DELETE /api/companies/{company}` | The company still has employment records and cannot be deleted. |
 | `company.has_consolidation` | 422 | `DELETE /api/companies/{company}` | The company is used in consolidation runs and cannot be deleted. |
+| `company.has_portal_accounts` | 422 | `DELETE /api/companies/{company}` | This company still has portal accounts and cannot be deleted. |
 | `company.has_pjap_config` | 422 | `DELETE /api/companies/{company}` | This company still has a PJAP configuration and cannot be deleted. |
 | `company.has_pjap_submissions` | 422 | `DELETE /api/companies/{company}` | This company still has PJAP submission history and cannot be deleted. |
 | `company.has_warehouse_locations` | 422 | `DELETE /api/companies/{company}` | This company still has warehouse zones, racks, or bins and cannot be deleted. |
@@ -469,6 +470,15 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `bank_reconciliation.account_in_use_by_rule` | 422 | `DELETE /api/accounts/{account}` | This account is still used by a bank reconciliation rule and cannot be deleted. |
 | `bank_reconciliation.already_final` | 422 | `POST /api/bank-reconciliations/{bank_reconciliation}/items/{item}/match` | Bank reconciliation is already :status. |
 | `bank_reconciliation.company_mismatch` | 422 | `POST /api/bank-reconciliations/{bank_reconciliation}/items/{item}/match` | The journal entry line belongs to a different company than the bank reconciliation. |
+
+## Guard in-use impor mutasi bank (T5B-PR8, #1300)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `bank_reconciliation.has_statement_imports` | 422 | `DELETE /api/bank-reconciliations/{bank_reconciliation}` | This bank reconciliation has statement imports and cannot be deleted. |
+| `bank_reconciliation.account_locked` | 422 | `PUT /api/bank-reconciliations/{bank_reconciliation}` | The bank account cannot be changed after statement imports exist. |
+| `company.has_bank_statement_imports` | 422 | `DELETE /api/companies/{company}` | This company still has bank statement imports and cannot be deleted. |
+| `account.has_bank_statement_imports` | 422 | `DELETE /api/accounts/{account}` | This account still has bank statement imports and cannot be deleted. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 
