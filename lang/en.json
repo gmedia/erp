@@ -1315,6 +1315,7 @@
     "wms.reorder_product_unit_missing": "One or more products have no unit of measure and cannot be purchased.",
     "wms.warehouse_branch_missing": "The selected warehouse is not assigned to a branch.",
     "wms.location_hierarchy_mismatch": "The selected :field does not belong to the same company, warehouse, and zone.",
+    "wms.location_code_duplicate": "A location with this code already exists in the destination warehouse.",
     "wms.location_in_use": "The location is still referenced by racks, bins, or stock movements.",
     "wms.warehouse_in_use": "This warehouse still has zones, racks, or bins and cannot be deleted.",
     "wms.product_not_lot_tracked": "This product is not tracked by lot. Set its tracking mode to lot or serial first.",

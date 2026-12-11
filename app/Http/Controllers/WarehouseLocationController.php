@@ -2,11 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Wms\WarehouseLocationRequest;
 use App\Http\Resources\Wms\WarehouseLocationResource;
-use App\Models\Branch;
 use App\Models\StockMovement;
 use App\Models\Warehouse;
 use App\Models\WarehouseBin;
@@ -30,6 +29,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 class WarehouseLocationController extends Controller
 {
+    use ResolvesCompanyScope;
+
     public function zoneIndex(WarehouseLocationRequest $request): JsonResponse
     {
         return $this->indexLocations($request, WarehouseZone::class);
@@ -133,13 +134,33 @@ class WarehouseLocationController extends Controller
     }
 
     /**
+     * Record route-bound milik perusahaan lain -> 404 seragam (bukan 403), sesuai kontrak T5C1-PR1.
+     */
+    protected function hidesForeignCompanyRecords(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Scope payload FK divalidasi di `WarehouseLocationRequest` dengan 422 terlokalisasi
+     * (`wms.location_hierarchy_mismatch`), bukan 403 generik, agar gudang yang tidak ada dan
+     * gudang perusahaan lain menghasilkan respons yang sama (anti existence-oracle).
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function ensurePayloadInCompanyScope(Request $request, array $validated): void
+    {
+        // Intentionally empty. Payload scope ditangani FormRequest dengan 422 terlokalisasi.
+    }
+
+    /**
      * @param  class-string<Model>  $modelClass
      */
     private function indexLocations(WarehouseLocationRequest $request, string $modelClass): JsonResponse
     {
         $validated = $request->validated();
         $companyId = $this->activeCompanyId($request);
-        $allowedBranchId = $this->allowedBranchId();
+        $allowedBranchId = $this->allowedBranchId($request);
 
         $query = $modelClass::query()->where('company_id', $companyId);
 
@@ -302,7 +323,7 @@ class WarehouseLocationController extends Controller
 
         $this->ensureWarehouseAccessible($request, $warehouse);
 
-        $companyId = $this->warehouseCompanyId($warehouse) ?? $this->activeCompanyId($request);
+        $companyId = $this->warehouseCompanyId((int) $warehouse->getKey()) ?? $this->activeCompanyId($request);
         $data['company_id'] = $companyId;
 
         if ($modelClass !== WarehouseZone::class) {
@@ -358,7 +379,7 @@ class WarehouseLocationController extends Controller
             throw new NotFoundHttpException;
         }
 
-        $warehouse = Warehouse::query()->whereKey($record->getAttribute('warehouse_id'))->first(['id', 'branch_id']);
+        $warehouse = Warehouse::query()->whereKey($record->getAttribute('warehouse_id'))->first(['id', 'company_id', 'branch_id']);
 
         if ($warehouse === null) {
             throw new NotFoundHttpException;
@@ -369,52 +390,26 @@ class WarehouseLocationController extends Controller
 
     private function ensureWarehouseAccessible(Request $request, Warehouse $warehouse): void
     {
-        $allowedBranchId = $this->allowedBranchId();
+        $allowedBranchId = $this->allowedBranchId($request);
 
         if ($allowedBranchId !== null && (int) $warehouse->branch_id !== $allowedBranchId) {
             throw new NotFoundHttpException;
         }
 
-        $warehouseCompanyId = $this->warehouseCompanyId($warehouse);
+        $warehouseCompanyId = $this->warehouseCompanyId((int) $warehouse->getKey());
 
         if ($warehouseCompanyId !== null && $warehouseCompanyId !== $this->activeCompanyId($request)) {
             throw $this->hierarchyMismatch('warehouse_id');
         }
     }
 
-    private function activeCompanyId(Request $request): int
-    {
-        $companyId = app(CompanyScopeResolver::class)->resolve($request);
-
-        return $companyId ?? throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
-    }
-
-    private function allowedBranchId(): ?int
+    private function allowedBranchId(Request $request): ?int
     {
         return app(BranchScopeResolver::class)->resolve(
             Auth::user(),
             null,
-            companyId: app(CompanyScopeResolver::class)->resolve(request()),
+            companyId: $this->activeCompanyId($request),
         );
-    }
-
-    private function warehouseCompanyId(Warehouse $warehouse): ?int
-    {
-        if ($warehouse->company_id !== null) {
-            return (int) $warehouse->company_id;
-        }
-
-        if ($warehouse->branch_id !== null) {
-            $companyId = Branch::query()->whereKey($warehouse->branch_id)->value('company_id');
-
-            if ($companyId !== null) {
-                return (int) $companyId;
-            }
-        }
-
-        // Gudang legacy tanpa company_id/cabang dianggap milik perusahaan default agar perusahaan
-        // lain tidak bisa menaruh lokasi di dalamnya.
-        return app(CompanyScopeResolver::class)->defaultCompanyId();
     }
 
     private function hierarchyMismatch(string $field): ApiErrorException
