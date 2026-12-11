@@ -94,6 +94,7 @@ import {
     Upload,
     User,
     UserCircle,
+    UserCog,
     UserPlus,
     UserRoundCheck,
     UserRoundSearch,
@@ -209,6 +210,7 @@ const iconMap: Record<string, LucideIcon> = {
     KeyRound,
     Webhook,
     WalletCards,
+    UserCog,
 };
 
 export function getIcon(name: string | null): LucideIcon | undefined {
