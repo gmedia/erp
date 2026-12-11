@@ -3,9 +3,12 @@
 namespace App\Actions\BankReconciliations;
 
 use App\Domain\Banking\ReconciliationCompanyResolver;
+use App\Domain\Company\CompanyScopeResolver;
 use App\Models\BankReconciliation;
+use App\Models\BankReconciliationItem;
 use App\Models\BankStatementLine;
 use App\Models\JournalEntryLine;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -25,42 +28,58 @@ class ManageBankStatementLineMatchAction
         BankStatementLine $line,
         ?int $journalEntryLineId,
     ): BankStatementLine {
-        $this->assertBelongsTo($bankReconciliation, $line);
+        return DB::transaction(function () use ($bankReconciliation, $line, $journalEntryLineId): BankStatementLine {
+            $locked = BankStatementLine::query()->whereKey($line->id)->lockForUpdate()->firstOrFail();
 
-        $targetId = $journalEntryLineId ?? $line->matched_journal_entry_line_id;
+            $this->assertBelongsTo($bankReconciliation, $locked);
 
-        if ($targetId === null) {
-            throw ValidationException::withMessages([
-                'journal_entry_line_id' => __('bank_reconciliation.statement_line_match_required'),
+            $targetId = $journalEntryLineId ?? $locked->matched_journal_entry_line_id;
+
+            if ($targetId === null) {
+                throw ValidationException::withMessages([
+                    'journal_entry_line_id' => __('bank_reconciliation.statement_line_match_required'),
+                ]);
+            }
+
+            $companyId = $this->companyResolver->resolve($bankReconciliation);
+            $candidate = $this->findCandidate($bankReconciliation, $companyId, $targetId);
+
+            if ($candidate === null) {
+                throw ValidationException::withMessages([
+                    'journal_entry_line_id' => __('bank_reconciliation.statement_line_match_invalid'),
+                ]);
+            }
+
+            // 1-to-1 mutual exclusivity: satu baris jurnal hanya boleh dipakai satu baris statement
+            // DAN tidak boleh sudah dipakai item rekonsiliasi pada arah sebaliknya.
+            $usedByOtherLine = BankStatementLine::query()
+                ->where('matched_journal_entry_line_id', $targetId)
+                ->whereKeyNot($locked->id)
+                ->exists();
+
+            if ($usedByOtherLine) {
+                throw ValidationException::withMessages([
+                    'journal_entry_line_id' => __('bank_reconciliation.statement_line_match_taken'),
+                ]);
+            }
+
+            $usedByReconciliationItem = BankReconciliationItem::query()
+                ->where('journal_entry_line_id', $targetId)
+                ->exists();
+
+            if ($usedByReconciliationItem) {
+                throw ValidationException::withMessages([
+                    'journal_entry_line_id' => __('bank_reconciliation.journal_line_match_taken'),
+                ]);
+            }
+
+            $locked->update([
+                'match_status' => BankStatementLine::MATCH_STATUS_MATCHED,
+                'matched_journal_entry_line_id' => $targetId,
             ]);
-        }
 
-        $companyId = $this->companyResolver->resolve($bankReconciliation);
-        $candidate = $this->findCandidate($bankReconciliation, $companyId, $targetId);
-
-        if ($candidate === null) {
-            throw ValidationException::withMessages([
-                'journal_entry_line_id' => __('bank_reconciliation.statement_line_match_invalid'),
-            ]);
-        }
-
-        $usedByOtherLine = BankStatementLine::query()
-            ->where('matched_journal_entry_line_id', $targetId)
-            ->whereKeyNot($line->id)
-            ->exists();
-
-        if ($usedByOtherLine) {
-            throw ValidationException::withMessages([
-                'journal_entry_line_id' => __('bank_reconciliation.statement_line_match_taken'),
-            ]);
-        }
-
-        $line->update([
-            'match_status' => BankStatementLine::MATCH_STATUS_MATCHED,
-            'matched_journal_entry_line_id' => $targetId,
-        ]);
-
-        return $line->refresh();
+            return $locked->refresh();
+        });
     }
 
     public function unmatch(BankReconciliation $bankReconciliation, BankStatementLine $line): BankStatementLine
@@ -79,7 +98,7 @@ class ManageBankStatementLineMatchAction
     {
         if (in_array($bankReconciliation->status, ['completed', 'cancelled'], true)) {
             throw ValidationException::withMessages([
-                'status' => 'Bank reconciliation is already ' . $bankReconciliation->status . '.',
+                'status' => __('bank_reconciliation.already_final', ['status' => $bankReconciliation->status]),
             ]);
         }
 
@@ -107,7 +126,12 @@ class ManageBankStatementLineMatchAction
                             return;
                         }
 
-                        $companyQuery->where('company_id', $companyId)->orWhereNull('company_id');
+                        // Baris legacy tanpa company_id hanya boleh dipakai perusahaan default.
+                        $companyQuery->where('company_id', $companyId);
+
+                        if ($companyId === app(CompanyScopeResolver::class)->defaultCompanyId()) {
+                            $companyQuery->orWhereNull('company_id');
+                        }
                     });
             })
             ->first();

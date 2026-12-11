@@ -83,6 +83,11 @@ class BankReconciliationRuleController extends Controller
         return $this->destroyModel($bankReconciliationRule);
     }
 
+    protected function hidesForeignCompanyRecords(): bool
+    {
+        return true;
+    }
+
     /**
      * Normalisasi input agar pembandingan selalu string decimal 2 angka di belakang koma
      * (BCMath), dan pola kosong disimpan sebagai null.

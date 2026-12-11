@@ -65,7 +65,7 @@ class AccountController extends Controller
             throw ApiErrorException::translated(
                 422,
                 'account.has_bank_statement_imports',
-                'account_api.has_bank_statement_imports',
+                'account.has_bank_statement_imports',
             );
         }
 

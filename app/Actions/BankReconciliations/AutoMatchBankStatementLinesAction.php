@@ -3,6 +3,7 @@
 namespace App\Actions\BankReconciliations;
 
 use App\Domain\Banking\ReconciliationCompanyResolver;
+use App\Domain\Company\CompanyScopeResolver;
 use App\Models\BankReconciliation;
 use App\Models\BankReconciliationItem;
 use App\Models\BankReconciliationRule;
@@ -169,8 +170,12 @@ class AutoMatchBankStatementLinesAction
                             return;
                         }
 
-                        // Baris legacy tanpa company_id diperlakukan sebagai perusahaan default.
-                        $companyQuery->where('company_id', $companyId)->orWhereNull('company_id');
+                        // Baris legacy tanpa company_id hanya boleh dipakai perusahaan default.
+                        $companyQuery->where('company_id', $companyId);
+
+                        if ($companyId === app(CompanyScopeResolver::class)->defaultCompanyId()) {
+                            $companyQuery->orWhereNull('company_id');
+                        }
                     })
                     ->whereBetween('entry_date', [$windowStart->toDateString(), $windowEnd->toDateString()]);
             })
