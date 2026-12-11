@@ -8636,6 +8636,9 @@
     "company.cannot_delete_has_subsidiaries": "Perusahaan ini masih memiliki anak perusahaan dan tidak dapat dihapus.",
     "company.cannot_delete_has_employments": "Perusahaan ini masih memiliki data kepegawaian dan tidak dapat dihapus.",
     "company.cannot_delete_has_consolidation": "Perusahaan ini dipakai pada proses konsolidasi dan tidak dapat dihapus.",
+    "company.cannot_delete_has_portal_accounts": "Perusahaan ini masih memiliki akun portal dan tidak dapat dihapus.",
+    "customer.cannot_delete_has_portal_accounts": "Pelanggan ini masih memiliki akun portal dan tidak dapat dihapus.",
+    "supplier.cannot_delete_has_portal_accounts": "Pemasok ini masih memiliki akun portal dan tidak dapat dihapus.",
     "company.cannot_deactivate_default": "Perusahaan default tidak dapat dinonaktifkan atau dicabut status defaultnya.",
     "company.parent_cycle": "Perusahaan induk yang dipilih akan membentuk hierarki melingkar.",
     "company.parent_self": "Perusahaan tidak dapat menjadi induk bagi dirinya sendiri.",
@@ -9407,6 +9410,12 @@
     "pos.warehouse_branch_mismatch": "Gudang yang dipilih bukan milik cabang terminal.",
     "pos.shift_not_closing_review": "Hanya shift POS yang menunggu tinjauan selisih yang dapat disetujui.",
     "pos.redirect_uri_invalid": "URI pengalihan tidak diizinkan.",
+    "portal.disabled": "Akses portal dinonaktifkan untuk perusahaan ini.",
+    "portal.account_inactive": "Akun portal ini tidak aktif.",
+    "portal.external_account_required": "Endpoint ini memerlukan akun portal eksternal.",
+    "portal.type_mismatch": "Token portal tidak cocok dengan tipe portal yang diwajibkan.",
+    "portal.token_scope_restricted": "Token ini dibatasi untuk portal eksternal dan tidak dapat mengakses sumber daya ini.",
+    "portal.invalid_credentials": "Kredensial portal tidak valid.",
     "auth.throttle": "Terlalu banyak percobaan. Coba lagi dalam :seconds detik.",
     "validation.url": "Kolom :attribute harus berupa URL yang valid."
 }

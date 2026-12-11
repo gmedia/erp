@@ -47,6 +47,7 @@ abstract class AbstractCompanyRequest extends AuthorizedFormRequest
             'acquisition_exchange_rate' => ['nullable', 'bail', 'regex:/\A\d{1,12}(\.\d{1,6})?\z/', 'numeric', 'gt:0'],
             'is_default' => ['sometimes', 'required', 'boolean'],
             'is_active' => ['sometimes', 'required', 'boolean'],
+            'portal_enabled' => ['sometimes', 'required', 'boolean'],
             'logo_upload_id' => ['nullable', 'bail', new UploadTokenRule(self::LOGO_PURPOSE), SafeSvgRule::forUploadToken()],
         ];
     }
