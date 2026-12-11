@@ -155,8 +155,8 @@ class WarehousePickWaveController extends Controller
             ->where('warehouse_id', $warehouseId)
             ->where('status', DeliveryOrder::STATUS_DRAFT)
             ->whereHas('items', function (Builder $query) use ($excludedItemIds): void {
-                $query->whereColumn('quantity_ordered', '>', 'quantity_delivered');
-
+                // `quantity_ordered` = baris SO penuh dan `quantity_delivered` = kirim DO ini, jadi
+                // keduanya bukan "sisa". Kelayakan = ada baris yang belum ditugaskan ke wave aktif.
                 if ($excludedItemIds !== []) {
                     $query->whereNotIn('id', $excludedItemIds);
                 }
