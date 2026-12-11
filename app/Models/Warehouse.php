@@ -8,6 +8,7 @@ use Database\Factories\WarehouseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -60,5 +61,29 @@ class Warehouse extends Model
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);
+    }
+
+    /**
+     * @return HasMany<WarehouseZone, $this>
+     */
+    public function zones(): HasMany
+    {
+        return $this->hasMany(WarehouseZone::class);
+    }
+
+    /**
+     * @return HasMany<WarehouseRack, $this>
+     */
+    public function racks(): HasMany
+    {
+        return $this->hasMany(WarehouseRack::class);
+    }
+
+    /**
+     * @return HasMany<WarehouseBin, $this>
+     */
+    public function bins(): HasMany
+    {
+        return $this->hasMany(WarehouseBin::class);
     }
 }
