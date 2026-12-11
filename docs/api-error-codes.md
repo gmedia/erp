@@ -419,6 +419,9 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `portal.external_account_required` | 403 | seluruh `/api/portal/v1/*` | This endpoint requires an external portal account. |
 | `portal.type_mismatch` | 403 | seluruh `/api/portal/v1/*` | The portal token does not match the required portal type. |
 | `portal.token_scope_restricted` | 403 | Seluruh `/api/*` internal dan `/api/pos/v1/*` bila dipanggil dengan token portal | This token is restricted to the external portal and cannot access this resource. |
+| `portal.resource_not_found` | 404 | `GET /api/portal/v1/customer/*` | The requested portal record was not found. |
+| `portal.tax_invoice_not_available` | 404 | `GET /api/portal/v1/customer/invoices/{invoiceUlid}/tax-invoice` | A tax invoice is not yet available for this invoice. |
+| `portal.payment_gateway_unavailable` | 422 | `POST /api/portal/v1/customer/invoices/{invoiceUlid}/pay` | Online payment is not available for this company. |
 | `pos.stock_variance_order_not_reconcilable` | 409 | `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | A voided or cancelled POS order cannot be reconciled. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
