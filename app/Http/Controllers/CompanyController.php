@@ -251,15 +251,6 @@ class CompanyController extends Controller
         if (ApDisbursementBatch::query()->where('company_id', $company->id)->exists()) {
             throw ApiErrorException::translated(422, 'banking.company_in_use', 'banking.company_in_use');
         }
-
-        // FK pjap_configs/pjap_submissions.company_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
-        if (PjapConfig::query()->where('company_id', $company->id)->exists()) {
-            throw ApiErrorException::translated(422, 'company.has_pjap_config', 'company.cannot_delete_has_pjap_config');
-        }
-
-        if (PjapSubmission::query()->where('company_id', $company->id)->exists()) {
-            throw ApiErrorException::translated(422, 'company.has_pjap_submissions', 'company.cannot_delete_has_pjap_submissions');
-        }
     }
 
     /**
