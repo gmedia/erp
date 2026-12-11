@@ -236,6 +236,61 @@ it('scopes results by branch and returns empty for foreign branch filters', func
         ->assertJsonPath('data.work_centers', []);
 });
 
+it('aggregates routing load from every BOM line in the version', function () {
+    t6bCrpActor();
+    $workspace = t6bCrpWorkspace();
+    t6bCrpOrder($workspace);
+
+    // Baris komponen kedua pada versi yang sama membawa routing sendiri di work center terpisah.
+    $secondMaterial = Product::factory()->rawMaterial()->create();
+    $secondLine = BillOfMaterial::factory()->create([
+        'company_id' => $workspace['company']->id,
+        'bom_version_id' => $workspace['version']->id,
+        'finished_product_id' => $workspace['finished']->id,
+        'raw_material_id' => $secondMaterial->id,
+        'quantity' => '1',
+        'waste_percentage' => '0',
+        'unit_id' => $workspace['unit']->id,
+    ]);
+
+    $secondCenter = WorkCenter::query()->create([
+        'company_id' => $workspace['company']->id,
+        'branch_id' => $workspace['branch']->id,
+        'code' => 'WC-CRP-2',
+        'name' => 'Perakitan CRP Kedua',
+        'capacity_hours_per_day' => '8.00',
+        'working_days_per_week' => 5,
+        'efficiency_pct' => '100.00',
+    ]);
+
+    $secondRouting = BomRouting::query()->create([
+        'company_id' => $workspace['company']->id,
+        'bill_of_material_id' => $secondLine->id,
+        'code' => 'RT-CRP-2',
+        'name' => 'Routing CRP Kedua',
+        'is_default' => true,
+        'is_active' => true,
+    ]);
+
+    BomRoutingOperation::query()->create([
+        'bom_routing_id' => $secondRouting->id,
+        'sequence' => 1,
+        'work_center_id' => $secondCenter->id,
+        'operation_name' => 'Operasi CRP Kedua',
+        'setup_minutes' => '0.00',
+        'run_minutes_per_unit' => '60.0000',
+    ]);
+
+    // Baris pertama: setup 60 menit + 6 unit * 30 menit = 4 jam.
+    // Baris kedua: 6 unit * 60 menit = 6 jam. Total 10 jam (bukan 4 jam saja).
+    getJson('/api/manufacturing/crp?' . T6B_CRP_PERIOD)->assertOk()
+        ->assertJsonPath('data.summary.total_work_centers', 2)
+        ->assertJsonPath('data.summary.total_planned_load_hours', '10.00')
+        ->assertJsonPath('data.work_centers.0.planned_load_hours', '4.00')
+        ->assertJsonPath('data.work_centers.1.work_center_ulid', $secondCenter->ulid)
+        ->assertJsonPath('data.work_centers.1.planned_load_hours', '6.00');
+});
+
 it('validates date order, range cap, and date format', function () {
     t6bCrpActor();
 

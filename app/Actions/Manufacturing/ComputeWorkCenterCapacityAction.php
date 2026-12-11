@@ -159,14 +159,14 @@ class ComputeWorkCenterCapacityAction
             return [];
         }
 
-        $routingByVersion = $this->routingByVersion($companyId, $orders->pluck('bom_version_id')->unique()->all());
-        $operationsByRouting = $this->operationsByRouting(array_values(array_unique(array_values($routingByVersion))));
+        $routingsByVersion = $this->routingsByVersion($companyId, $orders->pluck('bom_version_id')->unique()->all());
+        $operationsByRouting = $this->operationsByRouting(array_values(array_unique(array_merge([], ...array_values($routingsByVersion)))));
         $evidence = [];
 
         foreach ($orders as $order) {
-            $routingId = $routingByVersion[(int) $order->bom_version_id] ?? null;
+            $routingIds = $routingsByVersion[(int) $order->bom_version_id] ?? [];
 
-            if ($routingId === null) {
+            if ($routingIds === []) {
                 continue;
             }
 
@@ -176,24 +176,27 @@ class ComputeWorkCenterCapacityAction
                 continue;
             }
 
-            foreach ($operationsByRouting[$routingId] ?? [] as $operation) {
-                $centerId = (int) $operation->work_center_id;
+            // Setiap baris versi bisa punya routing sendiri; agregasikan operasi dari SEMUA routing aktif.
+            foreach ($routingIds as $routingId) {
+                foreach ($operationsByRouting[$routingId] ?? [] as $operation) {
+                    $centerId = (int) $operation->work_center_id;
 
-                if (! array_key_exists($centerId, $centersById)) {
-                    continue;
+                    if (! array_key_exists($centerId, $centersById)) {
+                        continue;
+                    }
+
+                    $setupHours = bcdiv($this->amount($operation->setup_minutes), '60', 8);
+                    $runHours = bcdiv(bcmul($this->amount($operation->run_minutes_per_unit), $remaining, 8), '60', 8);
+                    $hours = bcadd($setupHours, $runHours, 8);
+
+                    $loadByCenter[$centerId] = bcadd($loadByCenter[$centerId], $hours, 8);
+                    $evidence[$centerId][$order->id] ??= [
+                        'ulid' => (string) $order->ulid,
+                        'order_number' => (string) $order->order_number,
+                        'hours' => '0',
+                    ];
+                    $evidence[$centerId][$order->id]['hours'] = bcadd($evidence[$centerId][$order->id]['hours'], $hours, 8);
                 }
-
-                $setupHours = bcdiv($this->amount($operation->setup_minutes), '60', 8);
-                $runHours = bcdiv(bcmul($this->amount($operation->run_minutes_per_unit), $remaining, 8), '60', 8);
-                $hours = bcadd($setupHours, $runHours, 8);
-
-                $loadByCenter[$centerId] = bcadd($loadByCenter[$centerId], $hours, 8);
-                $evidence[$centerId][$order->id] ??= [
-                    'ulid' => (string) $order->ulid,
-                    'order_number' => (string) $order->order_number,
-                    'hours' => '0',
-                ];
-                $evidence[$centerId][$order->id]['hours'] = bcadd($evidence[$centerId][$order->id]['hours'], $hours, 8);
             }
         }
 
@@ -201,12 +204,13 @@ class ComputeWorkCenterCapacityAction
     }
 
     /**
-     * Routing aktif per versi BOM: default lebih dulu, lalu id terkecil (deterministik).
+     * Semua routing aktif dari SELURUH baris versi BOM; default lebih dulu, lalu id terkecil (deterministik).
+     * Satu versi dapat memiliki beberapa baris komponen yang masing-masing membawa routing sendiri.
      *
      * @param  list<int>  $versionIds
-     * @return array<int, int> version_id => bom_routing_id
+     * @return array<int, list<int>> version_id => list<bom_routing_id>
      */
-    private function routingByVersion(int $companyId, array $versionIds): array
+    private function routingsByVersion(int $companyId, array $versionIds): array
     {
         if ($versionIds === []) {
             return [];
@@ -234,21 +238,15 @@ class ComputeWorkCenterCapacityAction
             return [];
         }
 
-        $routingByLine = [];
+        $versionByLine = $lines->pluck('bom_version_id', 'id');
+        $routingsByVersion = [];
+
         foreach ($routings as $routing) {
-            $routingByLine[(int) $routing->bill_of_material_id] ??= (int) $routing->id;
+            $versionId = (int) $versionByLine->get((int) $routing->bill_of_material_id);
+            $routingsByVersion[$versionId][] = (int) $routing->id;
         }
 
-        $routingByVersion = [];
-        foreach ($lines as $line) {
-            $routingId = $routingByLine[(int) $line->id] ?? null;
-
-            if ($routingId !== null) {
-                $routingByVersion[(int) $line->bom_version_id] ??= $routingId;
-            }
-        }
-
-        return $routingByVersion;
+        return $routingsByVersion;
     }
 
     /**
