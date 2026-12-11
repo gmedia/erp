@@ -326,7 +326,7 @@ class SubmitCoretaxBatchToPjapAction
         foreach ($refunds as $refund) {
             if ($refund->items->isNotEmpty()) {
                 foreach ($refund->items as $item) {
-                    $ruleId = (int) ($item->orderItem?->tax_rule_id ?? 0);
+                    $ruleId = (int) ($item->orderItem->tax_rule_id ?? 0);
                     $dpp = (string) ($item->dpp_amount ?? '0');
                     $tax = (string) ($item->tax_amount ?? '0');
 
@@ -343,7 +343,7 @@ class SubmitCoretaxBatchToPjapAction
             }
 
             // Retur header-only: aturan diambil dari item pesanan asal yang punya DPP positif.
-            foreach ($refund->order?->items ?? [] as $item) {
+            foreach ($refund->order->items ?? [] as $item) {
                 if (bccomp((string) ($item->dpp_amount ?? '0'), '0.00', 2) <= 0) {
                     continue;
                 }
