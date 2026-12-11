@@ -37,14 +37,21 @@ class AutoMatchBankStatementLinesAction
     public function execute(BankReconciliation $bankReconciliation): array
     {
         return DB::transaction(function () use ($bankReconciliation): array {
+            // Lock rekonsiliasi lebih dulu (serialisasi semua mutasi match), lalu baris statement
+            // dan baris jurnal kandidat (urutan id) sebelum cek eksklusivitas lintas tabel.
+            $bankReconciliation = BankReconciliation::query()
+                ->whereKey($bankReconciliation->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
             $companyId = $this->companyResolver->resolve($bankReconciliation);
 
             /** @var Collection<int, BankStatementLine> $lines */
             $lines = BankStatementLine::query()
                 ->where('bank_reconciliation_id', $bankReconciliation->id)
                 ->where('match_status', BankStatementLine::MATCH_STATUS_UNMATCHED)
-                ->orderBy('transaction_date')
                 ->orderBy('id')
+                ->lockForUpdate()
                 ->get();
 
             if ($lines->isEmpty()) {
@@ -180,6 +187,8 @@ class AutoMatchBankStatementLinesAction
                     ->whereBetween('entry_date', [$windowStart->toDateString(), $windowEnd->toDateString()]);
             })
             ->with(['journalEntry:id,entry_date,reference,description,company_id'])
+            ->orderBy('id')
+            ->lockForUpdate()
             ->get();
     }
 

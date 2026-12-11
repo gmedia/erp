@@ -29,9 +29,16 @@ class ManageBankStatementLineMatchAction
         ?int $journalEntryLineId,
     ): BankStatementLine {
         return DB::transaction(function () use ($bankReconciliation, $line, $journalEntryLineId): BankStatementLine {
+            // Serialisasi seluruh mutasi match per rekonsiliasi: lock rekonsiliasi lebih dulu,
+            // lalu baris statement, lalu baris jurnal target (urutan id) sebelum cek exists().
+            $lockedReconciliation = BankReconciliation::query()
+                ->whereKey($bankReconciliation->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
             $locked = BankStatementLine::query()->whereKey($line->id)->lockForUpdate()->firstOrFail();
 
-            $this->assertBelongsTo($bankReconciliation, $locked);
+            $this->assertBelongsTo($lockedReconciliation, $locked);
 
             $targetId = $journalEntryLineId ?? $locked->matched_journal_entry_line_id;
 
@@ -41,8 +48,8 @@ class ManageBankStatementLineMatchAction
                 ]);
             }
 
-            $companyId = $this->companyResolver->resolve($bankReconciliation);
-            $candidate = $this->findCandidate($bankReconciliation, $companyId, $targetId);
+            $companyId = $this->companyResolver->resolve($lockedReconciliation);
+            $candidate = $this->findCandidate($lockedReconciliation, $companyId, $targetId);
 
             if ($candidate === null) {
                 throw ValidationException::withMessages([
@@ -84,14 +91,24 @@ class ManageBankStatementLineMatchAction
 
     public function unmatch(BankReconciliation $bankReconciliation, BankStatementLine $line): BankStatementLine
     {
-        $this->assertBelongsTo($bankReconciliation, $line);
+        return DB::transaction(function () use ($bankReconciliation, $line): BankStatementLine {
+            // Lock yang sama dengan confirm() agar pelepasan match tidak berlomba dengan match lain.
+            $lockedReconciliation = BankReconciliation::query()
+                ->whereKey($bankReconciliation->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $line->update([
-            'match_status' => BankStatementLine::MATCH_STATUS_UNMATCHED,
-            'matched_journal_entry_line_id' => null,
-        ]);
+            $locked = BankStatementLine::query()->whereKey($line->id)->lockForUpdate()->firstOrFail();
 
-        return $line->refresh();
+            $this->assertBelongsTo($lockedReconciliation, $locked);
+
+            $locked->update([
+                'match_status' => BankStatementLine::MATCH_STATUS_UNMATCHED,
+                'matched_journal_entry_line_id' => null,
+            ]);
+
+            return $locked->refresh();
+        });
     }
 
     private function assertBelongsTo(BankReconciliation $bankReconciliation, BankStatementLine $line): void
@@ -134,6 +151,8 @@ class ManageBankStatementLineMatchAction
                         }
                     });
             })
+            ->orderBy('id')
+            ->lockForUpdate()
             ->first();
     }
 }

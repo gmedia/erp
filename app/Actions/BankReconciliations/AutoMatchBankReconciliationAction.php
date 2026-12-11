@@ -19,9 +19,18 @@ class AutoMatchBankReconciliationAction
     public function execute(BankReconciliation $bankReconciliation): array
     {
         return DB::transaction(function () use ($bankReconciliation): array {
+            // Serialisasi semua mutasi match per rekonsiliasi: lock rekonsiliasi lebih dulu,
+            // lalu item, lalu baris jurnal kandidat (urutan id) sebelum cek eksklusivitas.
+            $bankReconciliation = BankReconciliation::query()
+                ->whereKey($bankReconciliation->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
             $unmatchedItems = $bankReconciliation->items()
                 ->where('is_reconciled', false)
                 ->whereNull('journal_entry_line_id')
+                ->orderBy('id')
+                ->lockForUpdate()
                 ->get();
 
             if ($unmatchedItems->isEmpty()) {
@@ -95,6 +104,8 @@ class AutoMatchBankReconciliationAction
             })
             ->whereNotIn('journal_entry_lines.id', $matchedLineIds)
             ->with(['journalEntry:id,entry_date,reference,description'])
+            ->orderBy('journal_entry_lines.id')
+            ->lockForUpdate()
             ->get();
     }
 

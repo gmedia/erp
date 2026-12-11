@@ -1162,6 +1162,8 @@
     "bank_reconciliation.has_statement_imports": "Rekonsiliasi bank ini memiliki impor mutasi dan tidak dapat dihapus.",
     "bank_reconciliation.account_locked": "Rekening bank tidak dapat diubah setelah impor mutasi ada.",
     "bank_reconciliation.already_final": "Rekonsiliasi bank sudah berstatus :status.",
+    "bank_reconciliation.company_mismatch": "Baris jurnal milik perusahaan yang berbeda dari rekonsiliasi bank.",
+    "bank_reconciliation.account_in_use_by_rule": "Akun ini masih dipakai aturan rekonsiliasi bank dan tidak dapat dihapus.",
     "bank_reconciliation.journal_line_match_taken": "Baris jurnal yang dipilih sudah dicocokkan dengan catatan bank lain.",
     "bank_reconciliation.item_wrong_account": "Baris jurnal tidak termasuk rekening rekonsiliasi ini.",
     "bank_reconciliation.journal_entry_not_posted": "Jurnal harus berstatus posted.",

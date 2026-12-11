@@ -888,6 +888,8 @@
     "bank_reconciliation.has_statement_imports": "This bank reconciliation has statement imports and cannot be deleted.",
     "bank_reconciliation.account_locked": "The bank account cannot be changed after statement imports exist.",
     "bank_reconciliation.already_final": "Bank reconciliation is already :status.",
+    "bank_reconciliation.company_mismatch": "The journal entry line belongs to a different company than the bank reconciliation.",
+    "bank_reconciliation.account_in_use_by_rule": "This account is still used by a bank reconciliation rule and cannot be deleted.",
     "bank_reconciliation.journal_line_match_taken": "The selected journal entry line is already matched to another bank record.",
     "bank_reconciliation.item_wrong_account": "The journal entry line does not belong to the reconciliation account.",
     "bank_reconciliation.journal_entry_not_posted": "The journal entry must be posted.",

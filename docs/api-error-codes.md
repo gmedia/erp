@@ -417,6 +417,9 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `company.has_bank_statement_imports` | 422 | `DELETE /api/companies/{company}` | This company still has bank statement imports and cannot be deleted. |
 | `company.has_bank_reconciliation_rules` | 422 | `DELETE /api/companies/{company}` | This company still has bank reconciliation rules and cannot be deleted. |
 | `account.has_bank_statement_imports` | 422 | `DELETE /api/accounts/{account}` | This account still has bank statement imports and cannot be deleted. |
+| `bank_reconciliation.account_in_use_by_rule` | 422 | `DELETE /api/accounts/{account}` | This account is still used by a bank reconciliation rule and cannot be deleted. |
+| `bank_reconciliation.already_final` | 422 | `POST /api/bank-reconciliations/{bank_reconciliation}/items/{item}/match` | Bank reconciliation is already :status. |
+| `bank_reconciliation.company_mismatch` | 422 | `POST /api/bank-reconciliations/{bank_reconciliation}/items/{item}/match` | The journal entry line belongs to a different company than the bank reconciliation. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 
