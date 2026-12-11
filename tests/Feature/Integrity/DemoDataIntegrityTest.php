@@ -10,6 +10,11 @@ use App\Models\CoaVersion;
 use App\Models\CustomerInvoice;
 use App\Models\FiscalYear;
 use App\Models\GoodsReceipt;
+use App\Models\PosOrder;
+use App\Models\PosRefund;
+use App\Models\PosShift;
+use App\Models\PosStockVariance;
+use App\Models\PosTerminal;
 use App\Models\PurchaseOrder;
 use App\Models\StockAdjustment;
 use App\Models\StockTransfer;
@@ -531,6 +536,9 @@ invariant('W7-04 only eligible document states produce stock movements', functio
             SupplierReturn::class => DB::table('supplier_returns')->where('id', $id)->value('status'),
             StockAdjustment::class => DB::table('stock_adjustments')->where('id', $id)->value('status'),
             StockTransfer::class => DB::table('stock_transfers')->where('id', $id)->value('status'),
+            PosOrder::class => DB::table('pos_orders')->where('id', $id)->value('status'),
+            PosRefund::class => DB::table('pos_refunds')->where('id', $id)->exists() ? 'refunded' : null,
+            PosStockVariance::class => DB::table('pos_stock_variances')->where('id', $id)->value('status'),
             default => null,
         };
 
@@ -538,12 +546,177 @@ invariant('W7-04 only eligible document states produce stock movements', functio
             GoodsReceipt::class, SupplierReturn::class => ['confirmed'],
             StockAdjustment::class => ['approved'],
             StockTransfer::class => ['in_transit', 'received'],
+            PosOrder::class => ['completed', 'late_period_review', 'refunded', 'partially_refunded', 'voided'],
+            PosRefund::class => ['refunded'],
+            PosStockVariance::class => ['resolved_via_receipt', 'resolved_via_transfer', 'resolved_via_inbound_adjustment'],
             default => [],
         };
 
         expect(in_array($status, $allowed, true))
             ->toBeTrue("Movement for {$type}#{$id} has ineligible status {$status}");
     }
+});
+
+// T6C-POS-PR14 (#1271) — POS demo covers seluruh tahap siklus hidup dan tetap konsisten
+// setelah `db:seed` kedua (dijalankan ulang oleh tes replay di akhir berkas).
+invariant('T6C-POS-PR14 POS terminals and all shift stages are seeded', function () {
+    expect(PosTerminal::query()->count())->toBeGreaterThanOrEqual(3, 'POS demo must seed at least three terminals');
+
+    $reserve = PosTerminal::query()->where('code', 'POS-JKT-03')->first();
+
+    expect($reserve)->not->toBeNull('POS demo must seed the reserve terminal POS-JKT-03')
+        ->and((bool) $reserve->is_active)->toBeFalse('Reserve terminal must be inactive')
+        ->and($reserve->device_identity_hash)->toBeNull('Reserve terminal must stay unbound from any device');
+
+    $statuses = PosShift::query()->pluck('status')->all();
+
+    expect($statuses)->toContain(PosShift::STATUS_CLOSED)
+        ->and($statuses)->toContain(PosShift::STATUS_CLOSING_REVIEW)
+        ->and($statuses)->toContain(PosShift::STATUS_OPEN);
+});
+
+invariant('T6C-POS-PR14 POS orders cover Digunggung, B2B tax invoice, and open bill', function () {
+    $digunggung = PosOrder::query()
+        ->where('tax_treatment', PosOrder::TAX_TREATMENT_DIGUNGGUNG)
+        ->where('status', PosOrder::STATUS_COMPLETED)
+        ->exists();
+    $b2b = PosOrder::query()
+        ->where('tax_treatment', PosOrder::TAX_TREATMENT_STANDARD_TAX_INVOICE)
+        ->whereNotNull('tax_invoice_id')
+        ->exists();
+    $openBill = PosOrder::query()->where('status', PosOrder::STATUS_OPEN_BILL)->exists();
+
+    expect($digunggung)->toBeTrue('POS demo must include a completed Digunggung order')
+        ->and($b2b)->toBeTrue('POS demo must include a B2B order linked to a TaxInvoice')
+        ->and($openBill)->toBeTrue('POS demo must include an open bill order');
+});
+
+invariant('T6C-POS-PR14 POS orders cover cancelled and voided stages', function () {
+    $cancelled = PosOrder::query()->where('status', PosOrder::STATUS_CANCELLED)->first();
+    $voided = PosOrder::query()->where('status', PosOrder::STATUS_VOIDED)->first();
+
+    expect($cancelled)->not->toBeNull('POS demo must include a cancelled open bill')
+        ->and($voided)->not->toBeNull('POS demo must include a voided completed order')
+        ->and((string) $voided->void_reason)->not->toBe('', 'Voided order must carry a realistic reason')
+        ->and((int) $voided->voided_by_user_id)->not->toBe(
+            (int) $voided->cashier_user_id,
+            'Void must be approved by a different user',
+        );
+});
+
+invariant('T6C-POS-PR14 POS approved shortage shift posts the 52220 cash shortage journal', function () {
+    $shift = PosShift::query()
+        ->where('client_idempotency_key', 'pos-jkt-02:shift:00:open')
+        ->first();
+
+    expect($shift)->not->toBeNull('POS demo must seed the approved shortage shift on POS-JKT-02')
+        ->and($shift->status)->toBe(PosShift::STATUS_CLOSED)
+        ->and((int) $shift->approved_variance_by_user_id)->not->toBe(0)
+        ->and((int) $shift->approved_variance_by_user_id)->not->toBe((int) $shift->cashier_user_id)
+        ->and((int) $shift->approved_variance_by_user_id)->not->toBe((int) $shift->closed_by_user_id);
+
+    $shortageAccountId = activeCoaAccountId('52220');
+    $drawerAccountId = activeCoaAccountId('11140');
+
+    expect($shortageAccountId)->not->toBeNull('Active COA must expose POS cash shortage account 52220');
+    expect($drawerAccountId)->not->toBeNull('Active COA must expose POS cash drawer account 11140');
+
+    $journalId = DB::table('journal_entries')
+        ->where('source_type', PosShift::class)
+        ->where('source_id', $shift->id)
+        ->where('description', 'like', 'Selisih kurang kas%')
+        ->where('status', 'posted')
+        ->value('id');
+
+    expect($journalId)->not->toBeNull('Approved shortage must post a cash variance journal');
+
+    $lines = DB::table('journal_entry_lines')
+        ->where('journal_entry_id', $journalId)
+        ->selectRaw('account_id, COALESCE(SUM(debit), 0) as debit, COALESCE(SUM(credit), 0) as credit')
+        ->groupBy('account_id')
+        ->get()
+        ->keyBy('account_id');
+
+    expect(round((float) ($lines->get($shortageAccountId)->debit ?? 0), 2))->toBe(60000.0)
+        ->and(round((float) ($lines->get($drawerAccountId)->credit ?? 0), 2))->toBe(60000.0);
+});
+
+invariant('T6C-POS-PR14 POS refunds enforce segregation of duties', function () {
+    $refunds = PosRefund::query()->get(['id', 'created_by', 'approved_by_user_id']);
+
+    expect($refunds)->not->toBeEmpty('POS demo must include a refund');
+
+    foreach ($refunds as $refund) {
+        expect((int) $refund->approved_by_user_id)->not->toBe(
+            (int) $refund->created_by,
+            "POS refund {$refund->id} must be approved by a different user",
+        );
+    }
+});
+
+invariant('T6C-POS-PR14 POS stock adjustment items match their posted stock movements', function () {
+    $year = (int) now()->format('Y');
+    $initialNumber = sprintf('SA-%d-000201', $year);
+    $replenishmentNumber = sprintf('SA-%d-000202', $year);
+
+    $adjustments = StockAdjustment::query()
+        ->whereIn('adjustment_number', [$initialNumber, $replenishmentNumber])
+        ->with('items')
+        ->get();
+
+    expect($adjustments)->not->toBeEmpty('POS demo must seed initial stock and replenishment adjustments');
+
+    foreach ($adjustments as $adjustment) {
+        foreach ($adjustment->items as $item) {
+            $balanceAfter = DB::table('stock_movements')
+                ->where('reference_type', StockAdjustment::class)
+                ->where('reference_id', $adjustment->id)
+                ->where('source_line_id', $item->id)
+                ->value('balance_after');
+
+            if ($balanceAfter === null) {
+                continue;
+            }
+
+            $posted = bcadd((string) $balanceAfter, '0', 2);
+
+            expect(bcadd((string) $item->quantity_after, '0', 2))->toBe(
+                $posted,
+                "Adjustment {$adjustment->adjustment_number} item {$item->id} quantity_after must equal the posted movement balance",
+            )->and(bcsub($posted, (string) $item->quantity_adjusted, 2))->toBe(
+                bcadd((string) $item->quantity_before, '0', 2),
+                "Adjustment {$adjustment->adjustment_number} item {$item->id} quantity_before must equal balance minus adjustment",
+            );
+        }
+    }
+
+    $replenishment = $adjustments->firstWhere('adjustment_number', $replenishmentNumber);
+
+    expect($replenishment?->adjustment_type)->toBe('correction');
+});
+
+invariant('T6C-POS-PR14 POS stock variances cover both reconciliation modes', function () {
+    $statuses = PosStockVariance::query()->pluck('status')->all();
+
+    expect($statuses)->toContain(PosStockVariance::STATUS_PENDING_REVIEW)
+        ->and($statuses)->toContain(PosStockVariance::STATUS_RESOLVED_VIA_RECEIPT)
+        ->and($statuses)->toContain(PosStockVariance::STATUS_RESOLVED_VIA_STOCKTAKE);
+});
+
+invariant('T6C-POS-PR14 GL 21160 equals pending POS variance provisional COGS', function () {
+    $clearingAccountId = activeCoaAccountId('21160');
+
+    expect($clearingAccountId)->not->toBeNull('Active COA must expose POS clearing account 21160');
+
+    $pending = (float) PosStockVariance::query()
+        ->where('status', PosStockVariance::STATUS_PENDING_REVIEW)
+        ->sum('provisional_cogs_amount');
+    $gl = postedBalance((int) $clearingAccountId, false);
+
+    expect(round($gl, 2))->toBe(
+        round($pending, 2),
+        'GL 21160 must equal the pending POS variance provisional COGS',
+    );
 });
 
 // W7-04 / #495 — nilai kartu stok + barang dalam perjalanan = GL persediaan + GL in-transit.
