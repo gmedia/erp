@@ -4,6 +4,7 @@ namespace App\Actions\BankReconciliations;
 
 use App\Domain\Banking\ReconciliationCompanyResolver;
 use App\Domain\Company\CompanyScopeResolver;
+use App\Exceptions\ApiErrorException;
 use App\Models\BankReconciliation;
 use App\Models\BankReconciliationItem;
 use App\Models\BankStatementLine;
@@ -18,13 +19,29 @@ class AutoMatchBankReconciliationAction
      */
     public function execute(BankReconciliation $bankReconciliation): array
     {
-        return DB::transaction(function () use ($bankReconciliation): array {
+        // Baca non-locking SEBELUM transaksi: ReadView InnoDB (REPEATABLE READ) beku di awal
+        // transaksi, jadi query `companies`/`branches`/`users` setelah lock bisa basi.
+        $companyId = app(ReconciliationCompanyResolver::class)->resolve($bankReconciliation);
+        $defaultCompanyId = app(CompanyScopeResolver::class)->defaultCompanyId();
+
+        return DB::transaction(function () use ($bankReconciliation, $companyId, $defaultCompanyId): array {
             // Serialisasi semua mutasi match per rekonsiliasi: lock rekonsiliasi lebih dulu,
             // lalu item, lalu baris jurnal kandidat (urutan id) sebelum cek eksklusivitas.
             $bankReconciliation = BankReconciliation::query()
                 ->whereKey($bankReconciliation->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            // Re-check finality SETELAH lock: menutup TOCTOU dengan CompleteBankReconciliationAction
+            // yang bisa menyelesaikan rekonsiliasi di antara pre-check controller dan lock ini.
+            if (in_array($bankReconciliation->status, ['completed', 'cancelled'], true)) {
+                throw ApiErrorException::translated(
+                    422,
+                    'bank_reconciliation.already_final',
+                    'bank_reconciliation.already_final',
+                    ['status' => $bankReconciliation->status],
+                );
+            }
 
             $unmatchedItems = $bankReconciliation->items()
                 ->where('is_reconciled', false)
@@ -37,10 +54,7 @@ class AutoMatchBankReconciliationAction
                 return ['matched' => 0, 'unmatched' => 0];
             }
 
-            $candidates = $this->loadCandidates(
-                $bankReconciliation,
-                app(ReconciliationCompanyResolver::class)->resolve($bankReconciliation),
-            );
+            $candidates = $this->loadCandidates($bankReconciliation, $companyId, $defaultCompanyId);
             $matched = 0;
 
             /** @var BankReconciliationItem $item */
@@ -69,25 +83,23 @@ class AutoMatchBankReconciliationAction
     /**
      * @return Collection<int, JournalEntryLine>
      */
-    private function loadCandidates(BankReconciliation $bankReconciliation, ?int $companyId): Collection
-    {
-        // 1-to-1 mutual exclusivity: kandidat tidak boleh sudah dipakai item rekonsiliasi lain
-        // maupun baris mutasi bank (arah sebaliknya).
-        $matchedLineIds = BankReconciliationItem::whereNotNull('journal_entry_line_id')
-            ->pluck('journal_entry_line_id')
-            ->merge(BankStatementLine::query()->whereNotNull('matched_journal_entry_line_id')->pluck('matched_journal_entry_line_id'))
-            ->unique()
-            ->values();
-
-        return JournalEntryLine::query()
+    private function loadCandidates(
+        BankReconciliation $bankReconciliation,
+        ?int $companyId,
+        ?int $defaultCompanyId,
+    ): Collection {
+        // Kunci SEMUA baris jurnal kandidat lebih dulu (urutan id). Baru SETELAH itu baca
+        // pemakaian lintas tabel: membaca BankReconciliationItem/BankStatementLine sebelum
+        // lock membuat ReadView InnoDB (REPEATABLE READ) basi terhadap commit konkuren.
+        $candidates = JournalEntryLine::query()
             ->where('journal_entry_lines.account_id', $bankReconciliation->account_id)
-            ->whereHas('journalEntry', function ($query) use ($bankReconciliation, $companyId): void {
+            ->whereHas('journalEntry', function ($query) use ($bankReconciliation, $companyId, $defaultCompanyId): void {
                 $query->where('status', 'posted')
                     ->whereBetween('entry_date', [
                         $bankReconciliation->period_start,
                         $bankReconciliation->period_end,
                     ])
-                    ->where(function ($companyQuery) use ($companyId): void {
+                    ->where(function ($companyQuery) use ($companyId, $defaultCompanyId): void {
                         if ($companyId === null) {
                             $companyQuery->whereNull('company_id');
 
@@ -97,16 +109,44 @@ class AutoMatchBankReconciliationAction
                         // Baris legacy tanpa company_id hanya boleh dipakai perusahaan default.
                         $companyQuery->where('company_id', $companyId);
 
-                        if ($companyId === app(CompanyScopeResolver::class)->defaultCompanyId()) {
+                        if ($companyId === $defaultCompanyId) {
                             $companyQuery->orWhereNull('company_id');
                         }
                     });
             })
-            ->whereNotIn('journal_entry_lines.id', $matchedLineIds)
             ->with(['journalEntry:id,entry_date,reference,description'])
             ->orderBy('journal_entry_lines.id')
             ->lockForUpdate()
             ->get();
+
+        if ($candidates->isEmpty()) {
+            return $candidates;
+        }
+
+        $candidateIds = $candidates->pluck('id')->all();
+
+        // 1-to-1 mutual exclusivity: kandidat tidak boleh sudah dipakai item rekonsiliasi lain
+        // maupun baris mutasi bank (arah sebaliknya). Dibaca setelah lock, dibatasi ke kandidat.
+        $matchedLineIds = BankReconciliationItem::query()
+            ->whereIn('journal_entry_line_id', $candidateIds)
+            ->pluck('journal_entry_line_id')
+            ->merge(
+                BankStatementLine::query()
+                    ->whereIn('matched_journal_entry_line_id', $candidateIds)
+                    ->pluck('matched_journal_entry_line_id')
+            )
+            ->unique()
+            ->all();
+
+        if ($matchedLineIds === []) {
+            return $candidates;
+        }
+
+        $taken = array_flip(array_map('intval', $matchedLineIds));
+
+        return $candidates
+            ->reject(fn (JournalEntryLine $line): bool => isset($taken[$line->id]))
+            ->values();
     }
 
     private function findMatch(

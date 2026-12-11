@@ -1,5 +1,8 @@
 <?php
 
+use App\Actions\BankReconciliations\AutoMatchBankReconciliationAction;
+use App\Actions\BankReconciliations\AutoMatchBankStatementLinesAction;
+use App\Exceptions\ApiErrorException;
 use App\Models\Account;
 use App\Models\BankReconciliation;
 use App\Models\BankReconciliationRule;
@@ -402,4 +405,30 @@ test('auto-match rejects closed reconciliations and cross-company statement line
 
     postJson("/api/bank-reconciliations/{$this->reconciliation->ulid}/statement-lines/{$foreignLine->ulid}/unmatch")
         ->assertNotFound();
+});
+
+test('auto-match actions reject a completed reconciliation after taking the lock', function () {
+    $this->reconciliation->update(['status' => 'completed']);
+    $completed = $this->reconciliation->refresh();
+
+    $itemsAction = app(AutoMatchBankReconciliationAction::class);
+    $linesAction = app(AutoMatchBankStatementLinesAction::class);
+
+    // Panggil Action langsung untuk membuktikan post-lock finality check, bukan hanya
+    // pre-check controller (menutup TOCTOU dengan CompleteBankReconciliationAction).
+    try {
+        $itemsAction->execute($completed);
+        $this->fail('AutoMatchBankReconciliationAction harus menolak rekonsiliasi final.');
+    } catch (ApiErrorException $exception) {
+        expect($exception->getStatusCode())->toBe(422)
+            ->and($exception->errorCode)->toBe('bank_reconciliation.already_final');
+    }
+
+    try {
+        $linesAction->execute($completed);
+        $this->fail('AutoMatchBankStatementLinesAction harus menolak rekonsiliasi final.');
+    } catch (ApiErrorException $exception) {
+        expect($exception->getStatusCode())->toBe(422)
+            ->and($exception->errorCode)->toBe('bank_reconciliation.already_final');
+    }
 });

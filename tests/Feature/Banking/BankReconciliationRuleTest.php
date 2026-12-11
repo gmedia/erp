@@ -103,6 +103,17 @@ test('validates tolerance bounds and decimal precision', function () {
     postJson('/api/bank-reconciliation-rules', brrPayload(['amount_tolerance' => '0.001']))
         ->assertUnprocessable()
         ->assertJsonValidationErrors('amount_tolerance');
+
+    // Decimal(18,2) overflow: string 17 digit melewati `max:` karena perbandingan float
+    // IEEE-754, lalu meledak di MariaDB (500). Harus ditolak 422 sebelum insert.
+    postJson('/api/bank-reconciliation-rules', brrPayload(['amount_tolerance' => '10000000000000000']))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('amount_tolerance');
+
+    // Notasi eksponen (`1e2`) lolos `numeric` tetapi bukan nilai desimal yang sah.
+    postJson('/api/bank-reconciliation-rules', brrPayload(['amount_tolerance' => '1e2']))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('amount_tolerance');
 });
 
 test('rules are scoped to the active company and hide foreign records', function () {

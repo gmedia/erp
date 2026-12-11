@@ -28,7 +28,13 @@ class ManageBankStatementLineMatchAction
         BankStatementLine $line,
         ?int $journalEntryLineId,
     ): BankStatementLine {
-        return DB::transaction(function () use ($bankReconciliation, $line, $journalEntryLineId): BankStatementLine {
+        // Baca non-locking (perusahaan + perusahaan default) SEBELUM transaksi. Membaca
+        // `companies`/`branches`/`users` setelah transaksi dimulai membuat ReadView InnoDB
+        // (REPEATABLE READ) membeku sebelum baris jurnal dikunci, sehingga kandidat bisa basi.
+        $companyId = $this->companyResolver->resolve($bankReconciliation);
+        $defaultCompanyId = app(CompanyScopeResolver::class)->defaultCompanyId();
+
+        return DB::transaction(function () use ($bankReconciliation, $line, $journalEntryLineId, $companyId, $defaultCompanyId): BankStatementLine {
             // Serialisasi seluruh mutasi match per rekonsiliasi: lock rekonsiliasi lebih dulu,
             // lalu baris statement, lalu baris jurnal target (urutan id) sebelum cek exists().
             $lockedReconciliation = BankReconciliation::query()
@@ -48,8 +54,7 @@ class ManageBankStatementLineMatchAction
                 ]);
             }
 
-            $companyId = $this->companyResolver->resolve($lockedReconciliation);
-            $candidate = $this->findCandidate($lockedReconciliation, $companyId, $targetId);
+            $candidate = $this->findCandidate($lockedReconciliation, $companyId, $defaultCompanyId, $targetId);
 
             if ($candidate === null) {
                 throw ValidationException::withMessages([
@@ -129,14 +134,15 @@ class ManageBankStatementLineMatchAction
     private function findCandidate(
         BankReconciliation $bankReconciliation,
         ?int $companyId,
+        ?int $defaultCompanyId,
         int $journalEntryLineId,
     ): ?JournalEntryLine {
         return JournalEntryLine::query()
             ->whereKey($journalEntryLineId)
             ->where('account_id', $bankReconciliation->account_id)
-            ->whereHas('journalEntry', function ($query) use ($companyId): void {
+            ->whereHas('journalEntry', function ($query) use ($companyId, $defaultCompanyId): void {
                 $query->where('status', 'posted')
-                    ->where(function ($companyQuery) use ($companyId): void {
+                    ->where(function ($companyQuery) use ($companyId, $defaultCompanyId): void {
                         if ($companyId === null) {
                             $companyQuery->whereNull('company_id');
 
@@ -146,7 +152,7 @@ class ManageBankStatementLineMatchAction
                         // Baris legacy tanpa company_id hanya boleh dipakai perusahaan default.
                         $companyQuery->where('company_id', $companyId);
 
-                        if ($companyId === app(CompanyScopeResolver::class)->defaultCompanyId()) {
+                        if ($companyId === $defaultCompanyId) {
                             $companyQuery->orWhereNull('company_id');
                         }
                     });
