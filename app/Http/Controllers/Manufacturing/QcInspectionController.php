@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Manufacturing;
 
+use App\Actions\Manufacturing\SyncQcInspectionLotStatusAction;
 use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
@@ -17,6 +18,7 @@ use App\Models\ProductionOrder;
 use App\Models\ProductLot;
 use App\Models\QcInspection;
 use App\Models\QcInspectionPlan;
+use App\Models\QcLotDisposition;
 use App\Models\Warehouse;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,6 +26,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -148,26 +151,34 @@ class QcInspectionController extends Controller
             throw ApiErrorException::translated(422, 'qc.invalid_status_transition', 'qc_api.invalid_status_transition');
         }
 
-        foreach (['inspected_qty', 'passed_qty', 'failed_qty'] as $column) {
-            $value = $validated[$column] ?? null;
+        $userId = Auth::id();
 
-            if ($value !== null && $value !== '') {
-                $qcInspection->setAttribute($column, bcadd((string) $value, '0', 4));
+        DB::transaction(function () use ($qcInspection, $validated, $target, $userId): void {
+            foreach (['inspected_qty', 'passed_qty', 'failed_qty'] as $column) {
+                $value = $validated[$column] ?? null;
+
+                if ($value !== null && $value !== '') {
+                    $qcInspection->setAttribute($column, bcadd((string) $value, '0', 4));
+                }
             }
-        }
 
-        if (array_key_exists('results', $validated)) {
-            $qcInspection->results = $validated['results'];
-        }
+            if (array_key_exists('results', $validated)) {
+                $qcInspection->results = $validated['results'];
+            }
 
-        if (array_key_exists('notes', $validated)) {
-            $qcInspection->notes = $validated['notes'];
-        }
+            if (array_key_exists('notes', $validated)) {
+                $qcInspection->notes = $validated['notes'];
+            }
 
-        $qcInspection->status = $target;
-        $qcInspection->inspector_user_id = Auth::id();
-        $qcInspection->inspected_at = now();
-        $qcInspection->save();
+            $qcInspection->status = $target;
+            $qcInspection->inspector_user_id = $userId;
+            $qcInspection->inspected_at = now();
+            $qcInspection->save();
+
+            // PR4: karantina/rilis lot tertaut di transaksi yang sama dengan hasil inspeksi.
+            app(SyncQcInspectionLotStatusAction::class)->execute($qcInspection, $userId);
+        });
+
         $qcInspection->load($this->relations());
 
         return (new QcInspectionResource($qcInspection))->response();
@@ -176,6 +187,11 @@ class QcInspectionController extends Controller
     public function destroy(Request $request, QcInspection $qcInspection): JsonResponse
     {
         $this->ensureAccessible($request, $qcInspection);
+
+        // FK qc_lot_dispositions.qc_inspection_id RESTRICT: 422 in-use, bukan 500.
+        if (QcLotDisposition::query()->where('qc_inspection_id', $qcInspection->id)->exists()) {
+            throw ApiErrorException::translated(422, 'qc.inspection_in_use', 'qc_api.inspection_in_use');
+        }
 
         return $this->destroyModel($qcInspection);
     }

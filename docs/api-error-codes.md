@@ -461,6 +461,10 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `qc.branch_in_use` | 422 | `DELETE /api/branches/{branch}` | This branch is still referenced by QC inspection records and cannot be deleted. |
 | `qc.company_in_use` | 422 | `DELETE /api/companies/{company}` | This company is still referenced by QC inspection records and cannot be deleted. |
 
+| `qc.invalid_lot_transition` | 422 | `POST /api/product-lots/{productLot}/quarantine`, `/release`, `/reject` | Lot status cannot change from :from to :to. |
+| `qc.inspection_in_use` | 422 | `DELETE /api/qc-inspections/{qcInspection}` | This inspection is still referenced by lot dispositions and cannot be deleted. |
+| `wms.lot_rejected` | 422 | `AllocateStockLotsService` (stock picking FEFO/FIFO) | The selected lot has been rejected and cannot be used. |
+
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 
 ## Menambah kode baru

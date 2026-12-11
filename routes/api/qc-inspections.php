@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Manufacturing\QcInspectionController;
 use App\Http\Controllers\Manufacturing\QcInspectionPlanController;
+use App\Http\Controllers\Manufacturing\QcLotDispositionController;
 use Illuminate\Support\Facades\Route;
 
 // Rencana & catatan inspeksi mutu (T6B-PR3, #1334).
@@ -28,4 +29,14 @@ Route::middleware('permission:qc_inspection,true')->group(function () {
         ->middleware('permission:qc_inspection.delete,true');
     Route::post('qc-inspections/{qcInspection}/record', [QcInspectionController::class, 'record'])
         ->middleware('permission:qc_inspection.edit,true');
+});
+
+// Disposisi status lot karena inspeksi mutu (T6B-PR4, #1335).
+// Parameter rute memakai ULID lot; riwayat disposisi append-only.
+Route::middleware('permission:qc_lot_disposition,true')->group(function () {
+    Route::get('product-lots/{productLot}/dispositions', [QcLotDispositionController::class, 'dispositions']);
+
+    Route::post('product-lots/{productLot}/quarantine', [QcLotDispositionController::class, 'quarantine']);
+    Route::post('product-lots/{productLot}/release', [QcLotDispositionController::class, 'release']);
+    Route::post('product-lots/{productLot}/reject', [QcLotDispositionController::class, 'reject']);
 });
