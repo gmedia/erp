@@ -5,6 +5,11 @@ use App\Models\Branch;
 use App\Models\FiscalYear;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryLine;
+use App\Models\PosCashMovement;
+use App\Models\PosOrder;
+use App\Models\PosRefund;
+use App\Models\PosShift;
+use App\Models\PosStockVariance;
 use App\Models\ProjectRevenueRecognition;
 use App\Models\ProjectTimesheet;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -42,6 +47,13 @@ beforeEach(function () {
     // Lepaskan FK RESTRICT dari data proyek demo agar jurnal bisa dihapus.
     ProjectTimesheet::query()->whereIn('labor_absorption_journal_entry_id', $demoEntryIds)->update(['labor_absorption_journal_entry_id' => null]);
     ProjectRevenueRecognition::query()->whereIn('journal_entry_id', $demoEntryIds)->update(['journal_entry_id' => null]);
+    // Lepaskan FK RESTRICT data POS demo agar jurnal bisa dihapus.
+    PosCashMovement::query()->whereIn('journal_entry_id', $demoEntryIds)->update(['journal_entry_id' => null]);
+    PosOrder::query()->whereIn('sales_journal_entry_id', $demoEntryIds)->update(['sales_journal_entry_id' => null]);
+    PosOrder::query()->whereIn('cogs_journal_entry_id', $demoEntryIds)->update(['cogs_journal_entry_id' => null]);
+    PosRefund::query()->whereIn('journal_entry_id', $demoEntryIds)->update(['journal_entry_id' => null]);
+    PosShift::query()->whereIn('closing_journal_entry_id', $demoEntryIds)->update(['closing_journal_entry_id' => null]);
+    PosStockVariance::query()->whereIn('resolution_journal_entry_id', $demoEntryIds)->update(['resolution_journal_entry_id' => null]);
     JournalEntryLine::whereIn('journal_entry_id', $demoEntryIds)->delete();
     JournalEntry::whereIn('id', $demoEntryIds)->delete();
 });

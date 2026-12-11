@@ -301,6 +301,7 @@ class WarehouseLocationController extends Controller
             && (
                 WarehouseRack::query()->where('warehouse_zone_id', $location->id)->exists()
                 || WarehouseBin::query()->where('warehouse_zone_id', $location->id)->exists()
+                || WarehousePutawayRule::query()->where('target_zone_id', $location->id)->exists()
             )
         ) {
             throw $this->locationInUse();
