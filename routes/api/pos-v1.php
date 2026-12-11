@@ -49,6 +49,18 @@ Route::prefix('pos/v1')
             });
         });
 
+        // Shift kasir, mutasi kas laci, dan X-Report/Z-Report (T6C-POS-PR6, #1255). Konteks terminal
+        // dikunci dari token; shift/mutasi milik perusahaan atau terminal lain dijawab uniform 404.
+        Route::middleware(['auth:sanctum', EnsurePosTerminalContext::class])->group(function () {
+            Route::get('shifts', [PosShiftController::class, 'index']);
+            Route::post('shifts', [PosShiftController::class, 'store']);
+            Route::get('shifts/{posShift}', [PosShiftController::class, 'show']);
+            Route::patch('shifts/{posShift}', [PosShiftController::class, 'update']);
+            Route::get('shifts/{posShift}/summary', [PosShiftController::class, 'summary']);
+            Route::get('cash-movements', [PosShiftController::class, 'cashMovements']);
+            Route::post('cash-movements', [PosShiftController::class, 'storeCashMovement']);
+        });
+
         // Pesanan & pembayaran (T6C-POS-PR7, #1256). `open-bills` didaftarkan sebelum `{posOrder}` agar
         // tidak tertangkap sebagai ULID. Konteks tenant selalu dari terminal pada token.
         Route::middleware(['auth:sanctum', EnsurePosTerminalContext::class, 'throttle:120,1'])->group(function () {
@@ -63,6 +75,7 @@ Route::prefix('pos/v1')
             Route::get('orders/{posOrder}/payment-status', [PosOrderController::class, 'paymentStatus']);
             Route::post('orders/{posOrder}/payments', [PosPaymentController::class, 'store']);
             Route::post('payments/{posPayment}/proof', [PosPaymentController::class, 'attachProof']);
+
             // Void & refund ber-SoD supervisor (T6C-POS-PR9, #1260). Master alasan data-driven per
             // perusahaan; seluruh aksi memakai ULID pesanan dan konteks terminal pada token.
             Route::get('reasons/cancel', [PosRefundVoidController::class, 'cancelReasons']);
@@ -70,17 +83,5 @@ Route::prefix('pos/v1')
             Route::post('orders/{posOrder}/cancel', [PosRefundVoidController::class, 'cancel']);
             Route::get('orders/{posOrder}/refunds', [PosRefundVoidController::class, 'index']);
             Route::post('orders/{posOrder}/refunds', [PosRefundVoidController::class, 'store']);
-        });
-
-        // Shift kasir, mutasi kas laci, dan X-Report/Z-Report (T6C-POS-PR6, #1255). Konteks terminal
-        // dikunci dari token; shift/mutasi milik perusahaan atau terminal lain dijawab uniform 404.
-        Route::middleware(['auth:sanctum', EnsurePosTerminalContext::class])->group(function () {
-            Route::get('shifts', [PosShiftController::class, 'index']);
-            Route::post('shifts', [PosShiftController::class, 'store']);
-            Route::get('shifts/{posShift}', [PosShiftController::class, 'show']);
-            Route::patch('shifts/{posShift}', [PosShiftController::class, 'update']);
-            Route::get('shifts/{posShift}/summary', [PosShiftController::class, 'summary']);
-            Route::get('cash-movements', [PosShiftController::class, 'cashMovements']);
-            Route::post('cash-movements', [PosShiftController::class, 'storeCashMovement']);
         });
     });
