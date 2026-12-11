@@ -1,17 +1,18 @@
 # Analisis Kompetitif ERP & Kepatuhan Regulasi Indonesia
 
 > **Edisi:** `v1.8.0` — baseline empiris resmi rilis `v1.8.0` ([`6c6c7993`](https://github.com/gmedia/erp/commit/6c6c79934fc885b2bb80cfbd19915ef1611aa33d), `main @ 6c6c7993`, tag `v1.8.0`)  
+> **Snapshot pascabiruprint:** `main @ b7dedd6e` (2026-12-11, pra-`v1.9.0`) — pembaruan empiris §1.4 dan skor §4.3; seluruh angka dihitung ulang langsung dari `main`.
 > **Baseline historis pembanding:** `v1.4.0` — `HEAD` [`a57cc6bc`](https://github.com/gmedia/erp/commit/a57cc6bcab45367d9e1e8b89d2a34a784d007630) (edisi sebelumnya dokumen ini)  
 > **Periode Referensi Benchmark Industri:** `2025–2026`  
-> **Catatan Metodologi:** Seluruh angka dan kapabilitas internal ERP ini dihitung langsung dari repositori pada `main @ 6c6c7993` (`v1.8.0`); metode hitung dicantumkan pada §1.1. Penilaian komparatif atau kualitatif terhadap kapabilitas vendor eksternal yang tidak merujuk spesifikasi teknis spesifik ditandai dengan `[inferred]`. Skor pada §4 untuk ERP ini bersandar pada bukti repo; skor pembanding bersifat `[inferred]`.
+> **Catatan Metodologi:** Seluruh angka dan kapabilitas internal ERP ini dihitung langsung dari repositori pada `main @ 6c6c7993` (`v1.8.0`) dan dihitung ulang pada `main @ b7dedd6e` (§1.4); metode hitung dicantumkan pada §1.1 dan §1.4. Penilaian komparatif atau kualitatif terhadap kapabilitas vendor eksternal yang tidak merujuk spesifikasi teknis spesifik ditandai dengan `[inferred]`. Skor pada §4 untuk ERP ini bersandar pada bukti repo; skor pembanding bersifat `[inferred]`.
 
 > **Konteks edisi ini:** Edisi `v1.4.0` menempatkan Tax Engine/Coretax, hulu O2C, WMS, CRM, HRM/Payroll, FX, dan Manufaktur/Subscription sebagai **celah** (`P0`/`P1`/`P2`). Seluruhnya kini telah dikerjakan pada Fase 1–4 (`92/92` PR, lihat [module-priority-roadmap.md](./module-priority-roadmap.md)). Dokumen ini mengukur ulang posisi kompetitif secara jujur dan menurunkan peta jalan lanjutan di [v1.9-v2.0-roadmap.md](./v1.9-v2.0-roadmap.md).
 
 ---
 
-## 1. Ringkasan Eksekutif & Inventaris Empiris `v1.8.0`
+## 1. Ringkasan Eksekutif & Inventaris Empiris `v1.8.0` + Snapshot Pascabiruprint
 
-ERP ini adalah sistem manajemen sumber daya perusahaan berbasis **Laravel 12 / PHP 8.4, MariaDB, Valkey, MinIO, React + TypeScript + shadcn-ui, serta Capacitor Mobile (Android-first)** yang dirancang untuk operasi **on-premise / self-hosted, multi-cabang, dan multi-perusahaan**. Pada `v1.8.0`, sistem telah menutup seluruh celah komersial dan regulasi yang ditandai `P0`/`P1` pada edisi `v1.4.0`: Tax Engine & ekspor Coretax DJP, Order-to-Cash lengkap, WMS lot/serial/landed cost, CRM, HRM/Payroll (PPh 21 TER & BPJS), multi-currency FX (kurs komersial vs kurs pajak KMK), Treasury, Subscription, Manufaktur/MRP, Proyek/PSA, konsolidasi multi-entitas, serta Webhook & API Key ber-scope. Celah tersisa bergeser dari *kelengkapan modul* ke *kedalaman & ekosistem* (portal eksternal, integrasi bank/payment gateway, WMS bin/wave, manufaktur lanjutan, low-code/BI, mobile offline/iOS, HA tersertifikasi) — lihat §5.2.
+ERP ini adalah sistem manajemen sumber daya perusahaan berbasis **Laravel 12 / PHP 8.4, MariaDB, Valkey, MinIO, React + TypeScript + shadcn-ui, serta Capacitor Mobile (Android-first)** yang dirancang untuk operasi **on-premise / self-hosted, multi-cabang, dan multi-perusahaan**. Pada `v1.8.0`, sistem telah menutup seluruh celah komersial dan regulasi yang ditandai `P0`/`P1` pada edisi `v1.4.0`: Tax Engine & ekspor Coretax DJP, Order-to-Cash lengkap, WMS lot/serial/landed cost, CRM, HRM/Payroll (PPh 21 TER & BPJS), multi-currency FX (kurs komersial vs kurs pajak KMK), Treasury, Subscription, Manufaktur/MRP, Proyek/PSA, konsolidasi multi-entitas, serta Webhook & API Key ber-scope. Celah tersisa bergeser dari *kelengkapan modul* ke *kedalaman & ekosistem* (portal eksternal, integrasi bank/payment gateway, WMS bin/wave, manufaktur lanjutan, low-code/BI, mobile offline/iOS, HA tersertifikasi) — lihat §5.2. Snapshot pascabiruprint `main @ b7dedd6e` (§1.4) menambahkan BHC, payment gateway opsional, POS native, portal identity + bank H2H, ULID 52 model legacy, dan HA/DR/ISO; skor 8 dimensi naik `55 → 62` (§4.3).
 
 ### 1.1 Tabel Perbandingan Metrik Empiris `v1.4.0` → `v1.8.0`
 
@@ -55,6 +56,42 @@ ERP ini adalah sistem manajemen sumber daya perusahaan berbasis **Laravel 12 / P
 - **Pest:** `974` berkas PHP di `tests/Feature` + `tests/Unit` (`+115` dari `v1.4.0`); **Playwright Web:** `294` spec (`+36`); **Android:** `3` spec; **Octane Swoole E2E:** `6/6` shard hijau.
 - **Isolasi multi-perusahaan & cabang** ditegakkan di controller Fase 1–3, `ResolvesBranchScope`, dan 16 tool Asisten (`tests/Feature/Security/`).
 - **Pengerasan lain:** allowlist ekstensi & validator SVG pada unggah chunk, perbaikan XSS cetak QR aset, berkas ekspor CoreTax pada disk privat, masking password SMTP, penjaga ZIP-bomb impor XLSX, allowlist action Pipeline, isolasi delegasi approval, SoD Cuti/Lembur, serta penjaga SSRF & eksfiltrasi API key pada Asisten.
+
+### 1.4 Snapshot Empiris Pascabiruprint: `v1.8.0` → `main @ b7dedd6e`
+
+Snapshot ini dihitung ulang langsung dari `main @ b7dedd6e` (2026-12-11) setelah track pascabiruprint ter-merge. Metode hitung sama dengan §1.1; angka `v1.8.0` dipertahankan sebagai pembanding.
+
+| Komponen Artefak | Cara Hitung (dapat diulang) | `v1.8.0` | `b7dedd6e` | Delta |
+|---|---|---:|---:|---:|
+| Berkas Rute API | `find routes/api -name '*.php' \| wc -l` | **113** | **119** | +6 |
+| Controller | `find app/Http/Controllers -name '*.php'` (rekursif) | **208** | **227** | +19 |
+| Model Eloquent tingkat atas | `find app/Models -maxdepth 1 -name '*.php' \| wc -l` | **187** | **204** | +17 |
+| Model memakai `HasPublicUlid` | `rg -l 'HasPublicUlid' app/Models` tanpa berkas trait | **73** | **138** | +65 |
+| Berkas migrasi | `find database/migrations -name '*.php' \| wc -l` | **242** | **273** | +31 |
+| Tabel aktif | `information_schema.tables` (`table_schema = database()`, `BASE TABLE`) setelah `migrate` + seed | **201** | **221** | +20 |
+| Berkas seeder | `find database/seeders -name '*.php'` (rekursif) | **81** | **85** | +4 |
+| Entri menu navigasi | baris tabel `menus` setelah `MenuSeeder` | **158** | **167** | +9 |
+| Ikon menu tak terdaftar | `npm run check:menu-icons` | **0 missing** | **0 missing** (`97` ikon) | — |
+| Halaman React | `find resources/js/pages -name '*.tsx'` | **159** | **166** | +7 |
+| Panduan Pengguna | `find docs -name 'user-guide-*.md' \| wc -l` | **74** | **77** | +3 |
+| Tool Asisten AI aktif | `Tool::class` pada `AssistantServiceProvider` | **24** | **25** | +1 |
+| Berkas layanan Asisten AI | `find app/Services/Assistant -name '*.php'` | **72** | **73** | +1 |
+| Berkas Pest (`tests/Feature` + `tests/Unit`) | `find … -name '*.php'` (`*Test.php` di dalam kurung) | **974** (`967`) | **1.022** (`1.015`) | +48 |
+| Spec Playwright Web E2E | `find tests/e2e -name '*.spec.ts'` | **294** | **298** | +4 |
+| Spec Android E2E | `find tests/e2e-android -name '*.spec.ts'` | **3** | **3** | 0 |
+
+**Catatan hitung `HasPublicUlid` (138):** `73` model pada `v1.8.0` + `52` model legacy Track 5A + `13` model baru (POS, payment gateway, portal, AP disbursement, BHC). Dari `204` model top-level, **66** belum memakai ULID publik; **seluruh 52 model legacy ber-route API sudah dimigrasikan** dan dijaga `All52LegacyModelsPublicUlidAuditTest`.
+
+**Track pascabiruprint yang terverifikasi di `main`:**
+
+- **Business Health Check & Executive Board PDF** (`BHC-PR1..7`, `7/7`; #1198, #1205, #1214, #1220, #1226, #1230): 6 dimensi/24 indikator, profil industri, rekomendasi prioritas, ekspor PDF direksi (Dompdf `isRemoteEnabled=false`, `isPhpEnabled=false`, `chroot=base_path('public')`).
+- **Payment Gateway opsional** (`T5B-PG-PR1..7`, `7/7`; #1199, #1204, #1207, #1209, #1213, #1218, #1228): adapter Xendit & Duitku (`is_active=false` bawaan), VA/QRIS, webhook bertanda tangan, MDR `52210` via kliring dua-tahap `11130`.
+- **Track 5A — ULID 52 model legacy** (`T5A-PR1..12`, `12/12`; #1197, #1221, #1233, #1235, #1237, #1239, #1240, #1243, #1245, #1247, #1266, #1279, #1280, #1298, #1306).
+- **Track 5D — HA, read-replica, dual-bucket MinIO, multi-node Octane, ISO 27001 & DR teruji** (`T5D-PR1..6`, `6/6`; #1201, #1216, #1287, #1288, #1289, #1290, #1291).
+- **Track 6C — POS ritel native** (`T6C-POS-PR1..14`, `14/14`; #1249, #1251, #1253, #1254, #1257, #1258, #1264, #1267, #1269, #1272, #1273, #1274, #1275): `/api/pos/v1`, 10 tabel POS, `pos_stock_variances` + kliring `21160`, Digunggung/B2B CoreTax, back-office & E2E; klien Flutter *white-label* fork `gmedia/erp-pos-client` (PR #1–#6).
+- **Track 5B — sebagian** (`T5B-PR1` #1297 identitas portal; `T5B-PR10` #1313 batch ekspor bank H2H AP). Sisa portal/bank/PJAP masih dalam antrean merge.
+
+**17 tabel baru:** `business_health_checks`, `payment_gateway_configs`, `payment_intents`, `payment_webhook_events`, `portal_accounts`, `ap_disbursement_batches`, `ap_disbursement_batch_items`, `pos_terminals`, `pos_auth_sessions`, `pos_shifts`, `pos_orders`, `pos_order_items`, `pos_payments`, `pos_refunds`, `pos_refund_items`, `pos_cash_movements`, `pos_stock_variances`.
 
 ---
 
@@ -108,16 +145,18 @@ Kolom kompetitor seluruhnya bersifat kualitatif `[inferred]` (periode `2025–20
 |---|---|---|---|---|---|---|---|---|
 | 1 | **R2R, Multi-Currency FX & Multi-Entity** | COA multi-versi, `Budget`, rekonsiliasi bank, `PeriodClosing`, `1999-IBC`; **kini** multi-currency (kurs komersial vs `tax_kmk`), `FxRevaluation`, multi-company, intercompany, konsolidasi. *(`v1.4.0`: IDR-only, 1 perusahaan — celah `P1`/`P2` tertutup.)* | Konsolidasi multi-entitas/multi-currency *real-time* sebagai fitur inti `[inferred]` | *Universal Journal*, buku paralel, konsolidasi grup `[inferred]` | Multi-currency + *inter-company*; konsolidasi korporat lebih kuat di F&O `[inferred]` | Multi-company + multi-currency; konsolidasi lanjutan sering via modul tambahan `[inferred]` | Multi-cabang/perusahaan sesuai paket `[inferred]` | **Paritas Menengah** *(fungsi lengkap; belum ada buku paralel/IFRS multi-ledger penuh dan portal grup)* |
 | 2 | **P2P (Purchasing & AP)** | PR → PO → GR → Return → Bill → AP Payment + auto-posting, approval berjenjang, laporan status PO/AP. Belum ada portal vendor. | P2P + *3-way match* + portal vendor `[inferred]` | Sourcing/contract mendalam `[inferred]` | P2P + *approval* `[inferred]` | P2P + *blanket order* `[inferred]` | P2P + portal supplier `[inferred]` | **Paritas Kuat** *(portal vendor = celah, Track 5B)* |
-| 3 | **O2C (Quotation → SO → DO → Invoice → Return)** | **Kini lengkap:** `SalesQuotation`, `SalesOrder` (batas kredit, reservasi stok), `DeliveryOrder` (HPP), `SalesReturn`, `CreditNote`, jalur jasa/milestone, `ProductPrice` V2. *(`v1.4.0`: terputus di hulu, `P0`.)* | O2C terpadu + *revenue recognition* `[inferred]` | SD end-to-end + ATP `[inferred]` | O2C lengkap `[inferred]` | O2C cepat + portal tanda tangan online `[inferred]` | O2C lokal + Surat Jalan `[inferred]` | **Paritas Kuat** *(tanpa portal pelanggan & payment gateway)* |
-| 4 | **Tax Engine & Coretax DJP** | **Kini terimplementasi:** `TaxRule` bertanggal efektif, `dpp_multiplier_snapshot` (DPP Nilai Lain), `TaxInvoice` (Normal/Pengganti/Nota Retur), `WithholdingTaxSlip`, ekspor Coretax XML/CSV mandiri + gerbang tinjau konsultan pajak (U6). *(`v1.4.0`: minimal, `P0`.)* | *SuiteTax* global; Coretax ID via *SuiteApp*/mitra `[inferred]` | Kerangka DRC global; Coretax ID via mitra `[inferred]` | VAT/WHT dasar; Coretax via ekstensi mitra `[inferred]` | `l10n_id` dasar; Coretax/PMK terbaru via mitra `[inferred]` | Native e-Faktur/Coretax & PPh lokal `[inferred]` | **Paritas Kuat** *(tanpa konektor PJAP/CoreTax API langsung — Track 5B)* |
+| 3 | **O2C (Quotation → SO → DO → Invoice → Return)** | **Kini lengkap:** `SalesQuotation`, `SalesOrder` (batas kredit, reservasi stok), `DeliveryOrder` (HPP), `SalesReturn`, `CreditNote`, jalur jasa/milestone, `ProductPrice` V2; **pascabiruprint** menambah payment gateway opsional (VA/QRIS Xendit/Duitku) + kliring `11130`/`52210` dan fondasi portal pelanggan (Track 5B). *(`v1.4.0`: terputus di hulu, `P0`.)* | O2C terpadu + *revenue recognition* `[inferred]` | SD end-to-end + ATP `[inferred]` | O2C lengkap `[inferred]` | O2C cepat + portal tanda tangan online `[inferred]` | O2C lokal + Surat Jalan `[inferred]` | **Paritas Kuat** *(payment gateway opsional tersedia; alur portal pelanggan penuh masih Track 5B)* |
+| 4 | **Tax Engine & Coretax DJP** | **Kini terimplementasi:** `TaxRule` bertanggal efektif, `dpp_multiplier_snapshot` (DPP Nilai Lain), `TaxInvoice` (Normal/Pengganti/Nota Retur), `WithholdingTaxSlip`, ekspor Coretax XML/CSV mandiri + gerbang tinjau konsultan pajak (U6); **pascabiruprint** menambah integrasi pajak POS Digunggung & B2B CoreTax. *(`v1.4.0`: minimal, `P0`.)* | *SuiteTax* global; Coretax ID via *SuiteApp*/mitra `[inferred]` | Kerangka DRC global; Coretax ID via mitra `[inferred]` | VAT/WHT dasar; Coretax via ekstensi mitra `[inferred]` | `l10n_id` dasar; Coretax/PMK terbaru via mitra `[inferred]` | Native e-Faktur/Coretax & PPh lokal `[inferred]` | **Paritas Kuat** *(tanpa konektor PJAP/CoreTax API langsung — Track 5B)* |
 | 5 | **WMS & Inventory Depth** | **Kini:** `ProductLot`, `ProductSerial`, alokasi FIFO/FEFO, `LandedCost`, `WarehouseReorderPoint`, pencarian barcode, multi-gudang + transfer in-transit. **Belum:** bin/rack/zone, directed putaway, wave/batch picking, scanner RF. | WMS + *bin*, *lot/serial*, *landed cost* `[inferred]` | EWM sangat mendalam `[inferred]` | *Bin*, *lot/serial*, FEFO *(F&O untuk WMS lanjutan)* `[inferred]` | Barcode UI kuat + lot/serial, *routes* `[inferred]` | WMS + barcode + lot/expiry `[inferred]` | **Paritas Menengah** *(Track 5C)* |
 | 6 | **CRM & Sales Pipeline** | **Kini:** `CrmLead`, `CrmOpportunity`, `CrmActivity` di atas `Pipeline`, konversi ke `SalesQuotation`, tool AI ringkasan. **Belum:** inbox omnichannel (WhatsApp/Email), check-in GPS sales lapangan. | CRM + *forecasting* `[inferred]` | *Sales Cloud* terpisah `[inferred]` | Integrasi *Dynamics 365 Sales* `[inferred]` | CRM kanban populer `[inferred]` | CRM lapangan + *check-in* GPS `[inferred]` | **Paritas Menengah** *(Track 6C)* |
 | 7 | **HRM & Payroll Indonesia** | **Kini:** absensi + `WorkShift`, cuti, lembur, `PayrollRun` dengan **PPh 21 TER** & **BPJS** data-driven, slip, ESS, jurnal gaji, bukti potong. **Belum:** rekrutmen/ATS, KPI/penilaian kinerja, penjadwalan shift kompleks, konektor mesin absensi. | *SuitePeople*, payroll ID via pihak ketiga `[inferred]` | *SuccessFactors* + mitra payroll ID `[inferred]` | Payroll via ekstensi mitra `[inferred]` | HR luas; payroll ID via modul mitra `[inferred]` | Native HRM + payroll ID + absensi `[inferred]` | **Paritas Kuat** *(inti payroll/BPJS)* / **Tertinggal** *(talent & biometrik, Track 6D)* |
 | 8 | **Manufacturing & Subscription Billing** | **Kini:** BOM berversi, `ProductionOrder`, MRP, `SubscriptionPlan`/`CustomerSubscription`, *deferred revenue*, MRR/ARR. **Belum:** work center, routing, CRP kapasitas, QC inspeksi, subkontrak, varians biaya standar vs aktual. | *SuiteBilling* matang + manufaktur ringan `[inferred]` | PP/QM industri berat `[inferred]` | Assembly/Production Orders (Premium) `[inferred]` | MRP + Shop Floor + *Subscriptions* matang `[inferred]` | MRP + HPP manufaktur lokal `[inferred]` | **Paritas Menengah** *(subscription kuat; manufaktur lanjutan = Track 6B)* |
 | 9 | **EAM & Fleet Management** | `Asset` lengkap (mutasi, pemeliharaan, stocktake, penyusutan) + `VehicleLoan` dengan **QR security checkpoint**. Tidak berubah dari `v1.4.0`. | Fixed Assets standar `[inferred]` | Asset Accounting + EAM korporat `[inferred]` | Fixed Assets standar `[inferred]` | Assets + *Fleet* dasar `[inferred]` | Fixed Assets + *Fleet* `[inferred]` | **Unggul** |
-| 10 | **PSA, Treasury & Proyek** | **Kini:** `Project` (WBS, timesheet, pengakuan pendapatan), kas kecil, klaim biaya, uang muka, proyeksi arus kas. *(`v1.4.0`: tidak ada, `P2`.)* | PSA + Treasury matang `[inferred]` | EPPM + Treasury korporat `[inferred]` | Modul *Project/Timesheet* `[inferred]` | Project/Timesheet `[inferred]` | Proyek konstruksi/jasa `[inferred]` | **Paritas Menengah** *(tanpa integrasi bank H2H/auto-rekonsiliasi — Track 5B)* |
-| 11 | **Embedded AI, Mobile & Integrasi** | **Asisten AI** `72` berkas / **24 tool** RBAC, `AssistantUrlGuard`, `PersonPseudonymizer`, BYO/self-hosted LLM; **Capacitor Android** per perusahaan + FCM; **Webhook HMAC + API Key ber-scope**. **Belum:** iOS, mode offline-first, portal eksternal. | AI terikat cloud Oracle `[inferred]` | *Joule* terikat cloud SAP `[inferred]` | *Copilot* terikat cloud Microsoft `[inferred]` | AI via konektor eksternal; app mobile resmi iOS/Android `[inferred]` | Belum menonjolkan AI self-hosted `[inferred]` | **Unggul** *(AI on-premise & webhook/API)* / **Tertinggal** *(iOS & offline)* |
-| 12 | **Keamanan, Arsitektur & TCO** *(domain baru)* | 100% on-premise, **nol biaya per-seat**, Laravel Octane (Swoole) lulus `6/6` shard E2E; audit keamanan 4 gelombang (isolasi company/cabang, SoD, SSRF, unggah, XSS); 73 model ULID publik; `AuditLog` + `SecurityLog`. **Belum:** blueprint HA multi-node tervalidasi, isolasi bucket publik/privat tegas, sertifikasi ISO 27001/audit eksternal. | SaaS multi-tenant; SOC/ISO oleh vendor, biaya per-seat tinggi `[inferred]` | SaaS; sertifikasi vendor matang, TCO tinggi `[inferred]` | SaaS; sertifikasi vendor, lisensi per-user `[inferred]` | SaaS atau on-premise Enterprise; lisensi per-user `[inferred]` | Cloud/private cloud; lisensi *unlimited user* per paket `[inferred]` | **Unggul** *(TCO & kedaulatan data)* / **Tertinggal** *(HA tersertifikasi, Track 5D)* |
+| 10 | **PSA, Treasury & Proyek** | **Kini:** `Project` (WBS, timesheet, pengakuan pendapatan), kas kecil, klaim biaya, uang muka, proyeksi arus kas; **pascabiruprint** menambah batch ekspor instruksi bank H2H untuk AP (maker-checker, checksum SHA-256, disk privat). *(`v1.4.0`: tidak ada, `P2`.)* | PSA + Treasury matang `[inferred]` | EPPM + Treasury korporat `[inferred]` | Modul *Project/Timesheet* `[inferred]` | Project/Timesheet `[inferred]` | Proyek konstruksi/jasa `[inferred]` | **Paritas Kuat** *(bank H2H batch AP tersedia; impor statement/auto-match & PJAP tetap Track 5B)* |
+| 11 | **Embedded AI, Mobile & Integrasi** | **Asisten AI** `73` berkas / **25 tool** RBAC, `AssistantUrlGuard`, `PersonPseudonymizer`, BYO/self-hosted LLM; **Capacitor Android** per perusahaan + FCM; **Webhook HMAC + API Key ber-scope**; **pascabiruprint** menambah API POS `/api/pos/v1`, identitas portal eksternal, dan klien Flutter POS *white-label*. **Belum:** iOS, mode offline-first, alur portal penuh/PJAP. | AI terikat cloud Oracle `[inferred]` | *Joule* terikat cloud SAP `[inferred]` | *Copilot* terikat cloud Microsoft `[inferred]` | AI via konektor eksternal; app mobile resmi iOS/Android `[inferred]` | Belum menonjolkan AI self-hosted `[inferred]` | **Unggul** *(AI on-premise, API & POS)* / **Tertinggal** *(iOS & offline)* |
+| 12 | **Keamanan, Arsitektur & TCO** *(domain baru)* | 100% on-premise, **nol biaya per-seat**, Laravel Octane (Swoole) lulus `6/6` shard E2E; audit keamanan 4 gelombang (isolasi company/cabang, SoD, SSRF, unggah, XSS); **pascabiruprint** menambah blueprint HA multi-node + read-replica, dual-bucket MinIO, E2E Octane multi-node, pemetaan ISO/IEC 27001:2022, runbook DR teruji, retensi fiskal `10` tahun, dan `138` model ULID publik. **Belum:** sertifikasi ISO/audit eksternal. | SaaS multi-tenant; SOC/ISO oleh vendor, biaya per-seat tinggi `[inferred]` | SaaS; sertifikasi vendor matang, TCO tinggi `[inferred]` | SaaS; sertifikasi vendor, lisensi per-user `[inferred]` | SaaS atau on-premise Enterprise; lisensi per-user `[inferred]` | Cloud/private cloud; lisensi *unlimited user* per paket `[inferred]` | **Unggul** *(TCO & kedaulatan data)* / **Paritas Menengah** *(HA/ISO blueprint teruji; sertifikasi eksternal belum)* |
+
+> **Catatan snapshot:** sel kolom "ERP Ini" pada matriks di atas sudah diperbarui ke artefak pascabiruprint (payment gateway, POS Digunggung, bank H2H, POS/portal, HA/ISO/DR); evolusi skor per dimensi ada di §4.3. Kolom kompetitor tetap `[inferred]`.
 
 ### 3.1 Evolusi Posisi `v1.4.0` → `v1.8.0`
 
@@ -178,6 +217,31 @@ Pada edisi `v1.4.0` ketujuh pilar berstatus *belum ada* atau *fondasi saja*. Pad
 
 > **Catatan kehati-hatian:** status "Terimplementasi & Teruji" menyatakan cakupan kode dan uji otomatis di repositori. Sebelum pelaporan produksi, setiap instalasi tetap wajib melewati **gerbang peninjauan konsultan pajak (U6)** (`CoretaxExportAndU6GateTest.php`) karena ketentuan DJP dan tarif dapat berubah dan skema ekspor harus diverifikasi terhadap versi Coretax yang berlaku. Dokumen ini bukan nasihat hukum atau pajak.
 
+Pascabiruprint menambah integrasi pajak POS Digunggung & B2B CoreTax, tetapi **belum** menambah konektor PJAP/CoreTax API; gerbang U6 tetap wajib.
+
+### 4.3 Skor 8 Dimensi Snapshot Pascabiruprint (`main @ b7dedd6e`)
+
+Skor `v1.8.0` dipertahankan sebagai pembanding. Perubahan hanya diberikan bila ada artefak yang dapat diverifikasi di `main` (§1.4); skor pembanding tetap `[inferred]`.
+
+| # | Dimensi | `v1.8.0` | **Pascabiruprint** | Delta | Bukti utama di repo |
+|---|---|---:|---:|---:|---|
+| D1 | Kepatuhan regulasi & pajak Indonesia | 8 | **9** | +1 | Tax Engine/Coretax/PPh/BPJS tetap; integrasi pajak POS Digunggung & B2B CoreTax (`tests/Feature/Pos/`); retensi fiskal `10` tahun dipetakan di `docs/operations/iso-27001-control-mapping.md`. Skor `9` = cakupan native + uji repo, **bukan** audit pajak per instalasi. |
+| D2 | Kedalaman fungsional keuangan & operasional | 7 | **8** | +1 | POS native `/api/pos/v1` (10 tabel, shift/kas laci/refund), payment gateway VA/QRIS opsional, BHC 24 indikator, bank H2H AP disbursement batch. |
+| D3 | Multi-entitas, multi-currency & konsolidasi | 6 | **7** | +1 | Seluruh surface baru company-scoped (`AssignsCompanyId`/`EnsureExternalPortalContext`); portal selalu terkunci `company_id` + pihak; batch bank per perusahaan/mata uang. Engine konsolidasi belum berubah. |
+| D4 | TCO & ekonomi lisensi (tinggi = lebih murah) | 9 | **9** | 0 | Tetap 100% on-premise, nol biaya per-seat; tidak ada perubahan model lisensi. |
+| D5 | Kedaulatan data & fleksibilitas deployment | 9 | **9** | 0 | Tetap self-hosted; ditambah isolasi bucket publik/privat dan replika baca, bukan perubahan kedaulatan. |
+| D6 | AI tersemat & otomasi | 7 | **7** | 0 | Tool Asisten naik `24 → 25` (`BusinessHealthSummaryTool`), tetapi belum ada lompatan kemampuan AI/otomasi. |
+| D7 | Ekosistem, integrasi & ekstensibilitas | 4 | **6** | +2 | Kontrak adapter payment gateway (Xendit/Duitku), API portal eksternal, ekspor bank H2H AP, API POS `/api/pos/v1` + fork klien Flutter. PJAP, portal penuh, dan marketplace integrasi belum ada. |
+| D8 | Kematangan operasional, HA & sertifikasi | 5 | **7** | +2 | Blueprint HA multi-node, replika baca, dual-bucket MinIO, E2E Octane multi-node, pemetaan ISO/IEC 27001:2022, runbook DR teruji, retensi fiskal `10` tahun. **Belum** ada sertifikasi/audit eksternal. |
+| | **Total (maks. 80)** | **55** | **62** | **+7** | |
+| | **Rerata** | 6,9 | **7,8** | +0,9 | |
+
+**Pembacaan jujur:**
+
+- Lompatan `+7` berasal dari D1 (+1), D2 (+1), D3 (+1), D7 (+2), dan D8 (+2); D4/D5/D6 tidak berubah.
+- Total `62` menyalip SAP S/4 Cloud (`57`) pada skor mentah, tetapi **bukan** berarti ERP ini unggul secara umum: D7 (ekosistem) dan D8 (sertifikasi eksternal) masih di bawah pemimpin pasar, dan D4/D5 menopang total karena konteks on-premise/UKM.
+- Kenaikan D1/D2 bergantung pada konteks ritel internal dan pembayaran online; instalasi yang tidak mengaktifkan payment gateway/POS tidak otomatis memperoleh manfaat operasionalnya.
+
 ---
 
 ## 5. Evaluasi Jujur Pasca-`v1.8.0`
@@ -185,23 +249,23 @@ Pada edisi `v1.4.0` ketujuh pilar berstatus *belum ada* atau *fondasi saja*. Pad
 ### 5.1 Lima Keunggulan Struktural
 
 1. **Ekonomi lisensi nol biaya per-seat** — berbeda dari NetSuite, SAP S/4HANA Cloud, Dynamics 365 BC, dan Odoo Enterprise/SaaS yang menagih per pengguna/FUE `[inferred]`; kuat untuk perusahaan dengan banyak pengguna operasional (gudang, kasir cabang, driver).
-2. **Kedaulatan data & AI on-premise** — `72` berkas layanan AI, **24 tool** RBAC, `AssistantUrlGuard`, `PersonPseudonymizer`, BYO/self-hosted LLM; data keuangan/PII tidak wajib keluar dari infrastruktur klien.
-3. **Kepatuhan Indonesia native & data-driven** — Tax Engine, Coretax, PPh 21 TER, BPJS, kurs KMK sebagai bagian inti (bukan add-on mitra) dengan aturan bertanggal efektif tanpa hardcode tarif (§4.2).
-4. **Fondasi operasional khas yang sudah teruji** — `1999-IBC`, `Asset` + `VehicleLoan` ber-QR, `Pipeline` + `ApprovalFlow` berdelegasi, serta konsolidasi multi-entitas dalam satu basis kode.
-5. **Platform terbuka tanpa vendor lock-in** — Webhook HMAC-SHA256, API Key ber-scope `/api/external/v1`, `HasPublicUlid` (73 model) untuk URL publik tak-tertebak, dan Octane Swoole terverifikasi `6/6` shard.
+2. **Kedaulatan data & AI on-premise** — `73` berkas layanan AI, **25 tool** RBAC, `AssistantUrlGuard`, `PersonPseudonymizer`, BYO/self-hosted LLM; data keuangan/PII tidak wajib keluar dari infrastruktur klien.
+3. **Kepatuhan Indonesia native & data-driven** — Tax Engine, Coretax, PPh 21 TER, BPJS, kurs KMK sebagai bagian inti (bukan add-on mitra) dengan aturan bertanggal efektif tanpa hardcode tarif (§4.2), kini termasuk pajak POS Digunggung & B2B CoreTax.
+4. **Fondasi operasional khas yang sudah teruji** — `1999-IBC`, `Asset` + `VehicleLoan` ber-QR, `Pipeline` + `ApprovalFlow` berdelegasi, Business Health Check 24 indikator, POS ritel native, serta konsolidasi multi-entitas dalam satu basis kode.
+5. **Platform terbuka tanpa vendor lock-in** — Webhook HMAC-SHA256, API Key ber-scope `/api/external/v1`, adapter payment gateway opsional, API portal & bank H2H, `HasPublicUlid` (138 model) untuk URL publik tak-tertebak, dan Octane Swoole terverifikasi `6/6` shard.
 
-### 5.2 Enam Celah Pasca-`v1.8.0` (menentukan `v1.9.0`–`v2.0.0`)
+### 5.2 Enam Celah Pasca-`v1.8.0` — Status Snapshot Pascabiruprint
 
-| # | Celah | Bukti repo | Ditutup oleh |
+| # | Celah | Bukti repo | Status / Ditutup oleh |
 |---|---|---|---|
-| G1 | **Ekosistem eksternal & portal**: tidak ada portal pelanggan/vendor, payment gateway (VA/QRIS), maupun bank H2H/auto-rekonsiliasi; tidak ada konektor PJAP/CoreTax API | `rg -i 'portal\|payment_gateway\|QRIS\|H2H' app routes database/migrations` = `0` berkas | Track 5B |
+| G1 | **Ekosistem eksternal & portal**: identitas portal pelanggan/pemasok dan payment gateway VA/QRIS opsional sudah ada; bank H2H batch AP sudah ada. **Belum:** alur portal penuh, impor statement bank/auto-match, dan konektor PJAP/CoreTax API | `routes/api/portal.php`, `payment-gateways.php`, `ap-disbursement-batches.php`; belum ada adapter PJAP | **Sebagian tertutup** — Track 5B (sisa) |
 | G2 | **Kedalaman WMS distribusi volume tinggi**: tidak ada bin/rack/zone, directed putaway, wave/batch picking | `rg -i 'putaway\|warehouse_bins'` = `0` berkas | Track 5C |
 | G3 | **Mobile**: hanya Android; tanpa iOS dan tanpa antrean sinkronisasi offline | tidak ada direktori `ios/`; tidak ada service worker/IndexedDB di `resources/js`; plan iOS ditunda di [capacitor-mobile-implementation-plan.md](../capacitor-mobile-implementation-plan.md) | Track 5C |
-| G4 | **HA & sertifikasi**: belum ada blueprint multi-node Octane + Galera/replica, isolasi bucket publik vs privat, maupun audit eksternal/ISO 27001 | `config/database.php` tanpa konfigurasi replika; satu `AWS_BUCKET` pada `.env.example` | Track 5D |
+| G4 | **HA & sertifikasi**: blueprint HA multi-node, replika baca, isolasi bucket publik/privat, pemetaan ISO/IEC 27001:2022, dan runbook DR sudah ada & teruji. **Belum:** audit eksternal/sertifikasi ISO | `docs/operations/high-availability-blueprint.md`, `disaster-recovery-runbook.md`, `iso-27001-control-mapping.md`; `HighAvailabilityBlueprintTest` & `DisasterRecoveryReadinessTest` | **Sebagian tertutup** — Track 5D selesai; sertifikasi eksternal di luar lingkup |
 | G5 | **Ekstensibilitas low-code & BI**: tanpa custom field/form extensibility dan ad-hoc pivot/BI builder (kontras Odoo Studio, NetSuite SuiteAnalytics, Power BI) | `rg -i 'custom_field' app routes database/migrations resources/js` = `0` berkas; laporan hanya berupa agregasi tetap per-laporan (mis. `GetProfitLossByDepartmentAction`), bukan pivot ad-hoc | Track 6A |
-| G6 | **Vertikal lanjutan**: manufaktur lanjutan (work center/routing/CRP/QC/subkontrak), CRM omnichannel + POS ritel, HR talent & absensi biometrik | `rg -i 'work_center\|routing\|quality_inspection\|subcontract\|whatsapp\|recruit\|zkteco'` = `0` berkas | Track 6B, 6C, 6D |
+| G6 | **Vertikal lanjutan**: POS ritel native **selesai**; **belum** manufaktur lanjutan (work center/routing/CRP/QC/subkontrak), CRM omnichannel, HR talent & absensi biometrik | `routes/api/pos-v1.php` + `tests/Feature/Pos/`; `rg -i 'work_center\|routing\|quality_inspection\|subcontract\|whatsapp\|recruit\|zkteco'` = `0` berkas | Track 6B, 6D (POS selesai) |
 
-Tambahan utang teknis fondasi: **114** dari **187** model belum memakai `HasPublicUlid`, termasuk **52 model legacy ber-route API** dengan `id` numerik di URL (issue [#817](https://github.com/gmedia/erp/issues/817)) — Track 5A.
+Tambahan utang teknis fondasi: **66** dari **204** model belum memakai `HasPublicUlid`. **52 model legacy ber-route API sudah dimigrasikan** ke URL `ulid` pada Track 5A (`All52LegacyModelsPublicUlidAuditTest`); sisa model tanpa ULID publik perlu diaudit bila kelak memperoleh route publik.
 
 ### 5.3 Peta Posisi Strategis & Sweet Spot
 
@@ -209,11 +273,11 @@ Tambahan utang teknis fondasi: **114** dari **187** model belum memakai `HasPubl
                  Kedaulatan Data On-Premise & TCO Non-Per-Seat
                                      ▲
                                      │
-        [ERP Ini v1.8.0] ★           │
+        [ERP Ini pascabiruprint] ★  │
         • Nol biaya per-seat         │
         • AI self-hosted + PII mask  │        [HashMicro Core]
-        • Pajak/Payroll ID native    │        • Unlimited user (paket)
-                                     │        • Native ID Tax & HR
+        • Pajak/Payroll/POS native   │        • Unlimited user (paket)
+        • BHC + PG + bank H2H        │        • Native ID Tax & HR
  ◄───────────────────────────────────┼───────────────────────────────────►
  Fokus Lokal & Operasional           │          Kedalaman Global & Ekosistem
                                      │
@@ -224,19 +288,21 @@ Tambahan utang teknis fondasi: **114** dari **187** model belum memakai `HasPubl
                   Ketergantungan Cloud Vendor & Lisensi Per-Seat
 ```
 
-**Kapan memilih ERP ini (`v1.8.0`) vs kompetitor** (seluruh kolom kompetitor `[inferred]`):
+**Kapan memilih ERP ini (`v1.8.0` / pascabiruprint) vs kompetitor** (seluruh kolom kompetitor `[inferred]`):
 
 | Situasi perusahaan | Pilihan yang paling masuk akal | Alasan singkat |
 |---|---|---|
-| Distribusi/jasa Indonesia, puluhan–ratusan pengguna operasional, sensitif biaya & data | **ERP ini `v1.8.0`** | Nol biaya per-seat, pajak/payroll/BPJS native, data tetap on-premise |
-| Perlu AI operasional tanpa mengirim data ke cloud vendor | **ERP ini `v1.8.0`** | AI self-hosted + pseudonymizer |
-| Kewajiban portal pelanggan/vendor, payment gateway, bank H2H **hari ini** | Odoo / HashMicro / D365 BC (via ekosistem mitra) atau tunggu Track 5B | Celah G1 |
+| Distribusi/jasa Indonesia, puluhan–ratusan pengguna operasional, sensitif biaya & data | **ERP ini pascabiruprint** | Nol biaya per-seat, pajak/payroll/BPJS native, data tetap on-premise |
+| Perlu AI operasional tanpa mengirim data ke cloud vendor | **ERP ini pascabiruprint** | AI self-hosted + pseudonymizer |
+| Butuh laporan direksi & skor kesehatan bisnis 24 indikator | **ERP ini pascabiruprint** | Business Health Check + ekspor PDF direksi |
+| Ritel cabang internal butuh POS terintegrasi ERP | **ERP ini pascabiruprint** | POS native `/api/pos/v1`, Digunggung/B2B CoreTax, klien Flutter *white-label* |
+| Kewajiban payment gateway & batch bank H2H **hari ini** | **ERP ini** (adapter opsional) atau Odoo/HashMicro/D365 BC untuk ekosistem mitra | Payment gateway VA/QRIS + bank H2H batch AP tersedia; portal penuh & PJAP masih Track 5B |
 | Gudang volume tinggi dengan bin/wave/RF scanner | NetSuite WMS, SAP EWM, D365 BC (F&O), atau Odoo | Celah G2 |
 | Grup multinasional, buku paralel IFRS, banyak negara | **NetSuite OneWorld** atau **SAP S/4HANA Cloud** | Konsolidasi/lokalisasi global lebih matang |
 | Ekosistem Microsoft 365/Teams/Power BI sudah menjadi standar | **Dynamics 365 Business Central** | Integrasi native |
 | Butuh kustomisasi cepat tanpa kode & komunitas modul besar | **Odoo Enterprise/SaaS** | Studio + ekosistem aplikasi |
 | Butuh paket lokal Indonesia berlisensi *unlimited user* dengan implementasi oleh vendor | **HashMicro Core** | Layanan implementasi lokal `[inferred]` |
-| Wajib sertifikasi ISO 27001/SOC vendor atau jaminan HA tersertifikasi **hari ini** | SaaS enterprise (NetSuite/SAP/D365) | Celah G4 |
+| Wajib sertifikasi ISO 27001/SOC vendor atau jaminan HA tersertifikasi **hari ini** | SaaS enterprise (NetSuite/SAP/D365) | ERP ini sudah punya blueprint HA/DR + pemetaan ISO, tetapi **belum** sertifikasi eksternal (Celah G4) |
 
 ---
 
@@ -249,4 +315,8 @@ Tambahan utang teknis fondasi: **114** dari **187** model belum memakai `HasPubl
 - **Blueprint Track 1A (Tax Engine & Coretax DJP):** [phase-1a-tax-coretax-blueprint.md](./phase-1a-tax-coretax-blueprint.md)
 - **Blueprint Track 1B (`document_sequences`, `ProductPrice` V2 & O2C):** [phase-1b-o2c-pricing-blueprint.md](./phase-1b-o2c-pricing-blueprint.md)
 - **Rollout, Operasional On-Premise (`U4–U6`) & Tata Kelola UU PDP/UU KUP:** [phase-1-rollout-and-operations.md](./phase-1-rollout-and-operations.md)
-- **Catatan Rilis & Upgrade `v1.5.0 → v1.8.0`:** [CHANGELOG.md](../../CHANGELOG.md)
+- **Blueprint Kapabilitas Pascabiruprint (BHC, Payment Gateway, POS, Portal, HA/DR):** [dokfin-capability-blueprint.md](./dokfin-capability-blueprint.md)
+- **HA Multi-Node:** [high-availability-blueprint.md](../operations/high-availability-blueprint.md)
+- **Runbook DR Teruji:** [disaster-recovery-runbook.md](../operations/disaster-recovery-runbook.md)
+- **Pemetaan ISO/IEC 27001:2022 & Retensi Fiskal `10` Tahun:** [iso-27001-control-mapping.md](../operations/iso-27001-control-mapping.md)
+- **Catatan Rilis & Upgrade `v1.5.0 → v1.9.0`:** [CHANGELOG.md](../../CHANGELOG.md)
