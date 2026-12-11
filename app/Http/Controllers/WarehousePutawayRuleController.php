@@ -12,6 +12,7 @@ use App\Http\Requests\Wms\WarehousePutawayRuleRequest;
 use App\Http\Resources\Wms\PutawayRecommendationResource;
 use App\Http\Resources\Wms\WarehousePutawayRuleResource;
 use App\Models\Product;
+use App\Models\ProductCategory;
 use App\Models\ProductLot;
 use App\Models\Warehouse;
 use App\Models\WarehousePutawayRule;
@@ -230,6 +231,14 @@ class WarehousePutawayRuleController extends Controller
             ? $data['product_id']
             : $current?->getAttribute('product_id');
 
+        $categoryId = array_key_exists('product_category_id', $data)
+            ? $data['product_category_id']
+            : $current?->getAttribute('product_category_id');
+
+        if ($categoryId !== null && $categoryId !== '' && ! ProductCategory::query()->whereKey((int) $categoryId)->exists()) {
+            throw $this->scopeMismatch();
+        }
+
         if ($productId === null || $productId === '') {
             return;
         }
@@ -244,10 +253,6 @@ class WarehousePutawayRuleController extends Controller
         if ($product === null) {
             throw $this->scopeMismatch();
         }
-
-        $categoryId = array_key_exists('product_category_id', $data)
-            ? $data['product_category_id']
-            : $current?->getAttribute('product_category_id');
 
         if ($categoryId === null || $categoryId === '') {
             return;

@@ -786,3 +786,34 @@ it('menolak memindah gudang zona yang masih dirujuk aturan putaway', function ()
 
     expect((int) WarehouseZone::query()->whereKey($zone->id)->value('warehouse_id'))->toBe($warehouseA->id);
 });
+
+it('menolak product_category_id yang tidak ada saat product_id kosong pada store dan update (422)', function () {
+    [, $branch] = putawayCompanyBranch();
+    $warehouse = putawayWarehouse($branch);
+    $rule = putawayRule($warehouse);
+    Sanctum::actingAs(putawayUser($branch));
+
+    $this->postJson('/api/warehouse-putaway-rules', [
+        'warehouse_id' => $warehouse->id,
+        'name' => 'Kategori Tidak Ada',
+        'product_category_id' => 999999,
+    ])
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'wms.putaway_rule_scope_mismatch');
+
+    $this->putJson("/api/warehouse-putaway-rules/{$rule->ulid}", [
+        'product_category_id' => 999999,
+    ])
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'wms.putaway_rule_scope_mismatch');
+
+    $this->putJson("/api/warehouse-putaway-rules/{$rule->ulid}", [
+        'product_id' => null,
+        'product_category_id' => 999999,
+    ])
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'wms.putaway_rule_scope_mismatch');
+
+    expect(WarehousePutawayRule::query()->where('name', 'Kategori Tidak Ada')->exists())->toBeFalse()
+        ->and($rule->fresh()->product_category_id)->toBeNull();
+});
