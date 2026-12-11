@@ -13,8 +13,10 @@ use App\Support\Access\BranchScopeResolver;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\Validator;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -76,14 +78,58 @@ class WarehouseLocationRequest extends AuthorizedFormRequest
     }
 
     /**
+     * Tutup celah HTTP 500 `SQLSTATE 23000` saat PUT mengganti `warehouse_id` tanpa mengirim `code`:
+     * `sometimes` membuat `Rule::unique` dilewati, padahal kode lama bisa bentrok dengan gudang tujuan.
+     *
+     * @return list<Closure>
+     */
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            if ($this->isMethodSafe() || ! ($this->isMethod('put') || $this->isMethod('patch'))) {
+                return;
+            }
+
+            $current = $this->currentRecord();
+
+            if (! $current instanceof Model || $this->exists('code')) {
+                return;
+            }
+
+            $targetWarehouseId = $this->digitInteger($this->input('warehouse_id'));
+
+            if ($targetWarehouseId === null || $targetWarehouseId === (int) $current->getAttribute('warehouse_id')) {
+                return;
+            }
+
+            $table = match ($this->entity()) {
+                'zone' => 'warehouse_zones',
+                'rack' => 'warehouse_racks',
+                default => 'warehouse_bins',
+            };
+
+            $duplicate = DB::table($table)
+                ->where('warehouse_id', $targetWarehouseId)
+                ->where('code', $current->getAttribute('code'))
+                ->exists();
+
+            if ($duplicate) {
+                $validator->errors()->add('code', __('wms.location_code_duplicate'));
+            }
+        }];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function indexRules(): array
     {
         return [
-            'warehouse_id' => ['nullable', 'integer', 'exists:warehouses,id'],
-            'warehouse_zone_id' => ['nullable', 'integer', 'exists:warehouse_zones,id'],
-            'warehouse_rack_id' => ['nullable', 'integer', 'exists:warehouse_racks,id'],
+            // Tanpa `exists:` yang tidak ter-scope: daftar sudah difilter perusahaan/cabang dan
+            // mengembalikan `[]` seragam, sehingga id gudang/zona/rak perusahaan lain tidak menjadi oracle.
+            'warehouse_id' => ['nullable', 'integer', 'min:1'],
+            'warehouse_zone_id' => ['nullable', 'integer', 'min:1'],
+            'warehouse_rack_id' => ['nullable', 'integer', 'min:1'],
             'zone_type' => ['nullable', Rule::in(self::ZONE_TYPES)],
             'bin_type' => ['nullable', Rule::in(self::BIN_TYPES)],
             'barcode' => ['nullable', 'string', 'max:80'],
@@ -110,7 +156,7 @@ class WarehouseLocationRequest extends AuthorizedFormRequest
         }
 
         return [
-            'warehouse_id' => [$required, 'integer', Rule::exists('warehouses', 'id')],
+            'warehouse_id' => [$required, 'integer', 'min:1'],
             'code' => $codeRules,
             'name' => [$required, 'string', 'max:120'],
             'zone_type' => ['sometimes', Rule::in(self::ZONE_TYPES)],
@@ -135,8 +181,8 @@ class WarehouseLocationRequest extends AuthorizedFormRequest
         }
 
         return [
-            'warehouse_id' => [$required, 'integer', Rule::exists('warehouses', 'id')],
-            'warehouse_zone_id' => [$required, 'integer', Rule::exists('warehouse_zones', 'id')],
+            'warehouse_id' => [$required, 'integer', 'min:1'],
+            'warehouse_zone_id' => [$required, 'integer', 'min:1'],
             'code' => $codeRules,
             'name' => [$required, 'string', 'max:120'],
             'aisle' => ['nullable', 'string', 'max:30'],
@@ -167,9 +213,9 @@ class WarehouseLocationRequest extends AuthorizedFormRequest
             ->ignore($current?->getKey());
 
         return [
-            'warehouse_id' => [$required, 'integer', Rule::exists('warehouses', 'id')],
-            'warehouse_zone_id' => [$required, 'integer', Rule::exists('warehouse_zones', 'id')],
-            'warehouse_rack_id' => ['nullable', 'integer', Rule::exists('warehouse_racks', 'id')],
+            'warehouse_id' => [$required, 'integer', 'min:1'],
+            'warehouse_zone_id' => [$required, 'integer', 'min:1'],
+            'warehouse_rack_id' => ['nullable', 'integer', 'min:1'],
             'code' => $codeRules,
             'barcode' => $barcodeRules,
             'level' => ['nullable', 'string', 'max:20'],
@@ -211,7 +257,7 @@ class WarehouseLocationRequest extends AuthorizedFormRequest
                 $normalized = bcadd($string, '0', $scale);
                 [$integerPart] = explode('.', $normalized, 2);
 
-                if (strlen($integerPart) > $precision) {
+                if (strlen($integerPart) > ($precision - $scale)) {
                     $fail("The :attribute may not have more than {$precision} digits.");
                 }
             },
@@ -299,22 +345,20 @@ class WarehouseLocationRequest extends AuthorizedFormRequest
         $warehouseId = $this->effectiveWarehouseId($current);
 
         if ($warehouseId === null) {
-            return;
+            $this->rejectHierarchy('warehouse_id');
         }
 
         $warehouse = Warehouse::query()->whereKey($warehouseId)->first(['id', 'company_id', 'branch_id']);
 
         if ($warehouse === null) {
-            return;
+            // Gudang yang tidak ada dan gudang perusahaan lain menghasilkan error identik.
+            $this->rejectHierarchy('warehouse_id');
         }
 
         $companyId = $this->activeCompanyId();
-        $warehouseCompanyId = $this->warehouseCompanyId($warehouse);
 
-        if ($warehouseCompanyId !== null && $warehouseCompanyId !== $companyId) {
-            throw ValidationException::withMessages([
-                'warehouse_id' => 'The selected warehouse belongs to another company.',
-            ]);
+        if ($this->warehouseCompanyId($warehouse) !== $companyId) {
+            $this->rejectHierarchy('warehouse_id');
         }
 
         $allowedBranchId = $this->allowedBranchId();
@@ -323,8 +367,10 @@ class WarehouseLocationRequest extends AuthorizedFormRequest
             throw new NotFoundHttpException;
         }
 
-        $this->assertZoneScope($this->effectiveZoneId($current), $warehouseId, $companyId);
-        $this->assertRackScope($this->effectiveRackId($current), $warehouseId, $this->effectiveZoneId($current), $companyId);
+        $zoneId = $this->effectiveZoneId($current);
+
+        $this->assertZoneScope($zoneId, $warehouseId, $companyId);
+        $this->assertRackScope($this->effectiveRackId($current), $warehouseId, $zoneId, $companyId);
     }
 
     private function assertZoneScope(?int $zoneId, int $warehouseId, int $companyId): void
@@ -335,20 +381,8 @@ class WarehouseLocationRequest extends AuthorizedFormRequest
 
         $zone = WarehouseZone::query()->whereKey($zoneId)->first(['id', 'company_id', 'warehouse_id']);
 
-        if ($zone === null) {
-            return;
-        }
-
-        if ((int) $zone->warehouse_id !== $warehouseId) {
-            throw ValidationException::withMessages([
-                'warehouse_zone_id' => 'The selected zone does not belong to the selected warehouse.',
-            ]);
-        }
-
-        if ((int) $zone->company_id !== $companyId) {
-            throw ValidationException::withMessages([
-                'warehouse_zone_id' => 'The selected zone belongs to another company.',
-            ]);
+        if ($zone === null || (int) $zone->warehouse_id !== $warehouseId || (int) $zone->company_id !== $companyId) {
+            $this->rejectHierarchy('warehouse_zone_id');
         }
     }
 
@@ -360,21 +394,24 @@ class WarehouseLocationRequest extends AuthorizedFormRequest
 
         $rack = WarehouseRack::query()->whereKey($rackId)->first(['id', 'company_id', 'warehouse_id', 'warehouse_zone_id']);
 
-        if ($rack === null) {
-            return;
+        if (
+            $rack === null
+            || (int) $rack->warehouse_id !== $warehouseId
+            || (int) $rack->warehouse_zone_id !== $zoneId
+            || (int) $rack->company_id !== $companyId
+        ) {
+            $this->rejectHierarchy('warehouse_rack_id');
         }
+    }
 
-        if ((int) $rack->warehouse_id !== $warehouseId || (int) $rack->warehouse_zone_id !== $zoneId) {
-            throw ValidationException::withMessages([
-                'warehouse_rack_id' => 'The selected rack does not belong to the selected warehouse and zone.',
-            ]);
-        }
-
-        if ((int) $rack->company_id !== $companyId) {
-            throw ValidationException::withMessages([
-                'warehouse_rack_id' => 'The selected rack belongs to another company.',
-            ]);
-        }
+    /**
+     * 422 terlokalisasi seragam untuk id yang tidak ada maupun milik perusahaan/gudang lain.
+     */
+    private function rejectHierarchy(string $field): never
+    {
+        throw ValidationException::withMessages([
+            $field => __('wms.location_hierarchy_mismatch', ['field' => $field]),
+        ]);
     }
 
     private function warehouseCompanyId(Warehouse $warehouse): ?int
@@ -386,10 +423,14 @@ class WarehouseLocationRequest extends AuthorizedFormRequest
         if ($warehouse->branch_id !== null) {
             $companyId = Branch::query()->whereKey($warehouse->branch_id)->value('company_id');
 
-            return $companyId !== null ? (int) $companyId : null;
+            if ($companyId !== null) {
+                return (int) $companyId;
+            }
         }
 
-        return null;
+        // Gudang legacy tanpa company_id/cabang dianggap milik perusahaan default agar perusahaan
+        // lain tidak bisa menaruh lokasi di dalamnya.
+        return app(CompanyScopeResolver::class)->defaultCompanyId();
     }
 
     private function activeCompanyId(): int
@@ -408,18 +449,18 @@ class WarehouseLocationRequest extends AuthorizedFormRequest
         );
     }
 
+    /**
+     * Parse integer identik dengan rule `integer` Laravel (`filter_var(FILTER_VALIDATE_INT)`).
+     * `'+2'` harus menjadi 2 agar tidak melewati pemeriksaan scope/`Rule::unique`.
+     */
     private function digitInteger(mixed $value): ?int
     {
-        if (is_int($value)) {
-            return $value >= 1 ? $value : null;
+        if (! is_scalar($value)) {
+            return null;
         }
 
-        if (is_string($value) && ctype_digit($value)) {
-            $int = (int) $value;
+        $int = filter_var($value, FILTER_VALIDATE_INT);
 
-            return $int >= 1 ? $int : null;
-        }
-
-        return null;
+        return $int === false || $int < 1 ? null : $int;
     }
 }

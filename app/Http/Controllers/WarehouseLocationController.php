@@ -2,11 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Wms\WarehouseLocationRequest;
 use App\Http\Resources\Wms\WarehouseLocationResource;
-use App\Models\Branch;
 use App\Models\StockMovement;
 use App\Models\Warehouse;
 use App\Models\WarehouseBin;
@@ -32,6 +31,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 class WarehouseLocationController extends Controller
 {
+    use ResolvesCompanyScope;
+
     public function zoneIndex(WarehouseLocationRequest $request): JsonResponse
     {
         return $this->indexLocations($request, WarehouseZone::class);
@@ -147,13 +148,33 @@ class WarehouseLocationController extends Controller
     }
 
     /**
+     * Record route-bound milik perusahaan lain -> 404 seragam (bukan 403), sesuai kontrak T5C1-PR1.
+     */
+    protected function hidesForeignCompanyRecords(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Scope payload FK divalidasi di `WarehouseLocationRequest` dengan 422 terlokalisasi
+     * (`wms.location_hierarchy_mismatch`), bukan 403 generik, agar gudang yang tidak ada dan
+     * gudang perusahaan lain menghasilkan respons yang sama (anti existence-oracle).
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function ensurePayloadInCompanyScope(Request $request, array $validated): void
+    {
+        // Intentionally empty. Payload scope ditangani FormRequest dengan 422 terlokalisasi.
+    }
+
+    /**
      * @param  class-string<Model>  $modelClass
      */
     private function indexLocations(WarehouseLocationRequest $request, string $modelClass): JsonResponse
     {
         $validated = $request->validated();
         $companyId = $this->activeCompanyId($request);
-        $allowedBranchId = $this->allowedBranchId();
+        $allowedBranchId = $this->allowedBranchId($request);
 
         $query = $modelClass::query()->where('company_id', $companyId);
 
@@ -200,7 +221,7 @@ class WarehouseLocationController extends Controller
         }
 
         $query->when($validated['search'] ?? null, function (Builder $builder, mixed $search) use ($modelClass): void {
-            $term = '%' . $search . '%';
+            $term = '%' . addcslashes((string) $search, '%_\\') . '%';
 
             $builder->where(function (Builder $inner) use ($term, $modelClass): void {
                 $inner->where('code', 'like', $term);
@@ -248,10 +269,55 @@ class WarehouseLocationController extends Controller
         $this->ensureRecordAccessible($request, $location);
 
         $payload = $this->preparePayload($request, $location::class, $location);
+        $this->guardReparenting($location, $payload);
         $location->update($payload);
         $location->load($this->relationsFor($location::class));
 
         return (new WarehouseLocationResource($location))->response();
+    }
+
+    /**
+     * Tolak 422 bila lokasi non-kosong dipindah gudang/zona induk: FK turunan bersifat RESTRICT
+     * sehingga re-parent akan memutus hierarki data yang masih dipakai.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function guardReparenting(Model $location, array $payload): void
+    {
+        $warehouseChanged = array_key_exists('warehouse_id', $payload)
+            && (int) $payload['warehouse_id'] !== (int) $location->getAttribute('warehouse_id');
+        $zoneChanged = array_key_exists('warehouse_zone_id', $payload)
+            && (int) $payload['warehouse_zone_id'] !== (int) $location->getAttribute('warehouse_zone_id');
+
+        if (! $warehouseChanged && ! $zoneChanged) {
+            return;
+        }
+
+        if (
+            $location instanceof WarehouseZone
+            && $warehouseChanged
+            && (
+                WarehouseRack::query()->where('warehouse_zone_id', $location->id)->exists()
+                || WarehouseBin::query()->where('warehouse_zone_id', $location->id)->exists()
+            )
+        ) {
+            throw $this->locationInUse();
+        }
+
+        if (
+            $location instanceof WarehouseRack
+            && WarehouseBin::query()->where('warehouse_rack_id', $location->id)->exists()
+        ) {
+            throw $this->locationInUse();
+        }
+
+        if (
+            $location instanceof WarehouseBin
+            && $warehouseChanged
+            && StockMovement::query()->where('warehouse_bin_id', $location->id)->exists()
+        ) {
+            throw $this->locationInUse();
+        }
     }
 
     /**
@@ -271,7 +337,7 @@ class WarehouseLocationController extends Controller
 
         $this->ensureWarehouseAccessible($request, $warehouse);
 
-        $companyId = $this->warehouseCompanyId($warehouse) ?? $this->activeCompanyId($request);
+        $companyId = $this->warehouseCompanyId((int) $warehouse->getKey()) ?? $this->activeCompanyId($request);
         $data['company_id'] = $companyId;
 
         if ($modelClass !== WarehouseZone::class) {
@@ -327,7 +393,7 @@ class WarehouseLocationController extends Controller
             throw new NotFoundHttpException;
         }
 
-        $warehouse = Warehouse::query()->whereKey($record->getAttribute('warehouse_id'))->first(['id', 'branch_id']);
+        $warehouse = Warehouse::query()->whereKey($record->getAttribute('warehouse_id'))->first(['id', 'company_id', 'branch_id']);
 
         if ($warehouse === null) {
             throw new NotFoundHttpException;
@@ -338,66 +404,41 @@ class WarehouseLocationController extends Controller
 
     private function ensureWarehouseAccessible(Request $request, Warehouse $warehouse): void
     {
-        $allowedBranchId = $this->allowedBranchId();
+        $allowedBranchId = $this->allowedBranchId($request);
 
         if ($allowedBranchId !== null && (int) $warehouse->branch_id !== $allowedBranchId) {
             throw new NotFoundHttpException;
         }
 
-        $warehouseCompanyId = $this->warehouseCompanyId($warehouse);
+        $warehouseCompanyId = $this->warehouseCompanyId((int) $warehouse->getKey());
 
         if ($warehouseCompanyId !== null && $warehouseCompanyId !== $this->activeCompanyId($request)) {
             throw $this->hierarchyMismatch('warehouse_id');
         }
     }
 
-    private function activeCompanyId(Request $request): int
-    {
-        $companyId = app(CompanyScopeResolver::class)->resolve($request);
-
-        return $companyId ?? throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
-    }
-
-    private function allowedBranchId(): ?int
+    private function allowedBranchId(Request $request): ?int
     {
         return app(BranchScopeResolver::class)->resolve(
             Auth::user(),
             null,
-            companyId: app(CompanyScopeResolver::class)->resolve(request()),
+            companyId: $this->activeCompanyId($request),
         );
-    }
-
-    private function warehouseCompanyId(Warehouse $warehouse): ?int
-    {
-        if ($warehouse->company_id !== null) {
-            return (int) $warehouse->company_id;
-        }
-
-        if ($warehouse->branch_id !== null) {
-            $companyId = Branch::query()->whereKey($warehouse->branch_id)->value('company_id');
-
-            return $companyId !== null ? (int) $companyId : null;
-        }
-
-        return null;
     }
 
     private function hierarchyMismatch(string $field): ApiErrorException
     {
-        return new ApiErrorException(
+        return ApiErrorException::translated(
             422,
             'wms.location_hierarchy_mismatch',
-            "The selected {$field} does not belong to the same company, warehouse, and zone.",
+            'wms.location_hierarchy_mismatch',
+            ['field' => $field],
         );
     }
 
     private function locationInUse(): ApiErrorException
     {
-        return new ApiErrorException(
-            422,
-            'wms.location_in_use',
-            'The location is still referenced by racks, bins, or stock movements.',
-        );
+        return ApiErrorException::translated(422, 'wms.location_in_use', 'wms.location_in_use');
     }
 
     private function pickWaveInUse(): ApiErrorException
