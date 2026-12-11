@@ -13,6 +13,7 @@ class VehicleDriverResource extends SimpleCrudResource
     {
         return [
             'id' => $this->resource->id,
+            'ulid' => $this->resource->ulid,
             'employee_id' => $this->resource->employee_id,
             'employee_name' => $this->resource->employee?->name,
             'license_number' => $this->resource->license_number,

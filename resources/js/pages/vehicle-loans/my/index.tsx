@@ -36,6 +36,7 @@ const HIGHLIGHT_DURATION_MS = 4000;
 
 interface MyLoan {
     id: number;
+    ulid: string;
     code: string;
     status: string;
     start_at: string | null;
@@ -120,8 +121,8 @@ export default function VehicleLoanMyPage() {
         });
     }, [highlightId, filtered]);
 
-    function highlightProps(loanId: number) {
-        const isHighlighted = highlightId === String(loanId);
+    function highlightProps(loanUlid: string) {
+        const isHighlighted = highlightId === loanUlid;
 
         return {
             ref: isHighlighted
@@ -273,7 +274,7 @@ export default function VehicleLoanMyPage() {
                         <div className="grid gap-3 md:hidden">
                             {filtered.map((loan) => {
                                 const action = actionFor(loan);
-                                const highlight = highlightProps(loan.id);
+                                const highlight = highlightProps(loan.ulid);
                                 return (
                                     <Card
                                         key={loan.id}
@@ -315,7 +316,7 @@ export default function VehicleLoanMyPage() {
                                                     asChild
                                                 >
                                                     <Link
-                                                        to={`/vehicle-loans/${loan.id}`}
+                                                        to={`/vehicle-loans/${loan.ulid}`}
                                                     >
                                                         {tPage(
                                                             'my.action_detail',
@@ -376,7 +377,7 @@ export default function VehicleLoanMyPage() {
                                         {filtered.map((loan) => {
                                             const action = actionFor(loan);
                                             const highlight = highlightProps(
-                                                loan.id,
+                                                loan.ulid,
                                             );
                                             return (
                                                 <TableRow
@@ -420,7 +421,7 @@ export default function VehicleLoanMyPage() {
                                                                 asChild
                                                             >
                                                                 <Link
-                                                                    to={`/vehicle-loans/${loan.id}`}
+                                                                    to={`/vehicle-loans/${loan.ulid}`}
                                                                 >
                                                                     {tPage(
                                                                         'my.action_detail',

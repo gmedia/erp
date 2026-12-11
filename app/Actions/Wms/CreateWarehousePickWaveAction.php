@@ -3,7 +3,9 @@
 namespace App\Actions\Wms;
 
 use App\Actions\DocumentSequences\GenerateDefaultDocumentNumberAction;
+use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
+use App\Models\Branch;
 use App\Models\DeliveryOrder;
 use App\Models\DeliveryOrderItem;
 use App\Models\User;
@@ -109,9 +111,11 @@ class CreateWarehousePickWaveAction
 
     private function assertWarehouseScope(Warehouse $warehouse, int $companyId): void
     {
-        $warehouseCompanyId = $warehouse->company_id !== null
-            ? (int) $warehouse->company_id
-            : WarehousePickWave::companyIdFromWarehouse((int) $warehouse->id);
+        $warehouseCompanyId = $this->resolveCompanyId(
+            $warehouse->company_id !== null ? (int) $warehouse->company_id : null,
+            $warehouse->branch_id !== null ? (int) $warehouse->branch_id : null,
+            (int) $warehouse->id,
+        );
 
         if ($warehouseCompanyId !== null && $warehouseCompanyId !== $companyId) {
             throw $this->scopeMismatch('warehouse_id');
@@ -137,7 +141,11 @@ class CreateWarehousePickWaveAction
 
     private function assertOrderEligible(DeliveryOrder $order, Warehouse $warehouse, int $companyId): void
     {
-        $orderCompanyId = $order->company_id === null ? null : (int) $order->company_id;
+        // DO legacy tanpa company_id: warisi cabang, lalu perusahaan default.
+        $orderCompanyId = $this->resolveCompanyId(
+            $order->company_id !== null ? (int) $order->company_id : null,
+            $order->branch_id !== null ? (int) $order->branch_id : null,
+        );
 
         if ((int) $order->warehouse_id !== (int) $warehouse->id
             || ($orderCompanyId !== null && $orderCompanyId !== $companyId)) {
@@ -187,6 +195,36 @@ class CreateWarehousePickWaveAction
                 'wms_api.pick_task_already_assigned',
             );
         }
+    }
+
+    /**
+     * Perusahaan efektif record: kolom langsung -> perusahaan cabang -> perusahaan default.
+     * Baris legacy tanpa `company_id` dianggap milik perusahaan default, sehingga perusahaan
+     * non-default tidak bisa membuat wave atas record perusahaan default.
+     */
+    private function resolveCompanyId(?int $companyId, ?int $branchId, ?int $warehouseId = null): ?int
+    {
+        if ($companyId !== null) {
+            return $companyId;
+        }
+
+        if ($branchId !== null) {
+            $branchCompanyId = Branch::query()->whereKey($branchId)->value('company_id');
+
+            if ($branchCompanyId !== null) {
+                return (int) $branchCompanyId;
+            }
+        }
+
+        if ($warehouseId !== null) {
+            $warehouseCompanyId = WarehousePickWave::companyIdFromWarehouse($warehouseId);
+
+            if ($warehouseCompanyId !== null) {
+                return $warehouseCompanyId;
+            }
+        }
+
+        return app(CompanyScopeResolver::class)->defaultCompanyId();
     }
 
     private function scopeMismatch(string $field): ApiErrorException

@@ -9,6 +9,7 @@ import {
 
 const RETURN_PICKUP = {
     id: 826101,
+    ulid: '01J826101AAAAAAAAAAAAAAAA',
     code: 'VL-E2E-826R',
     plate_number: 'B 8262 XYZ',
     requester_name: 'Budi Santoso',
@@ -19,6 +20,7 @@ const RETURN_PICKUP = {
     status: 'pickup_done',
     pickup: {
         id: 826201,
+        ulid: '01J826201AAAAAAAAAAAAAAAA',
         vehicle_loan_id: 826101,
         key_handover_at: '2026-12-01T08:05:00+07:00',
     },
@@ -84,7 +86,7 @@ for (const viewport of CHUNKED_PHOTO_VIEWPORTS) {
             page,
         }) => {
             await page.route(
-                `**/api/vehicle-loans/pickups/${RETURN_PICKUP.pickup.id}/returns`,
+                `**/api/vehicle-loans/pickups/${RETURN_PICKUP.pickup.ulid}/returns`,
                 (route) =>
                     route.fulfill({
                         status: 201,

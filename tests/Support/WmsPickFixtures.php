@@ -91,6 +91,7 @@ function wmsPickBin(WarehouseZone $zone, string $code, int $sequence, ?string $b
 function wmsPickProduct(array $overrides = []): Product
 {
     return Product::factory()->create(array_merge([
+        'type' => 'finished_good',
         'status' => 'active',
         'tracking_mode' => Product::TRACKING_LOT,
         'picking_strategy' => Product::PICKING_FIFO,
@@ -150,6 +151,59 @@ function wmsPickInbound(Warehouse $warehouse, WarehouseBin $bin, Product $produc
 }
 
 /**
+ * Pergerakan stok masuk tanpa lot untuk produk `none`/`serial`.
+ */
+function wmsPickUnlotInbound(Warehouse $warehouse, WarehouseBin $bin, Product $product, string $quantity): void
+{
+    StockMovement::factory()->create([
+        'product_id' => $product->id,
+        'warehouse_id' => $warehouse->id,
+        'warehouse_bin_id' => $bin->id,
+        'movement_type' => 'goods_receipt',
+        'quantity_in' => $quantity,
+        'quantity_out' => '0.0000',
+        'balance_after' => $quantity,
+        'unit_cost' => '1000.00',
+        'average_cost_after' => '1000.00',
+    ]);
+}
+
+/**
+ * SO terkonfirmasi tanpa DO, untuk membuat DO draft via endpoint.
+ *
+ * @param  array<int, string>  $productQuantities  product_id => quantity
+ * @return array{0: SalesOrder, 1: array<int, SalesOrderItem>} product_id => SO item
+ */
+function wmsPickSalesOrder(Company $company, Branch $branch, Warehouse $warehouse, array $productQuantities): array
+{
+    $customer = Customer::factory()->create();
+    $order = SalesOrder::factory()->create([
+        'branch_id' => $branch->id,
+        'company_id' => $company->id,
+        'customer_id' => $customer->id,
+        'default_warehouse_id' => $warehouse->id,
+        'status' => SalesOrder::STATUS_CONFIRMED,
+    ]);
+
+    $items = [];
+
+    foreach ($productQuantities as $productId => $quantity) {
+        $items[$productId] = SalesOrderItem::factory()->create([
+            'sales_order_id' => $order->id,
+            'product_id' => $productId,
+            'warehouse_id' => $warehouse->id,
+            'item_type' => SalesOrderItem::ITEM_TYPE_STOCKABLE,
+            'quantity' => $quantity,
+            'delivered_quantity' => '0.00',
+            'unit_price' => '100000.00',
+            'line_total' => '100000.00',
+        ]);
+    }
+
+    return [$order, $items];
+}
+
+/**
  * @param  array<int, string>  $productQuantities  product_id => quantity
  * @return array{0: DeliveryOrder, 1: list<DeliveryOrderItem>}
  */
@@ -197,8 +251,9 @@ function wmsPickDeliveryOrder(
             'delivery_order_id' => $deliveryOrder->id,
             'sales_order_item_id' => $soItem->id,
             'product_id' => $productId,
+            // Selaras SaveDeliveryOrderDraftAction: ordered = baris SO penuh, delivered = kirim DO ini.
             'quantity_ordered' => $quantity,
-            'quantity_delivered' => '0.00',
+            'quantity_delivered' => $quantity,
             'unit_cost' => '1000.00',
             'cogs_amount' => '0.00',
         ]);
