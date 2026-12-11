@@ -16,6 +16,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Konfigurasi adapter PJAP opsional + pengiriman batch Coretax (T5B-PR11, #1303).
@@ -49,6 +50,9 @@ class PjapController extends Controller
     public function updateConfig(Request $request): JsonResponse
     {
         $companyId = $this->activeCompanyId($request);
+        // Pra-baca (tanpa lock) hanya untuk memutuskan `requiredIf` sebelum validasi. Baca ulang
+        // terkunci dilakukan di dalam transaksi agar PUT paralel tidak bentrok unique index /
+        // saling menimpa (lost update).
         $existing = PjapConfig::query()->where('company_id', $companyId)->first();
         $willBeActive = $request->has('is_active')
             ? $request->boolean('is_active')
@@ -58,33 +62,63 @@ class PjapController extends Controller
         $validated = $request->validate([
             'driver' => ['sometimes', 'string', Rule::in(array_keys(SubmitCoretaxBatchToPjapAction::drivers()))],
             // `endpoint_url` hanya wajib bila aktivasi dan URL efektif (payload atau tersimpan) kosong.
+            // `string` + guard `is_string` di `requiredIf` mencegah `Array to string conversion`
+            // (HTTP 500) saat klien mengirim `{"endpoint_url": ["https://..."]}` — harus 422.
             'endpoint_url' => [
                 'nullable',
+                'string',
                 'url',
-                'max:2048',
-                Rule::requiredIf(fn (): bool => $willBeActive
-                    && trim((string) $request->input('endpoint_url', $existingEndpoint)) === ''),
+                'max:' . WebhookUrlValidator::MAX_URL_LENGTH,
+                Rule::requiredIf(function () use ($request, $existingEndpoint, $willBeActive): bool {
+                    if (! $willBeActive) {
+                        return false;
+                    }
+
+                    $rawEndpoint = $request->input('endpoint_url');
+                    $endpoint = is_string($rawEndpoint) ? trim($rawEndpoint) : $existingEndpoint;
+
+                    return $endpoint === '';
+                }),
             ],
             'api_key' => ['nullable', 'string', 'min:8', 'max:4096'],
             'webhook_secret' => ['nullable', 'string', 'min:8', 'max:4096'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
-        // Guard SSRF + DNS-rebinding untuk URL yang dikirim (nonaktif = tidak ada panggilan keluar).
-        if (array_key_exists('endpoint_url', $validated) && $validated['endpoint_url'] !== null) {
-            app(WebhookUrlValidator::class)->validate((string) $validated['endpoint_url']);
-        }
+        $config = DB::transaction(function () use ($request, $validated, $companyId): PjapConfig {
+            $config = PjapConfig::query()
+                ->where('company_id', $companyId)
+                ->lockForUpdate()
+                ->first()
+                ?? new PjapConfig(['company_id' => $companyId]);
 
-        $config = DB::transaction(function () use ($request, $validated, $existing, $companyId, $willBeActive): PjapConfig {
-            $config = $existing ?? new PjapConfig(['company_id' => $companyId]);
+            $effectiveActive = array_key_exists('is_active', $validated)
+                ? (bool) $validated['is_active']
+                : (bool) ($config->is_active ?? false);
+
+            // PUT parsial tanpa `endpoint_url` memakai URL tersimpan; eksplisit null = kosongkan.
+            $effectiveEndpoint = array_key_exists('endpoint_url', $validated)
+                ? $validated['endpoint_url']
+                : $config->endpoint_url;
+            $trimmedEndpoint = trim((string) $effectiveEndpoint);
+
+            // Aktivasi wajib punya endpoint efektif (cek ulang terhadap baris terkunci).
+            if ($effectiveActive && $trimmedEndpoint === '') {
+                throw ValidationException::withMessages([
+                    'endpoint_url' => [trans('validation.required', ['attribute' => 'endpoint_url'])],
+                ]);
+            }
+
+            // Guard SSRF + DNS-rebinding untuk URL efektif (payload ATAU tersimpan), termasuk PUT
+            // parsial yang hanya mengubah `is_active`. Nonaktif tanpa URL = tidak ada panggilan keluar.
+            if ($trimmedEndpoint !== '') {
+                app(WebhookUrlValidator::class)->validate($trimmedEndpoint);
+            }
 
             $config->fill([
                 'driver' => $validated['driver'] ?? $config->driver ?? PjapConfig::DRIVER_GENERIC_HTTPS,
-                // PUT parsial tanpa `endpoint_url` tidak boleh menghapus URL tersimpan.
-                'endpoint_url' => array_key_exists('endpoint_url', $validated)
-                    ? $validated['endpoint_url']
-                    : $config->endpoint_url,
-                'is_active' => $willBeActive,
+                'endpoint_url' => $trimmedEndpoint !== '' ? $effectiveEndpoint : null,
+                'is_active' => $effectiveActive,
                 'updated_by_user_id' => $request->user()?->id,
             ]);
 

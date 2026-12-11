@@ -74,6 +74,7 @@ class GenericHttpsPjapSubmissionDriver implements PjapSubmissionDriver
         $request = Http::acceptJson()
             ->asJson()
             ->timeout(self::TIMEOUT_SECONDS)
+            ->connectTimeout(min(5, self::TIMEOUT_SECONDS))
             ->withHeaders(['Idempotency-Key' => $idempotencyKey])
             ->withOptions([
                 'allow_redirects' => false,
@@ -118,7 +119,9 @@ class GenericHttpsPjapSubmissionDriver implements PjapSubmissionDriver
      */
     private function parseResponse(Response $response): array
     {
-        if ($response->failed()) {
+        // Redirect (3xx) dan error 4xx/5xx TIDAK pernah "successful"; hanya 2xx yang dianggap
+        // respons bisnis. `allow_redirects => false` menjamin 301/302/307/308 tidak diikuti.
+        if (! $response->successful()) {
             return $this->result(
                 'failed',
                 null,
@@ -129,10 +132,30 @@ class GenericHttpsPjapSubmissionDriver implements PjapSubmissionDriver
 
         /** @var array<string, mixed> $body */
         $body = (array) $response->json();
-        $status = strtolower(trim((string) ($body['status'] ?? 'accepted')));
+        $rawStatus = $body['status'] ?? null;
 
+        // 2xx tanpa status eksplisit (body kosong / tanpa field `status`) tetap `accepted`,
+        // sesuai kontrak lama. Status eksplisit TIDAK PERNAH dikoersi menjadi `accepted`.
+        if ($rawStatus === null || (is_string($rawStatus) && trim($rawStatus) === '')) {
+            return $this->result(
+                'accepted',
+                $this->stringOrNull($body['reference'] ?? $body['external_reference'] ?? $body['id'] ?? null),
+                $this->stringOrNull($body['code'] ?? $response->status()),
+                $this->stringOrNull($body['message'] ?? null),
+            );
+        }
+
+        $status = is_string($rawStatus) ? strtolower(trim($rawStatus)) : '';
+
+        // Fail closed: status eksplisit `failed`/`error`/tak dikenal pada HTTP 200 = `failed`,
+        // bukan `accepted`. Ringkasan respons memuat body mentah (dipotong) untuk diagnosis.
         if (! in_array($status, self::SUCCESS_STATUSES, true)) {
-            $status = 'accepted';
+            return $this->result(
+                'failed',
+                $this->stringOrNull($body['reference'] ?? $body['external_reference'] ?? $body['id'] ?? null),
+                $this->stringOrNull($body['code'] ?? $response->status()),
+                $response->body(),
+            );
         }
 
         return $this->result(

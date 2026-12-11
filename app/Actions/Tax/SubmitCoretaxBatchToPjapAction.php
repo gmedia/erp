@@ -11,7 +11,6 @@ use App\Models\PjapSubmission;
 use App\Models\PosOrder;
 use App\Models\PosOrderItem;
 use App\Models\PosRefund;
-use App\Models\PosRefundItem;
 use App\Models\TaxDocumentLine;
 use App\Models\TaxInvoice;
 use App\Models\TaxRule;
@@ -79,7 +78,7 @@ class SubmitCoretaxBatchToPjapAction
 
         // Kunci batch sebelum mengecek/membuat submission agar dua request paralel tidak mengirim
         // dua kali (submission `pending` juga idempoten, jadi request kedua mendapat baris yang sama).
-        [$submission, $alreadySubmitted] = DB::transaction(function () use (
+        [$submission, $alreadySubmitted, $locked] = DB::transaction(function () use (
             $batch,
             $config,
             $companyId,
@@ -98,10 +97,10 @@ class SubmitCoretaxBatchToPjapAction
                 ->first();
 
             if ($existing !== null && in_array($existing->status, PjapSubmission::IDEMPOTENT_STATUSES, true)) {
-                return [$existing, true];
+                return [$existing, true, $locked];
             }
 
-            return [$this->markPending($locked, $config, $companyId, $userId, $idempotencyKey, $existing), false];
+            return [$this->markPending($locked, $config, $companyId, $userId, $idempotencyKey, $existing), false, $locked];
         });
 
         if ($alreadySubmitted) {
@@ -109,9 +108,14 @@ class SubmitCoretaxBatchToPjapAction
         }
 
         try {
-            $result = $driver->submit($config, $batch, $idempotencyKey);
+            // Kirim dengan batch yang sudah dikunci (bukan instance stale dari pemanggil).
+            $result = $driver->submit($config, $locked, $idempotencyKey);
         } catch (ApiErrorException $exception) {
             // SSRF guard dkk. harus tetap tampil sebagai 422, bukan disamarkan menjadi status failed.
+            // Namun baris submission WAJIB ditandai `failed` lebih dulu: `pending` idempoten akan
+            // mengunci batch selamanya (retry setelah endpoint diperbaiki tidak akan pernah mengirim).
+            $this->markSubmissionFailed($submission, $exception->errorCode, $exception->getMessage());
+
             throw $exception;
         } catch (Throwable $exception) {
             report($exception);
@@ -293,6 +297,11 @@ class SubmitCoretaxBatchToPjapAction
      * Baris agregat Digunggung merujuk TaxRule lewat item pesanan POS; refund memakai TaxRule dari
      * item pesanan asal. Batch yang tidak punya pesanan/refund konstituen = fail-closed.
      *
+     * Filter harus SELARAS dengan `CoretaxDigunggungDataset`: item 0.00 non-pajak (mis.
+     * `tax_rule_id = null` pada item tanpa DPP/PPN) tidak pernah masuk agregat, jadi tidak boleh
+     * membuat batch valid gagal dengan `422 tax.u6_review_required`. Refund header-only (tanpa
+     * `PosRefundItem`) mewarisi aturan dari item pesanan asal seperti alokasi proporsional dataset.
+     *
      * @return Collection<int, int>
      */
     private function digunggungTaxRuleIds(CoretaxExportBatch $batch): Collection
@@ -301,16 +310,47 @@ class SubmitCoretaxBatchToPjapAction
             ->whereIn('pos_order_id', PosOrder::query()
                 ->where('coretax_export_batch_id', $batch->id)
                 ->select('id'))
+            ->where(fn ($query) => $query
+                ->where('dpp_amount', '>', 0)
+                ->orWhere('tax_amount', '>', 0))
             ->pluck('tax_rule_id')
             ->map(static fn ($id): int => (int) $id);
 
-        $refundRuleIds = PosRefundItem::query()
-            ->with('orderItem:id,tax_rule_id')
-            ->whereIn('pos_refund_id', PosRefund::query()
-                ->where('coretax_export_batch_id', $batch->id)
-                ->select('id'))
-            ->get()
-            ->map(static fn (PosRefundItem $item): int => (int) ($item->orderItem?->tax_rule_id ?? 0));
+        $refundRuleIds = collect();
+
+        $refunds = PosRefund::query()
+            ->with(['order.items:id,pos_order_id,tax_rule_id,dpp_amount', 'items.orderItem:id,tax_rule_id'])
+            ->where('coretax_export_batch_id', $batch->id)
+            ->get();
+
+        foreach ($refunds as $refund) {
+            if ($refund->items->isNotEmpty()) {
+                foreach ($refund->items as $item) {
+                    $ruleId = (int) ($item->orderItem?->tax_rule_id ?? 0);
+                    $dpp = (string) ($item->dpp_amount ?? '0');
+                    $tax = (string) ($item->tax_amount ?? '0');
+
+                    // Samakan dengan CoretaxDigunggungDataset::refundAllocations: buang hanya item
+                    // retur 0.00 tanpa aturan; nonzero / ber-atribut tetap diperiksa (fail-closed).
+                    if ($ruleId <= 0 && bccomp($dpp, '0.00', 2) <= 0 && bccomp($tax, '0.00', 2) <= 0) {
+                        continue;
+                    }
+
+                    $refundRuleIds->push($ruleId);
+                }
+
+                continue;
+            }
+
+            // Retur header-only: aturan diambil dari item pesanan asal yang punya DPP positif.
+            foreach ($refund->order?->items ?? [] as $item) {
+                if (bccomp((string) ($item->dpp_amount ?? '0'), '0.00', 2) <= 0) {
+                    continue;
+                }
+
+                $refundRuleIds->push((int) ($item->tax_rule_id ?? 0));
+            }
+        }
 
         return $orderRuleIds
             ->merge($refundRuleIds)
@@ -338,6 +378,25 @@ class SubmitCoretaxBatchToPjapAction
 
         return $invoices->whereNotIn('status', $allowedStatuses)->exists()
             || $slips->whereNotIn('status', [WithholdingTaxSlip::STATUS_EXPORTED])->exists();
+    }
+
+    /**
+     * Tandai submission `failed` saat driver melempar sebelum/ketika mengirim (mis. guard SSRF
+     * send-time / DNS-rebinding). Tanpa ini baris tetap `pending` — yang termasuk status idempoten —
+     * sehingga retry setelah admin memperbaiki endpoint akan dilewati dan batch terkunci selamanya.
+     * Kolom `response_code`/`response_summary`/`submitted_at` dipakai karena skema tidak punya
+     * `error_message`/`failed_at`.
+     */
+    private function markSubmissionFailed(PjapSubmission $submission, ?string $code, ?string $message): void
+    {
+        DB::transaction(function () use ($submission, $code, $message): void {
+            $submission->forceFill([
+                'status' => PjapSubmission::STATUS_FAILED,
+                'response_code' => $code,
+                'response_summary' => $message,
+                'submitted_at' => $submission->submitted_at ?? now(),
+            ])->save();
+        });
     }
 
     private function normalizeStatus(mixed $status): string
