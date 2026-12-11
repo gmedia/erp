@@ -167,13 +167,35 @@ it('down() migrasi lot serial melepas tabel dan tiga kolom products, lalu up() m
     $dependent = is_file(database_path("migrations/{$dependentFile}"))
         ? wmsMigration($dependentFile)
         : null;
+    $waveFile = '2027_01_04_000001_create_warehouse_pick_wave_tables.php';
+    $waveDependent = is_file(database_path("migrations/{$waveFile}"))
+        ? wmsMigration($waveFile)
+        : null;
+    $allocationFile = '2027_01_05_000001_create_warehouse_pick_task_allocations_table.php';
+    $allocationDependent = is_file(database_path("migrations/{$allocationFile}"))
+        ? wmsMigration($allocationFile)
+        : null;
     $rolledBackDependent = false;
+    $rolledBackWave = false;
+    $rolledBackAllocation = false;
 
     try {
         // Migrasi 000044 menambah FK production_order_items.product_lot_id -> product_lots; lepas dulu sebelum 000020 down().
         if ($dependent !== null && Schema::hasColumn('production_order_items', 'product_lot_id')) {
             $dependent->down();
             $rolledBackDependent = true;
+        }
+
+        // #1318: alokasi sortasi FK -> warehouse_pick_tasks, lalu warehouse_pick_tasks.product_lot_id
+        // -> product_lots. Lepas anak (alokasi) dulu, baru tabel pick task, sebelum product_lots di-drop.
+        if ($allocationDependent !== null && Schema::hasTable('warehouse_pick_task_allocations')) {
+            $allocationDependent->down();
+            $rolledBackAllocation = true;
+        }
+
+        if ($waveDependent !== null && Schema::hasTable('warehouse_pick_tasks')) {
+            $waveDependent->down();
+            $rolledBackWave = true;
         }
 
         $migration->down();
@@ -188,6 +210,14 @@ it('down() migrasi lot serial melepas tabel dan tiga kolom products, lalu up() m
     } finally {
         if (! Schema::hasTable('product_lots')) {
             $migration->up();
+        }
+
+        if ($rolledBackWave && $waveDependent !== null) {
+            $waveDependent->up();
+        }
+
+        if ($rolledBackAllocation && $allocationDependent !== null) {
+            $allocationDependent->up();
         }
 
         if ($rolledBackDependent && $dependent !== null) {

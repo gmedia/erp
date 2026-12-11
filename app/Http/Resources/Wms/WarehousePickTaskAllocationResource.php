@@ -30,7 +30,7 @@ class WarehousePickTaskAllocationResource extends JsonResource
             'status' => $this->resource->status,
             'sorted_by_user_id' => $this->resource->sorted_by_user_id,
             'sorted_at' => $this->resource->sorted_at,
-            'delivery_order' => $this->whenLoaded('deliveryOrder', fn (): ?array => $this->resource->deliveryOrder === null ? null : [
+            'delivery_order' => $this->whenLoaded('deliveryOrder', fn (): array => [
                 'id' => $this->resource->deliveryOrder->id,
                 'ulid' => $this->resource->deliveryOrder->ulid,
                 'delivery_number' => $this->resource->deliveryOrder->delivery_number,

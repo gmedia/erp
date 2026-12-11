@@ -181,7 +181,7 @@ class SalesReturnController extends Controller
                 'ulid' => $delivery->ulid,
                 'name' => $delivery->delivery_number,
                 'delivery_number' => $delivery->delivery_number,
-                'customer' => $delivery->customer?->only(['id', 'name']),
+                'customer' => $delivery->customer->only(['id', 'name']),
                 'branch_id' => $delivery->branch_id,
                 'warehouse_id' => $delivery->warehouse_id,
                 'status' => $delivery->status,
@@ -220,7 +220,7 @@ class SalesReturnController extends Controller
                 return [
                     'id' => $item->id,
                     'sales_order_item_id' => $item->sales_order_item_id,
-                    'product' => $item->product?->only(['id', 'name']),
+                    'product' => $item->product->only(['id', 'name']),
                     'unit' => $item->unit?->only(['id', 'name']),
                     'quantity_delivered' => $item->quantity_delivered,
                     'returnable_quantity' => number_format(max((float) $item->quantity_delivered - $returned, 0), 2, '.', ''),
