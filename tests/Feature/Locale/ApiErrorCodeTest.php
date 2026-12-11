@@ -67,7 +67,7 @@ test('user guide not found returns error_code with unchanged english message', f
 
 test('api error code docs list every code used by the backend', function () {
     $docs = File::get(base_path('docs/api-error-codes.md'));
-    preg_match_all('/^\| `([a-z_]+\.[a-z_]+)` \|/m', $docs, $matches);
+    preg_match_all('/^\| `([a-z0-9_]+\.[a-z0-9_.]+)` \|/m', $docs, $matches);
     $documented = array_unique($matches[1]);
 
     expect($documented)->not->toBeEmpty();
@@ -79,7 +79,7 @@ test('api error code docs list every code used by the backend', function () {
         ->map(fn ($file) => File::get($file->getPathname()))
         ->implode("\n");
 
-    preg_match_all("/ApiErrorException::translated\(\d+, '([a-z_]+\.[a-z_]+)'/", $source, $usedMatches);
+    preg_match_all("/ApiErrorException::translated\(\d+, '([a-z0-9_]+\.[a-z0-9_.]+)'/", $source, $usedMatches);
     $used = array_unique($usedMatches[1]);
 
     expect($used)->not->toBeEmpty();

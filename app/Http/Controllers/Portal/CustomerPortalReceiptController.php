@@ -109,8 +109,8 @@ class CustomerPortalReceiptController extends Controller
         return [
             'id' => $allocation->id,
             'customer_invoice_id' => $allocation->customer_invoice_id,
-            'customer_invoice_ulid' => $allocation->customerInvoice?->ulid,
-            'customer_invoice_number' => $allocation->customerInvoice?->invoice_number,
+            'customer_invoice_ulid' => $allocation->customerInvoice->ulid,
+            'customer_invoice_number' => $allocation->customerInvoice->invoice_number,
             'allocated_amount' => $this->money($allocation->allocated_amount),
             'discount_given' => $this->money($allocation->discount_given),
             'withholding_amount' => $this->money($allocation->withholding_amount),

@@ -12,6 +12,7 @@ use App\Http\Requests\Accounts\UpdateAccountRequest;
 use App\Http\Resources\Accounts\AccountCollection;
 use App\Http\Resources\Accounts\AccountResource;
 use App\Models\Account;
+use App\Models\ApDisbursementBatch;
 use App\Models\IntercompanyTransaction;
 use Illuminate\Http\JsonResponse;
 
@@ -53,6 +54,11 @@ class AccountController extends Controller
 
         if ($account->journalLines()->count() > 0) {
             throw ApiErrorException::translated(422, 'account.has_journal_entries', 'account_api.has_journal_entries');
+        }
+
+        // FK ap_disbursement_batches.source_bank_account_id bersifat RESTRICT: tolak 422 in-use.
+        if (ApDisbursementBatch::query()->where('source_bank_account_id', $account->id)->exists()) {
+            throw ApiErrorException::translated(422, 'banking.account_in_use', 'banking.account_in_use');
         }
 
         if (IntercompanyTransaction::referencesMaster('account', (int) $account->id)) {

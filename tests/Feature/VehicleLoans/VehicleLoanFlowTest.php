@@ -10,6 +10,7 @@ use App\Models\ApprovalRequestStep;
 use App\Models\Permission;
 use App\Models\VehicleLoan;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Mail;
 use Laravel\Sanctum\Sanctum;
 use Tests\Traits\CreatesTestUserWithPermissions;
@@ -51,7 +52,7 @@ it('rejects pickup when the loan is not approved', function () {
         'status' => 'draft',
     ]);
 
-    postJson("/api/vehicle-loans/{$loan->id}/pickups", [
+    postJson("/api/vehicle-loans/{$loan->ulid}/pickups", [
         'photo_mode' => 'with_driver',
     ])->assertStatus(422);
 });
@@ -70,7 +71,7 @@ it('blocks key handover without an approved approval request', function () {
         ->map(fn (string $name) => Permission::firstOrCreate(['name' => $name])->id);
     $this->user->employee->permissions()->sync($securityPermissions);
 
-    postJson("/api/vehicle-loans/pickups/{$pickup->id}/handover")
+    postJson("/api/vehicle-loans/pickups/{$pickup->ulid}/handover")
         ->assertStatus(422);
 });
 
@@ -102,7 +103,7 @@ it('dispatches approval notifications and deduplicates them', function () {
         'status' => 'draft',
     ]);
 
-    postJson("/api/vehicle-loans/{$loan->id}/submit")->assertOk();
+    postJson("/api/vehicle-loans/{$loan->ulid}/submit")->assertOk();
 
     $approval = ApprovalRequest::firstOrFail();
 
@@ -163,6 +164,14 @@ it('mirrors final approval status back to the vehicle loan', function () {
     expect($loan->status)->toBe('approved')
         ->and($loan->approved_at)->not->toBeNull()
         ->and($loan->approved_by)->toBe($approver->id);
+
+    $notification = DatabaseNotification::where('notifiable_id', $this->user->id)
+        ->where('data->event_key', 'approval.request.approved')
+        ->whereNull('data->channel')
+        ->first();
+
+    expect($notification)->not->toBeNull()
+        ->and($notification->data['target_url'])->toBe("/vehicle-loans/{$loan->ulid}");
 });
 
 it('mirrors rejection reason back to the vehicle loan', function () {

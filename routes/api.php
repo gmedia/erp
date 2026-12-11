@@ -62,6 +62,7 @@ Route::middleware(['auth:sanctum', RejectRestrictedTokenOnGeneralApi::class])->g
     Route::delete('social/accounts/{socialAccount}', [SocialAuthController::class, 'unlink']);
     Route::post('social/set-password', [SocialAuthController::class, 'setPassword']);
 
+    require __DIR__ . '/api/ap-disbursement-batches.php';
     require __DIR__ . '/api/ap-payments.php';
     require __DIR__ . '/api/account-mappings.php';
     require __DIR__ . '/api/accounts.php';
@@ -176,5 +177,6 @@ Route::middleware(['auth:sanctum', RejectRestrictedTokenOnGeneralApi::class])->g
     require __DIR__ . '/api/treasury-expenses.php';
     require __DIR__ . '/api/manufacturing.php';
     require __DIR__ . '/api/warehouses.php';
+    require __DIR__ . '/api/warehouse-locations.php';
     require __DIR__ . '/api/wms-barcode.php';
 });
