@@ -26,6 +26,7 @@ import { Link } from 'react-router-dom';
 
 interface DashboardLoan {
     id: number;
+    ulid: string;
     code: string;
     status: string;
     is_overdue?: boolean;
@@ -320,7 +321,7 @@ export default function VehicleLoanDashboardPage() {
                                     >
                                         <div className="min-w-0 flex-1">
                                             <Link
-                                                to={`/vehicle-loans/${loan.id}`}
+                                                to={`/vehicle-loans/${loan.ulid}`}
                                                 className="text-sm font-medium hover:underline"
                                             >
                                                 {loan.code}

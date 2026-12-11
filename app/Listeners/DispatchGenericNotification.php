@@ -20,7 +20,6 @@ use App\Models\PurchaseRequest;
 use App\Models\VehicleLoan;
 use App\Notifiables\ApprovalEvent;
 use App\Services\NotificationService;
-use Illuminate\Support\Facades\Schema;
 
 class DispatchGenericNotification
 {
@@ -120,15 +119,11 @@ class DispatchGenericNotification
     private function targetUrlFor(ApprovalRequest $request): string
     {
         if ($request->approvable_type === VehicleLoan::class) {
-            if (Schema::hasColumn('vehicle_loans', 'ulid')) {
-                $ulid = VehicleLoan::query()->whereKey($request->approvable_id)->value('ulid');
+            $ulid = VehicleLoan::query()->whereKey($request->approvable_id)->value('ulid');
 
-                if (is_string($ulid) && $ulid !== '') {
-                    return "/vehicle-loans/{$ulid}";
-                }
+            if (is_string($ulid) && $ulid !== '') {
+                return "/vehicle-loans/{$ulid}";
             }
-
-            return '/vehicle-loans/' . $request->approvable_id;
         }
 
         if ($request->approvable_type === LeaveRequest::class) {
