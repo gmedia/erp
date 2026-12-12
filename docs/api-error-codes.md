@@ -519,6 +519,23 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `qc.inspection_in_use` | 422 | `DELETE /api/qc-inspections/{qcInspection}` | This inspection is still referenced by lot dispositions and cannot be deleted. |
 | `wms.lot_rejected` | 422 | `AllocateStockLotsService` (stock picking FEFO/FIFO) | The selected lot has been rejected and cannot be used. |
 
+## Subkontrak manufaktur (T6B-PR5, #1343)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `manufacturing.subcontract_order_not_editable` | 422 | `PUT /api/subcontract-orders/{subcontractOrder}` | Only draft subcontract orders can be edited. |
+| `manufacturing.subcontract_order_not_releasable` | 422 | `POST /api/subcontract-orders/{subcontractOrder}/release` | Only draft subcontract orders can be issued. |
+| `manufacturing.subcontract_order_not_issuable` | 422 | `POST /api/subcontract-orders/{subcontractOrder}/issue` | Only issued or in-progress subcontract orders can have components issued. |
+| `manufacturing.subcontract_order_not_cancellable` | 422 | `POST /api/subcontract-orders/{subcontractOrder}/cancel` | Only draft or issued subcontract orders can be cancelled. |
+| `manufacturing.subcontract_order_no_items` | 422 | `POST /api/subcontract-orders/{subcontractOrder}/release` | A subcontract order without items cannot be issued to the supplier. |
+| `manufacturing.subcontract_order_invalid_status_transition` | 422 | `POST /api/subcontract-orders/{subcontractOrder}/{release,issue,cancel}` | The requested subcontract order status transition is not allowed. |
+| `manufacturing.subcontract_order_has_items` | 422 | `DELETE /api/subcontract-orders/{subcontractOrder}` | This subcontract order still has items and cannot be deleted. |
+| `manufacturing.subcontract_order_has_component_issues` | 422 | `DELETE /api/subcontract-orders/{subcontractOrder}` | This subcontract order still has component issues and cannot be deleted. |
+| `manufacturing.product_in_use` | 422 | `DELETE /api/products/{product}` | This product is used by subcontract documents and cannot be deleted. |
+| `company.has_subcontract_orders` | 422 | `DELETE /api/companies/{company}` | This company still has subcontract orders and cannot be deleted. |
+| `branch.has_subcontract_orders` | 422 | `DELETE /api/branches/{branch}` | This branch still has subcontract orders and cannot be deleted. |
+| `supplier.has_subcontract_orders` | 422 | `DELETE /api/suppliers/{supplier}` | This supplier still has subcontract orders and cannot be deleted. |
+
 ## Guard in-use impor mutasi bank (T5B-PR8, #1300)
 
 | error_code | HTTP | Endpoint | Pesan (en) |

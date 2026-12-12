@@ -21,6 +21,8 @@ use App\Models\PjapSubmission;
 use App\Models\PortalAccount;
 use App\Models\QcInspection;
 use App\Models\QcInspectionPlan;
+use App\Models\SubcontractComponentIssue;
+use App\Models\SubcontractOrder;
 use App\Models\WarehouseBin;
 use App\Models\WarehousePickTask;
 use App\Models\WarehousePickTaskAllocation;
@@ -280,6 +282,14 @@ class CompanyController extends Controller
         if (QcInspectionPlan::query()->where('company_id', $company->id)->exists()
             || QcInspection::query()->where('company_id', $company->id)->exists()) {
             throw ApiErrorException::translated(422, 'qc.company_in_use', 'qc_api.company_in_use');
+        }
+
+        // FK subcontract_orders/subcontract_component_issues.company_id bersifat RESTRICT: tolak 422 in-use.
+        if (
+            SubcontractOrder::query()->where('company_id', $company->id)->exists()
+            || SubcontractComponentIssue::query()->where('company_id', $company->id)->exists()
+        ) {
+            throw ApiErrorException::translated(422, 'company.has_subcontract_orders', 'company.cannot_delete_has_subcontract_orders');
         }
 
         // FK work_centers/bom_routings.company_id bersifat RESTRICT: tolak dengan 422 in-use, bukan 500.
