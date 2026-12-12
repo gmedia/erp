@@ -8,11 +8,11 @@ use App\Actions\Manufacturing\IssueSubcontractComponentsAction;
 use App\Actions\Manufacturing\ReceiveSubcontractFinishedGoodsAction;
 use App\Actions\Manufacturing\ReleaseSubcontractOrderAction;
 use App\Actions\Manufacturing\UpdateSubcontractOrderAction;
-use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
+use App\Http\Controllers\Concerns\ScopesCompanyBranchRecords;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Manufacturing\IssueSubcontractComponentsRequest;
 use App\Http\Requests\Manufacturing\ReceiveSubcontractFinishedGoodsRequest;
@@ -27,7 +27,6 @@ use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Pesanan subkontrak (T6B-PR5, #1343). Rute memakai ULID; data dibatasi perusahaan + cabang.
@@ -42,6 +41,7 @@ class SubcontractOrderController extends Controller
     use ResolvesCompanyScope {
         getMiddleware as private companyScopeGetMiddleware;
     }
+    use ScopesCompanyBranchRecords;
 
     /**
      * Endpoint penerimaan memakai validasi cakupan payload berbasis Action (422 seragam untuk
@@ -251,38 +251,6 @@ class SubcontractOrderController extends Controller
             'completed' => (int) ($byStatus[SubcontractOrder::STATUS_COMPLETED] ?? 0),
             'cancelled' => (int) ($byStatus[SubcontractOrder::STATUS_CANCELLED] ?? 0),
         ];
-    }
-
-    /**
-     * Perusahaan aktif + cabang yang diizinkan. Setiap ketidakcocokan menjadi 404 seragam (anti-oracle)
-     * dan diperiksa SEBELUM validasi aksi.
-     */
-    private function ensureInScope(Request $request, SubcontractOrder $order): void
-    {
-        $this->ensureRecordInAllowedBranch($order->branch_id, $this->resolveBranchScope(null));
-
-        $activeCompanyId = app(CompanyScopeResolver::class)->resolve($request);
-
-        if ($activeCompanyId === null) {
-            return;
-        }
-
-        $orderCompanyId = $order->company_id ?? $order->branch?->company_id;
-
-        if ($orderCompanyId === null || (int) $orderCompanyId !== $activeCompanyId) {
-            throw new NotFoundHttpException;
-        }
-
-        $allowedBranchIds = app(BranchScopeResolver::class)->allowedBranchIds(Auth::user(), $activeCompanyId);
-
-        if ($order->branch_id === null || ! in_array((int) $order->branch_id, $allowedBranchIds, true)) {
-            throw new NotFoundHttpException;
-        }
-    }
-
-    private function intOrNull(mixed $value): ?int
-    {
-        return is_scalar($value) && ! is_bool($value) && is_numeric($value) ? (int) $value : null;
     }
 
     private function present(SubcontractOrder $order, int $status = 200): JsonResponse

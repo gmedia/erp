@@ -14,6 +14,7 @@ use App\Domain\Company\CompanyScopeResolver;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
+use App\Http\Controllers\Concerns\ScopesCompanyBranchRecords;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Manufacturing\ProductionOrderActionRequest;
 use App\Http\Requests\Manufacturing\SaveProductionOrderRequest;
@@ -25,7 +26,6 @@ use App\Support\Database\TransactionRetrier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Perintah produksi (T4B-PR3a, #1084). Rute memakai ULID; data dibatasi cabang (BranchScopeResolver).
@@ -38,6 +38,7 @@ class ProductionOrderController extends Controller
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
     use ResolvesCompanyScope;
+    use ScopesCompanyBranchRecords;
 
     public function index(Request $request): JsonResponse
     {
@@ -221,38 +222,6 @@ class ProductionOrderController extends Controller
             'completed' => (int) ($byStatus[ProductionOrder::STATUS_COMPLETED] ?? 0),
             'cancelled' => (int) ($byStatus[ProductionOrder::STATUS_CANCELLED] ?? 0),
         ];
-    }
-
-    /**
-     * Perusahaan aktif + cabang yang diizinkan. Setiap ketidakcocokan menjadi 404 seragam (anti-oracle) dan
-     * diperiksa SEBELUM validasi aksi, sehingga order perusahaan lain tidak terbaca lewat galat 422.
-     */
-    private function ensureInScope(Request $request, ProductionOrder $order): void
-    {
-        $this->ensureRecordInAllowedBranch($order->branch_id, $this->resolveBranchScope(null));
-
-        $activeCompanyId = app(CompanyScopeResolver::class)->resolve($request);
-
-        if ($activeCompanyId === null) {
-            return;
-        }
-
-        $orderCompanyId = $order->company_id ?? $order->branch?->company_id;
-
-        if ($orderCompanyId === null || (int) $orderCompanyId !== $activeCompanyId) {
-            throw new NotFoundHttpException;
-        }
-
-        $allowedBranchIds = app(BranchScopeResolver::class)->allowedBranchIds(Auth::user(), $activeCompanyId);
-
-        if ($order->branch_id === null || ! in_array((int) $order->branch_id, $allowedBranchIds, true)) {
-            throw new NotFoundHttpException;
-        }
-    }
-
-    private function intOrNull(mixed $value): ?int
-    {
-        return is_scalar($value) && ! is_bool($value) && is_numeric($value) ? (int) $value : null;
     }
 
     private function present(ProductionOrder $order, int $status = 200): JsonResponse

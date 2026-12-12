@@ -2,15 +2,12 @@
 
 namespace App\Services\Manufacturing;
 
-use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
-use App\Models\Branch;
 use App\Models\Product;
 use App\Models\ProductLot;
 use App\Models\SubcontractOrder;
 use App\Models\SubcontractOrderItem;
-use App\Models\Warehouse;
-use App\Models\WarehouseBin;
+use App\Services\Manufacturing\Concerns\ValidatesSubcontractScope;
 
 /**
  * Validasi cakupan penerimaan barang jadi subkontrak (T6B-PR6, #1344).
@@ -21,7 +18,7 @@ use App\Models\WarehouseBin;
  */
 class SubcontractGoodsReceiptScopeValidator
 {
-    public function __construct(private readonly CompanyScopeResolver $companies) {}
+    use ValidatesSubcontractScope;
 
     /**
      * @param  array<string, mixed>  $data
@@ -124,104 +121,6 @@ class SubcontractGoodsReceiptScopeValidator
             'received_at' => is_string($data['received_at'] ?? null) ? $data['received_at'] : now()->toDateString(),
             'items' => $items,
         ];
-    }
-
-    private function assertProductInCompany(int $productId, int $companyId): Product
-    {
-        $product = Product::query()->with('branch:id,company_id')->find($productId);
-
-        if ($product === null || $product->type === 'service') {
-            $this->fail();
-        }
-
-        if ($product->branch_id === null) {
-            return $product;
-        }
-
-        $branchCompanyId = $product->branch?->company_id !== null
-            ? (int) $product->branch->company_id
-            : $this->companies->defaultCompanyId();
-
-        if ($branchCompanyId !== null && $branchCompanyId !== $companyId) {
-            $this->fail();
-        }
-
-        return $product;
-    }
-
-    private function assertWarehouseInScope(int $warehouseId, int $companyId, ?int $branchId): Warehouse
-    {
-        $warehouse = Warehouse::query()->with('branch:id,company_id')->find($warehouseId);
-
-        if ($warehouse === null) {
-            $this->fail();
-        }
-
-        if ($branchId !== null && (int) $warehouse->branch_id !== $branchId) {
-            $this->fail();
-        }
-
-        $warehouseCompanyId = $warehouse->company_id !== null
-            ? (int) $warehouse->company_id
-            : $this->warehouseBranchCompanyId($warehouse);
-
-        if ($warehouseCompanyId !== null && $warehouseCompanyId !== $companyId) {
-            $this->fail();
-        }
-
-        return $warehouse;
-    }
-
-    private function assertBinInWarehouse(int $warehouseBinId, Warehouse $warehouse, int $companyId): void
-    {
-        $bin = WarehouseBin::query()->find($warehouseBinId);
-
-        if ($bin === null || (int) $bin->warehouse_id !== (int) $warehouse->id) {
-            $this->fail();
-        }
-
-        if ((int) $bin->company_id !== $companyId) {
-            $this->fail();
-        }
-    }
-
-    private function assertLotInScope(
-        int $productLotId,
-        int $productId,
-        int $warehouseId,
-        int $companyId,
-        ?int $branchId,
-    ): ProductLot {
-        $lot = ProductLot::query()->find($productLotId);
-
-        if ($lot === null || (int) $lot->product_id !== $productId) {
-            $this->fail();
-        }
-
-        if ((int) $lot->warehouse_id !== $warehouseId) {
-            $this->fail();
-        }
-
-        if ($branchId !== null && (int) $lot->branch_id !== $branchId) {
-            $this->fail();
-        }
-
-        if ($lot->company_id !== null && (int) $lot->company_id !== $companyId) {
-            $this->fail();
-        }
-
-        return $lot;
-    }
-
-    private function warehouseBranchCompanyId(Warehouse $warehouse): ?int
-    {
-        if ($warehouse->branch_id === null) {
-            return $this->companies->defaultCompanyId();
-        }
-
-        $companyId = Branch::query()->whereKey((int) $warehouse->branch_id)->value('company_id');
-
-        return $companyId !== null ? (int) $companyId : $this->companies->defaultCompanyId();
     }
 
     private function decimal(mixed $value): string
