@@ -158,6 +158,11 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `wms.serial_already_in_stock` | 422 | posting masuk serial yang masih `in_stock` (`StockPostingService`) | This serial number is already in stock. |
 | `wms.serial_quantity_must_be_integer` | 422 | posting produk berserial dengan kuantitas pecahan (`StockPostingService`) | The quantity of serialized products must be a whole number. |
 | `wms.override_expired_forbidden` | 403 | posting pengeluaran dengan `overrideExpired` tanpa izin `product_lot.override_expired` (`AllocateStockLotsService`) | You do not have permission to use expired lots. |
+| `wms.bin_scope_mismatch` | 422 | `POST/PUT /api/goods-receipts`, `POST/PUT /api/delivery-orders` (`BinAllocationService`) | The selected bin does not belong to the document warehouse and company. |
+| `wms.bin_putaway_forbidden` | 422 | `POST/PUT /api/goods-receipts`, konfirmasi GR ber-bin (`BinAllocationService`) | The selected bin is inactive or not allowed for putaway. |
+| `wms.bin_pick_forbidden` | 422 | `POST/PUT /api/delivery-orders`, dispatch DO ber-bin (`BinAllocationService`) | The selected bin is inactive or not allowed for picking. |
+| `wms.bin_insufficient` | 422 | dispatch DO ber-bin dan pembatalan GR ber-bin (`StockPostingService`) | The selected bin does not have enough stock for this outbound quantity. |
+| `wms.bin_has_stock_documents` | 422 | `DELETE /api/warehouse-bins/{warehouseBin}` | This bin is still referenced by goods receipt or delivery order items and cannot be deleted. |
 | `wms.pick_wave_no_pickable_bin` | 422 | `POST /api/warehouse-pick-waves` | No active pickable bin exists in this warehouse. |
 | `wms.pick_wave_empty` | 422 | `POST /api/warehouse-pick-waves` | The wave has no pickable quantity to plan. |
 | `wms.pick_wave_insufficient_stock` | 422 | `POST /api/warehouse-pick-waves` | Available stock in this warehouse is insufficient to plan the wave. |

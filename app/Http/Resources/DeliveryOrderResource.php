@@ -52,6 +52,7 @@ class DeliveryOrderResource extends JsonResource
                     'sales_order_item_id' => $item->sales_order_item_id,
                     'product' => $this->simple($item->product?->only(['id', 'name'])),
                     'unit' => $this->simple($item->unit?->only(['id', 'name'])),
+                    'warehouse_bin_id' => $item->warehouse_bin_id,
                     'quantity_ordered' => $item->quantity_ordered,
                     'quantity_delivered' => $item->quantity_delivered,
                     'unit_cost' => $item->unit_cost,
