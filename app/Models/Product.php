@@ -105,6 +105,8 @@ class Product extends Model
         'branch_id',
         'cost',
         'selling_price',
+        'weight_kg',
+        'volume_m3',
         'billing_model',
         'tracking_mode',
         'picking_strategy',
@@ -205,6 +207,8 @@ class Product extends Model
                 'cost',
                 'selling_price',
             ]),
+            ...$this->decimalCasts(['weight_kg'], 4),
+            ...$this->decimalCasts(['volume_m3'], 6),
             ...$this->integerCasts([
                 'shelf_life_days',
             ]),

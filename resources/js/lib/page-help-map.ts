@@ -50,6 +50,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/pos/terminals': 'pos-retail#mengelola-terminal-pos',
     '/wms/locations': 'wms-locations-waves#lokasi-gudang-zona-rak-bin',
     '/wms/pick-waves': 'wms-locations-waves#wave-picking-dan-batch-picking',
+    '/reports/wms-bin-occupancy': 'wms-locations-waves#laporan-okupansi-bin',
     '/pos/shifts': 'pos-retail#audit-shift-dan-z-report',
     '/pos/variances': 'pos-retail#rekonsiliasi-selisih-stok-offline',
     '/reports/balance-sheet': 'financial-reports#laporan-neraca',

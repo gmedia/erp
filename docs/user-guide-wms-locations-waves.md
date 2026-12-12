@@ -17,10 +17,12 @@ memakai gudang, sedangkan bin menjadi lokasi opsional yang memperjelas jalur pic
 | Pick Waves | `/wms/pick-waves` | Buat, rilis, batalkan wave, cetak pick-list, dan buka pemindai |
 | Pick List | `/wms/pick-waves/{wave}/pick-list` | Dokumen pick-list siap cetak |
 | Scanner | `/wms/pick-waves/{wave}/scan` | Konfirmasi picking lewat pindai barcode di perangkat seluler |
+| Bin Occupancy | `/reports/wms-bin-occupancy` | Laporan okupansi & utilisasi kapasitas bin |
 
 Hak akses mengikuti permission `warehouse_location` dan `warehouse_pick_wave` beserta aksi
 turunannya (`create`, `edit`, `delete`, `release`, `confirm_pick`, `confirm_sortation`,
-`cancel`). Jika menu tidak terlihat, minta administrator memberikan izin yang sesuai.
+`cancel`). Laporan bin memakai permission `wms_bin_occupancy_report` (baca-saja). Jika menu
+tidak terlihat, minta administrator memberikan izin yang sesuai.
 
 ---
 
@@ -127,10 +129,35 @@ menunggu sortasi (mode batch).
 
 ## Laporan Okupansi Bin
 
-Laporan okupansi bin merangkum pemakaian kapasitas per gudang, zona, dan bin: unit on-hand,
-utilisasi berat/volume/unit, bin aktif yang kosong, bin karantina, dan tanda kelebihan
-kapasitas. Gunakan laporan ini untuk merapikan tata letak dan merencanakan replenishment
-dari zona penyimpanan ke `pick_face`.
+Laporan okupansi bin merangkum pemakaian kapasitas per gudang, zona, dan bin. Buka
+**Inventory → Bin Occupancy** (`/reports/wms-bin-occupancy`).
+
+### Kartu ringkasan
+
+| Kartu | Arti |
+|-------|------|
+| Bins | Jumlah bin setelah filter |
+| Empty active bins | Bin aktif tanpa stok |
+| Quarantine bins | Bin bertipe karantina atau berada di zona karantina |
+| Over capacity | Bin yang melebihi kapasitas unit, berat, atau volume |
+| On-hand units | Total unit on-hand setelah filter |
+
+### Kolom tabel
+
+- **Bin**: kode bin beserta gudang/zona/rak.
+- **On-hand units**: saldo `stock_movements` (masuk - keluar) per bin.
+- **Unit utilization**: `on-hand / max_units × 100%`.
+- **Weight / Volume**: pemakaian berat (kg) dan volume (m³) dihitung dari dimensi produk
+  (`weight_kg`, `volume_m3`) dikali kuantitas, beserta persentase terhadap kapasitas bin.
+- **Flags**: `Empty`, `Quarantine`, `Over capacity`, dan `Inactive`.
+
+Utilisasi hanya tampil bila bin memiliki kapasitas dan produk memiliki dimensi. Bin tanpa
+kapasitas tetap menampilkan unit on-hand tanpa persentase. Filter **Empty only** dan
+**Over capacity only** membantu audit tata letak; pencarian mencocokkan kode bin, barcode,
+zona, dan gudang.
+
+Gunakan laporan ini untuk merapikan tata letak, memindahkan stok lambat dari `pick_face`,
+dan merencanakan replenishment dari zona penyimpanan.
 
 ---
 
