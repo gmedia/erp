@@ -6,6 +6,7 @@ use App\Http\Requests\AuthorizedFormRequest;
 use App\Http\Requests\Concerns\HasInvoiceLikeRules;
 use App\Http\Requests\Concerns\HasTransactionAmountRules;
 use App\Http\Requests\Concerns\ValidatesDocumentExchangeRate;
+use App\Models\PurchaseOrderItem;
 use Illuminate\Contracts\Validation\Validator;
 
 abstract class AbstractSupplierBillRequest extends AuthorizedFormRequest
@@ -45,6 +46,8 @@ abstract class AbstractSupplierBillRequest extends AuthorizedFormRequest
 
             ...$this->invoiceLikeItemRules(),
             'items.*.goods_receipt_item_id' => ['nullable', 'integer', 'exists:goods_receipt_items,id'],
+            // Tautan baris PO dipertahankan saat staf AP menyunting tagihan vendor (anti tagih ganda).
+            'items.*.purchase_order_item_id' => ['nullable', 'integer', 'exists:purchase_order_items,id'],
             // Eksistensi + cakupan proyek/tugas diperiksa seragam di ProjectCostTagGuard (tanpa oracle 422 berbeda).
             'items.*.project_id' => ['bail', 'nullable', 'integer', 'min:1'],
             'items.*.project_task_id' => ['bail', 'nullable', 'integer', 'min:1'],
@@ -55,7 +58,45 @@ abstract class AbstractSupplierBillRequest extends AuthorizedFormRequest
     {
         $validator->after(function ($validator): void {
             $this->validateDocumentExchangeRate($validator);
+            $this->validatePurchaseOrderItemOwnership($validator);
         });
+    }
+
+    /**
+     * Baris PO yang direferensikan item wajib milik PO dokumen ini. Tanpa pemeriksaan ini,
+     * staf AP yang menyunting tagihan vendor bisa melepas/mengganti tautan baris PO dan
+     * membuka celah vendor menagih kuantitas PO yang sama dua kali.
+     */
+    protected function validatePurchaseOrderItemOwnership(Validator $validator): void
+    {
+        $items = $this->input('items');
+
+        if (! is_array($items)) {
+            return;
+        }
+
+        $purchaseOrderId = array_key_exists('purchase_order_id', $this->all())
+            ? $this->input('purchase_order_id')
+            : $this->route('supplierBill')?->purchase_order_id;
+
+        foreach ($items as $index => $item) {
+            $attribute = "items.{$index}.purchase_order_item_id";
+            $purchaseOrderItemId = is_array($item) ? ($item['purchase_order_item_id'] ?? null) : null;
+
+            if ($purchaseOrderItemId === null || $validator->errors()->has($attribute)) {
+                continue;
+            }
+
+            $belongs = $purchaseOrderId !== null
+                && PurchaseOrderItem::query()
+                    ->whereKey($purchaseOrderItemId)
+                    ->where('purchase_order_id', (int) $purchaseOrderId)
+                    ->exists();
+
+            if (! $belongs) {
+                $validator->errors()->add($attribute, __('supplier_bills.item_not_in_purchase_order'));
+            }
+        }
     }
 
     abstract protected function billNumberUniqueRule(): string|object;
