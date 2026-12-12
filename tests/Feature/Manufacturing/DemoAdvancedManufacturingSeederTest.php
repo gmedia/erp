@@ -46,6 +46,11 @@ function t6b9dSetup(): void
     Supplier::factory()->create(['branch_id' => $branch->id]);
 }
 
+function t6b9dStockAdjustmentNumber(): string
+{
+    return sprintf(DemoAdvancedManufacturingSeeder::STOCK_ADJUSTMENT_NUMBER_FORMAT, now()->year);
+}
+
 /**
  * @return array<string, int>
  */
@@ -68,7 +73,7 @@ function t6b9dCounts(): array
         'subcontract_orders' => SubcontractOrder::query()->where('order_number', DemoAdvancedManufacturingSeeder::SUBCONTRACT_ORDER_NUMBER)->count(),
         'component_issues' => SubcontractComponentIssue::query()->count(),
         'subcontract_receipts' => GoodsReceipt::query()->whereNotNull('subcontract_order_id')->count(),
-        'stock_adjustments' => StockAdjustment::query()->where('adjustment_number', DemoAdvancedManufacturingSeeder::STOCK_ADJUSTMENT_NUMBER)->count(),
+        'stock_adjustments' => StockAdjustment::query()->where('adjustment_number', t6b9dStockAdjustmentNumber())->count(),
         'stock_movements' => StockMovement::query()->count(),
         'journal_entries' => JournalEntry::query()->count(),
     ];
@@ -217,7 +222,7 @@ it('data demo manufaktur lanjutan tidak memuat penanda demo', function () {
         ->merge(QcInspection::query()->get(['inspection_number', 'notes'])->flatMap(fn ($row) => [$row->inspection_number, $row->notes]))
         ->merge(QcInspection::query()->pluck('results')->map(fn ($results) => json_encode($results)))
         ->merge(SubcontractOrder::query()->get(['order_number', 'notes'])->flatMap(fn ($row) => [$row->order_number, $row->notes]))
-        ->merge(StockAdjustment::query()->where('adjustment_number', DemoAdvancedManufacturingSeeder::STOCK_ADJUSTMENT_NUMBER)->get(['adjustment_number', 'notes'])->flatMap(fn ($row) => [$row->adjustment_number, $row->notes]))
+        ->merge(StockAdjustment::query()->where('adjustment_number', t6b9dStockAdjustmentNumber())->get(['adjustment_number', 'notes'])->flatMap(fn ($row) => [$row->adjustment_number, $row->notes]))
         ->merge(ProductLot::query()->whereIn('lot_number', ['LOT-FG-2026-0001', 'LOT-FG-2026-0002'])->get(['lot_number', 'notes'])->flatMap(fn ($row) => [$row->lot_number, $row->notes]))
         ->filter()
         ->implode(' | ');

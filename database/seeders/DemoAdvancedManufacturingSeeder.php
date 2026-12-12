@@ -60,7 +60,11 @@ class DemoAdvancedManufacturingSeeder extends Seeder
 
     public const WORK_CENTER_SHARED = 'WC-BRS-01';
 
-    public const STOCK_ADJUSTMENT_NUMBER = 'SA-MFG-2026-0001';
+    /** Nomor penyesuaian stok demo; sequence 301 tidak dipakai seeder demo lain. */
+    public const STOCK_ADJUSTMENT_NUMBER_FORMAT = 'SA-%d-000301';
+
+    /** Nomor lama sebelum W7-17; diganti di tempat agar seed ulang tidak menggandakan stok. */
+    public const LEGACY_STOCK_ADJUSTMENT_NUMBER = 'SA-MFG-2026-0001';
 
     public const SUBCONTRACT_ORDER_NUMBER = 'SCO-2026-0001';
 
@@ -685,7 +689,7 @@ class DemoAdvancedManufacturingSeeder extends Seeder
                 'quantity_sent' => '20.0000',
                 'quantity_returned' => '0.0000',
                 'quantity_scrap' => '0.0000',
-                'unit_cost' => '415000.0000',
+                'unit_cost' => '401500.0000',
                 'notes' => 'Kursi kerja dirakit dan difinishing oleh subkontraktor.',
             ],
         );
@@ -745,7 +749,8 @@ class DemoAdvancedManufacturingSeeder extends Seeder
                     'product_id' => $chair->id,
                     'received_qty' => '20.0000',
                     'scrap_qty' => '0.0000',
-                    'unit_cost' => '415000.00',
+                    // Biaya aktual per unit = (material 4.780.000 + konversi 3.250.000) / 20 unit.
+                    'unit_cost' => '401500.00',
                 ],
             ],
         ]);
@@ -762,19 +767,40 @@ class DemoAdvancedManufacturingSeeder extends Seeder
         $userId = User::query()->where('email', config('app.admin'))->value('id')
             ?? User::query()->orderBy('id')->value('id');
 
-        $adjustment = StockAdjustment::query()->firstOrCreate(
-            ['adjustment_number' => self::STOCK_ADJUSTMENT_NUMBER],
-            [
+        $adjustmentDate = $this->dateWithinCurrentMonth(1);
+        $number = sprintf(self::STOCK_ADJUSTMENT_NUMBER_FORMAT, $adjustmentDate->year);
+
+        $adjustment = StockAdjustment::query()
+            ->whereIn('adjustment_number', [$number, self::LEGACY_STOCK_ADJUSTMENT_NUMBER])
+            ->orderByRaw('CASE WHEN adjustment_number = ? THEN 0 ELSE 1 END', [$number])
+            ->first();
+
+        if ($adjustment === null) {
+            $adjustment = StockAdjustment::query()->create([
+                'adjustment_number' => $number,
                 'warehouse_id' => $warehouse->id,
-                'adjustment_date' => $this->dateWithinCurrentMonth(1)->toDateString(),
+                'adjustment_date' => $adjustmentDate->toDateString(),
                 'adjustment_type' => 'initial_stock',
                 'status' => 'approved',
                 'notes' => 'Persediaan awal komponen untuk pesanan subkontrak furnitur.',
                 'approved_by' => $userId,
                 'approved_at' => now(),
                 'created_by' => $userId,
-            ],
-        );
+            ]);
+        } elseif ($adjustment->adjustment_number !== $number) {
+            // Nomor demo lama diganti di tempat agar movement dan jurnal yang sudah ada tetap
+            // menunjuk dokumen yang sama, lalu referensi jurnal ikut diselaraskan.
+            $adjustment->forceFill(['adjustment_number' => $number])->save();
+
+            $journal = $adjustment->journalEntry()->first();
+
+            if ($journal !== null) {
+                $journal->forceFill([
+                    'reference' => $number,
+                    'description' => "Stock Adjustment {$number}",
+                ])->save();
+            }
+        }
 
         foreach ($components as [$product, $quantity, $unitCost, $reason]) {
             StockAdjustmentItem::query()->firstOrCreate(

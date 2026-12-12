@@ -66,6 +66,7 @@ class StockMovementSampleDataSeeder extends Seeder
         GoodsReceipt::query()
             ->where('status', 'confirmed')
             ->where('gr_number', 'like', self::GR_DEMO)
+            ->whereNull('subcontract_order_id')
             ->with('items')
             ->orderBy('receipt_date')
             ->orderBy('id')
@@ -265,12 +266,7 @@ class StockMovementSampleDataSeeder extends Seeder
         // Dokumen di periode tertutup tidak dibangun ulang: pergerakannya sudah sah dan
         // sudah masuk penutupan, jadi tidak dihapus (#571).
         $demoIds = [
-            GoodsReceipt::class => GoodsReceipt::query()
-                ->where('gr_number', 'like', self::GR_DEMO)
-                ->get()
-                ->reject(fn (GoodsReceipt $receipt) => $this->isPeriodLocked($receipt->receipt_date))
-                ->pluck('id')
-                ->all(),
+            GoodsReceipt::class => $this->unlockedGoodsReceiptIds(),
             SupplierReturn::class => SupplierReturn::query()
                 ->where('return_number', 'like', self::SR_DEMO)
                 ->get()
@@ -334,7 +330,7 @@ class StockMovementSampleDataSeeder extends Seeder
             ->where(fn ($query) => $query
                 ->where(fn ($q) => $q
                     ->where('source_type', GoodsReceipt::class)
-                    ->whereIn('source_id', $this->unlockedIds(GoodsReceipt::class, 'gr_number', self::GR_DEMO, 'receipt_date')))
+                    ->whereIn('source_id', $this->unlockedGoodsReceiptIds()))
                 ->orWhere(fn ($q) => $q
                     ->where('source_type', SupplierReturn::class)
                     ->whereIn('source_id', $this->unlockedIds(SupplierReturn::class, 'return_number', self::SR_DEMO, 'return_date')))
@@ -362,6 +358,7 @@ class StockMovementSampleDataSeeder extends Seeder
         GoodsReceipt::query()
             ->where('status', 'confirmed')
             ->where('gr_number', 'like', self::GR_DEMO)
+            ->whereNull('subcontract_order_id')
             ->orderBy('id')
             ->get()
             ->reject(fn (GoodsReceipt $receipt) => $this->isPeriodLocked($receipt->receipt_date))
@@ -383,6 +380,23 @@ class StockMovementSampleDataSeeder extends Seeder
             ->each(fn (StockAdjustment $adjustment) => $postStockAdjustment->execute($adjustment->refresh()));
 
         $this->postTransferJournals();
+    }
+
+    /**
+     * Penerimaan pembelian demo saja. Penerimaan subkontrak dikelola seeder manufaktur
+     * dan memakai jurnal konversi sendiri, bukan jurnal GR pembelian (DR persediaan / CR GR/IR).
+     *
+     * @return list<int>
+     */
+    private function unlockedGoodsReceiptIds(): array
+    {
+        return GoodsReceipt::query()
+            ->where('gr_number', 'like', self::GR_DEMO)
+            ->whereNull('subcontract_order_id')
+            ->get()
+            ->reject(fn (GoodsReceipt $receipt) => $this->isPeriodLocked($receipt->receipt_date))
+            ->pluck('id')
+            ->all();
     }
 
     /**

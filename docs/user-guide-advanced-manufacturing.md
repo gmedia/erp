@@ -235,7 +235,7 @@ Setelah `migrate:fresh --seed`, data berikut tersedia dan saling terhubung:
 | Inspeksi QC | `QCI-2026-0002` | Gagal, lot `LOT-FG-2026-0002` dikarantina |
 | Inspeksi QC | `QCI-2026-0003` | Draf, menunggu hasil produksi |
 | Pesanan subkontrak | `SCO-2026-0001` | Selesai: komponen keluar, barang jadi diterima, biaya konversi terjurnal |
-| Penyesuaian stok | `SA-MFG-2026-0001` | Stok awal komponen subkontrak dengan jurnal seimbang |
+| Penyesuaian stok | `SA-2026-000301` | Stok awal komponen subkontrak dengan jurnal seimbang |
 
 Seeder demo bersifat idempoten dan tidak destruktif: menjalankan ulang tidak menggandakan baris, tidak menghapus baris item perintah produksi (ID tetap stabil untuk alokasi lot dan mutasi stok), tidak menghapus operasi routing tambahan, tidak membuka kembali perintah produksi berstatus terminal, tidak menimpa status/hasil inspeksi yang sudah direkam, dan tidak merusak neraca saldo. Data ini hanya dibuat di lingkungan demo, bukan produksi.
 
