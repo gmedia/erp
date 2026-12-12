@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Account;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\Customer;
@@ -25,6 +26,7 @@ use App\Models\WarehousePickWave;
 use App\Models\WarehouseRack;
 use App\Models\WarehouseZone;
 use App\Services\StockPostingService;
+use App\Support\Demo\DemoCalendar;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
@@ -424,7 +426,7 @@ class DemoWmsBinWaveSeeder extends Seeder
         $batchTask = $this->task($batch, $products['oil'], $lots['oil_pick'], $bins['pick_1'], '8.0000', WarehousePickTask::STATUS_PENDING);
 
         if (! $batchTask->allocations()->exists()) {
-            [$delivery, $items] = $this->batchDeliveryOrder($company, $branch, $warehouse, $products);
+            [$delivery, $items] = $this->batchDeliveryOrder($company, $branch, $warehouse, $user, $products);
 
             foreach ([['qty' => '5.0000', 'status' => WarehousePickTaskAllocation::STATUS_PENDING], ['qty' => '3.0000', 'status' => WarehousePickTaskAllocation::STATUS_SORTED]] as $index => $allocation) {
                 WarehousePickTaskAllocation::query()->create([
@@ -451,6 +453,7 @@ class DemoWmsBinWaveSeeder extends Seeder
         Company $company,
         Branch $branch,
         Warehouse $warehouse,
+        User $user,
         array $products,
     ): array {
         $number = 'DO-WMS-' . Carbon::now()->format('Y') . '-0001';
@@ -466,18 +469,69 @@ class DemoWmsBinWaveSeeder extends Seeder
             ->first()
             ?? FiscalYear::factory()->create();
 
-        $customer = Customer::factory()->create([
-            'email' => 'pelanggan.gudang@example.com',
-            'name' => 'Toko Sinar Jaya',
-            'branch_id' => $branch->id,
-        ]);
+        $customer = Customer::query()
+            ->where('branch_id', $branch->id)
+            ->where('status', 'active')
+            ->orderBy('id')
+            ->first()
+            ?? Customer::factory()->create([
+                'email' => 'pelanggan.gudang@example.com',
+                'name' => 'Toko Sinar Jaya',
+                'phone' => '0812-3456-7890',
+                'address' => 'Jl. Soekarno-Hatta No. 120, Bandung',
+                'branch_id' => $branch->id,
+                'status' => 'active',
+            ]);
 
-        $order = SalesOrder::factory()->create([
+        $revenueAccountId = Account::query()
+            ->where('coa_version_id', DemoCalendar::currentCoaVersionId())
+            ->where('code', '41000')
+            ->value('id');
+
+        $lines = [];
+        $subtotal = '0.00';
+
+        foreach ([['product' => 'oil', 'quantity' => '5.0000'], ['product' => 'rice', 'quantity' => '3.0000']] as $sortOrder => $definition) {
+            $product = $products[$definition['product']];
+            $unitPrice = (string) $product->selling_price;
+            $lineTotal = bcmul($definition['quantity'], $unitPrice, 2);
+            $subtotal = bcadd($subtotal, $lineTotal, 2);
+
+            $lines[] = [
+                'product' => $product,
+                'quantity' => $definition['quantity'],
+                'unit_price' => $unitPrice,
+                'line_total' => $lineTotal,
+                'sort_order' => $sortOrder,
+            ];
+        }
+
+        $order = SalesOrder::query()->create([
+            'ulid' => (string) Str::ulid(),
+            'order_number' => 'SO-WMS-' . Carbon::now()->format('Y') . '-0001',
             'branch_id' => $branch->id,
             'company_id' => $company->id,
             'customer_id' => $customer->id,
             'default_warehouse_id' => $warehouse->id,
+            'order_date' => Carbon::today()->toDateString(),
+            'expected_delivery_date' => Carbon::today()->addDays(7)->toDateString(),
+            'billing_mode' => SalesOrder::BILLING_MODE_STANDARD,
+            'currency' => 'IDR',
+            'subtotal' => $subtotal,
+            'discount_amount' => '0.00',
+            'tax_amount' => '0.00',
+            'grand_total' => $subtotal,
+            'exchange_rate' => '1.000000',
+            'base_subtotal' => $subtotal,
+            'base_tax_amount' => '0.00',
+            'base_grand_total' => $subtotal,
             'status' => SalesOrder::STATUS_CONFIRMED,
+            'credit_override_approved' => false,
+            'payment_terms' => 'Net 30',
+            'notes' => 'Pesanan untuk pengiriman batch gudang.',
+            'created_by' => $user->id,
+            'confirmed_by' => $user->id,
+            'confirmed_at' => Carbon::today()->setTime(10, 0),
         ]);
 
         $delivery = DeliveryOrder::query()->create([
@@ -495,21 +549,35 @@ class DemoWmsBinWaveSeeder extends Seeder
 
         $items = [];
 
-        foreach ([['product' => 'oil', 'qty' => '5.0000'], ['product' => 'rice', 'qty' => '3.0000']] as $definition) {
-            $soItem = SalesOrderItem::factory()->create([
+        foreach ($lines as $line) {
+            $soItem = SalesOrderItem::query()->create([
                 'sales_order_id' => $order->id,
-                'product_id' => $products[$definition['product']]->id,
+                'product_id' => $line['product']->id,
                 'warehouse_id' => $warehouse->id,
-                'quantity' => $definition['qty'],
+                'item_type' => SalesOrderItem::ITEM_TYPE_STOCKABLE,
+                'unit_id' => $line['product']->unit_id,
+                'account_id' => $revenueAccountId,
+                'description' => $line['product']->name,
+                'quantity' => $line['quantity'],
                 'delivered_quantity' => '0.00',
+                'returned_quantity' => '0.00',
+                'billed_quantity' => '0.00',
+                'unit_price' => $line['unit_price'],
+                'price_source' => SalesOrderItem::PRICE_SOURCE_CATALOG_DEFAULT,
+                'discount_percent' => '0.00',
+                'tax_percent' => '0.00',
+                'is_tax_inclusive' => false,
+                'tax_amount' => '0.00',
+                'line_total' => $line['line_total'],
+                'sort_order' => $line['sort_order'],
             ]);
 
             $items[] = DeliveryOrderItem::query()->create([
                 'delivery_order_id' => $delivery->id,
                 'sales_order_item_id' => $soItem->id,
-                'product_id' => $products[$definition['product']]->id,
-                'quantity_ordered' => $definition['qty'],
-                'quantity_delivered' => $definition['qty'],
+                'product_id' => $line['product']->id,
+                'quantity_ordered' => $line['quantity'],
+                'quantity_delivered' => $line['quantity'],
                 'unit_cost' => '0.00',
                 'cogs_amount' => '0.00',
             ]);

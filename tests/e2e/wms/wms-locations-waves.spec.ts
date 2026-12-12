@@ -198,13 +198,27 @@ test.describe('WMS locations, waves, scanner, and bin occupancy', () => {
             suffix,
         );
 
+        // The page prefetches zones, racks, and bins on mount, so register all
+        // response listeners before navigation instead of after clicking a tab.
         const zonesResponse = page.waitForResponse(
             (response) =>
                 response.url().includes('/api/warehouse-zones') &&
                 response.request().method() === 'GET',
         );
+        const racksResponse = page.waitForResponse(
+            (response) =>
+                response.url().includes('/api/warehouse-racks') &&
+                response.request().method() === 'GET',
+        );
+        const binsResponse = page.waitForResponse(
+            (response) =>
+                response.url().includes('/api/warehouse-bins') &&
+                response.request().method() === 'GET',
+        );
         await page.goto('/wms/locations');
         await zonesResponse;
+        await racksResponse;
+        await binsResponse;
 
         await expect(
             page.getByRole('heading', { name: 'WMS Locations' }),
@@ -214,23 +228,11 @@ test.describe('WMS locations, waves, scanner, and bin occupancy', () => {
         await searchTable(page, created.zoneCode);
         await expect(page.getByText(created.zoneCode).first()).toBeVisible();
 
-        const racksResponse = page.waitForResponse(
-            (response) =>
-                response.url().includes('/api/warehouse-racks') &&
-                response.request().method() === 'GET',
-        );
         await page.getByRole('tab', { name: 'Racks' }).click();
-        await racksResponse;
         await searchTable(page, created.rackCode);
         await expect(page.getByText(created.rackCode).first()).toBeVisible();
 
-        const binsResponse = page.waitForResponse(
-            (response) =>
-                response.url().includes('/api/warehouse-bins') &&
-                response.request().method() === 'GET',
-        );
         await page.getByRole('tab', { name: 'Bins' }).click();
-        await binsResponse;
         await searchTable(page, created.binCode);
         await expect(page.getByText(created.binCode).first()).toBeVisible();
     });

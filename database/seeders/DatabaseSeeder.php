@@ -269,6 +269,9 @@ class DatabaseSeeder extends Seeder
             // Faktur Pajak, Bukti Potong PPh 23, dan batch ekspor Coretax di semua tahap; hanya membaca
             // dokumen AR/AP yang sudah ada, tanpa jurnal atau mutasi stok (#1159).
             TaxCoretaxDemoSeeder::class,
+            // Hierarki zona/rak/bin, stok ber-lot per bin, dan wave/batch picking di gudang demo terpisah (T5C1-PR7, #1320).
+            // Dijalankan sebelum O2C agar daftar harga demo mencakup produk WMS dan pesanan demo WMS ikut invarian O2C.
+            DemoWmsBinWaveSeeder::class,
             // Order-to-Cash: daftar harga, penawaran, pesanan, surat jalan, retur, dan reservasi di semua tahap (#1160).
             SalesO2cDemoSeeder::class,
             // POS ritel native: terminal, shift Z-Report & closing review, transaksi Digunggung/B2B,
@@ -276,8 +279,6 @@ class DatabaseSeeder extends Seeder
             DemoPosRetailSeeder::class,
             // Prospek, peluang, dan aktivitas CRM di semua tahap; memakai cabang, pelanggan, dan pipeline yang sudah ada (#1162).
             CrmDemoSeeder::class,
-            // Hierarki zona/rak/bin, stok ber-lot per bin, dan wave/batch picking di gudang demo terpisah (T5C1-PR7, #1320).
-            DemoWmsBinWaveSeeder::class,
         ]);
 
         $this->spreadIdenticalAuditTimestamps();

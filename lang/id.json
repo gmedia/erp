@@ -1874,7 +1874,8 @@
         "pos_shifts": "Shift POS",
         "pos_variances": "Selisih Stok POS",
         "wms_locations": "Lokasi WMS",
-        "wms_pick_waves": "Gelombang Picking"
+        "wms_pick_waves": "Gelombang Picking",
+        "wms_bin_occupancy": "Okupansi Bin"
     },
     "column": {
         "max_amount_per_claim": "Maks per klaim",

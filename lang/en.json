@@ -1874,7 +1874,8 @@
         "pos_shifts": "POS Shifts",
         "pos_variances": "POS Stock Variances",
         "wms_locations": "WMS Locations",
-        "wms_pick_waves": "Pick Waves"
+        "wms_pick_waves": "Pick Waves",
+        "wms_bin_occupancy": "Bin Occupancy"
     },
     "column": {
         "max_amount_per_claim": "Max per claim",
