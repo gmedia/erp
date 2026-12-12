@@ -11,6 +11,7 @@ use App\Http\Resources\Companies\CompanyResource;
 use App\Models\ApDisbursementBatch;
 use App\Models\BankReconciliationRule;
 use App\Models\BankStatementImport;
+use App\Models\BomRouting;
 use App\Models\Company;
 use App\Models\ConsolidationElimination;
 use App\Models\ConsolidationRun;
@@ -22,10 +23,12 @@ use App\Models\QcInspection;
 use App\Models\QcInspectionPlan;
 use App\Models\WarehouseBin;
 use App\Models\WarehousePickTask;
+use App\Models\WarehousePickTaskAllocation;
 use App\Models\WarehousePickWave;
 use App\Models\WarehousePutawayRule;
 use App\Models\WarehouseRack;
 use App\Models\WarehouseZone;
+use App\Models\WorkCenter;
 use App\Support\BrandingStorage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -232,7 +235,8 @@ class CompanyController extends Controller
 
         // FK wave/tugas picking memakai RESTRICT: tolak dengan 422 in-use, bukan 500.
         if (WarehousePickWave::query()->where('company_id', $company->id)->exists()
-            || WarehousePickTask::query()->where('company_id', $company->id)->exists()) {
+            || WarehousePickTask::query()->where('company_id', $company->id)->exists()
+            || WarehousePickTaskAllocation::query()->where('company_id', $company->id)->exists()) {
             throw ApiErrorException::translated(422, 'wms.pick_wave_in_use', 'wms_api.pick_wave_in_use');
         }
 
@@ -276,6 +280,15 @@ class CompanyController extends Controller
         if (QcInspectionPlan::query()->where('company_id', $company->id)->exists()
             || QcInspection::query()->where('company_id', $company->id)->exists()) {
             throw ApiErrorException::translated(422, 'qc.company_in_use', 'qc_api.company_in_use');
+        }
+
+        // FK work_centers/bom_routings.company_id bersifat RESTRICT: tolak dengan 422 in-use, bukan 500.
+        if (WorkCenter::query()->where('company_id', $company->id)->exists()) {
+            throw ApiErrorException::translated(422, 'company.has_work_centers', 'company.cannot_delete_has_work_centers');
+        }
+
+        if (BomRouting::query()->where('company_id', $company->id)->exists()) {
+            throw ApiErrorException::translated(422, 'company.has_bom_routings', 'company.cannot_delete_has_bom_routings');
         }
     }
 

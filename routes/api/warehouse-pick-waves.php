@@ -10,6 +10,10 @@ Route::middleware('permission:warehouse_pick_wave,true')->group(function (): voi
     Route::post('warehouse-pick-waves', [WarehousePickWaveController::class, 'store'])
         ->middleware('permission:warehouse_pick_wave.create,true')
         ->name('warehouse-pick-waves.store');
+    Route::get('warehouse-pick-waves/eligible-delivery-orders', [WarehousePickWaveController::class, 'eligibleDeliveryOrders'])
+        ->name('warehouse-pick-waves.eligible-delivery-orders');
+    Route::get('warehouse-pick-waves/{warehousePickWave}/pick-list', [WarehousePickWaveController::class, 'pickList'])
+        ->name('warehouse-pick-waves.pick-list');
     Route::get('warehouse-pick-waves/{warehousePickWave}', [WarehousePickWaveController::class, 'show'])
         ->name('warehouse-pick-waves.show');
     Route::post('warehouse-pick-waves/{warehousePickWave}/release', [WarehousePickWaveController::class, 'release'])
@@ -21,6 +25,12 @@ Route::middleware('permission:warehouse_pick_wave,true')->group(function (): voi
     )
         ->middleware('permission:warehouse_pick_wave.confirm_pick,true')
         ->name('warehouse-pick-waves.confirm-pick');
+    Route::post(
+        'warehouse-pick-waves/{warehousePickWave}/confirm-sortation',
+        [WarehousePickWaveController::class, 'confirmSortation'],
+    )
+        ->middleware('permission:warehouse_pick_wave.confirm_sortation,true')
+        ->name('warehouse-pick-waves.confirm-sortation');
     Route::post('warehouse-pick-waves/{warehousePickWave}/cancel', [WarehousePickWaveController::class, 'cancel'])
         ->middleware('permission:warehouse_pick_wave.cancel,true')
         ->name('warehouse-pick-waves.cancel');

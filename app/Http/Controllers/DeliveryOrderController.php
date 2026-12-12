@@ -16,6 +16,7 @@ use App\Models\DeliveryOrder;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Models\WarehousePickTask;
+use App\Models\WarehousePickTaskAllocation;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -224,7 +225,10 @@ class DeliveryOrderController extends Controller
     {
         $inUse = WarehousePickTask::query()
             ->where('delivery_order_id', $deliveryOrder->id)
-            ->exists();
+            ->exists()
+            || WarehousePickTaskAllocation::query()
+                ->where('delivery_order_id', $deliveryOrder->id)
+                ->exists();
 
         if ($inUse) {
             throw ApiErrorException::translated(422, 'wms.pick_wave_in_use', 'wms_api.pick_wave_in_use');

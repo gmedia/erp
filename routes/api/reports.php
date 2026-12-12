@@ -19,6 +19,7 @@ use App\Http\Controllers\ReportDefaultFiltersController;
 use App\Http\Controllers\StockAdjustmentReportController;
 use App\Http\Controllers\StockMovementReportController;
 use App\Http\Controllers\Tax\TaxReconciliationReportController;
+use App\Http\Controllers\WmsBinOccupancyReportController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('reports')->group(function () {
@@ -63,6 +64,8 @@ Route::prefix('reports')->group(function () {
         ->middleware('permission:inventory_valuation_report');
     Route::get('stock-movement', [StockMovementReportController::class, 'index'])
         ->middleware('permission:stock_movement_report');
+    Route::get('wms-bin-occupancy', [WmsBinOccupancyReportController::class, 'index'])
+        ->middleware('permission:wms_bin_occupancy_report');
     Route::post('stock-movement/export', [StockMovementReportController::class, 'export'])
         ->middleware('permission:stock_movement_report');
     Route::get('stock-adjustment', [StockAdjustmentReportController::class, 'index'])

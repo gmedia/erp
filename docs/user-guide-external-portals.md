@@ -142,6 +142,93 @@ Tindakan lain:
 
 Banner di atas tabel menunjukkan status gerbang portal perusahaan aktif. Bila **Portal belum diaktifkan**, aktifkan opsi Portal pada data perusahaan di halaman **Perusahaan** sebelum membagikan kredensial ke pelanggan atau vendor.
 
+## Rekonsiliasi Bank Otomatis
+
+Halaman **Rekonsiliasi Bank** (`/bank-reconciliations`) dipakai staf keuangan untuk mencocokkan mutasi rekening bank dengan jurnal yang sudah diposting. Data portal pelanggan/pemasok tidak mengubah rekonsiliasi; modul ini melengkapi alur pembayaran dan penerimaan yang tampil di portal.
+
+### Mengimpor mutasi bank
+
+1. Buka rekonsiliasi berstatus **In Progress**.
+2. Tekan **Impor Mutasi**.
+3. Pilih berkas CSV atau TXT rekening koran. Berkas diunggah per potongan ke backend melalui chunk upload aman; form hanya mengirim token unggahan.
+4. Petakan kolom berkas ke kolom standar: tanggal, keterangan, referensi, debit, kredit, dan saldo (opsional).
+5. Tekan **Impor**. Ringkasan menampilkan jumlah baris yang masuk dan baris duplikat yang dilewati.
+
+Impor bersifat idempoten per rekening bank: setiap baris memiliki sidik jari deterministik, sehingga mengimpor ulang berkas yang tumpang tindih tidak membuat baris ganda. Berkas asli disimpan di penyimpanan privat dan hanya dapat diunduh melalui endpoint ber-otorisasi.
+
+### Aturan pencocokan otomatis
+
+Aturan disimpan per perusahaan dan dapat dibatasi ke satu rekening bank atau berlaku untuk semua rekening. Setiap aturan memiliki:
+
+- **Prioritas** — angka lebih kecil dijalankan lebih dahulu.
+- **Toleransi tanggal** — 0 sampai 30 hari.
+- **Toleransi nominal** — dihitung dengan BCMath, tanpa pembulatan float.
+- **Pola referensi** dan **kata kunci keterangan** — pencocokan literal tanpa membedakan huruf besar/kecil, bukan ekspresi reguler.
+- **Konfirmasi otomatis untuk nominal persis** — bila aktif dan toleransi nominal `0.00`, pasangan langsung berstatus **Matched**; selain itu pasangan berstatus **Proposed** untuk ditinjau.
+
+Tekan **Aturan Pencocokan** untuk menambah, mengubah, menonaktifkan, atau menghapus aturan. Bila perusahaan belum memiliki aturan aktif, sistem memakai aturan cadangan: nominal persis dengan toleransi tanggal bawaan dan selalu berstatus **Proposed**.
+
+### Meninjau hasil pencocokan
+
+Tab **Baris Mutasi** menampilkan status setiap baris:
+
+| Status | Arti |
+| ------ | ---- |
+| **Unmatched** | Belum ada pasangan jurnal. |
+| **Proposed** | Ada kandidat jurnal, menunggu konfirmasi staf. |
+| **Matched** | Sudah dipasangkan ke baris jurnal. |
+| **Ignored** | Baris sengaja diabaikan. |
+
+Untuk setiap baris **Proposed**, tekan **Konfirmasi** setelah memeriksa kandidat. Gunakan **Lepas** untuk membatalkan pasangan. Satu baris jurnal tidak dapat dipakai dua baris mutasi, dan kandidat selalu dibatasi pada akun bank, perusahaan, serta periode rekonsiliasi yang sama. Setelah semua baris ditinjau, selesaikan rekonsiliasi dari tombol **Selesaikan**.
+
+## Ekspor Pembayaran Bank H2H
+
+Ekspor **Bank Host-to-Host (H2H)** mengubah pembayaran utang (`ApPayment`) yang sudah dikonfirmasi menjadi berkas instruksi transfer massal untuk bank. Pada rilis ini pembuatan batch dilakukan melalui endpoint back-office; tidak ada tombol khusus di portal pelanggan atau vendor.
+
+### Syarat pembayaran
+
+Satu batch hanya boleh berisi pembayaran yang:
+
+- berstatus **confirmed**,
+- berasal dari perusahaan yang sama,
+- memakai akun bank sumber yang sama,
+- memakai mata uang yang sama, dan
+- belum masuk batch aktif lain (`draft`, `approved`, atau `exported`).
+
+### Alur maker-checker
+
+1. **Maker** membuat batch dari daftar pembayaran (`POST /api/ap-disbursement-batches`). Batch lahir berstatus **Draft** dengan nomor `H2H-YYYY-NNNNNN`.
+2. **Checker** yang berbeda menyetujui batch (`POST /api/ap-disbursement-batches/{ulid}/approve`). Pembuat batch tidak boleh menyetujui batch-nya sendiri; percobaan tersebut ditolak dengan kode `banking.h2h_self_approval_forbidden`.
+3. Setelah disetujui, batch diekspor (`POST /api/ap-disbursement-batches/{ulid}/export`). Berkas instruksi disimpan di penyimpanan privat beserta checksum SHA-256 dan diunduh melalui endpoint ber-otorisasi (`GET /api/ap-disbursement-batches/{ulid}/download`).
+4. Batch berstatus **Draft** atau **Approved** dapat dibatalkan. Pembatalan melepaskan pembayaran agar dapat dimasukkan ke batch lain.
+
+Batch yang sudah **Exported** tidak dapat dibatalkan atau diubah. Nomor pembayaran, nama penerima, kode bank, nomor rekening, nominal, dan catatan referensi ditampilkan pada rincian batch. Seluruh nominal dihitung sebagai desimal; tidak ada pembulatan float pada total kontrol.
+
+## Adapter PJAP CoreTax Opsional
+
+Adapter **PJAP/CoreTax API** bersifat opsional dan **nonaktif secara bawaan**. Ekspor XML/CSV mandiri tetap menjadi jalur utama dan tidak memerlukan konfigurasi ini.
+
+### Mengatur koneksi
+
+1. Buka pengaturan ekspor Coretax.
+2. Isi **Driver**, **Endpoint URL**, **API key**, dan **Webhook secret** bila perusahaan memakai penyedia PJAP.
+3. Aktifkan opsi **Aktif** hanya setelah endpoint dan kredensial diverifikasi.
+4. Simpan. Kredensial disimpan terenkripsi dan tidak pernah dikembalikan oleh API; respons hanya menunjukkan apakah kredensial sudah terisi.
+
+Konfigurasi dibaca dan diubah melalui `GET /api/tax/pjap-config` dan `PUT /api/tax/pjap-config`. Setiap perusahaan memiliki satu konfigurasi; konfigurasi perusahaan lain tidak terlihat.
+
+### Gerbang U6 wajib
+
+Pengiriman batch ke PJAP (`POST /api/coretax-exports/batches/{ulid}/submit-pjap`) hanya berjalan bila seluruh syarat berikut terpenuhi:
+
+- batch sudah selesai diproses dan bukan simulasi,
+- templat ekspor aktif dan sudah disetujui konsultan pajak,
+- jejak persetujuan konsultan tercatat pada batch,
+- batch memiliki minimal satu dokumen, dan
+- seluruh dokumen konstituen sudah berstatus diekspor/dilaporkan.
+
+Bila PJAP belum aktif atau belum dikonfigurasi, permintaan ditolak dengan kode `tax.pjap_disabled` dan ekspor mandiri tetap dapat dilakukan. Status pengiriman dikembalikan secara sinkron; tidak ada endpoint webhook publik. Pengiriman ulang untuk batch yang sama bersifat idempoten dan tidak memanggil penyedia dua kali.
+
 ## Keamanan dan Pemecahan Masalah
 
 | Gejala | Penyebab umum | Tindakan |
