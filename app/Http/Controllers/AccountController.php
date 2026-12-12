@@ -13,6 +13,7 @@ use App\Http\Resources\Accounts\AccountCollection;
 use App\Http\Resources\Accounts\AccountResource;
 use App\Models\Account;
 use App\Models\ApDisbursementBatch;
+use App\Models\BankReconciliationRule;
 use App\Models\BankStatementImport;
 use App\Models\IntercompanyTransaction;
 use Illuminate\Http\JsonResponse;
@@ -72,6 +73,15 @@ class AccountController extends Controller
                 422,
                 'account.has_bank_statement_imports',
                 'bank_statement_import.account_has_statement_imports',
+            );
+        }
+
+        // FK bank_reconciliation_rules.bank_account_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
+        if (BankReconciliationRule::query()->where('bank_account_id', $account->id)->exists()) {
+            throw ApiErrorException::translated(
+                422,
+                'bank_reconciliation.account_in_use_by_rule',
+                'bank_reconciliation.account_in_use_by_rule',
             );
         }
 
