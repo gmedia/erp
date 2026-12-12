@@ -12,6 +12,7 @@ use App\Http\Requests\ProductCategories\UpdateProductCategoryRequest;
 use App\Http\Resources\ProductCategories\ProductCategoryCollection;
 use App\Http\Resources\ProductCategories\ProductCategoryResource;
 use App\Models\ProductCategory;
+use App\Models\QcInspectionPlan;
 use App\Models\WarehousePutawayRule;
 use Illuminate\Http\JsonResponse;
 
@@ -69,6 +70,11 @@ class ProductCategoryController extends Controller
      */
     public function destroy(ProductCategory $productCategory): JsonResponse
     {
+        // FK qc_inspection_plans.product_category_id RESTRICT: 422 in-use, bukan 500.
+        if (QcInspectionPlan::query()->where('product_category_id', $productCategory->id)->exists()) {
+            throw ApiErrorException::translated(422, 'qc.product_category_in_use', 'qc_api.product_category_in_use');
+        }
+
         // FK warehouse_putaway_rules.product_category_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
         if (WarehousePutawayRule::query()->where('product_category_id', $productCategory->id)->exists()) {
             throw ApiErrorException::translated(

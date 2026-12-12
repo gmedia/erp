@@ -1692,6 +1692,15 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'qc_inspection',
+                'display_name' => 'Inspeksi Mutu (QC)',
+                'child' => [
+                    ['name' => 'qc_inspection.create', 'display_name' => 'Buat Inspeksi Mutu', 'child' => []],
+                    ['name' => 'qc_inspection.edit', 'display_name' => 'Ubah Inspeksi Mutu', 'child' => []],
+                    ['name' => 'qc_inspection.delete', 'display_name' => 'Hapus Inspeksi Mutu', 'child' => []],
+                ],
+            ],
+            [
                 'name' => 'mrp_run',
                 'display_name' => 'Perencanaan Kebutuhan Material (MRP)',
                 'child' => [

@@ -179,6 +179,7 @@ Route::middleware(['auth:sanctum', RejectRestrictedTokenOnGeneralApi::class])->g
     require __DIR__ . '/api/manufacturing-routing.php';
     require __DIR__ . '/api/manufacturing-cost-variance.php';
     require __DIR__ . '/api/manufacturing-crp.php';
+    require __DIR__ . '/api/qc-inspections.php';
     require __DIR__ . '/api/warehouses.php';
     require __DIR__ . '/api/warehouse-locations.php';
     require __DIR__ . '/api/warehouse-putaway-rules.php';
