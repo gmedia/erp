@@ -168,6 +168,16 @@ return [
             'max_kb' => 5120,
         ],
 
+        // Lampiran tagihan vendor dari portal (T5B-PR4, #1295). Disk ekspor privat: berkas hanya
+        // boleh diakses staf internal lewat jalur terautentikasi, bukan URL publik. Batas 10 MB.
+        'vendor_portal_bill_attachment' => [
+            'folder' => 'portal/supplier-bills',
+            'disk' => 'export_private',
+            'extensions' => ['pdf', 'jpg', 'jpeg', 'png'],
+            'mimes' => ['application/pdf', 'image/jpeg', 'image/png'],
+            'max_kb' => 10240,
+        ],
+
         // Lampiran proyek (T4C-PR1, #1073): kontrak, SOW, dan dokumen pendukung. Disk ekspor, batas 10 MB.
         'project_attachment' => [
             'folder' => 'projects/attachments',
