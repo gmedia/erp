@@ -102,6 +102,9 @@ class PosRefund extends Model
         return $this->belongsTo(Warehouse::class);
     }
 
+    /**
+     * @return BelongsTo<PosOrder, $this>
+     */
     public function order(): BelongsTo
     {
         return $this->belongsTo(PosOrder::class, 'pos_order_id');
