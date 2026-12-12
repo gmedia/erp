@@ -9,10 +9,13 @@ use App\Http\Requests\Companies\StoreCompanyRequest;
 use App\Http\Requests\Companies\UpdateCompanyRequest;
 use App\Http\Resources\Companies\CompanyResource;
 use App\Models\ApDisbursementBatch;
+use App\Models\BankStatementImport;
 use App\Models\Company;
 use App\Models\ConsolidationElimination;
 use App\Models\ConsolidationRun;
 use App\Models\IntercompanyTransaction;
+use App\Models\PjapConfig;
+use App\Models\PjapSubmission;
 use App\Models\PortalAccount;
 use App\Models\WarehouseBin;
 use App\Models\WarehousePutawayRule;
@@ -184,6 +187,15 @@ class CompanyController extends Controller
             throw ApiErrorException::translated(422, 'intercompany.in_use', 'intercompany.in_use');
         }
 
+        // FK bank_statement_imports.company_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
+        if (BankStatementImport::query()->where('company_id', $company->id)->exists()) {
+            throw ApiErrorException::translated(
+                422,
+                'company.has_bank_statement_imports',
+                'company.cannot_delete_has_bank_statement_imports',
+            );
+        }
+
         // FK employments.company_id bersifat CASCADE: tanpa guard ini data kepegawaian ikut terhapus diam-diam.
         if ($company->employments()->exists()) {
             throw ApiErrorException::translated(422, 'company.has_employments', 'company.cannot_delete_has_employments');
@@ -202,6 +214,15 @@ class CompanyController extends Controller
         // FK portal_accounts.company_id bersifat RESTRICT: tolak dengan 422 in-use, bukan 500.
         if (PortalAccount::query()->where('company_id', $company->id)->exists()) {
             throw ApiErrorException::translated(422, 'company.has_portal_accounts', 'company.cannot_delete_has_portal_accounts');
+        }
+
+        // FK pjap_configs/pjap_submissions.company_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
+        if (PjapConfig::query()->where('company_id', $company->id)->exists()) {
+            throw ApiErrorException::translated(422, 'company.has_pjap_config', 'company.cannot_delete_has_pjap_config');
+        }
+
+        if (PjapSubmission::query()->where('company_id', $company->id)->exists()) {
+            throw ApiErrorException::translated(422, 'company.has_pjap_submissions', 'company.cannot_delete_has_pjap_submissions');
         }
 
         // FK warehouse_zones/racks/bins.company_id bersifat RESTRICT: tolak 422 in-use, bukan 500.

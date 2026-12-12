@@ -11,6 +11,7 @@ use App\Http\Requests\PaymentGateway\SavePaymentGatewayConfigRequest;
 use App\Http\Resources\PaymentGateway\PaymentGatewayConfigResource;
 use App\Models\PaymentGatewayConfig;
 use App\Services\PaymentGateway\PaymentGatewayManager;
+use App\Support\PaymentGateway\ConfiguredChannelReader;
 use App\Support\PaymentGateway\PaymentGatewayChannelCatalog;
 use App\Support\PaymentGateway\PaymentGatewayCredentialCatalog;
 use Closure;
@@ -211,38 +212,13 @@ class PaymentGatewayConfigController extends Controller
     /**
      * @return array<string, list<array{code: string, flat_fee: string|null, percent_fee: string|null}>>
      */
+    /**
+     * Kanal aktif dari konfigurasi (bentuk daftar/peta dinormalisasi di support reader bersama).
+     *
+     * @return array<string, list<array{code: string, flat_fee: string|null, percent_fee: string|null}>>
+     */
     private function activeChannels(PaymentGatewayConfig $config): array
     {
-        $result = [];
-
-        foreach ((array) $config->supported_channels as $category => $codes) {
-            if (! is_array($codes)) {
-                continue;
-            }
-
-            $entries = [];
-
-            foreach ($codes as $key => $entry) {
-                // Bentuk daftar `[kode, ...]` atau peta `[kode => bool|{...}]` (sama dengan CreatePaymentIntentAction).
-                $code = is_int($key) ? (string) $entry : (string) $key;
-                $settings = is_array($entry) ? $entry : [];
-
-                if ($entry === false || (array_key_exists('is_active', $settings) && ! filter_var($settings['is_active'], FILTER_VALIDATE_BOOLEAN))) {
-                    continue;
-                }
-
-                $entries[] = [
-                    'code' => $code,
-                    'flat_fee' => isset($settings['flat_fee']) ? (string) $settings['flat_fee'] : null,
-                    'percent_fee' => isset($settings['percent_fee']) ? (string) $settings['percent_fee'] : null,
-                ];
-            }
-
-            if ($entries !== []) {
-                $result[(string) $category] = $entries;
-            }
-        }
-
-        return $result;
+        return ConfiguredChannelReader::forConfig($config);
     }
 }
