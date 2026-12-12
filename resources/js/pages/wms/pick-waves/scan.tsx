@@ -35,7 +35,9 @@ export default function WmsPickScannerPage() {
     const [productCode, setProductCode] = useState('');
     const [lotNumber, setLotNumber] = useState('');
     const [pickedQty, setPickedQty] = useState('');
-    const [sortedQuantities, setSortedQuantities] = useState<Record<string, string>>({});
+    const [sortedQuantities, setSortedQuantities] = useState<
+        Record<string, string>
+    >({});
 
     const waveQuery = useQuery({
         queryKey: ['wms-pick-wave', waveUlid],
@@ -232,7 +234,9 @@ export default function WmsPickScannerPage() {
                             {t('page.wms_scanner.load_error')}
                         </AlertTitle>
                         <AlertDescription className="flex items-center justify-between gap-2">
-                            <span>{parseApiError(waveQuery.error).message}</span>
+                            <span>
+                                {parseApiError(waveQuery.error).message}
+                            </span>
                             <Button
                                 size="sm"
                                 variant="secondary"
@@ -451,71 +455,75 @@ export default function WmsPickScannerPage() {
                                 })}
                             </p>
                             <div className="space-y-2 text-sm">
-                                {pendingSortation.map(({ allocation, task }) => (
-                                    <div
-                                        key={allocation.ulid}
-                                        className="space-y-2 rounded-md bg-secondary/50 px-3 py-2"
-                                    >
-                                        <div className="flex items-center justify-between">
-                                            <span className="font-medium">
-                                                {allocation.delivery_order
-                                                    ?.delivery_number ?? '—'}
-                                            </span>
-                                            <span className="tabular-nums text-muted-foreground">
-                                                {allocation.allocated_qty} →{' '}
-                                                {allocation.target_staging_bin
-                                                    ?.code ?? '—'}
-                                            </span>
+                                {pendingSortation.map(
+                                    ({ allocation, task }) => (
+                                        <div
+                                            key={allocation.ulid}
+                                            className="space-y-2 rounded-md bg-secondary/50 px-3 py-2"
+                                        >
+                                            <div className="flex items-center justify-between">
+                                                <span className="font-medium">
+                                                    {allocation.delivery_order
+                                                        ?.delivery_number ??
+                                                        '—'}
+                                                </span>
+                                                <span className="text-muted-foreground tabular-nums">
+                                                    {allocation.allocated_qty} →{' '}
+                                                    {allocation
+                                                        .target_staging_bin
+                                                        ?.code ?? '—'}
+                                                </span>
+                                            </div>
+                                            <div className="space-y-1">
+                                                <Label
+                                                    htmlFor={`sorted-${allocation.ulid}`}
+                                                >
+                                                    {t(
+                                                        'page.wms_scanner.sorted_qty',
+                                                    )}
+                                                </Label>
+                                                <Input
+                                                    id={`sorted-${allocation.ulid}`}
+                                                    className="h-9 tabular-nums"
+                                                    inputMode="decimal"
+                                                    value={
+                                                        sortedQuantities[
+                                                            allocation.ulid
+                                                        ] ??
+                                                        allocation.allocated_qty
+                                                    }
+                                                    onChange={(event) => {
+                                                        const raw =
+                                                            event.target.value;
+                                                        const capped =
+                                                            raw === '' ||
+                                                            Number(raw) <=
+                                                                Number(
+                                                                    task.picked_qty,
+                                                                )
+                                                                ? raw
+                                                                : task.picked_qty;
+                                                        setSortedQuantities(
+                                                            (previous) => ({
+                                                                ...previous,
+                                                                [allocation.ulid]:
+                                                                    capped,
+                                                            }),
+                                                        );
+                                                    }}
+                                                />
+                                                <p className="text-xs text-muted-foreground">
+                                                    {t(
+                                                        'page.wms_scanner.remaining_qty',
+                                                        {
+                                                            qty: task.picked_qty,
+                                                        },
+                                                    )}
+                                                </p>
+                                            </div>
                                         </div>
-                                        <div className="space-y-1">
-                                            <Label
-                                                htmlFor={`sorted-${allocation.ulid}`}
-                                            >
-                                                {t(
-                                                    'page.wms_scanner.sorted_qty',
-                                                )}
-                                            </Label>
-                                            <Input
-                                                id={`sorted-${allocation.ulid}`}
-                                                className="h-9 tabular-nums"
-                                                inputMode="decimal"
-                                                value={
-                                                    sortedQuantities[
-                                                        allocation.ulid
-                                                    ] ??
-                                                    allocation.allocated_qty
-                                                }
-                                                onChange={(event) => {
-                                                    const raw =
-                                                        event.target.value;
-                                                    const capped =
-                                                        raw === '' ||
-                                                        Number(raw) <=
-                                                            Number(
-                                                                task.picked_qty,
-                                                            )
-                                                            ? raw
-                                                            : task.picked_qty;
-                                                    setSortedQuantities(
-                                                        (previous) => ({
-                                                            ...previous,
-                                                            [allocation.ulid]:
-                                                                capped,
-                                                        }),
-                                                    );
-                                                }}
-                                            />
-                                            <p className="text-xs text-muted-foreground">
-                                                {t(
-                                                    'page.wms_scanner.remaining_qty',
-                                                    {
-                                                        qty: task.picked_qty,
-                                                    },
-                                                )}
-                                            </p>
-                                        </div>
-                                    </div>
-                                ))}
+                                    ),
+                                )}
                             </div>
                             <Button
                                 className="w-full"
@@ -537,7 +545,6 @@ export default function WmsPickScannerPage() {
                         {t('page.wms_scanner.sortation_after_pick')}
                     </p>
                 )}
-
             </div>
 
             {currentTask && (

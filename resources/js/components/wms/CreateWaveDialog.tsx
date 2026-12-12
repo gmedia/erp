@@ -15,7 +15,6 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import { Skeleton } from '@/components/ui/skeleton';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
     Select,
@@ -24,6 +23,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
 import type {
     EligibleDeliveryOrder,
     PaginatedResponse,
@@ -129,9 +129,11 @@ export function CreateWaveDialog({
                         </AlertTitle>
                         <AlertDescription className="flex items-center justify-between gap-2">
                             <span>
-                                {parseApiError(
-                                    binsQuery.error ?? ordersQuery.error,
-                                ).message}
+                                {
+                                    parseApiError(
+                                        binsQuery.error ?? ordersQuery.error,
+                                    ).message
+                                }
                             </span>
                             <Button
                                 size="sm"
