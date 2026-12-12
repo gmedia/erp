@@ -14,6 +14,7 @@ use App\Http\Requests\Manufacturing\SaveBomRequest;
 use App\Http\Resources\Manufacturing\BomResource;
 use App\Models\BillOfMaterial;
 use App\Models\BomHeader;
+use App\Models\BomRouting;
 use App\Models\BomVersion;
 use App\Services\Manufacturing\BomExploderService;
 use App\Support\Company\CompanyQueryScope;
@@ -102,6 +103,16 @@ class BillOfMaterialController extends Controller
     public function destroy(BomHeader $bom, ManageBomVersionAction $action): JsonResponse
     {
         $this->ensureWritable($bom);
+
+        // FK bom_routings.bill_of_material_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
+        $lineIds = BillOfMaterial::query()
+            ->whereIn('bom_version_id', $bom->versions()->select('id'))
+            ->select('id');
+
+        if (BomRouting::query()->whereIn('bill_of_material_id', $lineIds)->exists()) {
+            throw ApiErrorException::translated(422, 'manufacturing.bom_routing_in_use', 'manufacturing.bom_routing_in_use');
+        }
+
         $action->delete($bom);
 
         return response()->json(null, 204);
