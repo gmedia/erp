@@ -9547,6 +9547,8 @@
     "manufacturing.scope_mismatch": "Data yang dipilih bukan milik cabang Anda.",
     "manufacturing.cost_variance_end_before_start": "Tanggal akhir harus sama dengan atau setelah tanggal mulai.",
     "manufacturing.cost_variance_range_too_long": "Rentang tanggal varians biaya produksi tidak boleh melebihi 366 hari.",
+    "manufacturing.crp_end_before_start": "Tanggal akhir tidak boleh sebelum tanggal mulai.",
+    "manufacturing.crp_range_too_long": "Periode CRP tidak boleh melebihi 366 hari.",
     "company.cannot_delete_has_work_centers": "Perusahaan ini masih memiliki work center dan tidak dapat dihapus.",
     "company.cannot_delete_has_bom_routings": "Perusahaan ini masih memiliki routing BOM dan tidak dapat dihapus.",
     "branch.cannot_delete_has_work_centers": "Cabang ini masih memiliki work center dan tidak dapat dihapus.",

@@ -9547,6 +9547,8 @@
     "manufacturing.scope_mismatch": "The selected record does not belong to your branch.",
     "manufacturing.cost_variance_end_before_start": "The end date must be on or after the start date.",
     "manufacturing.cost_variance_range_too_long": "The production cost variance date range may not exceed 366 days.",
+    "manufacturing.crp_end_before_start": "The end date must not be before the start date.",
+    "manufacturing.crp_range_too_long": "The CRP period must not exceed 366 days.",
     "company.cannot_delete_has_work_centers": "This company still has work centers and cannot be deleted.",
     "company.cannot_delete_has_bom_routings": "This company still has BOM routings and cannot be deleted.",
     "branch.cannot_delete_has_work_centers": "This branch still has work centers and cannot be deleted.",
