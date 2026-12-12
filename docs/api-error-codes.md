@@ -471,6 +471,14 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `portal.tax_invoice_not_available` | 404 | `GET /api/portal/v1/customer/invoices/{invoiceUlid}/tax-invoice` | A tax invoice is not yet available for this invoice. |
 | `portal.payment_gateway_unavailable` | 422 | `POST /api/portal/v1/customer/invoices/{invoiceUlid}/pay` | Online payment is not available for this company. |
 | `pos.stock_variance_order_not_reconcilable` | 409 | `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | A voided or cancelled POS order cannot be reconciled. |
+| `wms.putaway_rule_not_found` | 422 | `POST /api/warehouses/{warehouse}/putaway-recommendations` | No active putaway rule matches this product in the selected warehouse. |
+| `wms.putaway_no_capacity` | 422 | `POST /api/warehouses/{warehouse}/putaway-recommendations` | No putaway bin currently satisfies the capacity and storage constraints for this quantity. |
+| `wms.putaway_lot_mismatch` | 422 | `POST /api/warehouses/{warehouse}/putaway-recommendations` | The selected lot does not belong to the selected product and warehouse. |
+| `wms.putaway_rule_scope_mismatch` | 422 | `POST /api/warehouse-putaway-rules`, `PUT /api/warehouse-putaway-rules/{warehousePutawayRule}` | The selected zone, product, or category does not belong to the same company, warehouse, and product category. |
+| `wms.warehouse_has_putaway_rules` | 422 | `DELETE /api/warehouses/{warehouse}` | This warehouse still has directed putaway rules and cannot be deleted. |
+| `company.has_putaway_rules` | 422 | `DELETE /api/companies/{company}` | This company still has directed putaway rules and cannot be deleted. |
+| `wms.product_has_putaway_rules` | 422 | `DELETE /api/products/{product}` | This product still has directed putaway rules and cannot be deleted. |
+| `wms.product_category_has_putaway_rules` | 422 | `DELETE /api/product-categories/{productCategory}` | This product category still has directed putaway rules and cannot be deleted. |
 | `customer.has_portal_accounts` | 422 | `DELETE /api/customers/{customer}` | This customer still has a portal account and cannot be deleted. |
 | `supplier.has_portal_accounts` | 422 | `DELETE /api/suppliers/{supplier}` | This supplier still has a portal account and cannot be deleted. |
 

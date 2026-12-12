@@ -15,6 +15,7 @@ use App\Http\Resources\Products\ProductCollection;
 use App\Http\Resources\Products\ProductResource;
 use App\Models\Product;
 use App\Models\WarehousePickTask;
+use App\Models\WarehousePutawayRule;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -74,6 +75,15 @@ class ProductController extends Controller
      */
     public function destroy(Product $product): JsonResponse
     {
+        // FK warehouse_putaway_rules.product_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
+        if (WarehousePutawayRule::query()->where('product_id', $product->id)->exists()) {
+            throw ApiErrorException::translated(
+                422,
+                'wms.product_has_putaway_rules',
+                'wms_api.product_has_putaway_rules',
+            );
+        }
+
         // FK tugas picking memakai RESTRICT: tolak dengan 422 in-use, bukan 500.
         if (WarehousePickTask::query()->where('product_id', $product->id)->exists()) {
             throw ApiErrorException::translated(422, 'wms.pick_wave_in_use', 'wms_api.pick_wave_in_use');

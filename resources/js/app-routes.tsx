@@ -2,6 +2,7 @@ import { LoaderCircle } from 'lucide-react';
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import GuestRoute from './components/guest-route';
+import { PortalRoute } from './components/portal/PortalRoute';
 import ProtectedRoute from './components/protected-route';
 import { renderModuleRoutes } from './route-modules/module-routes';
 
@@ -23,9 +24,10 @@ const TwoFactorChallenge = lazy(
 );
 const SocialCallback = lazy(() => import('./pages/auth/social-callback'));
 
-// --- External customer portal (isolated auth, T5B-PR3 #1294) ---
+// --- External portal (token portal terpisah dari sesi staf; T5B-PR3 #1294, T5B-PR5 #1296) ---
 const PortalLogin = lazy(() => import('./pages/portal/login'));
 const PortalCustomer = lazy(() => import('./pages/portal/customer/index'));
+const PortalVendor = lazy(() => import('./pages/portal/vendor'));
 const PortalAccounts = lazy(() => import('./pages/portal-accounts/index'));
 
 // --- Main pages ---
@@ -385,9 +387,19 @@ export default function AppRoutes() {
                     }
                 />
 
-                {/* External customer portal: token portal terpisah dari sesi staf. */}
+                {/* Portal eksternal: token portal terpisah dari sesi staf.
+                    Provider dipasang global di app.tsx; rute dibuat flat agar
+                    kunci page-help-map (/portal/*) cocok dengan app-routes. */}
                 <Route path="/portal/login" element={<PortalLogin />} />
                 <Route path="/portal/customer" element={<PortalCustomer />} />
+                <Route
+                    path="/portal/vendor"
+                    element={
+                        <PortalRoute portalType="supplier">
+                            <PortalVendor />
+                        </PortalRoute>
+                    }
+                />
 
                 {/* Dashboard */}
                 <Route
