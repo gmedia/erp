@@ -263,6 +263,9 @@ class DatabaseSeeder extends Seeder
             WebhooksApiDemoSeeder::class,
             // Konfigurasi payment gateway nonaktif bawaan dan riwayat instruksi pembayaran (T5B-PG-PR7, #1223).
             DemoPaymentGatewaySeeder::class,
+            // Portal pelanggan/pemasok, aturan & impor mutasi bank, batch H2H AP, dan konfigurasi PJAP
+            // nonaktif; seluruhnya membaca master dan pembayaran AP yang sudah ada (T5B-PR12, #1304).
+            DemoExternalPortalAndBankH2hSeeder::class,
             // Faktur Pajak, Bukti Potong PPh 23, dan batch ekspor Coretax di semua tahap; hanya membaca
             // dokumen AR/AP yang sudah ada, tanpa jurnal atau mutasi stok (#1159).
             TaxCoretaxDemoSeeder::class,
