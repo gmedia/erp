@@ -81,6 +81,13 @@ const DocumentSequences = lazy(
     () => import('./pages/document-sequences/index'),
 );
 const Warehouses = lazy(() => import('./pages/warehouses/index'));
+const WmsLocations = lazy(() => import('./pages/wms/locations/index'));
+const WmsPickWaves = lazy(() => import('./pages/wms/pick-waves/index'));
+const WmsPickList = lazy(() => import('./pages/wms/pick-waves/pick-list'));
+const WmsPickScanner = lazy(() => import('./pages/wms/pick-waves/scan'));
+const WmsBinOccupancy = lazy(
+    () => import('./pages/reports/wms-bin-occupancy/index'),
+);
 const StockMonitor = lazy(() => import('./pages/stock-monitor/index'));
 const ReorderPoints = lazy(() => import('./pages/reorder-points/index'));
 const LandedCosts = lazy(() => import('./pages/landed-costs/index'));
@@ -639,6 +646,46 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <Warehouses />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/wms/locations"
+                    element={
+                        <P>
+                            <WmsLocations />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/wms/pick-waves"
+                    element={
+                        <P>
+                            <WmsPickWaves />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/wms/pick-waves/:waveUlid/pick-list"
+                    element={
+                        <P>
+                            <WmsPickList />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/wms/pick-waves/:waveUlid/scan"
+                    element={
+                        <P>
+                            <WmsPickScanner />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/reports/wms-bin-occupancy"
+                    element={
+                        <P>
+                            <WmsBinOccupancy />
                         </P>
                     }
                 />

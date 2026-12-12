@@ -4,6 +4,7 @@ namespace App\Actions\Wms;
 
 use App\Exceptions\ApiErrorException;
 use App\Models\WarehousePickTask;
+use App\Models\WarehousePickTaskAllocation;
 use App\Models\WarehousePickWave;
 use App\Support\Database\TransactionRetrier;
 
@@ -34,6 +35,11 @@ class CancelWarehousePickWaveAction
                 ->where('warehouse_pick_wave_id', $locked->id)
                 ->where('status', WarehousePickTask::STATUS_PENDING)
                 ->update(['status' => WarehousePickTask::STATUS_CANCELLED]);
+
+            WarehousePickTaskAllocation::query()
+                ->whereHas('task', fn ($query) => $query->where('warehouse_pick_wave_id', $locked->id))
+                ->where('status', WarehousePickTaskAllocation::STATUS_PENDING)
+                ->update(['status' => WarehousePickTaskAllocation::STATUS_CANCELLED]);
 
             return $locked->refresh()->load(['warehouse', 'stagingBin', 'creator', 'releaser', 'tasks.product', 'tasks.lot', 'tasks.sourceBin']);
         }, 'concurrency.conflict');
