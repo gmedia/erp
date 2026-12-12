@@ -17,6 +17,7 @@ use App\Models\Company;
 use App\Models\IntercompanyTransaction;
 use App\Models\QcInspection;
 use App\Models\QcInspectionPlan;
+use App\Models\SubcontractOrder;
 use App\Models\WorkCenter;
 use Illuminate\Http\JsonResponse;
 
@@ -87,6 +88,11 @@ class BranchController extends Controller
         if (QcInspectionPlan::query()->where('branch_id', $branch->id)->exists()
             || QcInspection::query()->where('branch_id', $branch->id)->exists()) {
             throw ApiErrorException::translated(422, 'qc.branch_in_use', 'qc_api.branch_in_use');
+        }
+
+        // FK subcontract_orders.branch_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
+        if (SubcontractOrder::query()->where('branch_id', $branch->id)->exists()) {
+            throw ApiErrorException::translated(422, 'branch.has_subcontract_orders', 'branch.cannot_delete_has_subcontract_orders');
         }
 
         // FK work_centers.branch_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
