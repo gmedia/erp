@@ -4,6 +4,7 @@ namespace App\Exports;
 
 use App\Exports\Concerns\BaseExport;
 use App\Models\GoodsReceipt;
+use App\Models\PurchaseOrder;
 use Illuminate\Database\Eloquent\Builder;
 
 class GoodsReceiptExport extends BaseExport
@@ -37,7 +38,7 @@ class GoodsReceiptExport extends BaseExport
             'ID' => fn (GoodsReceipt $gr): mixed => $gr->id,
             'GR Number' => fn (GoodsReceipt $gr): mixed => $gr->gr_number,
             'PO Number' => fn (GoodsReceipt $gr): mixed => $this->relatedAttribute($gr, 'purchaseOrder', 'po_number'),
-            'Supplier' => fn (GoodsReceipt $gr): mixed => $gr->purchaseOrder->getRelationValue('supplier')?->name,
+            'Supplier' => fn (GoodsReceipt $gr): mixed => $this->supplierName($gr),
             'Warehouse' => fn (GoodsReceipt $gr): mixed => $this->relatedAttribute($gr, 'warehouse', 'name'),
             'Receipt Date' => fn (GoodsReceipt $gr): mixed => $this->formatDateValue($gr->receipt_date, 'Y-m-d'),
             'Supplier Delivery Note' => fn (GoodsReceipt $gr): mixed => $gr->supplier_delivery_note,
@@ -47,5 +48,17 @@ class GoodsReceiptExport extends BaseExport
             'Confirmed At' => fn (GoodsReceipt $gr): mixed => $this->formatIso8601($gr->confirmed_at),
             'Created At' => fn (GoodsReceipt $gr): mixed => $this->formatIso8601($gr->created_at),
         ];
+    }
+
+    /**
+     * Penerimaan subkontrak tidak memiliki purchase order, sehingga supplier diambil dari PO hanya bila ada.
+     */
+    private function supplierName(GoodsReceipt $gr): mixed
+    {
+        $purchaseOrder = $gr->getRelationValue('purchaseOrder');
+
+        return $purchaseOrder instanceof PurchaseOrder
+            ? $this->relatedAttribute($purchaseOrder, 'supplier', 'name')
+            : null;
     }
 }
