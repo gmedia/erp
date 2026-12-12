@@ -8,6 +8,7 @@ import {
 } from '@/hooks/useChunkedUpload';
 import { takePhoto } from '@/lib/camera';
 import { Capacitor } from '@capacitor/core';
+import type { AxiosInstance } from 'axios';
 import { Camera, Images, Paperclip } from 'lucide-react';
 import { memo, useRef, useState, type ChangeEvent } from 'react';
 
@@ -38,6 +39,10 @@ export interface ChunkedFileInputProps {
     /** Ukuran potongan dalam byte. Harus sama dengan `uploads.chunk_size` backend. */
     chunkSize?: number;
     maxMb?: number;
+    /** Base path endpoint upload. Default `/api/uploads` (internal). */
+    basePath?: string;
+    /** Klien HTTP portal eksternal; default instance axios internal. */
+    client?: AxiosInstance;
     /** Dipanggil saat unggahan selesai (token siap) atau dibatalkan (`null`). */
     onChange: (result: ChunkedUploadResult | null) => void;
     /** Berkas yang dipilih, sebelum diunggah. Dipakai bila pemanggil perlu mengunggah ulang. */
@@ -60,6 +65,8 @@ export const ChunkedFileInput = memo<ChunkedFileInputProps>(
         purpose,
         chunkSize = DEFAULT_CHUNK_SIZE,
         maxMb,
+        basePath,
+        client,
         onChange,
         onFileSelect,
         value,
@@ -77,7 +84,7 @@ export const ChunkedFileInput = memo<ChunkedFileInputProps>(
             useState<CameraFailure | null>(null);
         const [capturing, setCapturing] = useState(false);
         const { upload, cancel, reset, status, progress, error } =
-            useChunkedUpload({ purpose });
+            useChunkedUpload({ purpose, basePath, client });
 
         const isBusy = status === 'uploading';
         const hasToken = status === 'completed' && value != null;

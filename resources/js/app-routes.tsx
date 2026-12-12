@@ -2,6 +2,7 @@ import { LoaderCircle } from 'lucide-react';
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import GuestRoute from './components/guest-route';
+import { PortalRoute } from './components/portal/PortalRoute';
 import ProtectedRoute from './components/protected-route';
 import { renderModuleRoutes } from './route-modules/module-routes';
 
@@ -23,9 +24,10 @@ const TwoFactorChallenge = lazy(
 );
 const SocialCallback = lazy(() => import('./pages/auth/social-callback'));
 
-// --- External customer portal (isolated auth, T5B-PR3 #1294) ---
+// --- External portal (token portal terpisah dari sesi staf; T5B-PR3 #1294, T5B-PR5 #1296) ---
 const PortalLogin = lazy(() => import('./pages/portal/login'));
 const PortalCustomer = lazy(() => import('./pages/portal/customer/index'));
+const PortalVendor = lazy(() => import('./pages/portal/vendor'));
 const PortalAccounts = lazy(() => import('./pages/portal-accounts/index'));
 
 // --- Main pages ---
@@ -79,6 +81,10 @@ const DocumentSequences = lazy(
     () => import('./pages/document-sequences/index'),
 );
 const Warehouses = lazy(() => import('./pages/warehouses/index'));
+const WmsLocations = lazy(() => import('./pages/wms/locations/index'));
+const WmsPickWaves = lazy(() => import('./pages/wms/pick-waves/index'));
+const WmsPickList = lazy(() => import('./pages/wms/pick-waves/pick-list'));
+const WmsPickScanner = lazy(() => import('./pages/wms/pick-waves/scan'));
 const StockMonitor = lazy(() => import('./pages/stock-monitor/index'));
 const ReorderPoints = lazy(() => import('./pages/reorder-points/index'));
 const LandedCosts = lazy(() => import('./pages/landed-costs/index'));
@@ -381,9 +387,19 @@ export default function AppRoutes() {
                     }
                 />
 
-                {/* External customer portal: token portal terpisah dari sesi staf. */}
+                {/* Portal eksternal: token portal terpisah dari sesi staf.
+                    Provider dipasang global di app.tsx; rute dibuat flat agar
+                    kunci page-help-map (/portal/*) cocok dengan app-routes. */}
                 <Route path="/portal/login" element={<PortalLogin />} />
                 <Route path="/portal/customer" element={<PortalCustomer />} />
+                <Route
+                    path="/portal/vendor"
+                    element={
+                        <PortalRoute portalType="supplier">
+                            <PortalVendor />
+                        </PortalRoute>
+                    }
+                />
 
                 {/* Dashboard */}
                 <Route
@@ -627,6 +643,38 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <Warehouses />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/wms/locations"
+                    element={
+                        <P>
+                            <WmsLocations />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/wms/pick-waves"
+                    element={
+                        <P>
+                            <WmsPickWaves />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/wms/pick-waves/:waveUlid/pick-list"
+                    element={
+                        <P>
+                            <WmsPickList />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/wms/pick-waves/:waveUlid/scan"
+                    element={
+                        <P>
+                            <WmsPickScanner />
                         </P>
                     }
                 />

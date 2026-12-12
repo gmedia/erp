@@ -58,6 +58,9 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `fx.effective_to_before_from` | 422 | `POST/PUT /api/exchange-rates` (kunci pesan validasi pada `effective_to`) | The effective end date must be on or after the effective start date. |
 | `company.cannot_delete_default` | 422 | `DELETE /api/companies/{company}` | The default company cannot be deleted. |
 | `company.has_branches` | 422 | `DELETE /api/companies/{company}` | This company still has branches and cannot be deleted. |
+| `company.has_portal_accounts` | 422 | `DELETE /api/companies/{company}` | This company still has portal accounts and cannot be deleted. |
+| `customer.has_portal_accounts` | 422 | `DELETE /api/customers/{customer}` | This customer still has a portal account and cannot be deleted. |
+| `supplier.has_portal_accounts` | 422 | `DELETE /api/suppliers/{supplier}` | This supplier still has a portal account and cannot be deleted. |
 | `company.has_subsidiaries` | 422 | `DELETE /api/companies/{company}` | This company still has subsidiaries and cannot be deleted. |
 | `company.has_employments` | 422 | `DELETE /api/companies/{company}` | The company still has employment records and cannot be deleted. |
 | `company.has_consolidation` | 422 | `DELETE /api/companies/{company}` | The company is used in consolidation runs and cannot be deleted. |
@@ -158,6 +161,31 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `wms.serial_already_in_stock` | 422 | posting masuk serial yang masih `in_stock` (`StockPostingService`) | This serial number is already in stock. |
 | `wms.serial_quantity_must_be_integer` | 422 | posting produk berserial dengan kuantitas pecahan (`StockPostingService`) | The quantity of serialized products must be a whole number. |
 | `wms.override_expired_forbidden` | 403 | posting pengeluaran dengan `overrideExpired` tanpa izin `product_lot.override_expired` (`AllocateStockLotsService`) | You do not have permission to use expired lots. |
+| `wms.bin_scope_mismatch` | 422 | `POST/PUT /api/goods-receipts`, `POST/PUT /api/delivery-orders` (`BinAllocationService`) | The selected bin does not belong to the document warehouse and company. |
+| `wms.bin_putaway_forbidden` | 422 | `POST/PUT /api/goods-receipts`, konfirmasi GR ber-bin (`BinAllocationService`) | The selected bin is inactive or not allowed for putaway. |
+| `wms.bin_pick_forbidden` | 422 | `POST/PUT /api/delivery-orders`, dispatch DO ber-bin (`BinAllocationService`) | The selected bin is inactive or not allowed for picking. |
+| `wms.bin_insufficient` | 422 | dispatch DO ber-bin dan pembatalan GR ber-bin (`StockPostingService`) | The selected bin does not have enough stock for this outbound quantity. |
+| `wms.bin_has_stock_documents` | 422 | `DELETE /api/warehouse-bins/{warehouseBin}` | This bin is still referenced by goods receipt or delivery order items and cannot be deleted. |
+| `wms.pick_wave_no_pickable_bin` | 422 | `POST /api/warehouse-pick-waves` | No active pickable bin exists in this warehouse. |
+| `wms.pick_wave_empty` | 422 | `POST /api/warehouse-pick-waves` | The wave has no pickable quantity to plan. |
+| `wms.pick_wave_insufficient_stock` | 422 | `POST /api/warehouse-pick-waves` | Available stock in this warehouse is insufficient to plan the wave. |
+| `wms.pick_wave_delivery_order_ineligible` | 422 | `POST /api/warehouse-pick-waves` | Only draft delivery orders can be added to a pick wave. |
+| `wms.pick_task_already_assigned` | 422 | `POST /api/warehouse-pick-waves` | A delivery order line is already assigned to an active pick wave. |
+| `wms.pick_wave_scope_mismatch` | 422 | `POST /api/warehouse-pick-waves` | The selected field does not belong to the same company and warehouse as the wave. |
+| `wms.pick_wave_not_draft` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/release` | Only draft pick waves can be released. |
+| `wms.pick_wave_not_released` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/tasks/{warehousePickTask}/confirm-pick` | Pick tasks can only be confirmed on released or in-progress waves. |
+| `wms.pick_wave_not_cancellable` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/cancel` | Only active pick waves can be cancelled. |
+| `wms.pick_task_not_pending` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/tasks/{warehousePickTask}/confirm-pick` | Only pending pick tasks can be confirmed. |
+| `wms.pick_qty_exceeds_requested` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/tasks/{warehousePickTask}/confirm-pick` | The picked quantity cannot exceed the requested quantity. |
+| `wms.pick_scan_bin_mismatch` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/tasks/{warehousePickTask}/confirm-pick` | The scanned bin code does not match the task source bin. |
+| `wms.pick_scan_product_mismatch` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/tasks/{warehousePickTask}/confirm-pick` | The scanned product or lot code does not match the task. |
+| `wms.pick_wave_staging_bin_required` | 422 | `POST /api/warehouse-pick-waves` | Batch picking requires a staging bin on the wave. |
+| `wms.pick_wave_staging_bin_inactive` | 422 | `POST /api/warehouse-pick-waves` | The selected staging bin is inactive. |
+| `wms.sortation_already_confirmed` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/confirm-sortation` | The sortation allocation has already been confirmed. |
+| `wms.sortation_qty_exceeds_allocated` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/confirm-sortation` | The sorted quantity cannot exceed the allocated quantity. |
+| `wms.sortation_task_not_picked` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/confirm-sortation` | Sortation can only be confirmed for fully picked tasks. |
+| `wms.sortation_qty_exceeds_picked` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/confirm-sortation` | The total sorted quantity cannot exceed the task picked quantity. |
+| `wms.pick_wave_in_use` | 422 | `DELETE /api/warehouse-locations/bins/{warehouseBin}`, `DELETE /api/warehouses/{warehouse}`, `DELETE /api/companies/{company}`, `DELETE /api/products/{product}`, `DELETE /api/delivery-orders/{delivery_order}`, `PUT /api/delivery-orders/{delivery_order}` | This record is still referenced by an active warehouse pick wave or task. |
 | `crm.lead_already_converted` | 422 | `PUT /api/crm-leads/{lead}`, `DELETE /api/crm-leads/{lead}`, `POST /api/crm-leads/{lead}/convert` | This lead has already been converted. |
 | `crm.lead_unqualified` | 422 | `POST /api/crm-leads/{lead}/convert` | Unqualified leads cannot be converted. |
 | `crm.lead_email_required` | 422 | `POST /api/crm-leads/{lead}/convert` | The lead needs an email address to create a customer. |
@@ -452,6 +480,9 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `pos.terminal_has_active_shift` | 422 | `PUT /api/pos/terminals/{posTerminal}` | This POS terminal still has an open or closing-review shift. Close the shift before changing its branch, warehouse, or cash drawer account. |
 | `pos.warehouse_branch_mismatch` | 422 | `POST /api/pos/terminals`, `PUT /api/pos/terminals/{posTerminal}` | The selected warehouse does not belong to the terminal branch. |
 | `portal.disabled` | 403 | `POST /api/portal/v1/auth/login`, seluruh `/api/portal/v1/*` | Portal access is disabled for this installation. |
+| `portal.resource_not_found` | 404 | Seluruh endpoint resource `/api/portal/v1/customer/*` dan `/api/portal/v1/vendor/*` | The requested portal record was not found. |
+| `portal.payment_gateway_unavailable` | 422 | `POST /api/portal/v1/customer/invoices/{invoiceUlid}/pay` | Online payment is not available for this company. |
+| `portal.tax_invoice_not_available` | 422 | `GET /api/portal/v1/customer/invoices/{invoiceUlid}/tax-invoice` | A tax invoice is not yet available for this invoice. |
 | `portal.invalid_credentials` | 401 | `POST /api/portal/v1/auth/login` | Invalid portal credentials. |
 | `portal.account_inactive` | 403 | `POST /api/portal/v1/auth/login`, seluruh `/api/portal/v1/*` | This portal account is inactive. |
 | `portal.external_account_required` | 403 | seluruh `/api/portal/v1/*` | This endpoint requires an external portal account. |
@@ -461,6 +492,14 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `portal.tax_invoice_not_available` | 404 | `GET /api/portal/v1/customer/invoices/{invoiceUlid}/tax-invoice` | A tax invoice is not yet available for this invoice. |
 | `portal.payment_gateway_unavailable` | 422 | `POST /api/portal/v1/customer/invoices/{invoiceUlid}/pay` | Online payment is not available for this company. |
 | `pos.stock_variance_order_not_reconcilable` | 409 | `POST /api/pos/stock-variances/{posStockVariance}/reconcile` | A voided or cancelled POS order cannot be reconciled. |
+| `wms.putaway_rule_not_found` | 422 | `POST /api/warehouses/{warehouse}/putaway-recommendations` | No active putaway rule matches this product in the selected warehouse. |
+| `wms.putaway_no_capacity` | 422 | `POST /api/warehouses/{warehouse}/putaway-recommendations` | No putaway bin currently satisfies the capacity and storage constraints for this quantity. |
+| `wms.putaway_lot_mismatch` | 422 | `POST /api/warehouses/{warehouse}/putaway-recommendations` | The selected lot does not belong to the selected product and warehouse. |
+| `wms.putaway_rule_scope_mismatch` | 422 | `POST /api/warehouse-putaway-rules`, `PUT /api/warehouse-putaway-rules/{warehousePutawayRule}` | The selected zone, product, or category does not belong to the same company, warehouse, and product category. |
+| `wms.warehouse_has_putaway_rules` | 422 | `DELETE /api/warehouses/{warehouse}` | This warehouse still has directed putaway rules and cannot be deleted. |
+| `company.has_putaway_rules` | 422 | `DELETE /api/companies/{company}` | This company still has directed putaway rules and cannot be deleted. |
+| `wms.product_has_putaway_rules` | 422 | `DELETE /api/products/{product}` | This product still has directed putaway rules and cannot be deleted. |
+| `wms.product_category_has_putaway_rules` | 422 | `DELETE /api/product-categories/{productCategory}` | This product category still has directed putaway rules and cannot be deleted. |
 | `customer.has_portal_accounts` | 422 | `DELETE /api/customers/{customer}` | This customer still has a portal account and cannot be deleted. |
 | `supplier.has_portal_accounts` | 422 | `DELETE /api/suppliers/{supplier}` | This supplier still has a portal account and cannot be deleted. |
 
@@ -471,7 +510,11 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `bank_reconciliation.has_statement_imports` | 422 | `DELETE /api/bank-reconciliations/{bank_reconciliation}` | This bank reconciliation has statement imports and cannot be deleted. |
 | `bank_reconciliation.account_locked` | 422 | `PUT /api/bank-reconciliations/{bank_reconciliation}` | The bank account cannot be changed after statement imports exist. |
 | `company.has_bank_statement_imports` | 422 | `DELETE /api/companies/{company}` | This company still has bank statement imports and cannot be deleted. |
+| `company.has_bank_reconciliation_rules` | 422 | `DELETE /api/companies/{company}` | This company still has bank reconciliation rules and cannot be deleted. |
 | `account.has_bank_statement_imports` | 422 | `DELETE /api/accounts/{account}` | This account still has bank statement imports and cannot be deleted. |
+| `bank_reconciliation.account_in_use_by_rule` | 422 | `DELETE /api/accounts/{account}` | This account is still used by a bank reconciliation rule and cannot be deleted. |
+| `bank_reconciliation.already_final` | 422 | `POST /api/bank-reconciliations/{bank_reconciliation}/items/{item}/match` | Bank reconciliation is already :status. |
+| `bank_reconciliation.company_mismatch` | 422 | `POST /api/bank-reconciliations/{bank_reconciliation}/items/{item}/match` | The journal entry line belongs to a different company than the bank reconciliation. |
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 

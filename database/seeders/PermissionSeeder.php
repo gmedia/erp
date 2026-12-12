@@ -119,6 +119,58 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'warehouse_putaway_rule',
+                'display_name' => 'Warehouse Putaway Rule',
+                'child' => [
+                    [
+                        'name' => 'warehouse_putaway_rule.create',
+                        'display_name' => 'Create Warehouse Putaway Rule',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'warehouse_putaway_rule.edit',
+                        'display_name' => 'Edit Warehouse Putaway Rule',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'warehouse_putaway_rule.delete',
+                        'display_name' => 'Delete Warehouse Putaway Rule',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
+                'name' => 'warehouse_pick_wave',
+                'display_name' => 'Warehouse Pick Wave',
+                'child' => [
+                    [
+                        'name' => 'warehouse_pick_wave.create',
+                        'display_name' => 'Create Warehouse Pick Wave',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'warehouse_pick_wave.release',
+                        'display_name' => 'Release Warehouse Pick Wave',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'warehouse_pick_wave.confirm_pick',
+                        'display_name' => 'Confirm Warehouse Pick Task',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'warehouse_pick_wave.confirm_sortation',
+                        'display_name' => 'Confirm Warehouse Pick Sortation',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'warehouse_pick_wave.cancel',
+                        'display_name' => 'Cancel Warehouse Pick Wave',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
                 'name' => 'purchase_request',
                 'display_name' => 'Purchase Request',
                 'child' => [

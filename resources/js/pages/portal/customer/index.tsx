@@ -7,7 +7,6 @@ import { PortalOrderDetailDialog } from '@/components/portal/PortalOrderDetailDi
 import { PortalPayInvoiceDialog } from '@/components/portal/PortalPayInvoiceDialog';
 import { PortalReceiptDetailDialog } from '@/components/portal/PortalReceiptDetailDialog';
 import { PortalRecordTable } from '@/components/portal/PortalRecordTable';
-import { PortalRoute } from '@/components/portal/PortalRoute';
 import { PortalStatusBadge } from '@/components/portal/PortalStatusBadge';
 import { PortalSummaryCards } from '@/components/portal/PortalSummaryCards';
 import { Button } from '@/components/ui/button';
@@ -15,10 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useTranslation } from '@/contexts/i18n-context';
-import {
-    PortalAuthProvider,
-    usePortalAuth,
-} from '@/contexts/portal-auth-context';
+import { usePortalAuth } from '@/contexts/portal-auth-context';
 import {
     usePortalInvoices,
     usePortalOrders,
@@ -395,11 +391,7 @@ export default function PortalCustomerPage() {
             <Helmet>
                 <title>{t('portal_ui.login.title')}</title>
             </Helmet>
-            <PortalAuthProvider>
-                <PortalRoute>
-                    <PortalCustomerWorkspace />
-                </PortalRoute>
-            </PortalAuthProvider>
+            <PortalCustomerWorkspace />
         </>
     );
 }
