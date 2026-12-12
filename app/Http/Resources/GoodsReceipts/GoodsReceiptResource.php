@@ -86,6 +86,7 @@ class GoodsReceiptResource extends JsonResource
                             'id' => $item->unit_id,
                             'name' => $unit?->name,
                         ],
+                        'warehouse_bin_id' => $item->warehouse_bin_id,
                         'quantity_received' => (string) $item->quantity_received,
                         'quantity_accepted' => (string) $item->quantity_accepted,
                         'quantity_rejected' => (string) $item->quantity_rejected,
