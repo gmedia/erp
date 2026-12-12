@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
  * @property int $purchase_order_item_id
  * @property int $product_id
  * @property int $unit_id
+ * @property int|null $warehouse_bin_id
  * @property numeric $quantity_received
  * @property numeric $quantity_accepted
  * @property numeric $quantity_rejected
@@ -25,6 +26,7 @@ use Illuminate\Support\Carbon;
  * @property-read Product $product
  * @property-read PurchaseOrderItem $purchaseOrderItem
  * @property-read Unit $unit
+ * @property-read WarehouseBin|null $warehouseBin
  *
  * @method static \Database\Factories\GoodsReceiptItemFactory factory($count = null, $state = [])
  * @method static \Illuminate\Database\Eloquent\Builder<static>|GoodsReceiptItem newModelQuery()
@@ -60,6 +62,7 @@ class GoodsReceiptItem extends Model
         'purchase_order_item_id',
         'product_id',
         'unit_id',
+        'warehouse_bin_id',
         'quantity_received',
         'quantity_accepted',
         'quantity_rejected',
@@ -71,6 +74,7 @@ class GoodsReceiptItem extends Model
      * @var array<string, string>
      */
     protected $casts = [
+        'warehouse_bin_id' => 'integer',
         'quantity_received' => 'decimal:2',
         'quantity_accepted' => 'decimal:2',
         'quantity_rejected' => 'decimal:2',
@@ -95,5 +99,13 @@ class GoodsReceiptItem extends Model
     public function unit(): BelongsTo
     {
         return $this->belongsTo(Unit::class);
+    }
+
+    /**
+     * Bin putaway opsional (T5C1-PR3): null = posting level gudang (perilaku lama).
+     */
+    public function warehouseBin(): BelongsTo
+    {
+        return $this->belongsTo(WarehouseBin::class);
     }
 }

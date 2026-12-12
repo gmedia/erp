@@ -6,6 +6,8 @@ use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Wms\WarehouseLocationRequest;
 use App\Http\Resources\Wms\WarehouseLocationResource;
+use App\Models\DeliveryOrderItem;
+use App\Models\GoodsReceiptItem;
 use App\Models\StockMovement;
 use App\Models\Warehouse;
 use App\Models\WarehouseBin;
@@ -130,6 +132,18 @@ class WarehouseLocationController extends Controller
 
         if (StockMovement::query()->where('warehouse_bin_id', $warehouseBin->id)->exists()) {
             throw $this->locationInUse();
+        }
+
+        // FK goods_receipt_items/delivery_order_items.warehouse_bin_id bersifat RESTRICT: tolak 422 in-use.
+        if (
+            GoodsReceiptItem::query()->where('warehouse_bin_id', $warehouseBin->id)->exists()
+            || DeliveryOrderItem::query()->where('warehouse_bin_id', $warehouseBin->id)->exists()
+        ) {
+            throw ApiErrorException::translated(
+                422,
+                'wms.bin_has_stock_documents',
+                'wms_api.bin_has_stock_documents',
+            );
         }
 
         // FK wave/tugas picking memakai RESTRICT: tolak dengan 422 in-use, bukan 500.
@@ -320,6 +334,23 @@ class WarehouseLocationController extends Controller
             && StockMovement::query()->where('warehouse_bin_id', $location->id)->exists()
         ) {
             throw $this->locationInUse();
+        }
+
+        // FK goods_receipt_items/delivery_order_items.warehouse_bin_id bersifat RESTRICT: bin yang
+        // masih dirujuk baris dokumen draft tidak boleh dipindah gudang.
+        if (
+            $location instanceof WarehouseBin
+            && $warehouseChanged
+            && (
+                GoodsReceiptItem::query()->where('warehouse_bin_id', $location->id)->exists()
+                || DeliveryOrderItem::query()->where('warehouse_bin_id', $location->id)->exists()
+            )
+        ) {
+            throw ApiErrorException::translated(
+                422,
+                'wms.bin_has_stock_documents',
+                'wms_api.bin_has_stock_documents',
+            );
         }
 
         // FK wave/tugas picking memakai RESTRICT: bin yang dirujuk wave/tugas tidak boleh dipindah

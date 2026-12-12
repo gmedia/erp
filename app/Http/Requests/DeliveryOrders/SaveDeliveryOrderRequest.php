@@ -29,6 +29,9 @@ class SaveDeliveryOrderRequest extends AuthorizedFormRequest
             'items.*.sales_order_item_id' => ['required', 'integer', 'min:1', 'distinct'],
             'items.*.quantity_delivered' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:9999999999999.99'],
             'items.*.unit_id' => ['nullable', 'integer', 'exists:units,id'],
+            // T5C1-PR3: bin opsional; cakupan gudang/perusahaan divalidasi di BinAllocationService (422).
+            'items.*.warehouse_bin_id' => ['nullable', 'integer', 'min:1'],
+            'items.*.auto_allocate_bin' => ['sometimes', 'boolean'],
             'items.*.notes' => ['nullable', 'string', 'max:500'],
         ];
     }
