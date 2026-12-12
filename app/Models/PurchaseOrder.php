@@ -41,11 +41,14 @@ use Illuminate\Support\Carbon;
  * @property string|null $shipping_address
  * @property int|null $approved_by
  * @property Carbon|null $approved_at
+ * @property Carbon|null $supplier_acknowledged_at
+ * @property int|null $supplier_acknowledged_by_portal_account_id
  * @property int|null $created_by
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read User|null $approver
  * @property-read User|null $creator
+ * @property-read PortalAccount|null $supplierAcknowledgedByPortalAccount
  * @property-read Collection<int, PurchaseOrderItem> $items
  * @property-read int|null $items_count
  * @property-read Supplier $supplier
@@ -124,6 +127,8 @@ class PurchaseOrder extends Model
         'shipping_address',
         'approved_by',
         'approved_at',
+        'supplier_acknowledged_at',
+        'supplier_acknowledged_by_portal_account_id',
         'created_by',
     ];
 
@@ -151,6 +156,14 @@ class PurchaseOrder extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * Akun portal vendor yang mengonfirmasi PO (T5B-PR4, #1295).
+     */
+    public function supplierAcknowledgedByPortalAccount(): BelongsTo
+    {
+        return $this->belongsTo(PortalAccount::class, 'supplier_acknowledged_by_portal_account_id');
     }
 
     public function items(): HasMany
@@ -182,6 +195,7 @@ class PurchaseOrder extends Model
             'base_grand_total' => 'decimal:2',
             ...$this->datetimeCasts([
                 'approved_at',
+                'supplier_acknowledged_at',
             ]),
         ];
     }

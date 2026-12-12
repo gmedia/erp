@@ -17,6 +17,81 @@ export interface BankReconciliationItem {
     } | null;
 }
 
+export interface BankStatementLineMatchedJournalEntryLine {
+    id: number;
+    debit: string;
+    credit: string;
+    memo: string | null;
+    journal_entry: {
+        id: number;
+        entry_number: string;
+        entry_date: string;
+        reference: string | null;
+        description: string | null;
+    } | null;
+}
+
+export type BankStatementLineMatchStatus =
+    | 'unmatched'
+    | 'proposed'
+    | 'matched'
+    | 'ignored';
+
+export interface BankStatementLine {
+    id: number;
+    ulid: string;
+    bank_statement_import_id: number;
+    bank_statement_import_ulid: string;
+    transaction_date: string;
+    value_date: string | null;
+    reference_number: string | null;
+    description: string | null;
+    debit_amount: string;
+    credit_amount: string;
+    net_amount: string;
+    running_balance: string | null;
+    line_hash: string;
+    match_status: BankStatementLineMatchStatus;
+    matched_journal_entry_line_id: number | null;
+    matched_journal_entry_line: BankStatementLineMatchedJournalEntryLine | null;
+    created_at: string | null;
+}
+
+export interface BankStatementLineListMeta {
+    current_page: number;
+    per_page: number;
+    total: number;
+    last_page: number;
+    status_counts: {
+        unmatched: number;
+        proposed: number;
+        matched: number;
+        ignored: number;
+    };
+}
+
+export interface BankReconciliationRule {
+    id: number;
+    ulid: string;
+    company_id: number;
+    bank_account_id: number | null;
+    bank_account: {
+        id: number;
+        code: string;
+        name: string;
+    } | null;
+    name: string;
+    priority: number;
+    is_active: boolean;
+    date_tolerance_days: number;
+    amount_tolerance: string;
+    reference_pattern: string | null;
+    description_keyword: string | null;
+    auto_confirm_exact: boolean;
+    created_at: string | null;
+    updated_at: string | null;
+}
+
 export interface UnmatchedJournalLine {
     id: number;
     account_id: number;
