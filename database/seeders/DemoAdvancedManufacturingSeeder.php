@@ -33,6 +33,7 @@ use App\Services\StockPostingService;
 use App\Support\Accounting\BcMath;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Data demo manufaktur lanjutan (Track 6B, T6B-PR9, #1347).
@@ -47,8 +48,9 @@ use Illuminate\Support\Carbon;
  *   jadi diterima dengan biaya konversi dan jurnal DR persediaan / CR WIP.
  *
  * Idempoten: seluruh baris dikunci pada kunci alami (kode, nomor dokumen, lot) dan aksi stok/GL
- * hanya dijalankan sekali. Menjalankan ulang tidak menggandakan baris, tidak mengubah status
- * terminal, dan tidak merusak neraca saldo karena jurnal tetap seimbang.
+ * hanya dijalankan sekali. Menjalankan ulang tidak menggandakan baris, tidak menghapus baris item
+ * perintah produksi, tidak menimpa status terminal atau hasil inspeksi yang sudah direkam, dan
+ * tidak merusak neraca saldo karena jurnal tetap seimbang.
  */
 class DemoAdvancedManufacturingSeeder extends Seeder
 {
@@ -206,7 +208,8 @@ class DemoAdvancedManufacturingSeeder extends Seeder
     }
 
     /**
-     * Routing default per baris BOM kursi. Operasi disinkronkan per `sequence` agar idempoten.
+     * Routing default per baris BOM kursi. Operasi yang cocok diperbarui per `sequence`;
+     * operasi tambahan yang dibuat pengguna tidak dihapus.
      *
      * @param  array<string, Product>  $products
      * @param  array<string, WorkCenter>  $centers
@@ -266,11 +269,8 @@ class DemoAdvancedManufacturingSeeder extends Seeder
                 ],
             );
 
-            $sequences = [];
-
             foreach ($operations as $index => [$operationName, $centerKey, $setup, $run]) {
                 $sequence = $index + 1;
-                $sequences[] = $sequence;
 
                 BomRoutingOperation::query()->updateOrCreate(
                     ['bom_routing_id' => $routing->id, 'sequence' => $sequence],
@@ -282,11 +282,6 @@ class DemoAdvancedManufacturingSeeder extends Seeder
                     ],
                 );
             }
-
-            BomRoutingOperation::query()
-                ->where('bom_routing_id', $routing->id)
-                ->whereNotIn('sequence', $sequences)
-                ->delete();
         }
     }
 
@@ -343,6 +338,15 @@ class DemoAdvancedManufacturingSeeder extends Seeder
         $orders = [];
 
         foreach ($definitions as $key => [$number, $status, $quantity, $dayOffset, $material, $overhead, $variance, $notes]) {
+            $existing = ProductionOrder::query()->where('order_number', $number)->first();
+
+            // Status terminal adalah milik pengguna: jangan buka kembali atau timpa barisnya.
+            if ($existing !== null && in_array($existing->status, [ProductionOrder::STATUS_COMPLETED, ProductionOrder::STATUS_CANCELLED], true)) {
+                $orders[$key] = $existing;
+
+                continue;
+            }
+
             $start = $this->dateWithinCurrentMonth($dayOffset);
             $started = in_array($status, ['in_progress', 'completed'], true);
             $completed = $status === 'completed';
@@ -382,28 +386,32 @@ class DemoAdvancedManufacturingSeeder extends Seeder
     }
 
     /**
-     * Baris bahan hasil ledakan satu tingkat versi BOM; dibuat ulang agar idempoten.
+     * Baris bahan hasil ledakan satu tingkat versi BOM; dibuat atau diperbarui per
+     * (perintah produksi, produk) tanpa menghapus baris lama agar ID tetap stabil untuk
+     * alokasi lot dan mutasi stok.
      */
     private function orderItems(ProductionOrder $order, BomVersion $version, string $quantity, bool $consumed): void
     {
-        ProductionOrderItem::query()->where('production_order_id', $order->id)->delete();
-
         foreach ($version->lines()->get() as $line) {
             $material = Product::query()->findOrFail($line->raw_material_id);
             $planned = $this->plannedQuantity($line, $quantity);
             $unitCost = bcadd((string) $material->cost, '0', 2);
 
-            ProductionOrderItem::query()->create([
-                'production_order_id' => $order->id,
-                'product_id' => $material->id,
-                'quantity_planned' => $planned,
-                'unit_id' => $material->unit_id,
-                'quantity_used' => $consumed ? $planned : '0.0000',
-                'unit_cost' => $unitCost,
-                'cost' => $consumed ? bcmul($planned, $unitCost, 2) : '0.00',
-                'waste_percentage' => (string) $line->waste_percentage,
-                'warehouse_id' => $order->source_warehouse_id,
-            ]);
+            ProductionOrderItem::query()->updateOrCreate(
+                [
+                    'production_order_id' => $order->id,
+                    'product_id' => $material->id,
+                ],
+                [
+                    'quantity_planned' => $planned,
+                    'unit_id' => $material->unit_id,
+                    'quantity_used' => $consumed ? $planned : '0.0000',
+                    'unit_cost' => $unitCost,
+                    'cost' => $consumed ? bcmul($planned, $unitCost, 2) : '0.00',
+                    'waste_percentage' => (string) $line->waste_percentage,
+                    'warehouse_id' => $order->source_warehouse_id,
+                ],
+            );
         }
     }
 
@@ -540,80 +548,103 @@ class DemoAdvancedManufacturingSeeder extends Seeder
             ],
         );
 
-        QcInspection::query()->updateOrCreate(
-            ['company_id' => $companyId, 'inspection_number' => 'QCI-2026-0001'],
-            [
-                'branch_id' => $branch->id,
-                'qc_inspection_plan_id' => $finalPlan->id,
-                'source_type' => QcInspection::SOURCE_PRODUCTION_ORDER,
-                'source_id' => $orders['favorable']->id,
-                'product_id' => $chair->id,
-                'product_lot_id' => $passedLot->id,
-                'inspected_qty' => '10.0000',
-                'passed_qty' => '10.0000',
-                'failed_qty' => '0.0000',
-                'status' => QcInspection::STATUS_PASSED,
-                'inspector_user_id' => $inspectorId,
-                'inspected_at' => $this->dateWithinCurrentMonth(4)->setTime(10, 30),
-                'results' => [
-                    ['label' => 'Pemeriksaan visual permukaan', 'result' => 'pass', 'notes' => null],
-                    ['label' => 'Dimensi rangka dan dudukan', 'result' => 'pass', 'notes' => null],
-                    ['label' => 'Fungsi roda dan sandaran', 'result' => 'pass', 'notes' => null],
-                ],
-                'notes' => 'Seluruh unit lolos pemeriksaan akhir.',
+        $this->upsertInspection($companyId, 'QCI-2026-0001', [
+            'branch_id' => $branch->id,
+            'qc_inspection_plan_id' => $finalPlan->id,
+            'source_type' => QcInspection::SOURCE_PRODUCTION_ORDER,
+            'source_id' => $orders['favorable']->id,
+            'product_id' => $chair->id,
+            'product_lot_id' => $passedLot->id,
+            'inspected_qty' => '10.0000',
+            'passed_qty' => '10.0000',
+            'failed_qty' => '0.0000',
+            'status' => QcInspection::STATUS_PASSED,
+            'inspector_user_id' => $inspectorId,
+            'inspected_at' => $this->dateWithinCurrentMonth(4)->setTime(10, 30),
+            'results' => [
+                ['label' => 'Pemeriksaan visual permukaan', 'result' => 'pass', 'notes' => null],
+                ['label' => 'Dimensi rangka dan dudukan', 'result' => 'pass', 'notes' => null],
+                ['label' => 'Fungsi roda dan sandaran', 'result' => 'pass', 'notes' => null],
             ],
-        );
+            'notes' => 'Seluruh unit lolos pemeriksaan akhir.',
+        ]);
 
-        $failedInspection = QcInspection::query()->updateOrCreate(
-            ['company_id' => $companyId, 'inspection_number' => 'QCI-2026-0002'],
-            [
-                'branch_id' => $branch->id,
-                'qc_inspection_plan_id' => $finalPlan->id,
-                'source_type' => QcInspection::SOURCE_PRODUCTION_ORDER,
-                'source_id' => $orders['unfavorable']->id,
-                'product_id' => $chair->id,
-                'product_lot_id' => $failedLot->id,
-                'inspected_qty' => '10.0000',
-                'passed_qty' => '6.0000',
-                'failed_qty' => '4.0000',
-                'status' => QcInspection::STATUS_FAILED,
-                'inspector_user_id' => $inspectorId,
-                'inspected_at' => $this->dateWithinCurrentMonth(9)->setTime(14, 0),
-                'results' => [
-                    ['label' => 'Pemeriksaan visual permukaan', 'result' => 'fail', 'notes' => 'Jahitan sarung busa tidak rapi pada empat unit.'],
-                    ['label' => 'Dimensi rangka dan dudukan', 'result' => 'pass', 'notes' => null],
-                    ['label' => 'Fungsi roda dan sandaran', 'result' => 'pass', 'notes' => null],
-                ],
-                'notes' => 'Empat unit gagal dan harus dikarantina untuk perbaikan jahitan.',
+        $failedInspection = $this->upsertInspection($companyId, 'QCI-2026-0002', [
+            'branch_id' => $branch->id,
+            'qc_inspection_plan_id' => $finalPlan->id,
+            'source_type' => QcInspection::SOURCE_PRODUCTION_ORDER,
+            'source_id' => $orders['unfavorable']->id,
+            'product_id' => $chair->id,
+            'product_lot_id' => $failedLot->id,
+            'inspected_qty' => '10.0000',
+            'passed_qty' => '6.0000',
+            'failed_qty' => '4.0000',
+            'status' => QcInspection::STATUS_FAILED,
+            'inspector_user_id' => $inspectorId,
+            'inspected_at' => $this->dateWithinCurrentMonth(9)->setTime(14, 0),
+            'results' => [
+                ['label' => 'Pemeriksaan visual permukaan', 'result' => 'fail', 'notes' => 'Jahitan sarung busa tidak rapi pada empat unit.'],
+                ['label' => 'Dimensi rangka dan dudukan', 'result' => 'pass', 'notes' => null],
+                ['label' => 'Fungsi roda dan sandaran', 'result' => 'pass', 'notes' => null],
             ],
-        );
+            'notes' => 'Empat unit gagal dan harus dikarantina untuk perbaikan jahitan.',
+        ]);
 
-        QcInspection::query()->updateOrCreate(
-            ['company_id' => $companyId, 'inspection_number' => 'QCI-2026-0003'],
-            [
-                'branch_id' => $branch->id,
-                'qc_inspection_plan_id' => $finalPlan->id,
-                'source_type' => QcInspection::SOURCE_PRODUCTION_ORDER,
-                'source_id' => $orders['released']->id,
-                'product_id' => $chair->id,
-                'product_lot_id' => null,
-                'inspected_qty' => '0.0000',
-                'passed_qty' => '0.0000',
-                'failed_qty' => '0.0000',
-                'status' => QcInspection::STATUS_DRAFT,
-                'inspector_user_id' => null,
-                'inspected_at' => null,
-                'results' => null,
-                'notes' => 'Menunggu hasil produksi sebelum pemeriksaan akhir.',
-            ],
-        );
+        $this->upsertInspection($companyId, 'QCI-2026-0003', [
+            'branch_id' => $branch->id,
+            'qc_inspection_plan_id' => $finalPlan->id,
+            'source_type' => QcInspection::SOURCE_PRODUCTION_ORDER,
+            'source_id' => $orders['released']->id,
+            'product_id' => $chair->id,
+            'product_lot_id' => null,
+            'inspected_qty' => '0.0000',
+            'passed_qty' => '0.0000',
+            'failed_qty' => '0.0000',
+            'status' => QcInspection::STATUS_DRAFT,
+            'inspector_user_id' => null,
+            'inspected_at' => null,
+            'results' => null,
+            'notes' => 'Menunggu hasil produksi sebelum pemeriksaan akhir.',
+        ]);
 
         // Karantina lot gagal + catat disposisi lewat action yang sama dengan endpoint rekam hasil.
         app(SyncQcInspectionLotStatusAction::class)->execute($failedInspection->refresh(), $inspectorId);
     }
 
     /**
-     * Pesanan subkontrak contoh: stok komponen disiapkan lewat penyesuaian stok resmi (jurnal
+     * Inspeksi demo: buat bila belum ada, perbarui hanya selama masih draf tanpa hasil.
+     * Status, hasil, dan waktu inspeksi yang sudah direkam pengguna tidak ditimpa.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    private function upsertInspection(int $companyId, string $number, array $values): QcInspection
+    {
+        $inspection = QcInspection::query()
+            ->where('company_id', $companyId)
+            ->where('inspection_number', $number)
+            ->first();
+
+        if ($inspection === null) {
+            return QcInspection::query()->create([
+                'company_id' => $companyId,
+                'inspection_number' => $number,
+                ...$values,
+            ]);
+        }
+
+        $recorded = $inspection->status !== QcInspection::STATUS_DRAFT
+            || $inspection->inspected_at !== null
+            || $inspection->results !== null;
+
+        if (! $recorded) {
+            $inspection->update($values);
+        }
+
+        return $inspection;
+    }
+
+    /**
+     * Pesanan subkontrak bawaan: stok komponen disiapkan lewat penyesuaian stok resmi (jurnal
      * seimbang), komponen dikeluarkan lewat action stok, lalu barang jadi diterima dengan biaya
      * konversi sehingga jurnal DR persediaan / CR WIP terbentuk.
      *
@@ -760,13 +791,15 @@ class DemoAdvancedManufacturingSeeder extends Seeder
             );
         }
 
-        app(StockPostingService::class)->postStockAdjustment($adjustment->refresh());
+        DB::transaction(function () use ($adjustment): void {
+            app(StockPostingService::class)->postStockAdjustment($adjustment->refresh());
 
-        if ($adjustment->journal_entry_id !== null || ! $this->stockAdjustmentJournalReady()) {
-            return;
-        }
+            if ($adjustment->journal_entry_id !== null || ! $this->stockAdjustmentJournalReady()) {
+                return;
+            }
 
-        app(PostStockAdjustmentJournalAction::class)->execute($adjustment->refresh());
+            app(PostStockAdjustmentJournalAction::class)->execute($adjustment->refresh());
+        });
     }
 
     private function stockAdjustmentJournalReady(): bool

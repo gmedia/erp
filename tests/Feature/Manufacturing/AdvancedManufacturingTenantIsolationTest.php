@@ -13,6 +13,7 @@ use App\Models\ProductionOrder;
 use App\Models\ProductLot;
 use App\Models\QcInspection;
 use App\Models\QcInspectionPlan;
+use App\Models\SubcontractComponentIssue;
 use App\Models\SubcontractOrder;
 use App\Models\Supplier;
 use App\Models\User;
@@ -288,12 +289,19 @@ it('menyembunyikan work center dan routing lintas perusahaan/cabang dengan 404 s
     getJson("/api/work-centers/{$centerForeign->ulid}")->assertNotFound();
     putJson("/api/work-centers/{$centerForeign->ulid}", ['name' => 'Bocor'])->assertNotFound();
     deleteJson("/api/work-centers/{$centerForeign->ulid}")->assertNotFound();
+    putJson("/api/work-centers/{$centerSibling->ulid}", ['name' => 'Bocor'])->assertNotFound();
+    deleteJson("/api/work-centers/{$centerSibling->ulid}")->assertNotFound();
+    // Data bersama hanya boleh diubah pengguna tanpa batasan cabang.
+    putJson("/api/work-centers/{$centerShared->ulid}", ['name' => 'Bocor'])->assertNotFound();
+    deleteJson("/api/work-centers/{$centerShared->ulid}")->assertNotFound();
 
     getJson("/api/bom-routings/{$routingOwn->ulid}")->assertOk();
     getJson("/api/bom-routings/{$routingSibling->ulid}")->assertNotFound();
     getJson("/api/bom-routings/{$routingForeign->ulid}")->assertNotFound();
     putJson("/api/bom-routings/{$routingForeign->ulid}", ['name' => 'Bocor'])->assertNotFound();
     deleteJson("/api/bom-routings/{$routingForeign->ulid}")->assertNotFound();
+    putJson("/api/bom-routings/{$routingSibling->ulid}", ['name' => 'Bocor'])->assertNotFound();
+    deleteJson("/api/bom-routings/{$routingSibling->ulid}")->assertNotFound();
 
     // ULID acak juga 404: tidak ada fallback ke record lain.
     getJson('/api/work-centers/01JZZZZZZZZZZZZZZZZZZZZZZZ')->assertNotFound();
@@ -307,6 +315,11 @@ it('menyembunyikan work center dan routing lintas perusahaan/cabang dengan 404 s
         'capacity_hours_per_day' => '8.00',
         'working_days_per_week' => 5,
         'efficiency_pct' => '100.00',
+    ])->assertForbidden();
+
+    putJson("/api/work-centers/{$centerOwn->ulid}", [
+        'name' => 'Pindah Cabang',
+        'branch_id' => $world['branchA2']->id,
     ])->assertForbidden();
 
     // Filter FK asing pada daftar menghasilkan 200 kosong.
@@ -405,11 +418,18 @@ it('mengisolasi rencana dan inspeksi QC lintas perusahaan/cabang dengan 404/422'
     getJson("/api/qc-inspection-plans/{$planForeign->ulid}")->assertNotFound();
     putJson("/api/qc-inspection-plans/{$planForeign->ulid}", ['name' => 'Bocor'])->assertNotFound();
     deleteJson("/api/qc-inspection-plans/{$planForeign->ulid}")->assertNotFound();
+    putJson("/api/qc-inspection-plans/{$planSibling->ulid}", ['name' => 'Bocor'])->assertNotFound();
+    deleteJson("/api/qc-inspection-plans/{$planSibling->ulid}")->assertNotFound();
 
     getJson("/api/qc-inspections/{$inspectionOwn->ulid}")->assertOk();
     getJson("/api/qc-inspections/{$inspectionSibling->ulid}")->assertNotFound();
     getJson("/api/qc-inspections/{$inspectionForeign->ulid}")->assertNotFound();
+    putJson("/api/qc-inspections/{$inspectionForeign->ulid}", ['notes' => 'Bocor'])->assertNotFound();
+    deleteJson("/api/qc-inspections/{$inspectionForeign->ulid}")->assertNotFound();
+    putJson("/api/qc-inspections/{$inspectionSibling->ulid}", ['notes' => 'Bocor'])->assertNotFound();
+    deleteJson("/api/qc-inspections/{$inspectionSibling->ulid}")->assertNotFound();
     postJson("/api/qc-inspections/{$inspectionForeign->ulid}/record", ['status' => QcInspection::STATUS_PASSED])->assertNotFound();
+    postJson("/api/qc-inspections/{$inspectionSibling->ulid}/record", ['status' => QcInspection::STATUS_PASSED])->assertNotFound();
 
     $foreignProduct = postJson('/api/qc-inspection-plans', [
         'code' => 'QCP-ISO-PAY-1',
@@ -526,6 +546,12 @@ it('mengisolasi pesanan subkontrak dan seluruh aksinya dengan 404/422', function
     postJson("/api/subcontract-orders/{$orderB1->ulid}/issue", ['components' => []])->assertNotFound();
     postJson("/api/subcontract-orders/{$orderB1->ulid}/cancel")->assertNotFound();
     postJson("/api/subcontract-orders/{$orderB1->ulid}/receive", ['warehouse_id' => $world['warehouseA1']->id, 'conversion_cost' => '1.00', 'items' => []])->assertNotFound();
+    putJson("/api/subcontract-orders/{$orderA2->ulid}", ['notes' => 'Bocor'])->assertNotFound();
+    deleteJson("/api/subcontract-orders/{$orderA2->ulid}")->assertNotFound();
+    postJson("/api/subcontract-orders/{$orderA2->ulid}/release")->assertNotFound();
+    postJson("/api/subcontract-orders/{$orderA2->ulid}/issue", ['components' => []])->assertNotFound();
+    postJson("/api/subcontract-orders/{$orderA2->ulid}/cancel")->assertNotFound();
+    postJson("/api/subcontract-orders/{$orderA2->ulid}/receive", ['warehouse_id' => $world['warehouseA1']->id, 'conversion_cost' => '1.00', 'items' => []])->assertNotFound();
 
     $foreignSupplier = postJson('/api/subcontract-orders', [
         'supplier_id' => $world['supplierB1']->id,
@@ -570,10 +596,19 @@ it('mengisolasi pesanan subkontrak dan seluruh aksinya dengan 404/422', function
             'quantity' => '1.0000',
         ]],
     ]);
+    $siblingWarehouse = postJson("/api/subcontract-orders/{$orderA1->ulid}/issue", [
+        'components' => [[
+            'product_id' => $bomA1['material']->id,
+            'warehouse_id' => $world['warehouseA2']->id,
+            'quantity' => '1.0000',
+        ]],
+    ]);
 
     expect($foreignWarehouse->status())->toBe(422)
         ->and($foreignComponent->status())->toBe(422)
-        ->and($foreignWarehouse->json('errors.components'))->toBe($foreignComponent->json('errors.components'));
+        ->and($foreignWarehouse->json('errors.components'))->toBe($foreignComponent->json('errors.components'))
+        ->and($siblingWarehouse->status())->toBe(422)
+        ->and($siblingWarehouse->json('errors.components'))->toBe($foreignWarehouse->json('errors.components'));
 
     // Penerimaan barang jadi: gudang/item pesanan asing 422 seragam.
     $foreignReceiptWarehouse = postJson("/api/subcontract-orders/{$orderA1->ulid}/receive", [
@@ -596,10 +631,62 @@ it('mengisolasi pesanan subkontrak dan seluruh aksinya dengan 404/422', function
             'unit_cost' => '25.00',
         ]],
     ]);
+    $siblingReceiptWarehouse = postJson("/api/subcontract-orders/{$orderA1->ulid}/receive", [
+        'warehouse_id' => $world['warehouseA2']->id,
+        'conversion_cost' => '10.00',
+        'items' => [[
+            'subcontract_order_item_id' => $orderA1->items->first()->id,
+            'product_id' => $bomA1['finished']->id,
+            'received_qty' => '1.0000',
+            'unit_cost' => '25.00',
+        ]],
+    ]);
 
     expect($foreignReceiptWarehouse->status())->toBe(422)
         ->and($foreignReceiptItem->status())->toBe(422)
-        ->and($foreignReceiptWarehouse->json('errors'))->toBe($foreignReceiptItem->json('errors'));
+        ->and($foreignReceiptWarehouse->json('errors'))->toBe($foreignReceiptItem->json('errors'))
+        ->and($siblingReceiptWarehouse->status())->toBe(422)
+        ->and($siblingReceiptWarehouse->json('errors'))->toBe($foreignReceiptWarehouse->json('errors'));
+
+    $issueOwn = SubcontractComponentIssue::query()->create([
+        'company_id' => $world['companyA']->id,
+        'subcontract_order_id' => $orderA1->id,
+        'product_id' => $bomA1['material']->id,
+        'warehouse_id' => $world['warehouseA1']->id,
+        'quantity' => '1.0000',
+        'unit_cost' => '25.0000',
+        'issued_at' => now(),
+    ]);
+    $issueSibling = SubcontractComponentIssue::query()->create([
+        'company_id' => $world['companyA']->id,
+        'subcontract_order_id' => $orderA2->id,
+        'product_id' => $bomA2['material']->id,
+        'warehouse_id' => $world['warehouseA2']->id,
+        'quantity' => '1.0000',
+        'unit_cost' => '25.0000',
+        'issued_at' => now(),
+    ]);
+    $issueForeign = SubcontractComponentIssue::query()->create([
+        'company_id' => $world['companyB']->id,
+        'subcontract_order_id' => $orderB1->id,
+        'product_id' => $bomB1['material']->id,
+        'warehouse_id' => $world['warehouseB1']->id,
+        'quantity' => '1.0000',
+        'unit_cost' => '25.0000',
+        'issued_at' => now(),
+    ]);
+
+    getJson("/api/subcontract-component-issues/{$issueOwn->ulid}")->assertOk();
+    getJson("/api/subcontract-component-issues/{$issueSibling->ulid}")->assertNotFound();
+    getJson("/api/subcontract-component-issues/{$issueForeign->ulid}")->assertNotFound();
+    getJson('/api/subcontract-component-issues/01JZZZZZZZZZZZZZZZZZZZZZZZ')->assertNotFound();
+
+    getJson('/api/subcontract-component-issues?warehouse_id=' . $world['warehouseB1']->id)
+        ->assertOk()
+        ->assertJsonCount(0, 'data');
+    getJson('/api/subcontract-component-issues?subcontract_order_id=' . $orderA2->id)
+        ->assertOk()
+        ->assertJsonCount(0, 'data');
 
     getJson('/api/subcontract-orders?supplier_id=' . $world['supplierB1']->id)
         ->assertOk()

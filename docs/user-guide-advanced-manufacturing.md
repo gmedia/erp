@@ -86,7 +86,7 @@ Routing menempelkan urutan operasi pada **satu baris BOM** (bukan pada header). 
 
 ---
 
-## 3. CRP
+## 3. Capacity Requirements Planning
 
 **Capacity Requirements Planning (CRP)** membandingkan beban operasi routing dari perintah produksi yang belum selesai dengan kapasitas kalender pusat kerja.
 
@@ -124,7 +124,7 @@ Menu **Inspeksi Mutu** memiliki dua tab: **Rencana** dan **Inspeksi**.
 2. Pilih **rencana**, **jenis sumber** (penerimaan barang atau perintah produksi), **dokumen sumber**, **produk**, dan **lot** bila ada.
 3. Isi jumlah diperiksa. Jumlah lolos + gagal tidak boleh melebihi jumlah diperiksa.
 4. Setelah inspeksi tersimpan berstatus **Draf**, klik **Rekam Hasil**.
-5. Pilih status hasil: **Berlangsung**, **Lolos**, **Gagal**, atau **Kondisional**; isi jumlah lolos/gagal dan checklist.
+5. Pilih status hasil: **Sedang Berjalan**, **Lolos**, **Gagal**, atau **Kondisional**; isi jumlah lolos/gagal dan checklist.
 6. Klik **Simpan**. Status terminal (lolos/gagal/kondisional) tidak dapat diubah lagi.
 
 ### Karantina otomatis
@@ -148,14 +148,14 @@ Pesanan subkontrak mengirim komponen ke pemasok jasa produksi, lalu menerima bar
 
 ### Mengeluarkan komponen
 
-1. Pada pesanan berstatus **Dirilis** atau **Berlangsung**, pilih **Aksi > Keluarkan komponen**.
+1. Pada pesanan berstatus **Dirilis** atau **Sedang Berjalan**, pilih **Aksi > Keluarkan komponen**.
 2. Pilih produk, gudang sumber, lot/bin bila perlu, jumlah, dan biaya satuan.
 3. Simpan. Stok keluar diposting melalui ledger yang sama dengan modul persediaan; stok tidak boleh negatif.
-4. Status pesanan berubah menjadi **Berlangsung**.
+4. Status pesanan berubah menjadi **Sedang Berjalan**.
 
 ### Menerima barang jadi
 
-1. Pada pesanan **Berlangsung**, pilih **Aksi > Terima barang jadi**.
+1. Pada pesanan **Sedang Berjalan**, pilih **Aksi > Terima barang jadi**.
 2. Pilih gudang penerima (harus satu cabang dengan pesanan), tanggal terima, dan **biaya konversi**.
 3. Isi jumlah diterima dan scrap per item. Baris dengan jumlah nol diabaikan.
 4. Simpan. Sistem membuat penerimaan barang, memposting stok masuk, dan membuat jurnal **DR Persediaan Barang Jadi (11300) / CR Work in Process (11320)** sebesar biaya konversi.
@@ -166,8 +166,8 @@ Pesanan subkontrak mengirim komponen ke pemasok jasa produksi, lalu menerima bar
 | Status | Arti | Transisi berikutnya |
 |--------|------|---------------------|
 | Draf | Belum dirilis | Dirilis, Dibatalkan |
-| Dirilis | Menunggu pengeluaran komponen | Berlangsung, Dibatalkan |
-| Berlangsung | Komponen sudah keluar | Selesai |
+| Dirilis | Menunggu pengeluaran komponen | Sedang Berjalan, Dibatalkan |
+| Sedang Berjalan | Komponen sudah keluar | Selesai |
 | Selesai | Seluruh kuantitas diterima | — |
 | Dibatalkan | Tidak diproses | — |
 
@@ -214,7 +214,7 @@ Laporan **Varians Biaya Produksi** membandingkan biaya standar (BOM + routing) d
 | `subcontract_goods_receipt` | Menerima barang jadi subkontrak |
 | `production_cost_variance_report` | Membuka laporan varians |
 
-Pengguna yang terikat cabang hanya melihat data cabangnya dan data bersama (`branch_id` kosong). Record milik perusahaan/cabang lain menghasilkan **404** pada URL ber-ULID, sedangkan foreign key pada payload menghasilkan **422** yang seragam agar tidak menjadi oracle keberadaan data.
+Pengguna yang terikat cabang hanya melihat data cabangnya dan data bersama (`branch_id` kosong). Record milik perusahaan/cabang lain menghasilkan **404** pada URL ber-ULID. Pada payload tulis, `branch_id` yang menunjuk cabang lain ditolak **403** oleh guard cabang generik (pusat kerja dan pesanan subkontrak), sedangkan foreign key lain di luar cakupan ditolak **422** yang seragam (modul QC memakai `qc.scope_mismatch`) agar tidak menjadi oracle keberadaan data.
 
 ---
 
@@ -237,7 +237,7 @@ Setelah `migrate:fresh --seed`, data berikut tersedia dan saling terhubung:
 | Pesanan subkontrak | `SCO-2026-0001` | Selesai: komponen keluar, barang jadi diterima, biaya konversi terjurnal |
 | Penyesuaian stok | `SA-MFG-2026-0001` | Stok awal komponen subkontrak dengan jurnal seimbang |
 
-Seeder demo bersifat idempoten: menjalankan ulang tidak menggandakan baris, tidak mengubah status terminal, dan tidak merusak neraca saldo. Data ini hanya dibuat di lingkungan demo, bukan produksi.
+Seeder demo bersifat idempoten dan tidak destruktif: menjalankan ulang tidak menggandakan baris, tidak menghapus baris item perintah produksi (ID tetap stabil untuk alokasi lot dan mutasi stok), tidak menghapus operasi routing tambahan, tidak membuka kembali perintah produksi berstatus terminal, tidak menimpa status/hasil inspeksi yang sudah direkam, dan tidak merusak neraca saldo. Data ini hanya dibuat di lingkungan demo, bukan produksi.
 
 ---
 

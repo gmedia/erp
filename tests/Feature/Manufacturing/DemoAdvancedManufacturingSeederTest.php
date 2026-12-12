@@ -103,6 +103,61 @@ it('seeder manufaktur lanjutan idempoten dan menjaga neraca saldo', function () 
     expect($unbalanced)->toHaveCount(0);
 });
 
+it('seeder mempertahankan item, operasi tambahan, status terminal, dan hasil inspeksi', function () {
+    t6b9dSetup();
+    seed(DemoAdvancedManufacturingSeeder::class);
+
+    $order = ProductionOrder::query()->where('order_number', 'PRD-2026-0009')->firstOrFail();
+    $itemIds = ProductionOrderItem::query()
+        ->where('production_order_id', $order->id)
+        ->orderBy('id')
+        ->pluck('id')
+        ->all();
+
+    seed(DemoAdvancedManufacturingSeeder::class);
+
+    expect(ProductionOrderItem::query()
+        ->where('production_order_id', $order->id)
+        ->orderBy('id')
+        ->pluck('id')
+        ->all())->toBe($itemIds);
+
+    $order->forceFill([
+        'status' => ProductionOrder::STATUS_COMPLETED,
+        'quantity_completed' => '12.0000',
+    ])->save();
+
+    $routing = BomRouting::query()->where('code', 'RT-BOM-2026-0001')->firstOrFail();
+    $extraOperation = BomRoutingOperation::query()->create([
+        'bom_routing_id' => $routing->id,
+        'sequence' => 99,
+        'work_center_id' => $routing->operations()->firstOrFail()->work_center_id,
+        'operation_name' => 'Operasi tambahan pengguna',
+        'setup_minutes' => '1.00',
+        'run_minutes_per_unit' => '0.1000',
+    ]);
+
+    $inspection = QcInspection::query()->where('inspection_number', 'QCI-2026-0003')->firstOrFail();
+    $recordedResults = [['label' => 'Pemeriksaan tambahan', 'result' => 'pass', 'notes' => null]];
+    $inspection->forceFill([
+        'status' => QcInspection::STATUS_PASSED,
+        'inspected_at' => now(),
+        'results' => $recordedResults,
+    ])->save();
+
+    seed(DemoAdvancedManufacturingSeeder::class);
+
+    expect($order->fresh()->status)->toBe(ProductionOrder::STATUS_COMPLETED)
+        ->and(ProductionOrderItem::query()
+            ->where('production_order_id', $order->id)
+            ->orderBy('id')
+            ->pluck('id')
+            ->all())->toBe($itemIds)
+        ->and($extraOperation->fresh())->not->toBeNull()
+        ->and($inspection->fresh()->status)->toBe(QcInspection::STATUS_PASSED)
+        ->and($inspection->fresh()->results)->toBe($recordedResults);
+});
+
 it('seeder menghasilkan varians menguntungkan dan tidak menguntungkan pada bulan berjalan', function () {
     t6b9dSetup();
     seed(DemoAdvancedManufacturingSeeder::class);
@@ -158,7 +213,9 @@ it('data demo manufaktur lanjutan tidak memuat penanda demo', function () {
         ->merge(BomRoutingOperation::query()->get(['operation_name', 'notes'])->flatMap(fn ($row) => [$row->operation_name, $row->notes]))
         ->merge(ProductionOrder::query()->whereIn('order_number', ['PRD-2026-0007', 'PRD-2026-0008', 'PRD-2026-0009'])->get(['order_number', 'notes'])->flatMap(fn ($row) => [$row->order_number, $row->notes]))
         ->merge(QcInspectionPlan::query()->get(['code', 'name', 'notes'])->flatMap(fn ($row) => [$row->code, $row->name, $row->notes]))
+        ->merge(QcInspectionPlan::query()->pluck('criteria')->map(fn ($criteria) => json_encode($criteria)))
         ->merge(QcInspection::query()->get(['inspection_number', 'notes'])->flatMap(fn ($row) => [$row->inspection_number, $row->notes]))
+        ->merge(QcInspection::query()->pluck('results')->map(fn ($results) => json_encode($results)))
         ->merge(SubcontractOrder::query()->get(['order_number', 'notes'])->flatMap(fn ($row) => [$row->order_number, $row->notes]))
         ->merge(StockAdjustment::query()->where('adjustment_number', DemoAdvancedManufacturingSeeder::STOCK_ADJUSTMENT_NUMBER)->get(['adjustment_number', 'notes'])->flatMap(fn ($row) => [$row->adjustment_number, $row->notes]))
         ->merge(ProductLot::query()->whereIn('lot_number', ['LOT-FG-2026-0001', 'LOT-FG-2026-0002'])->get(['lot_number', 'notes'])->flatMap(fn ($row) => [$row->lot_number, $row->notes]))
