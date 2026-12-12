@@ -23,6 +23,7 @@ use App\Models\StockAdjustment;
 use App\Models\StockMovement;
 use App\Models\StockMovementLot;
 use App\Models\StockTransfer;
+use App\Models\SubcontractOrder;
 use App\Models\SupplierReturn;
 use App\Models\Warehouse;
 use App\Services\Wms\AllocateStockLotsService;
@@ -57,6 +58,11 @@ class StockPostingService
      * Pembalik karena dokumen diedit: bertanggal movement asli (Issue #372).
      */
     public const TRIGGER_EDIT = 'edit';
+
+    /**
+     * Pengeluaran komponen ke subkontraktor (T6B-PR5, #1343).
+     */
+    public const SUBCONTRACT_ISSUE = 'subcontract_issue';
 
     /**
      * Movement nilai landed cost (T2B-PR7, #1015): tanpa perubahan kuantitas fisik.
@@ -901,6 +907,67 @@ class StockPostingService
         }
 
         $order->forceFill(['material_cost' => $materialCost])->save();
+
+        return $movements;
+    }
+
+    /**
+     * Pengeluaran komponen ke subkontraktor (T6B-PR5, #1343): movement keluar `subcontract_issue`.
+     *
+     * Kuantitas divalidasi terhadap saldo berjalan (422 `stock.insufficient`) sebelum movement ditulis.
+     * `unit_cost` gudang berskala 2, jadi biaya 4 desimal dibulatkan half-up via BCMath. Bin opsional
+     * hanya disimpan sebagai atribut movement; alokasi bin FIFO/FEFO tidak tersedia di build ini.
+     *
+     * @param  array<int, array{issue_id: int, product_id: int, warehouse_id: int, warehouse_bin_id?: int|null, quantity: string, unit_cost?: string|null, notes?: string|null}>  $components
+     * @return array<int, StockMovement>
+     */
+    public function postSubcontractComponentIssue(SubcontractOrder $order, string $issueDate, array $components): array
+    {
+        $movedAt = Carbon::parse($issueDate)->startOfDay();
+        $this->assertFiscalYearOpen($movedAt);
+
+        $outflows = array_map(
+            static fn (array $component): array => [
+                (int) $component['product_id'],
+                (int) $component['warehouse_id'],
+                (string) $component['quantity'],
+            ],
+            $components,
+        );
+
+        $this->assertNoNegativeStock($outflows);
+
+        $scopes = [];
+        $movements = [];
+
+        foreach ($components as $component) {
+            $productId = (int) $component['product_id'];
+            $warehouseId = (int) $component['warehouse_id'];
+            $unitCost = BcMath::round($this->decimalString($component['unit_cost'] ?? '0'), 2);
+
+            $movement = $this->record([
+                'movement_type' => self::SUBCONTRACT_ISSUE,
+                'reference_type' => SubcontractOrder::class,
+                'reference_id' => $order->id,
+                'reference_number' => $order->order_number,
+                'source_line_id' => (int) $component['issue_id'],
+                'warehouse_id' => $warehouseId,
+                'warehouse_bin_id' => $component['warehouse_bin_id'] ?? null,
+                'product_id' => $productId,
+                'quantity_in' => 0,
+                'quantity_out' => $this->decimalString($component['quantity']),
+                'unit_cost' => $unitCost,
+                'notes' => $component['notes'] ?? $order->notes,
+                'moved_at' => $movedAt,
+                'created_by' => Auth::id(),
+            ]);
+
+            $scopes[] = [$productId, $warehouseId];
+            $movements[] = $movement;
+        }
+
+        $this->rebuildBalances($scopes);
+        $this->assertNoNegativeStockFrom($outflows, $movedAt);
 
         return $movements;
     }

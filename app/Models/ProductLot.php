@@ -46,9 +46,21 @@ class ProductLot extends Model
 
     public const STATUS_QUARANTINE = 'quarantine';
 
+    public const STATUS_REJECTED = 'rejected';
+
     public const STATUS_EXPIRED = 'expired';
 
     public const STATUS_DEPLETED = 'depleted';
+
+    /**
+     * Status lot yang dapat dipilih saat pembuatan lot lewat API (rejected hanya lewat disposisi QC).
+     *
+     * @var list<string>
+     */
+    public const SELECTABLE_STATUSES = [
+        self::STATUS_ACTIVE,
+        self::STATUS_QUARANTINE,
+    ];
 
     /**
      * @var list<string>

@@ -1701,6 +1701,11 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'qc_lot_disposition',
+                'display_name' => 'Disposisi Status Lot Inspeksi Mutu',
+                'child' => [],
+            ],
+            [
                 'name' => 'mrp_run',
                 'display_name' => 'Perencanaan Kebutuhan Material (MRP)',
                 'child' => [
@@ -1711,6 +1716,20 @@ class PermissionSeeder extends Seeder
             [
                 'name' => 'production_cost_variance_report',
                 'display_name' => 'Production Cost Variance Report',
+                'child' => [],
+            ],
+            [
+                'name' => 'subcontract_order',
+                'display_name' => 'Pesanan Subkontrak',
+                'child' => [
+                    ['name' => 'subcontract_order.create', 'display_name' => 'Buat Pesanan Subkontrak', 'child' => []],
+                    ['name' => 'subcontract_order.edit', 'display_name' => 'Ubah Pesanan Subkontrak', 'child' => []],
+                    ['name' => 'subcontract_order.delete', 'display_name' => 'Hapus Pesanan Subkontrak', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'subcontract_component_issue',
+                'display_name' => 'Pengeluaran Komponen Subkontrak',
                 'child' => [],
             ],
             [

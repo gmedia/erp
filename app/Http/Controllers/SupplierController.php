@@ -17,6 +17,7 @@ use App\Http\Requests\Suppliers\UpdateSupplierRequest;
 use App\Http\Resources\Suppliers\SupplierCollection;
 use App\Http\Resources\Suppliers\SupplierResource;
 use App\Models\PortalAccount;
+use App\Models\SubcontractOrder;
 use App\Models\Supplier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\UploadedFile;
@@ -78,6 +79,11 @@ class SupplierController extends Controller
         // FK portal_accounts.supplier_id bersifat RESTRICT: tolak dengan 422 in-use, bukan 500.
         if (PortalAccount::query()->where('supplier_id', $supplier->id)->exists()) {
             throw ApiErrorException::translated(422, 'supplier.has_portal_accounts', 'supplier.cannot_delete_has_portal_accounts');
+        }
+
+        // FK subcontract_orders.supplier_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
+        if (SubcontractOrder::query()->where('supplier_id', $supplier->id)->exists()) {
+            throw ApiErrorException::translated(422, 'supplier.has_subcontract_orders', 'supplier.cannot_delete_has_subcontract_orders');
         }
 
         return $this->destroyModel($supplier);

@@ -37,6 +37,7 @@ class ProductLotController extends Controller
     private const STATUSES = [
         ProductLot::STATUS_ACTIVE,
         ProductLot::STATUS_QUARANTINE,
+        ProductLot::STATUS_REJECTED,
         ProductLot::STATUS_EXPIRED,
         ProductLot::STATUS_DEPLETED,
     ];
