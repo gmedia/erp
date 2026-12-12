@@ -2750,6 +2750,8 @@
             "receive_title": "Terima Barang Jadi",
             "receive_description": "Terima barang jadi dari pesanan {number}.",
             "warehouse": "Gudang",
+            "bin": "Bin",
+            "no_bin": "Tanpa bin",
             "received_at": "Tanggal terima",
             "conversion_cost": "Biaya konversi",
             "receive_items": "Item diterima",

@@ -18,6 +18,12 @@ type NamedOption = {
     name: string;
 };
 
+type BinOption = {
+    id: number;
+    code: string;
+    name?: string | null;
+};
+
 type ReceiveItemState = {
     order_item_id: number;
     product_id: number;
@@ -49,6 +55,7 @@ export function SubcontractReceiveDialog({
 }>) {
     const { t } = useTranslation();
     const [warehouseId, setWarehouseId] = useState('');
+    const [warehouseBinId, setWarehouseBinId] = useState('');
     const [receivedAt, setReceivedAt] = useState(todayIso());
     const [conversionCost, setConversionCost] = useState('0');
     const [items, setItems] = useState<ReceiveItemState[]>(() =>
@@ -67,6 +74,10 @@ export function SubcontractReceiveDialog({
         order.branch_id === null
             ? '/api/warehouses'
             : `/api/warehouses?branch_id=${order.branch_id}`;
+    const binUrl =
+        warehouseId === ''
+            ? '/api/warehouse-bins'
+            : `/api/warehouse-bins?warehouse_id=${warehouseId}`;
 
     const setItem = <K extends keyof ReceiveItemState>(
         index: number,
@@ -91,6 +102,7 @@ export function SubcontractReceiveDialog({
 
     const buildPayload = (): Record<string, unknown> => ({
         warehouse_id: Number(warehouseId),
+        warehouse_bin_id: warehouseBinId === '' ? null : Number(warehouseBinId),
         received_at: receivedAt === '' ? undefined : receivedAt,
         conversion_cost: conversionCost.trim(),
         items: activeItems.map((item) => ({
@@ -121,12 +133,34 @@ export function SubcontractReceiveDialog({
                 >
                     <AsyncSelect<NamedOption>
                         value={warehouseId}
-                        onValueChange={setWarehouseId}
+                        onValueChange={(value) => {
+                            setWarehouseId(value);
+                            setWarehouseBinId('');
+                        }}
                         url={warehouseUrl}
                         labelFn={(warehouse) => warehouse.name}
                         placeholder={t(
                             'page.subcontract_orders.select_warehouse',
                         )}
+                    />
+                </ManufacturingField>
+                <ManufacturingField
+                    label={t('page.subcontract_orders.bin')}
+                    htmlFor="subcontract-receive-bin"
+                >
+                    <AsyncSelect<BinOption>
+                        value={warehouseBinId}
+                        onValueChange={setWarehouseBinId}
+                        url={binUrl}
+                        labelFn={(bin) =>
+                            bin.name ? `${bin.code} — ${bin.name}` : bin.code
+                        }
+                        placeholder={t('page.subcontract_orders.no_bin')}
+                        leadingOption={{
+                            value: '',
+                            label: t('page.subcontract_orders.no_bin'),
+                        }}
+                        disabled={warehouseId === ''}
                     />
                 </ManufacturingField>
                 <ManufacturingField

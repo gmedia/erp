@@ -2750,6 +2750,8 @@
             "receive_title": "Receive Finished Goods",
             "receive_description": "Receive finished goods for order {number}.",
             "warehouse": "Warehouse",
+            "bin": "Bin",
+            "no_bin": "No bin",
             "received_at": "Received date",
             "conversion_cost": "Conversion cost",
             "receive_items": "Received items",
