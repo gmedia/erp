@@ -553,8 +553,8 @@ class AllocateStockLotsService
         }
 
         $expiry = $row['expiry_date'] ?? $lot->expiry_date;
-        $status = $lot->status === ProductLot::STATUS_QUARANTINE
-            ? ProductLot::STATUS_QUARANTINE
+        $status = in_array($lot->status, [ProductLot::STATUS_QUARANTINE, ProductLot::STATUS_REJECTED], true)
+            ? $lot->status
             : $this->statusFor($expiry, $movement->moved_at);
 
         $lot->forceFill([
@@ -891,6 +891,10 @@ class AllocateStockLotsService
             throw ApiErrorException::translated(422, 'wms.lot_quarantined', 'wms_api.lot_quarantined');
         }
 
+        if ($lot->status === ProductLot::STATUS_REJECTED) {
+            throw ApiErrorException::translated(422, 'wms.lot_rejected', 'wms_api.lot_rejected');
+        }
+
         $isExpired = $lot->status === ProductLot::STATUS_EXPIRED
             || ($lot->expiry_date !== null && $lot->expiry_date->lt($this->movedDate($movement)));
 
@@ -1017,7 +1021,7 @@ class AllocateStockLotsService
      */
     private function restoredStatus(string $current, bool $expired): string
     {
-        if ($current === ProductLot::STATUS_QUARANTINE) {
+        if (in_array($current, [ProductLot::STATUS_QUARANTINE, ProductLot::STATUS_REJECTED], true)) {
             return $current;
         }
 

@@ -1701,6 +1701,11 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'qc_lot_disposition',
+                'display_name' => 'Disposisi Status Lot Inspeksi Mutu',
+                'child' => [],
+            ],
+            [
                 'name' => 'mrp_run',
                 'display_name' => 'Perencanaan Kebutuhan Material (MRP)',
                 'child' => [
