@@ -128,6 +128,30 @@ export function ManufacturingSelectFilter({
     );
 }
 
+export function ManufacturingActiveFilter({
+    value,
+    onChange,
+    ariaLabel,
+}: Readonly<{
+    value: string;
+    onChange: (value: string) => void;
+    ariaLabel: string;
+}>) {
+    const { t } = useTranslation();
+
+    return (
+        <ManufacturingSelectFilter
+            value={value}
+            onChange={onChange}
+            ariaLabel={ariaLabel}
+            options={[
+                { value: '1', label: t('common.active') },
+                { value: '0', label: t('common.inactive') },
+            ]}
+        />
+    );
+}
+
 export function ManufacturingField({
     label,
     htmlFor,

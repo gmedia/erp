@@ -1,21 +1,22 @@
 'use client';
 
 import { KpiCard } from '@/components/common/KpiCard';
-import { PageHeader } from '@/components/common/PageHeader';
 import { useListTable } from '@/components/common/list-table';
 import { ManufacturingDataTable } from '@/components/manufacturing/ManufacturingDataTable';
 import {
     ManufacturingReportFilterBar,
     ManufacturingWorkCenterFilter,
 } from '@/components/manufacturing/ManufacturingFilterBar';
+import { ManufacturingPageShell } from '@/components/manufacturing/ManufacturingPageShell';
 import { currentMonthRange } from '@/components/manufacturing/date-range';
+import { manufacturingNumericColumn } from '@/components/manufacturing/manufacturing-columns';
+import { paginateManufacturingRows } from '@/components/manufacturing/manufacturing-pagination';
 import {
     ManufacturingEmptyState,
     ManufacturingErrorAlert,
 } from '@/components/manufacturing/manufacturing-ui';
 import { Badge } from '@/components/ui/badge';
 import { useTranslation } from '@/contexts/i18n-context';
-import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
 import type {
     CrpResult,
@@ -32,7 +33,6 @@ import {
     Gauge,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Helmet } from 'react-helmet-async';
 
 function formatHours(value: string | number): string {
     return formatNumberByRegionalSettings(value, {
@@ -77,14 +77,10 @@ export default function CapacityRequirementsPlanningPage() {
         enabled: startDate !== '' && endDate !== '',
     });
 
-    const rows = query.data?.work_centers ?? [];
-    const totalRows = rows.length;
-    const perPage = table.perPage;
-    const lastPage = Math.max(1, Math.ceil(totalRows / perPage));
-    const currentPage = Math.min(table.page, lastPage);
-    const from = totalRows === 0 ? 0 : (currentPage - 1) * perPage + 1;
-    const to = Math.min(currentPage * perPage, totalRows);
-    const pagedRows = rows.slice(from === 0 ? 0 : from - 1, to);
+    const { pagedRows, meta } = paginateManufacturingRows(
+        query.data?.work_centers ?? [],
+        table,
+    );
 
     const summary = query.data?.summary;
 
@@ -108,60 +104,27 @@ export default function CapacityRequirementsPlanningPage() {
                     </div>
                 ),
             },
-            {
-                accessorKey: 'available_hours',
-                header: t('page.manufacturing_crp.available_hours'),
-                meta: {
-                    headerLabel: t('page.manufacturing_crp.available_hours'),
-                    numeric: true,
-                },
-                cell: ({ row }) => (
-                    <div className="text-right tabular-nums">
-                        {formatHours(row.original.available_hours)}
-                    </div>
-                ),
-            },
-            {
-                accessorKey: 'planned_load_hours',
-                header: t('page.manufacturing_crp.planned_load_hours'),
-                meta: {
-                    headerLabel: t('page.manufacturing_crp.planned_load_hours'),
-                    numeric: true,
-                },
-                cell: ({ row }) => (
-                    <div className="text-right tabular-nums">
-                        {formatHours(row.original.planned_load_hours)}
-                    </div>
-                ),
-            },
-            {
-                accessorKey: 'utilization_pct',
-                header: t('page.manufacturing_crp.utilization'),
-                meta: {
-                    headerLabel: t('page.manufacturing_crp.utilization'),
-                    numeric: true,
-                },
-                cell: ({ row }) => (
-                    <div className="text-right tabular-nums">
-                        {row.original.utilization_pct}%
-                    </div>
-                ),
-            },
-            {
-                accessorKey: 'overload_hours',
-                header: t('page.manufacturing_crp.overload_hours'),
-                meta: {
-                    headerLabel: t('page.manufacturing_crp.overload_hours'),
-                    numeric: true,
-                },
-                cell: ({ row }) => (
-                    <div className="text-right tabular-nums">
-                        {row.original.is_overloaded
-                            ? formatHours(row.original.overload_hours)
-                            : '—'}
-                    </div>
-                ),
-            },
+            manufacturingNumericColumn<CrpWorkCenterRow>(
+                'available_hours',
+                t('page.manufacturing_crp.available_hours'),
+                (row) => formatHours(row.available_hours),
+            ),
+            manufacturingNumericColumn<CrpWorkCenterRow>(
+                'planned_load_hours',
+                t('page.manufacturing_crp.planned_load_hours'),
+                (row) => formatHours(row.planned_load_hours),
+            ),
+            manufacturingNumericColumn<CrpWorkCenterRow>(
+                'utilization_pct',
+                t('page.manufacturing_crp.utilization'),
+                (row) => `${row.utilization_pct}%`,
+            ),
+            manufacturingNumericColumn<CrpWorkCenterRow>(
+                'overload_hours',
+                t('page.manufacturing_crp.overload_hours'),
+                (row) =>
+                    row.is_overloaded ? formatHours(row.overload_hours) : '—',
+            ),
             {
                 id: 'status',
                 header: t('page.manufacturing_crp.status'),
@@ -214,141 +177,122 @@ export default function CapacityRequirementsPlanningPage() {
     );
 
     return (
-        <AppLayout>
-            <Helmet>
-                <title>{t('page.manufacturing_crp.title')}</title>
-            </Helmet>
-
-            <div className="space-y-6 p-4 md:p-6">
-                <PageHeader
-                    title={t('page.manufacturing_crp.title')}
-                    description={t('page.manufacturing_crp.description')}
-                    meta={
-                        query.data
-                            ? t('page.manufacturing_crp.period', {
-                                  start: query.data.period.start_date,
-                                  end: query.data.period.end_date,
-                                  days: String(query.data.period.days),
-                              })
-                            : undefined
-                    }
+        <ManufacturingPageShell
+            title={t('page.manufacturing_crp.title')}
+            description={t('page.manufacturing_crp.description')}
+            meta={
+                query.data
+                    ? t('page.manufacturing_crp.period', {
+                          start: query.data.period.start_date,
+                          end: query.data.period.end_date,
+                          days: String(query.data.period.days),
+                      })
+                    : undefined
+            }
+        >
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+                <KpiCard
+                    title={t('page.manufacturing_crp.summary_work_centers')}
+                    icon={Factory}
+                    formattedValue={String(summary?.total_work_centers ?? 0)}
+                    iconColor="text-primary"
                 />
-
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-                    <KpiCard
-                        title={t('page.manufacturing_crp.summary_work_centers')}
-                        icon={Factory}
-                        formattedValue={String(
-                            summary?.total_work_centers ?? 0,
-                        )}
-                        iconColor="text-primary"
-                    />
-                    <KpiCard
-                        title={t('page.manufacturing_crp.summary_overloaded')}
-                        icon={AlertTriangle}
-                        formattedValue={String(
-                            summary?.overloaded_work_centers ?? 0,
-                        )}
-                        iconColor="text-warning"
-                    />
-                    <KpiCard
-                        title={t(
-                            'page.manufacturing_crp.summary_available_hours',
-                        )}
-                        icon={Clock}
-                        formattedValue={formatHours(
-                            summary?.total_available_hours ?? '0',
-                        )}
-                        iconColor="text-info"
-                    />
-                    <KpiCard
-                        title={t(
-                            'page.manufacturing_crp.summary_planned_load_hours',
-                        )}
-                        icon={CalendarClock}
-                        formattedValue={formatHours(
-                            summary?.total_planned_load_hours ?? '0',
-                        )}
-                        iconColor="text-primary"
-                    />
-                    <KpiCard
-                        title={t('page.manufacturing_crp.summary_utilization')}
-                        icon={Gauge}
-                        formattedValue={`${summary?.overall_utilization_pct ?? '0.00'}%`}
-                        iconColor="text-success"
-                    />
-                </div>
-
-                <ManufacturingReportFilterBar
-                    startDate={startDate}
-                    endDate={endDate}
-                    onStartChange={(value) => {
-                        setStartDate(value);
-                        table.setPage(1);
-                    }}
-                    onEndChange={(value) => {
-                        setEndDate(value);
-                        table.setPage(1);
-                    }}
-                    branchId={branchId}
-                    onBranchChange={(value) => {
-                        setBranchId(value);
-                        table.setPage(1);
-                    }}
-                    extra={
-                        <div className="w-full lg:w-64">
-                            <ManufacturingWorkCenterFilter
-                                value={workCenterId}
-                                onChange={(value) => {
-                                    setWorkCenterId(value);
-                                    table.setPage(1);
-                                }}
-                            />
-                        </div>
-                    }
+                <KpiCard
+                    title={t('page.manufacturing_crp.summary_overloaded')}
+                    icon={AlertTriangle}
+                    formattedValue={String(
+                        summary?.overloaded_work_centers ?? 0,
+                    )}
+                    iconColor="text-warning"
                 />
-
-                {query.isError ? (
-                    <ManufacturingErrorAlert
-                        error={query.error}
-                        onRetry={() => void query.refetch()}
-                        title={t('page.manufacturing_crp.load_error')}
-                    />
-                ) : null}
-
-                <ManufacturingDataTable<CrpWorkCenterRow>
-                    columns={columns}
-                    data={pagedRows}
-                    meta={{
-                        current_page: currentPage,
-                        per_page: perPage,
-                        total: totalRows,
-                        last_page: lastPage,
-                        from: from === 0 ? null : from,
-                        to: to === 0 ? null : to,
-                    }}
-                    table={table}
-                    isLoading={query.isLoading}
-                    entityName={t('page.manufacturing_crp.title')}
-                    hideSearch
-                    mobileLayout="table"
-                    emptyState={
-                        <ManufacturingEmptyState
-                            title={t('page.manufacturing_crp.empty_title')}
-                            description={t(
-                                'page.manufacturing_crp.empty_description',
-                            )}
-                        />
-                    }
-                    onResetFilters={() => {
-                        setStartDate(initialRange.start);
-                        setEndDate(initialRange.end);
-                        setBranchId('');
-                        setWorkCenterId('');
-                        table.setPage(1);
-                    }}
+                <KpiCard
+                    title={t('page.manufacturing_crp.summary_available_hours')}
+                    icon={Clock}
+                    formattedValue={formatHours(
+                        summary?.total_available_hours ?? '0',
+                    )}
+                    iconColor="text-info"
+                />
+                <KpiCard
+                    title={t(
+                        'page.manufacturing_crp.summary_planned_load_hours',
+                    )}
+                    icon={CalendarClock}
+                    formattedValue={formatHours(
+                        summary?.total_planned_load_hours ?? '0',
+                    )}
+                    iconColor="text-primary"
+                />
+                <KpiCard
+                    title={t('page.manufacturing_crp.summary_utilization')}
+                    icon={Gauge}
+                    formattedValue={`${summary?.overall_utilization_pct ?? '0.00'}%`}
+                    iconColor="text-success"
                 />
             </div>
-        </AppLayout>
+
+            <ManufacturingReportFilterBar
+                startDate={startDate}
+                endDate={endDate}
+                onStartChange={(value) => {
+                    setStartDate(value);
+                    table.setPage(1);
+                }}
+                onEndChange={(value) => {
+                    setEndDate(value);
+                    table.setPage(1);
+                }}
+                branchId={branchId}
+                onBranchChange={(value) => {
+                    setBranchId(value);
+                    table.setPage(1);
+                }}
+                extra={
+                    <div className="w-full lg:w-64">
+                        <ManufacturingWorkCenterFilter
+                            value={workCenterId}
+                            onChange={(value) => {
+                                setWorkCenterId(value);
+                                table.setPage(1);
+                            }}
+                        />
+                    </div>
+                }
+            />
+
+            {query.isError ? (
+                <ManufacturingErrorAlert
+                    error={query.error}
+                    onRetry={() => void query.refetch()}
+                    title={t('page.manufacturing_crp.load_error')}
+                />
+            ) : null}
+
+            <ManufacturingDataTable<CrpWorkCenterRow>
+                columns={columns}
+                data={pagedRows}
+                meta={meta}
+                table={table}
+                isLoading={query.isLoading}
+                entityName={t('page.manufacturing_crp.title')}
+                hideSearch
+                mobileLayout="table"
+                emptyState={
+                    <ManufacturingEmptyState
+                        title={t('page.manufacturing_crp.empty_title')}
+                        description={t(
+                            'page.manufacturing_crp.empty_description',
+                        )}
+                    />
+                }
+                onResetFilters={() => {
+                    setStartDate(initialRange.start);
+                    setEndDate(initialRange.end);
+                    setBranchId('');
+                    setWorkCenterId('');
+                    table.setPage(1);
+                }}
+            />
+        </ManufacturingPageShell>
     );
 }
