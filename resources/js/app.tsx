@@ -8,6 +8,7 @@ import AppRoutes from './app-routes';
 import { Toaster } from './components/ui/sonner';
 import { AuthProvider } from './contexts/auth-context';
 import { AppI18nProvider } from './contexts/i18n-context';
+import { PortalAuthProvider } from './contexts/portal-auth-context';
 import { initializeTheme } from './hooks/use-appearance';
 
 const queryClient = new QueryClient();
@@ -26,8 +27,10 @@ root.render(
             <BrowserRouter>
                 <AuthProvider>
                     <AppI18nProvider>
-                        <AppRoutes />
-                        <Toaster />
+                        <PortalAuthProvider>
+                            <AppRoutes />
+                            <Toaster />
+                        </PortalAuthProvider>
                     </AppI18nProvider>
                 </AuthProvider>
             </BrowserRouter>

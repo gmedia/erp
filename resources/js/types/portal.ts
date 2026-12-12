@@ -1,9 +1,14 @@
 /**
- * Tipe data portal eksternal pelanggan + back-office akun portal (T5B-PR3, #1294).
+ * Tipe data portal eksternal (T5B-PR3 #1294 pelanggan, T5B-PR5 #1296 vendor).
  *
- * Bentuk payload mengikuti `App\Http\Controllers\Portal\*` (T5B-PR1/PR2). Semua URL publik
- * memakai `ulid`; `id` numerik hanya untuk FK/payload dan tidak pernah dipakai di path (Rule 10).
+ * Bentuk objek mengikuti resource backend T5B-PR1/PR2/PR4. Semua URL publik memakai `ulid`;
+ * `id` numerik hanya untuk FK payload dan tidak pernah dipakai di path (Rule 10).
  */
+
+export interface PortalCompany {
+    id: number;
+    name: string;
+}
 
 export interface PortalParty {
     id: number;
@@ -11,17 +16,14 @@ export interface PortalParty {
     name: string;
 }
 
-export interface PortalAccountCompany {
-    id: number;
-    name: string;
-}
+export type PortalType = 'customer' | 'supplier';
 
 export interface PortalAccount {
     id: number;
     ulid: string;
     company_id: number;
-    company?: PortalAccountCompany | null;
-    portal_type: 'customer' | 'supplier';
+    company?: PortalCompany | null;
+    portal_type: PortalType;
     customer_id: number | null;
     supplier_id: number | null;
     customer?: PortalParty | null;
@@ -29,7 +31,7 @@ export interface PortalAccount {
     name: string;
     email: string;
     is_active: boolean;
-    last_login_at: string | null;
+    last_login_at?: string | null;
     last_login_ip?: string | null;
     created_at?: string | null;
     updated_at?: string | null;
@@ -42,6 +44,127 @@ export interface PortalLoginResponse {
     account: PortalAccount;
 }
 
+export interface PortalVendorSummary {
+    open_purchase_orders_count: number;
+    submitted_bills_count: number;
+    pending_payment_amount: string;
+    paid_amount_ytd: string;
+}
+
+export interface PortalPurchaseOrderItem {
+    id: number;
+    product_id: number | null;
+    product_name: string | null;
+    unit: string | null;
+    quantity: string;
+    quantity_received: string;
+    unit_price: string;
+    discount_percent: string;
+    tax_percent: string;
+    line_total: string;
+    notes: string | null;
+}
+
+export interface PortalPurchaseOrder {
+    id: number;
+    ulid: string;
+    po_number: string;
+    order_date: string;
+    expected_delivery_date: string | null;
+    payment_terms: string | null;
+    currency: string;
+    subtotal: string;
+    tax_amount: string;
+    discount_amount: string;
+    grand_total: string;
+    status: string;
+    notes: string | null;
+    items_count?: number;
+    supplier_acknowledged_at: string | null;
+    items: PortalPurchaseOrderItem[];
+}
+
+export interface PortalBillItem {
+    id: number;
+    purchase_order_item_id: number | null;
+    product_id: number | null;
+    product_name: string | null;
+    description: string | null;
+    quantity: string;
+    unit_price: string;
+    discount_percent: string;
+    tax_percent: string;
+    line_total: string;
+    notes: string | null;
+}
+
+export interface PortalBillPurchaseOrder {
+    id: number;
+    ulid: string | null;
+    po_number: string | null;
+}
+
+export interface PortalBill {
+    id: number;
+    ulid: string;
+    bill_number: string;
+    purchase_order: PortalBillPurchaseOrder | null;
+    supplier_invoice_number: string;
+    supplier_invoice_date: string | null;
+    bill_date: string;
+    due_date: string;
+    payment_terms: string | null;
+    currency: string;
+    subtotal: string;
+    tax_amount: string;
+    discount_amount: string;
+    grand_total: string;
+    amount_paid: string;
+    amount_due: string;
+    status: string;
+    notes: string | null;
+    submitted_via_portal: boolean;
+    attachment_original_name: string | null;
+    items: PortalBillItem[];
+}
+
+export interface PortalPaymentAllocation {
+    bill_ulid: string;
+    bill_number: string;
+    allocated_amount: string;
+}
+
+export interface PortalPayment {
+    id: number;
+    ulid: string;
+    payment_number: string;
+    payment_date: string;
+    payment_method: string;
+    currency: string;
+    total_amount: string;
+    total_allocated: string;
+    total_unallocated: string;
+    reference: string | null;
+    status: string;
+    notes: string | null;
+    allocations: PortalPaymentAllocation[];
+}
+
+export interface PortalPaginationMeta {
+    current_page: number;
+    per_page: number;
+    total: number;
+    last_page: number;
+    from?: number | null;
+    to?: number | null;
+}
+
+export interface PortalPaginated<T> {
+    data: T[];
+    /** Optional: `$paginator->toArray()` menaruh kunci paginasi di level atas juga. */
+    meta?: PortalPaginationMeta;
+}
+
 export interface PortalSummary {
     customer: PortalParty;
     open_invoices_count: number;
@@ -50,21 +173,6 @@ export interface PortalSummary {
     active_sales_orders_count: number;
     recent_receipts_count: number;
     payment_gateway_available: boolean;
-}
-
-export interface PortalPaginationMeta {
-    current_page: number;
-    per_page: number;
-    total: number;
-    last_page: number;
-    from?: number;
-    to?: number;
-}
-
-export interface PortalPaginated<T> {
-    data: T[];
-    /** Optional: `$paginator->toArray()` menaruh kunci paginasi di level atas juga. */
-    meta?: PortalPaginationMeta;
 }
 
 export interface PortalInvoice {
