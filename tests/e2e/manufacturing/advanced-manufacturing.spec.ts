@@ -43,7 +43,8 @@ async function firstRow<T>(
     token: string,
     path: string,
 ): Promise<T | null> {
-    const response = await page.request.get(`${path}?per_page=1`, {
+    const separator = path.includes('?') ? '&' : '?';
+    const response = await page.request.get(`${path}${separator}per_page=1`, {
         headers: bearer(token),
     });
 
@@ -54,6 +55,26 @@ async function firstRow<T>(
     const json = (await response.json()) as { data?: T[] };
 
     return json.data?.[0] ?? null;
+}
+
+async function firstRowByCode<T extends { code: string }>(
+    page: Page,
+    token: string,
+    path: string,
+    code: string,
+): Promise<T | null> {
+    const separator = path.includes('?') ? '&' : '?';
+    const response = await page.request.get(`${path}${separator}per_page=100`, {
+        headers: bearer(token),
+    });
+
+    if (!response.ok()) {
+        return null;
+    }
+
+    const json = (await response.json()) as { data?: T[] };
+
+    return json.data?.find((item) => item.code === code) ?? null;
 }
 
 async function postJson(
@@ -110,7 +131,7 @@ test.describe('Manufacturing — Advanced Manufacturing', () => {
         await expect(row).toBeVisible();
 
         await row.getByRole('button', { name: 'Aksi' }).click();
-        await page.getByRole('menuitem', { name: 'Ubah' }).click();
+        await page.getByRole('menuitem', { name: 'Edit' }).click();
 
         const editDialog = page.getByRole('dialog', {
             name: 'Ubah Pusat Kerja',
@@ -125,7 +146,7 @@ test.describe('Manufacturing — Advanced Manufacturing', () => {
         await expect(updatedRow).toContainText(updatedName);
 
         await updatedRow.getByRole('button', { name: 'Aksi' }).click();
-        await page.getByRole('menuitem', { name: 'Hapus' }).click();
+        await page.getByRole('menuitem', { name: 'Delete' }).click();
         const confirm = page.getByRole('alertdialog');
         await expect(confirm).toBeVisible();
         await confirm.getByRole('button', { name: 'Hapus' }).click();
@@ -180,6 +201,37 @@ test.describe('Manufacturing — Advanced Manufacturing', () => {
             page.getByRole('columnheader', { name: 'Jam tersedia' }),
         ).toBeVisible();
         await expect(page.getByText(workCenter.code).first()).toBeVisible();
+    });
+
+    test('CRP filters capacity load by work center', async ({ page }) => {
+        const route = '/manufacturing/crp';
+        const token = await adminToken(page, route);
+
+        const workCenter = await firstRow<{ code: string; name: string }>(
+            page,
+            token,
+            '/api/work-centers?is_active=1',
+        );
+
+        if (workCenter === null) {
+            test.skip(true, 'Tidak ada work center aktif untuk filter CRP.');
+        }
+
+        await page.goto(route);
+        await expect(
+            page.getByRole('columnheader', { name: 'Jam beban terencana' }),
+        ).toBeVisible();
+
+        const workCenterFilter = page.getByRole('combobox').nth(1);
+        await selectAsyncOption(page, workCenterFilter, workCenter.code);
+
+        const row = page.getByRole('row').filter({ hasText: workCenter.code });
+        await expect(row.first()).toBeVisible();
+        await expect(
+            row.first().getByText('Dalam kapasitas').or(
+                row.first().getByText('Kelebihan beban'),
+            ),
+        ).toBeVisible();
     });
 
     test('QC inspection record flow', async ({ page }) => {
@@ -261,45 +313,119 @@ test.describe('Manufacturing — Advanced Manufacturing', () => {
         ).toContainText('Lolos');
     });
 
+    test('QC inspection failed record flow', async ({ page }) => {
+        const route = '/manufacturing/qc-inspections';
+        const token = await adminToken(page, route);
+
+        const order = await firstRow<{
+            id: number;
+            product_id: number;
+        }>(page, token, '/api/production-orders');
+
+        if (order === null) {
+            test.skip(true, 'Tidak ada production order demo untuk QC gagal.');
+        }
+
+        const suffix = uniqueSuffix();
+        const plan = await postJson(page, token, '/api/qc-inspection-plans', {
+            code: `QCP-E2E-F-${suffix}`,
+            name: `Rencana QC Gagal ${suffix}`,
+            stage: 'final',
+            product_id: order.product_id,
+            criteria: [{ label: 'Pemeriksaan jahitan', required: true }],
+            is_active: true,
+        });
+
+        if (!plan.ok) {
+            test.skip(
+                true,
+                `Tidak dapat membuat rencana QC: ${JSON.stringify(plan.json)}`,
+            );
+        }
+
+        const planId = Number(
+            (plan.json.data as { id: number } | undefined)?.id ?? 0,
+        );
+        const inspectionNumber = `QCI-E2E-F-${suffix}`;
+        const inspection = await postJson(page, token, '/api/qc-inspections', {
+            inspection_number: inspectionNumber,
+            qc_inspection_plan_id: planId,
+            source_type: 'production_order',
+            source_id: order.id,
+            product_id: order.product_id,
+            inspected_qty: '10',
+            passed_qty: '0',
+            failed_qty: '0',
+        });
+
+        if (!inspection.ok) {
+            test.skip(
+                true,
+                `Tidak dapat membuat inspeksi QC: ${JSON.stringify(inspection.json)}`,
+            );
+        }
+
+        await page.goto(route);
+        await page.getByRole('tab', { name: 'Inspeksi' }).click();
+        const search = page.getByPlaceholder('Cari nomor inspeksi...');
+        await search.fill(inspectionNumber);
+        await search.press('Enter');
+
+        const row = page.getByRole('row').filter({ hasText: inspectionNumber });
+        await expect(row).toBeVisible();
+        await row.getByRole('button', { name: 'Rekam Hasil' }).click();
+
+        const dialog = page.getByRole('dialog', {
+            name: 'Rekam Hasil Inspeksi',
+        });
+        await expect(dialog).toBeVisible();
+
+        await dialog.getByLabel('Status', { exact: true }).click();
+        await page.getByRole('option', { name: 'Gagal' }).click();
+        await dialog.getByLabel('Jumlah gagal').fill('10');
+        await dialog.getByRole('button', { name: 'Simpan' }).click();
+        await expect(dialog).toBeHidden();
+
+        await expect(
+            page.getByRole('row').filter({ hasText: inspectionNumber }),
+        ).toContainText('Gagal');
+    });
+
     test('subcontract order issue flow', async ({ page }) => {
         const route = '/manufacturing/subcontract-orders';
         const token = await adminToken(page, route);
 
+        const product = await firstRowByCode<{
+            id: number;
+            code: string;
+        }>(page, token, '/api/products', 'FG-FURN-101');
+        const warehouse = await firstRowByCode<{
+            id: number;
+            name: string;
+            code: string;
+            branch_id: number | null;
+        }>(page, token, '/api/warehouses', 'PRD');
+
+        if (
+            product === null ||
+            warehouse === null ||
+            warehouse.branch_id === null
+        ) {
+            test.skip(
+                true,
+                'Data demo produk jadi/gudang produksi tidak lengkap untuk subkontrak.',
+            );
+        }
+
+        const branchId = warehouse.branch_id;
         const supplier = await firstRow<{ id: number; name: string }>(
             page,
             token,
-            '/api/suppliers',
+            `/api/suppliers?branch_id=${branchId}`,
         );
-        const product = await firstRow<{ id: number; code: string }>(
-            page,
-            token,
-            '/api/products',
-        );
-        const warehouse = await firstRow<{
-            id: number;
-            name: string;
-            branch_id: number | null;
-        }>(page, token, '/api/warehouses');
 
-        if (supplier === null || product === null || warehouse === null) {
-            test.skip(
-                true,
-                'Data demo supplier/produk/gudang tidak lengkap untuk subkontrak.',
-            );
-        }
-
-        let branchId = warehouse.branch_id;
-        if (branchId === null) {
-            const branch = await firstRow<{ id: number }>(
-                page,
-                token,
-                '/api/branches',
-            );
-            branchId = branch?.id ?? null;
-        }
-
-        if (branchId === null) {
-            test.skip(true, 'Tidak ada cabang untuk pesanan subkontrak.');
+        if (supplier === null) {
+            test.skip(true, 'Tidak ada pemasok pada cabang gudang produksi.');
         }
 
         const suffix = uniqueSuffix();
@@ -312,7 +438,7 @@ test.describe('Manufacturing — Advanced Manufacturing', () => {
                 {
                     product_id: product.id,
                     quantity_sent: '10',
-                    unit_cost: '1',
+                    unit_cost: '415000',
                 },
             ],
         });
@@ -364,10 +490,47 @@ test.describe('Manufacturing — Advanced Manufacturing', () => {
 
         await expect(
             page.getByRole('row').filter({ hasText: orderNumber }),
-        ).toContainText('Berlangsung');
+        ).toContainText('Sedang Berjalan');
+
+        await page
+            .getByRole('row')
+            .filter({ hasText: orderNumber })
+            .getByRole('button', { name: 'Aksi' })
+            .click();
+        await page
+            .getByRole('menuitem', { name: 'Terima barang jadi' })
+            .click();
+
+        const receiveDialog = page.getByRole('dialog', {
+            name: 'Terima Barang Jadi',
+        });
+        await expect(receiveDialog).toBeVisible();
+
+        const receiveWarehouse = receiveDialog.getByRole('combobox').first();
+        await selectAsyncOption(page, receiveWarehouse, warehouse.name);
+        await expect(receiveWarehouse).toContainText(warehouse.name);
+        await receiveDialog.getByLabel('Biaya konversi').fill('250000');
+        await receiveDialog
+            .getByLabel('Diterima', { exact: true })
+            .fill('10');
+        const receiveResponsePromise = page.waitForResponse(
+            (response) =>
+                response.url().includes('/receive') &&
+                response.request().method() === 'POST',
+        );
+        await receiveDialog.getByRole('button', { name: 'Simpan' }).click();
+        const receiveResponse = await receiveResponsePromise;
+        expect(receiveResponse.status()).toBe(201);
+        await expect(receiveDialog).toBeHidden();
+
+        await expect(
+            page.getByRole('row').filter({ hasText: orderNumber }),
+        ).toContainText('Selesai');
     });
 
-    test('production cost variance report renders', async ({ page }) => {
+    test('production cost variance report renders seeded demo data', async ({
+        page,
+    }) => {
         await adminToken(page, '/reports/production-cost-variance');
 
         await page.goto('/reports/production-cost-variance');
@@ -379,6 +542,19 @@ test.describe('Manufacturing — Advanced Manufacturing', () => {
         ).toBeVisible();
         await expect(
             page.getByText('Total varians', { exact: true }).first(),
+        ).toBeVisible();
+
+        await expect(
+            page.getByText('PRD-2026-0007', { exact: true }).first(),
+        ).toBeVisible();
+        await expect(
+            page.getByText('PRD-2026-0008', { exact: true }).first(),
+        ).toBeVisible();
+        await expect(
+            page.getByText('Menguntungkan', { exact: true }).first(),
+        ).toBeVisible();
+        await expect(
+            page.getByText('Tidak menguntungkan', { exact: true }).first(),
         ).toBeVisible();
     });
 });

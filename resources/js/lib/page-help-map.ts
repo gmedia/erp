@@ -97,8 +97,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/manufacturing/mrp': 'manufacturing-mrp#perencana-mrp',
     '/manufacturing/work-centers': 'advanced-manufacturing#work-centers',
     '/manufacturing/bom-routings': 'advanced-manufacturing#bom-routings',
-    '/manufacturing/crp':
-        'advanced-manufacturing#capacity-requirements-planning',
+    '/manufacturing/crp': 'advanced-manufacturing#crp',
     '/manufacturing/qc-inspections': 'advanced-manufacturing#qc-inspections',
     '/manufacturing/subcontract-orders':
         'advanced-manufacturing#subcontract-orders',

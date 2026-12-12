@@ -259,6 +259,8 @@ class DatabaseSeeder extends Seeder
             SubscriptionDemoSeeder::class,
             // BOM multi-level, perintah produksi per tahap, dan MRP Run beserta draf dokumennya (#1114).
             ManufacturingDemoSeeder::class,
+            // Work center, routing, CRP, inspeksi mutu, subkontrak, dan varians biaya (T6B-PR9, #1347).
+            DemoAdvancedManufacturingSeeder::class,
             // API key terlingkup, endpoint webhook, dan riwayat pengiriman (#1163, T4E).
             WebhooksApiDemoSeeder::class,
             // Konfigurasi payment gateway nonaktif bawaan dan riwayat instruksi pembayaran (T5B-PG-PR7, #1223).
