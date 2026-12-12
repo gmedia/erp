@@ -11,6 +11,7 @@ use App\Models\Warehouse;
 use App\Models\WarehouseBin;
 use App\Models\WarehousePickTask;
 use App\Models\WarehousePickWave;
+use App\Models\WarehousePutawayRule;
 use App\Models\WarehouseRack;
 use App\Models\WarehouseZone;
 use App\Support\Access\BranchScopeResolver;
@@ -60,6 +61,7 @@ class WarehouseLocationController extends Controller
         if (
             WarehouseRack::query()->where('warehouse_zone_id', $warehouseZone->id)->exists()
             || WarehouseBin::query()->where('warehouse_zone_id', $warehouseZone->id)->exists()
+            || WarehousePutawayRule::query()->where('target_zone_id', $warehouseZone->id)->exists()
         ) {
             throw $this->locationInUse();
         }
@@ -299,6 +301,7 @@ class WarehouseLocationController extends Controller
             && (
                 WarehouseRack::query()->where('warehouse_zone_id', $location->id)->exists()
                 || WarehouseBin::query()->where('warehouse_zone_id', $location->id)->exists()
+                || WarehousePutawayRule::query()->where('target_zone_id', $location->id)->exists()
             )
         ) {
             throw $this->locationInUse();
