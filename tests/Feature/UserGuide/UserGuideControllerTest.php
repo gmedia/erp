@@ -175,6 +175,29 @@ test('page-help anchors panduan subscriptions menemukan section (bukan fallback)
     expect(array_unique($summaries))->toHaveCount(3);
 });
 
+test('page-help anchors panduan advanced-manufacturing menemukan section (bukan fallback)', function () {
+    $map = (string) file_get_contents(base_path('resources/js/lib/page-help-map.ts'));
+    $sections = [
+        'work-centers',
+        'bom-routings',
+        'capacity-requirements-planning',
+        'qc-inspections',
+        'subcontract-orders',
+        'production-cost-variance',
+    ];
+
+    foreach ($sections as $section) {
+        expect($map)->toContain("advanced-manufacturing#{$section}'");
+
+        $payload = getJson("/api/user-guide/advanced-manufacturing/summary?section={$section}")
+            ->assertOk()
+            ->json('data');
+
+        expect($payload['section'])->toBe($section)
+            ->and($payload['summary'])->not->toBe('');
+    }
+});
+
 test('page-help-map anchors have no numeric prefix and match a level-2 headingSlug of the guide', function () {
     $source = (string) file_get_contents(resource_path('js/lib/page-help-map.ts'));
     preg_match_all("/'(?<slug>[a-z0-9-]+)#(?<section>[^']+)'/", $source, $matches, PREG_SET_ORDER);

@@ -34,6 +34,18 @@ type ReceiveItemState = {
     unit_cost: string;
 };
 
+function normalizeUnitCost(value: string): string {
+    const trimmed = value.trim();
+
+    if (trimmed === '') {
+        return '0';
+    }
+
+    const parsed = Number(trimmed);
+
+    return Number.isFinite(parsed) ? parsed.toFixed(2) : trimmed;
+}
+
 function todayIso(): string {
     const now = new Date();
     const month = String(now.getMonth() + 1).padStart(2, '0');
@@ -110,7 +122,7 @@ export function SubcontractReceiveDialog({
             product_id: item.product_id,
             received_qty: item.received_qty.trim() || '0',
             scrap_qty: item.scrap_qty.trim() || '0',
-            unit_cost: item.unit_cost.trim() || '0',
+            unit_cost: normalizeUnitCost(item.unit_cost),
         })),
     });
 
