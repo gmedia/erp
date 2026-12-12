@@ -2,11 +2,13 @@
 
 namespace App\Actions\DeliveryOrders;
 
+use App\Exceptions\ApiErrorException;
 use App\Models\DeliveryOrder;
 use App\Models\DeliveryOrderItem;
 use App\Models\FiscalYear;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
+use App\Models\WarehousePickTask;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
@@ -86,6 +88,8 @@ class SaveDeliveryOrderDraftAction
                 ]);
             }
 
+            $this->assertNotLockedByActivePickWave($locked, $header, $items);
+
             /** @var SalesOrder $order */
             $order = SalesOrder::query()->whereKey($locked->sales_order_id)->lockForUpdate()->firstOrFail();
             $this->assertSalesOrderOpen($order);
@@ -125,6 +129,29 @@ class SaveDeliveryOrderDraftAction
             throw ValidationException::withMessages([
                 'sales_order_id' => [__('delivery_orders.sales_order_not_deliverable')],
             ])->status(422);
+        }
+    }
+
+    /**
+     * DO yang pernah direferensikan tugas picking tidak boleh diubah gudangnya atau dibuatkan ulang
+     * barisnya; baris task tetap memakai `delivery_order_id`/`delivery_order_item_id` (FK RESTRICT)
+     * sehingga mengganti baris akan menghasilkan HTTP 500, termasuk wave completed/cancelled.
+     */
+    private function assertNotLockedByActivePickWave(DeliveryOrder $delivery, array $header, ?array $items): void
+    {
+        $warehouseChanged = isset($header['warehouse_id'])
+            && (int) $header['warehouse_id'] !== (int) $delivery->warehouse_id;
+
+        if (! $warehouseChanged && $items === null) {
+            return;
+        }
+
+        $inUse = WarehousePickTask::query()
+            ->where('delivery_order_id', $delivery->id)
+            ->exists();
+
+        if ($inUse) {
+            throw ApiErrorException::translated(422, 'wms.pick_wave_in_use', 'wms_api.pick_wave_in_use');
         }
     }
 
@@ -209,12 +236,25 @@ class SaveDeliveryOrderDraftAction
 
     private function deliveredQtyExcluding(int $salesOrderItemId, ?int $exceptDeliveryId): string
     {
-        $sum = DeliveryOrderItem::query()
+        $quantities = DeliveryOrderItem::query()
             ->where('sales_order_item_id', $salesOrderItemId)
             ->when($exceptDeliveryId !== null, fn ($q) => $q->where('delivery_order_id', '!=', $exceptDeliveryId))
             ->whereHas('deliveryOrder', fn ($query) => $query->where('status', '!=', DeliveryOrder::STATUS_CANCELLED))
-            ->sum('quantity_delivered');
+            ->pluck('quantity_delivered');
 
-        return number_format((float) $sum, 2, '.', '');
+        // BCMath murni (tanpa cast float) agar total kuantitas besar tidak kehilangan presisi.
+        $sum = '0.00';
+
+        foreach ($quantities as $quantity) {
+            $text = is_scalar($quantity) ? trim((string) $quantity) : '';
+
+            if ($text === '' || ! is_numeric($text)) {
+                continue;
+            }
+
+            $sum = bcadd($sum, $text, 2);
+        }
+
+        return $sum;
     }
 }
