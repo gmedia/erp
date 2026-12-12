@@ -38,6 +38,13 @@ class SubcontractOrderGuard
         }
     }
 
+    public function assertReceivable(SubcontractOrder $order): void
+    {
+        if ($order->status !== SubcontractOrder::STATUS_IN_PROGRESS) {
+            throw ApiErrorException::translated(422, 'manufacturing.subcontract_order_not_receivable', 'manufacturing.subcontract_order_not_receivable');
+        }
+    }
+
     public function assertHasItems(SubcontractOrder $order): void
     {
         if (! $order->items()->exists()) {

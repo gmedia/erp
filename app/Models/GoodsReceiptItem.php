@@ -11,7 +11,8 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property int $goods_receipt_id
- * @property int $purchase_order_item_id
+ * @property int|null $purchase_order_item_id
+ * @property int|null $subcontract_order_item_id
  * @property int $product_id
  * @property int $unit_id
  * @property int|null $warehouse_bin_id
@@ -24,8 +25,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property-read GoodsReceipt $goodsReceipt
  * @property-read Product $product
- * @property-read PurchaseOrderItem $purchaseOrderItem
+ * @property-read PurchaseOrderItem|null $purchaseOrderItem
  * @property-read Unit $unit
+ * @property-read SubcontractOrderItem|null $subcontractOrderItem
  * @property-read WarehouseBin|null $warehouseBin
  *
  * @method static \Database\Factories\GoodsReceiptItemFactory factory($count = null, $state = [])
@@ -60,6 +62,7 @@ class GoodsReceiptItem extends Model
     protected $fillable = [
         'goods_receipt_id',
         'purchase_order_item_id',
+        'subcontract_order_item_id',
         'product_id',
         'unit_id',
         'warehouse_bin_id',
@@ -89,6 +92,11 @@ class GoodsReceiptItem extends Model
     public function purchaseOrderItem(): BelongsTo
     {
         return $this->belongsTo(PurchaseOrderItem::class);
+    }
+
+    public function subcontractOrderItem(): BelongsTo
+    {
+        return $this->belongsTo(SubcontractOrderItem::class);
     }
 
     public function product(): BelongsTo

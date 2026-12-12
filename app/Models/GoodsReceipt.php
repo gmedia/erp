@@ -20,7 +20,9 @@ use Illuminate\Support\Carbon;
  * @property string $currency
  * @property numeric $exchange_rate
  * @property numeric|null $base_total_cost
- * @property int $purchase_order_id
+ * @property int|null $purchase_order_id
+ * @property int|null $subcontract_order_id
+ * @property numeric $subcontract_conversion_cost
  * @property int $warehouse_id
  * @property Carbon $receipt_date
  * @property string|null $supplier_delivery_note
@@ -41,6 +43,7 @@ use Illuminate\Support\Carbon;
  * @property-read PurchaseOrder $purchaseOrder
  * @property-read Employee|null $receiver
  * @property-read Warehouse $warehouse
+ * @property-read SubcontractOrder|null $subcontractOrder
  *
  * @method static \Database\Factories\GoodsReceiptFactory factory($count = null, $state = [])
  * @method static \Illuminate\Database\Eloquent\Builder<static>|GoodsReceipt newModelQuery()
@@ -77,12 +80,14 @@ class GoodsReceipt extends Model
     protected $fillable = [
         'gr_number',
         'purchase_order_id',
+        'subcontract_order_id',
         'warehouse_id',
         'receipt_date',
         'supplier_delivery_note',
         'currency',
         'exchange_rate',
         'base_total_cost',
+        'subcontract_conversion_cost',
         'status',
         'notes',
         'journal_entry_id',
@@ -100,11 +105,18 @@ class GoodsReceipt extends Model
         'confirmed_at' => 'datetime',
         'exchange_rate' => 'decimal:6',
         'base_total_cost' => 'decimal:2',
+        'subcontract_order_id' => 'integer',
+        'subcontract_conversion_cost' => 'decimal:2',
     ];
 
     public function purchaseOrder(): BelongsTo
     {
         return $this->belongsTo(PurchaseOrder::class);
+    }
+
+    public function subcontractOrder(): BelongsTo
+    {
+        return $this->belongsTo(SubcontractOrder::class);
     }
 
     public function warehouse(): BelongsTo

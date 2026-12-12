@@ -86,4 +86,12 @@ class Warehouse extends Model
     {
         return $this->hasMany(WarehouseBin::class);
     }
+
+    /**
+     * @return HasMany<GoodsReceipt, $this>
+     */
+    public function goodsReceipts(): HasMany
+    {
+        return $this->hasMany(GoodsReceipt::class);
+    }
 }

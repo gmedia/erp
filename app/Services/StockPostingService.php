@@ -248,6 +248,52 @@ class StockPostingService
         $this->rebuildBalances($scopes);
     }
 
+    /**
+     * Penerimaan barang jadi subkontrak (T6B-PR6, #1344): movement masuk `goods_receipt` per baris
+     * barang diterima, dihitung murni dengan BCMath (kuantitas & biaya dibulatkan ke skala ledger 2).
+     * Lot/serial dialokasikan lewat {@see AllocateStockLotsService} seperti penerimaan pembelian.
+     */
+    public function postSubcontractFinishedGoodsReceipt(GoodsReceipt $goodsReceipt, ?int $warehouseBinId = null): void
+    {
+        if ($goodsReceipt->status !== 'confirmed') {
+            return;
+        }
+
+        $goodsReceipt->loadMissing('items.product');
+        $scopes = [];
+
+        foreach ($goodsReceipt->items as $item) {
+            $quantity = BcMath::round($this->decimalString((string) $item->quantity_accepted), 2);
+
+            if (bccomp($quantity, '0', 2) <= 0) {
+                continue;
+            }
+
+            $movement = $this->record([
+                'movement_type' => 'goods_receipt',
+                'reference_type' => GoodsReceipt::class,
+                'reference_id' => $goodsReceipt->id,
+                'reference_number' => $goodsReceipt->gr_number,
+                'source_line_id' => (int) $item->id,
+                'warehouse_id' => (int) $goodsReceipt->warehouse_id,
+                'warehouse_bin_id' => $warehouseBinId,
+                'product_id' => (int) $item->product_id,
+                'quantity_in' => $quantity,
+                'quantity_out' => '0',
+                'unit_cost' => BcMath::round($this->decimalString((string) $item->unit_price), 2),
+                'notes' => $goodsReceipt->notes,
+                'moved_at' => $goodsReceipt->receipt_date->copy()->startOfDay(),
+                'created_by' => $goodsReceipt->confirmed_by ?? Auth::id(),
+            ], $item->product);
+
+            $this->allocateLots($movement, 'inbound', 'goods_receipt_items', (int) $item->id);
+
+            $scopes[] = [(int) $item->product_id, (int) $goodsReceipt->warehouse_id];
+        }
+
+        $this->rebuildBalances($scopes);
+    }
+
     public function postSupplierReturn(SupplierReturn $supplierReturn): void
     {
         if ($supplierReturn->status !== 'confirmed') {

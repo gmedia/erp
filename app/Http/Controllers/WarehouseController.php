@@ -89,6 +89,15 @@ class WarehouseController extends Controller
             throw ApiErrorException::translated(422, 'wms.warehouse_in_use', 'wms.warehouse_in_use');
         }
 
+        // FK goods_receipts.warehouse_id bersifat RESTRICT: gudang yang sudah menerima barang tidak boleh dihapus.
+        if ($warehouse->goodsReceipts()->exists()) {
+            throw ApiErrorException::translated(
+                422,
+                'wms.warehouse_has_goods_receipts',
+                'wms.warehouse_has_goods_receipts',
+            );
+        }
+
         if (WarehousePutawayRule::query()->where('warehouse_id', $warehouse->id)->exists()) {
             throw ApiErrorException::translated(
                 422,
