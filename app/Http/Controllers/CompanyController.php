@@ -9,6 +9,7 @@ use App\Http\Requests\Companies\StoreCompanyRequest;
 use App\Http\Requests\Companies\UpdateCompanyRequest;
 use App\Http\Resources\Companies\CompanyResource;
 use App\Models\ApDisbursementBatch;
+use App\Models\BankReconciliationRule;
 use App\Models\BankStatementImport;
 use App\Models\Company;
 use App\Models\ConsolidationElimination;
@@ -192,6 +193,15 @@ class CompanyController extends Controller
                 422,
                 'company.has_bank_statement_imports',
                 'company.cannot_delete_has_bank_statement_imports',
+            );
+        }
+
+        // FK bank_reconciliation_rules.company_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
+        if (BankReconciliationRule::query()->where('company_id', $company->id)->exists()) {
+            throw ApiErrorException::translated(
+                422,
+                'company.has_bank_reconciliation_rules',
+                'company.cannot_delete_has_bank_reconciliation_rules',
             );
         }
 
