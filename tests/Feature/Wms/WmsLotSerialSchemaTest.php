@@ -178,8 +178,20 @@ it('down() migrasi lot serial melepas tabel dan tiga kolom products, lalu up() m
         : null;
     $rolledBackQcInspectionPlan = false;
 
+    $qcLotDispositionFile = '2027_01_12_000004_create_qc_lot_dispositions_table.php';
+    $qcLotDisposition = is_file(database_path("migrations/{$qcLotDispositionFile}"))
+        ? wmsMigration($qcLotDispositionFile)
+        : null;
+    $rolledBackQcLotDisposition = false;
+
     try {
         Schema::disableForeignKeyConstraints();
+
+        // T6B-PR4 menambah FK qc_lot_dispositions ke product_lots dan qc_inspections; lepas paling akhir dibuat.
+        if ($qcLotDisposition !== null && Schema::hasTable('qc_lot_dispositions')) {
+            $qcLotDisposition->down();
+            $rolledBackQcLotDisposition = true;
+        }
 
         // T6B-PR3 menambah FK qc_inspections.product_lot_id -> product_lots; lepas anak sebelum induk.
         if ($qcInspection !== null && Schema::hasTable('qc_inspections')) {
@@ -214,6 +226,10 @@ it('down() migrasi lot serial melepas tabel dan tiga kolom products, lalu up() m
 
             if ($rolledBackQcInspection && $qcInspection !== null) {
                 $qcInspection->up();
+            }
+
+            if ($rolledBackQcLotDisposition && $qcLotDisposition !== null) {
+                $qcLotDisposition->up();
             }
         } finally {
             Schema::enableForeignKeyConstraints();
