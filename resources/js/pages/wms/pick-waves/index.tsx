@@ -14,11 +14,12 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { CreateWaveDialog } from '@/components/wms/CreateWaveDialog';
-import type {
-    PaginatedResponse,
-    PickWave,
-    WarehouseOption,
-} from '@/components/wms/wms-types';
+import {
+    useWmsListTable,
+    useWmsWarehouseOptions,
+    wmsPaginationProps,
+} from '@/components/wms/wms-list';
+import type { PaginatedResponse, PickWave } from '@/components/wms/wms-types';
 import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
@@ -53,21 +54,18 @@ export default function WmsPickWavesPage() {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
 
-    const [page, setPage] = useState(1);
-    const [perPage, setPerPage] = useState(25);
-    const [search, setSearch] = useState('');
+    const {
+        page,
+        perPage,
+        search,
+        setPage,
+        onPageSizeChange,
+        onSearchChange,
+        resetSearch,
+    } = useWmsListTable();
     const [createOpen, setCreateOpen] = useState(false);
 
-    const warehouses = useQuery({
-        queryKey: ['wms-pick-waves', 'warehouses'],
-        queryFn: async () => {
-            const { data } = await axios.get<
-                PaginatedResponse<WarehouseOption>
-            >('/api/warehouses', { params: { per_page: 100 } });
-
-            return data.data;
-        },
-    });
+    const warehouses = useWmsWarehouseOptions('wms-pick-waves');
 
     const waves = useQuery({
         queryKey: ['wms-pick-waves', 'list', page, perPage, search],
@@ -203,31 +201,15 @@ export default function WmsPickWavesPage() {
                 <DataTable<PickWave>
                     columns={columns}
                     data={waves.data?.data ?? []}
-                    pagination={{
-                        page: meta?.current_page ?? 1,
-                        per_page: meta?.per_page ?? 25,
-                        total: meta?.total ?? 0,
-                        last_page: meta?.last_page ?? 1,
-                        from: meta?.from ?? 0,
-                        to: meta?.to ?? 0,
-                    }}
+                    pagination={wmsPaginationProps(meta)}
                     onPageChange={setPage}
-                    onPageSizeChange={(value) => {
-                        setPerPage(value);
-                        setPage(1);
-                    }}
-                    onSearchChange={(value) => {
-                        setSearch(value);
-                        setPage(1);
-                    }}
+                    onPageSizeChange={onPageSizeChange}
+                    onSearchChange={onSearchChange}
                     filterValue={search}
                     searchPlaceholder={t('common.search')}
                     filters={{}}
                     onFilterChange={() => undefined}
-                    onResetFilters={() => {
-                        setSearch('');
-                        setPage(1);
-                    }}
+                    onResetFilters={resetSearch}
                     isLoading={waves.isLoading}
                     entityName={t('page.wms_pick_waves.title')}
                     getExtraActionItems={(wave) => [

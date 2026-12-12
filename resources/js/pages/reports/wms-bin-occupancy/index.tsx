@@ -19,11 +19,13 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import type {
-    PaginatedResponse,
-    WarehouseOption,
-    WmsZone,
-} from '@/components/wms/wms-types';
+import { WarehouseSelect } from '@/components/wms/WarehouseSelect';
+import {
+    useWmsListTable,
+    useWmsWarehouseOptions,
+    wmsPaginationProps,
+} from '@/components/wms/wms-list';
+import type { PaginatedResponse, WmsZone } from '@/components/wms/wms-types';
 import { useTranslation } from '@/contexts/i18n-context';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
@@ -107,24 +109,21 @@ function SummaryCard({
 export default function WmsBinOccupancyReportPage() {
     const { t } = useTranslation();
 
-    const [page, setPage] = useState(1);
-    const [perPage, setPerPage] = useState(25);
-    const [search, setSearch] = useState('');
+    const {
+        page,
+        perPage,
+        search,
+        setPage,
+        onPageSizeChange,
+        onSearchChange,
+        resetSearch,
+    } = useWmsListTable();
     const [warehouseId, setWarehouseId] = useState('');
     const [zoneId, setZoneId] = useState('');
     const [onlyEmpty, setOnlyEmpty] = useState(false);
     const [onlyOverCapacity, setOnlyOverCapacity] = useState(false);
 
-    const warehouses = useQuery({
-        queryKey: ['wms-bin-occupancy', 'warehouses'],
-        queryFn: async () => {
-            const { data } = await axios.get<
-                PaginatedResponse<WarehouseOption>
-            >('/api/warehouses', { params: { per_page: 100 } });
-
-            return data.data;
-        },
-    });
+    const warehouses = useWmsWarehouseOptions('wms-bin-occupancy');
 
     const zones = useQuery({
         queryKey: ['wms-bin-occupancy', 'zones', warehouseId],
@@ -336,37 +335,17 @@ export default function WmsBinOccupancyReportPage() {
                 <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-end">
                     <div className="space-y-1.5 lg:w-64">
                         <Label>{t('page.wms_locations.warehouse')}</Label>
-                        <Select
-                            value={warehouseId || 'all'}
-                            onValueChange={(value) => {
-                                setWarehouseId(value === 'all' ? '' : value);
+                        <WarehouseSelect
+                            value={warehouseId}
+                            onChange={(value) => {
+                                setWarehouseId(value);
                                 setZoneId('');
                                 setPage(1);
                             }}
-                        >
-                            <SelectTrigger>
-                                <SelectValue
-                                    placeholder={t(
-                                        'page.wms_locations.all_warehouses',
-                                    )}
-                                />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="all">
-                                    {t('page.wms_locations.all_warehouses')}
-                                </SelectItem>
-                                {(warehouses.data ?? []).map((warehouse) => (
-                                    <SelectItem
-                                        key={warehouse.id}
-                                        value={String(warehouse.id)}
-                                    >
-                                        {warehouse.code
-                                            ? `${warehouse.code} — ${warehouse.name}`
-                                            : warehouse.name}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                            warehouses={warehouses.data ?? []}
+                            placeholder={t('page.wms_locations.all_warehouses')}
+                            allLabel={t('page.wms_locations.all_warehouses')}
+                        />
                     </div>
 
                     <div className="space-y-1.5 lg:w-64">
@@ -453,33 +432,19 @@ export default function WmsBinOccupancyReportPage() {
                 <DataTable<BinOccupancyRow>
                     columns={columns}
                     data={report.data?.data ?? []}
-                    pagination={{
-                        page: meta?.current_page ?? 1,
-                        per_page: meta?.per_page ?? 25,
-                        total: meta?.total ?? 0,
-                        last_page: meta?.last_page ?? 1,
-                        from: meta?.from ?? 0,
-                        to: meta?.to ?? 0,
-                    }}
+                    pagination={wmsPaginationProps(meta)}
                     onPageChange={setPage}
-                    onPageSizeChange={(value) => {
-                        setPerPage(value);
-                        setPage(1);
-                    }}
-                    onSearchChange={(value) => {
-                        setSearch(value);
-                        setPage(1);
-                    }}
+                    onPageSizeChange={onPageSizeChange}
+                    onSearchChange={onSearchChange}
                     filterValue={search}
                     filters={{}}
                     onFilterChange={() => undefined}
                     onResetFilters={() => {
-                        setSearch('');
+                        resetSearch();
                         setWarehouseId('');
                         setZoneId('');
                         setOnlyEmpty(false);
                         setOnlyOverCapacity(false);
-                        setPage(1);
                     }}
                     isLoading={report.isLoading}
                     entityName={t('page.wms_bin_occupancy.title')}
