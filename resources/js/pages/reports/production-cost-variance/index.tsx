@@ -1,11 +1,12 @@
 'use client';
 
 import { KpiCard } from '@/components/common/KpiCard';
-import { PageHeader } from '@/components/common/PageHeader';
 import { useListTable } from '@/components/common/list-table';
 import { ManufacturingDataTable } from '@/components/manufacturing/ManufacturingDataTable';
 import { ManufacturingReportFilterBar } from '@/components/manufacturing/ManufacturingFilterBar';
+import { ManufacturingPageShell } from '@/components/manufacturing/ManufacturingPageShell';
 import { currentMonthRange } from '@/components/manufacturing/date-range';
+import { paginateManufacturingRows } from '@/components/manufacturing/manufacturing-pagination';
 import {
     ManufacturingEmptyState,
     ManufacturingErrorAlert,
@@ -14,7 +15,6 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { useTranslation } from '@/contexts/i18n-context';
-import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
 import type {
     ProductionCostVarianceResult,
@@ -36,7 +36,6 @@ import {
     TrendingUp,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Helmet } from 'react-helmet-async';
 
 function money(value: string | number): string {
     return formatCurrencyByRegionalSettings(value);
@@ -96,14 +95,10 @@ export default function ProductionCostVarianceReportPage() {
         enabled: startDate !== '' && endDate !== '',
     });
 
-    const rows = query.data?.production_orders ?? [];
-    const totalRows = rows.length;
-    const perPage = table.perPage;
-    const lastPage = Math.max(1, Math.ceil(totalRows / perPage));
-    const currentPage = Math.min(table.page, lastPage);
-    const from = totalRows === 0 ? 0 : (currentPage - 1) * perPage + 1;
-    const to = Math.min(currentPage * perPage, totalRows);
-    const pagedRows = rows.slice(from === 0 ? 0 : from - 1, to);
+    const { pagedRows, meta } = paginateManufacturingRows(
+        query.data?.production_orders ?? [],
+        table,
+    );
 
     const summary = query.data?.summary;
 
@@ -230,160 +225,127 @@ export default function ProductionCostVarianceReportPage() {
     );
 
     return (
-        <AppLayout>
-            <Helmet>
-                <title>{t('page.production_cost_variance.title')}</title>
-            </Helmet>
-
-            <div className="space-y-6 p-4 md:p-6">
-                <PageHeader
-                    title={t('page.production_cost_variance.title')}
-                    description={t('page.production_cost_variance.description')}
-                    meta={
-                        query.data
-                            ? t('page.production_cost_variance.period', {
-                                  start: query.data.period.start_date,
-                                  end: query.data.period.end_date,
-                                  days: String(query.data.period.days),
-                              })
-                            : undefined
-                    }
+        <ManufacturingPageShell
+            title={t('page.production_cost_variance.title')}
+            description={t('page.production_cost_variance.description')}
+            meta={
+                query.data
+                    ? t('page.production_cost_variance.period', {
+                          start: query.data.period.start_date,
+                          end: query.data.period.end_date,
+                          days: String(query.data.period.days),
+                      })
+                    : undefined
+            }
+        >
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+                <KpiCard
+                    title={t('page.production_cost_variance.summary_orders')}
+                    icon={ClipboardList}
+                    formattedValue={String(summary?.total_orders ?? 0)}
+                    iconColor="text-primary"
                 />
-
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
-                    <KpiCard
-                        title={t(
-                            'page.production_cost_variance.summary_orders',
-                        )}
-                        icon={ClipboardList}
-                        formattedValue={String(summary?.total_orders ?? 0)}
-                        iconColor="text-primary"
-                    />
-                    <KpiCard
-                        title={t(
-                            'page.production_cost_variance.summary_unfavorable',
-                        )}
-                        icon={AlertTriangle}
-                        formattedValue={String(
-                            summary?.unfavorable_orders ?? 0,
-                        )}
-                        iconColor="text-warning"
-                    />
-                    <KpiCard
-                        title={t(
-                            'page.production_cost_variance.summary_standard',
-                        )}
-                        icon={Scale}
-                        formattedValue={money(
-                            summary?.total_standard_cost ?? '0',
-                        )}
-                        iconColor="text-info"
-                    />
-                    <KpiCard
-                        title={t(
-                            'page.production_cost_variance.summary_actual',
-                        )}
-                        icon={BadgeDollarSign}
-                        formattedValue={money(
-                            summary?.total_actual_cost ?? '0',
-                        )}
-                        iconColor="text-primary"
-                    />
-                    <KpiCard
-                        title={t(
-                            'page.production_cost_variance.summary_variance',
-                        )}
-                        icon={
-                            Number(summary?.total_variance ?? '0') >= 0
-                                ? TrendingUp
-                                : TrendingDown
-                        }
-                        formattedValue={money(summary?.total_variance ?? '0')}
-                        iconColor="text-warning"
-                    />
-                    <KpiCard
-                        title={t(
-                            'page.production_cost_variance.summary_variance_pct',
-                        )}
-                        icon={ChartNoAxesCombined}
-                        formattedValue={`${summary?.variance_pct ?? '0.00'}%`}
-                        iconColor="text-success"
-                    />
-                </div>
-
-                <ManufacturingReportFilterBar
-                    startDate={startDate}
-                    endDate={endDate}
-                    onStartChange={(value) => {
-                        setStartDate(value);
-                        table.setPage(1);
-                    }}
-                    onEndChange={(value) => {
-                        setEndDate(value);
-                        table.setPage(1);
-                    }}
-                    branchId={branchId}
-                    onBranchChange={(value) => {
-                        setBranchId(value);
-                        table.setPage(1);
-                    }}
+                <KpiCard
+                    title={t(
+                        'page.production_cost_variance.summary_unfavorable',
+                    )}
+                    icon={AlertTriangle}
+                    formattedValue={String(summary?.unfavorable_orders ?? 0)}
+                    iconColor="text-warning"
                 />
-
-                {query.isError ? (
-                    <ManufacturingErrorAlert
-                        error={query.error}
-                        onRetry={() => void query.refetch()}
-                        title={t('page.production_cost_variance.load_error')}
-                    />
-                ) : null}
-
-                {query.data?.assumptions.actual_labor ? (
-                    <Alert>
-                        <AlertTitle>
-                            {t(
-                                'page.production_cost_variance.assumptions_title',
-                            )}
-                        </AlertTitle>
-                        <AlertDescription>
-                            {t('page.production_cost_variance.labor_note')}
-                        </AlertDescription>
-                    </Alert>
-                ) : null}
-
-                <ManufacturingDataTable<ProductionCostVarianceRow>
-                    columns={columns}
-                    data={pagedRows}
-                    meta={{
-                        current_page: currentPage,
-                        per_page: perPage,
-                        total: totalRows,
-                        last_page: lastPage,
-                        from: from === 0 ? null : from,
-                        to: to === 0 ? null : to,
-                    }}
-                    table={table}
-                    isLoading={query.isLoading}
-                    entityName={t('page.production_cost_variance.title')}
-                    hideSearch
-                    mobileLayout="table"
-                    emptyState={
-                        <ManufacturingEmptyState
-                            title={t(
-                                'page.production_cost_variance.empty_title',
-                            )}
-                            description={t(
-                                'page.production_cost_variance.empty_description',
-                            )}
-                        />
+                <KpiCard
+                    title={t('page.production_cost_variance.summary_standard')}
+                    icon={Scale}
+                    formattedValue={money(summary?.total_standard_cost ?? '0')}
+                    iconColor="text-info"
+                />
+                <KpiCard
+                    title={t('page.production_cost_variance.summary_actual')}
+                    icon={BadgeDollarSign}
+                    formattedValue={money(summary?.total_actual_cost ?? '0')}
+                    iconColor="text-primary"
+                />
+                <KpiCard
+                    title={t('page.production_cost_variance.summary_variance')}
+                    icon={
+                        Number(summary?.total_variance ?? '0') >= 0
+                            ? TrendingUp
+                            : TrendingDown
                     }
-                    onResetFilters={() => {
-                        setStartDate(initialRange.start);
-                        setEndDate(initialRange.end);
-                        setBranchId('');
-                        table.setPage(1);
-                    }}
+                    formattedValue={money(summary?.total_variance ?? '0')}
+                    iconColor="text-warning"
+                />
+                <KpiCard
+                    title={t(
+                        'page.production_cost_variance.summary_variance_pct',
+                    )}
+                    icon={ChartNoAxesCombined}
+                    formattedValue={`${summary?.variance_pct ?? '0.00'}%`}
+                    iconColor="text-success"
                 />
             </div>
-        </AppLayout>
+
+            <ManufacturingReportFilterBar
+                startDate={startDate}
+                endDate={endDate}
+                onStartChange={(value) => {
+                    setStartDate(value);
+                    table.setPage(1);
+                }}
+                onEndChange={(value) => {
+                    setEndDate(value);
+                    table.setPage(1);
+                }}
+                branchId={branchId}
+                onBranchChange={(value) => {
+                    setBranchId(value);
+                    table.setPage(1);
+                }}
+            />
+
+            {query.isError ? (
+                <ManufacturingErrorAlert
+                    error={query.error}
+                    onRetry={() => void query.refetch()}
+                    title={t('page.production_cost_variance.load_error')}
+                />
+            ) : null}
+
+            {query.data?.assumptions.actual_labor ? (
+                <Alert>
+                    <AlertTitle>
+                        {t('page.production_cost_variance.assumptions_title')}
+                    </AlertTitle>
+                    <AlertDescription>
+                        {t('page.production_cost_variance.labor_note')}
+                    </AlertDescription>
+                </Alert>
+            ) : null}
+
+            <ManufacturingDataTable<ProductionCostVarianceRow>
+                columns={columns}
+                data={pagedRows}
+                meta={meta}
+                table={table}
+                isLoading={query.isLoading}
+                entityName={t('page.production_cost_variance.title')}
+                hideSearch
+                mobileLayout="table"
+                emptyState={
+                    <ManufacturingEmptyState
+                        title={t('page.production_cost_variance.empty_title')}
+                        description={t(
+                            'page.production_cost_variance.empty_description',
+                        )}
+                    />
+                }
+                onResetFilters={() => {
+                    setStartDate(initialRange.start);
+                    setEndDate(initialRange.end);
+                    setBranchId('');
+                    table.setPage(1);
+                }}
+            />
+        </ManufacturingPageShell>
     );
 }
