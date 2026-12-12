@@ -58,6 +58,9 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `fx.effective_to_before_from` | 422 | `POST/PUT /api/exchange-rates` (kunci pesan validasi pada `effective_to`) | The effective end date must be on or after the effective start date. |
 | `company.cannot_delete_default` | 422 | `DELETE /api/companies/{company}` | The default company cannot be deleted. |
 | `company.has_branches` | 422 | `DELETE /api/companies/{company}` | This company still has branches and cannot be deleted. |
+| `company.has_portal_accounts` | 422 | `DELETE /api/companies/{company}` | This company still has portal accounts and cannot be deleted. |
+| `customer.has_portal_accounts` | 422 | `DELETE /api/customers/{customer}` | This customer still has a portal account and cannot be deleted. |
+| `supplier.has_portal_accounts` | 422 | `DELETE /api/suppliers/{supplier}` | This supplier still has a portal account and cannot be deleted. |
 | `company.has_subsidiaries` | 422 | `DELETE /api/companies/{company}` | This company still has subsidiaries and cannot be deleted. |
 | `company.has_employments` | 422 | `DELETE /api/companies/{company}` | The company still has employment records and cannot be deleted. |
 | `company.has_consolidation` | 422 | `DELETE /api/companies/{company}` | The company is used in consolidation runs and cannot be deleted. |
@@ -176,6 +179,12 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `wms.pick_qty_exceeds_requested` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/tasks/{warehousePickTask}/confirm-pick` | The picked quantity cannot exceed the requested quantity. |
 | `wms.pick_scan_bin_mismatch` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/tasks/{warehousePickTask}/confirm-pick` | The scanned bin code does not match the task source bin. |
 | `wms.pick_scan_product_mismatch` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/tasks/{warehousePickTask}/confirm-pick` | The scanned product or lot code does not match the task. |
+| `wms.pick_wave_staging_bin_required` | 422 | `POST /api/warehouse-pick-waves` | Batch picking requires a staging bin on the wave. |
+| `wms.pick_wave_staging_bin_inactive` | 422 | `POST /api/warehouse-pick-waves` | The selected staging bin is inactive. |
+| `wms.sortation_already_confirmed` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/confirm-sortation` | The sortation allocation has already been confirmed. |
+| `wms.sortation_qty_exceeds_allocated` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/confirm-sortation` | The sorted quantity cannot exceed the allocated quantity. |
+| `wms.sortation_task_not_picked` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/confirm-sortation` | Sortation can only be confirmed for fully picked tasks. |
+| `wms.sortation_qty_exceeds_picked` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/confirm-sortation` | The total sorted quantity cannot exceed the task picked quantity. |
 | `wms.pick_wave_in_use` | 422 | `DELETE /api/warehouse-locations/bins/{warehouseBin}`, `DELETE /api/warehouses/{warehouse}`, `DELETE /api/companies/{company}`, `DELETE /api/products/{product}`, `DELETE /api/delivery-orders/{delivery_order}`, `PUT /api/delivery-orders/{delivery_order}` | This record is still referenced by an active warehouse pick wave or task. |
 | `crm.lead_already_converted` | 422 | `PUT /api/crm-leads/{lead}`, `DELETE /api/crm-leads/{lead}`, `POST /api/crm-leads/{lead}/convert` | This lead has already been converted. |
 | `crm.lead_unqualified` | 422 | `POST /api/crm-leads/{lead}/convert` | Unqualified leads cannot be converted. |
@@ -367,6 +376,16 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `subscription.branch_required` | 422 | `POST /api/subscription-billing-runs/execute`, `POST /api/subscription-billing-records/{billingRecord}/retry` (langganan tanpa cabang) | The branch is required. |
 | `concurrency.conflict` | 409 | `POST /api/subscription-billing-runs/execute`, `POST /api/subscription-billing-records/{billingRecord}/retry` (penagihan periode yang sama sedang diproses) | The data is being processed by another user. Reload the page and try again. |
 | `manufacturing.mrp_branch_required` | 422 | `POST /api/mrp-runs/{mrpRun}/generate` | The warehouse of this MRP line has no branch, so a draft document cannot be created. Assign a branch to the warehouse first. |
+| `manufacturing.work_center_not_found` | 422 | `POST /api/bom-routings`, `PUT /api/bom-routings/{bomRouting}` | The selected work center was not found in this company. (field `operations.*.work_center_id`) |
+| `manufacturing.work_center_inactive` | 422 | `POST /api/bom-routings`, `PUT /api/bom-routings/{bomRouting}` | The selected work center is inactive and cannot be used in a routing. |
+| `manufacturing.work_center_in_use` | 422 | `DELETE /api/work-centers/{workCenter}` | This work center is used by BOM routing operations and cannot be deleted. |
+| `manufacturing.bill_of_material_not_found` | 422 | `POST /api/bom-routings` | The selected BOM line was not found in this company. (field `bill_of_material_id`) |
+| `manufacturing.bom_routing_in_use` | 422 | `PUT /api/boms/{bom}`, `DELETE /api/boms/{bom}` | This BOM is used by a routing and cannot be changed or deleted. |
+| `manufacturing.bom_version_must_be_active` | 422 | `POST /api/bom-routings`, `PUT /api/bom-routings/{bomRouting}` | Only an active BOM version can have a routing. (field `bill_of_material_id`) |
+| `manufacturing.scope_mismatch` | 422 | `POST /api/bom-routings`, `PUT /api/bom-routings/{bomRouting}` | The selected record belongs to a different branch. (field `bill_of_material_id`) |
+| `company.has_work_centers` | 422 | `DELETE /api/companies/{company}` | This company still has work centers and cannot be deleted. |
+| `company.has_bom_routings` | 422 | `DELETE /api/companies/{company}` | This company still has BOM routings and cannot be deleted. |
+| `branch.has_work_centers` | 422 | `DELETE /api/branches/{branch}` | This branch still has work centers and cannot be deleted. |
 | `intercompany.same_company_not_allowed` | 422 | `POST /api/intercompany-transactions`, `PUT /api/intercompany-transactions/{intercompany_transaction}` | Source and target company must be different. Use inter-branch clearing for transfers within one company. |
 | `intercompany.company_inactive` | 422 | `POST`/`PUT /api/intercompany-transactions` | Both the source and target company must exist and be active. |
 | `intercompany.currency_inactive` | 422 | `POST`/`PUT /api/intercompany-transactions` | The selected currency is not active. |
@@ -462,6 +481,9 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `pos.terminal_has_active_shift` | 422 | `PUT /api/pos/terminals/{posTerminal}` | This POS terminal still has an open or closing-review shift. Close the shift before changing its branch, warehouse, or cash drawer account. |
 | `pos.warehouse_branch_mismatch` | 422 | `POST /api/pos/terminals`, `PUT /api/pos/terminals/{posTerminal}` | The selected warehouse does not belong to the terminal branch. |
 | `portal.disabled` | 403 | `POST /api/portal/v1/auth/login`, seluruh `/api/portal/v1/*` | Portal access is disabled for this installation. |
+| `portal.resource_not_found` | 404 | Seluruh endpoint resource `/api/portal/v1/customer/*` dan `/api/portal/v1/vendor/*` | The requested portal record was not found. |
+| `portal.payment_gateway_unavailable` | 422 | `POST /api/portal/v1/customer/invoices/{invoiceUlid}/pay` | Online payment is not available for this company. |
+| `portal.tax_invoice_not_available` | 422 | `GET /api/portal/v1/customer/invoices/{invoiceUlid}/tax-invoice` | A tax invoice is not yet available for this invoice. |
 | `portal.invalid_credentials` | 401 | `POST /api/portal/v1/auth/login` | Invalid portal credentials. |
 | `portal.account_inactive` | 403 | `POST /api/portal/v1/auth/login`, seluruh `/api/portal/v1/*` | This portal account is inactive. |
 | `portal.external_account_required` | 403 | seluruh `/api/portal/v1/*` | This endpoint requires an external portal account. |

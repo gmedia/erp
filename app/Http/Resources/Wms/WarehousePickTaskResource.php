@@ -64,6 +64,7 @@ class WarehousePickTaskResource extends JsonResource
                 'id' => $this->resource->pickedBy->id,
                 'name' => $this->resource->pickedBy->name,
             ]),
+            'allocations' => WarehousePickTaskAllocationResource::collection($this->whenLoaded('allocations')),
             'created_at' => $this->resource->created_at,
             'updated_at' => $this->resource->updated_at,
         ];

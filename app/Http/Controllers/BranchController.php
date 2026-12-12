@@ -16,6 +16,7 @@ use App\Models\Branch;
 use App\Models\Company;
 use App\Models\IntercompanyTransaction;
 use App\Models\SubcontractOrder;
+use App\Models\WorkCenter;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -84,6 +85,11 @@ class BranchController extends Controller
         // FK subcontract_orders.branch_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
         if (SubcontractOrder::query()->where('branch_id', $branch->id)->exists()) {
             throw ApiErrorException::translated(422, 'branch.has_subcontract_orders', 'branch.cannot_delete_has_subcontract_orders');
+        }
+
+        // FK work_centers.branch_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
+        if (WorkCenter::query()->where('branch_id', $branch->id)->exists()) {
+            throw ApiErrorException::translated(422, 'branch.has_work_centers', 'branch.cannot_delete_has_work_centers');
         }
 
         return $this->destroyModel($branch);

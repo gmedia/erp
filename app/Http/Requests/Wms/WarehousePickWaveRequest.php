@@ -57,6 +57,12 @@ class WarehousePickWaveRequest extends AuthorizedFormRequest
      */
     public function rules(): array
     {
+        if ($this->routeIs('warehouse-pick-waves.eligible-delivery-orders')) {
+            return [
+                'warehouse_id' => ['required', 'integer', 'min:1'],
+            ];
+        }
+
         if ($this->isMethodSafe()) {
             return [
                 'warehouse_id' => ['nullable', 'integer', 'min:1'],
@@ -84,6 +90,14 @@ class WarehousePickWaveRequest extends AuthorizedFormRequest
                 'bin_code' => ['nullable', 'string', 'max:80'],
                 'product_code' => ['nullable', 'string', 'max:80'],
                 'lot_number' => ['nullable', 'string', 'max:80'],
+            ];
+        }
+
+        if ($this->routeIs('warehouse-pick-waves.confirm-sortation')) {
+            return [
+                'allocations' => ['required', 'array', 'min:1', 'max:200'],
+                'allocations.*.ulid' => ['required', 'string', 'size:26', 'distinct'],
+                'allocations.*.sorted_qty' => ['nullable', 'string', 'regex:/^\d{1,14}(\.\d{1,4})?$/'],
             ];
         }
 
