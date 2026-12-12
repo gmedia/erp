@@ -6,6 +6,7 @@ use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
+use App\Http\Controllers\Concerns\ScopesQcRecords;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Manufacturing\QcInspectionRequest;
 use App\Http\Requests\Manufacturing\RecordQcInspectionRequest;
@@ -24,7 +25,6 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * CRUD catatan inspeksi mutu + perekaman hasil (T6B-PR3, #1334).
@@ -37,6 +37,7 @@ class QcInspectionController extends Controller
 {
     use ResolvesBranchScope;
     use ResolvesCompanyScope;
+    use ScopesQcRecords;
 
     public function index(QcInspectionRequest $request): JsonResponse
     {
@@ -288,33 +289,6 @@ class QcInspectionController extends Controller
         return $this->resolveBranchScope(null) ?? $branchId;
     }
 
-    private function assertBranchScope(int $companyId, ?int $branchId): void
-    {
-        if ($branchId === null) {
-            return;
-        }
-
-        $branch = Branch::query()->whereKey($branchId)->first(['id', 'company_id']);
-
-        if ($branch === null) {
-            throw $this->scopeMismatch();
-        }
-
-        $branchCompanyId = $branch->company_id !== null
-            ? (int) $branch->company_id
-            : app(CompanyScopeResolver::class)->defaultCompanyId();
-
-        if ($branchCompanyId !== $companyId) {
-            throw $this->scopeMismatch();
-        }
-
-        $allowedBranchId = $this->resolveBranchScope(null);
-
-        if ($allowedBranchId !== null && $branchId !== $allowedBranchId) {
-            throw $this->scopeMismatch();
-        }
-    }
-
     /**
      * @return int|null cabang rencana (null bila rencana lintas cabang / tidak dipakai)
      */
@@ -437,39 +411,9 @@ class QcInspectionController extends Controller
         }
     }
 
-    private function ensureAccessible(Request $request, QcInspection $inspection): void
-    {
-        if ((int) $inspection->company_id !== $this->activeCompanyId($request)) {
-            throw new NotFoundHttpException;
-        }
-
-        $allowedBranchId = $this->resolveBranchScope(null);
-        $branchId = $inspection->getAttribute('branch_id');
-
-        if ($allowedBranchId !== null && $branchId !== null && (int) $branchId !== $allowedBranchId) {
-            throw new NotFoundHttpException;
-        }
-    }
-
-    private function scopeMismatch(): ApiErrorException
-    {
-        return ApiErrorException::translated(422, 'qc.scope_mismatch', 'qc_api.scope_mismatch');
-    }
-
     private function sourceMismatch(): ApiErrorException
     {
         return ApiErrorException::translated(422, 'qc.source_mismatch', 'qc_api.source_mismatch');
-    }
-
-    private function intOrNull(mixed $value): ?int
-    {
-        if (! is_scalar($value)) {
-            return null;
-        }
-
-        $id = filter_var($value, FILTER_VALIDATE_INT);
-
-        return $id === false || $id < 1 ? null : (int) $id;
     }
 
     /**
