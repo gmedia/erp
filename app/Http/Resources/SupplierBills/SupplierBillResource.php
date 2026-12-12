@@ -45,6 +45,7 @@ class SupplierBillResource extends JsonResource
             $items = $billItems
                 ->map(fn (SupplierBillItem $item) => [
                     'id' => $item->id,
+                    'purchase_order_item_id' => $item->purchase_order_item_id,
                     'product_id' => $item->product_id,
                     'product_name' => $item->product?->name,
                     'account_id' => $item->account_id,

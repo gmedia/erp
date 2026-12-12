@@ -42,6 +42,9 @@ class SyncSupplierBillItemsAction
                 'tax_percent' => $taxPercent,
                 'line_total' => $this->calculateLineTotal($quantity, $unitPrice, $discountPercent, $taxPercent),
                 'goods_receipt_item_id' => $item['goods_receipt_item_id'] ?? null,
+                // Tautan baris PO (tagihan vendor, #1295) wajib ikut tersimpan saat staf AP
+                // menyunting/mengonfirmasi; tanpa ini sisa kuantitas PO kembali penuh (tagih ganda).
+                'purchase_order_item_id' => $item['purchase_order_item_id'] ?? null,
                 'project_id' => $item['project_id'] ?? null,
                 'project_task_id' => ($item['project_id'] ?? null) !== null ? ($item['project_task_id'] ?? null) : null,
                 'notes' => $item['notes'] ?? null,

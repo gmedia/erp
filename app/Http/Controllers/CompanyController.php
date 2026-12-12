@@ -9,6 +9,7 @@ use App\Http\Requests\Companies\StoreCompanyRequest;
 use App\Http\Requests\Companies\UpdateCompanyRequest;
 use App\Http\Resources\Companies\CompanyResource;
 use App\Models\ApDisbursementBatch;
+use App\Models\BankReconciliationRule;
 use App\Models\BankStatementImport;
 use App\Models\Company;
 use App\Models\ConsolidationElimination;
@@ -20,6 +21,9 @@ use App\Models\PortalAccount;
 use App\Models\QcInspection;
 use App\Models\QcInspectionPlan;
 use App\Models\WarehouseBin;
+use App\Models\WarehousePickTask;
+use App\Models\WarehousePickWave;
+use App\Models\WarehousePutawayRule;
 use App\Models\WarehouseRack;
 use App\Models\WarehouseZone;
 use App\Support\BrandingStorage;
@@ -197,6 +201,15 @@ class CompanyController extends Controller
             );
         }
 
+        // FK bank_reconciliation_rules.company_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
+        if (BankReconciliationRule::query()->where('company_id', $company->id)->exists()) {
+            throw ApiErrorException::translated(
+                422,
+                'company.has_bank_reconciliation_rules',
+                'company.cannot_delete_has_bank_reconciliation_rules',
+            );
+        }
+
         // FK employments.company_id bersifat CASCADE: tanpa guard ini data kepegawaian ikut terhapus diam-diam.
         if ($company->employments()->exists()) {
             throw ApiErrorException::translated(422, 'company.has_employments', 'company.cannot_delete_has_employments');
@@ -215,6 +228,12 @@ class CompanyController extends Controller
         // FK portal_accounts.company_id bersifat RESTRICT: tolak dengan 422 in-use, bukan 500.
         if (PortalAccount::query()->where('company_id', $company->id)->exists()) {
             throw ApiErrorException::translated(422, 'company.has_portal_accounts', 'company.cannot_delete_has_portal_accounts');
+        }
+
+        // FK wave/tugas picking memakai RESTRICT: tolak dengan 422 in-use, bukan 500.
+        if (WarehousePickWave::query()->where('company_id', $company->id)->exists()
+            || WarehousePickTask::query()->where('company_id', $company->id)->exists()) {
+            throw ApiErrorException::translated(422, 'wms.pick_wave_in_use', 'wms_api.pick_wave_in_use');
         }
 
         // FK pjap_configs/pjap_submissions.company_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
@@ -236,6 +255,15 @@ class CompanyController extends Controller
                 422,
                 'company.has_warehouse_locations',
                 'company.cannot_delete_has_warehouse_locations',
+            );
+        }
+
+        // FK warehouse_putaway_rules.company_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
+        if (WarehousePutawayRule::query()->where('company_id', $company->id)->exists()) {
+            throw ApiErrorException::translated(
+                422,
+                'company.has_putaway_rules',
+                'wms_api.company_has_putaway_rules',
             );
         }
 

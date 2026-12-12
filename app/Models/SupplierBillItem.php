@@ -12,6 +12,7 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property int $supplier_bill_id
+ * @property int|null $purchase_order_item_id
  * @property int|null $product_id
  * @property int $account_id
  * @property string $description
@@ -29,6 +30,7 @@ use Illuminate\Support\Carbon;
  * @property-read Account $account
  * @property-read GoodsReceiptItem|null $goodsReceiptItem
  * @property-read Product|null $product
+ * @property-read PurchaseOrderItem|null $purchaseOrderItem
  * @property-read SupplierBill $supplierBill
  *
  * @method static \Database\Factories\SupplierBillItemFactory factory($count = null, $state = [])
@@ -64,6 +66,7 @@ class SupplierBillItem extends Model
      */
     protected $fillable = [
         'supplier_bill_id',
+        'purchase_order_item_id',
         'product_id',
         'account_id',
         'description',
@@ -81,6 +84,14 @@ class SupplierBillItem extends Model
     public function supplierBill(): BelongsTo
     {
         return $this->belongsTo(SupplierBill::class);
+    }
+
+    /**
+     * Baris PO yang ditagih (T5B-PR4, #1295), dipakai untuk validasi kuantitas/harga.
+     */
+    public function purchaseOrderItem(): BelongsTo
+    {
+        return $this->belongsTo(PurchaseOrderItem::class);
     }
 
     public function product(): BelongsTo

@@ -64,7 +64,7 @@ Seluruh `76` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna
 | [user-guide-mobile-app.md](./user-guide-mobile-app.md) | Rilis & Unduh Aplikasi Mobile |
 | [user-guide-webhooks-api-keys.md](./user-guide-webhooks-api-keys.md) | Kunci API Terlingkup & Webhook |
 | [user-guide-payment-gateways.md](./user-guide-payment-gateways.md) | Payment Gateway (Pembayaran Online) |
-| [user-guide-external-portals.md](./user-guide-external-portals.md) | Portal Eksternal Pelanggan (Login, Faktur & Pembayaran Online, Pesanan, Akun Portal) |
+| [user-guide-external-portals.md](./user-guide-external-portals.md) | Portal Eksternal Pelanggan & Vendor (Login, Faktur & Pembayaran Online, Pesanan, Tagihan & Pencairan Vendor, Akun Portal) |
 
 ### Persetujuan & Pipeline
 
