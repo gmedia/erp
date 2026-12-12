@@ -2,14 +2,15 @@
 
 namespace App\Actions\DeliveryOrders;
 
+use App\Actions\Concerns\ResolvesOpenFiscalYear;
 use App\Exceptions\ApiErrorException;
 use App\Models\DeliveryOrder;
 use App\Models\DeliveryOrderItem;
-use App\Models\FiscalYear;
 use App\Models\Product;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Models\WarehousePickTask;
+use App\Models\WarehousePickTaskAllocation;
 use App\Services\Wms\BinAllocationService;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Support\Carbon;
@@ -26,6 +27,8 @@ use Illuminate\Validation\ValidationException;
  */
 class SaveDeliveryOrderDraftAction
 {
+    use ResolvesOpenFiscalYear;
+
     private const ALLOWED_SO_STATUSES = [
         SalesOrder::STATUS_CONFIRMED,
         SalesOrder::STATUS_PARTIALLY_DELIVERED,
@@ -49,7 +52,7 @@ class SaveDeliveryOrderDraftAction
             $this->assertSalesOrderOpen($order);
 
             $deliveryDate = Carbon::parse((string) $header['delivery_date']);
-            $fiscalYearId = $this->fiscalYearIdFor($deliveryDate);
+            $fiscalYearId = $this->fiscalYearIdFor($deliveryDate, 'delivery_date', 'delivery_orders.fiscal_year_not_open');
 
             $delivery = DeliveryOrder::query()->create([
                 'delivery_number' => $this->numbers->execute($order->branch_id, $deliveryDate, $order->company_id),
@@ -114,7 +117,7 @@ class SaveDeliveryOrderDraftAction
             $locked->forceFill(array_merge([
                 'warehouse_id' => isset($header['warehouse_id']) ? (int) $header['warehouse_id'] : $locked->warehouse_id,
                 'delivery_date' => $deliveryDate->toDateString(),
-                'fiscal_year_id' => $this->fiscalYearIdFor($deliveryDate),
+                'fiscal_year_id' => $this->fiscalYearIdFor($deliveryDate, 'delivery_date', 'delivery_orders.fiscal_year_not_open'),
             ], $headerUpdates))->save();
 
             if ($items !== null) {
@@ -151,27 +154,14 @@ class SaveDeliveryOrderDraftAction
 
         $inUse = WarehousePickTask::query()
             ->where('delivery_order_id', $delivery->id)
-            ->exists();
+            ->exists()
+            || WarehousePickTaskAllocation::query()
+                ->where('delivery_order_id', $delivery->id)
+                ->exists();
 
         if ($inUse) {
             throw ApiErrorException::translated(422, 'wms.pick_wave_in_use', 'wms_api.pick_wave_in_use');
         }
-    }
-
-    private function fiscalYearIdFor(Carbon $date): int
-    {
-        $fiscalYear = FiscalYear::query()
-            ->where('start_date', '<=', $date->toDateString())
-            ->where('end_date', '>=', $date->toDateString())
-            ->first();
-
-        if ($fiscalYear === null || ! $fiscalYear->isOpen()) {
-            throw ValidationException::withMessages([
-                'delivery_date' => [__('delivery_orders.fiscal_year_not_open')],
-            ])->status(422);
-        }
-
-        return (int) $fiscalYear->id;
     }
 
     /**

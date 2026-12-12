@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Wms\CancelWarehousePickWaveAction;
+use App\Actions\Wms\ConfirmWarehousePickSortationAction;
 use App\Actions\Wms\ConfirmWarehousePickTaskAction;
 use App\Actions\Wms\CreateWarehousePickWaveAction;
 use App\Actions\Wms\ReleaseWarehousePickWaveAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Wms\WarehousePickWaveRequest;
+use App\Http\Resources\Wms\WarehousePickListResource;
 use App\Http\Resources\Wms\WarehousePickTaskResource;
 use App\Http\Resources\Wms\WarehousePickWaveResource;
 use App\Models\User;
@@ -34,6 +36,7 @@ class WarehousePickWaveController extends Controller
         private readonly CreateWarehousePickWaveAction $createWave,
         private readonly ReleaseWarehousePickWaveAction $releaseWave,
         private readonly ConfirmWarehousePickTaskAction $confirmPick,
+        private readonly ConfirmWarehousePickSortationAction $confirmSortation,
         private readonly CancelWarehousePickWaveAction $cancelWave,
     ) {}
 
@@ -96,6 +99,34 @@ class WarehousePickWaveController extends Controller
     public function show(WarehousePickWaveRequest $request, WarehousePickWave $warehousePickWave): JsonResponse
     {
         return (new WarehousePickWaveResource($this->loadWave($warehousePickWave)))->response();
+    }
+
+    public function pickList(WarehousePickWaveRequest $request, WarehousePickWave $warehousePickWave): JsonResponse
+    {
+        $wave = $warehousePickWave->load([
+            'warehouse',
+            'stagingBin',
+            'tasks' => fn ($query) => $query->orderBy('pick_sequence')->orderBy('id'),
+            'tasks.product',
+            'tasks.lot',
+            'tasks.sourceBin.zone',
+            'tasks.sourceBin.rack',
+            'tasks.allocations.deliveryOrder',
+            'tasks.allocations.targetStagingBin',
+        ]);
+
+        return (new WarehousePickListResource($wave))->response();
+    }
+
+    public function confirmSortation(WarehousePickWaveRequest $request, WarehousePickWave $warehousePickWave): JsonResponse
+    {
+        $wave = $this->confirmSortation->execute(
+            $warehousePickWave,
+            $request->validated(),
+            $this->currentUser(),
+        );
+
+        return (new WarehousePickWaveResource($wave))->response();
     }
 
     public function release(WarehousePickWaveRequest $request, WarehousePickWave $warehousePickWave): JsonResponse
@@ -166,6 +197,8 @@ class WarehousePickWaveController extends Controller
             'tasks.sourceBin',
             'tasks.targetStagingBin',
             'tasks.pickedBy',
+            'tasks.allocations.deliveryOrder',
+            'tasks.allocations.targetStagingBin',
         ]);
     }
 

@@ -12,6 +12,7 @@ use App\Models\StockMovement;
 use App\Models\Warehouse;
 use App\Models\WarehouseBin;
 use App\Models\WarehousePickTask;
+use App\Models\WarehousePickTaskAllocation;
 use App\Models\WarehousePickWave;
 use App\Models\WarehousePutawayRule;
 use App\Models\WarehouseRack;
@@ -152,7 +153,8 @@ class WarehouseLocationController extends Controller
                 ->where(fn (Builder $query) => $query
                     ->where('source_bin_id', $warehouseBin->id)
                     ->orWhere('target_staging_bin_id', $warehouseBin->id))
-                ->exists();
+                ->exists()
+            || WarehousePickTaskAllocation::query()->where('target_staging_bin_id', $warehouseBin->id)->exists();
 
         if ($usedByPickWave) {
             throw $this->pickWaveInUse();
