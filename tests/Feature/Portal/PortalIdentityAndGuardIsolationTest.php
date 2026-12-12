@@ -532,9 +532,25 @@ describe('admin back-office & anti-IDOR lintas perusahaan', function () {
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.ulid', $world['account']->ulid)
-            ->assertJsonPath('data.0.id', $world['account']->id);
+            ->assertJsonPath('data.0.id', $world['account']->id)
+            ->assertJsonPath('meta.company.id', $world['company']->id)
+            ->assertJsonPath('meta.company.portal_enabled', false);
 
         expect($other['account']->company_id)->not->toBe($world['account']->company_id);
+    });
+
+    test('meta daftar akun menandai gerbang portal perusahaan aktif', function () {
+        $world = portalWorld();
+        enablePortal($world['company']);
+
+        $admin = portalAdmin($world['company']);
+        Sanctum::actingAs($admin, ['*']);
+
+        getJson('/api/portal-accounts')
+            ->assertOk()
+            ->assertJsonPath('meta.company.id', $world['company']->id)
+            ->assertJsonPath('meta.company.name', $world['company']->name)
+            ->assertJsonPath('meta.company.portal_enabled', true);
     });
 
     test('admin lintas perusahaan tidak dapat show, update, atau destroy via ULID', function () {

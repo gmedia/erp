@@ -1585,6 +1585,7 @@ class MenuSeeder extends Seeder
                     'api_key',
                     'webhook',
                     'payment_gateway_config',
+                    'portal_accounts',
                 ],
                 'icon' => 'Shield',
                 'url' => null,
@@ -1642,6 +1643,19 @@ class MenuSeeder extends Seeder
                         ],
                         'icon' => 'WalletCards',
                         'url' => 'admin/payment-gateways',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'portal_accounts',
+                        'display_name' => 'Portal Accounts',
+                        'permissions' => [
+                            'portal_accounts',
+                            'portal_accounts.create',
+                            'portal_accounts.edit',
+                            'portal_accounts.delete',
+                        ],
+                        'icon' => 'UserCog',
+                        'url' => 'portal-accounts',
                         'child' => [],
                     ],
                     [
