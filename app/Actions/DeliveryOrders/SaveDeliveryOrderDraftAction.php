@@ -2,11 +2,15 @@
 
 namespace App\Actions\DeliveryOrders;
 
+use App\Exceptions\ApiErrorException;
 use App\Models\DeliveryOrder;
 use App\Models\DeliveryOrderItem;
 use App\Models\FiscalYear;
+use App\Models\Product;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
+use App\Models\WarehousePickTask;
+use App\Services\Wms\BinAllocationService;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
@@ -29,11 +33,12 @@ class SaveDeliveryOrderDraftAction
 
     public function __construct(
         private readonly GenerateDeliveryOrderNumberAction $numbers,
+        private readonly BinAllocationService $bins,
     ) {}
 
     /**
      * @param  array<string, mixed>  $header
-     * @param  list<array{sales_order_item_id:int, quantity_delivered:string|int|float, unit_id?:int|null, notes?:string|null}>  $items
+     * @param  list<array{sales_order_item_id:int, quantity_delivered:string|int|float, unit_id?:int|null, warehouse_bin_id?:int|null, auto_allocate_bin?:bool, notes?:string|null}>  $items
      */
     public function create(SalesOrder $salesOrder, array $header, array $items, ?int $createdBy): DeliveryOrder
     {
@@ -72,7 +77,7 @@ class SaveDeliveryOrderDraftAction
 
     /**
      * @param  array<string, mixed>  $header
-     * @param  list<array{sales_order_item_id:int, quantity_delivered:string|int|float, unit_id?:int|null, notes?:string|null}>|null  $items
+     * @param  list<array{sales_order_item_id:int, quantity_delivered:string|int|float, unit_id?:int|null, warehouse_bin_id?:int|null, auto_allocate_bin?:bool, notes?:string|null}>|null  $items
      */
     public function update(DeliveryOrder $deliveryOrder, array $header, ?array $items): DeliveryOrder
     {
@@ -85,6 +90,8 @@ class SaveDeliveryOrderDraftAction
                     'status' => [__('delivery_orders.only_draft_editable')],
                 ]);
             }
+
+            $this->assertNotLockedByActivePickWave($locked, $header, $items);
 
             /** @var SalesOrder $order */
             $order = SalesOrder::query()->whereKey($locked->sales_order_id)->lockForUpdate()->firstOrFail();
@@ -128,6 +135,29 @@ class SaveDeliveryOrderDraftAction
         }
     }
 
+    /**
+     * DO yang pernah direferensikan tugas picking tidak boleh diubah gudangnya atau dibuatkan ulang
+     * barisnya; baris task tetap memakai `delivery_order_id`/`delivery_order_item_id` (FK RESTRICT)
+     * sehingga mengganti baris akan menghasilkan HTTP 500, termasuk wave completed/cancelled.
+     */
+    private function assertNotLockedByActivePickWave(DeliveryOrder $delivery, array $header, ?array $items): void
+    {
+        $warehouseChanged = isset($header['warehouse_id'])
+            && (int) $header['warehouse_id'] !== (int) $delivery->warehouse_id;
+
+        if (! $warehouseChanged && $items === null) {
+            return;
+        }
+
+        $inUse = WarehousePickTask::query()
+            ->where('delivery_order_id', $delivery->id)
+            ->exists();
+
+        if ($inUse) {
+            throw ApiErrorException::translated(422, 'wms.pick_wave_in_use', 'wms_api.pick_wave_in_use');
+        }
+    }
+
     private function fiscalYearIdFor(Carbon $date): int
     {
         $fiscalYear = FiscalYear::query()
@@ -145,7 +175,7 @@ class SaveDeliveryOrderDraftAction
     }
 
     /**
-     * @param  list<array{sales_order_item_id:int, quantity_delivered:string|int|float, unit_id?:int|null, notes?:string|null}>  $items
+     * @param  list<array{sales_order_item_id:int, quantity_delivered:string|int|float, unit_id?:int|null, warehouse_bin_id?:int|null, auto_allocate_bin?:bool, notes?:string|null}>  $items
      */
     private function syncItems(DeliveryOrder $delivery, SalesOrder $order, array $items): void
     {
@@ -193,11 +223,32 @@ class SaveDeliveryOrderDraftAction
                 ])->status(422);
             }
 
+            $product = $soItem->product;
+
+            if (! $product instanceof Product) {
+                throw ValidationException::withMessages([
+                    'items' => [__('delivery_orders.item_not_stockable')],
+                ])->status(422);
+            }
+
+            // T5C1-PR3: bin opsional/aditif; null = picking level gudang seperti sebelumnya.
+            $binId = isset($row['warehouse_bin_id']) ? (int) $row['warehouse_bin_id'] : null;
+
+            $warehouseBinId = $this->bins->resolvePickingBin(
+                warehouseId: (int) $delivery->warehouse_id,
+                companyId: $delivery->company_id !== null ? (int) $delivery->company_id : null,
+                product: $product,
+                quantity: $quantity,
+                binId: $binId,
+                autoAllocate: (bool) ($row['auto_allocate_bin'] ?? false),
+            );
+
             DeliveryOrderItem::query()->create([
                 'delivery_order_id' => $delivery->id,
                 'sales_order_item_id' => $soItem->id,
                 'product_id' => (int) $soItem->product_id,
                 'unit_id' => $row['unit_id'] ?? $soItem->unit_id,
+                'warehouse_bin_id' => $warehouseBinId,
                 'quantity_ordered' => (string) $soItem->quantity,
                 'quantity_delivered' => $quantity,
                 'unit_cost' => 0,
@@ -209,12 +260,25 @@ class SaveDeliveryOrderDraftAction
 
     private function deliveredQtyExcluding(int $salesOrderItemId, ?int $exceptDeliveryId): string
     {
-        $sum = DeliveryOrderItem::query()
+        $quantities = DeliveryOrderItem::query()
             ->where('sales_order_item_id', $salesOrderItemId)
             ->when($exceptDeliveryId !== null, fn ($q) => $q->where('delivery_order_id', '!=', $exceptDeliveryId))
             ->whereHas('deliveryOrder', fn ($query) => $query->where('status', '!=', DeliveryOrder::STATUS_CANCELLED))
-            ->sum('quantity_delivered');
+            ->pluck('quantity_delivered');
 
-        return number_format((float) $sum, 2, '.', '');
+        // BCMath murni (tanpa cast float) agar total kuantitas besar tidak kehilangan presisi.
+        $sum = '0.00';
+
+        foreach ($quantities as $quantity) {
+            $text = is_scalar($quantity) ? trim((string) $quantity) : '';
+
+            if ($text === '' || ! is_numeric($text)) {
+                continue;
+            }
+
+            $sum = bcadd($sum, $text, 2);
+        }
+
+        return $sum;
     }
 }

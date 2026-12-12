@@ -1,6 +1,7 @@
 import { FORMAT_LOCALE } from '@/utils/formatters';
 import { memo, useCallback, useEffect, useState } from 'react';
 
+import { StatementMatchingDialog } from '@/components/bank-reconciliations/StatementMatchingDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -42,6 +43,7 @@ import {
     CheckCircle2,
     Link2,
     Link2Off,
+    ListChecks,
     Loader2,
     Search,
     Sparkles,
@@ -106,6 +108,8 @@ export const BankReconciliationWorkspace =
             );
             const [autoMatchLoading, setAutoMatchLoading] = useState(false);
             const [completeLoading, setCompleteLoading] = useState(false);
+            const [statementMatchingOpen, setStatementMatchingOpen] =
+                useState(false);
 
             const [currentDifference, setCurrentDifference] = useState<number>(
                 bankReconciliation.difference,
@@ -482,6 +486,16 @@ export const BankReconciliationWorkspace =
                                         <Button
                                             variant="outline"
                                             size="sm"
+                                            onClick={() =>
+                                                setStatementMatchingOpen(true)
+                                            }
+                                        >
+                                            <ListChecks className="mr-2 size-4" />
+                                            Statement Lines
+                                        </Button>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
                                             onClick={handleAutoMatch}
                                             disabled={autoMatchLoading}
                                         >
@@ -840,6 +854,12 @@ export const BankReconciliationWorkspace =
                             </ScrollArea>
                         </DialogContent>
                     </Dialog>
+
+                    <StatementMatchingDialog
+                        bankReconciliation={bankReconciliation}
+                        open={statementMatchingOpen}
+                        onClose={() => setStatementMatchingOpen(false)}
+                    />
 
                     <Dialog
                         open={matchDialogOpen}
