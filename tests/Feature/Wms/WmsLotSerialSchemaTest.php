@@ -161,42 +161,13 @@ it('DocumentLotAllocation memakai morph document_item_type dan document_item_id'
 
 it('down() migrasi lot serial melepas tabel dan tiga kolom products, lalu up() memulihkannya', function () {
     // DDL di MariaDB melakukan implicit commit, jadi rollback transaksi tidak bisa dipakai di sini.
-    // try/finally memastikan skema dipulihkan lewat up() meski asersi gagal, agar shard Pest tidak tercemar.
+    // FK baru dari tabel mana pun ke product_lots (pick task, QC, subkontrak, ...) tidak boleh
+    // memecahkan tes ini: constraint dinonaktifkan selama down(), bukan merollback migrasi dependen
+    // satu per satu. up() lalu memulihkan skema, dan FK checks selalu dinyalakan kembali di finally.
     $migration = wmsMigration('2026_12_20_000020_create_wms_lot_serial_tables.php');
-    $dependentFile = '2026_12_30_000044_extend_production_orders_tables.php';
-    $dependent = is_file(database_path("migrations/{$dependentFile}"))
-        ? wmsMigration($dependentFile)
-        : null;
-    $waveFile = '2027_01_04_000001_create_warehouse_pick_wave_tables.php';
-    $waveDependent = is_file(database_path("migrations/{$waveFile}"))
-        ? wmsMigration($waveFile)
-        : null;
-    $allocationFile = '2027_01_05_000001_create_warehouse_pick_task_allocations_table.php';
-    $allocationDependent = is_file(database_path("migrations/{$allocationFile}"))
-        ? wmsMigration($allocationFile)
-        : null;
-    $rolledBackDependent = false;
-    $rolledBackWave = false;
-    $rolledBackAllocation = false;
 
     try {
-        // Migrasi 000044 menambah FK production_order_items.product_lot_id -> product_lots; lepas dulu sebelum 000020 down().
-        if ($dependent !== null && Schema::hasColumn('production_order_items', 'product_lot_id')) {
-            $dependent->down();
-            $rolledBackDependent = true;
-        }
-
-        // #1318: alokasi sortasi FK -> warehouse_pick_tasks, lalu warehouse_pick_tasks.product_lot_id
-        // -> product_lots. Lepas anak (alokasi) dulu, baru tabel pick task, sebelum product_lots di-drop.
-        if ($allocationDependent !== null && Schema::hasTable('warehouse_pick_task_allocations')) {
-            $allocationDependent->down();
-            $rolledBackAllocation = true;
-        }
-
-        if ($waveDependent !== null && Schema::hasTable('warehouse_pick_tasks')) {
-            $waveDependent->down();
-            $rolledBackWave = true;
-        }
+        Schema::disableForeignKeyConstraints();
 
         $migration->down();
 
@@ -208,20 +179,13 @@ it('down() migrasi lot serial melepas tabel dan tiga kolom products, lalu up() m
             ->and(Schema::hasColumn('products', 'picking_strategy'))->toBeFalse()
             ->and(Schema::hasColumn('products', 'shelf_life_days'))->toBeFalse();
     } finally {
-        if (! Schema::hasTable('product_lots')) {
-            $migration->up();
-        }
-
-        if ($rolledBackWave && $waveDependent !== null) {
-            $waveDependent->up();
-        }
-
-        if ($rolledBackAllocation && $allocationDependent !== null) {
-            $allocationDependent->up();
-        }
-
-        if ($rolledBackDependent && $dependent !== null) {
-            $dependent->up();
+        // try/finally memastikan skema dipulihkan lewat up() meski asersi gagal, agar shard Pest tidak tercemar.
+        try {
+            if (! Schema::hasTable('product_lots')) {
+                $migration->up();
+            }
+        } finally {
+            Schema::enableForeignKeyConstraints();
         }
 
         RefreshDatabaseState::$migrated = false;
