@@ -19,6 +19,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $unit_cost
  * @property string $cogs_amount
  * @property string|null $notes
+ * @property-read DeliveryOrder $deliveryOrder
+ * @property-read SalesOrderItem $salesOrderItem
+ * @property-read Product|null $product
+ * @property-read Unit|null $unit
  */
 class DeliveryOrderItem extends Model
 {
@@ -66,6 +70,9 @@ class DeliveryOrderItem extends Model
         return $this->belongsTo(SalesOrderItem::class);
     }
 
+    /**
+     * @return BelongsTo<Product, $this>
+     */
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
