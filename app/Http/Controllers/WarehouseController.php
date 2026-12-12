@@ -15,6 +15,7 @@ use App\Http\Requests\Warehouses\UpdateWarehouseRequest;
 use App\Http\Resources\Warehouses\WarehouseCollection;
 use App\Http\Resources\Warehouses\WarehouseResource;
 use App\Models\Warehouse;
+use App\Models\WarehousePickWave;
 use App\Models\WarehousePutawayRule;
 use Illuminate\Http\JsonResponse;
 
@@ -78,6 +79,11 @@ class WarehouseController extends Controller
      */
     public function destroy(Warehouse $warehouse): JsonResponse
     {
+        // FK wave/tugas picking memakai RESTRICT: tolak dengan 422 in-use, bukan 500.
+        if (WarehousePickWave::query()->where('warehouse_id', $warehouse->id)->exists()) {
+            throw ApiErrorException::translated(422, 'wms.pick_wave_in_use', 'wms_api.pick_wave_in_use');
+        }
+
         // FK warehouse_zones/racks/bins.warehouse_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
         if ($warehouse->zones()->exists() || $warehouse->racks()->exists() || $warehouse->bins()->exists()) {
             throw ApiErrorException::translated(422, 'wms.warehouse_in_use', 'wms.warehouse_in_use');

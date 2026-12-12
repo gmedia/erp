@@ -163,6 +163,20 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `wms.bin_pick_forbidden` | 422 | `POST/PUT /api/delivery-orders`, dispatch DO ber-bin (`BinAllocationService`) | The selected bin is inactive or not allowed for picking. |
 | `wms.bin_insufficient` | 422 | dispatch DO ber-bin dan pembatalan GR ber-bin (`StockPostingService`) | The selected bin does not have enough stock for this outbound quantity. |
 | `wms.bin_has_stock_documents` | 422 | `DELETE /api/warehouse-bins/{warehouseBin}` | This bin is still referenced by goods receipt or delivery order items and cannot be deleted. |
+| `wms.pick_wave_no_pickable_bin` | 422 | `POST /api/warehouse-pick-waves` | No active pickable bin exists in this warehouse. |
+| `wms.pick_wave_empty` | 422 | `POST /api/warehouse-pick-waves` | The wave has no pickable quantity to plan. |
+| `wms.pick_wave_insufficient_stock` | 422 | `POST /api/warehouse-pick-waves` | Available stock in this warehouse is insufficient to plan the wave. |
+| `wms.pick_wave_delivery_order_ineligible` | 422 | `POST /api/warehouse-pick-waves` | Only draft delivery orders can be added to a pick wave. |
+| `wms.pick_task_already_assigned` | 422 | `POST /api/warehouse-pick-waves` | A delivery order line is already assigned to an active pick wave. |
+| `wms.pick_wave_scope_mismatch` | 422 | `POST /api/warehouse-pick-waves` | The selected field does not belong to the same company and warehouse as the wave. |
+| `wms.pick_wave_not_draft` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/release` | Only draft pick waves can be released. |
+| `wms.pick_wave_not_released` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/tasks/{warehousePickTask}/confirm-pick` | Pick tasks can only be confirmed on released or in-progress waves. |
+| `wms.pick_wave_not_cancellable` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/cancel` | Only active pick waves can be cancelled. |
+| `wms.pick_task_not_pending` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/tasks/{warehousePickTask}/confirm-pick` | Only pending pick tasks can be confirmed. |
+| `wms.pick_qty_exceeds_requested` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/tasks/{warehousePickTask}/confirm-pick` | The picked quantity cannot exceed the requested quantity. |
+| `wms.pick_scan_bin_mismatch` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/tasks/{warehousePickTask}/confirm-pick` | The scanned bin code does not match the task source bin. |
+| `wms.pick_scan_product_mismatch` | 422 | `POST /api/warehouse-pick-waves/{warehousePickWave}/tasks/{warehousePickTask}/confirm-pick` | The scanned product or lot code does not match the task. |
+| `wms.pick_wave_in_use` | 422 | `DELETE /api/warehouse-locations/bins/{warehouseBin}`, `DELETE /api/warehouses/{warehouse}`, `DELETE /api/companies/{company}`, `DELETE /api/products/{product}`, `DELETE /api/delivery-orders/{delivery_order}`, `PUT /api/delivery-orders/{delivery_order}` | This record is still referenced by an active warehouse pick wave or task. |
 | `crm.lead_already_converted` | 422 | `PUT /api/crm-leads/{lead}`, `DELETE /api/crm-leads/{lead}`, `POST /api/crm-leads/{lead}/convert` | This lead has already been converted. |
 | `crm.lead_unqualified` | 422 | `POST /api/crm-leads/{lead}/convert` | Unqualified leads cannot be converted. |
 | `crm.lead_email_required` | 422 | `POST /api/crm-leads/{lead}/convert` | The lead needs an email address to create a customer. |

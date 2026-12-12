@@ -140,6 +140,32 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'warehouse_pick_wave',
+                'display_name' => 'Warehouse Pick Wave',
+                'child' => [
+                    [
+                        'name' => 'warehouse_pick_wave.create',
+                        'display_name' => 'Create Warehouse Pick Wave',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'warehouse_pick_wave.release',
+                        'display_name' => 'Release Warehouse Pick Wave',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'warehouse_pick_wave.confirm_pick',
+                        'display_name' => 'Confirm Warehouse Pick Task',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'warehouse_pick_wave.cancel',
+                        'display_name' => 'Cancel Warehouse Pick Wave',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
                 'name' => 'purchase_request',
                 'display_name' => 'Purchase Request',
                 'child' => [

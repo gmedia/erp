@@ -11,6 +11,8 @@ use App\Models\GoodsReceiptItem;
 use App\Models\StockMovement;
 use App\Models\Warehouse;
 use App\Models\WarehouseBin;
+use App\Models\WarehousePickTask;
+use App\Models\WarehousePickWave;
 use App\Models\WarehousePutawayRule;
 use App\Models\WarehouseRack;
 use App\Models\WarehouseZone;
@@ -142,6 +144,18 @@ class WarehouseLocationController extends Controller
                 'wms.bin_has_stock_documents',
                 'wms_api.bin_has_stock_documents',
             );
+        }
+
+        // FK wave/tugas picking memakai RESTRICT: tolak dengan 422 in-use, bukan 500.
+        $usedByPickWave = WarehousePickWave::query()->where('staging_bin_id', $warehouseBin->id)->exists()
+            || WarehousePickTask::query()
+                ->where(fn (Builder $query) => $query
+                    ->where('source_bin_id', $warehouseBin->id)
+                    ->orWhere('target_staging_bin_id', $warehouseBin->id))
+                ->exists();
+
+        if ($usedByPickWave) {
+            throw $this->pickWaveInUse();
         }
 
         $warehouseBin->delete();
@@ -338,6 +352,23 @@ class WarehouseLocationController extends Controller
                 'wms_api.bin_has_stock_documents',
             );
         }
+
+        // FK wave/tugas picking memakai RESTRICT: bin yang dirujuk wave/tugas tidak boleh dipindah
+        // gudang (cermin `binDestroy()`), tolak 422 in-use alih-alih data hierarki jadi tidak konsisten.
+        if (
+            $location instanceof WarehouseBin
+            && $warehouseChanged
+            && (
+                WarehousePickWave::query()->where('staging_bin_id', $location->id)->exists()
+                || WarehousePickTask::query()
+                    ->where(fn (Builder $query) => $query
+                        ->where('source_bin_id', $location->id)
+                        ->orWhere('target_staging_bin_id', $location->id))
+                    ->exists()
+            )
+        ) {
+            throw $this->pickWaveInUse();
+        }
     }
 
     /**
@@ -459,6 +490,11 @@ class WarehouseLocationController extends Controller
     private function locationInUse(): ApiErrorException
     {
         return ApiErrorException::translated(422, 'wms.location_in_use', 'wms.location_in_use');
+    }
+
+    private function pickWaveInUse(): ApiErrorException
+    {
+        return ApiErrorException::translated(422, 'wms.pick_wave_in_use', 'wms_api.pick_wave_in_use');
     }
 
     /**
