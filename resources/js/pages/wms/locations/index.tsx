@@ -21,21 +21,19 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
     LocationFormDialog,
     type WmsLocationEntity,
 } from '@/components/wms/LocationFormDialog';
+import { WarehouseSelect } from '@/components/wms/WarehouseSelect';
+import {
+    useWmsListTable,
+    useWmsWarehouseOptions,
+    wmsPaginationProps,
+} from '@/components/wms/wms-list';
 import type {
     PaginatedResponse,
-    WarehouseOption,
     WmsBin,
     WmsRack,
     WmsZone,
@@ -55,35 +53,27 @@ const ENDPOINTS: Record<WmsLocationEntity, string> = {
     bin: '/api/warehouse-bins',
 };
 
-function useWarehouses() {
-    return useQuery({
-        queryKey: ['wms-locations', 'warehouses'],
-        queryFn: async () => {
-            const { data } = await axios.get<
-                PaginatedResponse<WarehouseOption>
-            >('/api/warehouses', { params: { per_page: 200 } });
-
-            return data.data;
-        },
-    });
-}
-
 function useLocations<T>(entity: WmsLocationEntity, enabled: boolean) {
-    const [page, setPage] = useState(1);
-    const [perPage, setPerPage] = useState(25);
-    const [search, setSearch] = useState('');
+    const table = useWmsListTable(100);
     const [warehouseId, setWarehouseId] = useState('');
 
     const query = useQuery({
-        queryKey: ['wms-locations', entity, page, perPage, search, warehouseId],
+        queryKey: [
+            'wms-locations',
+            entity,
+            table.page,
+            table.perPage,
+            table.search,
+            warehouseId,
+        ],
         queryFn: async () => {
             const { data } = await axios.get<PaginatedResponse<T>>(
                 ENDPOINTS[entity],
                 {
                     params: {
-                        page,
-                        per_page: perPage,
-                        search: search === '' ? undefined : search,
+                        page: table.page,
+                        per_page: table.perPage,
+                        search: table.search === '' ? undefined : table.search,
                         warehouse_id:
                             warehouseId === '' ? undefined : warehouseId,
                     },
@@ -95,17 +85,7 @@ function useLocations<T>(entity: WmsLocationEntity, enabled: boolean) {
         enabled,
     });
 
-    return {
-        query,
-        page,
-        perPage,
-        search,
-        warehouseId,
-        setPage,
-        setPerPage,
-        setSearch,
-        setWarehouseId,
-    };
+    return { query, ...table, warehouseId, setWarehouseId };
 }
 
 function StatusBadge({ active }: { active: boolean }) {
@@ -164,7 +144,7 @@ export default function WmsLocationsPage() {
     const [editing, setEditing] = useState<LocationRecord | null>(null);
     const [deleting, setDeleting] = useState<LocationRecord | null>(null);
 
-    const warehouses = useWarehouses();
+    const warehouses = useWmsWarehouseOptions('wms-locations');
     const zones = useLocations<WmsZone>('zone', true);
     const racks = useLocations<WmsRack>('rack', true);
     const bins = useLocations<WmsBin>('bin', true);
@@ -295,36 +275,17 @@ export default function WmsLocationsPage() {
                 />
 
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                    <Select
-                        value={active.warehouseId || 'all'}
-                        onValueChange={(value) => {
-                            active.setWarehouseId(value === 'all' ? '' : value);
+                    <WarehouseSelect
+                        value={active.warehouseId}
+                        onChange={(value) => {
+                            active.setWarehouseId(value);
                             active.setPage(1);
                         }}
-                    >
-                        <SelectTrigger className="sm:w-72">
-                            <SelectValue
-                                placeholder={t(
-                                    'page.wms_locations.all_warehouses',
-                                )}
-                            />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">
-                                {t('page.wms_locations.all_warehouses')}
-                            </SelectItem>
-                            {(warehouses.data ?? []).map((warehouse) => (
-                                <SelectItem
-                                    key={warehouse.id}
-                                    value={String(warehouse.id)}
-                                >
-                                    {warehouse.code
-                                        ? `${warehouse.code} — ${warehouse.name}`
-                                        : warehouse.name}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
+                        warehouses={warehouses.data ?? []}
+                        placeholder={t('page.wms_locations.all_warehouses')}
+                        allLabel={t('page.wms_locations.all_warehouses')}
+                        triggerClassName="sm:w-72"
+                    />
                 </div>
 
                 <Tabs
@@ -345,30 +306,16 @@ export default function WmsLocationsPage() {
                 <DataTable<LocationRecord>
                     columns={columns}
                     data={(active.query.data?.data ?? []) as LocationRecord[]}
-                    pagination={{
-                        page: meta?.current_page ?? 1,
-                        per_page: meta?.per_page ?? 25,
-                        total: meta?.total ?? 0,
-                        last_page: meta?.last_page ?? 1,
-                        from: meta?.from ?? 0,
-                        to: meta?.to ?? 0,
-                    }}
+                    pagination={wmsPaginationProps(meta)}
                     onPageChange={active.setPage}
-                    onPageSizeChange={(value) => {
-                        active.setPerPage(value);
-                        active.setPage(1);
-                    }}
-                    onSearchChange={(value) => {
-                        active.setSearch(value);
-                        active.setPage(1);
-                    }}
+                    onPageSizeChange={active.onPageSizeChange}
+                    onSearchChange={active.onSearchChange}
                     filterValue={active.search}
                     filters={{}}
                     onFilterChange={() => undefined}
                     onResetFilters={() => {
-                        active.setSearch('');
+                        active.resetSearch();
                         active.setWarehouseId('');
-                        active.setPage(1);
                     }}
                     isLoading={active.query.isLoading}
                     searchPlaceholder={t('common.search')}

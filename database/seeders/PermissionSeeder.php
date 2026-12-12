@@ -171,6 +171,11 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'wms_bin_occupancy_report',
+                'display_name' => 'WMS Bin Occupancy Report',
+                'child' => [],
+            ],
+            [
                 'name' => 'purchase_request',
                 'display_name' => 'Purchase Request',
                 'child' => [
