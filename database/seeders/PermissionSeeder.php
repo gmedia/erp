@@ -1714,6 +1714,11 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'production_cost_variance_report',
+                'display_name' => 'Production Cost Variance Report',
+                'child' => [],
+            ],
+            [
                 'name' => 'subcontract_order',
                 'display_name' => 'Pesanan Subkontrak',
                 'child' => [
