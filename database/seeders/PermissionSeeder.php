@@ -1700,6 +1700,11 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'manufacturing_crp_report',
+                'display_name' => 'Capacity Requirements Planning (CRP)',
+                'child' => [],
+            ],
+            [
                 'name' => 'work_center',
                 'display_name' => 'Work Center',
                 'child' => [
