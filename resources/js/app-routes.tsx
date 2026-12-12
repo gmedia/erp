@@ -157,6 +157,22 @@ const ManufacturingProductionOrders = lazy(
 );
 const ProjectTimesheets = lazy(() => import('./pages/projects/timesheets'));
 const ManufacturingMrp = lazy(() => import('./pages/mrp/index'));
+const ManufacturingWorkCenters = lazy(
+    () => import('./pages/manufacturing/work-centers/index'),
+);
+const ManufacturingBomRoutings = lazy(
+    () => import('./pages/manufacturing/bom-routings/index'),
+);
+const ManufacturingCrp = lazy(() => import('./pages/manufacturing/crp/index'));
+const ManufacturingQcInspections = lazy(
+    () => import('./pages/manufacturing/qc-inspections/index'),
+);
+const ManufacturingSubcontractOrders = lazy(
+    () => import('./pages/manufacturing/subcontract-orders/index'),
+);
+const ProductionCostVarianceReport = lazy(
+    () => import('./pages/reports/production-cost-variance/index'),
+);
 const HrPayrollRuns = lazy(() => import('./pages/hr/payroll-runs/index'));
 const HrPayrollSettings = lazy(
     () => import('./pages/hr/payroll-settings/index'),
@@ -1058,6 +1074,54 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <ManufacturingMrp />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/manufacturing/work-centers"
+                    element={
+                        <P>
+                            <ManufacturingWorkCenters />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/manufacturing/bom-routings"
+                    element={
+                        <P>
+                            <ManufacturingBomRoutings />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/manufacturing/crp"
+                    element={
+                        <P>
+                            <ManufacturingCrp />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/manufacturing/qc-inspections"
+                    element={
+                        <P>
+                            <ManufacturingQcInspections />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/manufacturing/subcontract-orders"
+                    element={
+                        <P>
+                            <ManufacturingSubcontractOrders />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/reports/production-cost-variance"
+                    element={
+                        <P>
+                            <ProductionCostVarianceReport />
                         </P>
                     }
                 />
