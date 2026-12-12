@@ -56,6 +56,24 @@ async function firstRow<T>(
     return json.data?.[0] ?? null;
 }
 
+async function listRows<T>(
+    page: Page,
+    token: string,
+    path: string,
+): Promise<T[]> {
+    const response = await page.request.get(path, {
+        headers: bearer(token),
+    });
+
+    if (!response.ok()) {
+        return [];
+    }
+
+    const json = (await response.json()) as { data?: T[] };
+
+    return json.data ?? [];
+}
+
 async function postJson(
     page: Page,
     token: string,
@@ -110,7 +128,7 @@ test.describe('Manufacturing — Advanced Manufacturing', () => {
         await expect(row).toBeVisible();
 
         await row.getByRole('button', { name: 'Aksi' }).click();
-        await page.getByRole('menuitem', { name: 'Ubah' }).click();
+        await page.getByRole('menuitem', { name: 'Edit' }).click();
 
         const editDialog = page.getByRole('dialog', {
             name: 'Ubah Pusat Kerja',
@@ -125,7 +143,7 @@ test.describe('Manufacturing — Advanced Manufacturing', () => {
         await expect(updatedRow).toContainText(updatedName);
 
         await updatedRow.getByRole('button', { name: 'Aksi' }).click();
-        await page.getByRole('menuitem', { name: 'Hapus' }).click();
+        await page.getByRole('menuitem', { name: 'Delete' }).click();
         const confirm = page.getByRole('alertdialog');
         await expect(confirm).toBeVisible();
         await confirm.getByRole('button', { name: 'Hapus' }).click();
@@ -270,37 +288,42 @@ test.describe('Manufacturing — Advanced Manufacturing', () => {
             token,
             '/api/suppliers',
         );
-        const product = await firstRow<{ id: number; code: string }>(
-            page,
-            token,
-            '/api/products',
-        );
-        const warehouse = await firstRow<{
-            id: number;
-            name: string;
-            branch_id: number | null;
-        }>(page, token, '/api/warehouses');
+        const stockRows = await listRows<{
+            product: { id: number; code: string } | null;
+            warehouse: {
+                id: number;
+                name: string;
+                branch: { id: number } | null;
+            } | null;
+            quantity_on_hand: string;
+        }>(page, token, '/api/stock-monitor?per_page=100');
 
-        if (supplier === null || product === null || warehouse === null) {
+        const stock = stockRows.find(
+            (row) =>
+                row.product !== null &&
+                row.warehouse !== null &&
+                row.warehouse.branch !== null &&
+                Number(row.quantity_on_hand) >= 5,
+        );
+
+        if (
+            supplier === null ||
+            stock === undefined ||
+            stock.product === null ||
+            stock.warehouse === null ||
+            stock.warehouse.branch === null
+        ) {
             test.skip(
                 true,
-                'Data demo supplier/produk/gudang tidak lengkap untuk subkontrak.',
+                'Data demo supplier/stok gudang tidak lengkap untuk subkontrak.',
             );
+
+            return;
         }
 
-        let branchId = warehouse.branch_id;
-        if (branchId === null) {
-            const branch = await firstRow<{ id: number }>(
-                page,
-                token,
-                '/api/branches',
-            );
-            branchId = branch?.id ?? null;
-        }
-
-        if (branchId === null) {
-            test.skip(true, 'Tidak ada cabang untuk pesanan subkontrak.');
-        }
+        const product = stock.product;
+        const warehouse = stock.warehouse;
+        const branchId = warehouse.branch.id;
 
         const suffix = uniqueSuffix();
         const orderNumber = `SCO-E2E-${suffix}`;
@@ -364,7 +387,7 @@ test.describe('Manufacturing — Advanced Manufacturing', () => {
 
         await expect(
             page.getByRole('row').filter({ hasText: orderNumber }),
-        ).toContainText('Berlangsung');
+        ).toContainText('Sedang Berjalan');
     });
 
     test('production cost variance report renders', async ({ page }) => {
