@@ -2,6 +2,7 @@
 
 namespace App\Actions\Wms;
 
+use App\Actions\Wms\Concerns\ConfirmsWarehousePickTasks;
 use App\Exceptions\ApiErrorException;
 use App\Models\User;
 use App\Models\WarehousePickTask;
@@ -20,6 +21,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 class ConfirmWarehousePickSortationAction
 {
+    use ConfirmsWarehousePickTasks;
+
     private const SCALE = 4;
 
     /**
@@ -140,26 +143,7 @@ class ConfirmWarehousePickSortationAction
                 ])->save();
             }
 
-            if ($lockedWave->status === WarehousePickWave::STATUS_RELEASED) {
-                $lockedWave->status = WarehousePickWave::STATUS_IN_PROGRESS;
-            }
-
-            $hasOpenTasks = WarehousePickTask::query()
-                ->where('warehouse_pick_wave_id', $lockedWave->id)
-                ->where('status', WarehousePickTask::STATUS_PENDING)
-                ->exists();
-
-            $hasPendingSortation = WarehousePickTaskAllocation::query()
-                ->whereHas('task', fn ($query) => $query->where('warehouse_pick_wave_id', $lockedWave->id))
-                ->where('status', WarehousePickTaskAllocation::STATUS_PENDING)
-                ->exists();
-
-            if (! $hasOpenTasks && ! $hasPendingSortation) {
-                $lockedWave->status = WarehousePickWave::STATUS_COMPLETED;
-                $lockedWave->completed_at = Carbon::now();
-            }
-
-            $lockedWave->save();
+            $this->advanceWaveProgress($lockedWave);
 
             return $lockedWave->refresh()->load([
                 'warehouse',
