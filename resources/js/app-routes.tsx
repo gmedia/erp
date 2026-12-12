@@ -4,7 +4,6 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import GuestRoute from './components/guest-route';
 import { PortalRoute } from './components/portal/PortalRoute';
 import ProtectedRoute from './components/protected-route';
-import { PortalAuthProvider } from './contexts/portal-auth-context';
 import { renderModuleRoutes } from './route-modules/module-routes';
 
 // Loading fallback for lazy-loaded pages
