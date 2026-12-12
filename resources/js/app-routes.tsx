@@ -1,10 +1,9 @@
 import { LoaderCircle } from 'lucide-react';
 import { lazy, Suspense } from 'react';
-import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import GuestRoute from './components/guest-route';
 import { PortalRoute } from './components/portal/PortalRoute';
 import ProtectedRoute from './components/protected-route';
-import { PortalAuthProvider } from './contexts/portal-auth-context';
 import { renderModuleRoutes } from './route-modules/module-routes';
 
 // Loading fallback for lazy-loaded pages
@@ -384,37 +383,19 @@ export default function AppRoutes() {
                     }
                 />
 
-                {/* Portal eksternal: token portal terpisah; provider + guard di layout rute. */}
+                {/* Portal eksternal: token portal terpisah dari sesi staf.
+                    Provider dipasang global di app.tsx; rute dibuat flat agar
+                    kunci page-help-map (/portal/*) cocok dengan app-routes. */}
+                <Route path="/portal/login" element={<PortalLogin />} />
+                <Route path="/portal/customer" element={<PortalCustomer />} />
                 <Route
-                    path="/portal"
+                    path="/portal/vendor"
                     element={
-                        <PortalAuthProvider>
-                            <Outlet />
-                        </PortalAuthProvider>
+                        <PortalRoute portalType="supplier">
+                            <PortalVendor />
+                        </PortalRoute>
                     }
-                >
-                    <Route
-                        index
-                        element={<Navigate to="/portal/login" replace />}
-                    />
-                    <Route path="login" element={<PortalLogin />} />
-                    <Route
-                        path="customer"
-                        element={
-                            <PortalRoute portalType="customer">
-                                <PortalCustomer />
-                            </PortalRoute>
-                        }
-                    />
-                    <Route
-                        path="vendor"
-                        element={
-                            <PortalRoute portalType="supplier">
-                                <PortalVendor />
-                            </PortalRoute>
-                        }
-                    />
-                </Route>
+                />
 
                 {/* Dashboard */}
                 <Route
