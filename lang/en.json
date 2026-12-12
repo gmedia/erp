@@ -9545,6 +9545,8 @@
     "manufacturing.bom_routing_in_use": "This BOM is used by a routing and cannot be changed or deleted.",
     "manufacturing.bom_version_must_be_active": "Only an active BOM version can have a routing.",
     "manufacturing.scope_mismatch": "The selected record does not belong to your branch.",
+    "manufacturing.crp_end_before_start": "The end date must not be before the start date.",
+    "manufacturing.crp_range_too_long": "The CRP period must not exceed 366 days.",
     "company.cannot_delete_has_work_centers": "This company still has work centers and cannot be deleted.",
     "company.cannot_delete_has_bom_routings": "This company still has BOM routings and cannot be deleted.",
     "branch.cannot_delete_has_work_centers": "This branch still has work centers and cannot be deleted.",
