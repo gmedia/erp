@@ -95,6 +95,15 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/manufacturing/boms': 'manufacturing-mrp#bill-of-materials-bom-bertingkat',
     '/manufacturing/production-orders': 'manufacturing-mrp#perintah-produksi',
     '/manufacturing/mrp': 'manufacturing-mrp#perencana-mrp',
+    '/manufacturing/work-centers': 'advanced-manufacturing#work-centers',
+    '/manufacturing/bom-routings': 'advanced-manufacturing#bom-routings',
+    '/manufacturing/crp':
+        'advanced-manufacturing#capacity-requirements-planning',
+    '/manufacturing/qc-inspections': 'advanced-manufacturing#qc-inspections',
+    '/manufacturing/subcontract-orders':
+        'advanced-manufacturing#subcontract-orders',
+    '/reports/production-cost-variance':
+        'advanced-manufacturing#production-cost-variance',
     '/reports/project-profitability':
         'projects-psa#laporan-profitabilitas-proyek',
     '/projects/timesheets': 'projects-psa#timesheet',

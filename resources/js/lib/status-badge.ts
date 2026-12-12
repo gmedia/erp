@@ -53,6 +53,7 @@ export function statusBadgeVariant(
         case 'exported':
         case 'reported':
         case 'present':
+        case 'passed':
             return POSITIVE;
 
         case 'calculated':
@@ -76,6 +77,7 @@ export function statusBadgeVariant(
         case 'partially_processed':
         case 'late':
         case 'partially_settled':
+        case 'conditional':
             return PENDING;
 
         case 'confirmed':
@@ -259,6 +261,8 @@ const STATUS_TRANSLATION_KEYS = new Set([
     'on_hold',
     'returned',
     'failed',
+    'passed',
+    'conditional',
     'overdue',
     'active',
     'inactive',
