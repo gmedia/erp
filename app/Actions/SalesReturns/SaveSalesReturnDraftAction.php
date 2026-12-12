@@ -2,12 +2,12 @@
 
 namespace App\Actions\SalesReturns;
 
+use App\Actions\Concerns\ResolvesOpenFiscalYear;
 use App\Exceptions\ApiErrorException;
 use App\Models\CustomerInvoice;
 use App\Models\CustomerInvoiceItem;
 use App\Models\DeliveryOrder;
 use App\Models\DeliveryOrderItem;
-use App\Models\FiscalYear;
 use App\Models\SalesOrderItem;
 use App\Models\SalesReturn;
 use App\Models\SalesReturnItem;
@@ -26,6 +26,8 @@ use Illuminate\Validation\ValidationException;
  */
 class SaveSalesReturnDraftAction
 {
+    use ResolvesOpenFiscalYear;
+
     private const RETURNABLE_DO_STATUSES = [
         DeliveryOrder::STATUS_DISPATCHED,
         DeliveryOrder::STATUS_DELIVERED,
@@ -54,7 +56,7 @@ class SaveSalesReturnDraftAction
                 'return_number' => $this->numbers->execute($order->branch_id, $returnDate, $order->company_id),
                 'company_id' => $order->company_id,
                 'branch_id' => $order->branch_id,
-                'fiscal_year_id' => $this->fiscalYearIdFor($returnDate),
+                'fiscal_year_id' => $this->fiscalYearIdFor($returnDate, 'return_date', 'sales_returns.fiscal_year_not_open'),
                 'sales_order_id' => $order->sales_order_id,
                 'delivery_order_id' => $order->id,
                 'customer_id' => $order->customer_id,
@@ -96,7 +98,7 @@ class SaveSalesReturnDraftAction
 
             $locked->forceFill([
                 'return_date' => $returnDate->toDateString(),
-                'fiscal_year_id' => $this->fiscalYearIdFor($returnDate),
+                'fiscal_year_id' => $this->fiscalYearIdFor($returnDate, 'return_date', 'sales_returns.fiscal_year_not_open'),
                 'reason' => $header['reason'] ?? $locked->reason,
                 'notes' => array_key_exists('notes', $header) ? $header['notes'] : $locked->notes,
             ])->save();
@@ -115,22 +117,6 @@ class SaveSalesReturnDraftAction
         if (! in_array($order->status, self::RETURNABLE_DO_STATUSES, true)) {
             throw ApiErrorException::translated(422, 'sales_return.delivery_not_dispatched', 'sales_returns.delivery_not_dispatched');
         }
-    }
-
-    private function fiscalYearIdFor(Carbon $date): int
-    {
-        $fiscalYear = FiscalYear::query()
-            ->where('start_date', '<=', $date->toDateString())
-            ->where('end_date', '>=', $date->toDateString())
-            ->first();
-
-        if ($fiscalYear === null || ! $fiscalYear->isOpen()) {
-            throw ValidationException::withMessages([
-                'return_date' => [__('sales_returns.fiscal_year_not_open')],
-            ])->status(422);
-        }
-
-        return (int) $fiscalYear->id;
     }
 
     /**

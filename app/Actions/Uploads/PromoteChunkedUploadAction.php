@@ -26,11 +26,14 @@ class PromoteChunkedUploadAction
     /**
      * Disk tujuan permanen per purpose. `export` mengikuti disk ekspor aplikasi
      * (ExportStorage) agar berkas yang dipromosikan bisa diunduh lewat URL yang sama.
+     * `export_private` memakai disk privat (tanpa URL publik) untuk berkas sensitif seperti
+     * lampiran tagihan vendor dari portal.
      */
     public static function diskFor(string $purpose): string
     {
         return match (config('uploads.purposes.' . $purpose . '.disk')) {
             'export' => ExportStorage::diskName(),
+            'export_private' => ExportStorage::privateDiskName(),
             'branding' => BrandingStorage::diskName(),
             default => (string) config('uploads.disk'),
         };

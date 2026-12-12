@@ -14,11 +14,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $sales_order_item_id
  * @property int $product_id
  * @property int|null $unit_id
+ * @property int|null $warehouse_bin_id
  * @property string $quantity_ordered
  * @property string $quantity_delivered
  * @property string $unit_cost
  * @property string $cogs_amount
  * @property string|null $notes
+ * @property-read DeliveryOrder $deliveryOrder
+ * @property-read SalesOrderItem $salesOrderItem
+ * @property-read Product|null $product
+ * @property-read Unit|null $unit
  */
 class DeliveryOrderItem extends Model
 {
@@ -32,6 +37,7 @@ class DeliveryOrderItem extends Model
         'sales_order_item_id',
         'product_id',
         'unit_id',
+        'warehouse_bin_id',
         'quantity_ordered',
         'quantity_delivered',
         'unit_cost',
@@ -47,6 +53,7 @@ class DeliveryOrderItem extends Model
         'sales_order_item_id' => 'integer',
         'product_id' => 'integer',
         'unit_id' => 'integer',
+        'warehouse_bin_id' => 'integer',
         'quantity_ordered' => 'decimal:2',
         'quantity_delivered' => 'decimal:2',
         'unit_cost' => 'decimal:2',
@@ -66,6 +73,9 @@ class DeliveryOrderItem extends Model
         return $this->belongsTo(SalesOrderItem::class);
     }
 
+    /**
+     * @return BelongsTo<Product, $this>
+     */
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
@@ -74,5 +84,15 @@ class DeliveryOrderItem extends Model
     public function unit(): BelongsTo
     {
         return $this->belongsTo(Unit::class);
+    }
+
+    /**
+     * Bin picking opsional (T5C1-PR3): null = posting level gudang (perilaku lama).
+     *
+     * @return BelongsTo<WarehouseBin, $this>
+     */
+    public function warehouseBin(): BelongsTo
+    {
+        return $this->belongsTo(WarehouseBin::class);
     }
 }

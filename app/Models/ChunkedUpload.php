@@ -13,7 +13,9 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property string $id
- * @property int $user_id
+ * @property int|null $user_id
+ * @property int|null $portal_account_id
+ * @property int|null $company_id
  * @property string $purpose
  * @property string $original_name
  * @property int $total_size
@@ -27,7 +29,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon $expires_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
- * @property-read User $user
+ * @property-read User|null $user
+ * @property-read PortalAccount|null $portalAccount
+ * @property-read Company|null $company
  * @property-read Collection<int, ChunkedUploadChunk> $chunks
  *
  * @mixin \Eloquent
@@ -48,6 +52,8 @@ class ChunkedUpload extends Model
      */
     protected $fillable = [
         'user_id',
+        'portal_account_id',
+        'company_id',
         'purpose',
         'original_name',
         'total_size',
@@ -75,6 +81,19 @@ class ChunkedUpload extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Pemilik portal (T5B-PR4, #1295). Salah satu dari `user_id` atau `portal_account_id` terisi.
+     */
+    public function portalAccount(): BelongsTo
+    {
+        return $this->belongsTo(PortalAccount::class);
+    }
+
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
     }
 
     public function chunks(): HasMany

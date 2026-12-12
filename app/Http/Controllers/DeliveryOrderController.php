@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\DeliveryOrders\DeliverAndCancelDeliveryOrderAction;
 use App\Actions\DeliveryOrders\DispatchDeliveryOrderAction;
 use App\Actions\DeliveryOrders\SaveDeliveryOrderDraftAction;
+use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
@@ -14,6 +15,8 @@ use App\Http\Resources\DeliveryOrderResource;
 use App\Models\DeliveryOrder;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
+use App\Models\WarehousePickTask;
+use App\Models\WarehousePickTaskAllocation;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -111,6 +114,7 @@ class DeliveryOrderController extends Controller
     public function destroy(DeliveryOrder $delivery_order): JsonResponse
     {
         $this->ensureRecordInAllowedBranch($delivery_order->branch_id, $this->resolveBranchScope(null));
+        $this->guardNotInActivePickWave($delivery_order);
 
         return $this->destroyDraftDocument($delivery_order);
     }
@@ -211,6 +215,24 @@ class DeliveryOrderController extends Controller
             canEdit: (bool) $employee?->hasPermission('delivery_order.edit'),
             canDispatch: (bool) $employee?->hasPermission('delivery_order.dispatch'),
         ));
+    }
+
+    /**
+     * FK tugas picking memakai RESTRICT: tolak hapus DO bila ADA tugas picking yang merujuknya,
+     * termasuk wave yang sudah completed/cancelled (baris task tetap memakai `delivery_order_id`).
+     */
+    private function guardNotInActivePickWave(DeliveryOrder $deliveryOrder): void
+    {
+        $inUse = WarehousePickTask::query()
+            ->where('delivery_order_id', $deliveryOrder->id)
+            ->exists()
+            || WarehousePickTaskAllocation::query()
+                ->where('delivery_order_id', $deliveryOrder->id)
+                ->exists();
+
+        if ($inUse) {
+            throw ApiErrorException::translated(422, 'wms.pick_wave_in_use', 'wms_api.pick_wave_in_use');
+        }
     }
 
     /**

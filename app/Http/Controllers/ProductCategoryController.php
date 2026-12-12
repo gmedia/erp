@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\ProductCategories\ExportProductCategoriesAction;
 use App\Actions\ProductCategories\IndexProductCategoriesAction;
+use App\Exceptions\ApiErrorException;
 use App\Http\Requests\ProductCategories\ExportProductCategoryRequest;
 use App\Http\Requests\ProductCategories\IndexProductCategoryRequest;
 use App\Http\Requests\ProductCategories\StoreProductCategoryRequest;
@@ -11,6 +12,7 @@ use App\Http\Requests\ProductCategories\UpdateProductCategoryRequest;
 use App\Http\Resources\ProductCategories\ProductCategoryCollection;
 use App\Http\Resources\ProductCategories\ProductCategoryResource;
 use App\Models\ProductCategory;
+use App\Models\WarehousePutawayRule;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -67,6 +69,15 @@ class ProductCategoryController extends Controller
      */
     public function destroy(ProductCategory $productCategory): JsonResponse
     {
+        // FK warehouse_putaway_rules.product_category_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
+        if (WarehousePutawayRule::query()->where('product_category_id', $productCategory->id)->exists()) {
+            throw ApiErrorException::translated(
+                422,
+                'wms.product_category_has_putaway_rules',
+                'wms_api.product_category_has_putaway_rules',
+            );
+        }
+
         return $this->destroyModel($productCategory);
     }
 
