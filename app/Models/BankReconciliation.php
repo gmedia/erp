@@ -39,6 +39,8 @@ use Illuminate\Support\Carbon;
  * @property-read FiscalYear $fiscalYear
  * @property-read Collection<int, BankReconciliationItem> $items
  * @property-read int|null $items_count
+ * @property-read Collection<int, BankStatementImport> $statementImports
+ * @property-read Collection<int, BankStatementLine> $statementLines
  * @property-read JournalEntry|null $journalEntry
  *
  * @method static \Database\Factories\BankReconciliationFactory factory($count = null, $state = [])
@@ -142,6 +144,16 @@ class BankReconciliation extends Model
     public function items(): HasMany
     {
         return $this->hasMany(BankReconciliationItem::class);
+    }
+
+    public function statementImports(): HasMany
+    {
+        return $this->hasMany(BankStatementImport::class);
+    }
+
+    public function statementLines(): HasMany
+    {
+        return $this->hasMany(BankStatementLine::class);
     }
 
     /**

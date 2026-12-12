@@ -3,22 +3,17 @@
 namespace App\Http\Controllers\Banking;
 
 use App\Actions\BankReconciliations\ImportBankStatementFromUploadAction;
-use App\Domain\Company\CompanyScopeResolver;
-use App\Http\Controllers\Concerns\ResolvesBranchScope;
-use App\Http\Controllers\Concerns\ResolvesCompanyScope;
+use App\Http\Controllers\Concerns\ResolvesReconciliationScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\BankReconciliations\StoreBankStatementImportRequest;
 use App\Models\BankReconciliation;
 use App\Models\BankStatementImport;
 use App\Models\BankStatementLine;
-use App\Models\Branch;
-use App\Models\User;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Impor mutasi bank ke rekonsiliasi (T5B-PR8, #1300).
@@ -33,9 +28,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 class BankStatementImportController extends Controller
 {
-    use ResolvesBranchScope;
-    use ResolvesCompanyScope {
-        getMiddleware as protected companyScopeMiddleware;
+    use ResolvesReconciliationScope {
+        getMiddleware as protected reconciliationScopeMiddleware;
     }
 
     /**
@@ -47,13 +41,13 @@ class BankStatementImportController extends Controller
     public function getMiddleware(): array
     {
         return [
-            ...$this->companyScopeMiddleware(),
+            ...$this->reconciliationScopeMiddleware(),
             [
                 'middleware' => function (Request $request, Closure $next): Response {
                     $bankReconciliation = $request->route('bank_reconciliation');
 
                     if ($bankReconciliation instanceof BankReconciliation) {
-                        $this->assertVisible($request, $bankReconciliation);
+                        $this->assertReconciliationVisible($request, $bankReconciliation);
                     }
 
                     return $next($request);
@@ -68,7 +62,7 @@ class BankStatementImportController extends Controller
         BankReconciliation $bankReconciliation,
         ImportBankStatementFromUploadAction $action,
     ): JsonResponse {
-        $this->assertVisible($request, $bankReconciliation);
+        $this->assertReconciliationVisible($request, $bankReconciliation);
         $this->assertImportable($bankReconciliation);
 
         $result = $action->execute(
@@ -103,16 +97,27 @@ class BankStatementImportController extends Controller
 
     public function lines(Request $request, BankReconciliation $bankReconciliation): JsonResponse
     {
-        $this->assertVisible($request, $bankReconciliation);
+        $this->assertReconciliationVisible($request, $bankReconciliation);
 
         $perPage = min(max($request->integer('per_page', 25), 1), 100);
+        $matchStatus = $request->query('match_status');
 
         $lines = BankStatementLine::query()
             ->where('bank_reconciliation_id', $bankReconciliation->id)
-            ->with(['bankStatementImport', 'matchedJournalEntryLine'])
+            ->when(
+                is_string($matchStatus) && in_array($matchStatus, BankStatementLine::MATCH_STATUSES, true),
+                fn ($query) => $query->where('match_status', $matchStatus)
+            )
+            ->with(['bankStatementImport', 'matchedJournalEntryLine.journalEntry'])
             ->orderBy('transaction_date')
             ->orderBy('id')
             ->paginate($perPage);
+
+        $statusCounts = BankStatementLine::query()
+            ->where('bank_reconciliation_id', $bankReconciliation->id)
+            ->selectRaw('match_status, COUNT(*) AS aggregate')
+            ->groupBy('match_status')
+            ->pluck('aggregate', 'match_status');
 
         return response()->json([
             'data' => $lines->getCollection()
@@ -132,6 +137,19 @@ class BankStatementImportController extends Controller
                     'line_hash' => $line->line_hash,
                     'match_status' => $line->match_status,
                     'matched_journal_entry_line_id' => $line->matched_journal_entry_line_id,
+                    'matched_journal_entry_line' => $line->matchedJournalEntryLine === null ? null : [
+                        'id' => $line->matchedJournalEntryLine->id,
+                        'debit' => (string) $line->matchedJournalEntryLine->debit,
+                        'credit' => (string) $line->matchedJournalEntryLine->credit,
+                        'memo' => $line->matchedJournalEntryLine->memo,
+                        'journal_entry' => [
+                            'id' => $line->matchedJournalEntryLine->journalEntry->id,
+                            'entry_number' => $line->matchedJournalEntryLine->journalEntry->entry_number,
+                            'entry_date' => $line->matchedJournalEntryLine->journalEntry->entry_date->format('Y-m-d'),
+                            'reference' => $line->matchedJournalEntryLine->journalEntry->reference,
+                            'description' => $line->matchedJournalEntryLine->journalEntry->description,
+                        ],
+                    ],
                     'created_at' => $line->created_at?->toIso8601String(),
                 ])
                 ->all(),
@@ -140,20 +158,14 @@ class BankStatementImportController extends Controller
                 'per_page' => $lines->perPage(),
                 'total' => $lines->total(),
                 'last_page' => $lines->lastPage(),
+                'status_counts' => [
+                    'unmatched' => (int) ($statusCounts[BankStatementLine::MATCH_STATUS_UNMATCHED] ?? 0),
+                    'proposed' => (int) ($statusCounts[BankStatementLine::MATCH_STATUS_PROPOSED] ?? 0),
+                    'matched' => (int) ($statusCounts[BankStatementLine::MATCH_STATUS_MATCHED] ?? 0),
+                    'ignored' => (int) ($statusCounts[BankStatementLine::MATCH_STATUS_IGNORED] ?? 0),
+                ],
             ],
         ]);
-    }
-
-    private function assertVisible(Request $request, BankReconciliation $bankReconciliation): void
-    {
-        $this->abortUnlessBranchInScope($bankReconciliation->branch_id);
-
-        $companyId = $this->activeCompanyId($request);
-        $recordCompanyId = $this->reconciliationCompanyId($bankReconciliation);
-
-        if ($recordCompanyId !== null && $recordCompanyId !== $companyId) {
-            throw new NotFoundHttpException;
-        }
     }
 
     private function assertImportable(BankReconciliation $bankReconciliation): void
@@ -165,37 +177,5 @@ class BankStatementImportController extends Controller
                 ]),
             ]);
         }
-    }
-
-    /**
-     * Perusahaan record rekonsiliasi. `bank_reconciliations` legacy tidak punya
-     * `company_id`; cabang (atau pembuat) menjadi sumber utama, fallback default.
-     */
-    private function reconciliationCompanyId(BankReconciliation $bankReconciliation): ?int
-    {
-        if ($bankReconciliation->branch_id !== null) {
-            $companyId = Branch::query()->whereKey($bankReconciliation->branch_id)->value('company_id');
-
-            if ($companyId !== null) {
-                return (int) $companyId;
-            }
-        }
-
-        if ($bankReconciliation->created_by !== null) {
-            $creator = User::query()
-                ->with('employee.currentEmployment.branch')
-                ->find($bankReconciliation->created_by);
-
-            $employment = $creator?->employee?->currentEmployment;
-            $companyId = $employment !== null
-                ? ($employment->company_id ?? $employment->branch?->company_id)
-                : null;
-
-            if ($companyId !== null) {
-                return (int) $companyId;
-            }
-        }
-
-        return app(CompanyScopeResolver::class)->defaultCompanyId();
     }
 }

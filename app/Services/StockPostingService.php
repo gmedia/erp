@@ -27,6 +27,7 @@ use App\Models\SubcontractOrder;
 use App\Models\SupplierReturn;
 use App\Models\Warehouse;
 use App\Services\Wms\AllocateStockLotsService;
+use App\Services\Wms\BinAllocationService;
 use App\Support\Accounting\BcMath;
 use App\Support\Database\TransactionRetrier;
 use Carbon\Carbon;
@@ -80,13 +81,19 @@ class StockPostingService
 
     private readonly AllocateStockLotsService $lotAllocator;
 
+    private readonly BinAllocationService $binAllocator;
+
     /**
      * Alokasi lot/serial (T2B-PR2, #998) bersifat aditif: produk `tracking_mode = none`
-     * tidak menyentuh tabel lot/serial sama sekali.
+     * tidak menyentuh tabel lot/serial sama sekali. Alokasi bin (T5C1-PR3, #1311) juga aditif:
+     * baris tanpa `warehouse_bin_id` tetap diposting di level gudang seperti sebelumnya.
      */
-    public function __construct(?AllocateStockLotsService $lotAllocator = null)
-    {
+    public function __construct(
+        ?AllocateStockLotsService $lotAllocator = null,
+        ?BinAllocationService $binAllocator = null,
+    ) {
         $this->lotAllocator = $lotAllocator ?? app(AllocateStockLotsService::class);
+        $this->binAllocator = $binAllocator ?? app(BinAllocationService::class);
     }
 
     /**
@@ -193,11 +200,26 @@ class StockPostingService
 
         $goodsReceipt->load('items.product');
         $scopes = [];
+        $companyId = $goodsReceipt->company_id !== null
+            ? (int) $goodsReceipt->company_id
+            : StockMovement::companyIdFromWarehouse((int) $goodsReceipt->warehouse_id);
+
+        // T5C1-PR3: bin eksplisit tetap divalidasi saat posting (defense-in-depth) agar perubahan
+        // gudang/status bin setelah draft tidak menghasilkan pergerakan di bin yang salah.
+        foreach ($goodsReceipt->items as $item) {
+            if ($item->warehouse_bin_id !== null) {
+                $this->binAllocator->assertPutawayBinUsable(
+                    (int) $item->warehouse_bin_id,
+                    (int) $goodsReceipt->warehouse_id,
+                    $companyId,
+                );
+            }
+        }
 
         foreach ($goodsReceipt->items as $item) {
-            $quantity = (float) $item->quantity_accepted;
+            $quantity = $this->decimalString((string) $item->quantity_accepted);
 
-            if ($quantity <= 0) {
+            if (bccomp($quantity, '0', 4) <= 0) {
                 continue;
             }
 
@@ -208,6 +230,7 @@ class StockPostingService
                 'reference_number' => $goodsReceipt->gr_number,
                 'source_line_id' => (int) $item->id,
                 'warehouse_id' => (int) $goodsReceipt->warehouse_id,
+                'warehouse_bin_id' => $item->warehouse_bin_id !== null ? (int) $item->warehouse_bin_id : null,
                 'product_id' => (int) $item->product_id,
                 'quantity_in' => $quantity,
                 'quantity_out' => 0,
@@ -281,9 +304,9 @@ class StockPostingService
         $scopes = [];
 
         foreach ($supplierReturn->items as $item) {
-            $quantity = (float) $item->quantity_returned;
+            $quantity = $this->decimalString((string) $item->quantity_returned);
 
-            if ($quantity <= 0) {
+            if (bccomp($quantity, '0', 4) <= 0) {
                 continue;
             }
 
@@ -321,22 +344,24 @@ class StockPostingService
         $scopes = [];
 
         foreach ($stockAdjustment->items as $item) {
-            $quantity = (float) $item->quantity_adjusted;
+            $quantity = $this->decimalString((string) $item->quantity_adjusted);
+            $positive = bccomp($quantity, '0', 4) > 0;
+            $negative = bccomp($quantity, '0', 4) < 0;
 
-            if ($quantity === 0.0) {
+            if (! $positive && ! $negative) {
                 continue;
             }
 
             $movement = $this->record([
-                'movement_type' => $quantity > 0 ? 'adjustment_in' : 'adjustment_out',
+                'movement_type' => $positive ? 'adjustment_in' : 'adjustment_out',
                 'reference_type' => StockAdjustment::class,
                 'reference_id' => $stockAdjustment->id,
                 'reference_number' => $stockAdjustment->adjustment_number,
                 'source_line_id' => (int) $item->id,
                 'warehouse_id' => (int) $stockAdjustment->warehouse_id,
                 'product_id' => (int) $item->product_id,
-                'quantity_in' => $quantity > 0 ? abs($quantity) : 0,
-                'quantity_out' => $quantity < 0 ? abs($quantity) : 0,
+                'quantity_in' => $positive ? $quantity : '0',
+                'quantity_out' => $negative ? bcsub('0', $quantity, 4) : '0',
                 'unit_cost' => $item->unit_cost,
                 'notes' => $stockAdjustment->notes,
                 'moved_at' => $stockAdjustment->adjustment_date->copy()->startOfDay(),
@@ -345,7 +370,7 @@ class StockPostingService
 
             $this->allocateLots(
                 $movement,
-                $quantity > 0 ? 'inbound' : 'outbound',
+                $positive ? 'inbound' : 'outbound',
                 'stock_adjustment_items',
                 (int) $item->id,
             );
@@ -370,9 +395,9 @@ class StockPostingService
         $scopes = [];
 
         foreach ($stockTransfer->items as $item) {
-            $quantity = (float) $item->quantity;
+            $quantity = $this->decimalString((string) $item->quantity);
 
-            if ($quantity <= 0) {
+            if (bccomp($quantity, '0', 4) <= 0) {
                 continue;
             }
 
@@ -413,9 +438,9 @@ class StockPostingService
         $scopes = [];
 
         foreach ($stockTransfer->items as $item) {
-            $quantity = (float) $item->quantity_received;
+            $quantity = $this->decimalString((string) $item->quantity_received);
 
-            if ($quantity <= 0) {
+            if (bccomp($quantity, '0', 4) <= 0) {
                 continue;
             }
 
@@ -458,23 +483,43 @@ class StockPostingService
         $this->assertDeliveryFiscalYearOpen($deliveryOrder, $movedAt);
 
         $outflows = [];
+        $binOutflows = [];
 
         foreach ($deliveryOrder->items as $item) {
-            $quantity = (float) $item->quantity_delivered;
+            $quantity = $this->decimalString((string) $item->quantity_delivered);
 
-            if ($quantity > 0) {
+            if (bccomp($quantity, '0', 4) > 0) {
                 $outflows[] = [(int) $item->product_id, (int) $deliveryOrder->warehouse_id, $quantity];
+
+                // T5C1-PR3: baris ber-bin wajib punya saldo bin cukup saat dispatch (bukan hanya
+                // saldo gudang), dan bin harus tetap pickable.
+                if ($item->warehouse_bin_id !== null) {
+                    $binOutflows[] = [
+                        (int) $item->product_id,
+                        (int) $deliveryOrder->warehouse_id,
+                        (int) $item->warehouse_bin_id,
+                        $quantity,
+                    ];
+                }
             }
         }
 
         $this->assertNoNegativeStock($outflows);
 
+        if ($binOutflows !== []) {
+            foreach ($binOutflows as [$productId, $warehouseId, $binId]) {
+                $this->binAllocator->assertPickingBinUsable($binId, $warehouseId, $deliveryOrder->company_id);
+            }
+
+            $this->binAllocator->assertBinStockSufficient($binOutflows);
+        }
+
         $scopes = [];
 
         foreach ($deliveryOrder->items as $item) {
-            $quantity = (float) $item->quantity_delivered;
+            $quantity = $this->decimalString((string) $item->quantity_delivered);
 
-            if ($quantity <= 0) {
+            if (bccomp($quantity, '0', 4) <= 0) {
                 continue;
             }
 
@@ -485,6 +530,7 @@ class StockPostingService
                 'reference_number' => $deliveryOrder->delivery_number,
                 'source_line_id' => (int) $item->id,
                 'warehouse_id' => (int) $deliveryOrder->warehouse_id,
+                'warehouse_bin_id' => $item->warehouse_bin_id !== null ? (int) $item->warehouse_bin_id : null,
                 'product_id' => (int) $item->product_id,
                 'quantity_in' => 0,
                 'quantity_out' => $quantity,
@@ -505,22 +551,22 @@ class StockPostingService
         $this->assertNoNegativeStockFrom($outflows, $movedAt);
 
         foreach ($deliveryOrder->items as $item) {
-            $quantity = (float) $item->quantity_delivered;
+            $quantity = $this->decimalString((string) $item->quantity_delivered);
 
-            if ($quantity <= 0) {
+            if (bccomp($quantity, '0', 4) <= 0) {
                 continue;
             }
 
-            $unitCost = (float) StockMovement::query()
+            $unitCost = $this->decimalString((string) StockMovement::query()
                 ->where('reference_type', DeliveryOrder::class)
                 ->where('reference_id', $deliveryOrder->id)
                 ->where('movement_type', 'sales')
                 ->where('source_line_id', (int) $item->id)
-                ->value('unit_cost');
+                ->value('unit_cost'));
 
             $item->forceFill([
-                'unit_cost' => round($unitCost, 2),
-                'cogs_amount' => round($quantity * $unitCost, 2),
+                'unit_cost' => BcMath::round($unitCost, 2),
+                'cogs_amount' => BcMath::round(bcmul($quantity, $unitCost, 6), 2),
             ])->save();
         }
 
@@ -667,9 +713,9 @@ class StockPostingService
         $scopes = [];
 
         foreach ($salesReturn->items as $item) {
-            $quantity = (float) $item->quantity;
+            $quantity = $this->decimalString((string) $item->quantity);
 
-            if ($quantity <= 0) {
+            if (bccomp($quantity, '0', 4) <= 0) {
                 continue;
             }
 
@@ -697,7 +743,7 @@ class StockPostingService
 
             $item->forceFill([
                 'unit_cost' => $unitCost,
-                'cogs_amount' => round($quantity * $unitCost, 2),
+                'cogs_amount' => BcMath::round(bcmul($quantity, $this->decimalString((string) $unitCost), 6), 2),
             ])->save();
 
             $scopes[] = [(int) $item->product_id, (int) $salesReturn->warehouse_id];
@@ -1248,7 +1294,7 @@ class StockPostingService
         $outflows = [];
 
         foreach ($reversals as $movement) {
-            $outflows[] = [(int) $movement->product_id, (int) $movement->warehouse_id, (float) $movement->quantity_out];
+            $outflows[] = [(int) $movement->product_id, (int) $movement->warehouse_id, $this->decimalString((string) $movement->quantity_out)];
         }
 
         // Pakai moved_at movement pembalik yang baru dibuat (bukan now() kedua) agar tidak ada clock-skew
@@ -1314,6 +1360,7 @@ class StockPostingService
             // jurnal pembalik (#357, error entry_date), bukan guard stok, agar kontrak
             // batal yang sudah ada tetap.
             $this->recalculateFromMovedAt($scopes, enforceOpenPeriod: false, baseline: $snapshot);
+            $this->assertDocumentBinsNotNegative($referenceType, $referenceId);
         });
     }
 
@@ -1344,6 +1391,7 @@ class StockPostingService
             $repost();
 
             $this->recalculateFromMovedAt($scopes, baseline: $snapshot);
+            $this->assertDocumentBinsNotNegative($referenceType, $referenceId);
         });
     }
 
@@ -1694,7 +1742,17 @@ class StockPostingService
         if (is_string($value)) {
             $value = trim($value);
 
-            return $value === '' ? '0' : $value;
+            if ($value === '') {
+                return '0';
+            }
+
+            // Desimal eksak dilewatkan apa adanya; normalisasi notasi ilmiah agar BCMath (PHP 8.4)
+            // tidak menerima '1.0E-5' lalu melempar ValueError.
+            if (preg_match('/^[+-]?\d+(?:\.\d+)?$/', $value) === 1) {
+                return $value;
+            }
+
+            return is_numeric($value) ? sprintf('%.8F', (float) $value) : '0';
         }
 
         return sprintf('%.4F', $value);
@@ -1944,9 +2002,10 @@ class StockPostingService
                 'reference_number' => $original->reference_number,
                 'source_line_id' => $original->source_line_id,
                 'warehouse_id' => $original->warehouse_id,
+                'warehouse_bin_id' => $original->warehouse_bin_id,
                 'product_id' => $original->product_id,
-                'quantity_in' => (float) $original->quantity_out,
-                'quantity_out' => (float) $original->quantity_in,
+                'quantity_in' => $this->decimalString((string) $original->quantity_out),
+                'quantity_out' => $this->decimalString((string) $original->quantity_in),
                 'unit_cost' => $original->unit_cost,
                 'notes' => 'Pembalik dokumen dibatalkan',
                 'moved_at' => $movedAt,
@@ -1959,6 +2018,32 @@ class StockPostingService
         }
 
         return $scopes;
+    }
+
+    /**
+     * Saldo bin dokumen (setelah pembalik/repost) tidak boleh negatif. Dipanggil setelah
+     * recalculateFromMovedAt agar edit GR (pembalik lalu repost ke bin yang sama) dinilai
+     * pada keadaan akhir, bukan keadaan antara.
+     */
+    private function assertDocumentBinsNotNegative(string $referenceType, int $referenceId): void
+    {
+        $scopes = StockMovement::query()
+            ->where('reference_type', $referenceType)
+            ->where('reference_id', $referenceId)
+            ->whereNotNull('warehouse_bin_id')
+            ->get(['product_id', 'warehouse_id', 'warehouse_bin_id'])
+            ->map(static fn (StockMovement $movement): array => [
+                (int) $movement->product_id,
+                (int) $movement->warehouse_id,
+                (int) $movement->warehouse_bin_id,
+            ])
+            ->unique(static fn (array $scope): string => implode(':', $scope))
+            ->values()
+            ->all();
+
+        if ($scopes !== []) {
+            $this->binAllocator->assertBinsNotNegative($scopes);
+        }
     }
 
     /**
@@ -2252,9 +2337,10 @@ class StockPostingService
                 'reference_number' => $original->reference_number,
                 'source_line_id' => $original->source_line_id,
                 'warehouse_id' => $original->warehouse_id,
+                'warehouse_bin_id' => $original->warehouse_bin_id,
                 'product_id' => $original->product_id,
-                'quantity_in' => (float) $original->quantity_out,
-                'quantity_out' => (float) $original->quantity_in,
+                'quantity_in' => $this->decimalString((string) $original->quantity_out),
+                'quantity_out' => $this->decimalString((string) $original->quantity_in),
                 'unit_cost' => $original->unit_cost,
                 'notes' => 'Pembalik dokumen dibatalkan',
                 'moved_at' => now(),

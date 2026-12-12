@@ -1,15 +1,13 @@
 'use client';
 
 import { usePortalAuth } from '@/contexts/portal-auth-context';
+import { portalHomePath, type PortalType } from '@/lib/portal/route';
 import { LoaderCircle } from 'lucide-react';
-import { useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
-
-type PortalType = 'customer' | 'supplier';
 
 /**
  * Guard rute portal eksternal: token portal saja, tidak memakai sesi staf internal.
- * Akun dengan `portal_type` berbeda tidak boleh masuk ke area portal tipe lain.
+ * Akun dengan `portal_type` berbeda diarahkan ke portal yang sesuai, bukan ditolak 403.
  */
 export function PortalRoute({
     children,
@@ -18,14 +16,8 @@ export function PortalRoute({
     children: React.ReactNode;
     portalType?: PortalType;
 }>) {
-    const { account, isLoading, logout } = usePortalAuth();
+    const { account, isLoading } = usePortalAuth();
     const typeMismatch = account !== null && account.portal_type !== portalType;
-
-    useEffect(() => {
-        if (typeMismatch) {
-            void logout();
-        }
-    }, [logout, typeMismatch]);
 
     if (isLoading) {
         return (
@@ -40,13 +32,7 @@ export function PortalRoute({
     }
 
     if (typeMismatch) {
-        return (
-            <Navigate
-                to="/portal/login"
-                replace
-                state={{ portalNotice: 'portal_ui.login.customer_only' }}
-            />
-        );
+        return <Navigate to={portalHomePath(account.portal_type)} replace />;
     }
 
     return <>{children}</>;

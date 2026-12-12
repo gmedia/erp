@@ -11,17 +11,15 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/contexts/i18n-context';
-import {
-    PortalAuthProvider,
-    usePortalAuth,
-} from '@/contexts/portal-auth-context';
+import { usePortalAuth } from '@/contexts/portal-auth-context';
 import { usePublicBranding } from '@/hooks/usePortalQueries';
 import { resolveApiAssetUrl } from '@/lib/api-assets';
+import { portalHomePath } from '@/lib/portal/route';
 import type { PortalAccount } from '@/types/portal';
 import { Building2, LoaderCircle } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 function errorMessageKey(error: unknown): string {
     const code = (
@@ -41,46 +39,30 @@ function errorMessageKey(error: unknown): string {
     return 'portal_ui.login.failed';
 }
 
-type PortalLoginLocationState = { portalNotice?: string };
-
 function PortalLoginForm() {
     const { t } = useTranslation();
-    const { account, isLoading, login, logout } = usePortalAuth();
+    const { account, isLoading, login } = usePortalAuth();
     const branding = usePublicBranding();
     const navigate = useNavigate();
-    const location = useLocation();
     const [companyCode, setCompanyCode] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
-    const [errorKey, setErrorKey] = useState<string | null>(
-        () =>
-            (location.state as PortalLoginLocationState | null)?.portalNotice ??
-            null,
-    );
+    const [errorKey, setErrorKey] = useState<string | null>(null);
     const [processing, setProcessing] = useState(false);
     const companyName =
         branding.data?.companyName ?? t('portal_ui.brand_fallback');
     const logoUrl = resolveApiAssetUrl(branding.data?.companyLogoUrl);
 
     const routeAfterLogin = useCallback(
-        async (next: PortalAccount): Promise<void> => {
-            if (next.portal_type === 'customer') {
-                void navigate('/portal/customer', { replace: true });
-
-                return;
-            }
-
-            // Portal vendor belum tersedia di build ini: jangan biarkan akun pemasok
-            // masuk ke /portal/customer (setiap request akan 403 portal.type_mismatch).
-            await logout();
-            setErrorKey('portal_ui.login.customer_only');
+        (next: PortalAccount): void => {
+            void navigate(portalHomePath(next.portal_type), { replace: true });
         },
-        [logout, navigate],
+        [navigate],
     );
 
     useEffect(() => {
         if (!isLoading && account !== null) {
-            void routeAfterLogin(account);
+            routeAfterLogin(account);
         }
     }, [account, isLoading, routeAfterLogin]);
 
@@ -115,16 +97,16 @@ function PortalLoginForm() {
                 <div className="space-y-1 text-center">
                     <h1 className="text-xl font-semibold">{companyName}</h1>
                     <p className="text-sm text-muted-foreground">
-                        {t('portal_ui.login.title')}
+                        {t('portal_ui.login.shared_title')}
                     </p>
                 </div>
             </div>
 
             <Card className="w-full max-w-sm">
                 <CardHeader>
-                    <CardTitle>{t('portal_ui.login.title')}</CardTitle>
+                    <CardTitle>{t('portal_ui.login.shared_title')}</CardTitle>
                     <CardDescription>
-                        {t('portal_ui.login.subtitle')}
+                        {t('portal_ui.login.shared_description')}
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -226,11 +208,9 @@ export default function PortalLoginPage() {
     return (
         <>
             <Helmet>
-                <title>{t('portal_ui.login.title')}</title>
+                <title>{t('portal_ui.login.shared_title')}</title>
             </Helmet>
-            <PortalAuthProvider>
-                <PortalLoginForm />
-            </PortalAuthProvider>
+            <PortalLoginForm />
         </>
     );
 }

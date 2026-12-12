@@ -45,8 +45,11 @@ use Illuminate\Support\Carbon;
  * @property numeric $amount_due
  * @property string $status
  * @property string|null $notes
+ * @property string|null $attachment_path
+ * @property string|null $attachment_original_name
  * @property int|null $journal_entry_id
  * @property int|null $created_by
+ * @property int|null $portal_account_id
  * @property int|null $confirmed_by
  * @property Carbon|null $confirmed_at
  * @property Carbon|null $created_at
@@ -56,6 +59,7 @@ use Illuminate\Support\Carbon;
  * @property-read Department|null $department
  * @property-read User|null $confirmer
  * @property-read User|null $creator
+ * @property-read PortalAccount|null $portalAccount
  * @property-read FiscalYear $fiscalYear
  * @property-read GoodsReceipt|null $goodsReceipt
  * @property-read Collection<int, SupplierBillItem> $items
@@ -139,8 +143,11 @@ class SupplierBill extends Model
         'amount_due',
         'status',
         'notes',
+        'attachment_path',
+        'attachment_original_name',
         'journal_entry_id',
         'created_by',
+        'portal_account_id',
         'confirmed_by',
         'confirmed_at',
     ];
@@ -195,6 +202,15 @@ class SupplierBill extends Model
     public function confirmer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'confirmed_by');
+    }
+
+    /**
+     * Akun portal vendor yang mengajukan tagihan ini (T5B-PR4, #1295). Null untuk tagihan
+     * yang dibuat staf internal.
+     */
+    public function portalAccount(): BelongsTo
+    {
+        return $this->belongsTo(PortalAccount::class);
     }
 
     public function items(): HasMany
