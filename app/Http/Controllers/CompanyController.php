@@ -19,6 +19,8 @@ use App\Models\IntercompanyTransaction;
 use App\Models\PjapConfig;
 use App\Models\PjapSubmission;
 use App\Models\PortalAccount;
+use App\Models\QcInspection;
+use App\Models\QcInspectionPlan;
 use App\Models\WarehouseBin;
 use App\Models\WarehousePickTask;
 use App\Models\WarehousePickTaskAllocation;
@@ -272,6 +274,12 @@ class CompanyController extends Controller
         // FK ap_disbursement_batches.company_id bersifat RESTRICT: tolak dengan 422 in-use, bukan 500.
         if (ApDisbursementBatch::query()->where('company_id', $company->id)->exists()) {
             throw ApiErrorException::translated(422, 'banking.company_in_use', 'banking.company_in_use');
+        }
+
+        // FK qc_inspection_plans/qc_inspections.company_id RESTRICT: 422 in-use, bukan 500.
+        if (QcInspectionPlan::query()->where('company_id', $company->id)->exists()
+            || QcInspection::query()->where('company_id', $company->id)->exists()) {
+            throw ApiErrorException::translated(422, 'qc.company_in_use', 'qc_api.company_in_use');
         }
 
         // FK work_centers/bom_routings.company_id bersifat RESTRICT: tolak dengan 422 in-use, bukan 500.
