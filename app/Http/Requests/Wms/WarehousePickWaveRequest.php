@@ -57,6 +57,12 @@ class WarehousePickWaveRequest extends AuthorizedFormRequest
      */
     public function rules(): array
     {
+        if ($this->routeIs('warehouse-pick-waves.eligible-delivery-orders')) {
+            return [
+                'warehouse_id' => ['required', 'integer', 'min:1'],
+            ];
+        }
+
         if ($this->isMethodSafe()) {
             return [
                 'warehouse_id' => ['nullable', 'integer', 'min:1'],

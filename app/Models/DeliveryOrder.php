@@ -36,6 +36,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $dispatched_at
  * @property-read EloquentCollection<int, DeliveryOrderItem> $items
  * @property-read Warehouse $warehouse
+ * @property-read Customer $customer
  */
 class DeliveryOrder extends Model
 {
@@ -96,6 +97,9 @@ class DeliveryOrder extends Model
         return $this->belongsTo(SalesOrder::class);
     }
 
+    /**
+     * @return BelongsTo<Customer, $this>
+     */
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);

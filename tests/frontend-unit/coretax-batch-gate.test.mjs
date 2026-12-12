@@ -42,7 +42,7 @@ after(() => {
 
 const completedProduction = (overrides = {}) => ({
     status: 'completed',
-    storage_path: 'coretax/batch-1.xml',
+    has_file: true,
     is_simulation: false,
     consultant_signoff_ref: 'LIC-001',
     ...overrides,
@@ -113,13 +113,9 @@ describe('canDownloadCoretaxBatch (tombol unduh)', () => {
         }
     });
 
-    it('nonaktif bila berkas belum ada (storage_path kosong)', () => {
+    it('nonaktif bila berkas belum ada (has_file false)', () => {
         assert.equal(
-            gate.canDownloadCoretaxBatch(completedProduction({ storage_path: null })),
-            false,
-        );
-        assert.equal(
-            gate.canDownloadCoretaxBatch(completedProduction({ storage_path: '' })),
+            gate.canDownloadCoretaxBatch(completedProduction({ has_file: false })),
             false,
         );
     });

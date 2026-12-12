@@ -48,6 +48,8 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/portal/login': 'external-portals#login-portal',
     '/portal/customer': 'external-portals#dasbor-pelanggan',
     '/pos/terminals': 'pos-retail#mengelola-terminal-pos',
+    '/wms/locations': 'wms-locations-waves#lokasi-gudang-zona-rak-bin',
+    '/wms/pick-waves': 'wms-locations-waves#wave-picking-dan-batch-picking',
     '/pos/shifts': 'pos-retail#audit-shift-dan-z-report',
     '/pos/variances': 'pos-retail#rekonsiliasi-selisih-stok-offline',
     '/reports/balance-sheet': 'financial-reports#laporan-neraca',
@@ -138,6 +140,7 @@ const PREFIX_HELP_SLUGS: Array<[string, string]> = [
     ['/expense-claims', 'treasury-expense#uang-muka-karyawan-klaim-beban'],
     ['/projects', 'projects-psa#proyek-wbs'],
     ['/reports', 'financial-reports'],
+    ['/wms/pick-waves', 'wms-locations-waves#wave-picking-dan-batch-picking'],
 ];
 
 const EXCLUDED_FIRST_SEGMENTS = new Set(['settings', 'user-guide']);

@@ -639,8 +639,23 @@ class PlanWarehousePickTasksService
         foreach ($this->committedTaskQuery($wave, $warehouseId, $productId, $lotId)
             ->selectRaw('source_bin_id, SUM(requested_qty) as qty')
             ->groupBy('source_bin_id')
-            ->get() as $row) {
-            $committed[(int) $row->getAttribute('source_bin_id')] = $this->amount($row->getAttribute('qty'), self::SCALE);
+            ->get()
+            ->map(fn (WarehousePickTask $task): array => $task->toArray()) as $row) {
+            $committed[(int) $row['source_bin_id']] = $this->amount($row['qty'], self::SCALE);
+        }
+
+        foreach ($this->committedBatchAllocationQuery($wave, $warehouseId, $productId, $lotId)
+            ->get([
+                'warehouse_pick_tasks.source_bin_id as bin_id',
+                'warehouse_pick_task_allocations.allocated_qty as qty',
+            ])
+            ->map(fn (WarehousePickTaskAllocation $allocation): array => $allocation->toArray()) as $row) {
+            $binId = (int) $row['bin_id'];
+            $committed[$binId] = bcadd(
+                $committed[$binId] ?? self::ZERO,
+                $this->amount($row['qty'], self::SCALE),
+                self::SCALE,
+            );
         }
 
         foreach ($this->committedBatchAllocationQuery($wave, $warehouseId, $productId, $lotId)
@@ -662,6 +677,8 @@ class PlanWarehousePickTasksService
     /**
      * Tugas non-cancelled pada wave aktif lain (bukan wave berjalan) untuk produk/lot yang sama,
      * terbatas pada DO draft di gudang yang sama.
+     *
+     * @return Builder<WarehousePickTask>
      */
     private function committedTaskQuery(
         WarehousePickWave $wave,

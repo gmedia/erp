@@ -13,14 +13,19 @@ use App\Http\Requests\Wms\WarehousePickWaveRequest;
 use App\Http\Resources\Wms\WarehousePickListResource;
 use App\Http\Resources\Wms\WarehousePickTaskResource;
 use App\Http\Resources\Wms\WarehousePickWaveResource;
+use App\Models\DeliveryOrder;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Models\WarehousePickTask;
+use App\Models\WarehousePickTaskAllocation;
 use App\Models\WarehousePickWave;
 use App\Support\Access\BranchScopeResolver;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Wave picking (T5C1-PR4, #1317): rencana, rilis, konfirmasi picking, dan pembatalan.
@@ -99,6 +104,85 @@ class WarehousePickWaveController extends Controller
     public function show(WarehousePickWaveRequest $request, WarehousePickWave $warehousePickWave): JsonResponse
     {
         return (new WarehousePickWaveResource($this->loadWave($warehousePickWave)))->response();
+    }
+
+    public function eligibleDeliveryOrders(WarehousePickWaveRequest $request): JsonResponse
+    {
+        $warehouseId = (int) $request->validated()['warehouse_id'];
+        $companyId = $this->activeCompanyId($request);
+        $warehouse = Warehouse::query()
+            ->whereKey($warehouseId)
+            ->first(['id', 'branch_id', 'company_id']);
+
+        if ($warehouse === null) {
+            throw new NotFoundHttpException;
+        }
+
+        $warehouseCompanyId = $warehouse->company_id !== null
+            ? (int) $warehouse->company_id
+            : WarehousePickWave::companyIdFromWarehouse($warehouseId);
+
+        $allowedBranchId = $this->allowedBranchId($request);
+
+        if (($warehouseCompanyId !== null && $warehouseCompanyId !== $companyId)
+            || ($allowedBranchId !== null && (int) $warehouse->branch_id !== $allowedBranchId)) {
+            throw new NotFoundHttpException;
+        }
+
+        $assignedItemIds = WarehousePickTask::query()
+            ->whereNotNull('delivery_order_item_id')
+            ->where('status', '!=', WarehousePickTask::STATUS_CANCELLED)
+            ->whereHas('wave', fn (Builder $query) => $query->whereIn('status', WarehousePickWave::ACTIVE_STATUSES))
+            ->pluck('delivery_order_item_id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+
+        $assignedAllocationItemIds = WarehousePickTaskAllocation::query()
+            ->whereNotNull('delivery_order_item_id')
+            ->where('status', '!=', WarehousePickTaskAllocation::STATUS_CANCELLED)
+            ->whereHas(
+                'task.wave',
+                fn (Builder $query) => $query->whereIn('status', WarehousePickWave::ACTIVE_STATUSES),
+            )
+            ->pluck('delivery_order_item_id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+
+        $excludedItemIds = array_values(array_unique([...$assignedItemIds, ...$assignedAllocationItemIds]));
+
+        $orders = DeliveryOrder::query();
+
+        // DO draft legacy tanpa `company_id` dianggap milik perusahaan default (CompanyQueryScope),
+        // selaras filter daftar; bukan hanya `where company_id = aktif`.
+        CompanyQueryScope::apply($orders, $companyId);
+
+        $orders = $orders
+            ->where('warehouse_id', $warehouseId)
+            ->where('status', DeliveryOrder::STATUS_DRAFT)
+            ->whereHas('items', function (Builder $query) use ($excludedItemIds): void {
+                // `quantity_ordered` = baris SO penuh dan `quantity_delivered` = kirim DO ini, jadi
+                // keduanya bukan "sisa". Kelayakan = ada baris yang belum ditugaskan ke wave aktif.
+                if ($excludedItemIds !== []) {
+                    $query->whereNotIn('id', $excludedItemIds);
+                }
+            })
+            ->with(['customer:id,name'])
+            ->withCount('items')
+            ->orderBy('delivery_date')
+            ->orderBy('id')
+            ->limit(200)
+            ->get();
+
+        return response()->json([
+            'data' => $orders->map(fn (DeliveryOrder $order): array => [
+                'id' => $order->id,
+                'ulid' => $order->ulid,
+                'delivery_number' => $order->delivery_number,
+                'delivery_date' => $order->delivery_date->toDateString(),
+                'customer_name' => $order->customer->name,
+                'item_count' => (int) $order->items_count,
+            ])->values(),
+        ]);
     }
 
     public function pickList(WarehousePickWaveRequest $request, WarehousePickWave $warehousePickWave): JsonResponse
