@@ -1,5 +1,10 @@
 'use client';
 
+import {
+    formatPaymentAmount,
+    newIdempotencyKey,
+    PaymentIntentPanel,
+} from '@/components/payments/PaymentIntentPanel';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -18,7 +23,6 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { useTranslation } from '@/contexts/i18n-context';
-import { useClipboard } from '@/hooks/use-clipboard';
 import axios from '@/lib/axios';
 import type { CustomerInvoice } from '@/types/customer-invoice';
 import type {
@@ -26,11 +30,8 @@ import type {
     PaymentIntent,
 } from '@/types/payment-gateway';
 import { handleApiError } from '@/utils/errorHandling';
-import { formatDateTime } from '@/utils/formatters';
-import { formatCurrencyByRegionalSettings } from '@/utils/number-format';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Copy, Loader2 } from 'lucide-react';
-import { QRCodeSVG } from 'qrcode.react';
+import { Loader2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -52,55 +53,6 @@ export function canPayInvoice(invoice: CustomerInvoice | null): boolean {
         invoice.currency === 'IDR' &&
         !['draft', 'cancelled', 'void', 'paid'].includes(invoice.status) &&
         Number(invoice.amount_due) > 0
-    );
-}
-
-function newIdempotencyKey(): string {
-    const cryptoApi = globalThis.crypto;
-    if (cryptoApi && typeof cryptoApi.randomUUID === 'function') {
-        return cryptoApi.randomUUID();
-    }
-
-    const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
-
-    return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join(
-        '',
-    );
-}
-
-function formatAmount(amount: string, currency: string): string {
-    return formatCurrencyByRegionalSettings(amount, { currency });
-}
-
-function CopyButton({
-    value,
-    testId,
-}: Readonly<{ value: string; testId: string }>) {
-    const { t } = useTranslation();
-    const [copiedText, copy] = useClipboard();
-    const copied = copiedText === value;
-
-    return (
-        <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            data-testid={testId}
-            onClick={() =>
-                void copy(value).then((ok) =>
-                    ok
-                        ? toast.success(t('page.pay_invoice.copied'))
-                        : toast.error(t('page.pay_invoice.copy_failed')),
-                )
-            }
-        >
-            {copied ? (
-                <Check className="mr-1 size-4" />
-            ) : (
-                <Copy className="mr-1 size-4" />
-            )}
-            {t('page.pay_invoice.copy')}
-        </Button>
     );
 }
 
@@ -280,7 +232,7 @@ export function PayInvoiceDialog({
                                 {t('page.pay_invoice.amount_due')}
                             </span>
                             <span className="text-right font-medium tabular-nums">
-                                {formatAmount(
+                                {formatPaymentAmount(
                                     invoice.amount_due,
                                     invoice.currency,
                                 )}
@@ -403,7 +355,7 @@ export function PayInvoiceDialog({
                                 ) : null}
                             </div>
                         ) : (
-                            <IntentPanel intent={intent} />
+                            <PaymentIntentPanel intent={intent} />
                         )}
                     </div>
                 ) : null}
@@ -460,103 +412,5 @@ export function PayInvoiceDialog({
                 </DialogFooter>
             </DialogContent>
         </Dialog>
-    );
-}
-
-function IntentPanel({ intent }: Readonly<{ intent: PaymentIntent }>) {
-    const { t } = useTranslation();
-    const vaNumber = intent.presentation_payload?.va_number;
-    const qrString = intent.presentation_payload?.qr_string;
-    const total = intent.requested_amount;
-    const surcharge = intent.customer_surcharge_amount;
-    const principal = (
-        (Math.round(Number(total) * 100) -
-            Math.round(Number(surcharge) * 100)) /
-        100
-    ).toFixed(2);
-
-    return (
-        <div className="space-y-3" data-testid="pay-invoice-intent">
-            <div className="grid grid-cols-2 gap-2 rounded-md border p-3">
-                <span className="text-muted-foreground">
-                    {t('page.pay_invoice.principal')}
-                </span>
-                <span className="text-right tabular-nums">
-                    {formatAmount(principal, intent.currency)}
-                </span>
-                <span className="text-muted-foreground">
-                    {t('page.pay_invoice.surcharge')}
-                </span>
-                <span
-                    className="text-right tabular-nums"
-                    data-testid="pay-invoice-surcharge"
-                >
-                    {formatAmount(surcharge, intent.currency)}
-                </span>
-                <span className="font-medium">
-                    {t('page.pay_invoice.total')}
-                </span>
-                <span className="text-right font-medium tabular-nums">
-                    {formatAmount(total, intent.currency)}
-                </span>
-                <span className="text-muted-foreground">
-                    {t('page.pay_invoice.expires_at')}
-                </span>
-                <span className="text-right">
-                    {formatDateTime(intent.expires_at)}
-                </span>
-                <span className="text-muted-foreground">
-                    {t('page.pay_invoice.status')}
-                </span>
-                <span
-                    className="text-right font-medium"
-                    data-testid="pay-invoice-status"
-                >
-                    {t(`page.pay_invoice.status_${intent.status}`)}
-                </span>
-            </div>
-
-            {vaNumber ? (
-                <div className="space-y-1.5">
-                    <Label>{t('page.pay_invoice.va_number')}</Label>
-                    <div className="flex flex-wrap items-center gap-2">
-                        <code
-                            className="rounded-md border px-2 py-1 font-mono text-base"
-                            data-testid="pay-invoice-va-number"
-                        >
-                            {vaNumber}
-                        </code>
-                        <CopyButton
-                            value={vaNumber}
-                            testId="pay-invoice-copy-va"
-                        />
-                    </div>
-                </div>
-            ) : null}
-
-            {qrString ? (
-                <div className="space-y-1.5">
-                    <Label>{t('page.pay_invoice.qris_hint')}</Label>
-                    {/* QRIS dirender lokal menjadi SVG inline; tidak ada request gambar eksternal. */}
-                    <div className="flex justify-center rounded-md border bg-white p-3">
-                        <QRCodeSVG
-                            value={qrString}
-                            size={192}
-                            level="M"
-                            aria-label={t('page.pay_invoice.qris_label')}
-                            data-testid="pay-invoice-qris"
-                        />
-                    </div>
-                </div>
-            ) : null}
-
-            {intent.status === 'succeeded' ||
-            intent.status === 'partially_paid' ||
-            intent.status === 'overpaid_settled' ? (
-                <p className="text-sm font-medium text-success">
-                    {t('page.pay_invoice.paid_message')}
-                </p>
-            ) : null}
-        </div>
     );
 }

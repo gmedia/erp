@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Banking\BankStatementImportController;
 use App\Http\Controllers\BankReconciliationController;
 use App\Http\Controllers\PaymentGateway\PaymentGatewaySettlementController;
 use Illuminate\Support\Facades\Route;
@@ -11,6 +12,10 @@ Route::middleware(['auth:sanctum', 'permission:bank_reconciliation,true'])->grou
         'bank-reconciliations/{bank_reconciliation}/unmatched-journal-lines',
         [BankReconciliationController::class, 'unmatchedJournalLines']
     );
+    Route::get(
+        'bank-reconciliations/{bank_reconciliation}/statement-lines',
+        [BankStatementImportController::class, 'lines']
+    )->middleware('permission:bank_reconciliation.edit,true');
     Route::post('bank-reconciliations/export', [BankReconciliationController::class, 'export']);
 
     Route::post('bank-reconciliations', [BankReconciliationController::class, 'store'])
@@ -28,6 +33,10 @@ Route::middleware(['auth:sanctum', 'permission:bank_reconciliation,true'])->grou
         'bank-reconciliations/{bank_reconciliation}/import-statement',
         [BankReconciliationController::class, 'importStatement']
     )->middleware('permission:bank_reconciliation.create,true');
+    Route::post(
+        'bank-reconciliations/{bank_reconciliation}/statement-imports',
+        [BankStatementImportController::class, 'store']
+    )->middleware('permission:bank_reconciliation.edit,true');
 
     Route::middleware('permission:bank_reconciliation.edit,true')->group(function () {
         Route::post(
