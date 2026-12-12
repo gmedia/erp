@@ -166,8 +166,31 @@ it('down() migrasi lot serial melepas tabel dan tiga kolom products, lalu up() m
     // satu per satu. up() lalu memulihkan skema, dan FK checks selalu dinyalakan kembali di finally.
     $migration = wmsMigration('2026_12_20_000020_create_wms_lot_serial_tables.php');
 
+    $qcInspectionFile = '2027_01_12_000002_create_qc_inspections_table.php';
+    $qcInspection = is_file(database_path("migrations/{$qcInspectionFile}"))
+        ? wmsMigration($qcInspectionFile)
+        : null;
+    $rolledBackQcInspection = false;
+
+    $qcInspectionPlanFile = '2027_01_12_000001_create_qc_inspection_plans_table.php';
+    $qcInspectionPlan = is_file(database_path("migrations/{$qcInspectionPlanFile}"))
+        ? wmsMigration($qcInspectionPlanFile)
+        : null;
+    $rolledBackQcInspectionPlan = false;
+
     try {
         Schema::disableForeignKeyConstraints();
+
+        // T6B-PR3 menambah FK qc_inspections.product_lot_id -> product_lots; lepas anak sebelum induk.
+        if ($qcInspection !== null && Schema::hasTable('qc_inspections')) {
+            $qcInspection->down();
+            $rolledBackQcInspection = true;
+        }
+
+        if ($qcInspectionPlan !== null && Schema::hasTable('qc_inspection_plans')) {
+            $qcInspectionPlan->down();
+            $rolledBackQcInspectionPlan = true;
+        }
 
         $migration->down();
 
@@ -183,6 +206,14 @@ it('down() migrasi lot serial melepas tabel dan tiga kolom products, lalu up() m
         try {
             if (! Schema::hasTable('product_lots')) {
                 $migration->up();
+            }
+
+            if ($rolledBackQcInspectionPlan && $qcInspectionPlan !== null) {
+                $qcInspectionPlan->up();
+            }
+
+            if ($rolledBackQcInspection && $qcInspection !== null) {
+                $qcInspection->up();
             }
         } finally {
             Schema::enableForeignKeyConstraints();
