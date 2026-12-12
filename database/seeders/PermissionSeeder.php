@@ -1728,6 +1728,11 @@ class PermissionSeeder extends Seeder
                 'child' => [],
             ],
             [
+                'name' => 'subcontract_goods_receipt',
+                'display_name' => 'Penerimaan Barang Jadi Subkontrak',
+                'child' => [],
+            ],
+            [
                 'name' => 'manufacturing_crp_report',
                 'display_name' => 'Capacity Requirements Planning (CRP)',
                 'child' => [],

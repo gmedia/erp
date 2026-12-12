@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Manufacturing;
 use App\Actions\Manufacturing\CancelSubcontractOrderAction;
 use App\Actions\Manufacturing\CreateSubcontractOrderAction;
 use App\Actions\Manufacturing\IssueSubcontractComponentsAction;
+use App\Actions\Manufacturing\ReceiveSubcontractFinishedGoodsAction;
 use App\Actions\Manufacturing\ReleaseSubcontractOrderAction;
 use App\Actions\Manufacturing\UpdateSubcontractOrderAction;
 use App\Domain\Company\CompanyScopeResolver;
@@ -14,12 +15,15 @@ use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Manufacturing\IssueSubcontractComponentsRequest;
+use App\Http\Requests\Manufacturing\ReceiveSubcontractFinishedGoodsRequest;
 use App\Http\Requests\Manufacturing\SaveSubcontractOrderRequest;
+use App\Http\Resources\Manufacturing\SubcontractGoodsReceiptResource;
 use App\Http\Resources\Manufacturing\SubcontractOrderResource;
 use App\Models\SubcontractOrder;
 use App\Support\Access\BranchScopeResolver;
 use App\Support\Company\CompanyQueryScope;
 use App\Support\Database\TransactionRetrier;
+use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -35,7 +39,26 @@ class SubcontractOrderController extends Controller
 {
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
-    use ResolvesCompanyScope;
+    use ResolvesCompanyScope {
+        getMiddleware as private companyScopeGetMiddleware;
+    }
+
+    /**
+     * Endpoint penerimaan memakai validasi cakupan payload berbasis Action (422 seragam untuk
+     * produk/gudang/lot/bin di luar cakupan), sehingga middleware payload perusahaan bawaan trait
+     * tidak dipakai di sana. Otorisasi record route-bound tetap dilakukan di controller SEBELUM
+     * validasi lewat {@see ensureInScope()} (404 seragam), jadi anti-IDOR tidak berubah.
+     *
+     * @return array<int, array{middleware: Closure, options: array<string, mixed>}>
+     */
+    public function getMiddleware(): array
+    {
+        if (request()->route()?->getActionMethod() === 'receive') {
+            return [];
+        }
+
+        return $this->companyScopeGetMiddleware();
+    }
 
     public function index(Request $request): JsonResponse
     {
@@ -160,6 +183,20 @@ class SubcontractOrderController extends Controller
         return $this->present($action->execute($subcontractOrder));
     }
 
+    public function receive(
+        Request $request,
+        SubcontractOrder $subcontractOrder,
+        ReceiveSubcontractFinishedGoodsAction $action,
+    ): JsonResponse {
+        $this->ensureInScope($request, $subcontractOrder);
+
+        $data = ReceiveSubcontractFinishedGoodsRequest::validate($request, $subcontractOrder);
+        $receipt = $action->execute($subcontractOrder, $data);
+        $receipt->load(['subcontractOrder', 'warehouse', 'items.product', 'items.unit']);
+
+        return (new SubcontractGoodsReceiptResource($receipt))->response()->setStatusCode(201);
+    }
+
     protected function hidesForeignCompanyRecords(): bool
     {
         return true;
@@ -167,6 +204,14 @@ class SubcontractOrderController extends Controller
 
     private function assertDeletable(SubcontractOrder $order): void
     {
+        if ($order->goodsReceipts()->exists()) {
+            throw ApiErrorException::translated(
+                422,
+                'manufacturing.subcontract_order_has_goods_receipts',
+                'manufacturing.subcontract_order_has_goods_receipts',
+            );
+        }
+
         if ($order->items()->exists()) {
             throw ApiErrorException::translated(
                 422,
