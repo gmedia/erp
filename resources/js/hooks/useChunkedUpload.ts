@@ -1,10 +1,13 @@
-import axios from '@/lib/axios';
-import { isAxiosError } from 'axios';
+import sharedAxios from '@/lib/axios';
+import { isAxiosError, type AxiosInstance } from 'axios';
 import { useCallback, useRef, useState } from 'react';
 
 /**
  * Chunk upload generik (#813). Klien mengirim berkas per potongan ke API Laravel;
  * form submit hanya membawa `uploadId` (token). Tidak ada presigned URL.
+ *
+ * `basePath`/`client` opsional dipakai portal eksternal yang punya instance
+ * axios dan endpoint unggah sendiri (T5B-PR5, #1296); pemanggil lama tidak berubah.
  */
 
 export type ChunkedUploadStatus =
@@ -25,6 +28,10 @@ export interface UseChunkedUploadOptions {
     purpose: string;
     /** Jumlah percobaan ulang per potongan sebelum gagal. Default 3. */
     maxRetries?: number;
+    /** Base path endpoint upload. Default `/api/uploads` (internal). */
+    basePath?: string;
+    /** Klien HTTP; portal memakai instance ber-token sendiri. */
+    client?: AxiosInstance;
 }
 
 interface InitResponse {
@@ -55,6 +62,8 @@ const DEFAULT_MAX_RETRIES = 3;
 export function useChunkedUpload({
     purpose,
     maxRetries = DEFAULT_MAX_RETRIES,
+    basePath = '/api/uploads',
+    client = sharedAxios,
 }: UseChunkedUploadOptions) {
     const [status, setStatus] = useState<ChunkedUploadStatus>('idle');
     const [progress, setProgress] = useState(0);
@@ -90,8 +99,8 @@ export function useChunkedUpload({
             setResult(null);
 
             try {
-                const init = await axios.post<InitResponse>(
-                    '/api/uploads',
+                const init = await client.post<InitResponse>(
+                    basePath,
                     { purpose, file_name: file.name, file_size: file.size },
                     { signal: controller.signal },
                 );
@@ -114,8 +123,8 @@ export function useChunkedUpload({
                     body.append('chunk', blob, file.name);
 
                     await sendChunkWithRetry(
-                        uploadId,
-                        index,
+                        client,
+                        `${basePath}/${uploadId}/chunks/${index}`,
                         body,
                         controller.signal,
                         maxRetries,
@@ -124,8 +133,8 @@ export function useChunkedUpload({
                     setProgress(Math.round(((index + 1) / totalChunks) * 100));
                 }
 
-                const complete = await axios.post<CompleteResponse>(
-                    `/api/uploads/${uploadId}/complete`,
+                const complete = await client.post<CompleteResponse>(
+                    `${basePath}/${uploadId}/complete`,
                     undefined,
                     { signal: controller.signal },
                 );
@@ -158,15 +167,15 @@ export function useChunkedUpload({
                 }
             }
         },
-        [purpose, maxRetries],
+        [purpose, maxRetries, basePath, client],
     );
 
     return { upload, cancel, reset, status, progress, error, result };
 }
 
 async function sendChunkWithRetry(
-    uploadId: string,
-    index: number,
+    client: AxiosInstance,
+    url: string,
     body: FormData,
     signal: AbortSignal,
     maxRetries: number,
@@ -175,14 +184,10 @@ async function sendChunkWithRetry(
 
     for (;;) {
         try {
-            await axios.put<ChunkResponse>(
-                `/api/uploads/${uploadId}/chunks/${index}`,
-                body,
-                {
-                    signal,
-                    headers: { 'Content-Type': 'multipart/form-data' },
-                },
-            );
+            await client.put<ChunkResponse>(url, body, {
+                signal,
+                headers: { 'Content-Type': 'multipart/form-data' },
+            });
 
             return;
         } catch (caught) {

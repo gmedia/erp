@@ -9,6 +9,7 @@ import {
     PORTAL_SESSION_EXPIRED_EVENT,
     setPortalToken,
 } from '@/lib/portal-token-storage';
+import { isVendorPortalAccount } from '@/lib/portal-vendor';
 import { clearPortalQueryCache } from '@/lib/portal/query-cache';
 import type { PortalAccount, PortalLoginResponse } from '@/types/portal';
 import { useQueryClient } from '@tanstack/react-query';
@@ -21,13 +22,27 @@ import {
     useState,
 } from 'react';
 
+/**
+ * Konteks autentikasi portal eksternal (T5B-PR3 #1294 pelanggan, T5B-PR5 #1296 vendor).
+ *
+ * Sesi disimpan terpisah dari sesi staf internal. `isVendor` menandai akun bertipe
+ * `supplier`; `login` menerima kredensial berbentuk objek maupun argumen posisional.
+ */
+
+interface PortalLoginCredentials {
+    companyCode: string;
+    email: string;
+    password: string;
+}
+
 interface PortalAuthContextValue {
     account: PortalAccount | null;
     isLoading: boolean;
+    isVendor: boolean;
     login: (
-        companyCode: string,
-        email: string,
-        password: string,
+        credentialsOrCompanyCode: PortalLoginCredentials | string,
+        email?: string,
+        password?: string,
     ) => Promise<PortalAccount>;
     logout: () => Promise<void>;
     refresh: () => Promise<void>;
@@ -36,10 +51,11 @@ interface PortalAuthContextValue {
 const PortalAuthContext = createContext<PortalAuthContextValue | null>(null);
 
 /**
- * Sesi portal eksternal terisolasi (T5B-PR3, #1294).
+ * Sesi portal eksternal terisolasi (T5B-PR3 #1294 pelanggan, T5B-PR5 #1296 vendor).
  *
- * Provider ini hanya membungkus rute `/portal/*`; token staf internal tidak pernah dibaca dan
- * token portal tidak pernah dipakai oleh instance axios internal.
+ * Provider ini membungkus rute `/portal/*`; token staf internal tidak pernah dibaca dan
+ * token portal tidak pernah dipakai oleh instance axios internal. `isVendor` menandai akun
+ * bertipe `supplier`; `login` menerima kredensial berbentuk objek maupun argumen posisional.
  *
  * QueryClient dipakai bersama oleh aplikasi internal dan portal, jadi setiap
  * login/logout/refresh gagal/expired membersihkan seluruh query ber-prefix `portal`
@@ -109,16 +125,25 @@ export function PortalAuthProvider({
 
     const login = useCallback(
         async (
-            companyCode: string,
-            email: string,
-            password: string,
+            credentialsOrCompanyCode: PortalLoginCredentials | string,
+            emailArg?: string,
+            passwordArg?: string,
         ): Promise<PortalAccount> => {
+            const credentials =
+                typeof credentialsOrCompanyCode === 'string'
+                    ? {
+                          companyCode: credentialsOrCompanyCode,
+                          email: emailArg ?? '',
+                          password: passwordArg ?? '',
+                      }
+                    : credentialsOrCompanyCode;
+
             const response = await portalAxios.post<PortalLoginResponse>(
                 '/api/portal/v1/auth/login',
                 {
-                    company_code: companyCode,
-                    email,
-                    password,
+                    company_code: credentials.companyCode.trim(),
+                    email: credentials.email.trim(),
+                    password: credentials.password,
                 },
             );
             const payload = response.data;
@@ -150,7 +175,14 @@ export function PortalAuthProvider({
     }, [queryClient]);
 
     const value = useMemo<PortalAuthContextValue>(
-        () => ({ account, isLoading, login, logout, refresh }),
+        () => ({
+            account,
+            isLoading,
+            isVendor: isVendorPortalAccount(account),
+            login,
+            logout,
+            refresh,
+        }),
         [account, isLoading, login, logout, refresh],
     );
 
