@@ -658,6 +658,19 @@ class PlanWarehousePickTasksService
             );
         }
 
+        foreach ($this->committedBatchAllocationQuery($wave, $warehouseId, $productId, $lotId)
+            ->get([
+                'warehouse_pick_tasks.source_bin_id as bin_id',
+                'warehouse_pick_task_allocations.allocated_qty as qty',
+            ]) as $row) {
+            $binId = (int) $row->getAttribute('bin_id');
+            $committed[$binId] = bcadd(
+                $committed[$binId] ?? self::ZERO,
+                $this->amount($row->getAttribute('qty'), self::SCALE),
+                self::SCALE,
+            );
+        }
+
         return $committed;
     }
 
