@@ -5,6 +5,13 @@ use Illuminate\Support\Facades\Route;
 
 // Hierarki lokasi gudang Zone -> Rack -> Bin (T5C1-PR1, #1309).
 // Parameter rute memakai ULID (route key `ulid`); id numerik hanya untuk payload FK.
+
+// Opsi bin staging untuk `CreateWaveDialog`: user wave-only boleh membaca daftar bin aktif
+// tanpa harus memiliki izin CRUD lokasi. Aksi tulis tetap di grup `warehouse_location`.
+Route::get('warehouse-bins', [WarehouseLocationController::class, 'binIndex'])
+    ->middleware('permission-any:warehouse_location,warehouse_pick_wave')
+    ->name('warehouse-bins.index');
+
 Route::middleware('permission:warehouse_location,true')->group(function () {
     Route::get('warehouse-zones', [WarehouseLocationController::class, 'zoneIndex'])->name('warehouse-zones.index');
     Route::post('warehouse-zones', [WarehouseLocationController::class, 'zoneStore'])
@@ -30,7 +37,6 @@ Route::middleware('permission:warehouse_location,true')->group(function () {
         ->middleware('permission:warehouse_location.delete,true')
         ->name('warehouse-racks.destroy');
 
-    Route::get('warehouse-bins', [WarehouseLocationController::class, 'binIndex'])->name('warehouse-bins.index');
     Route::post('warehouse-bins', [WarehouseLocationController::class, 'binStore'])
         ->middleware('permission:warehouse_location.create,true')
         ->name('warehouse-bins.store');

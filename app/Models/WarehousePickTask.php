@@ -4,8 +4,10 @@ namespace App\Models;
 
 use App\Models\Concerns\AssignsCompanyId;
 use App\Models\Concerns\HasPublicUlid;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -41,6 +43,7 @@ use Illuminate\Support\Carbon;
  * @property-read WarehouseBin $sourceBin
  * @property-read WarehouseBin|null $targetStagingBin
  * @property-read User|null $pickedBy
+ * @property-read Collection<int, WarehousePickTaskAllocation> $allocations
  */
 class WarehousePickTask extends Model
 {
@@ -161,6 +164,14 @@ class WarehousePickTask extends Model
     public function pickedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'picked_by_user_id');
+    }
+
+    /**
+     * @return HasMany<WarehousePickTaskAllocation, $this>
+     */
+    public function allocations(): HasMany
+    {
+        return $this->hasMany(WarehousePickTaskAllocation::class);
     }
 
     public function isOpen(): bool

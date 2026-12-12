@@ -3,9 +3,12 @@
 use App\Http\Controllers\WarehouseController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware('permission:warehouse,true')->group(function () {
-    Route::get('warehouses', [WarehouseController::class, 'index']);
+// Opsi dropdown WMS (halaman lokasi & wave picking) boleh dibaca dengan salah satu izin;
+// aksi tulis tetap memerlukan izin `warehouse.*` di grup bawah.
+Route::get('warehouses', [WarehouseController::class, 'index'])
+    ->middleware('permission-any:warehouse,warehouse_location,warehouse_pick_wave');
 
+Route::middleware('permission:warehouse,true')->group(function () {
     Route::get('warehouses/{warehouse}', [WarehouseController::class, 'show']);
 
     Route::post('warehouses', [WarehouseController::class, 'store'])

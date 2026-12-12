@@ -101,4 +101,5 @@ function createTestUserWithPermissions(array $permissionNames = []): User
 
 // Helper akuntansi bersama (COA + periode untuk jurnal GR, Issue #416).
 require_once __DIR__ . '/Support/AccountingFixtures.php';
+require_once __DIR__ . '/Support/WmsPickFixtures.php';
 require_once __DIR__ . '/Support/BhcFixtures.php';

@@ -159,11 +159,21 @@ class PermissionSeeder extends Seeder
                         'child' => [],
                     ],
                     [
+                        'name' => 'warehouse_pick_wave.confirm_sortation',
+                        'display_name' => 'Confirm Warehouse Pick Sortation',
+                        'child' => [],
+                    ],
+                    [
                         'name' => 'warehouse_pick_wave.cancel',
                         'display_name' => 'Cancel Warehouse Pick Wave',
                         'child' => [],
                     ],
                 ],
+            ],
+            [
+                'name' => 'wms_bin_occupancy_report',
+                'display_name' => 'WMS Bin Occupancy Report',
+                'child' => [],
             ],
             [
                 'name' => 'purchase_request',
@@ -1696,6 +1706,24 @@ class PermissionSeeder extends Seeder
                 'child' => [
                     ['name' => 'mrp_run.create', 'display_name' => 'Buat MRP Run', 'child' => []],
                     ['name' => 'mrp_run.generate', 'display_name' => 'Hasilkan Rekomendasi MRP', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'work_center',
+                'display_name' => 'Work Center',
+                'child' => [
+                    ['name' => 'work_center.create', 'display_name' => 'Buat Work Center', 'child' => []],
+                    ['name' => 'work_center.edit', 'display_name' => 'Ubah Work Center', 'child' => []],
+                    ['name' => 'work_center.delete', 'display_name' => 'Hapus Work Center', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'bom_routing',
+                'display_name' => 'Routing BOM',
+                'child' => [
+                    ['name' => 'bom_routing.create', 'display_name' => 'Buat Routing BOM', 'child' => []],
+                    ['name' => 'bom_routing.edit', 'display_name' => 'Ubah Routing BOM', 'child' => []],
+                    ['name' => 'bom_routing.delete', 'display_name' => 'Hapus Routing BOM', 'child' => []],
                 ],
             ],
             [
