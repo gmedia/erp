@@ -16,7 +16,8 @@ kontrak API lama tidak berubah. Panduan upgrade: [docs/upgrade/v1.8-to-v1.9.md](
 
 **Keputusan pemilik `2026-12-13` — Track 5C-2 Android-first:** iOS ditunda. `T5C2-PR4` (target iOS), `PR5`
 (`device_tokens` iOS + push), dan `PR6` (build per perusahaan iOS) dipindahkan ke backlog pasca-`v1.9.0`.
-Lihat bagian *Ditunda eksplisit*.
+Lingkup Android di `v1.9.0`: `T5C2-PR1` dan `PR2`; `PR3` dan `PR7` ditunda ke pasca-`v1.9.0`.
+Lihat bagian *Added* (Track 5C-2) dan *Ditunda eksplisit*.
 
 ### Added
 
@@ -68,6 +69,16 @@ Lihat bagian *Ditunda eksplisit*.
 - Pemetaan kontrol ISO/IEC 27001:2022 dan guard retensi `10` tahun (UU KUP) (#1284/#1290).
 - Runbook DR teruji dan verifikasi kesiapan DR (#1285/#1291).
 
+#### Track 5C-2 — Android offline-first (status per `2026-12-13`)
+
+- **Lingkup `v1.9.0` = Android-first.** Keputusan pemilik `2026-12-13`; iOS ditunda (lihat *Ditunda eksplisit*).
+- `T5C2-PR1` antrean sinkronisasi offline Android (penyimpanan lokal terenkripsi, ID idempotensi klien, resolusi
+  konflik berbasis versi): PR [#1379](https://github.com/gmedia/erp/pull/1379) untuk issue
+  [#1368](https://github.com/gmedia/erp/issues/1368). **Status: PR terbuka, belum di-merge pada saat penulisan.**
+- `T5C2-PR2` cakupan awal offline Android (stocktake, penerimaan barang, kunjungan sales): PR
+  [#1383](https://github.com/gmedia/erp/pull/1383) untuk issue [#1369](https://github.com/gmedia/erp/issues/1369).
+  **Status: PR terbuka, belum di-merge pada saat penulisan.**
+
 #### Track 6B — Manufaktur lanjutan (`T6B-PR1..9`, `9/9` PR)
 
 - Pusat kerja dan routing BOM dengan biaya BCMath (`T6B-PR1` #1336); kapasitas dan perencanaan (CRP) (`T6B-PR2`
@@ -107,9 +118,12 @@ Done pada [roadmap §7](./docs/roadmap/v1.9-v2.0-roadmap.md).
 - **Track 5C-2 — iOS (`T5C2-PR4` target iOS, `T5C2-PR5` `device_tokens` iOS + push, `T5C2-PR6` build per
   perusahaan iOS).** Keputusan pemilik `2026-12-13`: iOS ditunda; 5C-2 dilanjutkan dengan jalur **Android-first**.
   Repositori belum memiliki direktori `ios/`.
-- **Track 5C-2 — Android offline-first (`T5C2-PR1` antrean offline, `PR2` cakupan awal, `PR3` indikator sinkronisasi,
-  `PR7` E2E mobile).** Belum dimulai pada `v1.9.0`; tidak ada antrean offline Capacitor di `resources/js`. Antrean
-  offline POS (Track 6C) adalah implementasi terpisah dan tidak menggantikan 5C-2.
+- **Track 5C-2 — Android `T5C2-PR3` indikator sinkronisasi ([#1370](https://github.com/gmedia/erp/issues/1370)) dan
+  `T5C2-PR7` E2E mobile offline ([#1371](https://github.com/gmedia/erp/issues/1371)).** Ditunda ke pasca-`v1.9.0`
+  (keputusan pemilik `2026-12-13`). Alasan: biaya CI rantai PR bertumpuk tinggi; fungsi inti sudah dikirim di
+  `PR1`/`PR2`. Kedua issue tetap terbuka; PR yang sudah dibuka (#1385, #1388) tidak di-merge ke
+  `v1.9.0` dan akan dikerjakan pada rilis lanjutan.
+- Antrean offline POS (Track 6C) adalah implementasi terpisah dan tidak menggantikan 5C-2.
 - **Track 5D — sisa operasional di luar repositori:** blueprint `T5D-PR1`, uji Octane multi-node `T5D-PR4`,
   pemetaan ISO `T5D-PR5`, dan runbook DR `T5D-PR6` sudah ter-merge (lihat *Added*). Yang tersisa adalah
   *pembuktian* di topologi produksi nyata klien, yang tidak dapat diverifikasi dari repositori.
