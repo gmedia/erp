@@ -35,6 +35,7 @@ export interface OfflineMutationInput {
     body?: unknown;
     /** Versi yang dilihat klien (`updated_at`), dikirim sebagai `expected_updated_at` bila ada. */
     expectedUpdatedAt?: string | null;
+    offline?: boolean;
 }
 
 export type OfflineMutationResult<T> =

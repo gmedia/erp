@@ -29,6 +29,7 @@ use App\Models\SupplierBill;
 use App\Models\SupplierReturn;
 use App\Services\PurchaseOrderReceiptService;
 use App\Services\StockPostingService;
+use App\Support\Concurrency\StaleRecordGuard;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -131,6 +132,10 @@ class GoodsReceiptController extends Controller
         EnsureStoredItemsAcceptedWithinReceivedAction $guardStoredItems,
     ): JsonResponse {
         $validated = $request->validated();
+        // Cek versi sebelum efek samping apa pun (stok/jurnal/PO) (T5C2-PR2, #1369).
+        StaleRecordGuard::assertNotStale($goodsReceipt, $validated);
+        unset($validated[StaleRecordGuard::FIELD]);
+
         $items = $validated['items'] ?? null;
         unset($validated['items']);
 

@@ -2,5 +2,9 @@
     "idempotency.in_progress": "Permintaan dengan Idempotency-Key ini masih diproses. Coba lagi sebentar lagi.",
     "idempotency.invalid_key": "Header Idempotency-Key harus berupa ULID yang valid.",
     "idempotency.payload_mismatch": "Idempotency-Key ini sudah dipakai dengan isi permintaan yang berbeda.",
+    "offline.blocked_online_only": "Aksi ini membutuhkan koneksi internet. Hubungkan lalu coba lagi.",
+    "offline.sync.conflict": "Konflik",
+    "offline.sync.failed": "Gagal sinkron",
+    "offline.sync.pending": "Menunggu sinkron",
     "stale_record.conflict": "Data ini sudah diubah pengguna lain sejak Anda memuatnya. Muat ulang lalu tinjau perubahan Anda."
 }

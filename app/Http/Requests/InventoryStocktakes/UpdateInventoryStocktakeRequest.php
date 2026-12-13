@@ -3,6 +3,7 @@
 namespace App\Http\Requests\InventoryStocktakes;
 
 use App\Models\InventoryStocktake;
+use App\Support\Concurrency\StaleRecordGuard;
 
 class UpdateInventoryStocktakeRequest extends AbstractInventoryStocktakeRequest
 {
@@ -13,6 +14,7 @@ class UpdateInventoryStocktakeRequest extends AbstractInventoryStocktakeRequest
 
         return array_merge(
             [
+                StaleRecordGuard::FIELD => ['sometimes', 'nullable', 'date'],
                 'stocktake_number' => [
                     'sometimes',
                     'nullable',

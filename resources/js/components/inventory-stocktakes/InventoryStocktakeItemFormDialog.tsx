@@ -10,11 +10,20 @@ import {
     ItemNotesField,
     ItemProductUnitFields,
 } from '@/components/common/ItemFormDialog';
+import { useOptionalTranslation } from '@/contexts/i18n-context';
+import {
+    OfflineOperationBlockedError,
+    useOfflineOperation,
+} from '@/hooks/useOfflineOperation';
 import { useResetFormOnDefaultValues } from '@/hooks/useResetFormOnDefaultValues';
+import { buildStocktakeSaveCountsPayload } from '@/lib/offline/operations';
+import { handleApiError } from '@/utils/errorHandling';
+import { translateOr } from '@/utils/i18nFallback';
 import {
     inventoryStocktakeItemSchema,
     type InventoryStocktakeFormData,
 } from '@/utils/schemas';
+import { toast } from 'sonner';
 
 type InventoryStocktakeItemFormData =
     InventoryStocktakeFormData['items'][number];
@@ -24,6 +33,14 @@ interface InventoryStocktakeItemFormDialogProps {
     readonly onOpenChange: (open: boolean) => void;
     readonly item: InventoryStocktakeItemFormData | null;
     readonly onSave: (data: InventoryStocktakeItemFormData) => void;
+    /** `ulid` stocktake induk; dipakai sebagai route key `/items`. Kosong = stocktake baru. */
+    readonly documentUlid?: string | null;
+    /** `updated_at` stocktake induk yang terakhir dilihat klien (`expected_updated_at`). */
+    readonly expectedUpdatedAt?: string | null;
+    /** Seluruh baris hitungan saat ini; `saveCounts` mengirim daftar lengkap (semantik replace). */
+    readonly currentItems?: readonly InventoryStocktakeItemFormData[];
+    /** Dipanggil setelah simpan online sukses dengan `updated_at` induk yang baru. */
+    readonly onSaved?: (updatedAt: string | null) => void;
 }
 
 export function InventoryStocktakeItemFormDialog({
@@ -31,7 +48,13 @@ export function InventoryStocktakeItemFormDialog({
     onOpenChange,
     item,
     onSave,
+    documentUlid = null,
+    expectedUpdatedAt = null,
+    currentItems = [],
+    onSaved,
 }: Readonly<InventoryStocktakeItemFormDialogProps>) {
+    const offline = useOfflineOperation<{ updated_at?: string | null }>();
+    const { t } = useOptionalTranslation();
     const defaultValues = useMemo<InventoryStocktakeItemFormData>(() => {
         if (!item) {
             return {
@@ -75,13 +98,60 @@ export function InventoryStocktakeItemFormDialog({
 
     useResetFormOnDefaultValues(form, defaultValues, { enabled: open });
 
+    const handleSave = async (data: InventoryStocktakeItemFormData) => {
+        const payload = buildStocktakeSaveCountsPayload(
+            currentItems,
+            data,
+            expectedUpdatedAt,
+        );
+        if (!documentUlid || !payload) {
+            onSave(data);
+            return;
+        }
+
+        try {
+            const result = await offline.run({
+                operation: 'stocktake.saveCounts',
+                documentId: documentUlid,
+                body: payload,
+                expectedUpdatedAt,
+            });
+
+            if (result.queued) {
+                toast.info(
+                    translateOr(
+                        t,
+                        'crud_toast.queued_offline',
+                        'Count saved offline. It will sync when you are back online.',
+                        { entity: 'Count' },
+                    ),
+                );
+            } else {
+                onSaved?.(result.data.updated_at ?? null);
+            }
+            onSave(data);
+        } catch (error: unknown) {
+            if (error instanceof OfflineOperationBlockedError) {
+                toast.error(
+                    translateOr(
+                        t,
+                        'offline.blocked_online_only',
+                        'This action needs an internet connection. Connect and try again.',
+                    ),
+                );
+                return;
+            }
+            handleApiError(error, 'Failed to save counts');
+        }
+    };
+
     return (
         <ItemFormDialogShell
             open={open}
             onOpenChange={onOpenChange}
             item={item}
             form={form}
-            onSave={onSave}
+            onSave={(data) => void handleSave(data)}
             itemDescription="inventory stocktake item"
         >
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

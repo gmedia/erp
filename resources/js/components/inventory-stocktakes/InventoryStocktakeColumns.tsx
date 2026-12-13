@@ -1,6 +1,8 @@
 'use client';
 
 import { GenericActions } from '@/components/common/ActionsDropdown';
+import { OfflineSyncBadge } from '@/components/common/OfflineSyncBadge';
+import { buildOperationUrl } from '@/lib/offline/operations';
 import { type InventoryStocktake } from '@/types/inventory-stocktake';
 import {
     createDateColumn,
@@ -69,12 +71,23 @@ export const inventoryStocktakeColumns: ColumnDef<InventoryStocktake>[] = [
             const meta = table.options
                 .meta as CustomTableMeta<InventoryStocktake>;
             return (
-                <GenericActions
-                    item={item}
-                    onView={meta?.onView}
-                    onEdit={meta?.onEdit}
-                    onDelete={meta?.onDelete}
-                />
+                <div className="flex items-center gap-2">
+                    <OfflineSyncBadge
+                        url={buildOperationUrl(
+                            'stocktake.saveCounts',
+                            item.ulid,
+                        )}
+                    />
+                    <OfflineSyncBadge
+                        url={buildOperationUrl('stocktake.submit', item.ulid)}
+                    />
+                    <GenericActions
+                        item={item}
+                        onView={meta?.onView}
+                        onEdit={meta?.onEdit}
+                        onDelete={meta?.onDelete}
+                    />
+                </div>
             );
         },
     },

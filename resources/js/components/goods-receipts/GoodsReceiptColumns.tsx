@@ -1,6 +1,8 @@
 'use client';
 
+import { OfflineSyncBadge } from '@/components/common/OfflineSyncBadge';
 import { GoodsReceiptRowActions } from '@/components/goods-receipts/GoodsReceiptRowActions';
+import { buildOperationUrl } from '@/lib/offline/operations';
 import { GoodsReceipt } from '@/types/goods-receipt';
 import {
     type CustomTableMeta,
@@ -79,12 +81,20 @@ export const goodsReceiptColumns: ColumnDef<GoodsReceipt>[] = [
                 | CustomTableMeta<GoodsReceipt>
                 | undefined;
             return (
-                <GoodsReceiptRowActions
-                    item={row.original}
-                    onView={meta?.onView}
-                    onEdit={meta?.onEdit}
-                    onDelete={meta?.onDelete}
-                />
+                <div className="flex items-center gap-2">
+                    <OfflineSyncBadge
+                        url={buildOperationUrl(
+                            'goodsReceipt.saveDraft',
+                            row.original.ulid,
+                        )}
+                    />
+                    <GoodsReceiptRowActions
+                        item={row.original}
+                        onView={meta?.onView}
+                        onEdit={meta?.onEdit}
+                        onDelete={meta?.onDelete}
+                    />
+                </div>
             );
         },
     },

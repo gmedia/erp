@@ -1,5 +1,9 @@
 import axiosInstance from '@/lib/axios';
 import {
+    bindOfflineNamespace,
+    unbindOfflineNamespace,
+} from '@/lib/offline/session';
+import {
     applyThemePreset,
     DEFAULT_THEME_PRESET,
     normalizeThemePreset,
@@ -189,6 +193,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             };
 
             setUser(data.user);
+            bindOfflineNamespace({
+                company: data.companyName,
+                userId: data.user.id,
+            });
             setEmployee(data.employee);
             setMenus(data.menus || []);
             setCompanyName(data.companyName);
@@ -210,6 +218,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             console.error('Failed to fetch auth state', error);
             clearToken();
             setUser(null);
+            void unbindOfflineNamespace().catch(() => undefined);
         } finally {
             setIsLoading(false);
         }
@@ -235,6 +244,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     const logout = useCallback(async () => {
         try {
             await axiosInstance.post('/api/logout');
+        } catch (e) {
+            console.error(e);
+        }
+        try {
+            await unbindOfflineNamespace();
         } catch (e) {
             console.error(e);
         }
