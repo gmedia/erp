@@ -12,12 +12,15 @@ use Illuminate\Support\Carbon;
  *
  * @property int $id
  * @property int $company_id
+ * @property int|null $user_id
  * @property string $client_mutation_id
  * @property string $endpoint
  * @property string $request_hash
  * @property string $status processing|completed|failed
+ * @property string $claim_token token klaim aktif (fencing); hanya pemegangnya boleh menulis
  * @property int|null $response_code
  * @property array<mixed>|null $response_body
+ * @property string|null $response_content_type
  * @property Carbon|null $locked_at
  *
  * @mixin Model
@@ -28,12 +31,15 @@ class IdempotencyKey extends Model
 
     protected $fillable = [
         'company_id',
+        'user_id',
         'client_mutation_id',
         'endpoint',
         'request_hash',
         'status',
+        'claim_token',
         'response_code',
         'response_body',
+        'response_content_type',
         'locked_at',
     ];
 
