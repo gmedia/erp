@@ -156,6 +156,61 @@ export function buildSaveCountsBody(
     return { items: merged, expected_updated_at: expectedUpdatedAt };
 }
 
+/**
+ * Baris form stocktake: id berupa string dari select async, sehingga harus dinormalkan ke
+ * numerik sebelum dikirim.
+ */
+export interface StocktakeFormLine {
+    product_id: string | number;
+    unit_id: string | number;
+    system_quantity: number | string;
+    counted_quantity: number | string | null | undefined;
+    notes?: string | null;
+}
+
+/**
+ * Ubah baris form menjadi bentuk kawat backend. Mengembalikan `null` bila id belum valid
+ * (baris belum lengkap sehingga tidak boleh dikirim).
+ */
+export function toStocktakeCountLine(
+    line: StocktakeFormLine,
+): StocktakeCountLine | null {
+    const productId = Number(line.product_id);
+    const unitId = Number(line.unit_id);
+
+    if (!Number.isInteger(productId) || productId <= 0) {
+        return null;
+    }
+    if (!Number.isInteger(unitId) || unitId <= 0) {
+        return null;
+    }
+
+    return {
+        product_id: productId,
+        unit_id: unitId,
+        system_quantity: line.system_quantity,
+        counted_quantity: line.counted_quantity ?? null,
+        notes: line.notes ?? null,
+    };
+}
+
+export function buildStocktakeSaveCountsPayload(
+    currentItems: readonly StocktakeFormLine[],
+    edited: StocktakeFormLine,
+    expectedUpdatedAt: string | null,
+): ReturnType<typeof buildSaveCountsBody> | null {
+    const editedLine = toStocktakeCountLine(edited);
+    if (!editedLine) {
+        return null;
+    }
+
+    const current = currentItems
+        .map((line) => toStocktakeCountLine(line))
+        .filter((line): line is StocktakeCountLine => line !== null);
+
+    return buildSaveCountsBody(current, editedLine, expectedUpdatedAt);
+}
+
 export type OfflineSyncState = 'none' | 'pending' | 'conflict' | 'failed';
 
 export interface SyncRecordLike {

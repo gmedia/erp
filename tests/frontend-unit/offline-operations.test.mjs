@@ -260,6 +260,60 @@ describe('body saveCounts (semantik replace backend)', () => {
     });
 });
 
+describe('handler dialog hitungan baris (payload saveCounts)', () => {
+    const formLine = (product_id, counted_quantity) => ({
+        product_id: String(product_id),
+        product_label: 'Produk',
+        unit_id: '1',
+        unit_label: 'Pcs',
+        system_quantity: 10,
+        counted_quantity,
+        notes: '',
+    });
+
+    it('mengirim daftar gabungan (string id dinormalkan) + expected_updated_at', () => {
+        const currentItems = [formLine(1, 9), formLine(2, 0), formLine(3, 4)];
+
+        const payload = ops.buildStocktakeSaveCountsPayload(
+            currentItems,
+            formLine(2, 7),
+            '2026-12-13T10:00:00Z',
+        );
+
+        assert.equal(payload.expected_updated_at, '2026-12-13T10:00:00Z');
+        assert.deepEqual(
+            payload.items.map((i) => [i.product_id, i.counted_quantity]),
+            [
+                [1, 9],
+                [2, 7],
+                [3, 4],
+            ],
+        );
+        assert.equal(typeof payload.items[0].product_id, 'number');
+        assert.equal(typeof payload.items[0].unit_id, 'number');
+        assert.equal(payload.items[1].notes, '');
+    });
+
+    it('baris tanpa produk/satuan terpilih tidak dikirim (null)', () => {
+        const incomplete = { ...formLine(1, 5), product_id: '' };
+
+        assert.equal(
+            ops.buildStocktakeSaveCountsPayload([], incomplete, null),
+            null,
+        );
+    });
+
+    it('counted_quantity kosong dikirim sebagai null, bukan 0', () => {
+        const payload = ops.buildStocktakeSaveCountsPayload(
+            [],
+            formLine(4, undefined),
+            null,
+        );
+
+        assert.equal(payload.items[0].counted_quantity, null);
+    });
+});
+
 describe('urutan pengiriman dalam satu kelompok', () => {
     it('submit stocktake tertunda tetap setelah hitungan baris yang di-enqueue belakangan', () => {
         const queued = [

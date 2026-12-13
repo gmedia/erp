@@ -73,6 +73,12 @@ export const inventoryStocktakeColumns: ColumnDef<InventoryStocktake>[] = [
             return (
                 <div className="flex items-center gap-2">
                     <OfflineSyncBadge
+                        url={buildOperationUrl(
+                            'stocktake.saveCounts',
+                            item.ulid,
+                        )}
+                    />
+                    <OfflineSyncBadge
                         url={buildOperationUrl('stocktake.submit', item.ulid)}
                     />
                     <GenericActions

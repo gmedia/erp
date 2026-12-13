@@ -2,7 +2,7 @@
 
 import axios from '@/lib/axios';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { memo, useEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -159,6 +159,13 @@ export const InventoryStocktakeForm = memo<InventoryStocktakeFormProps>(
     }) {
         const activeStocktake = inventoryStocktake || item || entity;
         const loadedIdRef = useRef<number | null>(null);
+        const [updatedAt, setUpdatedAt] = useState<string | null>(
+            activeStocktake?.updated_at ?? null,
+        );
+
+        useEffect(() => {
+            setUpdatedAt(activeStocktake?.updated_at ?? null);
+        }, [activeStocktake?.id, activeStocktake?.updated_at]);
         const { t } = useTranslation();
         const fl = (key: string, fallback: string) => {
             const translated = t(`form_fields.inventory_stocktakes.${key}`);
@@ -373,6 +380,12 @@ export const InventoryStocktakeForm = memo<InventoryStocktakeFormProps>(
                     onOpenChange={handleItemDialogOpenChange}
                     item={selectedItem}
                     onSave={handleSaveItem}
+                    documentUlid={activeStocktake?.ulid ?? null}
+                    expectedUpdatedAt={updatedAt}
+                    currentItems={(watchedItems ?? []).map(
+                        normalizeInventoryStocktakeItem,
+                    )}
+                    onSaved={setUpdatedAt}
                 />
             </EntityForm>
         );
