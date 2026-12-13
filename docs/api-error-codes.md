@@ -556,6 +556,19 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 
 Catatan: endpoint mengikuti `routes/api/*.php` (parameter route dalam `{}`); pesan en mengikuti `lang/en.json`.
 
+## Idempotensi mutasi & konflik versi (T5C2-PR1, #1368)
+
+Hanya aktif bila klien mengirim header `Idempotency-Key` (ULID) dan route memakai middleware `idempotent`.
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `idempotency.invalid_key` | 422 | Route ber-middleware `idempotent` | The Idempotency-Key header must be a valid ULID. |
+| `idempotency.payload_mismatch` | 422 | Route ber-middleware `idempotent` | This Idempotency-Key was already used with a different request payload. |
+| `idempotency.in_progress` | 409 | Route ber-middleware `idempotent` | A request with this Idempotency-Key is still being processed. Try again shortly. |
+| `stale_record.conflict` | 409 | Route update yang menerima `expected_updated_at` (helper `StaleRecordGuard`) | This record was changed by someone else since you loaded it. Reload it and review your changes. |
+
+Catatan: `idempotency.*` dipakai middleware `EnsureIdempotentMutation`; `stale_record.conflict` dipakai helper `App\Support\Concurrency\StaleRecordGuard` (contoh integrasi di PR ini).
+
 ## Menambah kode baru
 
 1. Pakai `ApiErrorException::translated($status, '<modul>.<alasan>', '<modul>_api.<key>')`.
