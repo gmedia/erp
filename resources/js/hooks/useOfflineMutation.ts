@@ -1,6 +1,7 @@
 'use client';
 
 import axiosInstance from '@/lib/axios';
+import { getOfflineNamespace } from '@/lib/offline/db';
 import {
     enqueueMutation,
     listQueueRecords,
@@ -12,7 +13,6 @@ import {
     subscribeReplay,
     type ReplayEvent,
 } from '@/lib/offline/replay';
-import { getOfflineNamespace } from '@/lib/offline/db';
 import { ulid } from '@/lib/offline/ulid';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';

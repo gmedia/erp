@@ -251,11 +251,7 @@ describe('body saveCounts (semantik replace backend)', () => {
     });
 
     it('baris baru ditambahkan di akhir tanpa menghapus yang lama', () => {
-        const body = ops.buildSaveCountsBody(
-            [line(1, 9)],
-            line(5, 2),
-            null,
-        );
+        const body = ops.buildSaveCountsBody([line(1, 9)], line(5, 2), null);
 
         assert.deepEqual(
             body.items.map((i) => i.product_id),

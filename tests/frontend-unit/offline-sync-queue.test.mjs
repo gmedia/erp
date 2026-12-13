@@ -218,4 +218,3 @@ describe('recovery record syncing yatim (tab ditutup di tengah kirim)', () => {
         assert.equal(queueMod.isDue(recovered, now), true);
     });
 });
-

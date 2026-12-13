@@ -15,10 +15,7 @@
  */
 
 import { getOfflineNamespace } from './db';
-import {
-    orderOperations,
-    type OfflineOperationKey,
-} from './operations';
+import { orderOperations, type OfflineOperationKey } from './operations';
 import {
     isDue,
     listQueueRecords,
@@ -147,7 +144,11 @@ async function runFlush(
     for (const record of foreign) {
         await updateQueueRecord(
             record.clientMutationId,
-            { status: 'failed', lastError: 'user_mismatch', lastErrorCode: null },
+            {
+                status: 'failed',
+                lastError: 'user_mismatch',
+                lastErrorCode: null,
+            },
             now,
         );
         emit({
@@ -224,7 +225,9 @@ function isBlockingStatus(record: QueueRecord, now: number): boolean {
     );
 }
 
-function orderRecordsByOperation(records: readonly QueueRecord[]): QueueRecord[] {
+function orderRecordsByOperation(
+    records: readonly QueueRecord[],
+): QueueRecord[] {
     const keyed = records.map((record) => ({
         key: record.operation as OfflineOperationKey,
         record,
