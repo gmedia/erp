@@ -220,6 +220,50 @@ describe('ringkasan status sinkron per dokumen (badge)', () => {
     });
 });
 
+describe('body saveCounts (semantik replace backend)', () => {
+    const line = (product_id, counted_quantity) => ({
+        product_id,
+        unit_id: 1,
+        system_quantity: 10,
+        counted_quantity,
+        notes: null,
+    });
+
+    it('mengedit satu baris: seluruh daftar dikirim, baris lain tidak hilang', () => {
+        const current = [line(1, 9), line(2, null), line(3, 4)];
+
+        const body = ops.buildSaveCountsBody(
+            current,
+            line(2, 7),
+            '2026-12-13T10:00:00Z',
+        );
+
+        assert.equal(body.items.length, 3);
+        assert.deepEqual(
+            body.items.map((i) => [i.product_id, i.counted_quantity]),
+            [
+                [1, 9],
+                [2, 7],
+                [3, 4],
+            ],
+        );
+        assert.equal(body.expected_updated_at, '2026-12-13T10:00:00Z');
+    });
+
+    it('baris baru ditambahkan di akhir tanpa menghapus yang lama', () => {
+        const body = ops.buildSaveCountsBody(
+            [line(1, 9)],
+            line(5, 2),
+            null,
+        );
+
+        assert.deepEqual(
+            body.items.map((i) => i.product_id),
+            [1, 5],
+        );
+    });
+});
+
 describe('urutan pengiriman dalam satu kelompok', () => {
     it('submit stocktake tertunda tetap setelah hitungan baris yang di-enqueue belakangan', () => {
         const queued = [

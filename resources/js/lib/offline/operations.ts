@@ -127,6 +127,35 @@ export function resolveOperationRoute(
     return canQueueOffline(key) ? 'queue' : 'blocked';
 }
 
+export interface StocktakeCountLine {
+    product_id: number;
+    unit_id: number;
+    system_quantity: number | string;
+    counted_quantity: number | string | null;
+    notes?: string | null;
+}
+
+// Replace semantics: the backend deletes any line missing from `items`, so always send the full list.
+export function buildSaveCountsBody(
+    currentItems: readonly StocktakeCountLine[],
+    edited: StocktakeCountLine,
+    expectedUpdatedAt: string | null,
+): {
+    items: StocktakeCountLine[];
+    expected_updated_at: string | null;
+} {
+    const hasLine = currentItems.some(
+        (line) => line.product_id === edited.product_id,
+    );
+    const merged = hasLine
+        ? currentItems.map((line) =>
+              line.product_id === edited.product_id ? edited : line,
+          )
+        : [...currentItems, edited];
+
+    return { items: merged, expected_updated_at: expectedUpdatedAt };
+}
+
 export type OfflineSyncState = 'none' | 'pending' | 'conflict' | 'failed';
 
 export interface SyncRecordLike {
