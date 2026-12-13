@@ -10,7 +10,7 @@ import { AuthProvider } from './contexts/auth-context';
 import { AppI18nProvider } from './contexts/i18n-context';
 import { PortalAuthProvider } from './contexts/portal-auth-context';
 import { initializeTheme } from './hooks/use-appearance';
-import { startOfflineReplay } from './lib/offline/bootstrap';
+import { startGlobalOfflineSync } from './lib/offline/global-bootstrap';
 import { getToken, initTokenStorage } from './lib/token-storage';
 
 const queryClient = new QueryClient();
@@ -21,7 +21,7 @@ initializeTheme();
 // Antrean offline (#1368): hanya bila ada sesi, agar replay tidak mengirim tanpa token.
 void initTokenStorage().then(() => {
     if (getToken()) {
-        startOfflineReplay();
+        startGlobalOfflineSync();
     }
 });
 

@@ -3,50 +3,34 @@
     "idempotency.payload_mismatch": "This Idempotency-Key was already used with a different request payload.",
     "idempotency.in_progress": "A request with this Idempotency-Key is still being processed. Try again shortly.",
     "stale_record.conflict": "This record was changed by someone else since you loaded it. Reload it and review your changes.",
-    "offline_sync": {
-        "title": "Sync status",
-        "state": {
-            "offline": "Offline",
-            "syncing": "Syncing",
-            "pending": "Pending",
-            "conflict": "Conflict",
-            "failed": "Failed",
-            "idle": "All synced"
-        },
-        "summary": "Pending {pending}, syncing {syncing}, conflict {conflict}, failed {failed}",
-        "empty": "No queued changes.",
-        "col": {
-            "operation": "Operation",
-            "created": "Created",
-            "status": "Status",
-            "error": "Last error"
-        },
-        "retry": "Retry",
-        "discard": "Discard",
-        "discard_confirm_title": "Discard this change?",
-        "discard_confirm_body": "This queued change will be removed and will not be sent. This cannot be undone.",
-        "discard_confirm_action": "Discard change",
-        "quarantine_warning": "{count} queued change(s) could not be read safely and were moved aside. Contact an administrator; nothing was sent.",
-        "badge": {
-            "conflict": "Conflict: review before editing this record",
-            "queued": "Saved offline, not synced yet",
-            "failed": "Sync failed"
-        },
-        "optimistic": "Pending sync",
-        "blocked_offline": "Unavailable offline. This action needs a connection.",
-        "op": {
-            "stocktake": {
-                "countSave": "Stocktake count save",
-                "documentSave": "Stocktake save"
-            },
-            "goodsReceipt": {
-                "documentSave": "Goods receipt save"
-            },
-            "unknown": {
-                "documentSave": "Queued change"
-            }
-        }
-    },
+    "offline_sync.title": "Sync status",
+    "offline_sync.state.offline": "Offline",
+    "offline_sync.state.syncing": "Syncing",
+    "offline_sync.state.pending": "Pending",
+    "offline_sync.state.conflict": "Conflict",
+    "offline_sync.state.failed": "Failed",
+    "offline_sync.state.idle": "All synced",
+    "offline_sync.summary": "Pending {pending}, syncing {syncing}, conflict {conflict}, failed {failed}",
+    "offline_sync.empty": "No queued changes.",
+    "offline_sync.col.operation": "Operation",
+    "offline_sync.col.created": "Created",
+    "offline_sync.col.status": "Status",
+    "offline_sync.col.error": "Last error",
+    "offline_sync.retry": "Retry",
+    "offline_sync.discard": "Discard",
+    "offline_sync.discard_confirm_title": "Discard this change?",
+    "offline_sync.discard_confirm_body": "This queued change will be removed and will not be sent. This cannot be undone.",
+    "offline_sync.discard_confirm_action": "Discard change",
+    "offline_sync.quarantine_warning": "{count} queued change(s) could not be read safely and were moved aside. Contact an administrator; nothing was sent.",
+    "offline_sync.badge.conflict": "Conflict: review before editing this record",
+    "offline_sync.badge.queued": "Saved offline, not synced yet",
+    "offline_sync.badge.failed": "Sync failed",
+    "offline_sync.optimistic": "Pending sync",
+    "offline_sync.blocked_offline": "Unavailable offline. This action needs a connection.",
+    "offline_sync.op.stocktake.countSave": "Stocktake count save",
+    "offline_sync.op.stocktake.documentSave": "Stocktake save",
+    "offline_sync.op.goodsReceipt.documentSave": "Goods receipt save",
+    "offline_sync.op.unknown.documentSave": "Queued change",
     "offline.sync.pending": "Waiting to sync",
     "offline.sync.conflict": "Conflict",
     "offline.sync.failed": "Sync failed",

@@ -3,50 +3,34 @@
     "idempotency.payload_mismatch": "Idempotency-Key ini sudah dipakai dengan isi permintaan yang berbeda.",
     "idempotency.in_progress": "Permintaan dengan Idempotency-Key ini masih diproses. Coba lagi sebentar lagi.",
     "stale_record.conflict": "Data ini sudah diubah pengguna lain sejak Anda memuatnya. Muat ulang lalu tinjau perubahan Anda.",
-    "offline_sync": {
-        "title": "Status sinkronisasi",
-        "state": {
-            "offline": "Offline",
-            "syncing": "Menyinkronkan",
-            "pending": "Menunggu",
-            "conflict": "Konflik",
-            "failed": "Gagal",
-            "idle": "Semua tersinkron"
-        },
-        "summary": "Menunggu {pending}, menyinkronkan {syncing}, konflik {conflict}, gagal {failed}",
-        "empty": "Tidak ada perubahan dalam antrean.",
-        "col": {
-            "operation": "Operasi",
-            "created": "Dibuat",
-            "status": "Status",
-            "error": "Galat terakhir"
-        },
-        "retry": "Coba lagi",
-        "discard": "Buang",
-        "discard_confirm_title": "Buang perubahan ini?",
-        "discard_confirm_body": "Perubahan dalam antrean ini akan dihapus dan tidak akan dikirim. Tindakan ini tidak dapat dibatalkan.",
-        "discard_confirm_action": "Buang perubahan",
-        "quarantine_warning": "{count} perubahan dalam antrean tidak dapat dibaca dengan aman dan dipindahkan. Hubungi administrator; tidak ada yang dikirim.",
-        "badge": {
-            "conflict": "Konflik: tinjau sebelum mengubah data ini",
-            "queued": "Disimpan offline, belum tersinkron",
-            "failed": "Sinkronisasi gagal"
-        },
-        "optimistic": "Menunggu sinkronisasi",
-        "blocked_offline": "Tidak tersedia offline. Aksi ini memerlukan koneksi.",
-        "op": {
-            "stocktake": {
-                "countSave": "Simpan hitungan stok opname",
-                "documentSave": "Simpan stok opname"
-            },
-            "goodsReceipt": {
-                "documentSave": "Simpan penerimaan barang"
-            },
-            "unknown": {
-                "documentSave": "Perubahan dalam antrean"
-            }
-        }
-    },
+    "offline_sync.title": "Status sinkronisasi",
+    "offline_sync.state.offline": "Offline",
+    "offline_sync.state.syncing": "Menyinkronkan",
+    "offline_sync.state.pending": "Menunggu",
+    "offline_sync.state.conflict": "Konflik",
+    "offline_sync.state.failed": "Gagal",
+    "offline_sync.state.idle": "Semua tersinkron",
+    "offline_sync.summary": "Menunggu {pending}, menyinkronkan {syncing}, konflik {conflict}, gagal {failed}",
+    "offline_sync.empty": "Tidak ada perubahan dalam antrean.",
+    "offline_sync.col.operation": "Operasi",
+    "offline_sync.col.created": "Dibuat",
+    "offline_sync.col.status": "Status",
+    "offline_sync.col.error": "Galat terakhir",
+    "offline_sync.retry": "Coba lagi",
+    "offline_sync.discard": "Buang",
+    "offline_sync.discard_confirm_title": "Buang perubahan ini?",
+    "offline_sync.discard_confirm_body": "Perubahan dalam antrean ini akan dihapus dan tidak akan dikirim. Tindakan ini tidak dapat dibatalkan.",
+    "offline_sync.discard_confirm_action": "Buang perubahan",
+    "offline_sync.quarantine_warning": "{count} perubahan dalam antrean tidak dapat dibaca dengan aman dan dipindahkan. Hubungi administrator; tidak ada yang dikirim.",
+    "offline_sync.badge.conflict": "Konflik: tinjau sebelum mengubah data ini",
+    "offline_sync.badge.queued": "Disimpan offline, belum tersinkron",
+    "offline_sync.badge.failed": "Sinkronisasi gagal",
+    "offline_sync.optimistic": "Menunggu sinkronisasi",
+    "offline_sync.blocked_offline": "Tidak tersedia offline. Aksi ini memerlukan koneksi.",
+    "offline_sync.op.stocktake.countSave": "Simpan hitungan stok opname",
+    "offline_sync.op.stocktake.documentSave": "Simpan stok opname",
+    "offline_sync.op.goodsReceipt.documentSave": "Simpan penerimaan barang",
+    "offline_sync.op.unknown.documentSave": "Perubahan dalam antrean",
     "offline.sync.pending": "Menunggu sinkron",
     "offline.sync.conflict": "Konflik",
     "offline.sync.failed": "Gagal sinkron",
