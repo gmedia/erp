@@ -20,6 +20,12 @@ import { translateOr } from '@/utils/i18nFallback';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+function readUpdatedAt(item: object): string | null {
+    const value = (item as { updated_at?: unknown }).updated_at;
+
+    return typeof value === 'string' && value !== '' ? value : null;
+}
+
 export interface CrudPageConfig<
     T extends object,
     FilterType extends FilterState = FilterState,
@@ -271,6 +277,7 @@ export function useCrudPage<
                             operation,
                             documentId,
                             body: data,
+                            expectedUpdatedAt: readUpdatedAt(selectedItem),
                         })
                         .then((result) => {
                             if (result.queued) {
@@ -447,7 +454,7 @@ export function useCrudPage<
 
         // Mutation states
         isCreating: createMutation.isPending,
-        isUpdating: updateMutation.isPending,
+        isUpdating: updateMutation.isPending || offlineOperation.isPending,
         isDeleting: deleteMutation.isPending,
 
         // Computed values
