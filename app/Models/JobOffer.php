@@ -69,4 +69,10 @@ class JobOffer extends Model
     {
         return $this->belongsTo(Position::class);
     }
+
+    /** Entitas baru: hanya ULID yang diterima di URL (tanpa fallback id numerik). */
+    protected function allowsNumericRouteFallback(): bool
+    {
+        return false;
+    }
 }

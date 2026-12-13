@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Branch;
+use App\Models\ChunkedUpload;
 use App\Models\Company;
 use App\Models\Department;
 use App\Models\Employee;
@@ -354,6 +355,48 @@ describe('penawaran kerja (job offer)', function () {
         deleteJson("/api/job-applicants/{$applicant->ulid}")
             ->assertUnprocessable()
             ->assertJsonPath('error_code', 'recruitment.applicant_in_use');
+    });
+});
+
+describe('kunci URL publik (ULID)', function () {
+    test('route memakai ulid: id numerik dan ulid acak mengembalikan 404', function () {
+        $company = Company::factory()->create();
+        Sanctum::actingAs(recruitmentUser($company, null, recruitmentFullPermissions()));
+        $vacancy = recruitmentVacancy($company);
+
+        getJson("/api/job-vacancies/{$vacancy->id}")->assertNotFound();
+        getJson('/api/job-vacancies/01ARZ3NDEKTSV4RRFFQ69G5FAV')->assertNotFound();
+        getJson("/api/job-vacancies/{$vacancy->ulid}")->assertOk();
+    });
+});
+
+describe('unggah resume (chunk upload)', function () {
+    test('purpose recruitment_resume terdaftar dengan folder dan ekstensi dokumen', function () {
+        $purpose = config('uploads.purposes.recruitment_resume');
+
+        expect($purpose)->not->toBeNull()
+            ->and($purpose['folder'])->toBe('recruitment/resumes')
+            ->and($purpose['extensions'])->toBe(['pdf', 'doc', 'docx'])
+            ->and($purpose['max_kb'])->toBe(5120);
+    });
+
+    test('token unggah dengan purpose lain ditolak 422 saat dipakai sebagai resume', function () {
+        $company = Company::factory()->create();
+        $user = recruitmentUser($company, null, recruitmentFullPermissions());
+        Sanctum::actingAs($user);
+
+        $foreignPurposeUpload = ChunkedUpload::factory()->create([
+            'user_id' => $user->id,
+            'purpose' => 'test',
+            'status' => ChunkedUpload::STATUS_COMPLETED,
+        ]);
+
+        postJson('/api/job-applicants', [
+            'job_vacancy_id' => recruitmentVacancy($company)->id,
+            'name' => 'Rina Marlina',
+            'email' => 'rina.marlina@example.com',
+            'resume_upload_id' => $foreignPurposeUpload->id,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['resume_upload_id']);
     });
 });
 

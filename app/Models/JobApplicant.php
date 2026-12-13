@@ -130,4 +130,10 @@ class JobApplicant extends Model
     {
         return $this->belongsTo(Employee::class, 'converted_employee_id');
     }
+
+    /** Entitas baru: hanya ULID yang diterima di URL (tanpa fallback id numerik). */
+    protected function allowsNumericRouteFallback(): bool
+    {
+        return false;
+    }
 }

@@ -103,4 +103,10 @@ class JobVacancy extends Model
     {
         return in_array($target, self::TRANSITIONS[$this->status] ?? [], true);
     }
+
+    /** Entitas baru: hanya ULID yang diterima di URL (tanpa fallback id numerik). */
+    protected function allowsNumericRouteFallback(): bool
+    {
+        return false;
+    }
 }
