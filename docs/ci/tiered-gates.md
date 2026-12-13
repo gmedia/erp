@@ -87,3 +87,11 @@ TIDAK memblokir PR:
 - `quarantine`: spec karantina, `continue-on-error: true`.
 
 `tests.yml` tidak diubah oleh nightly. Setup Sail di nightly menyalin langkah gate.
+
+## Octane mingguan (multi-node)
+
+`.github/workflows/e2e-octane.yml` berjalan setiap Minggu 19:00 UTC (dan `workflow_dispatch`),
+TIDAK memblokir PR dan TIDAK masuk required checks. Memakai topologi HA
+(`SAIL_FILES=docker-compose.yml:docker/compose/docker-compose.octane-ha.yml`): dua node
+Octane di belakang LB Nginx round-robin, berbagi MariaDB/Valkey/MinIO. 6 shard Playwright,
+1 worker per shard, `--retries=1`. Detail topologi dan batasannya: `docs/ops/ha-blueprint.md` §6.5.
