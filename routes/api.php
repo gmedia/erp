@@ -116,6 +116,7 @@ Route::middleware(['auth:sanctum', RejectRestrictedTokenOnGeneralApi::class])->g
     require __DIR__ . '/api/hr-payroll-runs.php';
     require __DIR__ . '/api/hr-attendance.php';
     require __DIR__ . '/api/hr-overtime.php';
+    require __DIR__ . '/api/performance.php';
     require __DIR__ . '/api/inventory-stocktakes.php';
     require __DIR__ . '/api/journal-entries.php';
     require __DIR__ . '/api/general-ledger-report.php';
