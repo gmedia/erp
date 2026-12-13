@@ -119,8 +119,6 @@ class GenerateShiftRotationsAction
             return false;
         }
 
-        $employeeCompanyId = $employment->company_id ?? $employment->branch?->company_id;
-
-        return $employeeCompanyId !== null && (int) $employeeCompanyId === $companyId;
+        return (int) $employment->company_id === $companyId;
     }
 }

@@ -67,6 +67,14 @@ class OvertimeRuleController extends Controller
     }
 
     /**
+     * Aturan lembur milik perusahaan lain disembunyikan (404), bukan 403.
+     */
+    protected function hidesForeignCompanyRecords(): bool
+    {
+        return true;
+    }
+
+    /**
      * Pelanggaran unik (perusahaan, shift) dipetakan ke 422 (bukan 500) saat dua permintaan lolos pre-check.
      *
      * @template T
@@ -85,13 +93,5 @@ class OvertimeRuleController extends Controller
 
             throw $exception;
         }
-    }
-
-    /**
-     * Aturan lembur milik perusahaan lain disembunyikan (404), bukan 403.
-     */
-    protected function hidesForeignCompanyRecords(): bool
-    {
-        return true;
     }
 }

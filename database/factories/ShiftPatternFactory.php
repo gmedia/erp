@@ -17,7 +17,7 @@ class ShiftPatternFactory extends Factory
         return [
             'company_id' => Company::factory(),
             'branch_id' => null,
-            'name' => 'Pola '.fake()->unique()->numerify('###'),
+            'name' => 'Pola ' . fake()->unique()->numerify('###'),
             'cycle_days' => 2,
             'pattern' => [
                 ['day' => 1, 'work_shift_id' => null, 'is_off' => true],

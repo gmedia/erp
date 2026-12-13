@@ -58,8 +58,11 @@ class UpdateShiftPatternRequest extends FormRequest
                 /** @var ShiftPattern|null $current */
                 $current = $this->route('shift_pattern');
 
-                $cycleDays = (int) $this->input('cycle_days', $current?->cycle_days ?? 0);
-                $pattern = $this->has('pattern') ? (array) $this->input('pattern') : (array) ($current?->pattern ?? []);
+                $currentCycleDays = $current === null ? 0 : (int) $current->cycle_days;
+                $currentPattern = $current === null ? [] : (array) $current->pattern;
+
+                $cycleDays = (int) $this->input('cycle_days', $currentCycleDays);
+                $pattern = $this->has('pattern') ? (array) $this->input('pattern') : $currentPattern;
 
                 ShiftPatternValidator::check($validator, $cycleDays, $pattern);
             },

@@ -132,6 +132,8 @@ class Employee extends Model
 
     /**
      * The employee's current (active) employment record.
+     *
+     * @return HasOne<Employment, $this>
      */
     public function currentEmployment(): HasOne
     {

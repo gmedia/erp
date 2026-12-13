@@ -2,6 +2,7 @@
 
 use App\Actions\ShiftScheduling\ComputeOvertimeAction;
 use App\Actions\ShiftScheduling\GenerateShiftRotationsAction;
+use App\Exceptions\ApiErrorException;
 use App\Models\AttendanceRecord;
 use App\Models\Branch;
 use App\Models\Company;
@@ -253,7 +254,7 @@ it('lets the generator service refuse a pattern referencing an inactive shift', 
     ]);
 
     app(GenerateShiftRotationsAction::class)->execute($pattern, [shiftEmployeeIn($company)->id], Carbon::parse('2027-03-01'));
-})->throws(\App\Exceptions\ApiErrorException::class);
+})->throws(ApiErrorException::class);
 
 // --- Tukar shift: SoD + terminal immutability ------------------------------------------------------
 

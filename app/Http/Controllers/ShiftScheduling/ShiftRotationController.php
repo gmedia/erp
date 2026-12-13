@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\ShiftScheduling;
 
 use App\Actions\ShiftScheduling\GenerateShiftRotationsAction;
-use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ShiftScheduling\GenerateShiftRotationsRequest;

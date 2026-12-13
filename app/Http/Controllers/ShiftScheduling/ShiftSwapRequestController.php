@@ -83,6 +83,14 @@ class ShiftSwapRequestController extends Controller
     }
 
     /**
+     * Pengajuan milik perusahaan lain disembunyikan (404), bukan 403.
+     */
+    protected function hidesForeignCompanyRecords(): bool
+    {
+        return true;
+    }
+
+    /**
      * Pengajuan yang sudah diputuskan tidak boleh diubah lagi (status terminal immutable).
      */
     private function assertPending(ShiftSwapRequest $swap): void
@@ -90,13 +98,5 @@ class ShiftSwapRequestController extends Controller
         if ($swap->status !== ShiftSwapRequest::STATUS_PENDING) {
             throw ApiErrorException::translated(422, 'shift_scheduling.swap_not_pending', 'shift_scheduling.swap_not_pending');
         }
-    }
-
-    /**
-     * Pengajuan milik perusahaan lain disembunyikan (404), bukan 403.
-     */
-    protected function hidesForeignCompanyRecords(): bool
-    {
-        return true;
     }
 }

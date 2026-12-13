@@ -38,7 +38,7 @@ class ComputeOvertimeAction
         $rule = $this->resolveRule($companyId, $workShiftId);
 
         $multiplier = $this->multiplierFor($rule, $dayType);
-        $minMinutes = $rule?->min_minutes ?? 0;
+        $minMinutes = $rule === null ? 0 : (int) $rule->min_minutes;
 
         // Di bawah ambang minimum tidak dihitung sama sekali (bukan dibulatkan).
         $billableMinutes = $overtimeMinutes >= $minMinutes ? max($overtimeMinutes, 0) : 0;
