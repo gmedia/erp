@@ -56,6 +56,21 @@ test('update without expected_updated_at keeps the legacy last-write-wins behavi
     expect($branch->fresh()->name)->toBe('Tanpa Versi');
 });
 
+test('two sequential writes with the same expected_updated_at: the second is rejected with 409', function () {
+    $branch = Branch::factory()->create(['name' => 'Awal']);
+    $seenAt = $branch->fresh()->updated_at->toIso8601String();
+
+    putJson("/api/branches/{$branch->id}", ['name' => 'Penulis Pertama', StaleRecordGuard::FIELD => $seenAt])
+        ->assertOk();
+
+    // Penulis kedua membawa versi yang sama (sudah basi karena penulis pertama sudah menulis).
+    putJson("/api/branches/{$branch->id}", ['name' => 'Penulis Kedua', StaleRecordGuard::FIELD => $seenAt])
+        ->assertStatus(409)
+        ->assertJsonPath('error_code', 'stale_record.conflict');
+
+    expect($branch->fresh()->name)->toBe('Penulis Pertama');
+});
+
 test('expected_updated_at is never written as a column value', function () {
     $branch = Branch::factory()->create();
     $branch->refresh();

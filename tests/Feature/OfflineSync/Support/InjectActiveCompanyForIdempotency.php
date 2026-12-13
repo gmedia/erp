@@ -11,7 +11,7 @@ use Symfony\Component\HttpFoundation\Response;
  * Middleware uji: menyuntikkan perusahaan aktif per request, meniru hasil ResolveCompanyContext.
  * Nilai dibaca dari static agar setiap test bisa berpindah perusahaan.
  */
-class InjectActiveCompanyForIdempotencyTest
+class InjectActiveCompanyForIdempotency
 {
     public static int $companyId = 0;
 

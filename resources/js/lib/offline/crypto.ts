@@ -8,10 +8,13 @@
  * - Web: plugin tidak menyediakan penyimpanan aman. Kunci dibuat sebagai `CryptoKey`
  *   NON-EXTRACTABLE dan disimpan langsung di IndexedDB (meta store). Kode JS tidak dapat membaca
  *   byte kunci mentahnya, dan kunci tidak pernah ditulis ke localStorage.
- *   Batasan: kunci tetap bisa dipakai oleh skrip yang berjalan di origin yang sama (XSS). Ini
- *   setara dengan keamanan token web saat ini.
+ *   Batasan (web, dapat diterima): kunci berbagi origin dengan aplikasi. Kode yang berjalan di
+ *   origin yang sama (mis. XSS) dapat memakai kunci untuk mendekripsi antrean, tetapi tidak dapat
+ *   mengekspor byte kunci. Ini setara dengan keamanan token sesi web saat ini.
  *   TODO(PR2): ganti jalur native dengan kunci Android Keystore langsung bila plugin sudah
  *   ditambahkan; jalur web tetap IndexedDB non-extractable.
+ *
+ * Kunci TIDAK PERNAH dicatat ke log, error, atau event. Galat dilempar tanpa materi kunci.
  */
 
 import { SecureStorage } from '@aparajita/capacitor-secure-storage';
@@ -28,7 +31,12 @@ interface StoredWebKey {
     cryptoKey: CryptoKey;
 }
 
-let cachedKey: CryptoKey | null = null;
+/**
+ * Promise kunci yang di-memoize. Dua pemanggil pertama yang bersamaan menunggu promise yang sama,
+ * sehingga tidak ada dua kunci yang dibuat dan salah satunya menimpa yang sudah dipakai untuk enkripsi.
+ * Bila pembuatan gagal, memo dikosongkan agar panggilan berikutnya mencoba lagi.
+ */
+let keyPromise: Promise<CryptoKey> | null = null;
 
 function isNative(): boolean {
     return Capacitor.isNativePlatform();
@@ -93,17 +101,18 @@ async function loadOrCreateWebKey(): Promise<CryptoKey> {
     return cryptoKey;
 }
 
-/** Kunci enkripsi antrean; dibuat sekali per perangkat lalu di-cache di memori. */
-export async function getQueueKey(): Promise<CryptoKey> {
-    if (cachedKey) {
-        return cachedKey;
+/** Kunci enkripsi antrean; dibuat sekali per perangkat (memo promise, aman untuk panggilan paralel). */
+export function getQueueKey(): Promise<CryptoKey> {
+    if (!keyPromise) {
+        keyPromise = (
+            isNative() ? loadOrCreateNativeKey() : loadOrCreateWebKey()
+        ).catch((error: unknown) => {
+            keyPromise = null;
+            throw error;
+        });
     }
 
-    cachedKey = isNative()
-        ? await loadOrCreateNativeKey()
-        : await loadOrCreateWebKey();
-
-    return cachedKey;
+    return keyPromise;
 }
 
 export interface EncryptedPayload {
@@ -148,7 +157,7 @@ export async function decryptPayload<T = unknown>(
     return JSON.parse(new TextDecoder().decode(buffer)) as T;
 }
 
-/** Hanya untuk test dan logout: lupakan kunci yang di-cache di memori. */
+/** Hanya untuk test dan logout: lupakan kunci yang di-memo di memori. */
 export function clearQueueKeyCacheForTests(): void {
-    cachedKey = null;
+    keyPromise = null;
 }

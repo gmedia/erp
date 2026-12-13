@@ -10,11 +10,20 @@ import { AuthProvider } from './contexts/auth-context';
 import { AppI18nProvider } from './contexts/i18n-context';
 import { PortalAuthProvider } from './contexts/portal-auth-context';
 import { initializeTheme } from './hooks/use-appearance';
+import { startOfflineReplay } from './lib/offline/bootstrap';
+import { getToken, initTokenStorage } from './lib/token-storage';
 
 const queryClient = new QueryClient();
 
 // Initialize light / dark mode on load
 initializeTheme();
+
+// Antrean offline (#1368): hanya bila ada sesi, agar replay tidak mengirim tanpa token.
+void initTokenStorage().then(() => {
+    if (getToken()) {
+        startOfflineReplay();
+    }
+});
 
 const rootElement = document.getElementById('app');
 if (!rootElement) throw new Error('Failed to find the root element');

@@ -114,6 +114,10 @@ export async function flushQueue(
 }
 
 async function runFlush(send: MutationSender, now: number): Promise<void> {
+    // `syncing` yang tertinggal berarti tab ditutup di tengah pengiriman. Aman dikirim ulang karena
+    // setiap percobaan membawa Idempotency-Key yang sama (server tidak mengeksekusi dua kali).
+    await recoverStaleSyncing(now);
+
     const records = await listQueueRecords();
     const due = records.filter((record) => isDue(record, now));
 
@@ -124,6 +128,28 @@ async function runFlush(send: MutationSender, now: number): Promise<void> {
     }
 
     emit({ type: 'flush-end' });
+}
+
+/**
+ * Kembalikan record `syncing` yatim ke `pending` (segera jatuh tempo). Dipanggil di awal setiap flush,
+ * karena flush tidak mungkin berjalan bersamaan dengan dirinya sendiri (lihat `flushing`).
+ */
+async function recoverStaleSyncing(now: number): Promise<void> {
+    const records = await listQueueRecords();
+    for (const id of staleSyncingIds(records)) {
+        await updateQueueRecord(
+            id,
+            { status: 'pending', nextAttemptAt: now },
+            now,
+        );
+    }
+}
+
+// Dipisah agar aturan recovery dapat diuji tanpa IndexedDB.
+export function staleSyncingIds(records: readonly QueueRecord[]): string[] {
+    return records
+        .filter((record) => record.status === 'syncing')
+        .map((record) => record.clientMutationId);
 }
 
 async function sendOne(
@@ -179,7 +205,7 @@ async function sendOne(
     if (outcome === 'conflict') {
         await updateQueueRecord(record.clientMutationId, {
             status: 'conflict',
-            lastError: result.message ?? 'conflict',
+            lastError: `http_${result.status}`,
             lastErrorCode: result.errorCode ?? null,
         });
         emit({
@@ -201,9 +227,10 @@ async function sendOne(
         return;
     }
 
+    // Hanya kode stabil + status: pesan mentah server dan URL tidak disimpan di penyimpanan lokal.
     await updateQueueRecord(record.clientMutationId, {
         status: 'failed',
-        lastError: result.message ?? `http_${result.status}`,
+        lastError: `http_${result.status}`,
         lastErrorCode: result.errorCode ?? null,
     });
     emit({
