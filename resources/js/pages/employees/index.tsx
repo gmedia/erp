@@ -6,7 +6,7 @@ import { EmployeeHrProfileProvider } from '@/components/employees/EmployeeHrProf
 import { EmployeeHrProfileMenuItem } from '@/components/employees/EmployeeHrProfileMenuItem';
 import { useTranslation } from '@/contexts/i18n-context';
 import { type Employee } from '@/types/employee';
-import { employeeConfig } from '@/utils/entityConfigs';
+import { employeeConfig } from '@/utils/entity-configs/employee';
 
 function EmployeeImportAction() {
     const { t } = useTranslation();

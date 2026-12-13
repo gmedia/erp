@@ -30,7 +30,7 @@ export default defineConfig({
                     vendor: ['react', 'react-dom'],
                     router: ['react-router', 'react-router-dom'],
                     query: ['@tanstack/react-query'],
-                    ui: ['lucide-react', 'clsx', 'tailwind-merge', 'date-fns', 'axios'],
+                    ui: ['clsx', 'tailwind-merge', 'date-fns', 'axios'],
                 },
             },
         },

@@ -17,7 +17,10 @@ function localeJsonTranslations(string $file): array
  */
 function crudEntityNameKeysFromConfigs(): array
 {
-    $source = File::get(resource_path('js/utils/entityConfigs.ts'));
+    $source = collect(File::files(resource_path('js/utils/entity-configs')))
+        ->filter(fn ($file) => $file->getExtension() === 'ts' && ! in_array($file->getFilename(), ['shared.ts', 'types.ts'], true))
+        ->map(fn ($file) => File::get($file->getPathname()))
+        ->implode("\n");
 
     preg_match_all(
         "/entityName: '([^']+)',\\s*\\n\\s*entityNameKey: '([^']+)',/",
@@ -91,7 +94,7 @@ test('crud_entity translation keys exist in both locales', function () {
 });
 
 test('crud entity config builders forward entityNameKey', function () {
-    $source = File::get(resource_path('js/utils/entityConfigs.ts'));
+    $source = File::get(resource_path('js/utils/entity-configs/shared.ts'));
 
     expect(substr_count($source, 'entityNameKey: options.entityNameKey'))->toBe(1)
         ->and(substr_count($source, "        entityNameKey,\n"))->toBe(2);
