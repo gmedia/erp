@@ -118,10 +118,24 @@ export function classifyResult(result: SendResult): ReplayOutcome {
  * Kirim semua record yang jatuh tempo. Serial (satu per satu) agar urutan mutasi terjaga dan
  * beban ke server kecil. Panggilan berulang saat flush berjalan digabung ke flush yang sama.
  */
+let authPaused = false;
+
+export function isAuthPaused(): boolean {
+    return authPaused;
+}
+
+export function resumeAfterAuth(): void {
+    authPaused = false;
+}
+
 export async function flushQueue(
     send: MutationSender,
     now: number = Date.now(),
 ): Promise<void> {
+    if (authPaused) {
+        return;
+    }
+
     if (flushing) {
         return flushing;
     }
@@ -226,6 +240,7 @@ async function sendOne(
     }
 
     if (outcome === 'auth') {
+        authPaused = true;
         await updateQueueRecord(record.clientMutationId, {
             status: 'pending',
             syncingAt: null,

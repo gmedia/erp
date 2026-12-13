@@ -19,7 +19,7 @@ const queryClient = new QueryClient();
 initializeTheme();
 
 // Antrean offline (#1368): hanya bila ada sesi, agar replay tidak mengirim tanpa token.
-void initTokenStorage().then(() => {
+void initTokenStorage().catch(() => undefined).then(() => {
     if (getToken()) {
         startOfflineReplay();
     }

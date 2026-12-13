@@ -136,6 +136,32 @@ describe('classifyStatus', () => {
     });
 });
 
+describe('classifyResult', () => {
+    it('409 idempotency.in_progress -> retry (pemilik lain masih mengirim)', () => {
+        assert.equal(
+            replayMod.classifyResult({
+                status: 409,
+                errorCode: 'idempotency.in_progress',
+            }),
+            'retry',
+        );
+    });
+
+    it('409 stale_record.conflict -> conflict', () => {
+        assert.equal(
+            replayMod.classifyResult({
+                status: 409,
+                errorCode: 'stale_record.conflict',
+            }),
+            'conflict',
+        );
+    });
+
+    it('401 -> auth (bukan failed permanen)', () => {
+        assert.equal(replayMod.classifyResult({ status: 401, errorCode: null }), 'auth');
+    });
+});
+
 describe('isDue', () => {
     const base = { status: 'pending', nextAttemptAt: 1000 };
 
@@ -160,15 +186,17 @@ describe('isDue', () => {
 });
 
 describe('recovery record syncing yatim (tab ditutup di tengah kirim)', () => {
-    it('staleSyncingIds hanya memilih record berstatus syncing', () => {
+    it('staleSyncingIds hanya memilih record syncing yang basi', () => {
+        const now = 1_000_000;
         const records = [
-            { clientMutationId: 'a', status: 'syncing' },
-            { clientMutationId: 'b', status: 'pending' },
-            { clientMutationId: 'c', status: 'syncing' },
-            { clientMutationId: 'd', status: 'conflict' },
+            { clientMutationId: 'a', status: 'syncing', syncingAt: now - 200_000 },
+            { clientMutationId: 'b', status: 'pending', syncingAt: null },
+            { clientMutationId: 'c', status: 'syncing', syncingAt: now - 1_000 },
+            { clientMutationId: 'd', status: 'conflict', syncingAt: now - 200_000 },
+            { clientMutationId: 'e', status: 'syncing', syncingAt: null },
         ];
 
-        assert.deepEqual(replayMod.staleSyncingIds(records), ['a', 'c']);
+        assert.deepEqual(replayMod.staleSyncingIds(records, now), ['a', 'e']);
     });
 
     it('record yang dipulihkan langsung jatuh tempo (pending + nextAttemptAt = now)', () => {
