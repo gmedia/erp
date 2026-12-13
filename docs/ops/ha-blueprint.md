@@ -273,7 +273,10 @@ Setiap uji memakai lingkungan staging atau jendela pemeliharaan. Jangan uji di p
 ### 6.5 Hubungan dengan matriks E2E mingguan
 
 - Workflow `.github/workflows/e2e-octane.yml` menjalankan Playwright E2E dengan **dua** node `octane:swoole` di belakang LB Nginx (`docker/compose/docker-compose.octane-ha.yml`), berbagi MariaDB, Valkey, dan MinIO. Jadwal: Minggu 19:00 UTC dan manual (`workflow_dispatch`). Dibagi 6 shard.
-- Workflow ini **tidak** menjadi syarat merge (`tests.yml` tidak diubah).
+- Topologi (nama layanan compose, tanpa IP): `laravel.test` dan `laravel.test-2` (keduanya `octane:swoole --workers=2`, healthcheck proses Octane), `octane-lb` (`nginx:1.27-alpine`, upstream round-robin, satu-satunya layanan yang mem-publish port aplikasi), serta `mariadb`, `valkey`, `minio` dari `docker-compose.yml`. Konfigurasi LB: `docker/compose/octane-lb.conf`.
+- Alur workflow: build aset, `migrate:fresh --seed` dan `config:cache` sekali, restart kedua node, lalu probe `/nginx-health` dan bukti round-robin lewat header `X-Octane-Upstream` (minimal dua upstream unik dalam 10 request). Gagal → artefak log (nginx, kedua node, log Laravel, `octane:status`).
+- Setiap shard memakai `--reporter=line --retries=1` dan 1 worker (`PLAYWRIGHT_WORKERS` tidak diset), dengan `PLAYWRIGHT_BASE_URL` menunjuk LB.
+- Workflow ini **tidak** menjadi syarat merge (`tests.yml` tidak diubah) dan tidak ada di required checks.
 - Yang dibuktikan: aplikasi berjalan dengan dua node stateless di belakang LB dengan state bersama. Yang **tidak** dibuktikan: kegagalan node, failover DB, atau drain antrean. Itu di luar cakupan workflow (lihat §7).
 - Setelah perubahan konfigurasi HA, jalankan `e2e-octane` manual (`workflow_dispatch`) dan periksa hasil shard. Jangan menunggu CI untuk merge; ikuti aturan AGENTS.md.
 
@@ -285,7 +288,8 @@ Setiap uji memakai lingkungan staging atau jendela pemeliharaan. Jangan uji di p
 
 | Item | Status | Pemilik |
 |---|---|---|
-| Uji E2E multi-node yang mematikan node, failover DB, dan drain antrean | **Belum.** Ditargetkan `T5D-PR4` (multi-node E2E). | Track 5D |
+| Uji E2E multi-node: LB round-robin + state bersama (dua node) | **Sudah** lewat `e2e-octane.yml` (§6.5, `T5D-PR4`, #1373). | Track 5D |
+| Uji E2E multi-node yang mematikan node, failover DB, dan drain antrean | **Belum.** Di luar cakupan `T5D-PR4`. | Track 5D |
 | Replika baca & pemisahan koneksi baca/tulis | **Belum.** `T5D-PR2`. `config/database.php` masih satu `host`. | Track 5D |
 | Pemisahan bucket publik/privat di konfigurasi default | Sebagian. Disk `public_assets` dan `AWS_PUBLIC_BUCKET` sudah ada; migrasi aset lama `T5D-PR3`. | Track 5D |
 | `onOneServer()` untuk scheduler multi-replika | **Belum.** Topologi aman hanya tepat satu scheduler. | Engineering |
