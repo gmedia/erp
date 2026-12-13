@@ -19,6 +19,7 @@ const outDir = mkdtempSync(join(tmpdir(), 'offline-sync-'));
 let ulidMod;
 let queueMod;
 let replayMod;
+let dbMod;
 
 before(async () => {
     await build({
@@ -27,6 +28,7 @@ before(async () => {
             ulid: 'resources/js/lib/offline/ulid.ts',
             queue: 'resources/js/lib/offline/queue.ts',
             replay: 'resources/js/lib/offline/replay.ts',
+            db: 'resources/js/lib/offline/db.ts',
         },
         outdir: outDir,
         bundle: true,
@@ -65,6 +67,7 @@ before(async () => {
     ulidMod = await import(pathToFileURL(join(outDir, 'ulid.js')).href);
     queueMod = await import(pathToFileURL(join(outDir, 'queue.js')).href);
     replayMod = await import(pathToFileURL(join(outDir, 'replay.js')).href);
+    dbMod = await import(pathToFileURL(join(outDir, 'db.js')).href);
 });
 
 after(() => {
@@ -156,6 +159,43 @@ describe('isDue', () => {
             queueMod.isDue({ ...base, status: 'failed' }, 99999),
             false,
         );
+    });
+});
+
+describe('namespace IndexedDB per perusahaan + user (finding 6)', () => {
+    it('nama DB berbeda untuk user berbeda pada perusahaan sama', () => {
+        const a = dbMod.namespaceDbName({ company: 'PT Contoh', userId: 1 });
+        const b = dbMod.namespaceDbName({ company: 'PT Contoh', userId: 2 });
+
+        assert.notEqual(a, b);
+    });
+
+    it('nama DB berbeda untuk perusahaan berbeda pada user sama', () => {
+        const a = dbMod.namespaceDbName({ company: 'perusahaan-a', userId: 7 });
+        const b = dbMod.namespaceDbName({ company: 'perusahaan-b', userId: 7 });
+
+        assert.notEqual(a, b);
+    });
+
+    it('nama perusahaan di-encode sehingga pemisah ":" tidak bisa dipalsukan', () => {
+        const forged = dbMod.namespaceDbName({ company: 'x:1', userId: 2 });
+        const genuine = dbMod.namespaceDbName({ company: 'x', userId: 1 });
+
+        assert.notEqual(forged, genuine);
+        assert.ok(forged.startsWith(dbMod.OFFLINE_DB_BASE_NAME + ':'));
+    });
+
+    it('record milik user lain adalah foreign; record milik user aktif tidak', () => {
+        assert.equal(replayMod.isForeignOwner({ ownerUserId: 2 }, 1), true);
+        assert.equal(replayMod.isForeignOwner({ ownerUserId: 1 }, 1), false);
+    });
+
+    it('record tanpa pemilik (null) dianggap foreign bila ada user aktif', () => {
+        assert.equal(replayMod.isForeignOwner({ ownerUserId: null }, 1), true);
+    });
+
+    it('tanpa user aktif tidak ada yang ditolak (belum login = belum ada namespace)', () => {
+        assert.equal(replayMod.isForeignOwner({ ownerUserId: 2 }, null), false);
     });
 });
 

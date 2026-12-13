@@ -42,6 +42,12 @@ export interface QueueRecord {
     clientMutationId: string;
     method: QueueMethod;
     url: string;
+    /** Kunci operasi (`OfflineOperationKey`) untuk urutan replay; null untuk mutasi generik. */
+    operation: string | null;
+    /** Kunci dokumen (`entityKey`) untuk mengelompokkan dependensi replay. */
+    entityKey: string | null;
+    /** User yang mengantrekan; replay menolak mengirim bila user aktif berbeda. */
+    ownerUserId: number | null;
     status: QueueStatus;
     attempts: number;
     nextAttemptAt: number;
@@ -74,6 +80,9 @@ export interface EnqueueInput {
     method: QueueMethod;
     url: string;
     body?: unknown;
+    operation?: string | null;
+    entityKey?: string | null;
+    ownerUserId?: number | null;
     now?: number;
 }
 
@@ -102,6 +111,9 @@ export async function enqueueMutation(
         clientMutationId: input.clientMutationId,
         method: input.method,
         url: input.url,
+        operation: input.operation ?? null,
+        entityKey: input.entityKey ?? null,
+        ownerUserId: input.ownerUserId ?? null,
         status: 'pending',
         attempts: 0,
         nextAttemptAt: now,

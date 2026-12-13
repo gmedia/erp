@@ -14,6 +14,11 @@
  * Sender diinjeksi agar modul ini bisa diuji tanpa axios; produksi memakai `axios` di bawah.
  */
 
+import { getOfflineNamespace } from './db';
+import {
+    orderOperations,
+    type OfflineOperationKey,
+} from './operations';
 import {
     isDue,
     listQueueRecords,
@@ -106,20 +111,56 @@ export async function flushQueue(
         return flushing;
     }
 
-    flushing = runFlush(send, now).finally(() => {
+    const activeUserId = getOfflineNamespace()?.userId ?? null;
+    flushing = runFlush(send, now, activeUserId).finally(() => {
         flushing = null;
     });
 
     return flushing;
 }
 
-async function runFlush(send: MutationSender, now: number): Promise<void> {
+// Security: a null owner (legacy record) is treated as foreign whenever a user is active.
+export function isForeignOwner(
+    record: Pick<QueueRecord, 'ownerUserId'>,
+    activeUserId: number | null,
+): boolean {
+    if (activeUserId === null) {
+        return false;
+    }
+
+    return record.ownerUserId !== activeUserId;
+}
+
+async function runFlush(
+    send: MutationSender,
+    now: number,
+    activeUserId: number | null,
+): Promise<void> {
     // `syncing` yang tertinggal berarti tab ditutup di tengah pengiriman. Aman dikirim ulang karena
     // setiap percobaan membawa Idempotency-Key yang sama (server tidak mengeksekusi dua kali).
     await recoverStaleSyncing(now);
 
     const records = await listQueueRecords();
-    const due = records.filter((record) => isDue(record, now));
+    const foreign = records.filter((record) =>
+        isForeignOwner(record, activeUserId),
+    );
+    for (const record of foreign) {
+        await updateQueueRecord(
+            record.clientMutationId,
+            { status: 'failed', lastError: 'user_mismatch', lastErrorCode: null },
+            now,
+        );
+        emit({
+            type: 'failed',
+            clientMutationId: record.clientMutationId,
+            status: 0,
+            errorCode: 'user_mismatch',
+        });
+    }
+    const due = planDueRecords(
+        records.filter((record) => !isForeignOwner(record, activeUserId)),
+        now,
+    );
 
     emit({ type: 'flush-start', pending: due.length });
 
@@ -128,6 +169,68 @@ async function runFlush(send: MutationSender, now: number): Promise<void> {
     }
 
     emit({ type: 'flush-end' });
+}
+
+// Dependensi per dokumen: predecessor yang gagal/konflik/sedang backoff menahan seluruh dependennya,
+// sehingga submit tidak pernah dikirim mendahului hitungan yang belum sampai ke server.
+export function planDueRecords(
+    records: readonly QueueRecord[],
+    now: number,
+): QueueRecord[] {
+    const blockedEntities = new Set<string>();
+    for (const record of records) {
+        if (record.entityKey && isBlockingStatus(record, now)) {
+            blockedEntities.add(record.entityKey);
+        }
+    }
+
+    const dueByEntity = new Map<string, QueueRecord[]>();
+    const standalone: QueueRecord[] = [];
+    for (const record of records) {
+        if (!isDue(record, now)) {
+            continue;
+        }
+        if (record.entityKey === null || record.operation === null) {
+            standalone.push(record);
+            continue;
+        }
+        if (blockedEntities.has(record.entityKey)) {
+            continue;
+        }
+        const bucket = dueByEntity.get(record.entityKey) ?? [];
+        bucket.push(record);
+        dueByEntity.set(record.entityKey, bucket);
+    }
+
+    const ordered: QueueRecord[] = [];
+    for (const bucket of dueByEntity.values()) {
+        ordered.push(...orderRecordsByOperation(bucket));
+    }
+
+    return [...standalone, ...ordered].sort(
+        (a, b) => a.createdAt - b.createdAt,
+    );
+}
+
+function isBlockingStatus(record: QueueRecord, now: number): boolean {
+    if (record.status === 'failed' || record.status === 'conflict') {
+        return true;
+    }
+
+    return (
+        record.status === 'pending' &&
+        record.nextAttemptAt > now &&
+        record.attempts > 0
+    );
+}
+
+function orderRecordsByOperation(records: readonly QueueRecord[]): QueueRecord[] {
+    const keyed = records.map((record) => ({
+        key: record.operation as OfflineOperationKey,
+        record,
+    }));
+
+    return orderOperations(keyed).map((entry) => entry.record);
 }
 
 /**

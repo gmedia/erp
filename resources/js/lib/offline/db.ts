@@ -9,22 +9,54 @@
  * memutuskan retry. Modul ini tidak menyimpan state global selain koneksi yang di-cache.
  */
 
-export const OFFLINE_DB_NAME = 'erp-offline';
+export const OFFLINE_DB_BASE_NAME = 'erp-offline';
 export const OFFLINE_DB_VERSION = 1;
 export const QUEUE_STORE = 'queue';
 export const META_STORE = 'meta';
 
+export interface OfflineNamespace {
+    company: string;
+    userId: number;
+}
+
+let activeNamespace: OfflineNamespace | null = null;
 let dbPromise: Promise<IDBDatabase> | null = null;
 
-export function openOfflineDb(
-    name: string = OFFLINE_DB_NAME,
-): Promise<IDBDatabase> {
-    if (dbPromise && name === OFFLINE_DB_NAME) {
+export function namespaceDbName(namespace: OfflineNamespace): string {
+    return `${OFFLINE_DB_BASE_NAME}:${encodeURIComponent(namespace.company)}:${namespace.userId}`;
+}
+
+// Switching namespace drops the cached connection so no write lands in the previous account's DB.
+export function setOfflineNamespace(namespace: OfflineNamespace | null): void {
+    if (
+        activeNamespace?.company === namespace?.company &&
+        activeNamespace?.userId === namespace?.userId
+    ) {
+        return;
+    }
+
+    activeNamespace = namespace;
+    dbPromise = null;
+}
+
+export function getOfflineNamespace(): OfflineNamespace | null {
+    return activeNamespace;
+}
+
+export function openOfflineDb(): Promise<IDBDatabase> {
+    const namespace = activeNamespace;
+    if (!namespace) {
+        return Promise.reject(new Error('offline_namespace_missing'));
+    }
+    if (dbPromise) {
         return dbPromise;
     }
 
     const promise = new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open(name, OFFLINE_DB_VERSION);
+        const request = indexedDB.open(
+            namespaceDbName(namespace),
+            OFFLINE_DB_VERSION,
+        );
 
         request.onupgradeneeded = () => {
             const db = request.result;
@@ -43,15 +75,35 @@ export function openOfflineDb(
             reject(new Error('Offline database upgrade is blocked'));
     });
 
-    if (name === OFFLINE_DB_NAME) {
-        dbPromise = promise;
-        // Kegagalan membuka DB tidak di-cache; panggilan berikutnya mencoba lagi.
-        promise.catch(() => {
-            dbPromise = null;
-        });
-    }
+    dbPromise = promise;
+    // Failed opens are not cached so the next call retries.
+    promise.catch(() => {
+        dbPromise = null;
+    });
 
     return promise;
+}
+
+/**
+ * Hapus seluruh antrean namespace `namespace` dari perangkat (dipanggil saat logout). Koneksi
+ * di-cache ditutup dulu agar penghapusan tidak terblokir.
+ */
+export async function deleteOfflineNamespace(
+    namespace: OfflineNamespace,
+): Promise<void> {
+    if (dbPromise) {
+        const connection = await dbPromise.catch(() => null);
+        connection?.close();
+        dbPromise = null;
+    }
+
+    await new Promise<void>((resolve, reject) => {
+        const request = indexedDB.deleteDatabase(namespaceDbName(namespace));
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject(request.error);
+        request.onblocked = () =>
+            reject(new Error('Offline database delete is blocked'));
+    });
 }
 
 function requestToPromise<T>(request: IDBRequest<T>): Promise<T> {
@@ -119,4 +171,5 @@ function transactionDone(tx: IDBTransaction): Promise<void> {
 /** Hanya untuk test: tutup dan lepas cache koneksi. */
 export function resetOfflineDbCacheForTests(): void {
     dbPromise = null;
+    activeNamespace = null;
 }

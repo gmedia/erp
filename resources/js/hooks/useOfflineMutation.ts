@@ -12,6 +12,7 @@ import {
     subscribeReplay,
     type ReplayEvent,
 } from '@/lib/offline/replay';
+import { getOfflineNamespace } from '@/lib/offline/db';
 import { ulid } from '@/lib/offline/ulid';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
@@ -35,6 +36,10 @@ export interface OfflineMutationInput {
     body?: unknown;
     /** Versi yang dilihat klien (`updated_at`), dikirim sebagai `expected_updated_at` bila ada. */
     expectedUpdatedAt?: string | null;
+    /** Default `false`: galat jaringan hanya diantrekan bila operasi eksplisit `offline: true`. */
+    offline?: boolean;
+    operation?: string | null;
+    entityKey?: string | null;
 }
 
 export type OfflineMutationResult<T> =
@@ -98,7 +103,7 @@ export function useOfflineMutation<T = unknown>() {
 
                 return { queued: false, data: response.data };
             } catch (error) {
-                if (!isNetworkError(error)) {
+                if (!input.offline || !isNetworkError(error)) {
                     throw error;
                 }
 
@@ -107,6 +112,9 @@ export function useOfflineMutation<T = unknown>() {
                     method: input.method,
                     url: input.url,
                     body,
+                    operation: input.operation ?? null,
+                    entityKey: input.entityKey ?? null,
+                    ownerUserId: getOfflineNamespace()?.userId ?? null,
                 });
 
                 return { queued: true, clientMutationId };
