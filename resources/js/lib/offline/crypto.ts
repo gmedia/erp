@@ -104,12 +104,12 @@ async function loadOrCreateWebKey(): Promise<CryptoKey> {
 /** Kunci enkripsi antrean; dibuat sekali per perangkat (memo promise, aman untuk panggilan paralel). */
 export function getQueueKey(): Promise<CryptoKey> {
     if (!keyPromise) {
-        keyPromise = (isNative() ? loadOrCreateNativeKey() : loadOrCreateWebKey()).catch(
-            (error: unknown) => {
-                keyPromise = null;
-                throw error;
-            },
-        );
+        keyPromise = (
+            isNative() ? loadOrCreateNativeKey() : loadOrCreateWebKey()
+        ).catch((error: unknown) => {
+            keyPromise = null;
+            throw error;
+        });
     }
 
     return keyPromise;

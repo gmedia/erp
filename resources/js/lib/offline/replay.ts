@@ -137,7 +137,11 @@ async function runFlush(send: MutationSender, now: number): Promise<void> {
 async function recoverStaleSyncing(now: number): Promise<void> {
     const records = await listQueueRecords();
     for (const id of staleSyncingIds(records)) {
-        await updateQueueRecord(id, { status: 'pending', nextAttemptAt: now }, now);
+        await updateQueueRecord(
+            id,
+            { status: 'pending', nextAttemptAt: now },
+            now,
+        );
     }
 }
 
