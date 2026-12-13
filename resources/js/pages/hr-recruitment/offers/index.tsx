@@ -17,6 +17,7 @@ import {
 } from '@/components/hr-recruitment/api';
 import { OfferFormDialog } from '@/components/hr-recruitment/OfferFormDialog';
 import { OfferStatusBadge } from '@/components/hr-recruitment/RecruitmentBadges';
+import { RecruitmentQueryError } from '@/components/hr-recruitment/RecruitmentQueryError';
 import { RecruitmentTabs } from '@/components/hr-recruitment/RecruitmentTabs';
 import type { JobOffer } from '@/components/hr-recruitment/types';
 import { Button } from '@/components/ui/button';
@@ -135,22 +136,32 @@ export default function RecruitmentOffersPage() {
 
                 <RecruitmentTabs active="offers" />
 
-                <DataTable<JobOffer>
-                    columns={columns}
-                    data={list.data?.data ?? []}
-                    pagination={paginationProps(list.data?.meta)}
-                    onPageChange={table.setPage}
-                    onPageSizeChange={table.onPageSizeChange}
-                    onSearchChange={table.onSearchChange}
-                    filterValue={table.search}
-                    filters={{}}
-                    onFilterChange={() => undefined}
-                    onResetFilters={table.resetSearch}
-                    isLoading={list.isLoading}
-                    searchPlaceholder={t('page.recruitment.search_placeholder')}
-                    emptyState={t('page.recruitment.empty_offers')}
-                    entityName={t('page.recruitment.offers_title')}
-                />
+                {list.isError ? (
+                    <RecruitmentQueryError
+                        error={list.error}
+                        onRetry={() => void list.refetch()}
+                        isRetrying={list.isFetching}
+                    />
+                ) : (
+                    <DataTable<JobOffer>
+                        columns={columns}
+                        data={list.data?.data ?? []}
+                        pagination={paginationProps(list.data?.meta)}
+                        onPageChange={table.setPage}
+                        onPageSizeChange={table.onPageSizeChange}
+                        onSearchChange={table.onSearchChange}
+                        filterValue={table.search}
+                        filters={{}}
+                        onFilterChange={() => undefined}
+                        onResetFilters={table.resetSearch}
+                        isLoading={list.isLoading}
+                        searchPlaceholder={t(
+                            'page.recruitment.search_placeholder',
+                        )}
+                        emptyState={t('page.recruitment.empty_offers')}
+                        entityName={t('page.recruitment.offers_title')}
+                    />
+                )}
             </div>
 
             {dialogOpen && (

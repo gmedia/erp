@@ -7,7 +7,6 @@ import type {
     ApplicantStage,
     ConvertApplicantResponse,
     JobApplicant,
-    JobOffer,
     JobVacancy,
     VacancyStatus,
 } from './types';
@@ -133,5 +132,3 @@ export function useConvertApplicantMutation() {
         },
     });
 }
-
-export type { JobOffer };

@@ -1,7 +1,5 @@
 'use client';
 
-import { Link } from 'react-router-dom';
-
 import {
     AlertDialog,
     AlertDialogAction,
@@ -101,12 +99,11 @@ export function ApplicantDetailDialog({
                                     {t('page.recruitment.converted_employee')}
                                     :{' '}
                                 </span>
-                                <Link
-                                    className="underline underline-offset-4"
-                                    to="/employees"
-                                >
-                                    {t('page.recruitment.view_employee')}
-                                </Link>
+                                <span>
+                                    {t(
+                                        'page.recruitment.converted_employee_done',
+                                    )}
+                                </span>
                             </div>
                         )}
                     </div>

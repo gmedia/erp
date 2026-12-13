@@ -22,6 +22,7 @@ import { ApplicantDetailDialog } from '@/components/hr-recruitment/ApplicantDeta
 import { ApplicantFormDialog } from '@/components/hr-recruitment/ApplicantFormDialog';
 import { PipelineBoard } from '@/components/hr-recruitment/PipelineBoard';
 import { StageBadge } from '@/components/hr-recruitment/RecruitmentBadges';
+import { RecruitmentQueryError } from '@/components/hr-recruitment/RecruitmentQueryError';
 import { RecruitmentTabs } from '@/components/hr-recruitment/RecruitmentTabs';
 import {
     APPLICANT_STAGES,
@@ -44,6 +45,8 @@ import axios from '@/lib/axios';
 import { createActionsColumn } from '@/utils/columns';
 import { parseApiError } from '@/utils/errorHandling';
 
+const BOARD_LIMIT = 100;
+
 export default function RecruitmentApplicantsPage() {
     const { t } = useTranslation();
     const { can } = usePermissions();
@@ -63,7 +66,7 @@ export default function RecruitmentApplicantsPage() {
         'applicants',
         {
             page: view === 'list' ? table.page : 1,
-            perPage: view === 'list' ? table.perPage : 100,
+            perPage: view === 'list' ? table.perPage : BOARD_LIMIT,
             search: table.search,
             stage,
             jobVacancyId: vacancyId,
@@ -145,13 +148,14 @@ export default function RecruitmentApplicantsPage() {
                 header: t('page.recruitment.name'),
                 meta: { headerLabel: t('page.recruitment.name') },
                 cell: ({ row }) => (
-                    <button
+                    <Button
                         type="button"
-                        className="text-left font-medium hover:underline"
+                        variant="link"
+                        className="h-auto justify-start p-0 text-left font-medium"
                         onClick={() => setSelected(row.original)}
                     >
                         {row.original.name}
-                    </button>
+                    </Button>
                 ),
             },
             {
@@ -187,6 +191,8 @@ export default function RecruitmentApplicantsPage() {
     );
 
     const meta = list.data?.meta;
+    const boardTruncated =
+        view === 'board' && meta !== undefined && meta.total > BOARD_LIMIT;
 
     return (
         <AppLayout>
@@ -262,14 +268,27 @@ export default function RecruitmentApplicantsPage() {
                     </Button>
                 </div>
 
-                {view === 'board' && vacancyId !== '' ? (
-                    <PipelineBoard
-                        applicants={list.data?.data ?? []}
-                        canEdit={canEdit}
-                        isBusy={busy}
-                        onOpen={setSelected}
-                        onTransition={moveApplicant}
+                {list.isError ? (
+                    <RecruitmentQueryError
+                        error={list.error}
+                        onRetry={() => void list.refetch()}
+                        isRetrying={list.isFetching}
                     />
+                ) : view === 'board' && vacancyId !== '' ? (
+                    <div className="space-y-3">
+                        {boardTruncated && (
+                            <p className="text-sm text-muted-foreground">
+                                {t('page.recruitment.board_limit_note')}
+                            </p>
+                        )}
+                        <PipelineBoard
+                            applicants={list.data?.data ?? []}
+                            canEdit={canEdit}
+                            isBusy={busy}
+                            onOpen={setSelected}
+                            onTransition={moveApplicant}
+                        />
+                    </div>
                 ) : (
                     <DataTable<JobApplicant>
                         columns={columns}
