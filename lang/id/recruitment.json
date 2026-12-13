@@ -1,0 +1,14 @@
+{
+    "recruitment.applicant_stage_terminal": "Pelamar ini sudah pada tahap akhir (diterima, ditolak, atau mundur) dan tidak dapat diubah lagi.",
+    "recruitment.applicant_stage_invalid": "Pelamar tidak dapat berpindah dari :from ke :to.",
+    "recruitment.applicant_not_convertible": "Hanya pelamar yang belum ditolak atau mundur yang dapat dikonversi menjadi karyawan.",
+    "recruitment.applicant_email_taken": "Karyawan dengan email ini sudah ada.",
+    "recruitment.applicant_employee_code_taken": "Kode karyawan untuk pelamar ini sudah ada. Selesaikan data karyawan yang bentrok terlebih dahulu.",
+    "recruitment.vacancy_in_use": "Lowongan ini masih memiliki pelamar dan tidak dapat dihapus.",
+    "recruitment.applicant_in_use": "Pelamar ini masih memiliki penawaran kerja atau sudah dikonversi menjadi karyawan dan tidak dapat dihapus.",
+    "recruitment.vacancy_status_invalid": "Lowongan tidak dapat berpindah dari :from ke :to.",
+    "recruitment.department_in_use": "Departemen ini masih dipakai oleh lowongan kerja dan tidak dapat dihapus.",
+    "recruitment.position_in_use": "Jabatan ini masih dipakai oleh lowongan kerja atau penawaran kerja dan tidak dapat dihapus.",
+    "recruitment.branch_in_use": "Cabang ini masih dipakai oleh lowongan kerja atau pelamar dan tidak dapat dihapus.",
+    "recruitment.company_in_use": "Perusahaan ini masih dipakai oleh data recruitment dan tidak dapat dihapus."
+}
