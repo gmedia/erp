@@ -24,7 +24,7 @@ use Throwable;
  * - Kunci baru: baris `processing` diklaim (insert unik) dengan `claim_token` baru, controller
  *   dijalankan, lalu baris menjadi `completed` hanya bila `claim_token` masih milik kita.
  *   Respons non-2xx tidak disimpan; klaim dilepas (hapus bersyarat token) sehingga klien boleh
- *   mencoba ulang dengan kunci sama.
+ *   mencoba ulang dengan kunci sama. Respons 2xx (JSON, 204, atau non-JSON) selalu menjadi `completed`.
  * - Kunci sama + pemilik sama + endpoint sama + payload sama + `completed`: respons tersimpan
  *   di-replay, controller TIDAK dijalankan, ditandai `Idempotent-Replayed: true`.
  * - Kunci sama tetapi pemilik, endpoint, atau payload berbeda: 422 `idempotency.payload_mismatch`
@@ -35,9 +35,9 @@ use Throwable;
  * - Cakupan unik: `(company_id, client_mutation_id)`. Perusahaan lain tidak pernah melihat baris ini.
  *   `user_id` disimpan dan ikut dalam hash, bukan dalam kunci unik, supaya pengguna kedua dengan
  *   kunci sama tidak bisa membuat baris kedua yang lalu mengeksekusi mutasi.
- * - Hanya respons 2xx ber-body JSON yang disimpan untuk replay. 204 / non-JSON tidak di-cache
- *   (tidak ada body yang bisa di-replay secara jujur), sehingga klien mendapat 409 atau eksekusi ulang
- *   yang aman sesuai status klaim, bukan `[]` fabrikasi.
+ * - Respons 2xx disimpan untuk replay dengan status + content type asli. Body JSON disimpan; untuk
+ *   204 / non-JSON `response_body` null dan replay berbody kosong. Controller tidak pernah dijalankan
+ *   dua kali untuk kunci yang sudah sukses.
  *
  * Batasan (at-least-once di celah crash): mutasi bisnis dan penandaan `completed` tidak berada dalam
  * satu transaksi lintas middleware. Bila proses mati setelah controller commit tetapi sebelum baris
@@ -108,31 +108,33 @@ class EnsureIdempotentMutation
             throw $exception;
         }
 
-        if ($response->isSuccessful() && $this->isCacheableJson($response)) {
-            $finalized = DB::table('idempotency_keys')
+        if ($response->isSuccessful()) {
+            // Mutasi sudah dieksekusi: klaim WAJIB dipertahankan sebagai `completed` agar retry dengan
+            // kunci sama tidak mengeksekusi ulang. Body JSON disimpan bila ada; 204/non-JSON disimpan
+            // dengan response_body null dan content type apa adanya (replay mengembalikan status + kosong).
+            $body = $this->isJsonBody($response) ? $this->decodeBody($response) : null;
+
+            DB::table('idempotency_keys')
                 ->where('id', $claim->id)
                 ->where('claim_token', $token)
                 ->where('status', 'processing')
                 ->update([
                     'status' => 'completed',
                     'response_code' => $response->getStatusCode(),
-                    'response_body' => json_encode($this->decodeBody($response), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-                    'response_content_type' => (string) $response->headers->get('Content-Type'),
+                    'response_body' => $body === null ? null : json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    'response_content_type' => $response->headers->get('Content-Type') ?: null,
                     'locked_at' => null,
                     'updated_at' => Carbon::now(),
                 ]);
 
-            if ($finalized !== 1) {
-                // Klaim sudah diambil alih (kita dianggap basi). Jangan klaim respons ini tersimpan.
-                $response->headers->set(self::REPLAY_HEADER, 'false');
-
-                return $response;
-            }
-
+            // Bila klaim sudah diambil alih (kita basi), respons ini tetap dikembalikan apa adanya:
+            // mutasi sudah terjadi, dan pengambil-alih berikutnya yang akan menyelesaikan barisnya.
             $response->headers->set(self::REPLAY_HEADER, 'false');
-        } else {
-            $this->releaseClaim($claim->id, $token);
+
+            return $response;
         }
+
+        $this->releaseClaim($claim->id, $token);
 
         return $response;
     }
@@ -208,10 +210,23 @@ class EnsureIdempotentMutation
         return $existing;
     }
 
-    /** Replay respons tersimpan (body sudah tervalidasi JSON array saat disimpan). */
+    /**
+     * Replay respons tersimpan. Status dan content type dikembalikan apa adanya. Bila tidak ada body
+     * JSON tersimpan (204 / non-JSON), replay berbody kosong: controller TIDAK dijalankan ulang.
+     */
     private function replay(IdempotencyKey $existing): Response
     {
-        $response = response()->json($existing->response_body ?? [], (int) $existing->response_code);
+        $status = (int) $existing->response_code;
+
+        if ($existing->response_body === null) {
+            $response = response('', $status);
+            if ($existing->response_content_type !== null) {
+                $response->headers->set('Content-Type', $existing->response_content_type);
+            }
+        } else {
+            $response = response()->json($existing->response_body, $status);
+        }
+
         $response->headers->set(self::REPLAY_HEADER, 'true');
 
         return $response;
@@ -235,7 +250,8 @@ class EnsureIdempotentMutation
         return $sqlState === self::SQLSTATE_INTEGRITY && $driverCode === self::MYSQL_DUPLICATE_KEY;
     }
 
-    private function isCacheableJson(Response $response): bool
+    /** Body dianggap JSON bila content type json dan body ter-decode menjadi array. */
+    private function isJsonBody(Response $response): bool
     {
         if ($response->getStatusCode() === 204) {
             return false;

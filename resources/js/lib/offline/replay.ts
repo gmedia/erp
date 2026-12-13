@@ -6,16 +6,20 @@
  * tidak pernah menjalankan mutasi dua kali di server (lihat EnsureIdempotentMutation).
  *
  * Pemetaan hasil:
- * - 2xx                 -> synced (record dihapus).
- * - 409                 -> conflict (payload dipertahankan, tidak di-retry otomatis).
- * - 4xx lainnya        -> failed (tidak di-retry tanpa intervensi).
- * - jaringan / 5xx / 429 -> pending dengan backoff (markRetryable).
+ * - 2xx                              -> synced (record dihapus).
+ * - 409 stale_record.conflict        -> conflict (payload dipertahankan, tidak di-retry otomatis).
+ * - 409 idempotency.in_progress      -> retry dengan backoff (pemilik lain masih mengirim).
+ * - 401                              -> auth_required: flush dijeda, record kembali pending, dan
+ *                                       dikirim ulang setelah login ulang (`resumeAfterAuth`).
+ * - 4xx lainnya                      -> failed (tidak di-retry tanpa intervensi).
+ * - jaringan / 5xx / 429             -> pending dengan backoff (markRetryable).
  *
  * Sender diinjeksi agar modul ini bisa diuji tanpa axios; produksi memakai `axios` di bawah.
  */
 
 import {
     isDue,
+    isStaleSyncing,
     listQueueRecords,
     markRetryable,
     removeQueueRecord,
@@ -26,6 +30,10 @@ import {
 } from './queue';
 
 export const IDEMPOTENCY_HEADER = 'Idempotency-Key';
+
+export const IDEMPOTENCY_IN_PROGRESS = 'idempotency.in_progress';
+
+export const STALE_RECORD_CONFLICT = 'stale_record.conflict';
 
 export interface SendResult {
     status: number;
@@ -40,6 +48,7 @@ export type ReplayEvent =
     | { type: 'flush-start'; pending: number }
     | { type: 'synced'; clientMutationId: string }
     | { type: 'conflict'; clientMutationId: string; errorCode: string | null }
+    | { type: 'auth-required' }
     | {
           type: 'failed';
           clientMutationId: string;
@@ -77,12 +86,15 @@ function emit(event: ReplayEvent): void {
 
 let flushing: Promise<void> | null = null;
 
+export type ReplayOutcome = 'synced' | 'conflict' | 'failed' | 'retry' | 'auth';
+
 /** Klasifikasi status HTTP ke tindakan antrean. Dipakai dan diuji terpisah. */
-export function classifyStatus(
-    status: number,
-): 'synced' | 'conflict' | 'failed' | 'retry' {
+export function classifyStatus(status: number): ReplayOutcome {
     if (status >= 200 && status < 300) {
         return 'synced';
+    }
+    if (status === 401) {
+        return 'auth';
     }
     if (status === 409) {
         return 'conflict';
@@ -92,6 +104,14 @@ export function classifyStatus(
     }
 
     return 'failed';
+}
+
+export function classifyResult(result: SendResult): ReplayOutcome {
+    if (result.status === 409 && result.errorCode === IDEMPOTENCY_IN_PROGRESS) {
+        return 'retry';
+    }
+
+    return classifyStatus(result.status);
 }
 
 /**
@@ -114,8 +134,6 @@ export async function flushQueue(
 }
 
 async function runFlush(send: MutationSender, now: number): Promise<void> {
-    // `syncing` yang tertinggal berarti tab ditutup di tengah pengiriman. Aman dikirim ulang karena
-    // setiap percobaan membawa Idempotency-Key yang sama (server tidak mengeksekusi dua kali).
     await recoverStaleSyncing(now);
 
     const records = await listQueueRecords();
@@ -124,31 +142,36 @@ async function runFlush(send: MutationSender, now: number): Promise<void> {
     emit({ type: 'flush-start', pending: due.length });
 
     for (const record of due) {
-        await sendOne(record, send, now);
+        const keepGoing = await sendOne(record, send, now);
+        if (!keepGoing) {
+            break;
+        }
     }
 
     emit({ type: 'flush-end' });
 }
 
-/**
- * Kembalikan record `syncing` yatim ke `pending` (segera jatuh tempo). Dipanggil di awal setiap flush,
- * karena flush tidak mungkin berjalan bersamaan dengan dirinya sendiri (lihat `flushing`).
- */
 async function recoverStaleSyncing(now: number): Promise<void> {
     const records = await listQueueRecords();
-    for (const id of staleSyncingIds(records)) {
+    for (const record of records) {
+        if (!isStaleSyncing(record, now)) {
+            continue;
+        }
+
         await updateQueueRecord(
-            id,
-            { status: 'pending', nextAttemptAt: now },
+            record.clientMutationId,
+            { status: 'pending', nextAttemptAt: now, syncingAt: null },
             now,
         );
     }
 }
 
-// Dipisah agar aturan recovery dapat diuji tanpa IndexedDB.
-export function staleSyncingIds(records: readonly QueueRecord[]): string[] {
+export function staleSyncingIds(
+    records: readonly QueueRecord[],
+    now: number,
+): string[] {
     return records
-        .filter((record) => record.status === 'syncing')
+        .filter((record) => isStaleSyncing(record, now))
         .map((record) => record.clientMutationId);
 }
 
@@ -156,10 +179,10 @@ async function sendOne(
     record: QueueRecord,
     send: MutationSender,
     now: number,
-): Promise<void> {
+): Promise<boolean> {
     await updateQueueRecord(
         record.clientMutationId,
-        { status: 'syncing' },
+        { status: 'syncing', syncingAt: now },
         now,
     );
 
@@ -170,6 +193,7 @@ async function sendOne(
         // Dekripsi gagal (kunci hilang/berubah): tidak bisa dikirim ulang, jadikan failed.
         await updateQueueRecord(record.clientMutationId, {
             status: 'failed',
+            syncingAt: null,
             lastError: 'decrypt_failed',
             lastErrorCode: null,
         });
@@ -180,31 +204,44 @@ async function sendOne(
             errorCode: null,
         });
 
-        return;
+        return true;
     }
 
     let result: SendResult;
     try {
         result = await send(item);
     } catch {
-        // Galat jaringan: tidak ada respons; jadwalkan retry dengan backoff.
         await scheduleRetry(record.clientMutationId, 'network_error', now);
 
-        return;
+        return true;
     }
 
-    const outcome = classifyStatus(result.status);
+    const outcome = classifyResult(result);
 
     if (outcome === 'synced') {
         await removeQueueRecord(record.clientMutationId);
         emit({ type: 'synced', clientMutationId: record.clientMutationId });
 
-        return;
+        return true;
+    }
+
+    if (outcome === 'auth') {
+        await updateQueueRecord(record.clientMutationId, {
+            status: 'pending',
+            syncingAt: null,
+            nextAttemptAt: now,
+            lastError: 'http_401',
+            lastErrorCode: result.errorCode ?? null,
+        });
+        emit({ type: 'auth-required' });
+
+        return false;
     }
 
     if (outcome === 'conflict') {
         await updateQueueRecord(record.clientMutationId, {
             status: 'conflict',
+            syncingAt: null,
             lastError: `http_${result.status}`,
             lastErrorCode: result.errorCode ?? null,
         });
@@ -214,7 +251,7 @@ async function sendOne(
             errorCode: result.errorCode ?? null,
         });
 
-        return;
+        return true;
     }
 
     if (outcome === 'retry') {
@@ -224,12 +261,13 @@ async function sendOne(
             now,
         );
 
-        return;
+        return true;
     }
 
     // Hanya kode stabil + status: pesan mentah server dan URL tidak disimpan di penyimpanan lokal.
     await updateQueueRecord(record.clientMutationId, {
         status: 'failed',
+        syncingAt: null,
         lastError: `http_${result.status}`,
         lastErrorCode: result.errorCode ?? null,
     });
@@ -239,6 +277,8 @@ async function sendOne(
         status: result.status,
         errorCode: result.errorCode ?? null,
     });
+
+    return true;
 }
 
 async function scheduleRetry(

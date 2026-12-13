@@ -50,6 +50,7 @@ export interface QueueRecord {
     lastError: string | null;
     /** Kode galat stabil dari backend (`error_code`), bila ada. */
     lastErrorCode: string | null;
+    syncingAt: number | null;
     /** Body terenkripsi; null untuk method tanpa body. */
     body: EncryptedPayload | null;
 }
@@ -109,6 +110,7 @@ export async function enqueueMutation(
         updatedAt: now,
         lastError: null,
         lastErrorCode: null,
+        syncingAt: null,
         body,
     };
 
@@ -165,6 +167,15 @@ export async function removeQueueRecord(
 /** Record yang siap dikirim pada waktu `now` (pending dan sudah lewat backoff). */
 export function isDue(record: QueueRecord, now: number): boolean {
     return record.status === 'pending' && record.nextAttemptAt <= now;
+}
+
+export const STALE_SYNCING_MS = 120_000;
+
+export function isStaleSyncing(record: QueueRecord, now: number): boolean {
+    return (
+        record.status === 'syncing' &&
+        (record.syncingAt === null || now - record.syncingAt > STALE_SYNCING_MS)
+    );
 }
 
 /** Tandai galat jaringan/5xx: naikkan attempts dan jadwalkan backoff, sampai batas MAX_ATTEMPTS. */
