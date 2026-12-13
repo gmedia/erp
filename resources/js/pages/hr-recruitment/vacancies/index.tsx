@@ -7,10 +7,10 @@ import { useCallback, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
 
-import { DataTable } from '@/components/common/DataTableCore';
 import { PageHeader } from '@/components/common/PageHeader';
-import { paginationProps, useListTable } from '@/components/common/list-table';
+import { useListTable } from '@/components/common/list-table';
 import { VacancyStatusBadge } from '@/components/hr-recruitment/RecruitmentBadges';
+import { RecruitmentDataTable } from '@/components/hr-recruitment/RecruitmentDataTable';
 import { RecruitmentQueryError } from '@/components/hr-recruitment/RecruitmentQueryError';
 import { RecruitmentTabs } from '@/components/hr-recruitment/RecruitmentTabs';
 import { VacancyFormDialog } from '@/components/hr-recruitment/VacancyFormDialog';
@@ -227,21 +227,12 @@ export default function RecruitmentVacanciesPage() {
                         isRetrying={list.isFetching}
                     />
                 ) : (
-                    <DataTable<JobVacancy>
+                    <RecruitmentDataTable<JobVacancy>
                         columns={columns}
-                        data={list.data?.data ?? []}
-                        pagination={paginationProps(meta)}
-                        onPageChange={table.setPage}
-                        onPageSizeChange={table.onPageSizeChange}
-                        onSearchChange={table.onSearchChange}
-                        filterValue={table.search}
-                        filters={{}}
-                        onFilterChange={() => undefined}
-                        onResetFilters={table.resetSearch}
+                        rows={list.data?.data ?? []}
+                        meta={meta}
+                        table={table}
                         isLoading={list.isLoading}
-                        searchPlaceholder={t(
-                            'page.recruitment.search_placeholder',
-                        )}
                         emptyState={t('page.recruitment.empty_vacancies')}
                         entityName={t('page.recruitment.vacancies_title')}
                     />

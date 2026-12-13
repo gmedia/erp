@@ -7,8 +7,7 @@ import { useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
 
-import { DataTable } from '@/components/common/DataTableCore';
-import { paginationProps, useListTable } from '@/components/common/list-table';
+import { useListTable } from '@/components/common/list-table';
 import { PageHeader } from '@/components/common/PageHeader';
 import {
     RECRUITMENT_ENDPOINTS,
@@ -17,6 +16,7 @@ import {
 } from '@/components/hr-recruitment/api';
 import { OfferFormDialog } from '@/components/hr-recruitment/OfferFormDialog';
 import { OfferStatusBadge } from '@/components/hr-recruitment/RecruitmentBadges';
+import { RecruitmentDataTable } from '@/components/hr-recruitment/RecruitmentDataTable';
 import { RecruitmentQueryError } from '@/components/hr-recruitment/RecruitmentQueryError';
 import { RecruitmentTabs } from '@/components/hr-recruitment/RecruitmentTabs';
 import type { JobOffer } from '@/components/hr-recruitment/types';
@@ -143,21 +143,12 @@ export default function RecruitmentOffersPage() {
                         isRetrying={list.isFetching}
                     />
                 ) : (
-                    <DataTable<JobOffer>
+                    <RecruitmentDataTable<JobOffer>
                         columns={columns}
-                        data={list.data?.data ?? []}
-                        pagination={paginationProps(list.data?.meta)}
-                        onPageChange={table.setPage}
-                        onPageSizeChange={table.onPageSizeChange}
-                        onSearchChange={table.onSearchChange}
-                        filterValue={table.search}
-                        filters={{}}
-                        onFilterChange={() => undefined}
-                        onResetFilters={table.resetSearch}
+                        rows={list.data?.data ?? []}
+                        meta={list.data?.meta}
+                        table={table}
                         isLoading={list.isLoading}
-                        searchPlaceholder={t(
-                            'page.recruitment.search_placeholder',
-                        )}
                         emptyState={t('page.recruitment.empty_offers')}
                         entityName={t('page.recruitment.offers_title')}
                     />

@@ -493,3 +493,171 @@ describe('katalog izin recruitment', function () {
         }
     });
 });
+
+describe('penawaran kerja (job offer) lanjutan', function () {
+    test('update dan show penawaran mengikuti perusahaan aktif', function () {
+        $company = Company::factory()->create();
+        Sanctum::actingAs(recruitmentUser($company, null, recruitmentFullPermissions()));
+        $applicant = recruitmentApplicant(recruitmentVacancy($company), ['stage' => 'offer']);
+        $offer = JobOffer::factory()->create(['company_id' => $company->id, 'job_applicant_id' => $applicant->id, 'salary' => 6000000]);
+
+        getJson("/api/job-offers/{$offer->ulid}")->assertOk()->assertJsonPath('data.ulid', $offer->ulid);
+
+        putJson("/api/job-offers/{$offer->ulid}", ['salary' => 6500000])
+            ->assertOk();
+
+        expect((float) $offer->refresh()->salary)->toBe(6500000.0);
+    });
+
+    test('penawaran perusahaan lain tidak dapat dibaca, diubah, atau dihapus (404)', function () {
+        $companyA = Company::factory()->create();
+        $companyB = Company::factory()->create();
+        Sanctum::actingAs(recruitmentUser($companyA, null, recruitmentFullPermissions()));
+
+        $applicantB = recruitmentApplicant(recruitmentVacancy($companyB), ['stage' => 'offer']);
+        $foreign = JobOffer::factory()->create(['company_id' => $companyB->id, 'job_applicant_id' => $applicantB->id]);
+
+        getJson("/api/job-offers/{$foreign->ulid}")->assertNotFound();
+        putJson("/api/job-offers/{$foreign->ulid}", ['salary' => 1000000])->assertNotFound();
+        deleteJson("/api/job-offers/{$foreign->ulid}")->assertNotFound();
+    });
+
+    test('index penawaran memfilter status dan tidak memuat penawaran perusahaan lain', function () {
+        $companyA = Company::factory()->create();
+        $companyB = Company::factory()->create();
+        Sanctum::actingAs(recruitmentUser($companyA, null, recruitmentFullPermissions()));
+
+        $applicantA = recruitmentApplicant(recruitmentVacancy($companyA), ['stage' => 'offer']);
+        $draft = JobOffer::factory()->create(['company_id' => $companyA->id, 'job_applicant_id' => $applicantA->id, 'status' => 'draft']);
+        $sent = JobOffer::factory()->create(['company_id' => $companyA->id, 'job_applicant_id' => $applicantA->id, 'status' => 'sent']);
+
+        $applicantB = recruitmentApplicant(recruitmentVacancy($companyB), ['stage' => 'offer']);
+        JobOffer::factory()->create(['company_id' => $companyB->id, 'job_applicant_id' => $applicantB->id, 'status' => 'draft']);
+
+        $all = collect(getJson('/api/job-offers')->assertOk()->json('data'))->pluck('ulid');
+        expect($all)->toContain($draft->ulid, $sent->ulid)->toHaveCount(2);
+
+        $filtered = collect(getJson('/api/job-offers?status=sent')->assertOk()->json('data'))->pluck('ulid');
+        expect($filtered)->toEqual(collect([$sent->ulid]));
+
+        $empty = getJson('/api/job-offers?status=accepted')->assertOk()->json('data');
+        expect($empty)->toBe([]);
+    });
+});
+
+describe('filter index pelamar', function () {
+    test('filter lowongan dan tahap mempersempit daftar pelamar', function () {
+        $company = Company::factory()->create();
+        Sanctum::actingAs(recruitmentUser($company, null, recruitmentFullPermissions()));
+
+        $vacancyA = recruitmentVacancy($company);
+        $vacancyB = recruitmentVacancy($company, ['code' => 'LWG-2026-0900']);
+        $inA = recruitmentApplicant($vacancyA, ['stage' => 'screening', 'email' => 'a1@example.com']);
+        recruitmentApplicant($vacancyA, ['stage' => 'interview', 'email' => 'a2@example.com']);
+        recruitmentApplicant($vacancyB, ['stage' => 'screening', 'email' => 'b1@example.com']);
+
+        $byVacancy = collect(getJson("/api/job-applicants?job_vacancy_id={$vacancyA->id}")->assertOk()->json('data'))->pluck('ulid');
+        expect($byVacancy)->toHaveCount(2);
+
+        $byStage = collect(getJson('/api/job-applicants?stage=screening')->assertOk()->json('data'))->pluck('ulid');
+        expect($byStage)->toHaveCount(2)->toContain($inA->ulid);
+
+        $combined = collect(getJson("/api/job-applicants?job_vacancy_id={$vacancyA->id}&stage=screening")->assertOk()->json('data'))->pluck('ulid');
+        expect($combined)->toEqual(collect([$inA->ulid]));
+    });
+
+    test('filter dengan lowongan perusahaan lain mengembalikan daftar kosong (tanpa kebocoran)', function () {
+        $companyA = Company::factory()->create();
+        $companyB = Company::factory()->create();
+        Sanctum::actingAs(recruitmentUser($companyA, null, recruitmentFullPermissions()));
+
+        $foreignVacancy = recruitmentVacancy($companyB);
+        recruitmentApplicant($foreignVacancy, ['email' => 'foreign.filter@example.com']);
+
+        getJson("/api/job-applicants?job_vacancy_id={$foreignVacancy->id}")
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+    });
+});
+
+describe('transisi dan konversi lanjutan', function () {
+    test('transisi dari tahap terminal ditolak 422 untuk tahap apa pun', function () {
+        $company = Company::factory()->create();
+        Sanctum::actingAs(recruitmentUser($company, null, recruitmentFullPermissions()));
+        $applicant = recruitmentApplicant(recruitmentVacancy($company), ['stage' => 'withdrawn']);
+
+        postJson("/api/job-applicants/{$applicant->ulid}/transition", ['stage' => 'applied'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error_code', 'recruitment.applicant_stage_terminal');
+
+        expect($applicant->refresh()->stage)->toBe(JobApplicant::STAGE_WITHDRAWN);
+    });
+
+    test('transisi tahap di luar matriks dari applied ke offer ditolak 422 tanpa mengubah data', function () {
+        $company = Company::factory()->create();
+        Sanctum::actingAs(recruitmentUser($company, null, recruitmentFullPermissions()));
+        $applicant = recruitmentApplicant(recruitmentVacancy($company), ['stage' => 'applied']);
+
+        postJson("/api/job-applicants/{$applicant->ulid}/transition", ['stage' => 'offer'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error_code', 'recruitment.applicant_stage_invalid');
+
+        expect($applicant->refresh()->stage)->toBe(JobApplicant::STAGE_APPLIED);
+    });
+
+    test('konversi ditolak 422 bila kode karyawan RCT sudah dipakai (tanpa menimpa data)', function () {
+        $company = Company::factory()->create();
+        Sanctum::actingAs(recruitmentUser($company, null, recruitmentFullPermissions()));
+        $applicant = recruitmentApplicant(recruitmentVacancy($company), ['stage' => 'offer', 'email' => 'eko.prasetyo@example.com']);
+
+        Employee::factory()->create(['employee_id' => 'RCT-' . $applicant->id, 'email' => 'lain.orang@example.com']);
+
+        postJson("/api/job-applicants/{$applicant->ulid}/convert")
+            ->assertUnprocessable()
+            ->assertJsonPath('error_code', 'recruitment.applicant_employee_code_taken');
+
+        expect($applicant->refresh()->converted_employee_id)->toBeNull()
+            ->and($applicant->stage)->toBe('offer');
+    });
+
+    test('pelamar yang sudah dikonversi tidak dapat dihapus, dan vacancy yang dipakainya juga tidak', function () {
+        $company = Company::factory()->create();
+        Sanctum::actingAs(recruitmentUser($company, null, recruitmentFullPermissions()));
+        $vacancy = recruitmentVacancy($company);
+        $applicant = recruitmentApplicant($vacancy, ['stage' => 'offer', 'email' => 'fitri.anggraini@example.com']);
+
+        postJson("/api/job-applicants/{$applicant->ulid}/convert")->assertOk();
+
+        deleteJson("/api/job-applicants/{$applicant->ulid}")
+            ->assertUnprocessable()
+            ->assertJsonPath('error_code', 'recruitment.applicant_in_use');
+
+        deleteJson("/api/job-vacancies/{$vacancy->ulid}")
+            ->assertUnprocessable()
+            ->assertJsonPath('error_code', 'recruitment.vacancy_in_use');
+    });
+});
+
+describe('katalog izin recruitment lanjutan', function () {
+    test('permission offer dan applicant hanya diberikan sesuai izin per entitas', function () {
+        $company = Company::factory()->create();
+        Sanctum::actingAs(recruitmentUser($company, null, ['recruitment', 'recruitment.offer.create']));
+
+        $applicant = recruitmentApplicant(recruitmentVacancy($company), ['stage' => 'offer']);
+
+        postJson('/api/job-offers', ['job_applicant_id' => $applicant->id, 'salary' => 5000000])->assertCreated();
+
+        putJson("/api/job-applicants/{$applicant->ulid}", ['name' => 'Ubah Nama'])->assertForbidden();
+        deleteJson("/api/job-applicants/{$applicant->ulid}")->assertForbidden();
+    });
+
+    test('permission recruitment.* yang didaftarkan migrasi punya nama unik dan dapat dicari', function () {
+        $migration = require database_path('migrations/2027_02_01_000004_add_recruitment_permissions.php');
+        $migration->up();
+
+        $names = Permission::query()->where('name', 'like', 'recruitment%')->pluck('name');
+
+        expect($names->count())->toBe($names->unique()->count())
+            ->and($names)->toContain('recruitment', 'recruitment.vacancy.create', 'recruitment.applicant.edit', 'recruitment.offer.delete');
+    });
+});

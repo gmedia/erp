@@ -3,7 +3,7 @@
 namespace App\Http\Requests\Recruitment;
 
 use App\Http\Requests\AuthorizedFormRequest;
-use App\Http\Requests\Recruitment\Concerns\ValidatesRecruitmentScope;
+use App\Http\Requests\Recruitment\Concerns\ScopesRecruitmentRequests;
 use App\Models\JobApplicant;
 use App\Models\JobVacancy;
 use App\Support\Uploads\UploadTokenRule;
@@ -18,23 +18,13 @@ use Illuminate\Validation\Rules\Unique;
  */
 class SaveJobApplicantRequest extends AuthorizedFormRequest
 {
-    use ValidatesRecruitmentScope;
+    use ScopesRecruitmentRequests;
 
     public const RESUME_PURPOSE = 'recruitment_resume';
 
     public function authorize(): bool
     {
-        $current = $this->route('job_applicant');
-
-        if ($current instanceof Model) {
-            $this->assertRecruitmentRecordAccessible($current);
-        }
-
-        if (! $this->isMethodSafe()) {
-            $this->assertBranchWithinUserScope($this->integerOrNull('branch_id'));
-        }
-
-        return true;
+        return $this->authorizeRecruitmentScope('job_applicant');
     }
 
     /**
@@ -43,8 +33,7 @@ class SaveJobApplicantRequest extends AuthorizedFormRequest
     public function rules(): array
     {
         $current = $this->route('job_applicant');
-        $isUpdate = $this->isMethod('put') || $this->isMethod('patch');
-        $required = $isUpdate ? 'sometimes' : 'required';
+        $required = $this->requiredUnlessUpdate();
         $ignoreId = $current instanceof Model ? $current->getKey() : null;
 
         return [
@@ -88,12 +77,5 @@ class SaveJobApplicantRequest extends AuthorizedFormRequest
         return Rule::unique('job_applicants', 'email')
             ->where(fn ($query) => $query->where('job_vacancy_id', $vacancyId))
             ->ignore($ignoreId);
-    }
-
-    private function integerOrNull(string $key): ?int
-    {
-        $value = $this->input($key);
-
-        return is_numeric($value) ? (int) $value : null;
     }
 }

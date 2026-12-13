@@ -3,7 +3,7 @@
 namespace App\Http\Requests\Recruitment;
 
 use App\Http\Requests\AuthorizedFormRequest;
-use App\Http\Requests\Recruitment\Concerns\ValidatesRecruitmentScope;
+use App\Http\Requests\Recruitment\Concerns\ScopesRecruitmentRequests;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Validator;
@@ -13,21 +13,11 @@ use Illuminate\Validation\Validator;
  */
 class SaveJobVacancyRequest extends AuthorizedFormRequest
 {
-    use ValidatesRecruitmentScope;
+    use ScopesRecruitmentRequests;
 
     public function authorize(): bool
     {
-        $current = $this->route('job_vacancy');
-
-        if ($current instanceof Model) {
-            $this->assertRecruitmentRecordAccessible($current);
-        }
-
-        if (! $this->isMethodSafe()) {
-            $this->assertBranchWithinUserScope($this->integerOrNull('branch_id'));
-        }
-
-        return true;
+        return $this->authorizeRecruitmentScope('job_vacancy');
     }
 
     /**
@@ -36,8 +26,7 @@ class SaveJobVacancyRequest extends AuthorizedFormRequest
     public function rules(): array
     {
         $current = $this->route('job_vacancy');
-        $isUpdate = $this->isMethod('put') || $this->isMethod('patch');
-        $required = $isUpdate ? 'sometimes' : 'required';
+        $required = $this->requiredUnlessUpdate();
 
         return [
             'code' => [$required, 'string', 'max:40', $this->uniqueVacancyCodeRule($current instanceof Model ? $current->getKey() : null)],
@@ -63,12 +52,5 @@ class SaveJobVacancyRequest extends AuthorizedFormRequest
                 $validator->errors()->add('company_id', __('recruitment.field_prohibited'));
             }
         }];
-    }
-
-    private function integerOrNull(string $key): ?int
-    {
-        $value = $this->input($key);
-
-        return is_numeric($value) ? (int) $value : null;
     }
 }
