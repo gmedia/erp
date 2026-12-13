@@ -1,0 +1,164 @@
+'use client';
+
+import axiosInstance from '@/lib/axios';
+import {
+    enqueueMutation,
+    listQueueRecords,
+    type QueueMethod,
+    type QueueRecord,
+} from '@/lib/offline/queue';
+import {
+    IDEMPOTENCY_HEADER,
+    subscribeReplay,
+    type ReplayEvent,
+} from '@/lib/offline/replay';
+import { ulid } from '@/lib/offline/ulid';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
+import { useEffect, useState } from 'react';
+
+/**
+ * Pembungkus mutasi TanStack (T5C2-PR1, #1368).
+ *
+ * Aturan keputusan (sengaja sempit):
+ * - Galat JARINGAN (tanpa respons): payload masuk antrean dengan `clientMutationId` baru, dan
+ *   hook mengembalikan hasil `{ queued: true }` (optimistis) — mutasi dikirim saat online.
+ * - Respons SERVER apa pun (2xx/4xx/409/5xx): dikembalikan sebagai error ke pemanggil. Galat
+ *   validasi/izin tidak boleh diantrekan karena akan gagal berulang kali. Konflik versi
+ *   (409) ditangani oleh UI lewat `error_code`.
+ * - Header `Idempotency-Key` ikut pada setiap percobaan langsung agar retry aman.
+ */
+
+export interface OfflineMutationInput {
+    method: QueueMethod;
+    url: string;
+    body?: unknown;
+    /** Versi yang dilihat klien (`updated_at`), dikirim sebagai `expected_updated_at` bila ada. */
+    expectedUpdatedAt?: string | null;
+}
+
+export type OfflineMutationResult<T> =
+    | { queued: false; data: T }
+    | { queued: true; clientMutationId: string };
+
+export interface OfflineQueueStatus {
+    pending: number;
+    conflict: number;
+    failed: number;
+    lastEvent: ReplayEvent | null;
+}
+
+function isNetworkError(error: unknown): boolean {
+    return (
+        isAxiosError(error) &&
+        (error.response === undefined || error.response === null)
+    );
+}
+
+function withExpectedVersion(
+    body: unknown,
+    expectedUpdatedAt: string | null | undefined,
+): unknown {
+    if (!expectedUpdatedAt) {
+        return body;
+    }
+
+    if (body !== null && typeof body === 'object' && !Array.isArray(body)) {
+        return {
+            ...(body as Record<string, unknown>),
+            expected_updated_at: expectedUpdatedAt,
+        };
+    }
+
+    return body;
+}
+
+export function useOfflineMutation<T = unknown>() {
+    const queryClient = useQueryClient();
+
+    const mutation = useMutation<
+        OfflineMutationResult<T>,
+        unknown,
+        OfflineMutationInput
+    >({
+        mutationFn: async (input) => {
+            const clientMutationId = ulid();
+            const body = withExpectedVersion(
+                input.body,
+                input.expectedUpdatedAt,
+            );
+
+            try {
+                const response = await axiosInstance.request<T>({
+                    method: input.method,
+                    url: input.url,
+                    data: body,
+                    headers: { [IDEMPOTENCY_HEADER]: clientMutationId },
+                });
+
+                return { queued: false, data: response.data };
+            } catch (error) {
+                if (!isNetworkError(error)) {
+                    throw error;
+                }
+
+                await enqueueMutation({
+                    clientMutationId,
+                    method: input.method,
+                    url: input.url,
+                    body,
+                });
+
+                return { queued: true, clientMutationId };
+            }
+        },
+        onSuccess: () => {
+            void queryClient.invalidateQueries();
+        },
+    });
+
+    return mutation;
+}
+
+/** Status antrean untuk UI (badge/banner). Diperbarui saat replay mengirim event. */
+export function useOfflineQueueStatus(): OfflineQueueStatus {
+    const [status, setStatus] = useState<OfflineQueueStatus>({
+        pending: 0,
+        conflict: 0,
+        failed: 0,
+        lastEvent: null,
+    });
+
+    useEffect(() => {
+        let active = true;
+
+        const refresh = async (lastEvent: ReplayEvent | null) => {
+            const records: QueueRecord[] = await listQueueRecords();
+            if (!active) {
+                return;
+            }
+            setStatus({
+                pending: records.filter(
+                    (r) => r.status === 'pending' || r.status === 'syncing',
+                ).length,
+                conflict: records.filter((r) => r.status === 'conflict').length,
+                failed: records.filter((r) => r.status === 'failed').length,
+                lastEvent,
+            });
+        };
+
+        void refresh(null);
+        const unsubscribe = subscribeReplay((event) => {
+            if (event.type === 'flush-end') {
+                void refresh(event);
+            }
+        });
+
+        return () => {
+            active = false;
+            unsubscribe();
+        };
+    }, []);
+
+    return status;
+}

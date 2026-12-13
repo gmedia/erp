@@ -19,6 +19,7 @@ use App\Models\QcInspection;
 use App\Models\QcInspectionPlan;
 use App\Models\SubcontractOrder;
 use App\Models\WorkCenter;
+use App\Support\Concurrency\StaleRecordGuard;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -70,9 +71,16 @@ class BranchController extends Controller
      */
     public function update(UpdateBranchRequest $request, Branch $branch): JsonResponse
     {
-        $branch->update($request->validated());
+        $validated = $request->validated();
+        unset($validated[StaleRecordGuard::FIELD]);
 
-        return (new BranchResource($branch))->response();
+        StaleRecordGuard::updateIfCurrent(
+            $branch,
+            $request->validated(),
+            fn (Branch $locked) => $locked->update($validated),
+        );
+
+        return (new BranchResource($branch->refresh()))->response();
     }
 
     /**
