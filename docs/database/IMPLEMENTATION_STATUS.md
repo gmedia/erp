@@ -1,18 +1,22 @@
 # Implementation Status — Database Modules
 
-> **Last updated:** 2026-12-11
+> **Last updated:** 2026-12-13
 >
-> **Empirical repo baseline:** pascabiruprint pra-`v1.9.0` (`main @ b7dedd6e`, 2026-12-11) — `119` API route
-> files (`routes/api/*.php`), `167` menu entries (`MenuSeeder` hasil seed), `77` user guides
-> (`docs/user-guide-*.md`), `204` top-level models (`app/Models/*.php`), `273` migrations
-> (`database/migrations/*.php`), `80` top-level seeders (`database/seeders/*.php`), `218` tabel aktif
-> (`Schema::getTableListing()` pada DB bersih hasil `migrate` + seed: `201` pada `v1.8.0` + `17` tabel baru
-> pascabiruprint; `217` pada MariaDB bersih tanpa `sqlite_sequence`), `138` model memakai `HasPublicUlid`,
-> `1.015` berkas `*Test.php` (`1.022` berkas PHP di `tests/Feature` + `tests/Unit`), `298` spec Playwright web,
-> dan `3` spec Android (cakupan direktori E2E CI ditemukan otomatis oleh `.github/workflows/tests.yml` dengan
-> pengecualian `.github/ci/e2e-excluded.txt` — lihat juga `docs/module-registry.md`). Baseline rilis `v1.8.0` (`main @ b32f40ad`):
-> `113` route API, `158` menu, `74` panduan, `187` model, `241` migrasi, `67` seeder top-level. Baseline sebelumnya:
-> `v1.4.0` (`HEAD a57cc6bc`: `74` route, `107` menu, `62` panduan, `109` model, `157` migrasi).
+> **Empirical repo baseline:** rilis `v1.9.0` (`main @ 71324628`, 2026-12-13) — dihitung ulang dengan perintah
+> `find`/`rg` yang dapat diulang (rekursif, sama dengan `docs/roadmap/erp-competitive-analysis.md` §1.4):
+> `127` berkas route API (`routes/api/*.php`), `175` baris menu (`MenuSeeder`, hasil seed), `80` panduan pengguna
+> (`docs/user-guide-*.md`), `236` model Eloquent (`app/Models`, rekursif; `225` tingkat atas), `305` migrasi
+> (`database/migrations/*.php`), `88` seeder (`database/seeders`, rekursif; `83` tingkat atas), `157` model
+> memakai `HasPublicUlid` (berkas trait tidak dihitung), `1.039` berkas `*Test.php` (`tests/Feature` +
+> `tests/Unit`), `146` direktori E2E (`tests/e2e`, tingkat pertama), dan spec Playwright web + Android mengikuti
+> `.github/workflows/tests.yml` dengan pengecualian `.github/ci/e2e-excluded.txt` (lihat juga
+> `docs/module-registry.md`). Tabel aktif dan jumlah tabel baru pascabiruprint dicatat di bagian *Completed
+> Milestones* dan `docs/roadmap/erp-competitive-analysis.md` §1.4.
+>
+> **Baseline sebelumnya:** pascabiruprint pra-`v1.9.0` (`main @ b7dedd6e`, 2026-12-11) dan rilis `v1.8.0`
+> (`main @ b32f40ad`: `113` route, `158` menu, `74` panduan, `187` model, `241` migrasi, `67` seeder). Angka
+> pascabiruprint `204` model dan `80` seeder dihitung tingkat atas; angka `v1.9.0` di atas dihitung rekursif
+> sehingga tidak sebanding langsung tanpa menyebutkan metodenya.
 >
 > **Purpose:** Referensi cepat untuk AI agent dan developer tentang status implementasi setiap modul database. Dokumen ini adalah satu-satunya sumber kebenaran untuk status implementasi — jangan duplikasi informasi ini di file desain individual.
 >
@@ -475,6 +479,7 @@ Lihat roadmap kanonis terbaru dan prioritas pengembangan berikutnya di:
 
 | Date | Milestone |
 |------|-----------|
+| 2026-12-13 | Rilis `v1.9.0` dipotong (`CHANGELOG.md` `[1.9.0]`, panduan `docs/upgrade/v1.8-to-v1.9.md`); baseline di header diperbarui ke `main @ 71324628`. Keputusan pemilik: iOS Track `5C-2` ditunda, `5C-2` Android-first (`T5C2-PR4..6` ke backlog pasca-`v1.9.0`) |
 | 2026-12-11 | Reconcile `IMPLEMENTATION_STATUS.md` ke snapshot pascabiruprint `main @ b7dedd6e` (`119` route API, `167` menu, `77` panduan, `204` model top-level, `273` migrasi, `80` seeder top-level, `218` tabel aktif [`201 + 17`], `138` model ULID); tambah modul Business Health Check, Payment Gateway opsional, Portal Identity, Bank H2H AP Disbursement, Native POS, serta track 5A/5D — #1330 |
 | 2026-12-08 | Reconcile `IMPLEMENTATION_STATUS.md` ke baseline `v1.8.0` (113 route files, 158 menu entries, 74 user guides, 187 models, 241 migrations, 67 seeders); 5 stub V2 + `Company` → `✅ Implemented`; tambah modul Phase 1–4 (Tax/CoreTax, Sales O2C, Multi-Currency FX, Treasury, Advanced WMS, HRM/Payroll/ESS, CRM, Subscriptions, Manufacturing/MRP, Projects/PSA, Multi-Entity Consolidation, Webhooks & API Keys) — #1156 |
 | 2026-12-05 | Reconcile `IMPLEMENTATION_STATUS.md` dengan baseline `HEAD a57cc6bc` (74 API route files, 107 menu entries, 62 user guides, 109 top-level models, 157 migrations); tambah Asisten AI F0+F1, Inter-Branch Clearing (`1999-IBC`), IDR-Only Currency Policy, Chunked Uploads, Capacitor Mobile Multi-Company Build; audit jujur 5 model stub V2 + `Company` stub; rekonsiliasi Pending Decisions #1–#3 & retire legacy `Fase 1–4` ke `docs/roadmap/module-priority-roadmap.md` |
