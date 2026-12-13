@@ -569,6 +569,22 @@ Hanya aktif bila klien mengirim header `Idempotency-Key` (ULID) dan route memaka
 
 Catatan: `idempotency.*` dipakai middleware `EnsureIdempotentMutation`; `stale_record.conflict` dipakai helper `App\Support\Concurrency\StaleRecordGuard` (contoh integrasi di PR ini).
 
+## Recruitment HRM (T6D-PR1, #1391)
+
+| error_code | HTTP | Endpoint | Message (en) |
+|---|---|---|---|
+| `recruitment.vacancy_in_use` | 422 | `DELETE /api/job-vacancies/{job_vacancy}` | This vacancy still has applicants and cannot be deleted. |
+| `recruitment.applicant_in_use` | 422 | `DELETE /api/job-applicants/{job_applicant}` | This applicant still has job offers or a converted employee and cannot be deleted. |
+| `recruitment.applicant_stage_terminal` | 422 | `POST /api/job-applicants/{job_applicant}/transition`, `PUT /api/job-applicants/{job_applicant}` | This applicant is already in a final stage (hired, rejected, or withdrawn) and can no longer change. |
+| `recruitment.applicant_stage_invalid` | 422 | `POST /api/job-applicants/{job_applicant}/transition` | The applicant cannot move from :from to :to. |
+| `recruitment.applicant_not_convertible` | 422 | `POST /api/job-applicants/{job_applicant}/convert` | Only applicants who have not been rejected or withdrawn can be converted to employees. |
+| `recruitment.applicant_email_taken` | 422 | `POST /api/job-applicants/{job_applicant}/convert` | An employee with this email already exists. |
+| `recruitment.applicant_employee_code_taken` | 422 | `POST /api/job-applicants/{job_applicant}/convert` | An employee code for this applicant already exists. Resolve the conflicting employee record first. |
+| `recruitment.department_in_use` | 422 | `DELETE /api/departments/{department}` | This department is still used by job vacancies and cannot be deleted. |
+| `recruitment.position_in_use` | 422 | `DELETE /api/positions/{position}` | This position is still used by job vacancies or job offers and cannot be deleted. |
+| `recruitment.branch_in_use` | 422 | `DELETE /api/branches/{branch}` | This branch is still used by job vacancies or applicants and cannot be deleted. |
+| `recruitment.company_in_use` | 422 | `DELETE /api/companies/{company}` | This company is still used by recruitment records and cannot be deleted. |
+
 ## Menambah kode baru
 
 1. Pakai `ApiErrorException::translated($status, '<modul>.<alasan>', '<modul>_api.<key>')`.

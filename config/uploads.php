@@ -131,6 +131,18 @@ return [
         // Dokumen pendukung mutasi aset (#834, U2). Aturan ekstensi dan batas 5 MB
         // sama dengan aturan multipart lama. Folder dan disk sama dengan
         // ExportStorage agar berkas lama dan baru dibaca dari tempat yang sama.
+        // Berkas CV/resume pelamar recruitment (T6D-PR1, #1391). Dokumen saja; batas 5 MB.
+        'recruitment_resume' => [
+            'folder' => 'recruitment/resumes',
+            'extensions' => ['pdf', 'doc', 'docx'],
+            'mimes' => [
+                'application/pdf',
+                'application/msword',
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            ],
+            'max_kb' => 5120,
+        ],
+
         'asset_movement_document' => [
             'folder' => 'asset-movements/documents',
             'disk' => 'export',

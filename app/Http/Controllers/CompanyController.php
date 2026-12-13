@@ -16,6 +16,9 @@ use App\Models\Company;
 use App\Models\ConsolidationElimination;
 use App\Models\ConsolidationRun;
 use App\Models\IntercompanyTransaction;
+use App\Models\JobApplicant;
+use App\Models\JobOffer;
+use App\Models\JobVacancy;
 use App\Models\PjapConfig;
 use App\Models\PjapSubmission;
 use App\Models\PortalAccount;
@@ -191,6 +194,13 @@ class CompanyController extends Controller
 
         if ($company->subsidiaries()->exists()) {
             throw ApiErrorException::translated(422, 'company.has_subsidiaries', 'company.cannot_delete_has_subsidiaries');
+        }
+
+        // FK job_vacancies/job_applicants/job_offers.company_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
+        if (JobVacancy::query()->where('company_id', $company->id)->exists()
+            || JobApplicant::query()->where('company_id', $company->id)->exists()
+            || JobOffer::query()->where('company_id', $company->id)->exists()) {
+            throw ApiErrorException::translated(422, 'recruitment.company_in_use', 'recruitment.company_in_use');
         }
 
         if (IntercompanyTransaction::referencesMaster('company', (int) $company->id)) {

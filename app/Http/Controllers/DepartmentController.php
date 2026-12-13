@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Departments\ExportDepartmentsAction;
 use App\Actions\Departments\IndexDepartmentsAction;
+use App\Exceptions\ApiErrorException;
 use App\Http\Requests\Departments\ExportDepartmentRequest;
 use App\Http\Requests\Departments\IndexDepartmentRequest;
 use App\Http\Requests\Departments\StoreDepartmentRequest;
@@ -11,6 +12,7 @@ use App\Http\Requests\Departments\UpdateDepartmentRequest;
 use App\Http\Resources\Departments\DepartmentCollection;
 use App\Http\Resources\Departments\DepartmentResource;
 use App\Models\Department;
+use App\Models\JobVacancy;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -67,6 +69,10 @@ class DepartmentController extends Controller
      */
     public function destroy(Department $department): JsonResponse
     {
+        if (JobVacancy::query()->where('department_id', $department->id)->exists()) {
+            throw ApiErrorException::translated(422, 'recruitment.department_in_use', 'recruitment.department_in_use');
+        }
+
         return $this->destroyModel($department);
     }
 
