@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Recruitment;
 
+use App\Actions\Recruitment\TransitionJobVacancyStatusAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Recruitment\SaveJobVacancyRequest;
+use App\Http\Requests\Recruitment\TransitionJobVacancyRequest;
 use App\Http\Resources\Recruitment\JobVacancyResource;
 use App\Models\JobVacancy;
 use App\Support\Access\BranchScopeResolver;
@@ -60,6 +62,13 @@ class JobVacancyController extends Controller
         $jobVacancy->update($request->validated());
 
         return (new JobVacancyResource($jobVacancy->refresh()))->response();
+    }
+
+    public function transition(TransitionJobVacancyRequest $request, JobVacancy $jobVacancy): JsonResponse
+    {
+        $vacancy = app(TransitionJobVacancyStatusAction::class)->execute($jobVacancy, (string) $request->validated('status'));
+
+        return (new JobVacancyResource($vacancy->loadCount('applicants as applicants_count')))->response();
     }
 
     public function destroy(Request $request, JobVacancy $jobVacancy): JsonResponse

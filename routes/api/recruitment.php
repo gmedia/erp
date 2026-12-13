@@ -13,6 +13,7 @@ Route::middleware('permission:recruitment,true')->group(function () {
     Route::get('job-vacancies/{job_vacancy}', [JobVacancyController::class, 'show']);
     Route::post('job-vacancies', [JobVacancyController::class, 'store'])->middleware('permission:recruitment.vacancy.create,true');
     Route::put('job-vacancies/{job_vacancy}', [JobVacancyController::class, 'update'])->middleware('permission:recruitment.vacancy.edit,true');
+    Route::post('job-vacancies/{job_vacancy}/transition', [JobVacancyController::class, 'transition'])->middleware('permission:recruitment.vacancy.edit,true');
     Route::delete('job-vacancies/{job_vacancy}', [JobVacancyController::class, 'destroy'])->middleware('permission:recruitment.vacancy.delete,true');
 
     Route::get('job-applicants', [JobApplicantController::class, 'index']);
