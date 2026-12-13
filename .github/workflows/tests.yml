@@ -674,6 +674,7 @@ jobs:
             -Dproject.settings=.sonarcloud.properties
             -Dsonar.organization=gmedia
             -Dsonar.projectKey=gmedia_erp
+            -Dsonar.cpd.exclusions=app/Models/**,tests/**,database/seeders/**,database/factories/**,docs/**
 
       - name: Stop Sail
         if: always()

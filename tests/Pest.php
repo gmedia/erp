@@ -103,3 +103,4 @@ function createTestUserWithPermissions(array $permissionNames = []): User
 require_once __DIR__ . '/Support/AccountingFixtures.php';
 require_once __DIR__ . '/Support/WmsPickFixtures.php';
 require_once __DIR__ . '/Support/BhcFixtures.php';
+require_once __DIR__ . '/Support/Translations.php';

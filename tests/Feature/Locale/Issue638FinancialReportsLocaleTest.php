@@ -9,7 +9,7 @@ uses()->group('locale');
  */
 function issue638LocaleJson(string $file): array
 {
-    return json_decode(File::get(lang_path($file)), true, 512, JSON_THROW_ON_ERROR);
+    return translationsAll(basename($file, '.json'));
 }
 
 function issue638LocaleLookup(string $file, string $dottedKey): ?string

@@ -1,0 +1,6 @@
+{
+    "idempotency.in_progress": "A request with this Idempotency-Key is still being processed. Try again shortly.",
+    "idempotency.invalid_key": "The Idempotency-Key header must be a valid ULID.",
+    "idempotency.payload_mismatch": "This Idempotency-Key was already used with a different request payload.",
+    "stale_record.conflict": "This record was changed by someone else since you loaded it. Reload it and review your changes."
+}

@@ -1,7 +1,5 @@
 <?php
 
-use Illuminate\Support\Facades\File;
-
 uses()->group('locale');
 
 /**
@@ -9,7 +7,7 @@ uses()->group('locale');
  */
 function localeColumnTranslations(string $file): array
 {
-    $decoded = json_decode(File::get(lang_path($file)), true, 512, JSON_THROW_ON_ERROR);
+    $decoded = translationsAll(basename($file, '.json'));
 
     return $decoded['column'] ?? [];
 }
@@ -19,7 +17,7 @@ function localeColumnTranslations(string $file): array
  */
 function localeFilterTranslations(string $file): array
 {
-    $decoded = json_decode(File::get(lang_path($file)), true, 512, JSON_THROW_ON_ERROR);
+    $decoded = translationsAll(basename($file, '.json'));
 
     return $decoded['filter'] ?? [];
 }
@@ -190,8 +188,8 @@ test('master data column and filter keys exist in both locales', function () {
 });
 
 test('asset movement type labels are translated in both locales', function () {
-    $en = json_decode(File::get(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR)['movement_type'];
-    $id = json_decode(File::get(lang_path('id.json')), true, 512, JSON_THROW_ON_ERROR)['movement_type'];
+    $en = translationsAll('en')['movement_type'];
+    $id = translationsAll('id')['movement_type'];
 
     expect(array_keys($id))->toEqual(array_keys($en));
 
@@ -280,8 +278,8 @@ test('stock movement, valuation, stocktake variance and adjustment report keys h
 });
 
 test('report filter placeholders have translations in both locales', function () {
-    $en = json_decode(File::get(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR)['filter'];
-    $id = json_decode(File::get(lang_path('id.json')), true, 512, JSON_THROW_ON_ERROR)['filter'];
+    $en = translationsAll('en')['filter'];
+    $id = translationsAll('id')['filter'];
 
     $keys = [
         'stock_movement_search_placeholder',

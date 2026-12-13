@@ -138,3 +138,5 @@ Semua layanan (`app`, `queue`, `scheduler`, `assistant-queue`) wajib memakai `.e
 - [ ] Backup `php artisan backup:run --only-db` sukses, arsip lebih dari 0 byte di bucket privat, dan prosedur pulihkan diuji di lingkungan bersih.
 - [ ] Uji failover: matikan satu node `app` dan LB mengalihkan trafik; matikan satu worker dan job tetap diproses node lain; scheduler tidak pernah berjalan ganda.
 - [ ] Uji unggah chunk dari dua node berbeda berhasil (chunk di bucket bersama), dan unduhan ekspor tetap valid dari node mana pun.
+
+> **See also:** [disaster-recovery-runbook.md](../ops/disaster-recovery-runbook.md) (#1375) — sasaran RPO/RTO, skenario kegagalan, prasyarat, dan catatan drill pemulihan.
