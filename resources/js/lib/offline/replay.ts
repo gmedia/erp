@@ -19,11 +19,13 @@ import {
     listQueueRecords,
     markRetryable,
     removeQueueRecord,
+    restoreQueue,
     toQueueItem,
     updateQueueRecord,
     type QueueItem,
     type QueueRecord,
 } from './queue';
+import { incrementTelemetry } from './telemetry';
 
 export const IDEMPOTENCY_HEADER = 'Idempotency-Key';
 
@@ -65,7 +67,27 @@ export function subscribeReplay(listener: Listener): () => void {
     };
 }
 
+function countTelemetry(event: ReplayEvent): void {
+    switch (event.type) {
+        case 'synced':
+            incrementTelemetry('synced');
+            break;
+        case 'conflict':
+            incrementTelemetry('conflicts');
+            break;
+        case 'failed':
+            incrementTelemetry('failed');
+            break;
+        case 'retry-scheduled':
+            incrementTelemetry('retries');
+            break;
+        default:
+            break;
+    }
+}
+
 function emit(event: ReplayEvent): void {
+    countTelemetry(event);
     listeners.forEach((listener) => {
         try {
             listener(event);
@@ -114,6 +136,7 @@ export async function flushQueue(
 }
 
 async function runFlush(send: MutationSender, now: number): Promise<void> {
+    await restoreQueue();
     const records = await listQueueRecords();
     const due = records.filter((record) => isDue(record, now));
 
@@ -242,19 +265,20 @@ export interface ReplaySchedulerOptions {
     intervalMs?: number;
     /** Target event; default `window`. Diinjeksi agar bisa diuji di Node. */
     target?: EventTarget;
+    documentTarget?: EventTarget;
+    subscribeAppState?: (onChange: (isActive: boolean) => void) => () => void;
 }
 
 export const DEFAULT_FLUSH_INTERVAL_MS = 60_000;
 
-/**
- * Pasang pemicu flush: event `online`, sekali saat mulai, dan interval berkala.
- * Mengembalikan fungsi berhenti yang melepas semua listener dan timer.
- */
 export function startReplayScheduler(
     options: ReplaySchedulerOptions,
 ): () => void {
     const target =
         options.target ?? (typeof window !== 'undefined' ? window : undefined);
+    const documentTarget =
+        options.documentTarget ??
+        (typeof document !== 'undefined' ? document : undefined);
     const intervalMs = options.intervalMs ?? DEFAULT_FLUSH_INTERVAL_MS;
 
     const trigger = () => {
@@ -263,12 +287,33 @@ export function startReplayScheduler(
         });
     };
 
+    const onVisibility = () => {
+        if (documentTarget && 'visibilityState' in documentTarget) {
+            const doc = documentTarget as Document;
+            if (doc.visibilityState === 'hidden') {
+                trigger();
+            }
+        }
+    };
+
     target?.addEventListener('online', trigger);
+    target?.addEventListener('pagehide', trigger);
+    target?.addEventListener('beforeunload', trigger);
+    documentTarget?.addEventListener('visibilitychange', onVisibility);
+    const unsubscribeAppState = options.subscribeAppState?.((isActive) => {
+        if (!isActive) {
+            trigger();
+        }
+    });
     const timer = setInterval(trigger, intervalMs);
     trigger();
 
     return () => {
         target?.removeEventListener('online', trigger);
+        target?.removeEventListener('pagehide', trigger);
+        target?.removeEventListener('beforeunload', trigger);
+        documentTarget?.removeEventListener('visibilitychange', onVisibility);
+        unsubscribeAppState?.();
         clearInterval(timer);
     };
 }

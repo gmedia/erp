@@ -2,20 +2,26 @@
 
 import axiosInstance from '@/lib/axios';
 import {
+    discardRecord,
     enqueueMutation,
     listQueueRecords,
+    retryNow,
     type QueueMethod,
     type QueueRecord,
 } from '@/lib/offline/queue';
 import {
+    flushQueue,
     IDEMPOTENCY_HEADER,
     subscribeReplay,
     type ReplayEvent,
 } from '@/lib/offline/replay';
+import { sendQueuedItemOverHttp } from '@/lib/offline/send';
+import { summarizeSync } from '@/lib/offline/sync-status';
+import { incrementTelemetry } from '@/lib/offline/telemetry';
 import { ulid } from '@/lib/offline/ulid';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 /**
  * Pembungkus mutasi TanStack (T5C2-PR1, #1368).
@@ -43,9 +49,11 @@ export type OfflineMutationResult<T> =
 
 export interface OfflineQueueStatus {
     pending: number;
+    syncing: number;
     conflict: number;
     failed: number;
     lastEvent: ReplayEvent | null;
+    records: QueueRecord[];
 }
 
 function isNetworkError(error: unknown): boolean {
@@ -108,6 +116,7 @@ export function useOfflineMutation<T = unknown>() {
                     url: input.url,
                     body,
                 });
+                incrementTelemetry('enqueued');
 
                 return { queued: true, clientMutationId };
             }
@@ -124,9 +133,11 @@ export function useOfflineMutation<T = unknown>() {
 export function useOfflineQueueStatus(): OfflineQueueStatus {
     const [status, setStatus] = useState<OfflineQueueStatus>({
         pending: 0,
+        syncing: 0,
         conflict: 0,
         failed: 0,
         lastEvent: null,
+        records: [],
     });
 
     useEffect(() => {
@@ -137,13 +148,14 @@ export function useOfflineQueueStatus(): OfflineQueueStatus {
             if (!active) {
                 return;
             }
+            const counts = summarizeSync(records, readOnline());
             setStatus({
-                pending: records.filter(
-                    (r) => r.status === 'pending' || r.status === 'syncing',
-                ).length,
-                conflict: records.filter((r) => r.status === 'conflict').length,
-                failed: records.filter((r) => r.status === 'failed').length,
+                pending: counts.pending,
+                syncing: counts.syncing,
+                conflict: counts.conflict,
+                failed: counts.failed,
                 lastEvent,
+                records,
             });
         };
 
@@ -153,12 +165,44 @@ export function useOfflineQueueStatus(): OfflineQueueStatus {
                 void refresh(event);
             }
         });
+        const onConnectivity = () => void refresh(null);
+        window.addEventListener('online', onConnectivity);
+        window.addEventListener('offline', onConnectivity);
 
         return () => {
             active = false;
             unsubscribe();
+            window.removeEventListener('online', onConnectivity);
+            window.removeEventListener('offline', onConnectivity);
         };
     }, []);
 
     return status;
+}
+
+function readOnline(): boolean {
+    return typeof navigator === 'undefined' ? true : navigator.onLine;
+}
+
+export function useOfflineQueueActions() {
+    const queryClient = useQueryClient();
+
+    const retry = useCallback(async (clientMutationId: string) => {
+        await retryNow(clientMutationId);
+        void flushQueue(sendQueuedItemOverHttp).catch(() => undefined);
+    }, []);
+
+    const discard = useCallback(
+        async (clientMutationId: string) => {
+            const removed = await discardRecord(clientMutationId);
+            if (removed) {
+                void queryClient.invalidateQueries();
+            }
+
+            return removed;
+        },
+        [queryClient],
+    );
+
+    return { retry, discard };
 }

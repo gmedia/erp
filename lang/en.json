@@ -7921,6 +7921,50 @@
             "changes": "Changes"
         }
     },
+    "offline_sync": {
+        "title": "Sync status",
+        "state": {
+            "offline": "Offline",
+            "syncing": "Syncing",
+            "pending": "Pending",
+            "conflict": "Conflict",
+            "failed": "Failed",
+            "idle": "All synced"
+        },
+        "summary": "Pending {pending}, syncing {syncing}, conflict {conflict}, failed {failed}",
+        "empty": "No queued changes.",
+        "col": {
+            "operation": "Operation",
+            "created": "Created",
+            "status": "Status",
+            "error": "Last error"
+        },
+        "retry": "Retry",
+        "discard": "Discard",
+        "discard_confirm_title": "Discard this change?",
+        "discard_confirm_body": "This queued change will be removed and will not be sent. This cannot be undone.",
+        "discard_confirm_action": "Discard change",
+        "quarantine_warning": "{count} queued change(s) could not be read safely and were moved aside. Contact an administrator; nothing was sent.",
+        "badge": {
+            "conflict": "Conflict: review before editing this record",
+            "queued": "Saved offline, not synced yet",
+            "failed": "Sync failed"
+        },
+        "optimistic": "Pending sync",
+        "blocked_offline": "Unavailable offline. This action needs a connection.",
+        "op": {
+            "stocktake": {
+                "countSave": "Stocktake count save",
+                "documentSave": "Stocktake save"
+            },
+            "goodsReceipt": {
+                "documentSave": "Goods receipt save"
+            },
+            "unknown": {
+                "documentSave": "Queued change"
+            }
+        }
+    },
     "mobileApp": {
         "admin_title": "Mobile App Releases",
         "admin_description": "Upload and manage Android app releases distributed from this server.",

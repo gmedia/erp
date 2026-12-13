@@ -22,12 +22,18 @@ import {
     type EncryptedPayload,
 } from './crypto';
 import {
+    QUARANTINE_STORE,
     QUEUE_STORE,
     deleteRecord,
     getAllRecords,
     getRecord,
     putRecord,
 } from './db';
+import {
+    sealRecord,
+    verifyStoredRecord,
+    type IntegrityFailureReason,
+} from './integrity';
 
 export type QueueStatus =
     | 'pending'
@@ -112,7 +118,7 @@ export async function enqueueMutation(
         body,
     };
 
-    await putRecord(QUEUE_STORE, record);
+    await putRecord(QUEUE_STORE, await sealRecord(record));
 
     return record;
 }
@@ -127,6 +133,66 @@ export async function listQueueRecords(): Promise<QueueRecord[]> {
     const records = await getAllRecords<QueueRecord>(QUEUE_STORE);
 
     return records.sort((a, b) => a.createdAt - b.createdAt);
+}
+
+export interface RestoreReport {
+    restored: number;
+    quarantined: number;
+    reasons: IntegrityFailureReason[];
+}
+
+export async function restoreQueue(): Promise<RestoreReport> {
+    const stored = await getAllRecords<unknown>(QUEUE_STORE);
+    const reasons: IntegrityFailureReason[] = [];
+    let restored = 0;
+
+    for (const entry of stored) {
+        const verdict = await verifyStoredRecord(entry);
+        if (verdict.ok) {
+            restored += 1;
+            continue;
+        }
+
+        reasons.push(verdict.reason);
+        await quarantineEntry(entry);
+    }
+
+    return { restored, quarantined: reasons.length, reasons };
+}
+
+async function quarantineEntry(entry: unknown): Promise<void> {
+    const originalId = extractId(entry);
+    await putRecord(QUARANTINE_STORE, {
+        clientMutationId: originalId ?? crypto.randomUUID(),
+        quarantinedAt: Date.now(),
+        raw: entry,
+    });
+    if (originalId) {
+        await deleteRecord(QUEUE_STORE, originalId);
+    }
+}
+
+function extractId(entry: unknown): string | null {
+    if (entry === null || typeof entry !== 'object') {
+        return null;
+    }
+    const id = (entry as { clientMutationId?: unknown }).clientMutationId;
+
+    return typeof id === 'string' && id.length > 0 ? id : null;
+}
+
+export interface QuarantinedEntry {
+    clientMutationId: string;
+    quarantinedAt: number;
+}
+
+export async function listQuarantined(): Promise<QuarantinedEntry[]> {
+    const rows = await getAllRecords<QuarantinedEntry>(QUARANTINE_STORE);
+
+    return rows.map(({ clientMutationId, quarantinedAt }) => ({
+        clientMutationId,
+        quarantinedAt,
+    }));
 }
 
 /** Dekripsi body untuk ditampilkan atau dikirim ulang. */
@@ -150,7 +216,7 @@ export async function updateQueueRecord(
     }
 
     const next: QueueRecord = { ...current, ...patch, updatedAt: now };
-    await putRecord(QUEUE_STORE, next);
+    await putRecord(QUEUE_STORE, await sealRecord(next));
 
     return next;
 }
@@ -160,6 +226,54 @@ export async function removeQueueRecord(
     clientMutationId: string,
 ): Promise<void> {
     await deleteRecord(QUEUE_STORE, clientMutationId);
+}
+
+/**
+ * Kirim ulang record yang gagal/konflik atas permintaan pengguna. Attempts direset agar backoff
+ * dan batas MAX_ATTEMPTS dimulai lagi. Hanya untuk status failed/conflict; lainnya diabaikan.
+ */
+export async function retryNow(
+    clientMutationId: string,
+    now: number = Date.now(),
+): Promise<QueueRecord | undefined> {
+    const current = await getRecord<QueueRecord>(QUEUE_STORE, clientMutationId);
+    if (
+        !current ||
+        (current.status !== 'failed' && current.status !== 'conflict')
+    ) {
+        return current;
+    }
+
+    return updateQueueRecord(
+        clientMutationId,
+        {
+            status: 'pending',
+            attempts: 0,
+            nextAttemptAt: now,
+            lastError: null,
+            lastErrorCode: null,
+        },
+        now,
+    );
+}
+
+/**
+ * Buang record yang konflik/gagal. HANYA diizinkan untuk status tersebut: record pending/syncing
+ * tidak boleh dibuang agar tidak ada data yang hilang tanpa sengaja.
+ */
+export async function discardRecord(
+    clientMutationId: string,
+): Promise<boolean> {
+    const current = await getRecord<QueueRecord>(QUEUE_STORE, clientMutationId);
+    if (!current) {
+        return false;
+    }
+    if (current.status !== 'failed' && current.status !== 'conflict') {
+        return false;
+    }
+    await deleteRecord(QUEUE_STORE, clientMutationId);
+
+    return true;
 }
 
 /** Record yang siap dikirim pada waktu `now` (pending dan sudah lewat backoff). */
