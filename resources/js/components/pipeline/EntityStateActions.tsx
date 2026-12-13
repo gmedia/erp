@@ -33,7 +33,7 @@ import {
     PipelineTransition,
     useEntityPipeline,
 } from '@/hooks/useEntityPipeline';
-import * as LucideIcons from 'lucide-react';
+import { getRegisteredIcon } from '@/lib/icon-map';
 import { Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
@@ -120,15 +120,7 @@ export function EntityStateActions({
     const { current_state, available_transitions } = stateData;
 
     // Dynamically render the icon
-    const IconComponent =
-        current_state.icon && current_state.icon in LucideIcons
-            ? (
-                  LucideIcons as unknown as Record<
-                      string,
-                      LucideIcons.LucideIcon
-                  >
-              )[current_state.icon]
-            : null;
+    const IconComponent = getRegisteredIcon(current_state.icon) ?? null;
 
     return (
         <div className="flex flex-wrap items-center gap-3">

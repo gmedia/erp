@@ -1045,7 +1045,9 @@ test('six redesigned page titles keep the english text of main and are menu-labe
 
 test('six redesigned page breadcrumbs use the english page title of main', function () {
     // Breadcrumb English keenam halaman harus sama dengan judul English main.
-    $configs = File::get(resource_path('js/utils/entityConfigs.ts'));
+    $configs = collect(File::files(resource_path('js/utils/entity-configs')))
+        ->map(fn ($file) => File::get($file->getPathname()))
+        ->implode("\n");
 
     $breadcrumbs = [
         'Warehouses' => 'page.warehouses.title',
