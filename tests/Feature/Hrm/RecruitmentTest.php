@@ -376,6 +376,27 @@ describe('katalog izin recruitment', function () {
         ])->assertForbidden();
     });
 
+    test('migrasi izin recruitment idempoten: dijalankan dua kali tidak menggandakan baris', function () {
+        $migration = require database_path('migrations/2027_02_01_000004_add_recruitment_permissions.php');
+
+        $migration->up();
+        $migration->up();
+
+        expect(Permission::query()->where('name', 'recruitment')->count())->toBe(1)
+            ->and(Permission::query()->where('name', 'like', 'recruitment.%')->count())->toBe(9);
+    });
+
+    test('migrasi izin recruitment down() hanya menghapus izinnya sendiri', function () {
+        $migration = require database_path('migrations/2027_02_01_000004_add_recruitment_permissions.php');
+        $unrelated = Permission::query()->create(['name' => 'hr_leave_unrelated_probe', 'display_name' => 'Probe']);
+
+        $migration->up();
+        $migration->down();
+
+        expect(Permission::query()->where('name', 'like', 'recruitment%')->count())->toBe(0)
+            ->and(Permission::query()->whereKey($unrelated->id)->exists())->toBeTrue();
+    });
+
     test('PermissionSeeder mendaftarkan induk dan setiap anak recruitment dengan induk yang benar', function () {
         $this->seed(PermissionSeeder::class);
 
