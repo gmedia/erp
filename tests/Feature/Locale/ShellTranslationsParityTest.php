@@ -1,7 +1,5 @@
 <?php
 
-use Illuminate\Support\Facades\File;
-
 uses()->group('locale');
 
 /**
@@ -9,7 +7,7 @@ uses()->group('locale');
  */
 function localeShellTranslations(string $file): array
 {
-    $decoded = json_decode(File::get(lang_path($file)), true, 512, JSON_THROW_ON_ERROR);
+    $decoded = translationsAll(basename($file, '.json'));
 
     return $decoded['shell'] ?? [];
 }
@@ -38,20 +36,15 @@ test('english shell translations keep the original english toolbar labels', func
 });
 
 test('english table empty state keeps the original text', function () {
-    $decoded = json_decode(File::get(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR);
+    $decoded = translationsAll('en');
 
     expect($decoded['table']['no_results'] ?? null)->toBe('No results.');
 });
 
 test('file upload translation keys exist in both locales with matching placeholders', function () {
-    $decode = fn (string $file): array => json_decode(
-        File::get(lang_path($file)),
-        true,
-        512,
-        JSON_THROW_ON_ERROR,
-    )['file_upload'] ?? [];
-    $en = $decode('en.json');
-    $id = $decode('id.json');
+    $decode = fn (string $locale): array => translationsAll($locale)['file_upload'] ?? [];
+    $en = $decode('en');
+    $id = $decode('id');
 
     expect($en)->not->toBeEmpty();
     expect(array_keys($en))->toEqualCanonicalizing(array_keys($id));

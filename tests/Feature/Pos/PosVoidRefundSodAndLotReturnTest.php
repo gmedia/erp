@@ -976,7 +976,7 @@ test('alasan custom Setting JSON dipakai dan label movement pos_return tersedia 
         ->assertJsonPath('data.1.label', 'Manual Input');
 
     foreach (['en', 'id'] as $locale) {
-        $lang = json_decode(file_get_contents(base_path("lang/{$locale}.json")), true);
+        $lang = translationsAll($locale);
 
         expect($lang['filter']['movement_pos_return'] ?? null)->toBeString()->not->toBe('');
     }

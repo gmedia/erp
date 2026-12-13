@@ -606,6 +606,17 @@ Tambahkan juga tes izin: pengguna tanpa permission atau dari cabang lain tetap d
 Mengikuti keputusan #817: route binding menerima ulid atau id numerik selama 1–2 rilis, URL SPA numerik dialihkan ke URL ulid, dan akses numerik dicatat di log. Fallback numerik dimatikan setelah rilis APK ber-ulid. Jangan menambah fallback numerik baru di luar jalur transisi ini.
 
 ---
+## Terjemahan per modul (lang/)
+
+Issue #1364: root `lang/{en,id}.json` tidak lagi menampung key modul.
+
+- **Key modul baru** (mis. `pos.terminal_name`, `wms.pick_wave.status`) ditaruh di `lang/en/<module>.json` **dan** `lang/id/<module>.json`, flat dotted, satu prefix per berkas.
+- **Root** hanya untuk key generik, sentence key, dan grup bersarang (`common`, `menu`, `validation` bersarang, dsb.).
+- Setiap key wajib ada di en dan id. Satu key tidak boleh ada di dua berkas (root atau modul).
+- Akses di app: `__('pos.terminal_name')`. Backend dan endpoint `/api/locale/translations` membaca gabungan lewat `App\Support\I18n\LocaleCatalog`.
+- Tes yang butuh seluruh peta: `translationsAll($locale)` (`tests/Support/Translations.php`). Jangan `json_decode` root saja.
+- Guard: `tests/Feature/Locale/ModularTranslationFilesTest.php` dan `node scripts/check-backend-lang-keys.mjs`.
+
 ## Checklist: Membuat Module Baru
 
 

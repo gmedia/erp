@@ -1,0 +1,54 @@
+{
+    "idempotency.invalid_key": "The Idempotency-Key header must be a valid ULID.",
+    "idempotency.payload_mismatch": "This Idempotency-Key was already used with a different request payload.",
+    "idempotency.in_progress": "A request with this Idempotency-Key is still being processed. Try again shortly.",
+    "stale_record.conflict": "This record was changed by someone else since you loaded it. Reload it and review your changes.",
+    "offline_sync": {
+        "title": "Sync status",
+        "state": {
+            "offline": "Offline",
+            "syncing": "Syncing",
+            "pending": "Pending",
+            "conflict": "Conflict",
+            "failed": "Failed",
+            "idle": "All synced"
+        },
+        "summary": "Pending {pending}, syncing {syncing}, conflict {conflict}, failed {failed}",
+        "empty": "No queued changes.",
+        "col": {
+            "operation": "Operation",
+            "created": "Created",
+            "status": "Status",
+            "error": "Last error"
+        },
+        "retry": "Retry",
+        "discard": "Discard",
+        "discard_confirm_title": "Discard this change?",
+        "discard_confirm_body": "This queued change will be removed and will not be sent. This cannot be undone.",
+        "discard_confirm_action": "Discard change",
+        "quarantine_warning": "{count} queued change(s) could not be read safely and were moved aside. Contact an administrator; nothing was sent.",
+        "badge": {
+            "conflict": "Conflict: review before editing this record",
+            "queued": "Saved offline, not synced yet",
+            "failed": "Sync failed"
+        },
+        "optimistic": "Pending sync",
+        "blocked_offline": "Unavailable offline. This action needs a connection.",
+        "op": {
+            "stocktake": {
+                "countSave": "Stocktake count save",
+                "documentSave": "Stocktake save"
+            },
+            "goodsReceipt": {
+                "documentSave": "Goods receipt save"
+            },
+            "unknown": {
+                "documentSave": "Queued change"
+            }
+        }
+    },
+    "offline.sync.pending": "Waiting to sync",
+    "offline.sync.conflict": "Conflict",
+    "offline.sync.failed": "Sync failed",
+    "offline.blocked_online_only": "This action needs an internet connection. Connect and try again."
+}

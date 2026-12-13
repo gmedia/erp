@@ -102,37 +102,58 @@ jobs:
           docker volume rm erp_sail-mariadb 2>/dev/null || true
           ./vendor/bin/sail up -d --wait
 
-      - name: Verify Octane process is running on both nodes
+      - name: Wait for both Octane nodes and the load balancer to be healthy
         shell: bash
         run: |
           for service in laravel.test laravel.test-2; do
-            for attempt in $(seq 1 30); do
-              probe="grep -aqs '[o]ctane:swoole' /proc/[0-9]*/cmdline"
-              if ./vendor/bin/sail exec -T "$service" sh -c "$probe" >/dev/null 2>&1; then
-                echo "Octane process is running on $service."
+            for attempt in $(seq 1 45); do
+              cid=$(docker compose -f docker-compose.yml -f docker/compose/docker-compose.octane-ha.yml ps -q "$service" 2>/dev/null | head -1)
+              status=$(docker inspect --format '{{.State.Health.Status}}' "$cid" 2>/dev/null || echo "unknown")
+              if [ "$status" = "healthy" ]; then
+                echo "$service healthy (octane:swoole running)."
                 break
               fi
-              if [ "$attempt" -eq 30 ]; then
-                echo "::error::Octane process (octane:swoole) tidak berjalan di $service."
-                ./vendor/bin/sail exec -T "$service" ps aux || true
+              if [ "$attempt" -eq 45 ]; then
+                echo "::error::$service tidak healthy (status=$status)."
                 exit 1
               fi
               sleep 2
             done
           done
-          ./vendor/bin/sail exec -T laravel.test php artisan octane:status || true
+          for attempt in $(seq 1 30); do
+            if curl -sf -o /dev/null "$PLAYWRIGHT_BASE_URL/nginx-health"; then
+              echo "Load balancer responding on $PLAYWRIGHT_BASE_URL."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::Load balancer tidak merespons di $PLAYWRIGHT_BASE_URL."
+          exit 1
 
-      - name: Capture container logs on failure
+      - name: Capture HA topology logs on failure
         if: failure()
+        shell: bash
         run: |
-          echo "=== MariaDB Container Logs ==="
-          docker logs erp-mariadb-1 2>&1 || echo "Failed to capture MariaDB logs"
-          echo "=== Octane node logs ==="
-          docker logs --tail 100 erp-laravel.test-1 2>&1 || true
-          docker logs --tail 100 erp-laravel.test-2-1 2>&1 || true
-          docker logs --tail 100 erp-octane-lb-1 2>&1 || true
-          echo "=== All Container Statuses ==="
-          docker ps -a
+          COMPOSE=(docker compose -f docker-compose.yml -f docker/compose/docker-compose.octane-ha.yml)
+          out="$RUNNER_TEMP/octane-failure"
+          mkdir -p "$out"
+          "${COMPOSE[@]}" ps -a > "$out/containers.txt" 2>&1 || true
+          for service in mariadb valkey minio laravel.test laravel.test-2 octane-lb; do
+            "${COMPOSE[@]}" logs --tail 200 --no-color "$service" > "$out/$service.log" 2>&1 || true
+          done
+          ./vendor/bin/sail exec -T laravel.test php artisan octane:status > "$out/octane-status-node1.txt" 2>&1 || true
+          ./vendor/bin/sail exec -T laravel.test-2 php artisan octane:status > "$out/octane-status-node2.txt" 2>&1 || true
+          cp -r storage/logs "$out/laravel-logs" 2>/dev/null || true
+
+      - name: Upload HA topology logs on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        continue-on-error: true
+        with:
+          name: e2e-octane-ha-logs-${{ github.run_id }}-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/octane-failure
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Cache npm dependencies
         uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4
@@ -147,11 +168,16 @@ jobs:
       - name: Generate application key
         run: ./vendor/bin/sail artisan key:generate
 
-      - name: Run database migrations and seed
+      - name: Run database migrations and seed (once, shared DB)
         run: ./vendor/bin/sail artisan migrate:fresh --seed --force
 
-      # Octane boots before key:generate and seeding; a restart loads both.
-      - name: Restart Octane after migrate and seed
+      - name: Build assets
+        run: ./vendor/bin/sail npm run build
+
+      - name: Cache configuration
+        run: ./vendor/bin/sail artisan config:cache
+
+      - name: Restart both Octane nodes after migrate, seed, and config cache
         shell: bash
         run: |
           ./vendor/bin/sail restart laravel.test laravel.test-2
@@ -161,10 +187,7 @@ jobs:
             fi
             sleep 2
           done
-          echo "::error::Octane tidak menjawab setelah restart."
-          docker logs --tail 60 erp-laravel.test-1 || true
-          docker logs --tail 60 erp-laravel.test-2-1 || true
-          docker logs --tail 60 erp-octane-lb-1 || true
+          echo "::error::Load balancer/Octane tidak menjawab setelah restart."
           exit 1
 
       - name: Verify load balancer round-robin across both Octane nodes

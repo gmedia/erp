@@ -1,0 +1,54 @@
+{
+    "idempotency.invalid_key": "Header Idempotency-Key harus berupa ULID yang valid.",
+    "idempotency.payload_mismatch": "Idempotency-Key ini sudah dipakai dengan isi permintaan yang berbeda.",
+    "idempotency.in_progress": "Permintaan dengan Idempotency-Key ini masih diproses. Coba lagi sebentar lagi.",
+    "stale_record.conflict": "Data ini sudah diubah pengguna lain sejak Anda memuatnya. Muat ulang lalu tinjau perubahan Anda.",
+    "offline_sync": {
+        "title": "Status sinkronisasi",
+        "state": {
+            "offline": "Offline",
+            "syncing": "Menyinkronkan",
+            "pending": "Menunggu",
+            "conflict": "Konflik",
+            "failed": "Gagal",
+            "idle": "Semua tersinkron"
+        },
+        "summary": "Menunggu {pending}, menyinkronkan {syncing}, konflik {conflict}, gagal {failed}",
+        "empty": "Tidak ada perubahan dalam antrean.",
+        "col": {
+            "operation": "Operasi",
+            "created": "Dibuat",
+            "status": "Status",
+            "error": "Galat terakhir"
+        },
+        "retry": "Coba lagi",
+        "discard": "Buang",
+        "discard_confirm_title": "Buang perubahan ini?",
+        "discard_confirm_body": "Perubahan dalam antrean ini akan dihapus dan tidak akan dikirim. Tindakan ini tidak dapat dibatalkan.",
+        "discard_confirm_action": "Buang perubahan",
+        "quarantine_warning": "{count} perubahan dalam antrean tidak dapat dibaca dengan aman dan dipindahkan. Hubungi administrator; tidak ada yang dikirim.",
+        "badge": {
+            "conflict": "Konflik: tinjau sebelum mengubah data ini",
+            "queued": "Disimpan offline, belum tersinkron",
+            "failed": "Sinkronisasi gagal"
+        },
+        "optimistic": "Menunggu sinkronisasi",
+        "blocked_offline": "Tidak tersedia offline. Aksi ini memerlukan koneksi.",
+        "op": {
+            "stocktake": {
+                "countSave": "Simpan hitungan stok opname",
+                "documentSave": "Simpan stok opname"
+            },
+            "goodsReceipt": {
+                "documentSave": "Simpan penerimaan barang"
+            },
+            "unknown": {
+                "documentSave": "Perubahan dalam antrean"
+            }
+        }
+    },
+    "offline.sync.pending": "Menunggu sinkron",
+    "offline.sync.conflict": "Konflik",
+    "offline.sync.failed": "Gagal sinkron",
+    "offline.blocked_online_only": "Aksi ini membutuhkan koneksi internet. Hubungkan lalu coba lagi."
+}

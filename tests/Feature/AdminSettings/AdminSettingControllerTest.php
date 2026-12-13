@@ -470,7 +470,7 @@ describe('AdminSettingController@update logo write failures', function () {
 
     test('logo failure message exists in both en and id translations', function () {
         foreach (['en', 'id'] as $locale) {
-            $translations = json_decode((string) file_get_contents(lang_path("{$locale}.json")), true);
+            $translations = translationsAll($locale);
 
             expect($translations)->toHaveKey('admin_settings.logo_upload_failed');
         }

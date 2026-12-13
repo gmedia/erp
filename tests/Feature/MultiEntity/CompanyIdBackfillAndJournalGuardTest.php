@@ -438,7 +438,7 @@ describe('Guard jurnal satu perusahaan', function () {
 
     it('menerjemahkan pesan error 1:1 di en dan id', function () {
         foreach (['en', 'id'] as $locale) {
-            $translations = json_decode((string) file_get_contents(base_path("lang/{$locale}.json")), true);
+            $translations = translationsAll($locale);
             expect($translations)->toHaveKey('journal_entry.cross_company_branch_mismatch');
         }
     });
