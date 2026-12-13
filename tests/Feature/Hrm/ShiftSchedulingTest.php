@@ -287,6 +287,23 @@ it('rejects a swap where requester and target are the same employee', function (
     ])->assertStatus(422)->assertJsonValidationErrors(['target_employee_id']);
 });
 
+it('rejects a swap that references an inactive work shift (unscoped exists is forbidden)', function () {
+    $actor = shiftActor(['shift_schedule', 'shift_schedule.swap.create']);
+    $requester = shiftEmployeeIn($actor['company']);
+    $target = shiftEmployeeIn($actor['company']);
+    $inactive = WorkShift::factory()->create(['is_active' => false]);
+
+    postJson('/api/shift-swap-requests', [
+        'requester_employee_id' => $requester->id,
+        'target_employee_id' => $target->id,
+        'work_date' => '2027-03-05',
+        'requester_shift_id' => $inactive->id,
+        'reason' => 'Tes shift nonaktif.',
+    ])->assertStatus(422)->assertJsonValidationErrors(['requester_shift_id']);
+
+    expect(ShiftSwapRequest::query()->count())->toBe(0);
+});
+
 it('approves a swap and exchanges the attendance shifts for work_date', function () {
     $actor = shiftActor(['shift_schedule', 'shift_schedule.swap.edit']);
     $requester = shiftEmployeeIn($actor['company']);

@@ -21,7 +21,7 @@ class StoreOvertimeRuleRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'work_shift_id' => ['nullable', 'integer', 'bail', Rule::exists('work_shifts', 'id')],
+            'work_shift_id' => ['nullable', 'integer', 'bail', Rule::exists('work_shifts', 'id')->where(fn ($q) => $q->where('is_active', true))],
             'weekday_multiplier' => ['required', 'numeric', 'min:1', 'max:9.9999'],
             'weekend_multiplier' => ['required', 'numeric', 'min:1', 'max:9.9999'],
             'holiday_multiplier' => ['required', 'numeric', 'min:1', 'max:9.9999'],
