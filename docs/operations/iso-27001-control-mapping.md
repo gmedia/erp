@@ -147,3 +147,5 @@ Checklist operator:
 - `docs/roadmap/v1.9-v2.0-roadmap.md` §3.4/§6; `CHANGELOG.md`; `docs/deployment.md`.
 - `docs/user-guide-audit-logs.md`, `docs/user-guide-security-logs.md`, `docs/user-guide-backup.md`.
 - ISO/IEC 27001:2022 Annex A; UU KUP Pasal 28 ayat (11); UU PDP No. 27/2022.
+
+> **See also:** [disaster-recovery-runbook.md](../ops/disaster-recovery-runbook.md) (#1375) — runbook DR dan catatan drill restore yang terkait kontrol A.5.29–A.5.30 dan A.8.13.
