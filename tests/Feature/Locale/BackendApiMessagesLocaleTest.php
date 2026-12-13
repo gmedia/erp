@@ -4,7 +4,6 @@ use App\Models\User;
 use App\Models\VehicleLoan;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\DatabaseNotification;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 
@@ -96,8 +95,8 @@ test('notification not found error is indonesian with X-Locale id', function () 
 });
 
 test('backend api message keys exist in both english and indonesian locales', function () {
-    $en = json_decode(File::get(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR);
-    $id = json_decode(File::get(lang_path('id.json')), true, 512, JSON_THROW_ON_ERROR);
+    $en = translationsAll('en');
+    $id = translationsAll('id');
 
     $prefixes = [
         'vehicle_loan_api.', 'my_approval_api.', 'entity_state_api.',

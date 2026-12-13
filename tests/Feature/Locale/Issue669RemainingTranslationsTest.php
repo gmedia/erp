@@ -1,7 +1,5 @@
 <?php
 
-use Illuminate\Support\Facades\File;
-
 uses()->group('locale');
 
 /**
@@ -9,7 +7,7 @@ uses()->group('locale');
  */
 function issue669RemainingLocaleJson(string $file): array
 {
-    return json_decode(File::get(lang_path($file)), true, 512, JSON_THROW_ON_ERROR);
+    return translationsAll(basename($file, '.json'));
 }
 
 function issue669RemainingLookup(array $locale, string $dottedKey): ?string

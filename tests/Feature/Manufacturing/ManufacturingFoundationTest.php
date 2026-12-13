@@ -495,7 +495,7 @@ describe('Enum movement_type produksi', function () {
 
     test('terjemahan label movement reversal produksi tersedia di en dan id', function () {
         foreach (['en', 'id'] as $locale) {
-            $lang = json_decode(file_get_contents(base_path("lang/{$locale}.json")), true);
+            $lang = translationsAll($locale);
 
             expect($lang['filter']['movement_production_consume_reversal'] ?? null)->toBeString()->not->toBe('')
                 ->and($lang['filter']['movement_production_output_reversal'] ?? null)->toBeString()->not->toBe('');

@@ -2,7 +2,6 @@
 
 use App\Health\SystemHealthMessage;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\File;
 
 uses()->group('system-health');
 
@@ -14,7 +13,7 @@ uses()->group('system-health');
  */
 function systemHealthTranslations(string $file, array $prefixes = ['queue.', 'schedule.']): array
 {
-    $decoded = json_decode(File::get(lang_path($file)), true, 512, JSON_THROW_ON_ERROR);
+    $decoded = translationsAll(basename($file, '.json'));
 
     return collect(Arr::dot($decoded['system_health'] ?? []))
         ->filter(fn ($value, $key) => collect($prefixes)->contains(fn (string $prefix) => str_starts_with((string) $key, $prefix)))
@@ -71,7 +70,7 @@ test('empty or unknown package messages do not produce a code', function () {
 
 test('message codes resolve as nested keys the way the frontend t() reads them', function () {
     foreach (['en.json', 'id.json'] as $file) {
-        $decoded = json_decode(File::get(lang_path($file)), true, 512, JSON_THROW_ON_ERROR);
+        $decoded = translationsAll(basename($file, '.json'));
 
         $codes = [
             'system_health.queue.worker_not_running',

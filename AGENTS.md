@@ -386,6 +386,7 @@ Reference counts = files referencing the symbol (rg; no LSP server installed). H
 - **Sanctum Bearer Token** — stateless auth, not session/cookies.
 - **`routes/web.php`** — catch-all SPA only. NEVER add routes here.
 - **Sail required** — all runtime commands via `./vendor/bin/sail <cmd>`.
+- **Terjemahan per modul (Issue #1364)** — key baru milik modul ditaruh di `lang/{en,id}/<module>.json` (flat dotted, mis. `pos.terminal_name`), **bukan** di root `lang/{en,id}.json`. Root hanya untuk key generik, sentence key, dan grup bersarang. Setiap key wajib ada di en dan id; satu key tidak boleh ada di dua berkas. Akses lewat `__()`; tes yang butuh seluruh peta pakai `translationsAll($locale)` (`tests/Support/Translations.php`), bukan `json_decode` root.
 - **Empty wrapper classes** — must have `// Intentionally empty...` comment body.
 - **Import hygiene** — always `use` at top, never FQCN with `\` in body.
 - **Duster fix** — run `sail bin duster fix` after PHP changes.

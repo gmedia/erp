@@ -7,7 +7,6 @@ use App\Health\SystemHealthRunner;
 use App\Support\LocaleJsonTranslator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\DatabaseNotification;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Spatie\Health\Checks\Check;
@@ -159,7 +158,7 @@ test('history entries reuse stored message codes from custom checks', function (
 });
 
 test('every system health notice key exists in both english and indonesian locales', function () {
-    $decode = fn (string $file): array => json_decode(File::get(lang_path($file)), true, 512, JSON_THROW_ON_ERROR);
+    $decode = fn (string $file): array => translationsAll(basename($file, '.json'));
 
     $en = $decode('en.json');
     $id = $decode('id.json');
@@ -243,7 +242,7 @@ test('security log export headers follow the default locale', function () {
 });
 
 test('security log filter placeholders exist in both locales', function () {
-    $decode = fn (string $file): array => json_decode(File::get(lang_path($file)), true, 512, JSON_THROW_ON_ERROR);
+    $decode = fn (string $file): array => translationsAll(basename($file, '.json'));
     $en = $decode('en.json');
     $id = $decode('id.json');
 
