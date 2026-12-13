@@ -8,6 +8,7 @@ import {
 import { LabelText } from '@/components/common/TranslatedText';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { useEntityStatusAction } from '@/hooks/useEntityStatusAction';
+import { useOfflineOperation } from '@/hooks/useOfflineOperation';
 import { usePermissions } from '@/hooks/usePermissions';
 import { type GoodsReceipt } from '@/types/goods-receipt';
 import { Link } from 'react-router-dom';
@@ -35,8 +36,10 @@ export function GoodsReceiptRowActions(
         }),
     });
 
+    const { isOnline } = useOfflineOperation();
+
     const actions: StatusActionConfig<GoodsReceiptAction>[] = [];
-    if (can('goods_receipt.edit') && status === 'confirmed') {
+    if (can('goods_receipt.edit') && status === 'confirmed' && isOnline) {
         actions.push({
             action: 'cancel',
             label: 'Cancel Goods Receipt',
