@@ -1847,6 +1847,56 @@ class MenuSeeder extends Seeder
                         'child' => [],
                     ],
                     [
+                        'name' => 'hr_recruitment',
+                        'display_name' => 'Recruitment',
+                        'permissions' => [
+                            'recruitment',
+                        ],
+                        'icon' => 'ClipboardPlus',
+                        'url' => null,
+                        'child' => [
+                            [
+                                'name' => 'hr_recruitment_vacancies',
+                                'display_name' => 'Job Vacancies',
+                                'permissions' => [
+                                    'recruitment',
+                                    'recruitment.vacancy.create',
+                                    'recruitment.vacancy.edit',
+                                    'recruitment.vacancy.delete',
+                                ],
+                                'icon' => 'BriefcaseBusiness',
+                                'url' => 'hr/recruitment/vacancies',
+                                'child' => [],
+                            ],
+                            [
+                                'name' => 'hr_recruitment_applicants',
+                                'display_name' => 'Applicants',
+                                'permissions' => [
+                                    'recruitment',
+                                    'recruitment.applicant.create',
+                                    'recruitment.applicant.edit',
+                                    'recruitment.applicant.delete',
+                                ],
+                                'icon' => 'UserRoundSearch',
+                                'url' => 'hr/recruitment/applicants',
+                                'child' => [],
+                            ],
+                            [
+                                'name' => 'hr_recruitment_offers',
+                                'display_name' => 'Job Offers',
+                                'permissions' => [
+                                    'recruitment',
+                                    'recruitment.offer.create',
+                                    'recruitment.offer.edit',
+                                    'recruitment.offer.delete',
+                                ],
+                                'icon' => 'FileSignature',
+                                'url' => 'hr/recruitment/offers',
+                                'child' => [],
+                            ],
+                        ],
+                    ],
+                    [
                         'name' => 'hr_overtime',
                         'display_name' => 'Overtime',
                         'permissions' => [

@@ -14,6 +14,7 @@ import {
     Box,
     Boxes,
     Briefcase,
+    BriefcaseBusiness,
     Building2,
     Calculator,
     Calendar,
@@ -44,6 +45,7 @@ import {
     FileEdit,
     FilePlus2,
     FileSearch,
+    FileSignature,
     FileText,
     Folder,
     FolderKanban,
@@ -127,6 +129,8 @@ import {
 // Every MenuSeeder icon must be registered here: `npm run check:menu-icons`.
 const iconMap: Record<string, LucideIcon> = {
     MessageCircle,
+    BriefcaseBusiness,
+    FileSignature,
     Activity,
     AlertTriangle,
     Archive,

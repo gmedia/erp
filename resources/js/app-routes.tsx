@@ -41,6 +41,15 @@ const Departments = lazy(() => import('./pages/departments/index'));
 const Positions = lazy(() => import('./pages/positions/index'));
 const Employees = lazy(() => import('./pages/employees/index'));
 const HrLeaves = lazy(() => import('./pages/hr-leaves/index'));
+const RecruitmentVacancies = lazy(
+    () => import('./pages/hr-recruitment/vacancies/index'),
+);
+const RecruitmentApplicants = lazy(
+    () => import('./pages/hr-recruitment/applicants/index'),
+);
+const RecruitmentOffers = lazy(
+    () => import('./pages/hr-recruitment/offers/index'),
+);
 const HrEss = lazy(() => import('./pages/hr-ess/index'));
 const Customers = lazy(() => import('./pages/customers/index'));
 const CustomerCategories = lazy(
@@ -476,6 +485,30 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <HrLeaves />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/hr/recruitment/vacancies"
+                    element={
+                        <P>
+                            <RecruitmentVacancies />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/hr/recruitment/applicants"
+                    element={
+                        <P>
+                            <RecruitmentApplicants />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/hr/recruitment/offers"
+                    element={
+                        <P>
+                            <RecruitmentOffers />
                         </P>
                     }
                 />
