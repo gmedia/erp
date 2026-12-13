@@ -584,6 +584,12 @@ Catatan: `idempotency.*` dipakai middleware `EnsureIdempotentMutation`; `stale_r
 | `recruitment.position_in_use` | 422 | `DELETE /api/positions/{position}` | This position is still used by job vacancies or job offers and cannot be deleted. |
 | `recruitment.branch_in_use` | 422 | `DELETE /api/branches/{branch}` | This branch is still used by job vacancies or applicants and cannot be deleted. |
 | `recruitment.company_in_use` | 422 | `DELETE /api/companies/{company}` | This company is still used by recruitment records and cannot be deleted. |
+| `biometric.employee_not_found` | 422 | `POST /api/biometric/attendance` | The employee code is not recognized for this device's company. |
+| `biometric.employee_no_branch` | 422 | `POST /api/biometric/attendance` | This employee has no branch assigned, so attendance cannot be recorded. Assign a branch first. |
+| `biometric.attendance_locked_by_payroll` | 422 | `POST /api/biometric/attendance` | This attendance day is locked by a payroll run and cannot be changed by a device punch. |
+| `biometric.device_unauthenticated` | 401 | `POST /api/biometric/attendance` | The device token is missing, invalid, or the device is inactive. |
+| `biometric.serial_number_taken` | 422 | `POST /api/biometric-devices`, `PUT /api/biometric-devices/{biometric_device}` | A device with this serial number already exists for this company. |
+| `biometric.device_in_use` | 422 | `DELETE /api/biometric-devices/{biometric_device}` | This device still has attendance logs and cannot be deleted. Deactivate it instead. |
 
 ## Menambah kode baru
 
