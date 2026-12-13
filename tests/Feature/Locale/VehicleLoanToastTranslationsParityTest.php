@@ -9,7 +9,7 @@ uses()->group('locale');
  */
 function localeVehicleLoanToastTranslations(string $file): array
 {
-    $decoded = json_decode(File::get(lang_path($file)), true, 512, JSON_THROW_ON_ERROR);
+    $decoded = translationsAll(basename($file, '.json'));
 
     return $decoded['vehicle_loan_toast'] ?? [];
 }

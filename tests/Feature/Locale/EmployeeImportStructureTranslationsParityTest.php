@@ -1,7 +1,5 @@
 <?php
 
-use Illuminate\Support\Facades\File;
-
 uses()->group('locale');
 
 /**
@@ -9,7 +7,7 @@ uses()->group('locale');
  */
 function employeeImportStructureTranslations(string $file): array
 {
-    $decoded = json_decode(File::get(lang_path($file)), true, 512, JSON_THROW_ON_ERROR);
+    $decoded = translationsAll(basename($file, '.json'));
 
     return $decoded['employee_import_structure'] ?? [];
 }

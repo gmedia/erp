@@ -159,9 +159,7 @@ function zeroReworkBranchOnlyControllers(): array
  */
 function zeroReworkLocaleKeys(string $locale): array
 {
-    $decoded = json_decode(File::get(lang_path("{$locale}.json")), true, 512, JSON_THROW_ON_ERROR);
-
-    return array_fill_keys(array_keys($decoded), true);
+    return array_fill_keys(array_keys(translationsAll($locale)), true);
 }
 
 test('migrations from the floor onward never use nullOnDelete on financial or tenant foreign keys', function () {

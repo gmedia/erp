@@ -5,7 +5,6 @@ use App\Models\Setting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
 use Laravel\Sanctum\Sanctum;
 
@@ -74,7 +73,7 @@ test('custom check components return a registered message code with params and n
 
     $this->postJson('/api/system-health/run')->assertOk();
 
-    $en = json_decode(File::get(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR);
+    $en = translationsAll('en');
     $components = collect($this->getJson('/api/system-health')->assertOk()->json('components'))
         ->keyBy('name');
 
