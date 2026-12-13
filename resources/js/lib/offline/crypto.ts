@@ -161,3 +161,5 @@ export async function decryptPayload<T = unknown>(
 export function clearQueueKeyCacheForTests(): void {
     keyPromise = null;
 }
+
+export const clearQueueKeyCache = clearQueueKeyCacheForTests;
