@@ -26,7 +26,9 @@ return new class extends Migration
             $table->string('name', 150);
             $table->string('email', 150);
             $table->string('phone', 30)->nullable();
-            $table->foreignId('resume_upload_id')->nullable()->constrained('chunked_uploads')->restrictOnDelete();
+            // `chunked_uploads.id` adalah ULID (char 26), bukan bigint.
+            $table->char('resume_upload_id', 26)->nullable();
+            $table->foreign('resume_upload_id')->references('id')->on('chunked_uploads')->restrictOnDelete();
             $table->string('resume_path', 255)->nullable();
             $table->string('source', 30)->nullable();
             $table->string('stage', 30)->default('applied');
