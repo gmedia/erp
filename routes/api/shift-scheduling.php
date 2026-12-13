@@ -6,7 +6,7 @@ use App\Http\Controllers\ShiftScheduling\ShiftRotationController;
 use App\Http\Controllers\ShiftScheduling\ShiftSwapRequestController;
 use Illuminate\Support\Facades\Route;
 
-// Penjadwalan shift kompleks (T6D-PR5, #1395). Setiap rute non-GET wajib `permission:...,true`.
+// Penjadwalan shift kompleks (T6D-PR5, #1395). Setiap rute non-GET wajib memakai middleware izin dengan flag strict.
 Route::middleware('permission:shift_schedule,true')->group(function () {
     Route::get('shift-patterns', [ShiftPatternController::class, 'index']);
     Route::get('shift-patterns/{shift_pattern}', [ShiftPatternController::class, 'show']);
