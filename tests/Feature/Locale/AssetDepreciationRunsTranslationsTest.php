@@ -1,7 +1,5 @@
 <?php
 
-use Illuminate\Support\Facades\File;
-
 uses()->group('locale');
 
 /**
@@ -9,7 +7,7 @@ uses()->group('locale');
  */
 function localeDepreciationRunFormFields(string $file): array
 {
-    $decoded = json_decode(File::get(lang_path($file)), true, 512, JSON_THROW_ON_ERROR);
+    $decoded = translationsAll(basename($file, '.json'));
 
     return $decoded['form_fields']['asset_depreciation_runs'] ?? [];
 }
@@ -38,8 +36,8 @@ test('english asset depreciation run form labels keep the original english text'
 });
 
 test('asset depreciation run toast keys exist in both locales with english text unchanged', function () {
-    $en = json_decode(File::get(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR);
-    $id = json_decode(File::get(lang_path('id.json')), true, 512, JSON_THROW_ON_ERROR);
+    $en = translationsAll('en');
+    $id = translationsAll('id');
 
     expect(array_keys($en['asset_depreciation_runs_toast']))->toBe(array_keys($id['asset_depreciation_runs_toast']))
         ->and($en['asset_depreciation_runs_toast']['calculate_failed'])->toBe('Failed to calculate depreciation')
@@ -49,8 +47,8 @@ test('asset depreciation run toast keys exist in both locales with english text 
 });
 
 test('english shared add item label keeps the original english text', function () {
-    $en = json_decode(File::get(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR);
-    $id = json_decode(File::get(lang_path('id.json')), true, 512, JSON_THROW_ON_ERROR);
+    $en = translationsAll('en');
+    $id = translationsAll('id');
 
     expect($en['shell']['add_item'])->toBe('Add Item')
         ->and($id['shell']['add_item'])->toBe('Tambah Item');

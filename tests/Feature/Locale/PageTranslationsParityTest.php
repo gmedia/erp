@@ -9,7 +9,7 @@ uses()->group('locale');
  */
 function localePageTranslations(string $file): array
 {
-    $decoded = json_decode(File::get(lang_path($file)), true, 512, JSON_THROW_ON_ERROR);
+    $decoded = translationsAll(basename($file, '.json'));
 
     return $decoded['page'] ?? [];
 }
@@ -112,7 +112,7 @@ test('assets and employees page strings are translated to indonesian', function 
 test('assets and employees page titles are explicit exceptions to the menu labels', function () {
     // Aturan (issue #462 <!-- decision --> terbaru): judul English dikunci ke nilai main,
     // bukan menu.*. Keduanya pengecualian eksplisit (judul English berbeda dengan menu).
-    $en = json_decode(File::get(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR);
+    $en = translationsAll('en');
 
     expect($en['page']['assets']['title'])->toBe('Assets')
         ->and($en['menu']['asset_data'])->toBe('Asset Data')
@@ -193,7 +193,7 @@ test('inventory and purchasing page titles match the sidebar menu labels', funct
     ];
 
     foreach (['en.json', 'id.json'] as $file) {
-        $menu = json_decode(File::get(lang_path($file)), true, 512, JSON_THROW_ON_ERROR)['menu'];
+        $menu = translationsAll(basename($file, '.json'))['menu'];
         $page = localePageTranslations($file);
 
         foreach ($pairs as $pageKey => $menuKey) {
@@ -205,7 +205,7 @@ test('inventory and purchasing page titles match the sidebar menu labels', funct
 test('warehouses and products page titles are explicit exceptions to the menu labels', function () {
     // Aturan (issue #462 <!-- decision --> terbaru): judul English dikunci ke nilai main (plural),
     // bukan menu.* (singular). Pengecualian eksplisit, tidak dilonggarkan.
-    $en = json_decode(File::get(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR);
+    $en = translationsAll('en');
 
     expect($en['page']['warehouses']['title'])->toBe('Warehouses')
         ->and($en['menu']['warehouse'])->toBe('Warehouse')
@@ -214,8 +214,8 @@ test('warehouses and products page titles are explicit exceptions to the menu la
 });
 
 test('asset column labels keep english text and are translated to indonesian', function () {
-    $en = json_decode(File::get(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR)['column'];
-    $id = json_decode(File::get(lang_path('id.json')), true, 512, JSON_THROW_ON_ERROR)['column'];
+    $en = translationsAll('en')['column'];
+    $id = translationsAll('id')['column'];
 
     $keys = ['location', 'employee', 'purchase_cost', 'purchase_date'];
 
@@ -300,7 +300,7 @@ test('accounting and ap/ar page titles match the sidebar menu labels', function 
     ];
 
     foreach (['en.json', 'id.json'] as $file) {
-        $menu = json_decode(File::get(lang_path($file)), true, 512, JSON_THROW_ON_ERROR)['menu'];
+        $menu = translationsAll(basename($file, '.json'))['menu'];
         $page = localePageTranslations($file);
 
         foreach ($pairs as $pageKey => $menuKey) {
@@ -413,7 +413,7 @@ test('master data and asset page titles follow the menu-or-exception decision', 
         'asset_depreciation_runs' => 'asset_depreciation_run',
     ];
 
-    $en = json_decode(File::get(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR);
+    $en = translationsAll('en');
 
     foreach ($exceptions as $pageKey => $menuKey) {
         expect($en['page'][$pageKey]['title'])->not->toBe(
@@ -423,7 +423,7 @@ test('master data and asset page titles follow the menu-or-exception decision', 
     }
 
     foreach (['en.json', 'id.json'] as $file) {
-        $menu = json_decode(File::get(lang_path($file)), true, 512, JSON_THROW_ON_ERROR)['menu'];
+        $menu = translationsAll(basename($file, '.json'))['menu'];
         $page = localePageTranslations($file);
 
         foreach ($exceptions as $pageKey => $menuKey) {
@@ -434,8 +434,8 @@ test('master data and asset page titles follow the menu-or-exception decision', 
 });
 
 test('reports breadcrumb group label is translated in both locales', function () {
-    $en = json_decode(File::get(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR)['reports'];
-    $id = json_decode(File::get(lang_path('id.json')), true, 512, JSON_THROW_ON_ERROR)['reports'];
+    $en = translationsAll('en')['reports'];
+    $id = translationsAll('id')['reports'];
 
     expect($en['breadcrumbGroup'])->toBe('Reports')
         ->and($id['breadcrumbGroup'])->toBe('Laporan');
@@ -518,7 +518,7 @@ test('financial report group page titles follow the menu-or-exception decision',
         'general_ledger' => 'general_ledger_report',
     ];
 
-    $en = json_decode(File::get(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR);
+    $en = translationsAll('en');
 
     foreach ($exceptions as $pageKey => $menuKey) {
         expect($en['page'][$pageKey]['title'])->not->toBe(
@@ -528,7 +528,7 @@ test('financial report group page titles follow the menu-or-exception decision',
     }
 
     foreach (['en.json', 'id.json'] as $file) {
-        $menu = json_decode(File::get(lang_path($file)), true, 512, JSON_THROW_ON_ERROR)['menu'];
+        $menu = translationsAll(basename($file, '.json'))['menu'];
         $page = localePageTranslations($file);
 
         foreach ($menuTitles as $menuKey) {
@@ -613,7 +613,7 @@ test('ap/ar and budget variance report titles follow the menu-or-exception decis
         'budget_variance' => 'budget_variance_report',
     ];
 
-    $en = json_decode(File::get(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR);
+    $en = translationsAll('en');
 
     foreach ($menuTitles as $pageKey => $menuTitle) {
         expect($en['menu'][$menuTitle['menu']])->toBe($menuTitle['title']);
@@ -689,7 +689,7 @@ test('inventory and purchasing report titles follow the menu-or-exception decisi
         'goods_receipt' => 'goods_receipt_report',
     ];
 
-    $en = json_decode(File::get(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR);
+    $en = translationsAll('en');
 
     foreach ($exceptions as $pageKey => $menuKey) {
         expect($en['page'][$pageKey]['title'])->not->toBe(
@@ -758,7 +758,7 @@ test('asset report page titles are explicit exceptions to the menu labels', func
         'asset_stocktake_variances' => 'stocktake_variance_report',
     ];
 
-    $en = json_decode(File::get(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR);
+    $en = translationsAll('en');
 
     foreach ($exceptions as $pageKey => $menuKey) {
         expect($en['page'][$pageKey]['title'])->not->toBe(
@@ -833,7 +833,7 @@ test('approval and pipeline group page titles follow the menu-or-exception decis
         'pipelines' => 'pipeline',
     ];
 
-    $en = json_decode(File::get(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR);
+    $en = translationsAll('en');
 
     foreach ($menuTitles as $pageKey => $menuKey) {
         expect(array_key_exists('title', $en['page'][$pageKey] ?? []))->toBeFalse("page.{$pageKey}.title must use menu.*");
@@ -933,8 +933,8 @@ test('journal entries and stock monitor search placeholders are translated to in
 });
 
 test('asset statuses have translated status labels in both locales', function () {
-    $en = json_decode(File::get(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR)['status'];
-    $id = json_decode(File::get(lang_path('id.json')), true, 512, JSON_THROW_ON_ERROR)['status'];
+    $en = translationsAll('en')['status'];
+    $id = translationsAll('id')['status'];
 
     foreach (['active', 'disposed', 'draft', 'lost', 'maintenance'] as $status) {
         expect($en[$status])->toBeString()->not->toBeEmpty()
@@ -949,13 +949,13 @@ test('asset statuses have translated status labels in both locales', function ()
 
 test('ap aging report title uses the sidebar menu label in both locales', function () {
     foreach (['en.json', 'id.json'] as $file) {
-        $menu = json_decode(File::get(lang_path($file)), true, 512, JSON_THROW_ON_ERROR)['menu'];
+        $menu = translationsAll(basename($file, '.json'))['menu'];
 
         expect($menu['ap_aging_report'])->not->toBeEmpty();
     }
 
-    $en = json_decode(File::get(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR);
-    $id = json_decode(File::get(lang_path('id.json')), true, 512, JSON_THROW_ON_ERROR);
+    $en = translationsAll('en');
+    $id = translationsAll('id');
 
     expect($en['menu']['ap_aging_report'])->toBe('AP Aging Report')
         ->and($id['menu']['ap_aging_report'])->toBe('Laporan Umur Utang')
@@ -966,8 +966,8 @@ test('ap aging report title uses the sidebar menu label in both locales', functi
 });
 
 test('stock movements breadcrumb group label uses the inventory menu key in both locales', function () {
-    $en = json_decode(File::get(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR);
-    $id = json_decode(File::get(lang_path('id.json')), true, 512, JSON_THROW_ON_ERROR);
+    $en = translationsAll('en');
+    $id = translationsAll('id');
 
     expect($en['menu']['inventory'])->toBe('Inventory')
         ->and($id['menu']['inventory'])->toBe('Persediaan')
@@ -1030,8 +1030,8 @@ test('six redesigned page titles keep the english text of main and are menu-labe
         'assets' => ['title' => 'Assets', 'menu' => 'asset_data'],
     ];
 
-    $en = json_decode(File::get(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR);
-    $id = json_decode(File::get(lang_path('id.json')), true, 512, JSON_THROW_ON_ERROR);
+    $en = translationsAll('en');
+    $id = translationsAll('id');
 
     foreach ($expected as $pageKey => $spec) {
         expect($en['page'][$pageKey]['title'])->toBe($spec['title'], "en page.{$pageKey}.title drifted from main");
@@ -1045,7 +1045,9 @@ test('six redesigned page titles keep the english text of main and are menu-labe
 
 test('six redesigned page breadcrumbs use the english page title of main', function () {
     // Breadcrumb English keenam halaman harus sama dengan judul English main.
-    $configs = File::get(resource_path('js/utils/entityConfigs.ts'));
+    $configs = collect(File::files(resource_path('js/utils/entity-configs')))
+        ->map(fn ($file) => File::get($file->getPathname()))
+        ->implode("\n");
 
     $breadcrumbs = [
         'Warehouses' => 'page.warehouses.title',

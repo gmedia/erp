@@ -7,83 +7,121 @@ Semua perubahan penting pada produk ERP ini dicatat di berkas ini. Format mengik
 
 ## [Unreleased]
 
-### Added — Track Pascabiruprint `v1.9.0` (in progress)
+## [1.9.0] - 2026-12-13
 
-Seluruh track berikut sudah ter-merge ke `main @ b7dedd6e` (2026-12-11). Migrasi tetap aditif: primary key
-`bigint`, foreign key, impor/ekspor, dan kontrak API lama tidak berubah.
+Rilis `v1.9.0` menutup Track 5A (ULID), Track 5B sebagian (portal, payment gateway, bank H2H, auto-match,
+PJAP, hardening), Track 5C-1 (WMS), Track 5D (HA/operasional, read replica dan bucket isolation), Track 6B (manufaktur lanjutan), dan
+Track 6C (POS, progres). Seluruh migrasi tetap **aditif**: primary key `bigint`, foreign key, impor/ekspor, dan
+kontrak API lama tidak berubah. Panduan upgrade: [docs/upgrade/v1.8-to-v1.9.md](./docs/upgrade/v1.8-to-v1.9.md).
 
-- **Business Health Check & Executive Board PDF** (`BHC-PR1..7`, `7/7` cakupan dalam `6` PR; #1198, #1205, #1214,
-  #1220, #1226 [menggabungkan `BHC-PR5` zero-PII AI enricher + `BHC-PR6` API/PDF], #1230): 6 dimensi/24 indikator,
+**Keputusan pemilik `2026-12-13` — Track 5C-2 Android-first:** iOS ditunda. `T5C2-PR4` (target iOS), `PR5`
+(`device_tokens` iOS + push), dan `PR6` (build per perusahaan iOS) dipindahkan ke backlog pasca-`v1.9.0`.
+Lihat bagian *Ditunda eksplisit*.
+
+### Added
+
+#### Track 5A — Migrasi URL publik ULID (52 model legacy)
+
+- `T5A-PR1..12` (`12/12` slot blueprint dalam `15` PR; #1197, #1221, #1233, #1235, #1237, #1239, #1240, #1243,
+  #1245, #1247, #1266, #1279, #1280, #1298, #1306). Wave 1 dipecah 4 PR (#1221, #1233, #1235, #1237), Wave 4
+  dipecah 3 PR (#1279, #1280, #1298), dan PR fix uji #1266.
+- Seluruh 52 model legacy ber-route API memakai `ulid` sebagai route key. `All52LegacyModelsPublicUlidAuditTest`
+  menjaga agar tidak ada `${id}` pada path URL.
+- Model ber-`HasPublicUlid` naik dari `73` menjadi `157` (berkas model, tidak termasuk trait).
+- Audit dan catatan backfill on-premise: `T5A-PR12` (#1286, PR #1306).
+- Fallback numerik tetap aktif secara bawaan (`ULID_NUMERIC_ROUTE_FALLBACK=true`) sampai APK mobile ber-ULID
+  terpasang.
+
+#### Track 5B — Portal, payment gateway, bank H2H (opsional, nonaktif secara bawaan)
+
+- **Portal pelanggan & vendor** (`T5B-PR1` #1297, `T5B-PR2` #1293/#1328, `T5B-PR3` #1294/#1341, `T5B-PR4`
+  #1295/#1329, `T5B-PR5` #1308, `T5B-PR12` #1326): identitas portal terpisah dari `User` internal dengan guard
+  Sanctum tersendiri; setiap kueri dikunci ke `company_id` dan pihak. Vendor mengunggah tagihan lewat chunk upload.
+- **Payment gateway** (`T5B-PG-PR1..7`, `7/7` PR; #1195/#1199, #1202/#1204, #1206/#1207, #1208/#1209,
+  #1210/#1218, #1212/#1213, #1223/#1228): adapter Xendit dan Duitku (`is_active = false` bawaan), VA/QRIS,
+  webhook bertanda tangan dan idempoten, serta MDR `52210` melalui kliring dua-tahap `11130`.
+- **Bank H2H & auto-match**: batch ekspor instruksi pembayaran AP dengan maker-checker dan checksum SHA-256
+  (`T5B-PR10` #1313); impor statement bank ke `BankReconciliation` dengan baris idempoten (`T5B-PR8` #1312); aturan
+  auto-match data-driven dengan toleransi BCMath dan alur tinjau (`T5B-PR9` #1301/#1314).
+- **PJAP / CoreTax API** (`T5B-PR11` #1316): adapter opsional; gerbang peninjauan konsultan pajak (U6) tetap
+  berlaku dan ekspor on-premise tetap jalur utama.
+- **Hardening** (`T5B-PR12` #1326): uji lintas-tenant, SoD, dan rate-limit pada endpoint portal.
+
+#### Business Health Check (pascabiruprint)
+
+- `BHC-PR1..7` (`7/7` cakupan dalam `6` PR; #1198, #1205, #1214, #1220, #1226, #1230): 6 dimensi, 24 indikator,
   profil industri, rekomendasi prioritas, dan ekspor PDF direksi. Dompdf dikunci `isRemoteEnabled=false`,
-  `isPhpEnabled=false`, serta `chroot=base_path('public')`; logo dibaca dari penyimpanan merek lalu disisipkan
-  sebagai data URI.
-- **Payment Gateway opsional** (`T5B-PG-PR1..7`, `7/7` PR; #1199, #1204, #1207, #1209, #1213, #1218, #1228):
-  adapter Xendit dan Duitku (`is_active=false` bawaan, terisolasi dari inti), VA/QRIS, webhook bertanda tangan,
-  serta MDR `52210` melalui kliring dua-tahap `11130`. Instalasi yang tidak mengaktifkan adapter tidak berubah
-  perilakunya.
-- **Track 5A — migrasi URL publik ULID 52 model legacy** (`T5A-PR1..12`, `12/12` slot blueprint dalam `15` PR:
-  #1197, #1221, #1233, #1235, #1237, #1239, #1240, #1243, #1245, #1247, #1266, #1279, #1280, #1298, #1306 — Wave 1
-  dipecah 4 PR `#1221, #1233, #1235, #1237`, Wave 4 dipecah 3 PR `#1279, #1280, #1298`, ditambah PR fix uji
-  #1266): seluruh model legacy ber-route API kini memakai `ulid` sebagai route key;
-  `All52LegacyModelsPublicUlidAuditTest` menjaga tidak ada `${id}` pada path URL. Total model ber-`HasPublicUlid`
-  naik `73 → 138`; fallback numerik tetap aktif secara bawaan sampai APK lama dimigrasikan.
-- **Track 5D — HA, read-replica, dual-bucket MinIO, multi-node Octane, ISO 27001 & DR teruji**
-  (`T5D-PR1..6`, `6/6` item blueprint dalam `7` PR; #1201, #1216, #1287, #1288, #1289, #1290, #1291 — `T5D-PR3`
-  dipecah menjadi #1201 isolasi bucket MinIO + #1216 cutover aset merek): blueprint HA multi-node + scheduler
-  singleton, replika baca, isolasi bucket publik/privat, E2E Octane multi-node, pemetaan kontrol
-  ISO/IEC 27001:2022, serta runbook DR teruji dengan retensi fiskal `10` tahun.
-- **Track 6C — POS ritel native** (`T6C-POS-PR1..14`, `14/14` cakupan dalam `13` PR; #1249, #1251, #1253, #1254,
-  #1257, #1258, #1264 [menggabungkan `T6C-POS-PR7+PR8`], #1267, #1269, #1272, #1273, #1274, #1275): backend
-  `/api/pos/v1`, sesi terminal/shift, order, pembayaran, refund dengan SoD, kas laci, 10 tabel POS,
-  `pos_stock_variances` + kliring selisih stok `21160`, integrasi pajak Digunggung dan B2B CoreTax, serta layar
-  back-office dan E2E. Klien Flutter POS *white-label* dipelihara sebagai fork terpisah `gmedia/erp-pos-client`
-  (PR #1–#6).
-- **Track 5B — portal & bank H2H (sebagian)** (`T5B-PR1` #1297, `T5B-PR10` #1313): identitas portal
-  pelanggan/pemasok terpisah dari `User` internal (selalu terkunci `company_id` + pihak), dan batch ekspor
-  instruksi pembayaran AP ke bank dengan maker-checker, checksum SHA-256, serta berkas pada disk privat. Sisa PR
-  portal/bank/PJAP masih dalam antrean merge.
+  `isPhpEnabled=false`, dan `chroot=base_path('public')`.
 
-### Upgrade On-Premise: v1.8.0 → v1.9.0
+#### Track 5C-1 — WMS bin/rack/zone, putaway, wave & batch picking
 
-Rilis `v1.9.0` menuntaskan migrasi URL publik ULID untuk **52 model legacy** ber-route API
-(#817; rincian per gelombang di [docs/roadmap/v1.9-v2.0-roadmap.md](./docs/roadmap/v1.9-v2.0-roadmap.md) §3.1).
-Seluruh migrasi tetap **aditif**: primary key `bigint` tidak berubah, sehingga foreign key, impor/ekspor,
-laporan, dan payload integrasi tetap memakai `id` numerik. Hanya URL API/SPA yang beralih ke `ulid`.
+- `T5C1-PR1..7` (`7/7` PR; #1315, #1310/#1338, #1311/#1352, #1317/#1340, #1318/#1351, #1319/#1355,
+  #1320/#1356): hierarki `WarehouseZone` / `WarehouseRack` / `WarehouseBin`, aturan directed putaway data-driven
+  dengan kapasitas dan afinitas lot, alokasi bin pada penerimaan dan pengeluaran (FIFO/FEFO), wave picking,
+  batch picking dengan pick-list tercetak, UI lokasi dan pemindai mobile, serta laporan okupansi bin.
 
-1. **Backup** database dan `.env` sebelum upgrade, lalu jalankan migrasi seperti biasa:
-   ```bash
-   php artisan migrate --force
-   ```
-2. **Backfill kolom `ulid` pada tabel besar berjalan per chunk** (`PublicUlidColumn::CHUNK_SIZE = 1000`)
-   dengan urutan aman: tambah kolom nullable → isi ULID per chunk berdasarkan PK (memakai `created_at`
-   agar urutan waktu tetap) → unique index → `NOT NULL`. Tabel dengan jutaan baris tetap dapat diproses,
-   tetapi tetap **jadwalkan maintenance window** karena langkah `ALTER TABLE` (unique index dan `NOT NULL`)
-   mengunci tabel sebentar. Migrasi idempoten: aman diulang bila terputus, dan baris yang sudah ber-ULID
-   tidak diubah.
-3. **`notifications.target_url` dimigrasikan otomatis dan idempoten** oleh `NotificationTargetUrlUlidMigrator`
-   (dipanggil dari migrasi): URL lama ber-`id` numerik untuk entitas terdaftar diubah ke URL ber-ULID,
-   query string/hash dipertahankan, dan baris yang sudah ber-ULID atau menunjuk entitas terhapus dilewati.
-4. **Fallback numerik masih aktif secara bawaan** pada `v1.9.0` (`ULID_NUMERIC_ROUTE_FALLBACK=true`,
-   keputusan pemilik #817). URL berisi `id` numerik tetap dilayani selama 1–2 rilis sampai APK mobile
-   ber-ULID dan banner pembaruan terpasang, dan setiap pemakaian dicatat ke log dengan pesan
-   `ulid.numeric_route_fallback` (channel mengikuti `ULID_LOG_CHANNEL`, default `stack`). Pantau entri log
-   tersebut untuk menemukan integrasi eksternal yang masih mengirim `id` numerik.
-5. **Validasi mode ULID-only di staging** sebelum mematikan fallback: set `ULID_NUMERIC_ROUTE_FALLBACK=false`,
-   jalankan ulang aplikasi, lalu pastikan seluruh integrasi, tautan notifikasi, dan APK lama sudah memakai
-   ULID (URL numerik akan menghasilkan `404`). Setelah bersih, nilai yang sama dapat dipakai di produksi
-   pada rilis berikutnya; default aplikasi tidak diubah pada `v1.9.0`.
-6. **Modul baru pascabiruprint (opsional)**: jalankan `php artisan migrate --force` (seluruh 17 tabel baru
-   bersifat aditif), lalu jalankan `PermissionSeeder` dan `MenuSeeder` agar izin/menu Business Health Check
-   dan POS tersinkronisasi. Adapter payment gateway **nonaktif secara bawaan**; aktifkan hanya setelah
-   kredensial sandbox diuji dan rekonsiliasi akun `11130`/`52210` diverifikasi. Tidak perlu menjalankan
-   `CoaSeeder` di produksi.
+#### Track 5D — HA, read replica, bucket isolation, ISO 27001 & DR
 
-### Known Roadmap (v1.9.0)
+- Isolasi bucket MinIO publik/privat (`T5D-PR3` #1201) dan cutover aset merek (#1216).
+- Replika baca MariaDB opsional dengan sticky session (`T5D-PR2` #1287).
+- Blueprint HA multi-node Octane Swoole dan uji isolasi stateless (#1281/#1288, #1283/#1289).
+- Pemetaan kontrol ISO/IEC 27001:2022 dan guard retensi `10` tahun (UU KUP) (#1284/#1290).
+- Runbook DR teruji dan verifikasi kesiapan DR (#1285/#1291).
 
-- Issue #817 (**52 model legacy**) **selesai** pada Track 5A (`T5A-PR1..12`, `12/12` slot dalam `15` PR): seluruh
-  model ber-route API kini memakai `ulid`. Fallback numerik tetap aktif secara bawaan
-  (`ULID_NUMERIC_ROUTE_FALLBACK=true`) sampai APK mobile ber-ULID terpasang. Sisa pekerjaan `v1.9.0` berada
-  pada Track 5B (portal/bank/PJAP) dan Track 5C.
+#### Track 6B — Manufaktur lanjutan (`T6B-PR1..9`, `9/9` PR)
+
+- Pusat kerja dan routing BOM dengan biaya BCMath (`T6B-PR1` #1336); kapasitas dan perencanaan (CRP) (`T6B-PR2`
+  #1333/#1357); inspeksi QC dan rencana inspeksi (`T6B-PR3` #1334/#1339); karantina lot dan gerbang rilis
+  (`T6B-PR4` #1335/#1359); subkontrak dan pengeluaran bahan (`T6B-PR5` #1343/#1348); penerimaan barang jadi
+  subkontrak dan konversi biaya GL (`T6B-PR6` #1344/#1360); mesin varians biaya standar vs aktual (`T6B-PR7`
+  #1345/#1358); UI manufaktur lanjutan (`T6B-PR8` #1346/#1361); seeder demo, panduan, uji keamanan tenant, dan E2E
+  (`T6B-PR9` #1347/#1363).
+
+#### Track 6C — POS ritel native (progres; belum selesai)
+
+- Backend `/api/pos/v1`, sesi terminal dan shift, order, pembayaran, refund dengan SoD, kas laci, 10 tabel POS,
+  `pos_stock_variances` dengan kliring selisih stok `21160`, integrasi pajak Digunggung dan B2B CoreTax, serta
+  layar back-office dan E2E (`T6C-POS-PR1..14`, `14/14` cakupan dalam `13` PR; #1249, #1251, #1253, #1254, #1257,
+  #1258, #1264, #1267, #1269, #1272, #1273, #1274, #1275).
+- Klien Flutter POS *white-label* dipelihara di repositori fork terpisah `gmedia/erp-pos-client`.
+
+### Upgrade On-Premise: `v1.8.0` → `v1.9.0`
+
+Ringkasan langkah (detail dan verifikasi: [docs/upgrade/v1.8-to-v1.9.md](./docs/upgrade/v1.8-to-v1.9.md)):
+
+1. Backup database dan `.env` sebelum upgrade (`.env` disimpan di luar repositori).
+2. `php artisan migrate --force`. Backfill ULID berjalan per chunk (`PublicUlidColumn::CHUNK_SIZE = 1000`), aman
+   diulang bila terputus, dan tetap perlu maintenance window pada tabel besar (unique index dan `NOT NULL`).
+3. `notifications.target_url` dimigrasikan otomatis dan idempoten oleh `NotificationTargetUrlUlidMigrator`.
+4. Izin dan menu: `PermissionSeeder` dan `MenuSeeder` (keduanya idempoten). Demo seeder hanya untuk staging/demo.
+5. Fallback numerik ULID tetap aktif (`ULID_NUMERIC_ROUTE_FALLBACK=true`). Pantau log
+   `ulid.numeric_route_fallback`; matikan hanya setelah validasi di staging.
+6. Modul opsional (payment gateway, portal, bank H2H, PJAP) nonaktif secara bawaan. Aktifkan setelah kredensial
+   sandbox diuji dan rekonsiliasi akun `11130`/`52210` diverifikasi. Jangan jalankan `CoaSeeder` di produksi.
+
+### Ditunda eksplisit (dicatat untuk v1.9.0)
+
+Item berikut **tidak** termasuk `v1.9.0`. Setiap item dicatat sebagai sisa yang disengaja, sesuai Definition of
+Done pada [roadmap §7](./docs/roadmap/v1.9-v2.0-roadmap.md).
+
+- **Track 5C-2 — iOS (`T5C2-PR4` target iOS, `T5C2-PR5` `device_tokens` iOS + push, `T5C2-PR6` build per
+  perusahaan iOS).** Keputusan pemilik `2026-12-13`: iOS ditunda; 5C-2 dilanjutkan dengan jalur **Android-first**.
+  Repositori belum memiliki direktori `ios/`.
+- **Track 5C-2 — Android offline-first (`T5C2-PR1` antrean offline, `PR2` cakupan awal, `PR3` indikator sinkronisasi,
+  `PR7` E2E mobile).** Belum dimulai pada `v1.9.0`; tidak ada antrean offline Capacitor di `resources/js`. Antrean
+  offline POS (Track 6C) adalah implementasi terpisah dan tidak menggantikan 5C-2.
+- **Track 5D — sisa operasional di luar repositori:** blueprint `T5D-PR1`, uji Octane multi-node `T5D-PR4`,
+  pemetaan ISO `T5D-PR5`, dan runbook DR `T5D-PR6` sudah ter-merge (lihat *Added*). Yang tersisa adalah
+  *pembuktian* di topologi produksi nyata klien, yang tidak dapat diverifikasi dari repositori.
+- **Track 6A — Custom Fields, Form Extensibility & Ad-Hoc Pivot BI Builder:** menunggu persetujuan pemilik.
+- **Track 6D — HRM Talent & Absensi Biometrik:** belum dimulai.
+- **Track 6C — POS ritel:** progres, belum selesai (lihat bagian *Added*).
+
+### Known Roadmap
+
+- Issue #817 (**52 model legacy**) **selesai** pada Track 5A. Fallback numerik tetap aktif sampai APK mobile
+  ber-ULID terpasang dan pemakaian `ulid.numeric_route_fallback` di log sudah nol.
+- Sisa `v1.9.0` yang belum tertutup tercatat di bagian *Ditunda eksplisit*.
 
 ## [1.8.0] - 2026-12-09
 

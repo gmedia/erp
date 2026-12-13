@@ -172,7 +172,7 @@ test('a different user reusing the same key never receives the first user\'s sto
         ->and(IdempotencyKey::query()->where('client_mutation_id', $key)->count())->toBe(1);
 });
 
-test('a 204 or non-JSON success response is not cached for replay', function () {
+test('a 204 success is kept as completed so the replay does not re-execute the mutation', function () {
     Route::middleware([InjectActiveCompanyForIdempotency::class, 'idempotent'])
         ->post('/api/__test/idempotent-no-content', function () {
             idemCounter(idemCounter() + 1);
@@ -181,10 +181,80 @@ test('a 204 or non-JSON success response is not cached for replay', function () 
         });
 
     $key = (string) Str::ulid();
+    $payload = ['x' => 1];
 
-    postJson('/api/__test/idempotent-no-content', ['x' => 1], idemKey($key))->assertNoContent();
+    postJson('/api/__test/idempotent-no-content', $payload, idemKey($key))
+        ->assertNoContent()
+        ->assertHeader(EnsureIdempotentMutation::REPLAY_HEADER, 'false');
 
-    expect(IdempotencyKey::query()->where('client_mutation_id', $key)->exists())->toBeFalse();
+    postJson('/api/__test/idempotent-no-content', $payload, idemKey($key))
+        ->assertNoContent()
+        ->assertHeader(EnsureIdempotentMutation::REPLAY_HEADER, 'true');
+
+    $row = IdempotencyKey::query()->where('client_mutation_id', $key)->firstOrFail();
+
+    expect(idemCounter())->toBe(1)
+        ->and($row->status)->toBe('completed')
+        ->and($row->response_code)->toBe(204)
+        ->and($row->response_body)->toBeNull();
+});
+
+test('a non-JSON 2xx response replays the same status and content type without re-executing', function () {
+    Route::middleware([InjectActiveCompanyForIdempotency::class, 'idempotent'])
+        ->post('/api/__test/idempotent-plain', function () {
+            idemCounter(idemCounter() + 1);
+
+            return response('OK-DONE', 202)->header('Content-Type', 'text/plain; charset=UTF-8');
+        });
+
+    $key = (string) Str::ulid();
+
+    postJson('/api/__test/idempotent-plain', ['x' => 1], idemKey($key))->assertStatus(202);
+
+    $replay = postJson('/api/__test/idempotent-plain', ['x' => 1], idemKey($key));
+    $replay->assertStatus(202)
+        ->assertHeader(EnsureIdempotentMutation::REPLAY_HEADER, 'true');
+    expect($replay->headers->get('Content-Type'))->toContain('text/plain')
+        ->and($replay->getContent())->toBe('');
+
+    expect(idemCounter())->toBe(1);
+});
+
+test('an unknown key returns the 1062 duplicate-key race as an existing row, not a rethrow', function () {
+    $key = (string) Str::ulid();
+    $payload = ['name' => 'Race'];
+
+    // Pemenang balapan sudah menulis baris `completed` dengan request_hash yang sama.
+    postJson('/api/__test/idempotent-create', $payload, idemKey($key))->assertStatus(201);
+    $winner = IdempotencyKey::query()->where('client_mutation_id', $key)->firstOrFail();
+    $winner->forceFill(['status' => 'completed'])->saveQuietly();
+
+    // Simulasikan insert yang kalah dengan duplicate-key 1062 (MariaDB) saat kita mencoba klaim.
+    $calls = 0;
+    IdempotencyKey::creating(function () use (&$calls) {
+        $calls++;
+        $duplicate = new PDOException('Duplicate entry', 1062);
+        $duplicate->errorInfo = ['23000', 1062, 'Duplicate entry'];
+
+        throw new QueryException(
+            'mariadb',
+            'insert into `idempotency_keys`',
+            [],
+            $duplicate,
+        );
+    });
+
+    try {
+        idemCounter(0);
+        postJson('/api/__test/idempotent-create', $payload, idemKey($key))
+            ->assertStatus(201)
+            ->assertHeader(EnsureIdempotentMutation::REPLAY_HEADER, 'true');
+    } finally {
+        IdempotencyKey::flushEventListeners();
+    }
+
+    expect($calls)->toBe(1)
+        ->and(idemCounter())->toBe(0);
 });
 
 test('a takeover after LOCK_TTL fences out the stale owner: it cannot finalize or delete the new claim', function () {

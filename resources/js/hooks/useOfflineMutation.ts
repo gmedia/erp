@@ -1,7 +1,6 @@
 'use client';
 
 import axiosInstance from '@/lib/axios';
-import { getOfflineNamespace } from '@/lib/offline/db';
 import {
     enqueueMutation,
     listQueueRecords,
@@ -36,10 +35,6 @@ export interface OfflineMutationInput {
     body?: unknown;
     /** Versi yang dilihat klien (`updated_at`), dikirim sebagai `expected_updated_at` bila ada. */
     expectedUpdatedAt?: string | null;
-    /** Default `false`: galat jaringan hanya diantrekan bila operasi eksplisit `offline: true`. */
-    offline?: boolean;
-    operation?: string | null;
-    entityKey?: string | null;
 }
 
 export type OfflineMutationResult<T> =
@@ -103,7 +98,7 @@ export function useOfflineMutation<T = unknown>() {
 
                 return { queued: false, data: response.data };
             } catch (error) {
-                if (!input.offline || !isNetworkError(error)) {
+                if (!isNetworkError(error)) {
                     throw error;
                 }
 
@@ -112,9 +107,6 @@ export function useOfflineMutation<T = unknown>() {
                     method: input.method,
                     url: input.url,
                     body,
-                    operation: input.operation ?? null,
-                    entityKey: input.entityKey ?? null,
-                    ownerUserId: getOfflineNamespace()?.userId ?? null,
                 });
 
                 return { queued: true, clientMutationId };

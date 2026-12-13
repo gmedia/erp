@@ -1,7 +1,7 @@
 'use client';
 
 import { createEntityCrudPage } from '@/components/common/EntityCrudPage';
-import { productConfig } from '@/utils/entityConfigs';
+import { productConfig } from '@/utils/entity-configs/product';
 
 const ProductsPage = createEntityCrudPage(productConfig);
 

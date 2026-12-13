@@ -68,20 +68,6 @@ final class StaleRecordGuard
         });
     }
 
-    /**
-     * @param  array<string, mixed>  $validated  payload tervalidasi; field `expected_updated_at` opsional
-     */
-    public static function assertNotStale(Model $record, array $validated): void
-    {
-        $expected = $validated[self::FIELD] ?? null;
-
-        if ($expected === null || $expected === '') {
-            return;
-        }
-
-        self::assertVersion($record, $expected);
-    }
-
     private static function assertVersion(Model $record, mixed $expected): void
     {
         $expectedAt = self::parse($expected);

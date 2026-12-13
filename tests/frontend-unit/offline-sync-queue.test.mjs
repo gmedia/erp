@@ -19,7 +19,6 @@ const outDir = mkdtempSync(join(tmpdir(), 'offline-sync-'));
 let ulidMod;
 let queueMod;
 let replayMod;
-let dbMod;
 
 before(async () => {
     await build({
@@ -28,7 +27,6 @@ before(async () => {
             ulid: 'resources/js/lib/offline/ulid.ts',
             queue: 'resources/js/lib/offline/queue.ts',
             replay: 'resources/js/lib/offline/replay.ts',
-            db: 'resources/js/lib/offline/db.ts',
         },
         outdir: outDir,
         bundle: true,
@@ -67,7 +65,6 @@ before(async () => {
     ulidMod = await import(pathToFileURL(join(outDir, 'ulid.js')).href);
     queueMod = await import(pathToFileURL(join(outDir, 'queue.js')).href);
     replayMod = await import(pathToFileURL(join(outDir, 'replay.js')).href);
-    dbMod = await import(pathToFileURL(join(outDir, 'db.js')).href);
 });
 
 after(() => {
@@ -139,6 +136,32 @@ describe('classifyStatus', () => {
     });
 });
 
+describe('classifyResult', () => {
+    it('409 idempotency.in_progress -> retry (pemilik lain masih mengirim)', () => {
+        assert.equal(
+            replayMod.classifyResult({
+                status: 409,
+                errorCode: 'idempotency.in_progress',
+            }),
+            'retry',
+        );
+    });
+
+    it('409 stale_record.conflict -> conflict', () => {
+        assert.equal(
+            replayMod.classifyResult({
+                status: 409,
+                errorCode: 'stale_record.conflict',
+            }),
+            'conflict',
+        );
+    });
+
+    it('401 -> auth (bukan failed permanen)', () => {
+        assert.equal(replayMod.classifyResult({ status: 401, errorCode: null }), 'auth');
+    });
+});
+
 describe('isDue', () => {
     const base = { status: 'pending', nextAttemptAt: 1000 };
 
@@ -162,53 +185,18 @@ describe('isDue', () => {
     });
 });
 
-describe('namespace IndexedDB per perusahaan + user (finding 6)', () => {
-    it('nama DB berbeda untuk user berbeda pada perusahaan sama', () => {
-        const a = dbMod.namespaceDbName({ company: 'PT Contoh', userId: 1 });
-        const b = dbMod.namespaceDbName({ company: 'PT Contoh', userId: 2 });
-
-        assert.notEqual(a, b);
-    });
-
-    it('nama DB berbeda untuk perusahaan berbeda pada user sama', () => {
-        const a = dbMod.namespaceDbName({ company: 'perusahaan-a', userId: 7 });
-        const b = dbMod.namespaceDbName({ company: 'perusahaan-b', userId: 7 });
-
-        assert.notEqual(a, b);
-    });
-
-    it('nama perusahaan di-encode sehingga pemisah ":" tidak bisa dipalsukan', () => {
-        const forged = dbMod.namespaceDbName({ company: 'x:1', userId: 2 });
-        const genuine = dbMod.namespaceDbName({ company: 'x', userId: 1 });
-
-        assert.notEqual(forged, genuine);
-        assert.ok(forged.startsWith(dbMod.OFFLINE_DB_BASE_NAME + ':'));
-    });
-
-    it('record milik user lain adalah foreign; record milik user aktif tidak', () => {
-        assert.equal(replayMod.isForeignOwner({ ownerUserId: 2 }, 1), true);
-        assert.equal(replayMod.isForeignOwner({ ownerUserId: 1 }, 1), false);
-    });
-
-    it('record tanpa pemilik (null) dianggap foreign bila ada user aktif', () => {
-        assert.equal(replayMod.isForeignOwner({ ownerUserId: null }, 1), true);
-    });
-
-    it('tanpa user aktif tidak ada yang ditolak (belum login = belum ada namespace)', () => {
-        assert.equal(replayMod.isForeignOwner({ ownerUserId: 2 }, null), false);
-    });
-});
-
 describe('recovery record syncing yatim (tab ditutup di tengah kirim)', () => {
-    it('staleSyncingIds hanya memilih record berstatus syncing', () => {
+    it('staleSyncingIds hanya memilih record syncing yang basi', () => {
+        const now = 1_000_000;
         const records = [
-            { clientMutationId: 'a', status: 'syncing' },
-            { clientMutationId: 'b', status: 'pending' },
-            { clientMutationId: 'c', status: 'syncing' },
-            { clientMutationId: 'd', status: 'conflict' },
+            { clientMutationId: 'a', status: 'syncing', syncingAt: now - 200_000 },
+            { clientMutationId: 'b', status: 'pending', syncingAt: null },
+            { clientMutationId: 'c', status: 'syncing', syncingAt: now - 1_000 },
+            { clientMutationId: 'd', status: 'conflict', syncingAt: now - 200_000 },
+            { clientMutationId: 'e', status: 'syncing', syncingAt: null },
         ];
 
-        assert.deepEqual(replayMod.staleSyncingIds(records), ['a', 'c']);
+        assert.deepEqual(replayMod.staleSyncingIds(records, now), ['a', 'e']);
     });
 
     it('record yang dipulihkan langsung jatuh tempo (pending + nextAttemptAt = now)', () => {
@@ -218,3 +206,4 @@ describe('recovery record syncing yatim (tab ditutup di tengah kirim)', () => {
         assert.equal(queueMod.isDue(recovered, now), true);
     });
 });
+

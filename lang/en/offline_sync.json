@@ -1,0 +1,10 @@
+{
+    "idempotency.in_progress": "A request with this Idempotency-Key is still being processed. Try again shortly.",
+    "idempotency.invalid_key": "The Idempotency-Key header must be a valid ULID.",
+    "idempotency.payload_mismatch": "This Idempotency-Key was already used with a different request payload.",
+    "offline.blocked_online_only": "This action needs an internet connection. Connect and try again.",
+    "offline.sync.conflict": "Conflict",
+    "offline.sync.failed": "Sync failed",
+    "offline.sync.pending": "Waiting to sync",
+    "stale_record.conflict": "This record was changed by someone else since you loaded it. Reload it and review your changes."
+}

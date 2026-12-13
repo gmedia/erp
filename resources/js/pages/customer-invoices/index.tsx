@@ -2,7 +2,7 @@
 
 import { createEntityCrudPage } from '@/components/common/EntityCrudPage';
 import { PayInvoiceDialogHost } from '@/components/customer-invoices/PayInvoiceDialogHost';
-import { customerInvoiceConfig } from '@/utils/entityConfigs';
+import { customerInvoiceConfig } from '@/utils/entity-configs/customer-invoice';
 
 const CustomerInvoicesCrudPage = createEntityCrudPage(customerInvoiceConfig);
 

@@ -4,7 +4,6 @@ use App\Models\Account;
 use App\Models\Budget;
 use App\Models\JournalEntry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\File;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\deleteJson;
@@ -64,8 +63,8 @@ test('journal entry delete message is indonesian with X-Locale id when posted', 
 });
 
 test('budget account and journal entry message keys exist in both locales with translations', function () {
-    $en = json_decode(File::get(lang_path('en.json')), true, 512, JSON_THROW_ON_ERROR);
-    $id = json_decode(File::get(lang_path('id.json')), true, 512, JSON_THROW_ON_ERROR);
+    $en = translationsAll('en');
+    $id = translationsAll('id');
 
     $keys = array_filter(
         array_keys($en),

@@ -51,6 +51,7 @@ class IdempotencyKey extends Model
     protected function casts(): array
     {
         return [
+            'user_id' => 'integer',
             'response_body' => 'array',
             'locked_at' => 'datetime',
         ];

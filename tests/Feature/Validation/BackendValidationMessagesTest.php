@@ -77,7 +77,7 @@ test('ap payment rejects allocation to a bill of another supplier with translate
 
 test('backend validation message keys exist flat in both en and id', function () {
     foreach (['en', 'id'] as $locale) {
-        $strings = json_decode(file_get_contents(lang_path("{$locale}.json")), true);
+        $strings = translationsAll($locale);
 
         foreach ([
             'ap_payment.bill_supplier_mismatch',

@@ -157,8 +157,7 @@ export async function decryptPayload<T = unknown>(
     return JSON.parse(new TextDecoder().decode(buffer)) as T;
 }
 
-export function clearQueueKeyCache(): void {
+/** Hanya untuk test dan logout: lupakan kunci yang di-memo di memori. */
+export function clearQueueKeyCacheForTests(): void {
     keyPromise = null;
 }
-
-export const clearQueueKeyCacheForTests = clearQueueKeyCache;

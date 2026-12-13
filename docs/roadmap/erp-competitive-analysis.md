@@ -91,6 +91,39 @@ Snapshot ini dihitung ulang langsung dari `main @ b7dedd6e` (2026-12-11) setelah
 - **Track 6C — POS ritel native** (`T6C-POS-PR1..14`, `14/14` cakupan dalam `13` PR; #1249, #1251, #1253, #1254, #1257, #1258, #1264 [menggabungkan `T6C-POS-PR7+PR8`], #1267, #1269, #1272, #1273, #1274, #1275): `/api/pos/v1`, 10 tabel POS, `pos_stock_variances` + kliring `21160`, Digunggung/B2B CoreTax, back-office & E2E; klien Flutter *white-label* fork `gmedia/erp-pos-client` (PR #1–#6).
 - **Track 5B — sebagian** (`T5B-PR1` #1297 identitas portal; `T5B-PR10` #1313 batch ekspor bank H2H AP). Sisa portal/bank/PJAP masih dalam antrean merge.
 
+### 1.5 Snapshot Empiris Rilis `v1.9.0` (`main @ 71324628`, 2026-12-13)
+
+Dihitung ulang langsung dari `main @ 71324628` dengan perintah yang sama seperti §1.1 dan §1.4 (rekursif kecuali disebut). Hanya kapabilitas yang sudah ter-merge di repositori yang dicatat; tidak ada klaim pasar atau kepatuhan di luar bukti repo.
+
+| Komponen Artefak | Cara Hitung (dapat diulang) | `b7dedd6e` | `71324628` | Delta |
+|---|---|---:|---:|---:|
+| Berkas Rute API | `find routes/api -name '*.php' \| wc -l` | **119** | **127** | +8 |
+| Model Eloquent (rekursif) | `find app/Models -name '*.php' \| wc -l` | **204** (tingkat atas) | **236** (tingkat atas `225`) | — (metode berbeda; lihat catatan) |
+| Model memakai `HasPublicUlid` | `rg -l 'HasPublicUlid' app/Models` tanpa berkas trait | **138** | **157** | +19 |
+| Berkas migrasi | `find database/migrations -name '*.php' \| wc -l` | **273** | **305** | +32 |
+| Berkas seeder (rekursif) | `find database/seeders -name '*.php' \| wc -l` | **85** | **88** | +3 |
+| Entri menu navigasi | baris tabel `menus` setelah `MenuSeeder` | **167** | **175** | +8 |
+| Panduan Pengguna | `find docs -name 'user-guide-*.md' \| wc -l` | **77** | **80** | +3 |
+| Berkas Pest (`tests/Feature` + `tests/Unit`) | `find … -name '*Test.php'` | **1.015** | **1.039** | +24 |
+| Direktori E2E (tingkat pertama) | `find tests/e2e -mindepth 1 -maxdepth 1 -type d \| wc -l` | — | **146** | — |
+
+**Catatan metode:** angka `204`/`236` berbeda karena baseline `§1.4` memakai `-maxdepth 1` sedangkan baris `v1.9.0` memakai rekursif. Dengan metode yang sama (tingkat atas), model naik `204 → 225`. Untuk perbandingan lintas rilis gunakan metode yang sama pada kedua sisi.
+
+**Yang terverifikasi di repositori sampai `v1.9.0`:**
+
+- **Track 5A (ULID):** seluruh 52 model legacy ber-route API memakai `ulid` (`T5A-PR1..12`, #1306 audit).
+- **Track 5B:** portal pelanggan & vendor, payment gateway (Xendit & Duitku, nonaktif bawaan), bank H2H (ekspor AP, impor statement, auto-match), PJAP/CoreTax API opsional, dan hardening lintas-tenant (`T5B-PR12`).
+- **Track 5C-1 (WMS):** bin/rack/zone, directed putaway, wave & batch picking, pick-list, UI pemindai mobile, laporan okupansi bin (`T5C1-PR1..7`).
+- **Track 5D:** replika baca MariaDB opsional, isolasi bucket publik/privat MinIO, blueprint dan uji Octane multi-node, pemetaan ISO/IEC 27001:2022, dan runbook DR teruji (#1287, #1201/#1216, #1281/#1288, #1283/#1289, #1284/#1290, #1285/#1291).
+- **Track 6B (manufaktur lanjutan):** pusat kerja dan routing, CRP, inspeksi QC dan karantina lot, subkontrak, varians biaya standar vs aktual, UI, seeder dan E2E (`T6B-PR1..9`).
+- **Track 6C (POS ritel, progres):** backend `/api/pos/v1`, shift, pembayaran, refund dengan SoD, offline order sync dengan kliring `21160`, pajak Digunggung & B2B CoreTax, serta back-office dan E2E (`T6C-POS-PR1..14`). **Belum selesai:** CRM omnichannel, field sales GPS check-in, dan marketplace (bagian 6C yang belum dikerjakan).
+
+**Belum dimulai pada `v1.9.0` (tidak diklaim sebagai kapabilitas):**
+
+- **Track 5C-2 (mobile offline-first):** `T5C2-PR1..3` dan `PR7` belum ada; iOS (`PR4–PR6`) ditunda oleh keputusan pemilik `2026-12-13` dan masuk backlog pasca-`v1.9.0`.
+- **Track 6A (custom fields, pivot BI builder):** menunggu persetujuan pemilik.
+- **Track 6D (HRM talent & absensi biometrik):** belum dimulai.
+
 **17 tabel baru (`201 + 17 = 218`, tanpa tabel di-drop di `6c6c7993..b7dedd6e`):** `business_health_checks`, `payment_gateway_configs`, `payment_intents`, `payment_webhook_events`, `portal_accounts`, `ap_disbursement_batches`, `ap_disbursement_batch_items`, `pos_terminals`, `pos_auth_sessions`, `pos_shifts`, `pos_orders`, `pos_order_items`, `pos_payments`, `pos_refunds`, `pos_refund_items`, `pos_cash_movements`, `pos_stock_variances`.
 
 ---
@@ -260,10 +293,10 @@ Skor `v1.8.0` dipertahankan sebagai pembanding. Perubahan hanya diberikan bila a
 |---|---|---|---|
 | G1 | **Ekosistem eksternal & portal**: identitas portal pelanggan/pemasok dan payment gateway VA/QRIS opsional sudah ada; bank H2H batch AP sudah ada. **Belum:** alur portal penuh, impor statement bank/auto-match, dan konektor PJAP/CoreTax API | `routes/api/portal.php`, `payment-gateways.php`, `ap-disbursement-batches.php`; belum ada adapter PJAP | **Sebagian tertutup** — Track 5B (sisa) |
 | G2 | **Kedalaman WMS distribusi volume tinggi**: tidak ada bin/rack/zone, directed putaway, wave/batch picking | `rg -i 'putaway\|warehouse_bins'` = `0` berkas | Track 5C |
-| G3 | **Mobile**: hanya Android; tanpa iOS dan tanpa antrean sinkronisasi offline | tidak ada direktori `ios/`; tidak ada service worker/IndexedDB di `resources/js`; plan iOS ditunda di [capacitor-mobile-implementation-plan.md](../capacitor-mobile-implementation-plan.md) | Track 5C |
+| G3 | **Mobile**: hanya Android; tanpa iOS dan tanpa antrean sinkronisasi offline | tidak ada direktori `ios/`; tidak ada service worker/IndexedDB/outbox di `resources/js`; iOS ditunda pada keputusan pemilik `2026-12-13` ([v1.9-v2.0-roadmap.md](./v1.9-v2.0-roadmap.md) §3.3) | **Terbuka** — Track 5C-2 Android-first (`PR1–PR3`, `PR7`) belum dimulai; iOS (`PR4–PR6`) ke backlog pasca-`v1.9.0` |
 | G4 | **HA & sertifikasi**: blueprint HA multi-node, replika baca, isolasi bucket publik/privat, pemetaan ISO/IEC 27001:2022, dan runbook DR sudah ada & teruji. **Belum:** audit eksternal/sertifikasi ISO | `docs/operations/high-availability-blueprint.md`, `disaster-recovery-runbook.md`, `iso-27001-control-mapping.md`; `HighAvailabilityBlueprintTest` & `DisasterRecoveryReadinessTest` | **Sebagian tertutup** — Track 5D selesai; sertifikasi eksternal di luar lingkup |
 | G5 | **Ekstensibilitas low-code & BI**: tanpa custom field/form extensibility dan ad-hoc pivot/BI builder (kontras Odoo Studio, NetSuite SuiteAnalytics, Power BI) | `rg -i 'custom_field' app routes database/migrations resources/js` = `0` berkas; laporan hanya berupa agregasi tetap per-laporan (mis. `GetProfitLossByDepartmentAction`), bukan pivot ad-hoc | Track 6A |
-| G6 | **Vertikal lanjutan**: POS ritel native **selesai**; **belum** manufaktur lanjutan (work center/routing/CRP/QC/subkontrak), CRM omnichannel, HR talent & absensi biometrik | `routes/api/pos-v1.php` + `tests/Feature/Pos/`; `rg -i 'work_center\|routing\|quality_inspection\|subcontract\|whatsapp\|recruit\|zkteco'` = `0` berkas | Track 6B, 6C (sisa CRM omnichannel/field sales/marketplace; POS ritel selesai), 6D |
+| G6 | **Vertikal lanjutan**: POS ritel native sudah dibangun (`T6C-POS-PR1..14`) dan manufaktur lanjutan (`T6B-PR1..9`: routing/pusat kerja, CRP, QC, subkontrak, varians biaya) sudah ter-merge di `v1.9.0`. **Belum:** CRM omnichannel/field sales/marketplace (Track 6C sisa), dan HR talent & absensi biometrik (6D) | `routes/api/manufacturing-routing.php`, `manufacturing-crp.php`, `qc-inspections.php`, `subcontracting.php`, `manufacturing-cost-variance.php`, `pos-v1.php`; uji `tests/Feature/Pos/` | **Sebagian tertutup** — 6B selesai; 6C progres (POS dibangun, omnichannel belum); 6D belum dimulai |
 
 Tambahan utang teknis fondasi: **66** dari **204** model belum memakai `HasPublicUlid`. **52 model legacy ber-route API sudah dimigrasikan** ke URL `ulid` pada Track 5A (`All52LegacyModelsPublicUlidAuditTest`); sisa model tanpa ULID publik perlu diaudit bila kelak memperoleh route publik.
 

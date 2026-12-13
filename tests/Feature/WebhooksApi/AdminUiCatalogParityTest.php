@@ -29,7 +29,7 @@ function catalogStrings(string $source, string $anchor): array
  */
 function catalogLocale(string $file): array
 {
-    return json_decode(File::get(lang_path($file)), true, 512, JSON_THROW_ON_ERROR);
+    return translationsAll(basename($file, '.json'));
 }
 
 it('mencocokkan katalog scope UI dengan ApiKeyScopes backend', function () {
