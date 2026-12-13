@@ -30,6 +30,25 @@ Checkout memakai head branch PR. Skrip yang belum ada di head (PR dibuat sebelum
 skrip masuk `main`) diambil dari `origin/<base_ref>` (default `main`); bila fetch
 atau pengambilan gagal, step gagal dengan pesan `::error::`. Tidak ada `|| true`.
 
+### Cache PHPStan & CPD Sonar (issue #1365)
+
+- **Cache hasil PHPStan.** Step `Cache Pint and PHPStan results` (job `quality`) menyimpan
+  direktori temp PHPStan (`/tmp/phpstan`, `/tmp/<hex>`) lewat `actions/cache`. Kunci memakai
+  `hashFiles('composer.lock','phpstan.neon','pint.json')` dengan `restore-keys` prefix yang sama,
+  sehingga cache hasil lama tetap dipakai saat dependensi/aturan berubah sebagian. Invalidasi per
+  berkas mengikuti mekanisme result cache PHPStan itu sendiri (bukan diatur oleh kunci ini); perilaku
+  ini diverifikasi lewat log CI, bukan dengan menjalankan PHPStan lokal.
+  Konfigurasi tidak diubah ke `tmpDir` repo-local karena step save/restore sudah menyalin direktori
+  default; memindah `tmpDir` akan membuat cache tidak pernah cocok.
+- **Bukti cache hit.** Di log job `quality`, step `Cache Pint and PHPStan results` menampilkan
+  `Cache restored from key: ...` pada run kedua untuk SHA dengan `composer.lock`/`phpstan.neon` yang sama.
+  Step `Load lint caches into Sail` juga mencetak isi `lint-cache` (`ls -la`).
+- **CPD Sonar (`sonar.cpd.exclusions`).** Copy-paste detection dikecualikan untuk `tests/**`,
+  `database/seeders/**`, `database/factories/**`, `docs/**`, dan `app/Models/**` (hasil generate
+  ide-helper). Duplikasi fixture dan data demo disengaja dan tidak mencerminkan duplikasi produksi.
+  Nilai didefinisikan di `.sonarcloud.properties` dan diteruskan juga sebagai argumen `-D` di job
+  `pest-sonar`; keduanya harus memuat daftar yang sama agar tidak saling menimpa.
+
 ## Karantina E2E per-spec
 
 - Berkas: `.github/ci/e2e-quarantine.txt`, satu path spec relatif per baris,
