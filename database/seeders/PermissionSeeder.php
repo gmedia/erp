@@ -1834,6 +1834,16 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'biometric_device',
+                'display_name' => 'Biometric Device',
+                'child' => [
+                    ['name' => 'biometric_device.create', 'display_name' => 'Create Biometric Device', 'child' => []],
+                    ['name' => 'biometric_device.edit', 'display_name' => 'Edit Biometric Device', 'child' => []],
+                    ['name' => 'biometric_device.delete', 'display_name' => 'Delete Biometric Device', 'child' => []],
+                    ['name' => 'biometric_log', 'display_name' => 'View Biometric Attendance Logs', 'child' => []],
+                ],
+            ],
+            [
                 'name' => 'hr_leave',
                 'display_name' => 'HR Leave',
                 'child' => [
