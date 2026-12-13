@@ -585,6 +585,28 @@ Catatan: `idempotency.*` dipakai middleware `EnsureIdempotentMutation`; `stale_r
 | `recruitment.branch_in_use` | 422 | `DELETE /api/branches/{branch}` | This branch is still used by job vacancies or applicants and cannot be deleted. |
 | `recruitment.company_in_use` | 422 | `DELETE /api/companies/{company}` | This company is still used by recruitment records and cannot be deleted. |
 
+## Penjadwalan shift kompleks (T6D-PR5, #1395)
+
+Kunci pesan ada di `lang/{en,id}/shift_scheduling.json`.
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `shift_scheduling.pattern_in_use` | 422 | `DELETE /api/shift-patterns/{shift_pattern}` | This shift pattern is already assigned to employees and cannot be deleted. |
+| `shift_scheduling.pattern_shift_invalid` | 422 | `POST /api/shift-rotations/generate` | One or more work shifts in the pattern are missing or inactive. |
+| `shift_scheduling.pattern_day_duplicate` | 422 | `POST /api/shift-patterns`, `PUT /api/shift-patterns/{shift_pattern}` | Each cycle day may appear only once in the pattern. |
+| `shift_scheduling.pattern_day_out_of_cycle` | 422 | `POST /api/shift-patterns`, `PUT /api/shift-patterns/{shift_pattern}` | Pattern day is greater than the cycle length. |
+| `shift_scheduling.pattern_incomplete_cycle` | 422 | `POST /api/shift-patterns`, `PUT /api/shift-patterns/{shift_pattern}` | The pattern must define exactly one entry for every day of the cycle. |
+| `shift_scheduling.pattern_off_day_has_shift` | 422 | `POST /api/shift-patterns`, `PUT /api/shift-patterns/{shift_pattern}` | An off day cannot have a work shift. |
+| `shift_scheduling.pattern_work_day_needs_shift` | 422 | `POST /api/shift-patterns`, `PUT /api/shift-patterns/{shift_pattern}` | A work day must reference a work shift. |
+| `shift_scheduling.employee_out_of_scope` | 422 | `POST /api/shift-rotations/generate` | One or more employees are not part of this company. |
+| `shift_scheduling.swap_same_employee` | 422 | `POST /api/shift-swap-requests` | The requester and target employee must be different. |
+| `shift_scheduling.swap_not_pending` | 422 | `POST /api/shift-swap-requests/{shift_swap_request}/approve`, `.../reject`, `DELETE /api/shift-swap-requests/{shift_swap_request}` | This shift swap request has already been decided. |
+| `shift_scheduling.swap_self_approval_forbidden` | 403 | `POST /api/shift-swap-requests/{shift_swap_request}/approve`, `.../reject` | You cannot approve or reject your own shift swap request. |
+| `shift_scheduling.swap_locked_by_payroll` | 422 | `POST /api/shift-swap-requests/{shift_swap_request}/approve` | The attendance for this swap date is locked by payroll. |
+| `shift_scheduling.overtime_rule_duplicate` | 422 | `POST /api/overtime-rules`, `PUT /api/overtime-rules/{overtime_rule}` | An overtime rule already exists for this shift in this company. |
+
+Catatan: rotasi/pola/pengajuan milik perusahaan lain disembunyikan 404 (`hidesForeignCompanyRecords`); tidak ada 403 lintas perusahaan pada rute ber-ULID.
+
 ## Menambah kode baru
 
 1. Pakai `ApiErrorException::translated($status, '<modul>.<alasan>', '<modul>_api.<key>')`.
