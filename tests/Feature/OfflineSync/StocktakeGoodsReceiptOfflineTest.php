@@ -107,11 +107,14 @@ test('stocktake items sync bumps the parent version so a stale count-line save i
     ];
 
     // Hitungan pertama (versi klien masih valid) berhasil dan menaikkan versi induk.
-    postJson("/api/inventory-stocktakes/{$stocktake->id}/items", $line + [
+    $response = postJson("/api/inventory-stocktakes/{$stocktake->id}/items", $line + [
         StaleRecordGuard::FIELD => $seenAt->toIso8601String(),
     ])->assertOk();
 
     expect($stocktake->fresh()->updated_at->greaterThan($seenAt))->toBeTrue();
+    // Respons membawa versi induk terbaru agar klien memakainya sebagai expected_updated_at berikutnya.
+    expect($response->json('updated_at'))
+        ->toBe($stocktake->fresh()->updated_at->toIso8601String());
 
     // Klien kedua yang masih memegang versi lama harus ditolak, bukan menimpa hitungan.
     postJson("/api/inventory-stocktakes/{$stocktake->id}/items", $line + [

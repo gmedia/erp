@@ -36,11 +36,16 @@ class InventoryStocktakeItemController extends Controller
         // mendapat 409 stale_record, bukan menimpa hitungan secara diam-diam (T5C2-PR2, #1369).
         $inventoryStocktake->touch();
 
-        return $this->nestedItemsResponse(
+        $response = $this->nestedItemsResponse(
             $inventoryStocktake,
             ['items.product', 'items.unit', 'items.countedBy'],
             $this->mapStocktakeItem(...),
         );
+
+        $payload = $response->getData(true);
+        $payload['updated_at'] = $inventoryStocktake->updated_at?->toIso8601String();
+
+        return response()->json($payload);
     }
 
     private function mapStocktakeItem(mixed $item): array
