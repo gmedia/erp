@@ -7314,7 +7314,8 @@
         "create_failed": "Failed to create {entity}",
         "update_failed": "Failed to update {entity}",
         "delete_failed": "Failed to delete {entity}",
-        "load_failed": "Failed to load {entity}"
+        "load_failed": "Failed to load {entity}",
+        "queued_offline": "{entity} saved offline. It will sync when you are back online."
     },
     "crud_entity": {
         "stock_transfer": "Stock Transfer",
@@ -10582,5 +10583,9 @@
     "bank_reconciliation.select_journal_line_hint": "Choose the posted journal entry line that corresponds to this statement line.",
     "bank_reconciliation.search_journal_lines": "Search journal entry lines...",
     "bank_reconciliation.no_journal_lines": "No unmatched journal entry lines found.",
-    "bank_reconciliation.ignored": "Ignored"
+    "bank_reconciliation.ignored": "Ignored",
+    "offline.sync.pending": "Waiting to sync",
+    "offline.sync.conflict": "Conflict",
+    "offline.sync.failed": "Sync failed",
+    "offline.blocked_online_only": "This action needs an internet connection. Connect and try again."
 }

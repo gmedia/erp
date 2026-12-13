@@ -72,12 +72,15 @@ class BranchController extends Controller
     public function update(UpdateBranchRequest $request, Branch $branch): JsonResponse
     {
         $validated = $request->validated();
-        StaleRecordGuard::assertNotStale($branch, $validated);
         unset($validated[StaleRecordGuard::FIELD]);
 
-        $branch->update($validated);
+        StaleRecordGuard::updateIfCurrent(
+            $branch,
+            $request->validated(),
+            fn (Branch $locked) => $locked->update($validated),
+        );
 
-        return (new BranchResource($branch))->response();
+        return (new BranchResource($branch->refresh()))->response();
     }
 
     /**

@@ -6,6 +6,10 @@ import {
 import { type TranslatableLabel } from '@/components/common/TranslatedText';
 import { type FilterState } from '@/hooks/useCrudFilters';
 import { type AssistantDraftType } from '@/lib/assistant-draft-prefill';
+import {
+    resolveDocumentOperation,
+    type OfflineOperationKey,
+} from '@/lib/offline/operations';
 import { type BreadcrumbItem } from '@/types';
 import { type Branch } from '@/types/branch';
 import {
@@ -70,6 +74,10 @@ export interface CustomEntityConfig<
     readonly detailLoadErrorMessage?: string;
     readonly titleKey?: string;
     readonly descriptionKey?: string;
+    readonly resolveOfflineOperation?: (
+        data: unknown,
+        selectedItem: T,
+    ) => OfflineOperationKey | null;
 }
 
 // Union type for all entity configurations with improved typing
@@ -236,6 +244,10 @@ export interface ComplexEntityConfigOptions<T = Record<string, unknown>> {
     permissionPrefix?: string;
     titleKey?: string;
     descriptionKey?: string;
+    resolveOfflineOperation?: (
+        data: unknown,
+        selectedItem: T,
+    ) => OfflineOperationKey | null;
 }
 
 // Factory to create a bound SimpleEntityViewModal for a specific entity
@@ -339,6 +351,7 @@ function createComplexEntityConfig<T = Record<string, unknown>>(
         permissionPrefix: options.permissionPrefix,
         titleKey: options.titleKey,
         descriptionKey: options.descriptionKey,
+        resolveOfflineOperation: options.resolveOfflineOperation,
     };
 }
 
@@ -626,6 +639,13 @@ export const inventoryStocktakeConfig =
         getDeleteMessage: (stocktake: { stocktake_number?: string | null }) =>
             `This action cannot be undone. This will cancel inventory stocktake ${stocktake.stocktake_number || ''}.`,
         permissionPrefix: 'inventory_stocktake',
+        resolveOfflineOperation: (data, selectedItem) =>
+            resolveDocumentOperation({
+                entity: 'stocktake',
+                status: (data as { status?: string | null }).status,
+                documentId:
+                    (selectedItem as { ulid?: string | null }).ulid ?? null,
+            }),
     });
 
 export const stockAdjustmentConfig = createComplexEntityConfig<StockAdjustment>(
@@ -795,6 +815,12 @@ export const goodsReceiptConfig = createComplexEntityConfig<GoodsReceipt>({
         `This action cannot be undone. This will delete goods receipt ${goodsReceipt.gr_number || ''}.`,
     permissionPrefix: 'goods_receipt',
     identifierKey: 'ulid',
+    resolveOfflineOperation: (data, selectedItem) =>
+        resolveDocumentOperation({
+            entity: 'goodsReceipt',
+            status: (data as { status?: string | null }).status,
+            documentId: (selectedItem as { ulid?: string | null }).ulid ?? null,
+        }),
 });
 
 export const supplierReturnConfig = createComplexEntityConfig<SupplierReturn>({

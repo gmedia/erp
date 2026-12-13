@@ -7314,7 +7314,8 @@
         "create_failed": "Gagal membuat {entity}",
         "update_failed": "Gagal memperbarui {entity}",
         "delete_failed": "Gagal menghapus {entity}",
-        "load_failed": "Gagal memuat {entity}"
+        "load_failed": "Gagal memuat {entity}",
+        "queued_offline": "{entity} disimpan offline. Akan disinkronkan saat kembali online."
     },
     "crud_entity": {
         "stock_transfer": "Transfer Stok",
@@ -10582,5 +10583,9 @@
     "bank_reconciliation.select_journal_line_hint": "Pilih baris jurnal posted yang sesuai dengan baris mutasi ini.",
     "bank_reconciliation.search_journal_lines": "Cari baris jurnal...",
     "bank_reconciliation.no_journal_lines": "Tidak ada baris jurnal yang belum cocok.",
-    "bank_reconciliation.ignored": "Diabaikan"
+    "bank_reconciliation.ignored": "Diabaikan",
+    "offline.sync.pending": "Menunggu sinkron",
+    "offline.sync.conflict": "Konflik",
+    "offline.sync.failed": "Gagal sinkron",
+    "offline.blocked_online_only": "Aksi ini membutuhkan koneksi internet. Hubungkan lalu coba lagi."
 }

@@ -127,6 +127,37 @@ export function resolveOperationRoute(
     return canQueueOffline(key) ? 'queue' : 'blocked';
 }
 
+export type OfflineSyncState = 'none' | 'pending' | 'conflict' | 'failed';
+
+export interface SyncRecordLike {
+    url: string;
+    status: OfflineOperationStatus;
+}
+
+export function summarizeSyncState(
+    records: readonly SyncRecordLike[],
+    url: string,
+): OfflineSyncState {
+    const mine = records.filter((record) => record.url === url);
+
+    if (mine.some((record) => record.status === 'conflict')) {
+        return 'conflict';
+    }
+    if (mine.some((record) => record.status === 'failed')) {
+        return 'failed';
+    }
+    if (
+        mine.some(
+            (record) =>
+                record.status === 'pending' || record.status === 'syncing',
+        )
+    ) {
+        return 'pending';
+    }
+
+    return 'none';
+}
+
 /**
  * Urutan pengiriman antar operasi dalam satu kelompok: operasi yang lebih awal di `ordered`
  * (mis. simpan hitungan sebelum submit) harus lolos dahulu. Mengembalikan indeks prioritas.
@@ -139,6 +170,30 @@ export const OPERATION_PRIORITY: Readonly<Record<OfflineOperationKey, number>> =
         'goodsReceipt.saveDraft': 0,
         'goodsReceipt.post': 1,
     };
+
+export interface DocumentOperationInput {
+    entity: 'stocktake' | 'goodsReceipt';
+    status: string | null | undefined;
+    documentId: number | string | null;
+}
+
+export function resolveDocumentOperation(
+    input: DocumentOperationInput,
+): OfflineOperationKey | null {
+    if (input.documentId === null || input.documentId === undefined) {
+        return null;
+    }
+
+    if (input.entity === 'stocktake') {
+        return input.status === 'completed'
+            ? 'stocktake.submit'
+            : 'stocktake.saveDraft';
+    }
+
+    return input.status === 'confirmed'
+        ? 'goodsReceipt.post'
+        : 'goodsReceipt.saveDraft';
+}
 
 /**
  * Susun ulang daftar operasi tertunda agar hitungan/draft selalu sebelum submit/posting untuk

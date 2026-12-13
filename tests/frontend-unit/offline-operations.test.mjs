@@ -86,6 +86,140 @@ describe('deskriptor operasi', () => {
     });
 });
 
+describe('resolver operasi dokumen (wiring form)', () => {
+    it('create tanpa id dokumen tidak pernah masuk jalur offline', () => {
+        assert.equal(
+            ops.resolveDocumentOperation({
+                entity: 'stocktake',
+                status: 'draft',
+                documentId: null,
+            }),
+            null,
+        );
+        assert.equal(
+            ops.resolveDocumentOperation({
+                entity: 'goodsReceipt',
+                status: 'draft',
+                documentId: undefined,
+            }),
+            null,
+        );
+    });
+
+    it('stocktake: draft -> saveDraft, completed -> submit', () => {
+        assert.equal(
+            ops.resolveDocumentOperation({
+                entity: 'stocktake',
+                status: 'draft',
+                documentId: 'ulid-1',
+            }),
+            'stocktake.saveDraft',
+        );
+        assert.equal(
+            ops.resolveDocumentOperation({
+                entity: 'stocktake',
+                status: 'completed',
+                documentId: 'ulid-1',
+            }),
+            'stocktake.submit',
+        );
+    });
+
+    it('goods receipt: draft -> saveDraft, confirmed -> post (online-only)', () => {
+        assert.equal(
+            ops.resolveDocumentOperation({
+                entity: 'goodsReceipt',
+                status: 'draft',
+                documentId: 'ulid-2',
+            }),
+            'goodsReceipt.saveDraft',
+        );
+        const posted = ops.resolveDocumentOperation({
+            entity: 'goodsReceipt',
+            status: 'confirmed',
+            documentId: 'ulid-2',
+        });
+        assert.equal(posted, 'goodsReceipt.post');
+        assert.equal(ops.canQueueOffline(posted), false);
+    });
+
+    it('posting GR offline diblokir, saveDraft diantrekan', () => {
+        assert.equal(
+            ops.resolveOperationRoute('goodsReceipt.post', false),
+            'blocked',
+        );
+        assert.equal(
+            ops.resolveOperationRoute('goodsReceipt.saveDraft', false),
+            'queue',
+        );
+    });
+
+    it('URL operasi memakai ULID dokumen (route key), bukan id numerik', () => {
+        assert.equal(
+            ops.buildOperationUrl(
+                'stocktake.submit',
+                '01HZXKQ8V3T5M7N9P1R3S5U7W9',
+            ),
+            '/api/inventory-stocktakes/01HZXKQ8V3T5M7N9P1R3S5U7W9',
+        );
+    });
+});
+
+describe('ringkasan status sinkron per dokumen (badge)', () => {
+    const url = '/api/goods-receipts/01HZXKQ8V3T5M7N9P1R3S5U7W9';
+
+    it('tanpa antrean untuk URL ini = none', () => {
+        assert.equal(
+            ops.summarizeSyncState(
+                [{ url: '/api/other', status: 'pending' }],
+                url,
+            ),
+            'none',
+        );
+    });
+
+    it('pending dan syncing = pending', () => {
+        assert.equal(
+            ops.summarizeSyncState([{ url, status: 'syncing' }], url),
+            'pending',
+        );
+    });
+
+    it('konflik mengalahkan gagal dan pending', () => {
+        assert.equal(
+            ops.summarizeSyncState(
+                [
+                    { url, status: 'pending' },
+                    { url, status: 'failed' },
+                    { url, status: 'conflict' },
+                ],
+                url,
+            ),
+            'conflict',
+        );
+    });
+
+    it('gagal mengalahkan pending', () => {
+        assert.equal(
+            ops.summarizeSyncState(
+                [
+                    { url, status: 'pending' },
+                    { url, status: 'failed' },
+                ],
+                url,
+            ),
+            'failed',
+        );
+    });
+
+    it('record synced tidak menampilkan badge', () => {
+        assert.equal(
+            ops.summarizeSyncState([{ url, status: 'synced' }], url),
+            'none',
+        );
+    });
+});
+
 describe('urutan pengiriman dalam satu kelompok', () => {
     it('submit stocktake tertunda tetap setelah hitungan baris yang di-enqueue belakangan', () => {
         const queued = [

@@ -158,3 +158,24 @@ describe('isDue', () => {
         );
     });
 });
+
+describe('recovery record syncing yatim (tab ditutup di tengah kirim)', () => {
+    it('staleSyncingIds hanya memilih record berstatus syncing', () => {
+        const records = [
+            { clientMutationId: 'a', status: 'syncing' },
+            { clientMutationId: 'b', status: 'pending' },
+            { clientMutationId: 'c', status: 'syncing' },
+            { clientMutationId: 'd', status: 'conflict' },
+        ];
+
+        assert.deepEqual(replayMod.staleSyncingIds(records), ['a', 'c']);
+    });
+
+    it('record yang dipulihkan langsung jatuh tempo (pending + nextAttemptAt = now)', () => {
+        const now = 5000;
+        const recovered = { status: 'pending', nextAttemptAt: now };
+
+        assert.equal(queueMod.isDue(recovered, now), true);
+    });
+});
+
