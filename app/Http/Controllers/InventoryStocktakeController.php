@@ -15,6 +15,7 @@ use App\Http\Requests\InventoryStocktakes\UpdateInventoryStocktakeRequest;
 use App\Http\Resources\InventoryStocktakes\InventoryStocktakeCollection;
 use App\Http\Resources\InventoryStocktakes\InventoryStocktakeResource;
 use App\Models\InventoryStocktake;
+use App\Support\Concurrency\StaleRecordGuard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 
@@ -103,6 +104,9 @@ class InventoryStocktakeController extends Controller
         CreateStocktakeAdjustmentDraftAction $createDraft,
     ): JsonResponse {
         $validated = $request->validated();
+        StaleRecordGuard::assertNotStale($inventoryStocktake, $validated);
+        unset($validated[StaleRecordGuard::FIELD]);
+
         $items = $validated['items'] ?? null;
         unset($validated['items']);
 

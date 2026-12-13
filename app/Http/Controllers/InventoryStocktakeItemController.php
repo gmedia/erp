@@ -6,6 +6,7 @@ use App\Actions\InventoryStocktakes\SyncInventoryStocktakeItemsAction;
 use App\Http\Controllers\Concerns\HandlesNestedItemsResponse;
 use App\Http\Requests\InventoryStocktakes\UpdateInventoryStocktakeItemsRequest;
 use App\Models\InventoryStocktake;
+use App\Support\Concurrency\StaleRecordGuard;
 use Illuminate\Http\JsonResponse;
 
 class InventoryStocktakeItemController extends Controller
@@ -26,7 +27,14 @@ class InventoryStocktakeItemController extends Controller
         InventoryStocktake $inventoryStocktake,
         SyncInventoryStocktakeItemsAction $action,
     ): JsonResponse {
-        $action->execute($inventoryStocktake, $request->validated()['items']);
+        $validated = $request->validated();
+        StaleRecordGuard::assertNotStale($inventoryStocktake, $validated);
+
+        $action->execute($inventoryStocktake, $validated['items']);
+
+        // Hitungan baris menaikkan versi induk agar klien lain yang masih memegang versi lama
+        // mendapat 409 stale_record, bukan menimpa hitungan secara diam-diam (T5C2-PR2, #1369).
+        $inventoryStocktake->touch();
 
         return $this->nestedItemsResponse(
             $inventoryStocktake,

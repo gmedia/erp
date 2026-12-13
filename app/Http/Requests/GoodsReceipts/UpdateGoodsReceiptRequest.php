@@ -3,11 +3,24 @@
 namespace App\Http\Requests\GoodsReceipts;
 
 use App\Http\Requests\Concerns\ValidatesStatusTransition;
+use App\Support\Concurrency\StaleRecordGuard;
 use Illuminate\Contracts\Validation\Validator;
 
 class UpdateGoodsReceiptRequest extends AbstractGoodsReceiptRequest
 {
     use ValidatesStatusTransition;
+
+    /**
+     * Klien offline menyertakan `updated_at` yang terakhir dilihat (T5C2-PR2, #1369).
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    public function rules(): array
+    {
+        return array_merge(parent::rules(), [
+            StaleRecordGuard::FIELD => ['sometimes', 'nullable', 'date'],
+        ]);
+    }
 
     public function withValidator(Validator $validator): void
     {
