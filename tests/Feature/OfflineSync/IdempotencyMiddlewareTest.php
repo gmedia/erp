@@ -234,7 +234,7 @@ test('a non-duplicate database error during claim is rethrown, not treated as al
         'mariadb',
         'insert into `idempotency_keys`',
         [],
-        new \PDOException('Unknown column', 1054),
+        new PDOException('Unknown column', 1054),
     );
     IdempotencyKey::creating($listener);
 
