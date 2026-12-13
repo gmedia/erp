@@ -72,7 +72,7 @@ class SaveJobApplicantRequest extends AuthorizedFormRequest
             $companyId = JobVacancy::query()->whereKey((int) $value)->value('company_id');
 
             if ($companyId === null || (int) $companyId !== $this->activeRecruitmentCompanyId()) {
-                $fail(__('validation.exists', ['attribute' => $attribute]));
+                $fail(__('recruitment.reference_invalid'));
             }
         };
     }

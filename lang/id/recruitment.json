@@ -10,5 +10,7 @@
     "recruitment.department_in_use": "Departemen ini masih dipakai oleh lowongan kerja dan tidak dapat dihapus.",
     "recruitment.position_in_use": "Jabatan ini masih dipakai oleh lowongan kerja atau penawaran kerja dan tidak dapat dihapus.",
     "recruitment.branch_in_use": "Cabang ini masih dipakai oleh lowongan kerja atau pelamar dan tidak dapat dihapus.",
-    "recruitment.company_in_use": "Perusahaan ini masih dipakai oleh data recruitment dan tidak dapat dihapus."
+    "recruitment.company_in_use": "Perusahaan ini masih dipakai oleh data recruitment dan tidak dapat dihapus.",
+    "recruitment.reference_invalid": "Referensi yang dipilih tidak valid untuk perusahaan ini.",
+    "recruitment.field_prohibited": "Kolom ini tidak dapat diisi langsung."
 }

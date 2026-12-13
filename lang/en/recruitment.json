@@ -10,5 +10,7 @@
     "recruitment.department_in_use": "This department is still used by job vacancies and cannot be deleted.",
     "recruitment.position_in_use": "This position is still used by job vacancies or job offers and cannot be deleted.",
     "recruitment.branch_in_use": "This branch is still used by job vacancies or applicants and cannot be deleted.",
-    "recruitment.company_in_use": "This company is still used by recruitment records and cannot be deleted."
+    "recruitment.company_in_use": "This company is still used by recruitment records and cannot be deleted.",
+    "recruitment.reference_invalid": "The selected reference is not valid for this company.",
+    "recruitment.field_prohibited": "This field cannot be set directly."
 }

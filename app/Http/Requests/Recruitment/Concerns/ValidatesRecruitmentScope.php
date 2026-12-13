@@ -6,6 +6,7 @@ use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
 use App\Models\Branch;
 use App\Support\Access\BranchScopeResolver;
+use Closure;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Unique;
@@ -32,9 +33,9 @@ trait ValidatesRecruitmentScope
     /**
      * Cabang payload harus milik perusahaan aktif. Cabang tidak ada / milik perusahaan lain -> 422 seragam.
      */
-    protected function branchInActiveCompanyRule(): \Closure
+    protected function branchInActiveCompanyRule(): Closure
     {
-        return function (string $attribute, mixed $value, \Closure $fail): void {
+        return function (string $attribute, mixed $value, Closure $fail): void {
             if ($value === null || $value === '') {
                 return;
             }
@@ -42,7 +43,7 @@ trait ValidatesRecruitmentScope
             $branch = Branch::query()->whereKey((int) $value)->first(['id', 'company_id']);
 
             if ($branch === null) {
-                $fail(__('validation.exists', ['attribute' => $attribute]));
+                $fail(__('recruitment.reference_invalid'));
 
                 return;
             }
@@ -50,7 +51,7 @@ trait ValidatesRecruitmentScope
             $companyId = $branch->company_id ?? app(CompanyScopeResolver::class)->defaultCompanyId();
 
             if ($companyId === null || (int) $companyId !== $this->activeRecruitmentCompanyId()) {
-                $fail(__('validation.exists', ['attribute' => $attribute]));
+                $fail(__('recruitment.reference_invalid'));
             }
         };
     }

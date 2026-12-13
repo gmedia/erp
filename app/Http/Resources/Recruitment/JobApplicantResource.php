@@ -34,7 +34,7 @@ class JobApplicantResource extends JsonResource
             'has_resume' => $applicant->resume_path !== null,
             'source' => $applicant->source,
             'stage' => $applicant->stage,
-            'applied_at' => $applicant->applied_at?->toIso8601String(),
+            'applied_at' => $applicant->applied_at->toIso8601String(),
             'notes' => $applicant->notes,
             'converted_employee_id' => $applicant->converted_employee_id,
             'created_at' => $applicant->created_at?->toIso8601String(),

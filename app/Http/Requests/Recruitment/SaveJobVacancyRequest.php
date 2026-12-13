@@ -60,7 +60,7 @@ class SaveJobVacancyRequest extends AuthorizedFormRequest
         return [function (Validator $validator): void {
             // Status dan company_id tidak boleh dikirim klien; company_id selalu diisi perusahaan aktif.
             if ($this->has('company_id')) {
-                $validator->errors()->add('company_id', __('validation.prohibited'));
+                $validator->errors()->add('company_id', __('recruitment.field_prohibited'));
             }
         }];
     }
