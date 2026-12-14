@@ -7,17 +7,103 @@ Semua perubahan penting pada produk ERP ini dicatat di berkas ini. Format mengik
 
 ## [Unreleased]
 
-### Track 6D — HRM Talent & Absensi Biometrik (status pascarilis `v1.9.0`)
+### Track 6D — HRM Talent & Absensi Biometrik (dirilis di `v1.10.0`)
 
-Status per `2026-12-14`. Rincian lingkup: [docs/roadmap/v1.9-v2.0-roadmap.md](./docs/roadmap/v1.9-v2.0-roadmap.md) §4.4.
+Semua `8/8` PR 6D sudah ter-merge dan masuk rilis [1.10.0](#1100---2026-12-14). Rincian lingkup:
+[docs/roadmap/v1.9-v2.0-roadmap.md](./docs/roadmap/v1.9-v2.0-roadmap.md) §4.4.
 
-- **Sudah ter-merge:**
-  - `T6D-PR1` Recruitment foundation (lowongan, pelamar, tahap seleksi, konversi pelamar ke `Employee`) — #1399 (PR #1391).
-  - `T6D-PR3` KPI & performance appraisal (siklus penilaian, skor KPI, kalibrasi) — #1401 (PR #1393).
-  - `T6D-PR7` Konektor absensi biometrik (penerimaan log push, idempoten ke `AttendanceRecord`; template biometrik tidak disimpan) — #1403 (PR #1397).
-  - **Perbaikan keamanan** `#1406` (#1405): whitelist kunci payload biometrik mentah dan batas ukuran payload.
-- **Dalam pengerjaan (belum ter-merge):** `T6D-PR2` recruitment UI (#1400), `T6D-PR4` performance UI (#1407), `T6D-PR5` complex shift scheduling (#1402), dan `T6D-PR6` shift scheduling UI (#1404).
-- **Ditunda:** `T6D-PR8` seeder demo, panduan pengguna lengkap, dan E2E 6D (#1398).
+- Lihat bagian *Added* `## [1.10.0]` untuk daftar PR. Tidak ada item 6D yang tersisa di `[Unreleased]`.
+
+## [1.10.0] - 2026-12-14
+
+Rilis `v1.10.0` adalah rilis interim sebelum Track 6A dan `v2.0.0`. Isinya menutup **Track 6D — HRM Talent & Absensi
+Biometrik** (PR1–PR8), **Track 5C-2 PR3** (indikator status sinkronisasi offline Android), perbaikan keamanan
+payload biometrik, penyegaran dokumentasi, serta perbaikan gerbang CI cepat. Seluruh migrasi tetap **aditif**:
+primary key `bigint`, foreign key, impor/ekspor, dan kontrak API lama tidak berubah. Panduan upgrade:
+[docs/upgrade/v1.9-to-v1.10.md](./docs/upgrade/v1.9-to-v1.10.md). Issue rilis: [#1412](https://github.com/gmedia/erp/issues/1412).
+
+**Keputusan pemilik `2026-12-14` — iOS ditunda.** Target iOS Track `5C-2` (`T5C2-PR4`, `PR5`, `PR6`) tetap di backlog
+dan **tidak** termasuk `v1.10.0`. Repositori belum memiliki direktori `ios/`. Lihat *Ditunda eksplisit*.
+
+**Track 6A dalam pengerjaan.** Custom field dan pivot BI masuk ke rilis `v2.0.0`, bukan `v1.10.0`. Status per `2026-12-14`
+tercatat di bagian *Track 6A* di bawah.
+
+### Added
+
+#### Track 6D — HRM Talent & Absensi Biometrik (`T6D-PR1..8`, `8/8` PR)
+
+- **Recruitment / ATS** (`T6D-PR1` [#1399](https://github.com/gmedia/erp/pull/1399), `T6D-PR2` [#1400](https://github.com/gmedia/erp/pull/1400)):
+  lowongan, pelamar, tahap seleksi di atas mesin `Pipeline`, konversi pelamar menjadi `Employee`, serta UI shadcn
+  untuk daftar lowongan, pelamar, dan papan pipeline. Issue: [#1391](https://github.com/gmedia/erp/issues/1391),
+  [#1392](https://github.com/gmedia/erp/issues/1392).
+- **KPI & performance appraisal** (`T6D-PR3` [#1401](https://github.com/gmedia/erp/pull/1401), `T6D-PR4`
+  [#1407](https://github.com/gmedia/erp/pull/1407)): siklus penilaian, indikator KPI dengan bobot, skor pegawai, dan
+  kalibrasi oleh atasan. Issue: [#1393](https://github.com/gmedia/erp/issues/1393), [#1394](https://github.com/gmedia/erp/issues/1394).
+- **Shift scheduling kompleks** (`T6D-PR5` [#1402](https://github.com/gmedia/erp/pull/1402), `T6D-PR6`
+  [#1404](https://github.com/gmedia/erp/pull/1404)): pola rotasi, pertukaran shift dengan persetujuan, lembur otomatis
+  di atas `WorkShift`, `AttendanceRecord`, dan `OvertimeRequest`, serta UI perencana rotasi. Issue:
+  [#1395](https://github.com/gmedia/erp/issues/1395), [#1396](https://github.com/gmedia/erp/issues/1396).
+- **Konektor absensi biometrik** (`T6D-PR7` [#1403](https://github.com/gmedia/erp/pull/1403)): penerimaan log kehadiran
+  lewat protokol push, idempoten ke `AttendanceRecord`. **Template biometrik tidak disimpan** di ERP; hanya ID pegawai
+  dan cap waktu. Issue: [#1397](https://github.com/gmedia/erp/issues/1397).
+- **Demo seeder, panduan pengguna, uji keamanan tenant, dan E2E 6D** (`T6D-PR8`
+  [#1411](https://github.com/gmedia/erp/pull/1411)): `DemoAdvancedHrmSeeder` (idempoten, hanya staging/demo), panduan
+  [docs/user-guide-hrm-talent.md](./docs/user-guide-hrm-talent.md), dan E2E `tests/e2e/hrm/`. Issue:
+  [#1398](https://github.com/gmedia/erp/issues/1398).
+
+#### Track 5C-2 — Android offline sync status (`T5C2-PR3`)
+
+- Indikator status sinkronisasi offline Android (`SyncStatusIndicator`) dan integritas antrean di atas inti offline:
+  pending, sedang sinkron, gagal, dan konflik. Tujuannya menjaga *zero data loss* dan memberi tahu pengguna saat ada
+  antrean yang belum terkirim. PR [#1410](https://github.com/gmedia/erp/pull/1410), issue
+  [#1370](https://github.com/gmedia/erp/issues/1370).
+- Android saja. iOS ditunda (lihat *Ditunda eksplisit*).
+
+#### Track 6A — Custom Fields & Pivot BI (sebagian; masuk pasca-`v1.10.0`)
+
+- `T6A-PR1` definisi custom field bertipe ([#1424](https://github.com/gmedia/erp/pull/1424), issue
+  [#1413](https://github.com/gmedia/erp/issues/1413)).
+- `T6A-PR2` penyimpanan nilai bertipe ([#1427](https://github.com/gmedia/erp/pull/1427), issue
+  [#1414](https://github.com/gmedia/erp/issues/1414)).
+- `T6A-PR3` API dan validasi definisi serta nilai ([#1430](https://github.com/gmedia/erp/pull/1430), issue
+  [#1415](https://github.com/gmedia/erp/issues/1415)).
+- `T6A-PR8` backend pivot BI ad-hoc ([#1426](https://github.com/gmedia/erp/pull/1426), issue
+  [#1420](https://github.com/gmedia/erp/issues/1420)).
+
+### Changed
+
+- **Penyegaran dokumentasi pascarilis** (`docs: refresh post-v1.9.0 status`, [#1409](https://github.com/gmedia/erp/pull/1409),
+  issue [#1408](https://github.com/gmedia/erp/issues/1408)): module registry dan panduan HRM diselaraskan dengan
+  status merge terbaru.
+- **Gerbang CI cepat** (`ci: speed up PR gates`, [#1425](https://github.com/gmedia/erp/pull/1425), issue
+  [#1423](https://github.com/gmedia/erp/issues/1423)): pemetaan *affected* per modul dan lewati shard Pest yang idle.
+  Tidak mengubah cakupan uji yang wajib lulus.
+- **Perbaikan audit pemetaan affected** (`ci: fix affected-mapper audit findings`, [#1429](https://github.com/gmedia/erp/pull/1429),
+  issue [#1428](https://github.com/gmedia/erp/issues/1428)): perbaikan temuan audit dan fallback mode kosong.
+
+### Fixed
+
+- Tidak ada perbaikan bug fungsional terpisah pada rilis ini di luar item keamanan di bawah.
+
+### Security
+
+- **Whitelist payload biometrik** (`fix(security)`, [#1406](https://github.com/gmedia/erp/pull/1406), issue
+  [#1405](https://github.com/gmedia/erp/issues/1405)): hanya kunci di whitelist yang disimpan sebagai `raw_payload`
+  (kunci lain dibuang); body dibatasi `4096` byte dan melebihi batas dijawab `422 biometric.payload_too_large`.
+  Template biometrik tidak pernah disimpan.
+
+### Ditunda eksplisit (dicatat untuk v1.10.0)
+
+- **Track 5C-2 — iOS (`T5C2-PR4` target iOS, `T5C2-PR5` `device_tokens` iOS + push, `T5C2-PR6` build per perusahaan iOS).**
+  Keputusan pemilik `2026-12-14`: iOS ditunda. Repositori belum memiliki direktori `ios/`.
+- **Track 6A — Custom Fields & Pivot BI (`v2.0.0`).** Sisa yang belum ter-merge: `T6A-PR9` pivot BI UI dan ekspor Excel
+  (PR [#1431](https://github.com/gmedia/erp/pull/1431) terbuka, issue [#1421](https://github.com/gmedia/erp/issues/1421)),
+  `T6A-PR4` integrasi FormRequest ([#1416](https://github.com/gmedia/erp/issues/1416)), `T6A-PR5` UI definisi
+  ([#1417](https://github.com/gmedia/erp/issues/1417)), `T6A-PR6` form/daftar/filter
+  ([#1418](https://github.com/gmedia/erp/issues/1418)), `T6A-PR7` ekspor/impor
+  ([#1419](https://github.com/gmedia/erp/issues/1419)), dan `T6A-PR10` hardening, seeder demo, panduan, serta E2E
+  ([#1422](https://github.com/gmedia/erp/issues/1422)). Semua masih berstatus issue terbuka tanpa PR, kecuali PR9.
+- **Track 6C — POS ritel:** progres, belum selesai (lihat rilis `v1.9.0`).
 
 ## [1.9.0] - 2026-12-13
 
