@@ -3,11 +3,9 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
 
 import { useListTable } from '@/components/common/list-table';
-import { PageHeader } from '@/components/common/PageHeader';
 import {
     RECRUITMENT_ENDPOINTS,
     useRecruitmentList,
@@ -16,13 +14,12 @@ import {
 import { OfferFormDialog } from '@/components/hr-recruitment/OfferFormDialog';
 import { OfferStatusBadge } from '@/components/hr-recruitment/RecruitmentBadges';
 import { RecruitmentDataTable } from '@/components/hr-recruitment/RecruitmentDataTable';
+import { RecruitmentPageShell } from '@/components/hr-recruitment/RecruitmentPageShell';
 import { RecruitmentQueryError } from '@/components/hr-recruitment/RecruitmentQueryError';
-import { RecruitmentTabs } from '@/components/hr-recruitment/RecruitmentTabs';
 import type { JobOffer } from '@/components/hr-recruitment/types';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
-import AppLayout from '@/layouts/app-layout';
 import { createActionsColumn } from '@/utils/columns';
 
 export default function RecruitmentOffersPage() {
@@ -97,49 +94,40 @@ export default function RecruitmentOffersPage() {
     );
 
     return (
-        <AppLayout>
-            <Helmet>
-                <title>{t('page.recruitment.offers_title')}</title>
-            </Helmet>
-
-            <div className="space-y-6 p-4 md:p-6">
-                <PageHeader
-                    title={t('page.recruitment.offers_title')}
-                    description={t('page.recruitment.offers_description')}
-                    actions={
-                        <Button
-                            onClick={() => {
-                                setEditing(null);
-                                setDialogOpen(true);
-                            }}
-                            disabled={!canCreate}
-                        >
-                            <Plus className="size-3.5" />
-                            {t('page.recruitment.add_offer')}
-                        </Button>
-                    }
+        <RecruitmentPageShell
+            active="offers"
+            title={t('page.recruitment.offers_title')}
+            description={t('page.recruitment.offers_description')}
+            action={
+                <Button
+                    onClick={() => {
+                        setEditing(null);
+                        setDialogOpen(true);
+                    }}
+                    disabled={!canCreate}
+                >
+                    <Plus className="size-3.5" />
+                    {t('page.recruitment.add_offer')}
+                </Button>
+            }
+        >
+            {list.isError ? (
+                <RecruitmentQueryError
+                    error={list.error}
+                    onRetry={() => void list.refetch()}
+                    isRetrying={list.isFetching}
                 />
-
-                <RecruitmentTabs active="offers" />
-
-                {list.isError ? (
-                    <RecruitmentQueryError
-                        error={list.error}
-                        onRetry={() => void list.refetch()}
-                        isRetrying={list.isFetching}
-                    />
-                ) : (
-                    <RecruitmentDataTable<JobOffer>
-                        columns={columns}
-                        rows={list.data?.data ?? []}
-                        meta={list.data?.meta}
-                        table={table}
-                        isLoading={list.isLoading}
-                        emptyState={t('page.recruitment.empty_offers')}
-                        entityName={t('page.recruitment.offers_title')}
-                    />
-                )}
-            </div>
+            ) : (
+                <RecruitmentDataTable<JobOffer>
+                    columns={columns}
+                    rows={list.data?.data ?? []}
+                    meta={list.data?.meta}
+                    table={table}
+                    isLoading={list.isLoading}
+                    emptyState={t('page.recruitment.empty_offers')}
+                    entityName={t('page.recruitment.offers_title')}
+                />
+            )}
 
             {dialogOpen && (
                 <OfferFormDialog
@@ -152,6 +140,6 @@ export default function RecruitmentOffersPage() {
                     onSubmit={(payload) => saveMutation.mutate(payload)}
                 />
             )}
-        </AppLayout>
+        </RecruitmentPageShell>
     );
 }

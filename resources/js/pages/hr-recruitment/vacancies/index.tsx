@@ -3,15 +3,13 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
-import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
 
-import { PageHeader } from '@/components/common/PageHeader';
 import { useListTable } from '@/components/common/list-table';
 import { VacancyStatusBadge } from '@/components/hr-recruitment/RecruitmentBadges';
 import { RecruitmentDataTable } from '@/components/hr-recruitment/RecruitmentDataTable';
+import { RecruitmentPageShell } from '@/components/hr-recruitment/RecruitmentPageShell';
 import { RecruitmentQueryError } from '@/components/hr-recruitment/RecruitmentQueryError';
-import { RecruitmentTabs } from '@/components/hr-recruitment/RecruitmentTabs';
 import { VacancyFormDialog } from '@/components/hr-recruitment/VacancyFormDialog';
 import {
     RECRUITMENT_ENDPOINTS,
@@ -26,7 +24,6 @@ import type {
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
-import AppLayout from '@/layouts/app-layout';
 import { createActionsColumn } from '@/utils/columns';
 import { parseApiError } from '@/utils/errorHandling';
 
@@ -182,49 +179,40 @@ export default function RecruitmentVacanciesPage() {
     const meta = list.data?.meta;
 
     return (
-        <AppLayout>
-            <Helmet>
-                <title>{t('page.recruitment.vacancies_title')}</title>
-            </Helmet>
-
-            <div className="space-y-6 p-4 md:p-6">
-                <PageHeader
-                    title={t('page.recruitment.vacancies_title')}
-                    description={t('page.recruitment.vacancies_description')}
-                    actions={
-                        <Button
-                            onClick={() => {
-                                setEditing(null);
-                                setDialogOpen(true);
-                            }}
-                            disabled={!canCreate}
-                        >
-                            <Plus className="size-3.5" />
-                            {t('page.recruitment.add_vacancy')}
-                        </Button>
-                    }
+        <RecruitmentPageShell
+            active="vacancies"
+            title={t('page.recruitment.vacancies_title')}
+            description={t('page.recruitment.vacancies_description')}
+            action={
+                <Button
+                    onClick={() => {
+                        setEditing(null);
+                        setDialogOpen(true);
+                    }}
+                    disabled={!canCreate}
+                >
+                    <Plus className="size-3.5" />
+                    {t('page.recruitment.add_vacancy')}
+                </Button>
+            }
+        >
+            {list.isError ? (
+                <RecruitmentQueryError
+                    error={list.error}
+                    onRetry={() => void list.refetch()}
+                    isRetrying={list.isFetching}
                 />
-
-                <RecruitmentTabs active="vacancies" />
-
-                {list.isError ? (
-                    <RecruitmentQueryError
-                        error={list.error}
-                        onRetry={() => void list.refetch()}
-                        isRetrying={list.isFetching}
-                    />
-                ) : (
-                    <RecruitmentDataTable<JobVacancy>
-                        columns={columns}
-                        rows={list.data?.data ?? []}
-                        meta={meta}
-                        table={table}
-                        isLoading={list.isLoading}
-                        emptyState={t('page.recruitment.empty_vacancies')}
-                        entityName={t('page.recruitment.vacancies_title')}
-                    />
-                )}
-            </div>
+            ) : (
+                <RecruitmentDataTable<JobVacancy>
+                    columns={columns}
+                    rows={list.data?.data ?? []}
+                    meta={meta}
+                    table={table}
+                    isLoading={list.isLoading}
+                    emptyState={t('page.recruitment.empty_vacancies')}
+                    entityName={t('page.recruitment.vacancies_title')}
+                />
+            )}
 
             {dialogOpen && (
                 <VacancyFormDialog
@@ -237,6 +225,6 @@ export default function RecruitmentVacanciesPage() {
                     onSubmit={(payload) => saveMutation.mutate(payload)}
                 />
             )}
-        </AppLayout>
+        </RecruitmentPageShell>
     );
 }

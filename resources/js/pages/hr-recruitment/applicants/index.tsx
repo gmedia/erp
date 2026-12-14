@@ -3,13 +3,11 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
-import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
 
 import { AsyncSelect } from '@/components/common/AsyncSelect';
 import { DataTable } from '@/components/common/DataTableCore';
 import { paginationProps, useListTable } from '@/components/common/list-table';
-import { PageHeader } from '@/components/common/PageHeader';
 import {
     RECRUITMENT_ENDPOINTS,
     useApplicantStageMutation,
@@ -21,8 +19,8 @@ import { ApplicantDetailDialog } from '@/components/hr-recruitment/ApplicantDeta
 import { ApplicantFormDialog } from '@/components/hr-recruitment/ApplicantFormDialog';
 import { PipelineBoard } from '@/components/hr-recruitment/PipelineBoard';
 import { StageBadge } from '@/components/hr-recruitment/RecruitmentBadges';
+import { RecruitmentPageShell } from '@/components/hr-recruitment/RecruitmentPageShell';
 import { RecruitmentQueryError } from '@/components/hr-recruitment/RecruitmentQueryError';
-import { RecruitmentTabs } from '@/components/hr-recruitment/RecruitmentTabs';
 import {
     APPLICANT_STAGES,
     type ApplicantStage,
@@ -39,7 +37,6 @@ import {
 } from '@/components/ui/select';
 import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
-import AppLayout from '@/layouts/app-layout';
 import { createActionsColumn } from '@/utils/columns';
 import { parseApiError } from '@/utils/errorHandling';
 
@@ -182,125 +179,112 @@ export default function RecruitmentApplicantsPage() {
         view === 'board' && meta !== undefined && meta.total > BOARD_LIMIT;
 
     return (
-        <AppLayout>
-            <Helmet>
-                <title>{t('page.recruitment.applicants_title')}</title>
-            </Helmet>
-
-            <div className="space-y-6 p-4 md:p-6">
-                <PageHeader
-                    title={t('page.recruitment.applicants_title')}
-                    description={t('page.recruitment.applicants_description')}
-                    actions={
-                        <Button
-                            onClick={() => {
-                                setEditing(null);
-                                setDialogOpen(true);
-                            }}
-                            disabled={!canCreate}
-                        >
-                            <Plus className="size-3.5" />
-                            {t('page.recruitment.add_applicant')}
-                        </Button>
-                    }
-                />
-
-                <RecruitmentTabs active="applicants" />
-
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                    <div className="sm:w-72">
-                        <AsyncSelect
-                            value={vacancyId}
-                            onValueChange={(value) => {
-                                setVacancyId(value);
-                                table.setPage(1);
-                            }}
-                            url={RECRUITMENT_ENDPOINTS.vacancies}
-                            placeholder={t('page.recruitment.all_vacancies')}
-                            labelFn={(item: JobVacancy) =>
-                                `${item.code} - ${item.title}`
-                            }
-                        />
-                    </div>
-
-                    <Select
-                        value={stage || 'all'}
-                        onValueChange={(value) =>
-                            setStage(value === 'all' ? '' : value)
+        <RecruitmentPageShell
+            active="applicants"
+            title={t('page.recruitment.applicants_title')}
+            description={t('page.recruitment.applicants_description')}
+            action={
+                <Button
+                    onClick={() => {
+                        setEditing(null);
+                        setDialogOpen(true);
+                    }}
+                    disabled={!canCreate}
+                >
+                    <Plus className="size-3.5" />
+                    {t('page.recruitment.add_applicant')}
+                </Button>
+            }
+        >
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="sm:w-72">
+                    <AsyncSelect
+                        value={vacancyId}
+                        onValueChange={(value) => {
+                            setVacancyId(value);
+                            table.setPage(1);
+                        }}
+                        url={RECRUITMENT_ENDPOINTS.vacancies}
+                        placeholder={t('page.recruitment.all_vacancies')}
+                        labelFn={(item: JobVacancy) =>
+                            `${item.code} - ${item.title}`
                         }
-                    >
-                        <SelectTrigger className="sm:w-56">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">
-                                {t('page.recruitment.all_stages')}
-                            </SelectItem>
-                            {APPLICANT_STAGES.map((item) => (
-                                <SelectItem key={item} value={item}>
-                                    {t(`page.recruitment.stage_${item}`)}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-
-                    <Button
-                        variant="outline"
-                        onClick={() =>
-                            setView(view === 'list' ? 'board' : 'list')
-                        }
-                        disabled={vacancyId === ''}
-                    >
-                        {t('page.recruitment.tab_board')}
-                    </Button>
+                    />
                 </div>
 
-                {list.isError ? (
-                    <RecruitmentQueryError
-                        error={list.error}
-                        onRetry={() => void list.refetch()}
-                        isRetrying={list.isFetching}
-                    />
-                ) : view === 'board' && vacancyId !== '' ? (
-                    <div className="space-y-3">
-                        {boardTruncated && (
-                            <p className="text-sm text-muted-foreground">
-                                {t('page.recruitment.board_limit_note')}
-                            </p>
-                        )}
-                        <PipelineBoard
-                            applicants={list.data?.data ?? []}
-                            canEdit={canEdit}
-                            isBusy={busy}
-                            onOpen={setSelected}
-                            onTransition={moveApplicant}
-                        />
-                    </div>
-                ) : (
-                    <DataTable<JobApplicant>
-                        columns={columns}
-                        data={list.data?.data ?? []}
-                        pagination={paginationProps(meta)}
-                        onPageChange={table.setPage}
-                        onPageSizeChange={table.onPageSizeChange}
-                        onSearchChange={table.onSearchChange}
-                        filterValue={table.search}
-                        filters={{}}
-                        onFilterChange={() => undefined}
-                        onResetFilters={() => {
-                            table.resetSearch();
-                            setStage('');
-                            setVacancyId('');
-                        }}
-                        isLoading={list.isLoading}
-                        searchPlaceholder={t(
-                            'page.recruitment.search_placeholder',
-                        )}
-                        emptyState={t('page.recruitment.empty_applicants')}
-                        entityName={t('page.recruitment.applicants_title')}
-                    />
-                )}
+                <Select
+                    value={stage || 'all'}
+                    onValueChange={(value) =>
+                        setStage(value === 'all' ? '' : value)
+                    }
+                >
+                    <SelectTrigger className="sm:w-56">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">
+                            {t('page.recruitment.all_stages')}
+                        </SelectItem>
+                        {APPLICANT_STAGES.map((item) => (
+                            <SelectItem key={item} value={item}>
+                                {t(`page.recruitment.stage_${item}`)}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+
+                <Button
+                    variant="outline"
+                    onClick={() => setView(view === 'list' ? 'board' : 'list')}
+                    disabled={vacancyId === ''}
+                >
+                    {t('page.recruitment.tab_board')}
+                </Button>
             </div>
+
+            {list.isError ? (
+                <RecruitmentQueryError
+                    error={list.error}
+                    onRetry={() => void list.refetch()}
+                    isRetrying={list.isFetching}
+                />
+            ) : view === 'board' && vacancyId !== '' ? (
+                <div className="space-y-3">
+                    {boardTruncated && (
+                        <p className="text-sm text-muted-foreground">
+                            {t('page.recruitment.board_limit_note')}
+                        </p>
+                    )}
+                    <PipelineBoard
+                        applicants={list.data?.data ?? []}
+                        canEdit={canEdit}
+                        isBusy={busy}
+                        onOpen={setSelected}
+                        onTransition={moveApplicant}
+                    />
+                </div>
+            ) : (
+                <DataTable<JobApplicant>
+                    columns={columns}
+                    data={list.data?.data ?? []}
+                    pagination={paginationProps(meta)}
+                    onPageChange={table.setPage}
+                    onPageSizeChange={table.onPageSizeChange}
+                    onSearchChange={table.onSearchChange}
+                    filterValue={table.search}
+                    filters={{}}
+                    onFilterChange={() => undefined}
+                    onResetFilters={() => {
+                        table.resetSearch();
+                        setStage('');
+                        setVacancyId('');
+                    }}
+                    isLoading={list.isLoading}
+                    searchPlaceholder={t('page.recruitment.search_placeholder')}
+                    emptyState={t('page.recruitment.empty_applicants')}
+                    entityName={t('page.recruitment.applicants_title')}
+                />
+            )}
 
             {dialogOpen && (
                 <ApplicantFormDialog
@@ -327,6 +311,6 @@ export default function RecruitmentApplicantsPage() {
                     onConfirmConvert={confirmConvert}
                 />
             )}
-        </AppLayout>
+        </RecruitmentPageShell>
     );
 }
