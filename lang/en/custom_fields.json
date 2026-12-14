@@ -5,5 +5,21 @@
     "custom_fields.options_not_allowed_for_type": "Options are only allowed for select (values) and relation (entity) fields.",
     "custom_fields.relation_entity_invalid": "A relation field must target an entity from the supported list.",
     "custom_fields.validation_key_not_allowed": "The validation rules contain a key that is not allowed for this field type.",
-    "custom_fields.validation_value_invalid": "Validation rule values must be numbers or strings."
+    "custom_fields.validation_value_invalid": "Validation rule values must be numbers or strings.",
+    "custom_fields.value_unknown_field": "This custom field is not available for this record.",
+    "custom_fields.value_required": "This custom field is required.",
+    "custom_fields.value_type_unsupported": "This custom field type is not supported.",
+    "custom_fields.value_text_invalid": "The value must be text.",
+    "custom_fields.value_text_too_short": "The value must be at least :min characters.",
+    "custom_fields.value_text_too_long": "The value must not exceed :max characters.",
+    "custom_fields.value_number_invalid": "The value must be a whole number.",
+    "custom_fields.value_decimal_invalid": "The value must be a decimal number.",
+    "custom_fields.value_decimal_scale": "The value must have at most :scale decimal places.",
+    "custom_fields.value_date_invalid": "The value must be a valid date (YYYY-MM-DD).",
+    "custom_fields.value_date_out_of_range": "The date is outside the allowed range.",
+    "custom_fields.value_boolean_invalid": "The value must be true or false.",
+    "custom_fields.value_option_invalid": "The value must be one of the configured options.",
+    "custom_fields.value_relation_invalid": "The value must be a valid record identifier.",
+    "custom_fields.value_out_of_range": "The value is outside the allowed range.",
+    "custom_fields.value_in_use": "This custom field still has values and cannot be deleted. Remove the values first."
 }

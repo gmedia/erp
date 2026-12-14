@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\CustomFields;
 
+use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CustomFields\SaveCustomFieldDefinitionRequest;
 use App\Http\Resources\CustomFields\CustomFieldDefinitionResource;
 use App\Models\CustomFieldDefinition;
+use App\Services\CustomFields\CustomFieldValueService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,8 +17,7 @@ use Illuminate\Http\Request;
  * Definisi field kustom (T6A-PR1, #1413). Semua record dikunci ke perusahaan aktif: record milik perusahaan
  * lain ditolak 404 seragam oleh middleware company-scope SEBELUM validasi (anti-oracle).
  *
- * Belum ada tabel nilai (PR2), jadi `destroy` belum memerlukan guard "masih dipakai". Guard itu
- * ditambahkan bersama tabel nilai di PR2.
+ * `destroy` menolak 422 `custom_field.in_use` bila definisi masih punya nilai (T6A-PR2, #1414).
  */
 class CustomFieldDefinitionController extends Controller
 {
@@ -70,9 +71,15 @@ class CustomFieldDefinitionController extends Controller
         return (new CustomFieldDefinitionResource($customField->refresh()))->response();
     }
 
-    public function destroy(Request $request, CustomFieldDefinition $customField): JsonResponse
+    public function destroy(Request $request, CustomFieldDefinition $customField, CustomFieldValueService $values): JsonResponse
     {
         $this->ensureRecordAccessible($request, $customField);
+
+        // Definisi yang masih punya nilai ditolak 422 terlokalisasi (bukan error FK mentah). FK RESTRICT tetap
+        // menjadi pengaman terakhir bila ada jalur lain yang lolos guard ini.
+        if ($values->definitionHasValues($customField->id)) {
+            throw ApiErrorException::translated(422, 'custom_field.in_use', 'custom_fields.value_in_use');
+        }
 
         $customField->delete();
 

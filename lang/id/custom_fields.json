@@ -5,5 +5,21 @@
     "custom_fields.options_not_allowed_for_type": "Opsi hanya diizinkan untuk field pilihan (values) dan relasi (entity).",
     "custom_fields.relation_entity_invalid": "Field relasi harus menunjuk entitas dari daftar yang didukung.",
     "custom_fields.validation_key_not_allowed": "Aturan validasi memuat kunci yang tidak diizinkan untuk tipe field ini.",
-    "custom_fields.validation_value_invalid": "Nilai aturan validasi harus berupa angka atau teks."
+    "custom_fields.validation_value_invalid": "Nilai aturan validasi harus berupa angka atau teks.",
+    "custom_fields.value_unknown_field": "Field kustom ini tidak tersedia untuk data ini.",
+    "custom_fields.value_required": "Field kustom ini wajib diisi.",
+    "custom_fields.value_type_unsupported": "Tipe field kustom ini tidak didukung.",
+    "custom_fields.value_text_invalid": "Nilai harus berupa teks.",
+    "custom_fields.value_text_too_short": "Nilai minimal :min karakter.",
+    "custom_fields.value_text_too_long": "Nilai maksimal :max karakter.",
+    "custom_fields.value_number_invalid": "Nilai harus berupa bilangan bulat.",
+    "custom_fields.value_decimal_invalid": "Nilai harus berupa bilangan desimal.",
+    "custom_fields.value_decimal_scale": "Nilai maksimal :scale angka di belakang koma.",
+    "custom_fields.value_date_invalid": "Nilai harus berupa tanggal yang valid (YYYY-MM-DD).",
+    "custom_fields.value_date_out_of_range": "Tanggal di luar rentang yang diizinkan.",
+    "custom_fields.value_boolean_invalid": "Nilai harus benar atau salah.",
+    "custom_fields.value_option_invalid": "Nilai harus salah satu opsi yang sudah ditentukan.",
+    "custom_fields.value_relation_invalid": "Nilai harus berupa identitas data yang valid.",
+    "custom_fields.value_out_of_range": "Nilai di luar rentang yang diizinkan.",
+    "custom_fields.value_in_use": "Field kustom ini masih memiliki nilai dan tidak dapat dihapus. Hapus nilainya terlebih dahulu."
 }
