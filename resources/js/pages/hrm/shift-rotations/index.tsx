@@ -203,9 +203,7 @@ export default function ShiftRotationsPage() {
                 id: 'pattern',
                 header: t('shift_scheduling.rotations.column.pattern'),
                 meta: {
-                    headerLabel: t(
-                        'shift_scheduling.rotations.column.pattern',
-                    ),
+                    headerLabel: t('shift_scheduling.rotations.column.pattern'),
                 },
                 cell: ({ row }) =>
                     row.original.pattern?.name ??
@@ -231,9 +229,7 @@ export default function ShiftRotationsPage() {
                 id: 'status',
                 header: t('shift_scheduling.rotations.column.status'),
                 meta: {
-                    headerLabel: t(
-                        'shift_scheduling.rotations.column.status',
-                    ),
+                    headerLabel: t('shift_scheduling.rotations.column.status'),
                 },
                 cell: ({ row }) => (
                     <Badge

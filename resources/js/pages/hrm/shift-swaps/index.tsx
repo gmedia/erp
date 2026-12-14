@@ -128,9 +128,7 @@ export default function ShiftSwapsPage() {
                 id: 'requester',
                 header: t('shift_scheduling.swaps.column.requester'),
                 meta: {
-                    headerLabel: t(
-                        'shift_scheduling.swaps.column.requester',
-                    ),
+                    headerLabel: t('shift_scheduling.swaps.column.requester'),
                 },
                 cell: ({ row }) =>
                     row.original.requester?.name ??

@@ -176,9 +176,7 @@ function OvertimeRuleFormDialog({
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value={ALL_SHIFTS}>
-                                    {t(
-                                        'shift_scheduling.overtime.all_shifts',
-                                    )}
+                                    {t('shift_scheduling.overtime.all_shifts')}
                                 </SelectItem>
                                 {shifts.map((shift) => (
                                     <SelectItem
@@ -196,9 +194,7 @@ function OvertimeRuleFormDialog({
                         {MULTIPLIER_FIELDS.map(({ key, labelKey }) => (
                             <div key={key} className="space-y-2">
                                 <Label htmlFor={`overtime-${key}`}>
-                                    {t(
-                                        `shift_scheduling.overtime.${labelKey}`,
-                                    )}
+                                    {t(`shift_scheduling.overtime.${labelKey}`)}
                                 </Label>
                                 <Input
                                     id={`overtime-${key}`}
@@ -221,9 +217,7 @@ function OvertimeRuleFormDialog({
 
                     <div className="space-y-2">
                         <Label htmlFor="overtime-min-minutes">
-                            {t(
-                                'shift_scheduling.overtime.field.min_minutes',
-                            )}
+                            {t('shift_scheduling.overtime.field.min_minutes')}
                         </Label>
                         <Input
                             id="overtime-min-minutes"
@@ -382,27 +376,21 @@ export default function OvertimeRulesPage() {
                 accessorKey: 'weekday_multiplier',
                 header: t('shift_scheduling.overtime.column.weekday'),
                 meta: {
-                    headerLabel: t(
-                        'shift_scheduling.overtime.column.weekday',
-                    ),
+                    headerLabel: t('shift_scheduling.overtime.column.weekday'),
                 },
             },
             {
                 accessorKey: 'weekend_multiplier',
                 header: t('shift_scheduling.overtime.column.weekend'),
                 meta: {
-                    headerLabel: t(
-                        'shift_scheduling.overtime.column.weekend',
-                    ),
+                    headerLabel: t('shift_scheduling.overtime.column.weekend'),
                 },
             },
             {
                 accessorKey: 'holiday_multiplier',
                 header: t('shift_scheduling.overtime.column.holiday'),
                 meta: {
-                    headerLabel: t(
-                        'shift_scheduling.overtime.column.holiday',
-                    ),
+                    headerLabel: t('shift_scheduling.overtime.column.holiday'),
                 },
             },
             {
@@ -418,9 +406,7 @@ export default function OvertimeRulesPage() {
                 id: 'is_active',
                 header: t('shift_scheduling.overtime.column.status'),
                 meta: {
-                    headerLabel: t(
-                        'shift_scheduling.overtime.column.status',
-                    ),
+                    headerLabel: t('shift_scheduling.overtime.column.status'),
                 },
                 cell: ({ row }) => (
                     <Badge

@@ -455,9 +455,7 @@ export default function ShiftPatternsPage() {
                 id: 'is_active',
                 header: t('shift_scheduling.patterns.column.status'),
                 meta: {
-                    headerLabel: t(
-                        'shift_scheduling.patterns.column.status',
-                    ),
+                    headerLabel: t('shift_scheduling.patterns.column.status'),
                 },
                 cell: ({ row }) => (
                     <Badge
