@@ -4,5 +4,7 @@
     "biometric.device_unauthenticated": "The device token is missing, invalid, or the device is inactive.",
     "biometric.device_in_use": "This device still has attendance logs and cannot be deleted. Deactivate it instead.",
     "biometric.serial_number_taken": "A device with this serial number already exists for this company.",
-    "biometric.attendance_locked_by_payroll": "This attendance day is locked by a payroll run and cannot be changed by a device punch."
+    "biometric.attendance_locked_by_payroll": "This attendance day is locked by a payroll run and cannot be changed by a device punch.",
+    "biometric.payload_too_large": "The device payload exceeds the 4 KB limit and was rejected.",
+    "biometric.employee_in_use": "This employee has biometric punch logs and cannot be deleted. Deactivate the employee instead."
 }
