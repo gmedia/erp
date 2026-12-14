@@ -34,6 +34,7 @@ export const customerConfig = createComplexEntityConfig({
     formComponent: CustomerForm,
     formType: 'complex',
     entityNameForSearch: 'customer',
+    customFieldsEntity: 'customers',
     permissionPrefix: 'customer',
     viewModalComponent: CustomerViewModal,
     getDeleteMessage: (customer: { name?: string }) =>

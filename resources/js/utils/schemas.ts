@@ -353,6 +353,7 @@ export const customerFormSchema = z.object({
         message: 'validation.customer.status_required',
     }),
     notes: z.string(),
+    custom_fields: z.record(z.string(), z.unknown()).optional(),
 });
 
 export type CustomerFormData = z.infer<typeof customerFormSchema>;

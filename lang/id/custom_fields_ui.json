@@ -57,6 +57,8 @@
     "form_fields.custom_fields.is_active": "Aktif",
     "form_fields.custom_fields.yes": "Ya",
     "form_fields.custom_fields.no": "Tidak",
+    "form_fields.custom_fields.select_placeholder": "Pilih opsi",
+    "form_fields.custom_fields.range_hint": "Rentang: {min} sampai {max}",
     "form_fields.custom_fields.active": "Aktif",
     "form_fields.custom_fields.inactive": "Nonaktif",
     "custom_fields.saved_created": "Field kustom dibuat",

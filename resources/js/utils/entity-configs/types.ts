@@ -4,6 +4,7 @@ import type { TranslatableLabel } from '@/components/common/TranslatedText';
 import type { FilterState } from '@/hooks/useCrudFilters';
 import type { AssistantDraftType } from '@/lib/assistant-draft-prefill';
 import type { BreadcrumbItem } from '@/types';
+import type { CustomFieldEntity } from '@/types/custom-field';
 import type { EntityWithId } from '@/types/entity';
 import type { ColumnDef, SortingState } from '@tanstack/react-table';
 import type * as React from 'react';
@@ -61,6 +62,7 @@ export interface CustomEntityConfig<
     readonly detailLoadErrorMessage?: string;
     readonly titleKey?: string;
     readonly descriptionKey?: string;
+    readonly customFieldsEntity?: CustomFieldEntity;
 }
 
 // Union type for all entity configurations with improved typing
@@ -120,6 +122,7 @@ export interface ComplexEntityConfigOptions<T = Record<string, unknown>> {
     permissionPrefix?: string;
     titleKey?: string;
     descriptionKey?: string;
+    customFieldsEntity?: CustomFieldEntity;
 }
 
 // Factory to create a bound SimpleEntityViewModal for a specific entity
