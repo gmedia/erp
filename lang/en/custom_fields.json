@@ -24,5 +24,12 @@
     "custom_fields.value_in_use": "This custom field still has values and cannot be deleted. Remove the values first.",
     "custom_fields.value_duplicate": "Each custom field may appear only once in a single request.",
     "custom_fields.entity_unsupported": "This entity does not support custom fields.",
-    "custom_fields.entity_record_not_found": "The record was not found."
+    "custom_fields.entity_record_not_found": "The record was not found.",
+    "custom_fields.import_too_many_rows": "The file exceeds the import row limit. Split it into several files.",
+    "custom_fields.import_row_failed": "The row could not be saved due to an internal error.",
+    "custom_fields.import_json_invalid": "The options or validation column contains invalid JSON.",
+    "custom_fields.import_entity_unsupported": "The entity column is unknown or does not support custom fields.",
+    "custom_fields.import_entity_id_invalid": "The entity_id column must be a positive number.",
+    "custom_fields.import_code_required": "The code column is required.",
+    "custom_fields.import_record_not_found": "The entity record was not found or is not accessible."
 }

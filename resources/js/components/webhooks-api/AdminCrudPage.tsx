@@ -23,6 +23,7 @@ interface AdminCrudPageProps<T extends object, F = unknown> {
     /** Kode permission `create` / `edit` / `delete` untuk gating tombol & menu baris. */
     permissions: { create: string; edit: string; delete: string };
     getExtraActionItems: (item: T) => ReactNode[];
+    headerActions?: ReactNode;
 }
 
 /**
@@ -38,6 +39,7 @@ export function AdminCrudPage<T extends object, F = unknown>({
     searchPlaceholder,
     permissions,
     getExtraActionItems,
+    headerActions,
 }: Readonly<AdminCrudPageProps<T, F>>) {
     const { t } = useTranslation();
     const { can } = usePermissions();
@@ -55,7 +57,11 @@ export function AdminCrudPage<T extends object, F = unknown>({
                 ]}
             >
                 <div className="flex w-full flex-col gap-3 overflow-x-auto p-4 max-md:gap-0.5 max-md:px-2 max-md:py-1">
-                    <PageHeader title={pageTitle} description={description} />
+                    <PageHeader
+                        title={pageTitle}
+                        description={description}
+                        actions={headerActions}
+                    />
                     <AdminCrudTable<T, F>
                         crud={crud}
                         columns={columns}

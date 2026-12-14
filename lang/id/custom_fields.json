@@ -24,5 +24,12 @@
     "custom_fields.value_in_use": "Field kustom ini masih memiliki nilai dan tidak dapat dihapus. Hapus nilainya terlebih dahulu.",
     "custom_fields.value_duplicate": "Setiap field kustom hanya boleh muncul sekali dalam satu permintaan.",
     "custom_fields.entity_unsupported": "Entitas ini tidak mendukung field kustom.",
-    "custom_fields.entity_record_not_found": "Data tidak ditemukan."
+    "custom_fields.entity_record_not_found": "Data tidak ditemukan.",
+    "custom_fields.import_too_many_rows": "Berkas melebihi batas baris impor. Pecah menjadi beberapa berkas.",
+    "custom_fields.import_row_failed": "Baris tidak dapat disimpan karena kesalahan internal.",
+    "custom_fields.import_json_invalid": "Kolom options atau validation berisi JSON yang tidak valid.",
+    "custom_fields.import_entity_unsupported": "Kolom entity tidak dikenal atau tidak mendukung field kustom.",
+    "custom_fields.import_entity_id_invalid": "Kolom entity_id harus berupa angka positif.",
+    "custom_fields.import_code_required": "Kolom code wajib diisi.",
+    "custom_fields.import_record_not_found": "Data entitas tidak ditemukan atau tidak dapat diakses."
 }

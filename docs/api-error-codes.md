@@ -657,6 +657,7 @@ Catatan: rotasi/pola/pengajuan milik perusahaan lain disembunyikan 404 (`hidesFo
 |---|---|---|---|
 | `custom_field.in_use` | 422 | `DELETE /api/custom-field-definitions/{custom_field}` | This custom field still has values and cannot be deleted. Remove the values first. |
 | `custom_field.entity_unsupported` | 422 | `GET/PUT /api/custom-field-values/{entity}/{entityId}` | This entity does not support custom fields. |
+| `custom_field.import_too_many_rows` | 422 | `POST /api/custom-field-definitions/import`, `POST /api/custom-field-values/import` | The file exceeds the import row limit. Split it into several files. |
 
 ## Menambah kode baru
 
