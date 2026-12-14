@@ -6,6 +6,7 @@ use App\Http\Resources\AssetDepreciationLines\AssetDepreciationLineResource;
 use App\Http\Resources\AssetMaintenances\AssetMaintenanceResource;
 use App\Http\Resources\AssetMovements\AssetMovementResource;
 use App\Http\Resources\AssetStocktakeItems\AssetStocktakeItemResource;
+use App\Http\Resources\Concerns\ExposesCustomFields;
 use App\Models\Asset;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -15,9 +16,11 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class AssetResource extends JsonResource
 {
+    use ExposesCustomFields;
+
     public function toArray($request): array
     {
-        return [
+        $data = [
             'id' => $this->resource->id,
             'ulid' => $this->resource->ulid,
             'qrcode_url' => config('app.endpoint') . '/assets/' . $this->resource->ulid,
@@ -91,5 +94,18 @@ class AssetResource extends JsonResource
             'stocktake_items' => AssetStocktakeItemResource::collection($this->whenLoaded('stocktakeItems')),
             'depreciation_lines' => AssetDepreciationLineResource::collection($this->whenLoaded('depreciationLines')),
         ];
+
+        $customFields = $this->customFieldsPayload($request);
+
+        if ($customFields !== null) {
+            $data['custom_fields'] = $customFields;
+        }
+
+        return $data;
+    }
+
+    protected function customFieldEntity(): string
+    {
+        return 'assets';
     }
 }

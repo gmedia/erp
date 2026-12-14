@@ -7,7 +7,9 @@ use App\Actions\Customers\IndexCustomersAction;
 use App\Domain\Customers\CustomerFilterService;
 use App\DTOs\Customers\UpdateCustomerData;
 use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\PersistsCustomFieldValues;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
+use App\Http\Requests\Concerns\ValidatesCustomFields;
 use App\Http\Requests\Customers\ExportCustomerRequest;
 use App\Http\Requests\Customers\IndexCustomerRequest;
 use App\Http\Requests\Customers\StoreCustomerRequest;
@@ -17,6 +19,7 @@ use App\Http\Resources\Customers\CustomerResource;
 use App\Models\Customer;
 use App\Models\PortalAccount;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Controller for customer management operations.
@@ -25,6 +28,7 @@ use Illuminate\Http\JsonResponse;
  */
 class CustomerController extends Controller
 {
+    use PersistsCustomFieldValues;
     use ResolvesCompanyScope;
 
     /**
@@ -45,9 +49,15 @@ class CustomerController extends Controller
     public function store(StoreCustomerRequest $request): JsonResponse
     {
         $validated = $request->validated();
-        $this->stampActiveCompany($request, $validated);
+        $customFields = ValidatesCustomFields::extractCustomFields($validated);
+        $companyId = $this->stampActiveCompany($request, $validated);
 
-        $customer = Customer::create($validated);
+        $customer = DB::transaction(function () use ($request, $validated, $customFields, $companyId): Customer {
+            $customer = Customer::create($validated);
+            $this->persistCustomFields($request, $customFields, 'customers', $customer->id, $companyId);
+
+            return $customer;
+        });
 
         return (new CustomerResource($customer))
             ->response()
@@ -69,8 +79,16 @@ class CustomerController extends Controller
      */
     public function update(UpdateCustomerRequest $request, Customer $customer): JsonResponse
     {
-        $dto = UpdateCustomerData::fromArray($request->validated());
-        $customer->update($dto->toArray());
+        $validated = $request->validated();
+        $customFields = ValidatesCustomFields::extractCustomFields($validated);
+        $dto = UpdateCustomerData::fromArray($validated);
+
+        $companyId = $this->activeCompanyId($request);
+
+        DB::transaction(function () use ($request, $customer, $dto, $customFields, $companyId): void {
+            $customer->update($dto->toArray());
+            $this->persistCustomFields($request, $customFields, 'customers', $customer->id, $companyId);
+        });
 
         return (new CustomerResource($customer))->response();
     }

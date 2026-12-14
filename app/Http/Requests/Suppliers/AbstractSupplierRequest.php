@@ -4,12 +4,14 @@ namespace App\Http\Requests\Suppliers;
 
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Http\Requests\Concerns\HasSometimesStringRules;
+use App\Http\Requests\Concerns\ValidatesCustomFields;
 use App\Http\Requests\Concerns\ValidatesPartyTaxIdentity;
 use Illuminate\Validation\Rule;
 
 abstract class AbstractSupplierRequest extends AuthorizedFormRequest
 {
     use HasSometimesStringRules;
+    use ValidatesCustomFields;
     use ValidatesPartyTaxIdentity;
 
     /**
@@ -26,7 +28,13 @@ abstract class AbstractSupplierRequest extends AuthorizedFormRequest
             'category_id' => $this->withSometimes('required|exists:supplier_categories,id'),
             'status' => $this->withSometimes('required|in:active,inactive'),
             ...$this->partyTaxIdentityRules(),
+            ...$this->customFieldRules(),
         ];
+    }
+
+    protected function customFieldEntity(): string
+    {
+        return 'suppliers';
     }
 
     abstract protected function usesSometimes(): bool;

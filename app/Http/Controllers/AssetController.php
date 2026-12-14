@@ -8,6 +8,7 @@ use App\Actions\Assets\IndexAssetsAction;
 use App\Actions\Uploads\ConsumeImportSpreadsheetAction;
 use App\DTOs\Assets\UpdateAssetData;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
+use App\Http\Controllers\Concerns\PersistsCustomFieldValues;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Assets\ExportAssetRequest;
@@ -15,16 +16,19 @@ use App\Http\Requests\Assets\ImportAssetRequest;
 use App\Http\Requests\Assets\IndexAssetRequest;
 use App\Http\Requests\Assets\StoreAssetRequest;
 use App\Http\Requests\Assets\UpdateAssetRequest;
+use App\Http\Requests\Concerns\ValidatesCustomFields;
 use App\Http\Resources\Assets\AssetCollection;
 use App\Http\Resources\Assets\AssetResource;
 use App\Models\Asset;
 use App\Models\AssetMovement;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 
 class AssetController extends Controller
 {
     use EnforcesBranchRecordScope;
+    use PersistsCustomFieldValues;
     use ResolvesBranchScope;
     use ResolvesCompanyScope;
 
@@ -38,22 +42,29 @@ class AssetController extends Controller
     public function store(StoreAssetRequest $request): JsonResponse
     {
         $validated = $request->validated();
+        $customFields = ValidatesCustomFields::extractCustomFields($validated);
         $this->ensureTargetBranchAllowed($validated['branch_id'] ?? null, $this->resolveBranchScope(null));
-        $this->stampActiveCompany($request, $validated);
+        $companyId = $this->stampActiveCompany($request, $validated);
 
-        $asset = Asset::create($validated);
+        $asset = DB::transaction(function () use ($request, $validated, $customFields, $companyId): Asset {
+            $asset = Asset::create($validated);
 
-        AssetMovement::create([
-            'asset_id' => $asset->id,
-            'movement_type' => 'acquired',
-            'moved_at' => $asset->purchase_date,
-            'to_branch_id' => $asset->branch_id,
-            'to_location_id' => $asset->asset_location_id,
-            'to_department_id' => $asset->department_id,
-            'to_employee_id' => $asset->employee_id,
-            'notes' => 'Initial acquisition',
-            'created_by' => $request->user()->id,
-        ]);
+            AssetMovement::create([
+                'asset_id' => $asset->id,
+                'movement_type' => 'acquired',
+                'moved_at' => $asset->purchase_date,
+                'to_branch_id' => $asset->branch_id,
+                'to_location_id' => $asset->asset_location_id,
+                'to_department_id' => $asset->department_id,
+                'to_employee_id' => $asset->employee_id,
+                'notes' => 'Initial acquisition',
+                'created_by' => $request->user()->id,
+            ]);
+
+            $this->persistCustomFields($request, $customFields, 'assets', $asset->id, $companyId);
+
+            return $asset;
+        });
 
         return response()->json([
             'message' => __('asset_api.created'),
@@ -84,26 +95,33 @@ class AssetController extends Controller
         $validated = $request->validated();
         $this->ensureTargetBranchAllowed($validated['branch_id'] ?? null, $allowedBranchId);
 
+        $customFields = ValidatesCustomFields::extractCustomFields($validated);
         $data = UpdateAssetData::fromArray($validated);
-        $asset->update($data->toArray());
+        $companyId = $this->activeCompanyId($request);
 
-        $asset->refresh();
+        DB::transaction(function () use ($request, $asset, $data, $customFields, $companyId): void {
+            $asset->update($data->toArray());
 
-        AssetMovement::updateOrCreate(
-            [
-                'asset_id' => $asset->id,
-                'movement_type' => 'acquired',
-            ],
-            [
-                'moved_at' => $asset->purchase_date,
-                'to_branch_id' => $asset->branch_id,
-                'to_location_id' => $asset->asset_location_id,
-                'to_department_id' => $asset->department_id,
-                'to_employee_id' => $asset->employee_id,
-                'notes' => 'Initial acquisition (synced)',
-                'created_by' => $request->user()->id,
-            ]
-        );
+            $asset->refresh();
+
+            AssetMovement::updateOrCreate(
+                [
+                    'asset_id' => $asset->id,
+                    'movement_type' => 'acquired',
+                ],
+                [
+                    'moved_at' => $asset->purchase_date,
+                    'to_branch_id' => $asset->branch_id,
+                    'to_location_id' => $asset->asset_location_id,
+                    'to_department_id' => $asset->department_id,
+                    'to_employee_id' => $asset->employee_id,
+                    'notes' => 'Initial acquisition (synced)',
+                    'created_by' => $request->user()->id,
+                ]
+            );
+
+            $this->persistCustomFields($request, $customFields, 'assets', $asset->id, $companyId);
+        });
 
         return response()->json([
             'message' => __('asset_api.updated'),

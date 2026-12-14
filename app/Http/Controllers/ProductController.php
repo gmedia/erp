@@ -6,7 +6,9 @@ use App\Actions\Products\ExportProductsAction;
 use App\Actions\Products\IndexProductsAction;
 use App\Domain\Products\ProductFilterService;
 use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\PersistsCustomFieldValues;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
+use App\Http\Requests\Concerns\ValidatesCustomFields;
 use App\Http\Requests\Products\ExportProductRequest;
 use App\Http\Requests\Products\IndexProductRequest;
 use App\Http\Requests\Products\StoreProductRequest;
@@ -21,12 +23,14 @@ use App\Models\SubcontractOrderItem;
 use App\Models\WarehousePickTask;
 use App\Models\WarehousePutawayRule;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Controller for product and service management operations.
  */
 class ProductController extends Controller
 {
+    use PersistsCustomFieldValues;
     use ResolvesCompanyScope;
 
     /**
@@ -45,9 +49,15 @@ class ProductController extends Controller
     public function store(StoreProductRequest $request): JsonResponse
     {
         $validated = $request->validated();
-        $this->stampActiveCompany($request, $validated);
+        $customFields = ValidatesCustomFields::extractCustomFields($validated);
+        $companyId = $this->stampActiveCompany($request, $validated);
 
-        $product = Product::create($validated);
+        $product = DB::transaction(function () use ($request, $validated, $customFields, $companyId): Product {
+            $product = Product::create($validated);
+            $this->persistCustomFields($request, $customFields, 'products', $product->id, $companyId);
+
+            return $product;
+        });
 
         return (new ProductResource($product))
             ->response()
@@ -69,7 +79,14 @@ class ProductController extends Controller
      */
     public function update(UpdateProductRequest $request, Product $product): JsonResponse
     {
-        $product->update($request->validated());
+        $validated = $request->validated();
+        $customFields = ValidatesCustomFields::extractCustomFields($validated);
+        $companyId = $this->activeCompanyId($request);
+
+        DB::transaction(function () use ($request, $product, $validated, $customFields, $companyId): void {
+            $product->update($validated);
+            $this->persistCustomFields($request, $customFields, 'products', $product->id, $companyId);
+        });
 
         return (new ProductResource($product))->response();
     }

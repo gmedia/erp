@@ -8,8 +8,11 @@ use App\Actions\Employees\ImportEmployeesAction;
 use App\Actions\Employees\IndexEmployeesAction;
 use App\Actions\Employees\SyncEmployeePermissionsAction;
 use App\Actions\Uploads\ConsumeImportSpreadsheetAction;
+use App\Domain\Company\CompanyScopeResolver;
 use App\Domain\Employees\EmployeeFilterService;
 use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\PersistsCustomFieldValues;
+use App\Http\Requests\Concerns\ValidatesCustomFields;
 use App\Http\Requests\Employees\CheckEmployeeImportStructureRequest;
 use App\Http\Requests\Employees\ExportEmployeeRequest;
 use App\Http\Requests\Employees\ImportEmployeeRequest;
@@ -23,6 +26,7 @@ use App\Models\Employee;
 use App\Models\ShiftRotation;
 use App\Models\ShiftSwapRequest;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
@@ -33,6 +37,8 @@ use Illuminate\Support\Facades\DB;
  */
 class EmployeeController extends Controller
 {
+    use PersistsCustomFieldValues;
+
     /**
      * Display a listing of the employees with filtering and sorting.
      *
@@ -51,11 +57,18 @@ class EmployeeController extends Controller
     public function store(StoreEmployeeRequest $request): JsonResponse
     {
         $validated = $request->validated();
+        $customFields = ValidatesCustomFields::extractCustomFields($validated);
         $employmentData = $validated['current_employment'] ?? [];
         unset($validated['current_employment']);
+        $companyId = $this->customFieldCompanyId($request);
 
-        $employee = Employee::create($validated);
-        $employee->employments()->create(array_merge($employmentData, ['is_current' => true]));
+        $employee = DB::transaction(function () use ($request, $validated, $employmentData, $customFields, $companyId): Employee {
+            $employee = Employee::create($validated);
+            $employee->employments()->create(array_merge($employmentData, ['is_current' => true]));
+            $this->persistCustomFields($request, $customFields, 'employees', $employee->id, $companyId);
+
+            return $employee;
+        });
         $employee->load('currentEmployment');
 
         return (new EmployeeResource($employee))
@@ -79,19 +92,25 @@ class EmployeeController extends Controller
     public function update(UpdateEmployeeRequest $request, Employee $employee): JsonResponse
     {
         $validated = $request->validated();
+        $customFields = ValidatesCustomFields::extractCustomFields($validated);
         $employmentData = $validated['current_employment'] ?? [];
         unset($validated['current_employment']);
+        $companyId = $this->customFieldCompanyId($request);
 
-        $employee->update($validated);
+        DB::transaction(function () use ($request, $employee, $validated, $employmentData, $customFields, $companyId): void {
+            $employee->update($validated);
 
-        if (! empty($employmentData)) {
-            $employment = $employee->currentEmployment;
-            if ($employment) {
-                $employment->update($employmentData);
-            } else {
-                $employee->employments()->create(array_merge($employmentData, ['is_current' => true]));
+            if (! empty($employmentData)) {
+                $employment = $employee->currentEmployment;
+                if ($employment) {
+                    $employment->update($employmentData);
+                } else {
+                    $employee->employments()->create(array_merge($employmentData, ['is_current' => true]));
+                }
             }
-        }
+
+            $this->persistCustomFields($request, $customFields, 'employees', $employee->id, $companyId);
+        });
         $employee->load('currentEmployment');
 
         return (new EmployeeResource($employee))->response();
@@ -186,5 +205,16 @@ class EmployeeController extends Controller
         (new SyncEmployeePermissionsAction)->execute($employee, $request->validated('permissions', []));
 
         return response()->json(['message' => __('employee_api.permissions_updated')]);
+    }
+
+    /**
+     * Perusahaan aktif untuk penulisan custom field. Employee tidak punya kolom `company_id`, jadi
+     * perusahaan diambil dari konteks request saja (bukan dari `current_employment.company_id`, yang
+     * dikendalikan klien). Tanpa perusahaan, penulisan custom field ditolak 403 seperti resolver lain.
+     */
+    private function customFieldCompanyId(Request $request): int
+    {
+        return app(CompanyScopeResolver::class)->resolve($request)
+            ?? throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
     }
 }

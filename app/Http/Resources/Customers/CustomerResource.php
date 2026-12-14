@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Customers;
 
 use App\Http\Resources\Concerns\BuildsPartyResourceData;
+use App\Http\Resources\Concerns\ExposesCustomFields;
 use App\Models\Customer;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -16,6 +17,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class CustomerResource extends JsonResource
 {
     use BuildsPartyResourceData;
+    use ExposesCustomFields;
 
     /**
      * Transform the resource into an array.
@@ -25,6 +27,18 @@ class CustomerResource extends JsonResource
      */
     public function toArray($request): array
     {
-        return $this->partyResourceData(includeNotes: true);
+        $data = $this->partyResourceData(includeNotes: true);
+        $customFields = $this->customFieldsPayload($request);
+
+        if ($customFields !== null) {
+            $data['custom_fields'] = $customFields;
+        }
+
+        return $data;
+    }
+
+    protected function customFieldEntity(): string
+    {
+        return 'customers';
     }
 }

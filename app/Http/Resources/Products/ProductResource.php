@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Products;
 
+use App\Http\Resources\Concerns\ExposesCustomFields;
 use App\Models\Product;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -11,9 +12,11 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class ProductResource extends JsonResource
 {
+    use ExposesCustomFields;
+
     public function toArray($request): array
     {
-        return [
+        $data = [
             'id' => $this->resource->id,
             'ulid' => $this->resource->ulid,
             'code' => $this->resource->code,
@@ -46,5 +49,18 @@ class ProductResource extends JsonResource
             'created_at' => $this->resource->created_at?->toIso8601String(),
             'updated_at' => $this->resource->updated_at?->toIso8601String(),
         ];
+
+        $customFields = $this->customFieldsPayload($request);
+
+        if ($customFields !== null) {
+            $data['custom_fields'] = $customFields;
+        }
+
+        return $data;
+    }
+
+    protected function customFieldEntity(): string
+    {
+        return 'products';
     }
 }

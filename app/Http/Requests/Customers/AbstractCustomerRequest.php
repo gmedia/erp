@@ -4,12 +4,14 @@ namespace App\Http\Requests\Customers;
 
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Http\Requests\Concerns\HasSometimesStringRules;
+use App\Http\Requests\Concerns\ValidatesCustomFields;
 use App\Http\Requests\Concerns\ValidatesPartyTaxIdentity;
 use Illuminate\Validation\Rule;
 
 abstract class AbstractCustomerRequest extends AuthorizedFormRequest
 {
     use HasSometimesStringRules;
+    use ValidatesCustomFields;
     use ValidatesPartyTaxIdentity;
 
     /**
@@ -27,7 +29,13 @@ abstract class AbstractCustomerRequest extends AuthorizedFormRequest
             'status' => $this->withSometimes('required|in:active,inactive'),
             'notes' => 'nullable|string',
             ...$this->partyTaxIdentityRules(),
+            ...$this->customFieldRules(),
         ];
+    }
+
+    protected function customFieldEntity(): string
+    {
+        return 'customers';
     }
 
     abstract protected function usesSometimes(): bool;
