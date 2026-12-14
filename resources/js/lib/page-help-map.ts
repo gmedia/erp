@@ -39,6 +39,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/accounting/intercompany':
         'multi-entity-consolidation#transaksi-antar-perusahaan-jurnal-cermin',
     '/admin-settings': 'admin-settings',
+    '/settings/custom-fields': 'admin-settings',
     '/system-health': 'system-health',
     '/admin/api-keys': 'webhooks-api-keys#kunci-api-terlingkup',
     '/admin/webhooks': 'webhooks-api-keys#webhook-keluar',

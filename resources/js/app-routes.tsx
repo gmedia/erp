@@ -268,6 +268,9 @@ const SettingsPassword = lazy(() => import('./pages/settings/password'));
 const SettingsAppearance = lazy(() => import('./pages/settings/appearance'));
 const SettingsTwoFactor = lazy(() => import('./pages/settings/two-factor'));
 const AdminSettings = lazy(() => import('./pages/admin-settings/index'));
+const SettingsCustomFields = lazy(
+    () => import('./pages/settings/custom-fields'),
+);
 const SystemHealth = lazy(() => import('./pages/system-health/index'));
 
 // Reports
@@ -1584,6 +1587,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <SettingsTwoFactor />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/settings/custom-fields"
+                    element={
+                        <P>
+                            <SettingsCustomFields />
                         </P>
                     }
                 />

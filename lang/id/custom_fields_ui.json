@@ -1,0 +1,90 @@
+{
+    "page": {
+        "custom_fields": {
+            "title": "Field Kustom",
+            "description": "Tentukan field tambahan per modul. Nilai disimpan per data dan divalidasi sesuai tipe.",
+            "search_placeholder": "Cari nama atau kode field kustom...",
+            "delete_message": "Hapus field kustom \"{name}\"? Field yang masih punya nilai tidak bisa dihapus."
+        }
+    },
+    "column": {
+        "custom_field_name": "Nama",
+        "custom_field_code": "Kode",
+        "custom_field_entity": "Modul",
+        "custom_field_type": "Tipe",
+        "custom_field_required": "Wajib",
+        "custom_field_active": "Aktif",
+        "custom_field_sort": "Urutan"
+    },
+    "form_fields": {
+        "custom_fields": {
+            "add_title": "Buat field kustom",
+            "edit_title": "Ubah field kustom",
+            "submit_create": "Buat field",
+            "submit_edit": "Simpan perubahan",
+            "entity": "Modul",
+            "entity_placeholder": "Pilih modul",
+            "entity_customers": "Pelanggan",
+            "entity_suppliers": "Pemasok",
+            "entity_products": "Produk",
+            "entity_employees": "Karyawan",
+            "entity_assets": "Aset",
+            "entity_goods_receipts": "Penerimaan barang",
+            "entity_delivery_orders": "Surat jalan",
+            "entity_purchase_orders": "Pesanan pembelian",
+            "entity_sales_orders": "Pesanan penjualan",
+            "label": "Label",
+            "label_placeholder": "mis. Nomor polisi kendaraan",
+            "code": "Kode",
+            "code_placeholder": "mis. nomor_polisi",
+            "code_hint": "Huruf kecil, angka, dan garis bawah (2-60 karakter). Tidak bisa diubah setelah dibuat.",
+            "type": "Tipe",
+            "type_text": "Teks",
+            "type_number": "Bilangan bulat",
+            "type_decimal": "Desimal",
+            "type_date": "Tanggal",
+            "type_boolean": "Ya / Tidak",
+            "type_select": "Pilihan (opsi)",
+            "type_relation": "Relasi ke data",
+            "options": "Opsi",
+            "option_placeholder": "Nilai opsi",
+            "add_option": "Tambah opsi",
+            "remove_option": "Hapus opsi",
+            "move_up": "Naikkan",
+            "move_down": "Turunkan",
+            "relation_entity": "Modul terkait",
+            "min_length": "Panjang minimum",
+            "max_length": "Panjang maksimum",
+            "min": "Nilai minimum",
+            "max": "Nilai maksimum",
+            "decimal_places": "Jumlah desimal",
+            "min_date": "Tanggal paling awal (YYYY-MM-DD)",
+            "max_date": "Tanggal paling akhir (YYYY-MM-DD)",
+            "sort_order": "Urutan tampil",
+            "required": "Wajib diisi",
+            "is_active": "Aktif",
+            "yes": "Ya",
+            "no": "Tidak",
+            "active": "Aktif",
+            "inactive": "Nonaktif"
+        }
+    },
+    "custom_fields.saved_created": "Field kustom dibuat",
+    "custom_fields.saved_updated": "Field kustom diperbarui",
+    "custom_fields.save_failed": "Gagal menyimpan field kustom",
+    "validation": {
+        "custom_fields": {
+            "entity_required": "Pilih modul.",
+            "code_invalid": "Gunakan 2-60 huruf kecil, angka, atau garis bawah, diawali huruf.",
+            "label_required": "Label wajib diisi.",
+            "label_too_long": "Label maksimal 150 karakter.",
+            "type_required": "Pilih tipe.",
+            "options_required": "Tambahkan minimal satu opsi untuk field pilihan.",
+            "option_too_long": "Setiap opsi maksimal 150 karakter.",
+            "relation_entity_required": "Pilih modul terkait.",
+            "number_invalid": "Masukkan angka yang valid.",
+            "range_invalid": "Nilai maksimum harus lebih besar atau sama dengan minimum.",
+            "sort_order_invalid": "Urutan harus bilangan bulat 0 sampai 65535."
+        }
+    }
+}

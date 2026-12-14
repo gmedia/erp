@@ -1,0 +1,90 @@
+{
+    "page": {
+        "custom_fields": {
+            "title": "Custom Fields",
+            "description": "Define extra fields per module. Values are stored per record and validated by type.",
+            "search_placeholder": "Search custom field name or key...",
+            "delete_message": "Delete the custom field \"{name}\"? Existing values block deletion."
+        }
+    },
+    "column": {
+        "custom_field_name": "Name",
+        "custom_field_code": "Key",
+        "custom_field_entity": "Module",
+        "custom_field_type": "Type",
+        "custom_field_required": "Required",
+        "custom_field_active": "Active",
+        "custom_field_sort": "Sort"
+    },
+    "form_fields": {
+        "custom_fields": {
+            "add_title": "Create custom field",
+            "edit_title": "Edit custom field",
+            "submit_create": "Create field",
+            "submit_edit": "Save changes",
+            "entity": "Module",
+            "entity_placeholder": "Select a module",
+            "entity_customers": "Customers",
+            "entity_suppliers": "Suppliers",
+            "entity_products": "Products",
+            "entity_employees": "Employees",
+            "entity_assets": "Assets",
+            "entity_goods_receipts": "Goods receipts",
+            "entity_delivery_orders": "Delivery orders",
+            "entity_purchase_orders": "Purchase orders",
+            "entity_sales_orders": "Sales orders",
+            "label": "Label",
+            "label_placeholder": "e.g. Vehicle plate",
+            "code": "Key",
+            "code_placeholder": "e.g. vehicle_plate",
+            "code_hint": "Lowercase letters, digits, and underscores (2-60 characters). Cannot be changed after creation.",
+            "type": "Type",
+            "type_text": "Text",
+            "type_number": "Number",
+            "type_decimal": "Decimal",
+            "type_date": "Date",
+            "type_boolean": "Yes / No",
+            "type_select": "Select (options)",
+            "type_relation": "Relation to a record",
+            "options": "Options",
+            "option_placeholder": "Option value",
+            "add_option": "Add option",
+            "remove_option": "Remove option",
+            "move_up": "Move up",
+            "move_down": "Move down",
+            "relation_entity": "Related module",
+            "min_length": "Minimum length",
+            "max_length": "Maximum length",
+            "min": "Minimum value",
+            "max": "Maximum value",
+            "decimal_places": "Decimal places",
+            "min_date": "Earliest date (YYYY-MM-DD)",
+            "max_date": "Latest date (YYYY-MM-DD)",
+            "sort_order": "Sort order",
+            "required": "Required",
+            "is_active": "Active",
+            "yes": "Yes",
+            "no": "No",
+            "active": "Active",
+            "inactive": "Inactive"
+        }
+    },
+    "custom_fields.saved_created": "Custom field created",
+    "custom_fields.saved_updated": "Custom field updated",
+    "custom_fields.save_failed": "Failed to save custom field",
+    "validation": {
+        "custom_fields": {
+            "entity_required": "Select a module.",
+            "code_invalid": "Use 2-60 lowercase letters, digits, or underscores, starting with a letter.",
+            "label_required": "Label is required.",
+            "label_too_long": "Label may not exceed 150 characters.",
+            "type_required": "Select a type.",
+            "options_required": "Add at least one option for a select field.",
+            "option_too_long": "Each option may not exceed 150 characters.",
+            "relation_entity_required": "Select the related module.",
+            "number_invalid": "Enter a valid number.",
+            "range_invalid": "The maximum must be greater than or equal to the minimum.",
+            "sort_order_invalid": "Sort order must be a whole number from 0 to 65535."
+        }
+    }
+}
