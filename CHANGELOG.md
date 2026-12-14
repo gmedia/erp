@@ -7,6 +7,18 @@ Semua perubahan penting pada produk ERP ini dicatat di berkas ini. Format mengik
 
 ## [Unreleased]
 
+### Track 6D — HRM Talent & Absensi Biometrik (status pascarilis `v1.9.0`)
+
+Status per `2026-12-14`. Rincian lingkup: [docs/roadmap/v1.9-v2.0-roadmap.md](./docs/roadmap/v1.9-v2.0-roadmap.md) §4.4.
+
+- **Sudah ter-merge:**
+  - `T6D-PR1` Recruitment foundation (lowongan, pelamar, tahap seleksi, konversi pelamar ke `Employee`) — #1399 (PR #1391).
+  - `T6D-PR3` KPI & performance appraisal (siklus penilaian, skor KPI, kalibrasi) — #1401 (PR #1393).
+  - `T6D-PR7` Konektor absensi biometrik (penerimaan log push, idempoten ke `AttendanceRecord`; template biometrik tidak disimpan) — #1403 (PR #1397).
+  - **Perbaikan keamanan** `#1406` (#1405): whitelist kunci payload biometrik mentah dan batas ukuran payload.
+- **Dalam pengerjaan (belum ter-merge):** `T6D-PR2` recruitment UI (#1400), `T6D-PR4` performance UI (#1407), `T6D-PR5` complex shift scheduling (#1402), dan `T6D-PR6` shift scheduling UI (#1404).
+- **Ditunda:** `T6D-PR8` seeder demo, panduan pengguna lengkap, dan E2E 6D (#1398).
+
 ## [1.9.0] - 2026-12-13
 
 Rilis `v1.9.0` menutup Track 5A (ULID), Track 5B sebagian (portal, payment gateway, bank H2H, auto-match,
