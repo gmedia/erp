@@ -132,6 +132,9 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/hrm/shift-rotations': 'hrm-talent#shift-scheduling',
     '/hrm/shift-swaps': 'hrm-talent#shift-scheduling',
     '/hrm/overtime-rules': 'hrm-talent#shift-scheduling',
+    '/hrm/appraisal-cycles': 'hrm-talent#performance',
+    '/hrm/kpi-indicators': 'hrm-talent#performance',
+    '/hrm/employee-appraisals': 'hrm-talent#performance',
     '/exchange-rates':
         'multi-currency#kurs-komersial-psak-10-vs-kurs-pajak-kmk',
     '/fx-revaluations':

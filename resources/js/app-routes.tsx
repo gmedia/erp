@@ -86,6 +86,13 @@ const HrmShiftPatterns = lazy(() => import('./pages/hrm/shift-patterns/index'));
 const HrmShiftRotations = lazy(() => import('./pages/hrm/shift-rotations/index'));
 const HrmShiftSwaps = lazy(() => import('./pages/hrm/shift-swaps/index'));
 const HrmOvertimeRules = lazy(() => import('./pages/hrm/overtime-rules/index'));
+const HrmAppraisalCycles = lazy(
+    () => import('./pages/hrm/appraisal-cycles/index'),
+);
+const HrmKpiIndicators = lazy(() => import('./pages/hrm/kpi-indicators/index'));
+const HrmEmployeeAppraisals = lazy(
+    () => import('./pages/hrm/employee-appraisals/index'),
+);
 const WmsPickWaves = lazy(() => import('./pages/wms/pick-waves/index'));
 const WmsPickList = lazy(() => import('./pages/wms/pick-waves/pick-list'));
 const WmsPickScanner = lazy(() => import('./pages/wms/pick-waves/scan'));
@@ -706,6 +713,30 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <HrmOvertimeRules />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/hrm/appraisal-cycles"
+                    element={
+                        <P>
+                            <HrmAppraisalCycles />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/hrm/kpi-indicators"
+                    element={
+                        <P>
+                            <HrmKpiIndicators />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/hrm/employee-appraisals"
+                    element={
+                        <P>
+                            <HrmEmployeeAppraisals />
                         </P>
                     }
                 />

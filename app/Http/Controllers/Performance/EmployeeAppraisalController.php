@@ -13,7 +13,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Performance\SaveEmployeeAppraisalRequest;
 use App\Http\Resources\Performance\EmployeeAppraisalResource;
 use App\Models\AppraisalCycle;
+use App\Models\AppraisalScore;
 use App\Models\EmployeeAppraisal;
+use App\Models\KpiIndicator;
 use App\Support\Company\CompanyQueryScope;
 use App\Support\Performance\AppraisalVisibility;
 use Illuminate\Database\Eloquent\Builder;
@@ -101,9 +103,18 @@ class EmployeeAppraisalController extends Controller
             $this->abortUnlessEmployeeInTenantScope($request, $validated['employee_id']);
         }
 
-        $employeeAppraisal->update($validated);
+        $scores = $validated['scores'] ?? null;
+        unset($validated['scores']);
 
-        return (new EmployeeAppraisalResource($employeeAppraisal->refresh()->load(self::RELATIONS)))->response();
+        return DB::transaction(function () use ($request, $employeeAppraisal, $validated, $scores): JsonResponse {
+            if ($scores !== null) {
+                $this->syncScores($request, $employeeAppraisal, $scores);
+            }
+
+            $employeeAppraisal->update($validated);
+
+            return (new EmployeeAppraisalResource($employeeAppraisal->refresh()->load(self::RELATIONS)))->response();
+        });
     }
 
     public function destroy(Request $request, EmployeeAppraisal $employeeAppraisal): JsonResponse
@@ -195,6 +206,44 @@ class EmployeeAppraisalController extends Controller
 
         if ($appraisal->status !== EmployeeAppraisal::STATUS_DRAFT) {
             throw ApiErrorException::translated(422, 'performance.appraisal_not_draft', 'performance.appraisal_not_draft');
+        }
+    }
+
+    /**
+     * @param  list<array{kpi_indicator_id: int|string, score: int|float|string}>  $scores
+     */
+    private function syncScores(Request $request, EmployeeAppraisal $appraisal, array $scores): void
+    {
+        $companyId = $this->activeCompanyId($request);
+        $indicatorIds = array_map(static fn (array $row): int => (int) $row['kpi_indicator_id'], $scores);
+
+        $owned = KpiIndicator::query()
+            ->where('company_id', $companyId)
+            ->whereIn('id', $indicatorIds)
+            ->pluck('id')
+            ->map(static fn ($id): int => (int) $id)
+            ->all();
+
+        if (count(array_diff($indicatorIds, $owned)) > 0) {
+            throw new NotFoundHttpException;
+        }
+
+        AppraisalScore::query()
+            ->where('employee_appraisal_id', $appraisal->id)
+            ->whereNotIn('kpi_indicator_id', $indicatorIds)
+            ->delete();
+
+        foreach ($scores as $row) {
+            AppraisalScore::query()->updateOrCreate(
+                [
+                    'employee_appraisal_id' => $appraisal->id,
+                    'kpi_indicator_id' => (int) $row['kpi_indicator_id'],
+                ],
+                [
+                    'score' => (string) $row['score'],
+                    'weighted_score' => '0.00',
+                ],
+            );
         }
     }
 
