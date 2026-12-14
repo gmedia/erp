@@ -283,6 +283,9 @@ class DatabaseSeeder extends Seeder
             CrmDemoSeeder::class,
             // Rekrutmen, penilaian kinerja, shift & lembur, dan log absensi biometrik demo (T6D-PR8, #1398).
             DemoAdvancedHrmSeeder::class,
+            // Field kustom lintas entity, nilai realistis, dan definisi laporan pivot (T6A-PR10, #1422).
+            // Dijalankan setelah master dan transaksi demo tersedia agar record sasaran sudah ada.
+            DemoCustomFieldPivotSeeder::class,
         ]);
 
         $this->spreadIdenticalAuditTimestamps();
