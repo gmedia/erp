@@ -25,9 +25,14 @@ class ShiftPatternController extends Controller
     public function index(Request $request): JsonResponse
     {
         $perPage = min(max((int) $request->query('per_page', 15), 1), 100);
+        $branchId = $this->resolveBranchFromRequest($request);
 
         $items = ShiftPattern::query()
             ->tap(fn ($query) => CompanyQueryScope::apply($query, $this->activeCompanyId($request)))
+            // Pola perusahaan-wide (branch_id null) tetap tampil; pola cabang hanya milik cabang scope.
+            ->when($branchId !== null, fn ($query) => $query->where(
+                fn ($q) => $q->whereNull('branch_id')->orWhere('branch_id', $branchId),
+            ))
             ->orderBy('name')
             ->paginate($perPage);
 
@@ -36,12 +41,16 @@ class ShiftPatternController extends Controller
 
     public function show(ShiftPattern $shiftPattern): JsonResponse
     {
+        $this->abortUnlessPatternInScope($shiftPattern);
+
         return response()->json(['data' => $shiftPattern]);
     }
 
     public function store(StoreShiftPatternRequest $request): JsonResponse
     {
         $validated = $request->validated();
+        // Operator ber-cabang hanya bisa membuat pola di cabangnya sendiri.
+        $this->enforceBranchOnStore($validated);
         $companyId = $this->activeCompanyId($request);
 
         $pattern = ShiftPattern::query()->create([
@@ -58,16 +67,24 @@ class ShiftPatternController extends Controller
 
     public function update(UpdateShiftPatternRequest $request, ShiftPattern $shiftPattern): JsonResponse
     {
-        $shiftPattern->update(array_filter(
+        $this->abortUnlessPatternInScope($shiftPattern);
+
+        $validated = array_filter(
             $request->validated(),
             fn ($value) => $value !== null,
-        ));
+        );
+        // Operator ber-cabang tidak boleh memindahkan pola keluar dari cabangnya.
+        $this->stripBranchIfScoped($validated);
+
+        $shiftPattern->update($validated);
 
         return response()->json(['data' => $shiftPattern->refresh()]);
     }
 
     public function destroy(ShiftPattern $shiftPattern): JsonResponse
     {
+        $this->abortUnlessPatternInScope($shiftPattern);
+
         // FK shift_rotations.shift_pattern_id = restrictOnDelete: pola yang sudah ditugaskan tidak boleh hilang.
         $inUse = ShiftRotation::query()->where('shift_pattern_id', $shiftPattern->id)->exists();
 
@@ -84,5 +101,18 @@ class ShiftPatternController extends Controller
     protected function hidesForeignCompanyRecords(): bool
     {
         return true;
+    }
+
+    /**
+     * Pola milik cabang dibatasi ke cabang scope; pola perusahaan-wide (branch_id null) tetap terlihat
+     * di seluruh cabang perusahaannya. Batas perusahaan ditegakkan oleh CompanyQueryScope pada query.
+     */
+    private function abortUnlessPatternInScope(ShiftPattern $shiftPattern): void
+    {
+        if ($shiftPattern->branch_id === null) {
+            return;
+        }
+
+        $this->abortUnlessBranchInScope($shiftPattern->branch_id);
     }
 }

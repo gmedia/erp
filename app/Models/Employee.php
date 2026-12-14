@@ -121,6 +121,14 @@ class Employee extends Model
     }
 
     /**
+     * Riwayat penilaian kinerja karyawan (T6D-PR3, #1393). FK restrict: karyawan yang punya riwayat tidak dihapus.
+     */
+    public function appraisals(): HasMany
+    {
+        return $this->hasMany(EmployeeAppraisal::class);
+    }
+
+    /**
      * Profil HR (PTKP, BPJS, rekening, PII terenkripsi). Satu per karyawan.
      *
      * @return HasOne<EmployeeHrProfile, $this>

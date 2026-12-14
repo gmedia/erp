@@ -30,6 +30,7 @@ class ComputeOvertimeAction
      *     billable_minutes: int,
      *     multiplier: string,
      *     overtime_hours: string,
+     *     payable_units: string,
      *     rule_id: int|null
      * }
      */
@@ -47,11 +48,16 @@ class ComputeOvertimeAction
         $hours = bcdiv((string) $billableMinutes, '60', 4);
         $hoursRounded = bcadd($hours, '0.005', self::HOUR_SCALE);
 
+        // Nilai pembayaran = jam (presisi penuh 4) x pengali, dibulatkan half-up ke 2 desimal di output.
+        $payable = bcmul($hours, $multiplier, 4);
+        $payableRounded = bcadd($payable, '0.005', self::HOUR_SCALE);
+
         return [
             'overtime_minutes' => max($overtimeMinutes, 0),
             'billable_minutes' => $billableMinutes,
             'multiplier' => $multiplier,
             'overtime_hours' => $hoursRounded,
+            'payable_units' => $payableRounded,
             'rule_id' => $rule?->id,
         ];
     }

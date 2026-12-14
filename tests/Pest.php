@@ -104,3 +104,5 @@ require_once __DIR__ . '/Support/AccountingFixtures.php';
 require_once __DIR__ . '/Support/WmsPickFixtures.php';
 require_once __DIR__ . '/Support/BhcFixtures.php';
 require_once __DIR__ . '/Support/Translations.php';
+// Fixture penilaian kinerja (T6D-PR3, #1393).
+require_once __DIR__ . '/Support/PerformanceAppraisalFixtures.php';
