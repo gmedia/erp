@@ -1993,6 +1993,68 @@ class MenuSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'hrm_shift_scheduling',
+                'display_name' => 'Shift Scheduling',
+                'permissions' => [
+                    'shift_schedule',
+                ],
+                'icon' => 'CalendarRange',
+                'url' => null,
+                'child' => [
+                    [
+                        'name' => 'hrm_shift_patterns',
+                        'display_name' => 'Shift Patterns',
+                        'permissions' => [
+                            'shift_schedule',
+                            'shift_schedule.pattern.create',
+                            'shift_schedule.pattern.edit',
+                            'shift_schedule.pattern.delete',
+                        ],
+                        'icon' => 'CalendarClock',
+                        'url' => 'hrm/shift-patterns',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'hrm_shift_rotations',
+                        'display_name' => 'Shift Rotations',
+                        'permissions' => [
+                            'shift_schedule',
+                            'shift_schedule.rotation.create',
+                            'shift_schedule.rotation.delete',
+                        ],
+                        'icon' => 'Repeat',
+                        'url' => 'hrm/shift-rotations',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'hrm_shift_swaps',
+                        'display_name' => 'Shift Swap Requests',
+                        'permissions' => [
+                            'shift_schedule',
+                            'shift_schedule.swap.create',
+                            'shift_schedule.swap.edit',
+                            'shift_schedule.swap.delete',
+                        ],
+                        'icon' => 'ArrowLeftRight',
+                        'url' => 'hrm/shift-swaps',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'hrm_overtime_rules',
+                        'display_name' => 'Overtime Rules',
+                        'permissions' => [
+                            'shift_schedule',
+                            'shift_schedule.pattern.create',
+                            'shift_schedule.pattern.edit',
+                            'shift_schedule.pattern.delete',
+                        ],
+                        'icon' => 'Timer',
+                        'url' => 'hrm/overtime-rules',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
                 'name' => 'projects',
                 'display_name' => 'Projects',
                 'permissions' => [

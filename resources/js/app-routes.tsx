@@ -91,6 +91,12 @@ const DocumentSequences = lazy(
 );
 const Warehouses = lazy(() => import('./pages/warehouses/index'));
 const WmsLocations = lazy(() => import('./pages/wms/locations/index'));
+const HrmShiftPatterns = lazy(() => import('./pages/hrm/shift-patterns/index'));
+const HrmShiftRotations = lazy(
+    () => import('./pages/hrm/shift-rotations/index'),
+);
+const HrmShiftSwaps = lazy(() => import('./pages/hrm/shift-swaps/index'));
+const HrmOvertimeRules = lazy(() => import('./pages/hrm/overtime-rules/index'));
 const HrmAppraisalCycles = lazy(
     () => import('./pages/hrm/appraisal-cycles/index'),
 );
@@ -710,6 +716,38 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <WmsLocations />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/hrm/shift-patterns"
+                    element={
+                        <P>
+                            <HrmShiftPatterns />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/hrm/shift-rotations"
+                    element={
+                        <P>
+                            <HrmShiftRotations />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/hrm/shift-swaps"
+                    element={
+                        <P>
+                            <HrmShiftSwaps />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/hrm/overtime-rules"
+                    element={
+                        <P>
+                            <HrmOvertimeRules />
                         </P>
                     }
                 />
