@@ -4,12 +4,14 @@ namespace App\Http\Requests\Products;
 
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Http\Requests\Concerns\HasSometimesArrayRules;
+use App\Http\Requests\Concerns\ValidatesCustomFields;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Unique;
 
 abstract class AbstractProductRequest extends AuthorizedFormRequest
 {
     use HasSometimesArrayRules;
+    use ValidatesCustomFields;
 
     public function rules(): array
     {
@@ -29,7 +31,13 @@ abstract class AbstractProductRequest extends AuthorizedFormRequest
             'billing_model' => $this->withSometimes(['required', 'in:one_time,subscription,both']),
             'status' => $this->withSometimes(['required', 'in:active,inactive,discontinued']),
             'notes' => $this->withSometimes(['nullable', 'string']),
+            ...$this->customFieldRules(),
         ];
+    }
+
+    protected function customFieldEntity(): string
+    {
+        return 'products';
     }
 
     abstract protected function usesSometimes(): bool;

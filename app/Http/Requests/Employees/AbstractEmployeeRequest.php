@@ -4,12 +4,14 @@ namespace App\Http\Requests\Employees;
 
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Http\Requests\Concerns\HasSometimesArrayRules;
+use App\Http\Requests\Concerns\ValidatesCustomFields;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Unique;
 
 abstract class AbstractEmployeeRequest extends AuthorizedFormRequest
 {
     use HasSometimesArrayRules;
+    use ValidatesCustomFields;
 
     /**
      * Get the validation rules that apply to the request.
@@ -29,7 +31,13 @@ abstract class AbstractEmployeeRequest extends AuthorizedFormRequest
             'current_employment.hire_date' => $this->withSometimes(['required', 'date']),
             'current_employment.employment_status' => $this->withSometimes(['required', 'string', 'in:regular,intern']),
             'current_employment.termination_date' => 'nullable|date',
+            ...$this->customFieldRules(),
         ];
+    }
+
+    protected function customFieldEntity(): string
+    {
+        return 'employees';
     }
 
     abstract protected function usesSometimes(): bool;

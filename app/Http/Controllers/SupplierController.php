@@ -8,7 +8,9 @@ use App\Actions\Suppliers\IndexSuppliersAction;
 use App\Actions\Uploads\ConsumeImportSpreadsheetAction;
 use App\Domain\Suppliers\SupplierFilterService;
 use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\PersistsCustomFieldValues;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
+use App\Http\Requests\Concerns\ValidatesCustomFields;
 use App\Http\Requests\Suppliers\ExportSupplierRequest;
 use App\Http\Requests\Suppliers\ImportSupplierRequest;
 use App\Http\Requests\Suppliers\IndexSupplierRequest;
@@ -21,9 +23,11 @@ use App\Models\SubcontractOrder;
 use App\Models\Supplier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 
 class SupplierController extends Controller
 {
+    use PersistsCustomFieldValues;
     use ResolvesCompanyScope;
 
     /**
@@ -42,9 +46,15 @@ class SupplierController extends Controller
     public function store(StoreSupplierRequest $request): JsonResponse
     {
         $validated = $request->validated();
-        $this->stampActiveCompany($request, $validated);
+        $customFields = ValidatesCustomFields::extractCustomFields($validated);
+        $companyId = $this->stampActiveCompany($request, $validated);
 
-        $supplier = Supplier::create($validated);
+        $supplier = DB::transaction(function () use ($request, $validated, $customFields, $companyId): Supplier {
+            $supplier = Supplier::create($validated);
+            $this->persistCustomFields($request, $customFields, 'suppliers', $supplier->id, $companyId);
+
+            return $supplier;
+        });
 
         return (new SupplierResource($supplier))
             ->response()
@@ -66,7 +76,14 @@ class SupplierController extends Controller
      */
     public function update(UpdateSupplierRequest $request, Supplier $supplier): JsonResponse
     {
-        $supplier->update($request->validated());
+        $validated = $request->validated();
+        $customFields = ValidatesCustomFields::extractCustomFields($validated);
+        $companyId = $this->activeCompanyId($request);
+
+        DB::transaction(function () use ($request, $supplier, $validated, $customFields, $companyId): void {
+            $supplier->update($validated);
+            $this->persistCustomFields($request, $customFields, 'suppliers', $supplier->id, $companyId);
+        });
 
         return (new SupplierResource($supplier))->response();
     }

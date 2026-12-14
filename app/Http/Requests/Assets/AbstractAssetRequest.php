@@ -5,6 +5,7 @@ namespace App\Http\Requests\Assets;
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Http\Requests\Concerns\HasSometimesArrayRules;
 use App\Http\Requests\Concerns\HasSupportedCurrencyRules;
+use App\Http\Requests\Concerns\ValidatesCustomFields;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Unique;
 
@@ -12,6 +13,7 @@ abstract class AbstractAssetRequest extends AuthorizedFormRequest
 {
     use HasSometimesArrayRules;
     use HasSupportedCurrencyRules;
+    use ValidatesCustomFields;
 
     public function rules(): array
     {
@@ -40,7 +42,13 @@ abstract class AbstractAssetRequest extends AuthorizedFormRequest
             'salvage_value' => $this->withSometimes(['nullable', 'numeric', 'min:0']),
             'depreciation_expense_account_id' => $this->withSometimes(['nullable', 'exists:accounts,id']),
             'accumulated_depr_account_id' => $this->withSometimes(['nullable', 'exists:accounts,id']),
+            ...$this->customFieldRules(),
         ];
+    }
+
+    protected function customFieldEntity(): string
+    {
+        return 'assets';
     }
 
     abstract protected function usesSometimes(): bool;
