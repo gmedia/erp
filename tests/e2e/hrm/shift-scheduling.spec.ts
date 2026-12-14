@@ -1,0 +1,275 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import { login } from '../helpers';
+
+type SeedContext = {
+    shiftId: number;
+    shiftName: string;
+    employeeIds: number[];
+};
+
+async function loadSeedContext(page: Page): Promise<SeedContext> {
+    return page.evaluate(async () => {
+        const token = localStorage.getItem('api_token') ?? '';
+        const activeCompany = localStorage.getItem('active_company_id');
+        const headers: Record<string, string> = {
+            Accept: 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            Authorization: `Bearer ${token}`,
+        };
+
+        if (activeCompany) {
+            headers['X-Company-Id'] = activeCompany;
+        }
+
+        const shiftsResponse = await fetch('/api/work-shifts?per_page=100', {
+            headers,
+        });
+        const shifts = await shiftsResponse.json();
+
+        if (!shiftsResponse.ok || !Array.isArray(shifts.data)) {
+            throw new Error(
+                `work-shifts ${shiftsResponse.status}: ${JSON.stringify(shifts).slice(0, 300)}`,
+            );
+        }
+
+        if (shifts.data.length === 0) {
+            throw new Error('work-shifts seed missing');
+        }
+
+        const employeesResponse = await fetch('/api/employees?per_page=100', {
+            headers,
+        });
+        const employees = await employeesResponse.json();
+
+        if (!employeesResponse.ok || !Array.isArray(employees.data)) {
+            throw new Error(
+                `employees ${employeesResponse.status}: ${JSON.stringify(employees).slice(0, 300)}`,
+            );
+        }
+
+        return {
+            shiftId: Number(shifts.data[0].id),
+            shiftName: String(shifts.data[0].name),
+            employeeIds: employees.data
+                .slice(0, 2)
+                .map((row: { id: number }) => Number(row.id)),
+        };
+    });
+}
+
+async function createPatternViaApi(
+    page: Page,
+    name: string,
+    shiftId: number,
+): Promise<string> {
+    return page.evaluate(
+        async ({ name, shiftId }) => {
+            const token = localStorage.getItem('api_token') ?? '';
+            const activeCompany = localStorage.getItem('active_company_id');
+            const headers: Record<string, string> = {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                Authorization: `Bearer ${token}`,
+            };
+
+            if (activeCompany) {
+                headers['X-Company-Id'] = activeCompany;
+            }
+
+            const response = await fetch('/api/shift-patterns', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({
+                    name,
+                    cycle_days: 2,
+                    is_active: true,
+                    pattern: [
+                        { day: 1, is_off: false, work_shift_id: shiftId },
+                        { day: 2, is_off: true, work_shift_id: null },
+                    ],
+                }),
+            });
+
+            if (!response.ok) {
+                throw new Error(
+                    `pattern ${response.status}: ${(await response.text()).slice(0, 300)}`,
+                );
+            }
+
+            const body = await response.json();
+
+            return String(body.data.ulid);
+        },
+        { name, shiftId },
+    );
+}
+
+async function createPendingSwapViaApi(
+    page: Page,
+    input: {
+        requesterEmployeeId: number;
+        targetEmployeeId: number;
+        shiftId: number;
+        reason: string;
+    },
+): Promise<void> {
+    await page.evaluate(async (payload) => {
+        const token = localStorage.getItem('api_token') ?? '';
+        const activeCompany = localStorage.getItem('active_company_id');
+        const headers: Record<string, string> = {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            Authorization: `Bearer ${token}`,
+        };
+
+        if (activeCompany) {
+            headers['X-Company-Id'] = activeCompany;
+        }
+
+        const response = await fetch('/api/shift-swap-requests', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+                requester_employee_id: payload.requesterEmployeeId,
+                target_employee_id: payload.targetEmployeeId,
+                work_date: '2026-01-05',
+                requester_shift_id: payload.shiftId,
+                target_shift_id: payload.shiftId,
+                reason: payload.reason,
+            }),
+        });
+
+        if (!response.ok) {
+            throw new Error(
+                `swap ${response.status}: ${(await response.text()).slice(0, 300)}`,
+            );
+        }
+    }, input);
+}
+
+test.describe('HRM shift scheduling UI', () => {
+    test.beforeEach(async ({ page }) => {
+        await login(page);
+    });
+
+    test('creates a shift pattern from the cycle editor', async ({ page }) => {
+        const seed = await loadSeedContext(page);
+        const suffix = `${Date.now()}`.slice(-6);
+        const patternName = `Pola Uji ${suffix}`;
+
+        await page.goto('/hrm/shift-patterns');
+
+        await expect(
+            page.getByRole('heading', { name: /Pola Shift|Shift Patterns/ }),
+        ).toBeVisible();
+
+        await page
+            .getByRole('button', { name: /Tambah pola|Add pattern/ })
+            .click();
+
+        await page.getByLabel(/Nama pola|Pattern name/).fill(patternName);
+        await page.getByLabel(/Panjang siklus|Cycle length/).fill('2');
+
+        const dialog = page.getByRole('dialog');
+
+        const dayShiftSelects = dialog.getByRole('combobox');
+        await expect(dayShiftSelects).toHaveCount(2);
+
+        for (let index = 0; index < 2; index += 1) {
+            await dayShiftSelects.nth(index).click();
+            await page
+                .getByRole('option', { name: seed.shiftName })
+                .first()
+                .click();
+        }
+
+        await dialog.getByRole('button', { name: /^(Simpan|Save)$/ }).click();
+
+        await expect(
+            page.getByText(/Pola shift disimpan|Shift pattern saved/),
+        ).toBeVisible();
+
+        await expect(
+            page.getByRole('cell', { name: patternName }),
+        ).toBeVisible();
+
+        expect(seed.shiftId).toBeGreaterThan(0);
+    });
+
+    test('generates rotations for employees over a cycle', async ({ page }) => {
+        const seed = await loadSeedContext(page);
+        const suffix = `${Date.now()}`.slice(-6);
+        const patternName = `Rotasi Uji ${suffix}`;
+        await createPatternViaApi(page, patternName, seed.shiftId);
+
+        await page.goto('/hrm/shift-rotations');
+
+        await expect(
+            page.getByRole('heading', { name: /Rotasi Shift|Shift Rotations/ }),
+        ).toBeVisible();
+
+        await page.getByRole('combobox').first().click();
+        await page.getByRole('option', { name: patternName }).click();
+
+        await page
+            .getByLabel(/Karyawan \(ID|Employees \(IDs/)
+            .fill(seed.employeeIds.join(','));
+        await page.getByLabel(/Tanggal mulai|Start date/).fill('2026-01-05');
+        await page.getByLabel(/Jumlah siklus|Number of cycles/).fill('1');
+
+        await expect(
+            page.getByRole('heading', { name: /Pratinjau|Preview/ }),
+        ).toBeVisible();
+
+        const generate = page
+            .getByRole('button', { name: /^(Buat rotasi|Generate rotations)$/ })
+            .first();
+
+        await expect(generate).toBeEnabled();
+        await generate.click();
+
+        await expect(
+            page.getByText(/Rotasi dibuat|Rotations generated/),
+        ).toBeVisible();
+    });
+
+    test('approves a pending shift swap request', async ({ page }) => {
+        const seed = await loadSeedContext(page);
+
+        expect(seed.employeeIds).toHaveLength(2);
+
+        const swapReason = `Tukar uji ${Date.now()}`;
+        await createPendingSwapViaApi(page, {
+            requesterEmployeeId: seed.employeeIds[0],
+            targetEmployeeId: seed.employeeIds[1],
+            shiftId: seed.shiftId,
+            reason: swapReason,
+        });
+
+        await page.goto('/hrm/shift-swaps');
+
+        await expect(
+            page.getByRole('heading', {
+                name: /Pengajuan Tukar Shift|Shift Swap Requests/,
+            }),
+        ).toBeVisible();
+
+        const row = page.getByRole('row').filter({ hasText: swapReason });
+
+        await expect(row).toBeVisible();
+        await row.getByRole('button', { name: /^(Setujui|Approve)$/ }).click();
+
+        const dialog = page.getByRole('dialog');
+        await dialog
+            .getByRole('button', { name: /^(Setujui|Approve)$/ })
+            .click();
+
+        await expect(
+            page.getByText(/Pengajuan disetujui|Request approved/i),
+        ).toBeVisible();
+        await expect(row.getByText(/Disetujui|Approved/)).toBeVisible();
+    });
+});

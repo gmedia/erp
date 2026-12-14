@@ -128,6 +128,10 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/hr/overtime': 'hrm-payroll#pengajuan-cuti-lembur-pp-35-2021-approvalflow',
     '/hr/payroll-runs': 'hrm-payroll#pengaturan-proses-penggajian',
     '/hr/payroll-settings': 'hrm-payroll#pengaturan-proses-penggajian',
+    '/hrm/shift-patterns': 'hrm-talent#shift-scheduling',
+    '/hrm/shift-rotations': 'hrm-talent#shift-scheduling',
+    '/hrm/shift-swaps': 'hrm-talent#shift-scheduling',
+    '/hrm/overtime-rules': 'hrm-talent#shift-scheduling',
     '/exchange-rates':
         'multi-currency#kurs-komersial-psak-10-vs-kurs-pajak-kmk',
     '/fx-revaluations':
