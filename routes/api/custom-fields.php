@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\CustomFields\CustomFieldDefinitionController;
+use App\Http\Controllers\CustomFields\CustomFieldValueController;
 use Illuminate\Support\Facades\Route;
 
 // Definisi field kustom (T6A-PR1, #1413). Parameter route memakai `ulid` (Rule 10).
@@ -15,3 +16,15 @@ Route::middleware('permission:custom_field,true')->group(function () {
     Route::delete('custom-field-definitions/{custom_field}', [CustomFieldDefinitionController::class, 'destroy'])
         ->middleware('permission:custom_field.definition.delete,true');
 });
+
+// Nilai field kustom per record (T6A-PR3, #1415). Baca = `custom_field.value.view`; tulis = `custom_field.value.edit`.
+// Route entity memakai string whitelist (bukan nama tabel); record dicek perusahaan + cabang di controller.
+Route::middleware('permission:custom_field.value.view,true')->group(function () {
+    Route::get('custom-field-values/{entity}/{entityId}', [CustomFieldValueController::class, 'show'])
+        ->whereNumber('entityId');
+    Route::get('custom-field-definitions/{custom_field}/values', [CustomFieldValueController::class, 'indexByDefinition']);
+});
+
+Route::put('custom-field-values/{entity}/{entityId}', [CustomFieldValueController::class, 'update'])
+    ->whereNumber('entityId')
+    ->middleware('permission:custom_field.value.edit,true');
