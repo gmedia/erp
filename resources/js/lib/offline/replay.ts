@@ -6,28 +6,34 @@
  * tidak pernah menjalankan mutasi dua kali di server (lihat EnsureIdempotentMutation).
  *
  * Pemetaan hasil:
- * - 2xx                 -> synced (record dihapus).
- * - 409                 -> conflict (payload dipertahankan, tidak di-retry otomatis).
- * - 4xx lainnya        -> failed (tidak di-retry tanpa intervensi).
- * - jaringan / 5xx / 429 -> pending dengan backoff (markRetryable).
+ * - 2xx                              -> synced (record dihapus).
+ * - 409 stale_record.conflict        -> conflict (payload dipertahankan, tidak di-retry otomatis).
+ * - 409 idempotency.in_progress      -> retry dengan backoff (pemilik lain masih mengirim).
+ * - 401                              -> auth_required: flush dijeda, record kembali pending, dan
+ *                                       dikirim ulang setelah login ulang (`resumeAfterAuth`).
+ * - 4xx lainnya                      -> failed (tidak di-retry tanpa intervensi).
+ * - jaringan / 5xx / 429             -> pending dengan backoff (markRetryable).
  *
  * Sender diinjeksi agar modul ini bisa diuji tanpa axios; produksi memakai `axios` di bawah.
  */
 
 import {
     isDue,
+    isStaleSyncing,
     listQueueRecords,
     markRetryable,
     removeQueueRecord,
-    restoreQueue,
     toQueueItem,
     updateQueueRecord,
     type QueueItem,
     type QueueRecord,
 } from './queue';
-import { incrementTelemetry } from './telemetry';
 
 export const IDEMPOTENCY_HEADER = 'Idempotency-Key';
+
+export const IDEMPOTENCY_IN_PROGRESS = 'idempotency.in_progress';
+
+export const STALE_RECORD_CONFLICT = 'stale_record.conflict';
 
 export interface SendResult {
     status: number;
@@ -42,6 +48,7 @@ export type ReplayEvent =
     | { type: 'flush-start'; pending: number }
     | { type: 'synced'; clientMutationId: string }
     | { type: 'conflict'; clientMutationId: string; errorCode: string | null }
+    | { type: 'auth-required' }
     | {
           type: 'failed';
           clientMutationId: string;
@@ -67,27 +74,7 @@ export function subscribeReplay(listener: Listener): () => void {
     };
 }
 
-function countTelemetry(event: ReplayEvent): void {
-    switch (event.type) {
-        case 'synced':
-            incrementTelemetry('synced');
-            break;
-        case 'conflict':
-            incrementTelemetry('conflicts');
-            break;
-        case 'failed':
-            incrementTelemetry('failed');
-            break;
-        case 'retry-scheduled':
-            incrementTelemetry('retries');
-            break;
-        default:
-            break;
-    }
-}
-
 function emit(event: ReplayEvent): void {
-    countTelemetry(event);
     listeners.forEach((listener) => {
         try {
             listener(event);
@@ -99,12 +86,15 @@ function emit(event: ReplayEvent): void {
 
 let flushing: Promise<void> | null = null;
 
+export type ReplayOutcome = 'synced' | 'conflict' | 'failed' | 'retry' | 'auth';
+
 /** Klasifikasi status HTTP ke tindakan antrean. Dipakai dan diuji terpisah. */
-export function classifyStatus(
-    status: number,
-): 'synced' | 'conflict' | 'failed' | 'retry' {
+export function classifyStatus(status: number): ReplayOutcome {
     if (status >= 200 && status < 300) {
         return 'synced';
+    }
+    if (status === 401) {
+        return 'auth';
     }
     if (status === 409) {
         return 'conflict';
@@ -116,14 +106,36 @@ export function classifyStatus(
     return 'failed';
 }
 
+export function classifyResult(result: SendResult): ReplayOutcome {
+    if (result.status === 409 && result.errorCode === IDEMPOTENCY_IN_PROGRESS) {
+        return 'retry';
+    }
+
+    return classifyStatus(result.status);
+}
+
 /**
  * Kirim semua record yang jatuh tempo. Serial (satu per satu) agar urutan mutasi terjaga dan
  * beban ke server kecil. Panggilan berulang saat flush berjalan digabung ke flush yang sama.
  */
+let authPaused = false;
+
+export function isAuthPaused(): boolean {
+    return authPaused;
+}
+
+export function resumeAfterAuth(): void {
+    authPaused = false;
+}
+
 export async function flushQueue(
     send: MutationSender,
     now: number = Date.now(),
 ): Promise<void> {
+    if (authPaused) {
+        return;
+    }
+
     if (flushing) {
         return flushing;
     }
@@ -136,27 +148,55 @@ export async function flushQueue(
 }
 
 async function runFlush(send: MutationSender, now: number): Promise<void> {
-    await restoreQueue();
+    await recoverStaleSyncing(now);
+
     const records = await listQueueRecords();
     const due = records.filter((record) => isDue(record, now));
 
     emit({ type: 'flush-start', pending: due.length });
 
     for (const record of due) {
-        await sendOne(record, send, now);
+        const keepGoing = await sendOne(record, send, now);
+        if (!keepGoing) {
+            break;
+        }
     }
 
     emit({ type: 'flush-end' });
+}
+
+async function recoverStaleSyncing(now: number): Promise<void> {
+    const records = await listQueueRecords();
+    for (const record of records) {
+        if (!isStaleSyncing(record, now)) {
+            continue;
+        }
+
+        await updateQueueRecord(
+            record.clientMutationId,
+            { status: 'pending', nextAttemptAt: now, syncingAt: null },
+            now,
+        );
+    }
+}
+
+export function staleSyncingIds(
+    records: readonly QueueRecord[],
+    now: number,
+): string[] {
+    return records
+        .filter((record) => isStaleSyncing(record, now))
+        .map((record) => record.clientMutationId);
 }
 
 async function sendOne(
     record: QueueRecord,
     send: MutationSender,
     now: number,
-): Promise<void> {
+): Promise<boolean> {
     await updateQueueRecord(
         record.clientMutationId,
-        { status: 'syncing' },
+        { status: 'syncing', syncingAt: now },
         now,
     );
 
@@ -167,6 +207,7 @@ async function sendOne(
         // Dekripsi gagal (kunci hilang/berubah): tidak bisa dikirim ulang, jadikan failed.
         await updateQueueRecord(record.clientMutationId, {
             status: 'failed',
+            syncingAt: null,
             lastError: 'decrypt_failed',
             lastErrorCode: null,
         });
@@ -177,32 +218,46 @@ async function sendOne(
             errorCode: null,
         });
 
-        return;
+        return true;
     }
 
     let result: SendResult;
     try {
         result = await send(item);
     } catch {
-        // Galat jaringan: tidak ada respons; jadwalkan retry dengan backoff.
         await scheduleRetry(record.clientMutationId, 'network_error', now);
 
-        return;
+        return true;
     }
 
-    const outcome = classifyStatus(result.status);
+    const outcome = classifyResult(result);
 
     if (outcome === 'synced') {
         await removeQueueRecord(record.clientMutationId);
         emit({ type: 'synced', clientMutationId: record.clientMutationId });
 
-        return;
+        return true;
+    }
+
+    if (outcome === 'auth') {
+        authPaused = true;
+        await updateQueueRecord(record.clientMutationId, {
+            status: 'pending',
+            syncingAt: null,
+            nextAttemptAt: now,
+            lastError: 'http_401',
+            lastErrorCode: result.errorCode ?? null,
+        });
+        emit({ type: 'auth-required' });
+
+        return false;
     }
 
     if (outcome === 'conflict') {
         await updateQueueRecord(record.clientMutationId, {
             status: 'conflict',
-            lastError: result.message ?? 'conflict',
+            syncingAt: null,
+            lastError: `http_${result.status}`,
             lastErrorCode: result.errorCode ?? null,
         });
         emit({
@@ -211,7 +266,7 @@ async function sendOne(
             errorCode: result.errorCode ?? null,
         });
 
-        return;
+        return true;
     }
 
     if (outcome === 'retry') {
@@ -221,12 +276,14 @@ async function sendOne(
             now,
         );
 
-        return;
+        return true;
     }
 
+    // Hanya kode stabil + status: pesan mentah server dan URL tidak disimpan di penyimpanan lokal.
     await updateQueueRecord(record.clientMutationId, {
         status: 'failed',
-        lastError: result.message ?? `http_${result.status}`,
+        syncingAt: null,
+        lastError: `http_${result.status}`,
         lastErrorCode: result.errorCode ?? null,
     });
     emit({
@@ -235,6 +292,8 @@ async function sendOne(
         status: result.status,
         errorCode: result.errorCode ?? null,
     });
+
+    return true;
 }
 
 async function scheduleRetry(
@@ -265,20 +324,19 @@ export interface ReplaySchedulerOptions {
     intervalMs?: number;
     /** Target event; default `window`. Diinjeksi agar bisa diuji di Node. */
     target?: EventTarget;
-    documentTarget?: EventTarget;
-    subscribeAppState?: (onChange: (isActive: boolean) => void) => () => void;
 }
 
 export const DEFAULT_FLUSH_INTERVAL_MS = 60_000;
 
+/**
+ * Pasang pemicu flush: event `online`, sekali saat mulai, dan interval berkala.
+ * Mengembalikan fungsi berhenti yang melepas semua listener dan timer.
+ */
 export function startReplayScheduler(
     options: ReplaySchedulerOptions,
 ): () => void {
     const target =
         options.target ?? (typeof window !== 'undefined' ? window : undefined);
-    const documentTarget =
-        options.documentTarget ??
-        (typeof document !== 'undefined' ? document : undefined);
     const intervalMs = options.intervalMs ?? DEFAULT_FLUSH_INTERVAL_MS;
 
     const trigger = () => {
@@ -287,33 +345,12 @@ export function startReplayScheduler(
         });
     };
 
-    const onVisibility = () => {
-        if (documentTarget && 'visibilityState' in documentTarget) {
-            const doc = documentTarget as Document;
-            if (doc.visibilityState === 'hidden') {
-                trigger();
-            }
-        }
-    };
-
     target?.addEventListener('online', trigger);
-    target?.addEventListener('pagehide', trigger);
-    target?.addEventListener('beforeunload', trigger);
-    documentTarget?.addEventListener('visibilitychange', onVisibility);
-    const unsubscribeAppState = options.subscribeAppState?.((isActive) => {
-        if (!isActive) {
-            trigger();
-        }
-    });
     const timer = setInterval(trigger, intervalMs);
     trigger();
 
     return () => {
         target?.removeEventListener('online', trigger);
-        target?.removeEventListener('pagehide', trigger);
-        target?.removeEventListener('beforeunload', trigger);
-        documentTarget?.removeEventListener('visibilitychange', onVisibility);
-        unsubscribeAppState?.();
         clearInterval(timer);
     };
 }

@@ -132,6 +132,7 @@ Sesuai [deployment.md](../deployment.md) dan `docker-compose.dist.yml`, topologi
 - **Ekspor XML/CSV Coretax Asinkron ke MinIO:** generator Coretax dilarang merakit puluhan ribu baris faktur secara sinkron di dalam request HTTP Octane (berisiko *worker starvation* dan melewati `max_execution_time=30`). Request UI hanya mengantrekan job ke `queue:work --queue=default`, menulis berkas hasil ke object storage MinIO (`s3`), dan menyajikan tautan unduh bertanda tangan / privat ke pengguna.
 - **Kesamaan Environment Storage & Antrean:** pastikan `QUEUE_CONNECTION` (mis. `redis` untuk Valkey atau `database`), `FILESYSTEM_DISK=s3`, dan variabel `AWS_*` identik di `.env.production` untuk seluruh layanan (`app`, `queue`, `scheduler`, dan `assistant-queue`).
 - **Topologi multi-node:** arsitektur referensi lebih dari satu node, matriks variabel lingkungan wajib, prosedur rolling deploy, dan checklist kesiapan produksi dirinci di [high-availability-blueprint.md](../operations/high-availability-blueprint.md).
+  - **See also:** [ha-blueprint.md](../ops/ha-blueprint.md) (#1372) — runbook operasi multi-node: skenario kegagalan, rolling deploy, dan checklist verifikasi HA.
 
 ### 2.4 Tuning Indeks & Paginasi untuk Profil Skala Target
 

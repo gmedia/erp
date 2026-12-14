@@ -4,12 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Actions\Positions\ExportPositionsAction;
 use App\Actions\Positions\IndexPositionsAction;
+use App\Exceptions\ApiErrorException;
 use App\Http\Requests\Positions\ExportPositionRequest;
 use App\Http\Requests\Positions\IndexPositionRequest;
 use App\Http\Requests\Positions\StorePositionRequest;
 use App\Http\Requests\Positions\UpdatePositionRequest;
 use App\Http\Resources\Positions\PositionCollection;
 use App\Http\Resources\Positions\PositionResource;
+use App\Models\JobOffer;
+use App\Models\JobVacancy;
 use App\Models\Position;
 use Illuminate\Http\JsonResponse;
 
@@ -67,6 +70,13 @@ class PositionController extends Controller
      */
     public function destroy(Position $position): JsonResponse
     {
+        if (
+            JobVacancy::query()->where('position_id', $position->id)->exists()
+            || JobOffer::query()->where('position_id', $position->id)->exists()
+        ) {
+            throw ApiErrorException::translated(422, 'recruitment.position_in_use', 'recruitment.position_in_use');
+        }
+
         return $this->destroyModel($position);
     }
 

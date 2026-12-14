@@ -21,25 +21,30 @@ use Throwable;
  * middleware ini tidak melakukan apa pun, sehingga endpoint yang ada tidak berubah perilakunya.
  *
  * Semantik:
- * - Kunci baru: baris `processing` diklaim (insert unik), controller dijalankan, lalu baris menjadi
- *   `completed` dengan status + body respons. Respons 5xx/422/403 tidak disimpan sebagai `completed`;
- *   baris di-hapus (`failed` tidak dipakai untuk replay) sehingga klien boleh mencoba ulang.
- *   Catatan: 4xx yang disengaja (validasi, konflik) juga dihapus agar klien dapat memperbaiki payload
- *   dan memakai kunci yang sama. Respons sukses (2xx) disimpan dan di-replay.
- * - Kunci sama + payload sama + `completed`: respons tersimpan di-replay, controller TIDAK dijalankan,
- *   ditandai header `Idempotent-Replayed: true`.
- * - Kunci sama + payload berbeda: 422 `idempotency.payload_mismatch`.
- * - Kunci sama + `processing` yang masih baru (< LOCK_TTL_SECONDS): 409 `idempotency.in_progress`.
- *   Klien mencoba ulang nanti dengan kunci yang sama.
- * - `processing` yang lebih tua dari TTL dianggap crash: diklaim ulang secara atomik.
- * - Cakupan: `(company_id, client_mutation_id)`. Perusahaan lain tidak pernah melihat baris ini.
+ * - Kunci baru: baris `processing` diklaim (insert unik) dengan `claim_token` baru, controller
+ *   dijalankan, lalu baris menjadi `completed` hanya bila `claim_token` masih milik kita.
+ *   Respons non-2xx tidak disimpan; klaim dilepas (hapus bersyarat token) sehingga klien boleh
+ *   mencoba ulang dengan kunci sama. Respons 2xx (JSON, 204, atau non-JSON) selalu menjadi `completed`.
+ * - Kunci sama + pemilik sama + endpoint sama + payload sama + `completed`: respons tersimpan
+ *   di-replay, controller TIDAK dijalankan, ditandai `Idempotent-Replayed: true`.
+ * - Kunci sama tetapi pemilik, endpoint, atau payload berbeda: 422 `idempotency.payload_mismatch`
+ *   (seragam; respons pengguna lain tidak pernah dibocorkan).
+ * - Kunci sama + `processing` masih baru (< LOCK_TTL_SECONDS): 409 `idempotency.in_progress`.
+ * - `processing` lebih tua dari TTL dianggap crash: diambil alih dengan token baru secara atomik.
+ *   Pemilik lama yang terlambat kehilangan hak tulis karena token-nya tidak cocok lagi (fencing).
+ * - Cakupan unik: `(company_id, client_mutation_id)`. Perusahaan lain tidak pernah melihat baris ini.
+ *   `user_id` disimpan dan ikut dalam hash, bukan dalam kunci unik, supaya pengguna kedua dengan
+ *   kunci sama tidak bisa membuat baris kedua yang lalu mengeksekusi mutasi.
+ * - Respons 2xx disimpan untuk replay dengan status + content type asli. Body JSON disimpan; untuk
+ *   204 / non-JSON `response_body` null dan replay berbody kosong. Controller tidak pernah dijalankan
+ *   dua kali untuk kunci yang sudah sukses.
  *
  * Batasan (at-least-once di celah crash): mutasi bisnis dan penandaan `completed` tidak berada dalam
  * satu transaksi lintas middleware. Bila proses mati setelah controller commit tetapi sebelum baris
  * ditandai `completed`, baris tertinggal `processing` dan klaim basi bisa mengeksekusi ulang setelah
  * LOCK_TTL. Mitigasi: PR2 membungkus mutasi per fitur agar commit bisnis dan penandaan terjadi bersama.
  *
- * Hash = sha256 dari JSON kanonik (kunci diurutkan rekursif) body + method + path.
+ * Hash = sha256 dari user_id + endpoint + JSON kanonik (kunci diurutkan rekursif) body.
  * Berkas upload tidak didukung di jalur ini (body multipart dihash dari input non-file saja).
  */
 class EnsureIdempotentMutation
@@ -48,8 +53,13 @@ class EnsureIdempotentMutation
 
     public const REPLAY_HEADER = 'Idempotent-Replayed';
 
-    /** Klaim `processing` yang melewati TTL ini dianggap ditinggal proses yang crash. */
+    /** Klaim `processing` yang melewati TTL ini dianggap ditinggalkan proses yang crash. */
     public const LOCK_TTL_SECONDS = 300;
+
+    /** SQLSTATE integrity constraint violation; MySQL/MariaDB duplicate-key = 1062. */
+    private const SQLSTATE_INTEGRITY = '23000';
+
+    private const MYSQL_DUPLICATE_KEY = 1062;
 
     /**
      * @param  Closure(Request): (Response)  $next
@@ -74,37 +84,57 @@ class EnsureIdempotentMutation
             throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
         }
 
-        $hash = $this->requestHash($request);
+        $userId = $request->user()?->getAuthIdentifier();
+        $userId = is_int($userId) || is_string($userId) ? (int) $userId : null;
+
+        $hash = $this->requestHash($request, $userId);
         $routeUri = $request->route()?->uri() ?? $request->path();
         $endpoint = Str::limit($request->method() . ' ' . $routeUri, 120, '');
 
-        $claimed = $this->claimOrReplay($companyId, $key, $endpoint, $hash);
+        $claim = $this->claimOrReplay($companyId, $userId, $key, $endpoint, $hash);
 
         // Kunci sudah completed / sedang diproses / payload berbeda: jawab tanpa menjalankan controller.
-        if ($claimed instanceof Response) {
-            return $claimed;
+        if ($claim instanceof Response) {
+            return $claim;
         }
+
+        $token = $claim->claim_token;
 
         try {
             $response = $next($request);
         } catch (Throwable $exception) {
-            $claimed->delete();
+            $this->releaseClaim($claim->id, $token);
 
             throw $exception;
         }
 
         if ($response->isSuccessful()) {
-            $claimed->forceFill([
-                'status' => 'completed',
-                'response_code' => $response->getStatusCode(),
-                'response_body' => $this->decodeBody($response),
-                'locked_at' => null,
-            ])->save();
+            // Mutasi sudah dieksekusi: klaim WAJIB dipertahankan sebagai `completed` agar retry dengan
+            // kunci sama tidak mengeksekusi ulang. Body JSON disimpan bila ada; 204/non-JSON disimpan
+            // dengan response_body null dan content type apa adanya (replay mengembalikan status + kosong).
+            $body = $this->isJsonBody($response) ? $this->decodeBody($response) : null;
+
+            DB::table('idempotency_keys')
+                ->where('id', $claim->id)
+                ->where('claim_token', $token)
+                ->where('status', 'processing')
+                ->update([
+                    'status' => 'completed',
+                    'response_code' => $response->getStatusCode(),
+                    'response_body' => $body === null ? null : json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    'response_content_type' => $response->headers->get('Content-Type') ?: null,
+                    'locked_at' => null,
+                    'updated_at' => Carbon::now(),
+                ]);
+
+            // Bila klaim sudah diambil alih (kita basi), respons ini tetap dikembalikan apa adanya:
+            // mutasi sudah terjadi, dan pengambil-alih berikutnya yang akan menyelesaikan barisnya.
             $response->headers->set(self::REPLAY_HEADER, 'false');
-        } else {
-            // Galat tidak di-cache: klien boleh memperbaiki dan mencoba lagi dengan kunci sama.
-            $claimed->delete();
+
+            return $response;
         }
+
+        $this->releaseClaim($claim->id, $token);
 
         return $response;
     }
@@ -113,22 +143,29 @@ class EnsureIdempotentMutation
      * Kembalikan `Response` bila permintaan harus dijawab tanpa eksekusi (replay / 409 / 422),
      * atau baris `IdempotencyKey` ber-status `processing` yang sudah diklaim atomik untuk dieksekusi.
      *
-     * Race-safety: insert di-unique `(company_id, client_mutation_id)`. Kalah balapan = pemenang ada.
-     * Klaim basi (crash) diambil alih dengan UPDATE bersyarat ber-cutoff; hanya satu pemanggil menang.
+     * Race-safety: insert di-unique `(company_id, client_mutation_id)`. Hanya duplicate-key yang
+     * dianggap "sudah ada"; galat DB lain dilempar ulang. Klaim basi diambil alih dengan UPDATE
+     * bersyarat ber-cutoff + token baru; hanya satu pemanggil menang.
      */
-    private function claimOrReplay(int $companyId, string $key, string $endpoint, string $hash): Response|IdempotencyKey
+    private function claimOrReplay(int $companyId, ?int $userId, string $key, string $endpoint, string $hash): Response|IdempotencyKey
     {
+        $token = (string) Str::ulid();
+
         try {
             return IdempotencyKey::query()->create([
                 'company_id' => $companyId,
+                'user_id' => $userId,
                 'client_mutation_id' => $key,
                 'endpoint' => $endpoint,
                 'request_hash' => $hash,
                 'status' => 'processing',
+                'claim_token' => $token,
                 'locked_at' => Carbon::now(),
             ]);
-        } catch (QueryException) {
-            // Sudah ada (atau balapan insert): evaluasi baris yang ada di bawah.
+        } catch (QueryException $exception) {
+            if (! $this->isDuplicateKey($exception)) {
+                throw $exception;
+            }
         }
 
         $existing = IdempotencyKey::query()
@@ -140,15 +177,15 @@ class EnsureIdempotentMutation
             return $this->inProgress();
         }
 
-        if (! hash_equals($existing->request_hash, $hash)) {
+        // Pemilik, endpoint, atau payload berbeda: jawaban seragam tanpa membocorkan respons lain.
+        if ($existing->user_id !== $userId
+            || $existing->endpoint !== $endpoint
+            || ! hash_equals($existing->request_hash, $hash)) {
             throw ApiErrorException::translated(422, 'idempotency.payload_mismatch', 'idempotency.payload_mismatch');
         }
 
         if ($existing->status === 'completed') {
-            $response = response()->json($existing->response_body ?? [], (int) $existing->response_code);
-            $response->headers->set(self::REPLAY_HEADER, 'true');
-
-            return $response;
+            return $this->replay($existing);
         }
 
         $cutoff = Carbon::now()->subSeconds(self::LOCK_TTL_SECONDS);
@@ -156,16 +193,76 @@ class EnsureIdempotentMutation
             ->where('id', $existing->id)
             ->where('status', 'processing')
             ->where(fn ($query) => $query->whereNull('locked_at')->orWhere('locked_at', '<', $cutoff))
-            ->update(['locked_at' => Carbon::now()]);
+            ->update([
+                'claim_token' => $token,
+                'locked_at' => Carbon::now(),
+                'updated_at' => Carbon::now(),
+            ]);
 
         if ($taken !== 1) {
             // Masih diproses pemanggil lain (belum kedaluwarsa), atau kalah balapan ambil-alih.
             return $this->inProgress();
         }
 
-        $existing->refresh();
+        // Pakai token yang kita tulis sendiri, bukan hasil baca ulang (balapan dengan pengambil lain).
+        $existing->forceFill(['claim_token' => $token]);
 
         return $existing;
+    }
+
+    /**
+     * Replay respons tersimpan. Status dan content type dikembalikan apa adanya. Bila tidak ada body
+     * JSON tersimpan (204 / non-JSON), replay berbody kosong: controller TIDAK dijalankan ulang.
+     */
+    private function replay(IdempotencyKey $existing): Response
+    {
+        $status = (int) $existing->response_code;
+
+        if ($existing->response_body === null) {
+            $response = response('', $status);
+            if ($existing->response_content_type !== null) {
+                $response->headers->set('Content-Type', $existing->response_content_type);
+            }
+        } else {
+            $response = response()->json($existing->response_body, $status);
+        }
+
+        $response->headers->set(self::REPLAY_HEADER, 'true');
+
+        return $response;
+    }
+
+    /** Hapus klaim kita saja (fencing: token harus cocok). */
+    private function releaseClaim(int $id, string $token): void
+    {
+        DB::table('idempotency_keys')
+            ->where('id', $id)
+            ->where('claim_token', $token)
+            ->where('status', 'processing')
+            ->delete();
+    }
+
+    private function isDuplicateKey(QueryException $exception): bool
+    {
+        $sqlState = (string) ($exception->errorInfo[0] ?? $exception->getCode());
+        $driverCode = (int) ($exception->errorInfo[1] ?? 0);
+
+        return $sqlState === self::SQLSTATE_INTEGRITY && $driverCode === self::MYSQL_DUPLICATE_KEY;
+    }
+
+    /** Body dianggap JSON bila content type json dan body ter-decode menjadi array. */
+    private function isJsonBody(Response $response): bool
+    {
+        if ($response->getStatusCode() === 204) {
+            return false;
+        }
+
+        $contentType = (string) $response->headers->get('Content-Type');
+        if (! str_contains(strtolower($contentType), 'json')) {
+            return false;
+        }
+
+        return is_array($this->decodeBody($response));
     }
 
     private function inProgress(int $retryAfter = 1): Response
@@ -183,14 +280,15 @@ class EnsureIdempotentMutation
     }
 
     /**
-     * Hash SHA-256 atas method + path + body JSON kanonik. Kunci objek diurutkan rekursif
-     * agar urutan field di klien tidak mengubah hash.
+     * Hash SHA-256 atas user + endpoint (method + path) + body JSON kanonik. Kunci objek diurutkan
+     * rekursif agar urutan field di klien tidak mengubah hash.
      */
-    private function requestHash(Request $request): string
+    private function requestHash(Request $request, ?int $userId): string
     {
         $payload = $this->canonicalize($request->except(['_token']));
+        $scope = ($userId ?? 'anon') . ' ' . $request->method() . ' ' . $request->path();
 
-        return hash('sha256', $request->method() . ' ' . $request->path() . ' ' . json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        return hash('sha256', $scope . ' ' . json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
 
     private function canonicalize(mixed $value): mixed

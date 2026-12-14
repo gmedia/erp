@@ -18,12 +18,18 @@ return new class extends Migration
         Schema::create('idempotency_keys', function (Blueprint $table) {
             $table->id();
             $table->foreignId('company_id')->constrained('companies')->restrictOnDelete();
+            // Pemilik permintaan (null untuk endpoint publik). Ikut dalam hash: kunci yang sama dari
+            // pengguna lain tidak pernah me-replay respons pengguna pertama.
+            $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->char('client_mutation_id', 26);
             $table->string('endpoint', 120);
             $table->char('request_hash', 64);
             $table->enum('status', ['processing', 'completed', 'failed']);
+            // Token fencing: hanya pemegang klaim terakhir yang boleh menulis/menghapus baris.
+            $table->char('claim_token', 26);
             $table->unsignedSmallInteger('response_code')->nullable();
             $table->json('response_body')->nullable();
+            $table->string('response_content_type', 120)->nullable();
             $table->timestamp('locked_at')->nullable();
             $table->timestamps();
 

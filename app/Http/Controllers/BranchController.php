@@ -15,8 +15,12 @@ use App\Http\Resources\Branches\BranchResource;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\IntercompanyTransaction;
+use App\Models\JobApplicant;
+use App\Models\JobVacancy;
 use App\Models\QcInspection;
 use App\Models\QcInspectionPlan;
+use App\Models\ShiftPattern;
+use App\Models\ShiftSwapRequest;
 use App\Models\SubcontractOrder;
 use App\Models\WorkCenter;
 use App\Support\Concurrency\StaleRecordGuard;
@@ -72,12 +76,15 @@ class BranchController extends Controller
     public function update(UpdateBranchRequest $request, Branch $branch): JsonResponse
     {
         $validated = $request->validated();
-        StaleRecordGuard::assertNotStale($branch, $validated);
         unset($validated[StaleRecordGuard::FIELD]);
 
-        $branch->update($validated);
+        StaleRecordGuard::updateIfCurrent(
+            $branch,
+            $request->validated(),
+            fn (Branch $locked) => $locked->update($validated),
+        );
 
-        return (new BranchResource($branch))->response();
+        return (new BranchResource($branch->refresh()))->response();
     }
 
     /**
@@ -103,6 +110,21 @@ class BranchController extends Controller
         // FK work_centers.branch_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
         if (WorkCenter::query()->where('branch_id', $branch->id)->exists()) {
             throw ApiErrorException::translated(422, 'branch.has_work_centers', 'branch.cannot_delete_has_work_centers');
+        }
+
+        // FK shift_patterns/shift_swap_requests.branch_id bersifat RESTRICT (T6D-PR5): tolak 422, bukan 500.
+        if (ShiftPattern::query()->where('branch_id', $branch->id)->exists()) {
+            throw ApiErrorException::translated(422, 'branch.has_shift_patterns', 'branch.cannot_delete_has_shift_patterns');
+        }
+
+        if (ShiftSwapRequest::query()->where('branch_id', $branch->id)->exists()) {
+            throw ApiErrorException::translated(422, 'branch.has_shift_swap_requests', 'branch.cannot_delete_has_shift_swap_requests');
+        }
+
+        // FK job_vacancies/job_applicants.branch_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
+        if (JobVacancy::query()->where('branch_id', $branch->id)->exists()
+            || JobApplicant::query()->where('branch_id', $branch->id)->exists()) {
+            throw ApiErrorException::translated(422, 'recruitment.branch_in_use', 'recruitment.branch_in_use');
         }
 
         return $this->destroyModel($branch);

@@ -56,6 +56,7 @@ export interface QueueRecord {
     lastError: string | null;
     /** Kode galat stabil dari backend (`error_code`), bila ada. */
     lastErrorCode: string | null;
+    syncingAt: number | null;
     /** Body terenkripsi; null untuk method tanpa body. */
     body: EncryptedPayload | null;
 }
@@ -115,6 +116,7 @@ export async function enqueueMutation(
         updatedAt: now,
         lastError: null,
         lastErrorCode: null,
+        syncingAt: null,
         body,
     };
 
@@ -129,10 +131,25 @@ export async function getQueueRecord(
     return getRecord<QueueRecord>(QUEUE_STORE, clientMutationId);
 }
 
+// Record rusak tidak pernah ditampilkan atau dikirim; pemindahannya dilakukan restoreQueue().
 export async function listQueueRecords(): Promise<QueueRecord[]> {
-    const records = await getAllRecords<QueueRecord>(QUEUE_STORE);
+    const stored = await getAllRecords<unknown>(QUEUE_STORE);
+    const verified: QueueRecord[] = [];
+    for (const entry of stored) {
+        const verdict = await verifyStoredRecord(entry);
+        if (verdict.ok) {
+            verified.push(stripSeal(entry));
+        }
+    }
 
-    return records.sort((a, b) => a.createdAt - b.createdAt);
+    return verified.sort((a, b) => a.createdAt - b.createdAt);
+}
+
+function stripSeal(entry: unknown): QueueRecord {
+    const copy = { ...(entry as Record<string, unknown>) };
+    delete copy.checksum;
+
+    return copy as unknown as QueueRecord;
 }
 
 export interface RestoreReport {
@@ -141,6 +158,7 @@ export interface RestoreReport {
     reasons: IntegrityFailureReason[];
 }
 
+// Korupsi dipindah ke karantina, tidak dihapus, agar data yang bermasalah tetap bisa diperiksa.
 export async function restoreQueue(): Promise<RestoreReport> {
     const stored = await getAllRecords<unknown>(QUEUE_STORE);
     const reasons: IntegrityFailureReason[] = [];
@@ -228,15 +246,24 @@ export async function removeQueueRecord(
     await deleteRecord(QUEUE_STORE, clientMutationId);
 }
 
-/**
- * Kirim ulang record yang gagal/konflik atas permintaan pengguna. Attempts direset agar backoff
- * dan batas MAX_ATTEMPTS dimulai lagi. Hanya untuk status failed/conflict; lainnya diabaikan.
- */
+async function loadVerified(
+    clientMutationId: string,
+): Promise<QueueRecord | undefined> {
+    const stored = await getRecord<unknown>(QUEUE_STORE, clientMutationId);
+    if (stored === undefined) {
+        return undefined;
+    }
+    const verdict = await verifyStoredRecord(stored);
+
+    return verdict.ok ? stripSeal(stored) : undefined;
+}
+
+// Hanya failed/conflict yang boleh diulang manual; attempts direset agar backoff dimulai lagi.
 export async function retryNow(
     clientMutationId: string,
     now: number = Date.now(),
 ): Promise<QueueRecord | undefined> {
-    const current = await getRecord<QueueRecord>(QUEUE_STORE, clientMutationId);
+    const current = await loadVerified(clientMutationId);
     if (
         !current ||
         (current.status !== 'failed' && current.status !== 'conflict')
@@ -257,18 +284,15 @@ export async function retryNow(
     );
 }
 
-/**
- * Buang record yang konflik/gagal. HANYA diizinkan untuk status tersebut: record pending/syncing
- * tidak boleh dibuang agar tidak ada data yang hilang tanpa sengaja.
- */
+// Record pending/syncing tidak boleh dibuang: mencegah kehilangan data tanpa sengaja.
 export async function discardRecord(
     clientMutationId: string,
 ): Promise<boolean> {
-    const current = await getRecord<QueueRecord>(QUEUE_STORE, clientMutationId);
-    if (!current) {
-        return false;
-    }
-    if (current.status !== 'failed' && current.status !== 'conflict') {
+    const current = await loadVerified(clientMutationId);
+    if (
+        !current ||
+        (current.status !== 'failed' && current.status !== 'conflict')
+    ) {
         return false;
     }
     await deleteRecord(QUEUE_STORE, clientMutationId);
@@ -281,13 +305,22 @@ export function isDue(record: QueueRecord, now: number): boolean {
     return record.status === 'pending' && record.nextAttemptAt <= now;
 }
 
+export const STALE_SYNCING_MS = 120_000;
+
+export function isStaleSyncing(record: QueueRecord, now: number): boolean {
+    return (
+        record.status === 'syncing' &&
+        (record.syncingAt === null || now - record.syncingAt > STALE_SYNCING_MS)
+    );
+}
+
 /** Tandai galat jaringan/5xx: naikkan attempts dan jadwalkan backoff, sampai batas MAX_ATTEMPTS. */
 export async function markRetryable(
     clientMutationId: string,
     error: string,
     now: number = Date.now(),
 ): Promise<QueueRecord | undefined> {
-    const current = await getRecord<QueueRecord>(QUEUE_STORE, clientMutationId);
+    const current = await loadVerified(clientMutationId);
     if (!current) {
         return undefined;
     }

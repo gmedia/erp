@@ -127,6 +127,121 @@ export function resolveOperationRoute(
     return canQueueOffline(key) ? 'queue' : 'blocked';
 }
 
+export interface StocktakeCountLine {
+    product_id: number;
+    unit_id: number;
+    system_quantity: number | string;
+    counted_quantity: number | string | null;
+    notes?: string | null;
+}
+
+// Replace semantics: the backend deletes any line missing from `items`, so always send the full list.
+export function buildSaveCountsBody(
+    currentItems: readonly StocktakeCountLine[],
+    edited: StocktakeCountLine,
+    expectedUpdatedAt: string | null,
+): {
+    items: StocktakeCountLine[];
+    expected_updated_at: string | null;
+} {
+    const hasLine = currentItems.some(
+        (line) => line.product_id === edited.product_id,
+    );
+    const merged = hasLine
+        ? currentItems.map((line) =>
+              line.product_id === edited.product_id ? edited : line,
+          )
+        : [...currentItems, edited];
+
+    return { items: merged, expected_updated_at: expectedUpdatedAt };
+}
+
+/**
+ * Baris form stocktake: id berupa string dari select async, sehingga harus dinormalkan ke
+ * numerik sebelum dikirim.
+ */
+export interface StocktakeFormLine {
+    product_id: string | number;
+    unit_id: string | number;
+    system_quantity: number | string;
+    counted_quantity: number | string | null | undefined;
+    notes?: string | null;
+}
+
+/**
+ * Ubah baris form menjadi bentuk kawat backend. Mengembalikan `null` bila id belum valid
+ * (baris belum lengkap sehingga tidak boleh dikirim).
+ */
+export function toStocktakeCountLine(
+    line: StocktakeFormLine,
+): StocktakeCountLine | null {
+    const productId = Number(line.product_id);
+    const unitId = Number(line.unit_id);
+
+    if (!Number.isInteger(productId) || productId <= 0) {
+        return null;
+    }
+    if (!Number.isInteger(unitId) || unitId <= 0) {
+        return null;
+    }
+
+    return {
+        product_id: productId,
+        unit_id: unitId,
+        system_quantity: line.system_quantity,
+        counted_quantity: line.counted_quantity ?? null,
+        notes: line.notes ?? null,
+    };
+}
+
+export function buildStocktakeSaveCountsPayload(
+    currentItems: readonly StocktakeFormLine[],
+    edited: StocktakeFormLine,
+    expectedUpdatedAt: string | null,
+): ReturnType<typeof buildSaveCountsBody> | null {
+    const editedLine = toStocktakeCountLine(edited);
+    if (!editedLine) {
+        return null;
+    }
+
+    const current = currentItems
+        .map((line) => toStocktakeCountLine(line))
+        .filter((line): line is StocktakeCountLine => line !== null);
+
+    return buildSaveCountsBody(current, editedLine, expectedUpdatedAt);
+}
+
+export type OfflineSyncState = 'none' | 'pending' | 'conflict' | 'failed';
+
+export interface SyncRecordLike {
+    url: string;
+    status: OfflineOperationStatus;
+}
+
+export function summarizeSyncState(
+    records: readonly SyncRecordLike[],
+    url: string,
+): OfflineSyncState {
+    const mine = records.filter((record) => record.url === url);
+
+    if (mine.some((record) => record.status === 'conflict')) {
+        return 'conflict';
+    }
+    if (mine.some((record) => record.status === 'failed')) {
+        return 'failed';
+    }
+    if (
+        mine.some(
+            (record) =>
+                record.status === 'pending' || record.status === 'syncing',
+        )
+    ) {
+        return 'pending';
+    }
+
+    return 'none';
+}
+
 /**
  * Urutan pengiriman antar operasi dalam satu kelompok: operasi yang lebih awal di `ordered`
  * (mis. simpan hitungan sebelum submit) harus lolos dahulu. Mengembalikan indeks prioritas.
@@ -139,6 +254,30 @@ export const OPERATION_PRIORITY: Readonly<Record<OfflineOperationKey, number>> =
         'goodsReceipt.saveDraft': 0,
         'goodsReceipt.post': 1,
     };
+
+export interface DocumentOperationInput {
+    entity: 'stocktake' | 'goodsReceipt';
+    status: string | null | undefined;
+    documentId: number | string | null;
+}
+
+export function resolveDocumentOperation(
+    input: DocumentOperationInput,
+): OfflineOperationKey | null {
+    if (input.documentId === null || input.documentId === undefined) {
+        return null;
+    }
+
+    if (input.entity === 'stocktake') {
+        return input.status === 'completed'
+            ? 'stocktake.submit'
+            : 'stocktake.saveDraft';
+    }
+
+    return input.status === 'confirmed'
+        ? 'goodsReceipt.post'
+        : 'goodsReceipt.saveDraft';
+}
 
 /**
  * Susun ulang daftar operasi tertunda agar hitungan/draft selalu sebelum submit/posting untuk

@@ -3,7 +3,7 @@
 import { createEntityCrudPage } from '@/components/common/EntityCrudPage';
 import ImportDialog from '@/components/common/ImportDialog';
 import { useTranslation } from '@/contexts/i18n-context';
-import { assetConfig } from '@/utils/entityConfigs';
+import { assetConfig } from '@/utils/entity-configs/asset';
 
 function AssetImportAction() {
     const { t } = useTranslation();

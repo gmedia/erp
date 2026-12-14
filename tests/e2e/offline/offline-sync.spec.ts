@@ -115,6 +115,25 @@ async function gotoApp(page: Page): Promise<void> {
             },
         )
         .toBe(true);
+    // Namespace IndexedDB diikat setelah /api/me; sebelum itu tulis ditolak (race dengan login).
+    await expect
+        .poll(
+            () =>
+                page.evaluate(async () => {
+                    try {
+                        await window.__erpOffline!.snapshot();
+                        return true;
+                    } catch {
+                        return false;
+                    }
+                }),
+            {
+                message:
+                    'namespace offline belum terikat setelah login (/api/me)',
+                timeout: 30_000,
+            },
+        )
+        .toBe(true);
 }
 
 function indicator(page: Page) {
@@ -164,7 +183,6 @@ function itemsBody(stocktakeId: number, counted: number) {
 test.describe('Antrean offline: sinkronisasi', () => {
     test('1. enqueue saat offline, indikator pending, lalu online: tersinkron tepat sekali', async ({
         page,
-        context,
         request,
     }) => {
         await gotoApp(page);
@@ -217,7 +235,6 @@ test.describe('Antrean offline: sinkronisasi', () => {
 
     test('2. antrean bertahan setelah reload saat offline, lalu sinkron saat online', async ({
         page,
-        context,
         request,
     }) => {
         await gotoApp(page);
@@ -304,6 +321,16 @@ test.describe('Antrean offline: sinkronisasi', () => {
             'data-state-sync',
             'conflict',
         );
+        await indicator(page).click();
+        const conflictRow = page.getByTestId('sync-queue-item');
+        await expect(conflictRow).toHaveCount(1);
+        await expect(conflictRow).toHaveAttribute('data-status', 'conflict');
+        await expect(
+            conflictRow.getByRole('button', { name: /retry|coba lagi/i }),
+        ).toBeVisible();
+        await expect(
+            conflictRow.getByRole('button', { name: /discard|buang/i }),
+        ).toBeVisible();
         const items = await readItems(request, headers, stocktake.id);
         expect(
             items,

@@ -3,8 +3,8 @@
  *
  * Memasang `window.__erpOffline` agar spec Playwright bisa mengantrekan mutasi lewat jalur
  * offline yang SAMA dengan aplikasi (queue.ts `enqueueMutation`, replay.ts `flushQueue`,
- * send.ts `sendQueuedItemOverHttp`). Tidak ada logika antrean duplikat di sini: setiap metode
- * hanya meneruskan ke fungsi produksi.
+ * pengirim produksi `axiosMutationSender` di bootstrap.ts). Tidak ada logika antrean duplikat
+ * di sini: setiap metode hanya meneruskan ke fungsi produksi.
  *
  * Gating (dikunci saat build oleh Vite, sehingga cabang produksi menjadi dead code):
  * - Aktif bila `import.meta.env.DEV` (dev server) ATAU `import.meta.env.VITE_E2E === '1'`
@@ -12,9 +12,11 @@
  * - Build produksi biasa (`npm run build` tanpa VITE_E2E) TIDAK memasang apa pun dan string
  *   `__erpOffline` tidak muncul di bundle. Diverifikasi di PR handoff.
  *
- * Jangan memanggil dari kode produk. Hanya `OfflineSyncBootstrap` yang memasangnya.
+ * Jangan memanggil dari kode produk. Hanya `installOfflineTestSeam` (dipanggil dari bootstrap
+ * aplikasi) yang memasangnya.
  */
 
+import { axiosMutationSender } from './bootstrap';
 import {
     enqueueMutation,
     listQueueRecords,
@@ -23,7 +25,6 @@ import {
     type QueueRecord,
 } from './queue';
 import { flushQueue } from './replay';
-import { sendQueuedItemOverHttp } from './send';
 import { ulid } from './ulid';
 
 export interface OfflineTestSeam {
@@ -63,7 +64,7 @@ export function createOfflineTestSeam(): OfflineTestSeam {
             });
         },
         async flush() {
-            await flushQueue(sendQueuedItemOverHttp);
+            await flushQueue(axiosMutationSender);
         },
         async snapshot() {
             const records = await listQueueRecords();

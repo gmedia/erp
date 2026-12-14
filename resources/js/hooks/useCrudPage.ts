@@ -1,16 +1,30 @@
 'use client';
 
+import { useOptionalTranslation } from '@/contexts/i18n-context';
 import { useCrudFilters, type FilterState } from '@/hooks/useCrudFilters';
 import { useCrudMutations } from '@/hooks/useCrudMutations';
 import { useCrudQuery } from '@/hooks/useCrudQuery';
+import {
+    OfflineOperationBlockedError,
+    useOfflineOperation,
+} from '@/hooks/useOfflineOperation';
 import {
     useConsumeAssistantDraftPrefill,
     type AssistantDraftType,
     type DraftActionItem,
 } from '@/lib/assistant-draft-prefill';
 import axios from '@/lib/axios';
+import { type OfflineOperationKey } from '@/lib/offline/operations';
 import { handleApiError, type ApiError } from '@/utils/errorHandling';
+import { translateOr } from '@/utils/i18nFallback';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+
+function readUpdatedAt(item: object): string | null {
+    const value = (item as { updated_at?: unknown }).updated_at;
+
+    return typeof value === 'string' && value !== '' ? value : null;
+}
 
 export interface CrudPageConfig<
     T extends object,
@@ -30,6 +44,14 @@ export interface CrudPageConfig<
     onError?: (error: ApiError) => void;
     /** Dipanggil setelah create/update/delete sukses (mis. invalidasi query turunan). */
     onMutationSuccess?: () => void;
+    /**
+     * Opt-in: petakan submit edit ke operasi offline (stocktake/GR). Mengembalikan `null` untuk
+     * jalur CRUD biasa, sehingga modul lain tidak berubah.
+     */
+    resolveOfflineOperation?: (
+        data: unknown,
+        selectedItem: T,
+    ) => OfflineOperationKey | null;
 
     loadDetailOnEdit?: boolean;
     detailLoadErrorMessage?: string;
@@ -231,6 +253,9 @@ export function useCrudPage<
         setItemToDelete(item);
     }, []);
 
+    const offlineOperation = useOfflineOperation<unknown>();
+    const { t } = useOptionalTranslation();
+
     const handleFormSubmit = useCallback(
         (data: FormData) => {
             const identifierKey = config.identifierKey || 'id';
@@ -239,6 +264,64 @@ export function useCrudPage<
                     string,
                     unknown
                 >;
+                const operation = config.resolveOfflineOperation?.(
+                    data,
+                    selectedItem,
+                );
+                if (operation) {
+                    const documentId = selectedItemRecord[identifierKey] as
+                        | string
+                        | number;
+                    void offlineOperation
+                        .run({
+                            operation,
+                            documentId,
+                            body: data,
+                            expectedUpdatedAt: readUpdatedAt(selectedItem),
+                        })
+                        .then((result) => {
+                            if (result.queued) {
+                                toast.info(
+                                    translateOr(
+                                        t,
+                                        'crud_toast.queued_offline',
+                                        `${config.entityName} saved offline. It will sync when you are back online.`,
+                                        { entity: config.entityName },
+                                    ),
+                                );
+                            } else {
+                                toast.success(
+                                    translateOr(
+                                        t,
+                                        'crud_toast.updated',
+                                        `${config.entityName} updated successfully`,
+                                        { entity: config.entityName },
+                                    ),
+                                );
+                            }
+                            setIsFormOpen(false);
+                            setSelectedItem(null);
+                            config.onUpdateSuccess?.();
+                        })
+                        .catch((error: unknown) => {
+                            if (error instanceof OfflineOperationBlockedError) {
+                                toast.error(
+                                    translateOr(
+                                        t,
+                                        'offline.blocked_online_only',
+                                        'This action needs an internet connection. Connect and try again.',
+                                    ),
+                                );
+                                return;
+                            }
+                            const parsed = handleApiError(
+                                error,
+                                `Failed to update ${config.entityName}`,
+                            );
+                            config.onError?.(parsed);
+                        });
+                    return;
+                }
                 updateMutation.mutate(
                     {
                         id: selectedItemRecord[identifierKey] as
@@ -265,7 +348,14 @@ export function useCrudPage<
                 });
             }
         },
-        [selectedItem, updateMutation, createMutation, config],
+        [
+            selectedItem,
+            updateMutation,
+            createMutation,
+            offlineOperation,
+            config,
+            t,
+        ],
     );
 
     const handleDeleteConfirm = useCallback(() => {
@@ -364,7 +454,7 @@ export function useCrudPage<
 
         // Mutation states
         isCreating: createMutation.isPending,
-        isUpdating: updateMutation.isPending,
+        isUpdating: updateMutation.isPending || offlineOperation.isPending,
         isDeleting: deleteMutation.isPending,
 
         // Computed values

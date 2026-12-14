@@ -312,7 +312,9 @@ test('EntityStateController dan EntityApprovalHistoryController mengikuti config
 });
 
 test('frontend tidak membangun URL dari id mentah untuk 52 entitas', function () {
-    $entityConfigs = file_get_contents(base_path('resources/js/utils/entityConfigs.ts'));
+    $entityConfigs = collect(File::files(resource_path('js/utils/entity-configs')))
+        ->map(fn ($file) => file_get_contents($file->getPathname()))
+        ->implode("\n");
 
     expect($entityConfigs)->toBeString()
         ->and($entityConfigs)->not->toMatch('/identifierKey:\s*[\'"]id[\'"]/');

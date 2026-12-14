@@ -168,6 +168,7 @@ beforeEach(() => {
     memory = createMemoryIndexedDb();
     globalThis.indexedDB = { open: () => memory.open() };
     dbMod.resetOfflineDbCacheForTests();
+    dbMod.setOfflineNamespace({ company: 'tenant-contoh', userId: 1 });
     cryptoMod.clearQueueKeyCacheForTests();
     telemetry.resetSessionTelemetry();
 });

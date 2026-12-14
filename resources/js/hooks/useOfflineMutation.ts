@@ -10,14 +10,10 @@ import {
     type QueueRecord,
 } from '@/lib/offline/queue';
 import {
-    flushQueue,
     IDEMPOTENCY_HEADER,
     subscribeReplay,
     type ReplayEvent,
 } from '@/lib/offline/replay';
-import { sendQueuedItemOverHttp } from '@/lib/offline/send';
-import { summarizeSync } from '@/lib/offline/sync-status';
-import { incrementTelemetry } from '@/lib/offline/telemetry';
 import { ulid } from '@/lib/offline/ulid';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
@@ -41,6 +37,7 @@ export interface OfflineMutationInput {
     body?: unknown;
     /** Versi yang dilihat klien (`updated_at`), dikirim sebagai `expected_updated_at` bila ada. */
     expectedUpdatedAt?: string | null;
+    offline?: boolean;
 }
 
 export type OfflineMutationResult<T> =
@@ -49,11 +46,18 @@ export type OfflineMutationResult<T> =
 
 export interface OfflineQueueStatus {
     pending: number;
-    syncing: number;
     conflict: number;
     failed: number;
-    lastEvent: ReplayEvent | null;
     records: QueueRecord[];
+    lastEvent: ReplayEvent | null;
+}
+
+export const OFFLINE_QUEUE_CHANGED_EVENT = 'erp:offline-queue-changed';
+
+export function notifyOfflineQueueChanged(): void {
+    if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event(OFFLINE_QUEUE_CHANGED_EVENT));
+    }
 }
 
 function isNetworkError(error: unknown): boolean {
@@ -116,7 +120,6 @@ export function useOfflineMutation<T = unknown>() {
                     url: input.url,
                     body,
                 });
-                incrementTelemetry('enqueued');
 
                 return { queued: true, clientMutationId };
             }
@@ -133,11 +136,10 @@ export function useOfflineMutation<T = unknown>() {
 export function useOfflineQueueStatus(): OfflineQueueStatus {
     const [status, setStatus] = useState<OfflineQueueStatus>({
         pending: 0,
-        syncing: 0,
         conflict: 0,
         failed: 0,
-        lastEvent: null,
         records: [],
+        lastEvent: null,
     });
 
     useEffect(() => {
@@ -148,14 +150,14 @@ export function useOfflineQueueStatus(): OfflineQueueStatus {
             if (!active) {
                 return;
             }
-            const counts = summarizeSync(records, readOnline());
             setStatus({
-                pending: counts.pending,
-                syncing: counts.syncing,
-                conflict: counts.conflict,
-                failed: counts.failed,
-                lastEvent,
+                pending: records.filter(
+                    (r) => r.status === 'pending' || r.status === 'syncing',
+                ).length,
+                conflict: records.filter((r) => r.status === 'conflict').length,
+                failed: records.filter((r) => r.status === 'failed').length,
                 records,
+                lastEvent,
             });
         };
 
@@ -165,44 +167,37 @@ export function useOfflineQueueStatus(): OfflineQueueStatus {
                 void refresh(event);
             }
         });
-        const onConnectivity = () => void refresh(null);
-        window.addEventListener('online', onConnectivity);
-        window.addEventListener('offline', onConnectivity);
+        const onQueueChanged = () => void refresh(null);
+        window.addEventListener(OFFLINE_QUEUE_CHANGED_EVENT, onQueueChanged);
 
         return () => {
             active = false;
             unsubscribe();
-            window.removeEventListener('online', onConnectivity);
-            window.removeEventListener('offline', onConnectivity);
+            window.removeEventListener(
+                OFFLINE_QUEUE_CHANGED_EVENT,
+                onQueueChanged,
+            );
         };
     }, []);
 
     return status;
 }
 
-function readOnline(): boolean {
-    return typeof navigator === 'undefined' ? true : navigator.onLine;
-}
-
+// Retry/discard hanya berlaku untuk failed/conflict (dijaga di queue.ts).
 export function useOfflineQueueActions() {
-    const queryClient = useQueryClient();
-
     const retry = useCallback(async (clientMutationId: string) => {
-        await retryNow(clientMutationId);
-        void flushQueue(sendQueuedItemOverHttp).catch(() => undefined);
+        const next = await retryNow(clientMutationId);
+        notifyOfflineQueueChanged();
+
+        return next;
     }, []);
 
-    const discard = useCallback(
-        async (clientMutationId: string) => {
-            const removed = await discardRecord(clientMutationId);
-            if (removed) {
-                void queryClient.invalidateQueries();
-            }
+    const discard = useCallback(async (clientMutationId: string) => {
+        const removed = await discardRecord(clientMutationId);
+        notifyOfflineQueueChanged();
 
-            return removed;
-        },
-        [queryClient],
-    );
+        return removed;
+    }, []);
 
     return { retry, discard };
 }

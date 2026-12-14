@@ -16,11 +16,18 @@ use App\Models\Company;
 use App\Models\ConsolidationElimination;
 use App\Models\ConsolidationRun;
 use App\Models\IntercompanyTransaction;
+use App\Models\JobApplicant;
+use App\Models\JobOffer;
+use App\Models\JobVacancy;
+use App\Models\OvertimeRule;
 use App\Models\PjapConfig;
 use App\Models\PjapSubmission;
 use App\Models\PortalAccount;
 use App\Models\QcInspection;
 use App\Models\QcInspectionPlan;
+use App\Models\ShiftPattern;
+use App\Models\ShiftRotation;
+use App\Models\ShiftSwapRequest;
 use App\Models\SubcontractComponentIssue;
 use App\Models\SubcontractOrder;
 use App\Models\WarehouseBin;
@@ -193,6 +200,13 @@ class CompanyController extends Controller
             throw ApiErrorException::translated(422, 'company.has_subsidiaries', 'company.cannot_delete_has_subsidiaries');
         }
 
+        // FK job_vacancies/job_applicants/job_offers.company_id bersifat RESTRICT: tolak 422 in-use, bukan 500.
+        if (JobVacancy::query()->where('company_id', $company->id)->exists()
+            || JobApplicant::query()->where('company_id', $company->id)->exists()
+            || JobOffer::query()->where('company_id', $company->id)->exists()) {
+            throw ApiErrorException::translated(422, 'recruitment.company_in_use', 'recruitment.company_in_use');
+        }
+
         if (IntercompanyTransaction::referencesMaster('company', (int) $company->id)) {
             throw ApiErrorException::translated(422, 'intercompany.in_use', 'intercompany.in_use');
         }
@@ -218,6 +232,23 @@ class CompanyController extends Controller
         // FK employments.company_id bersifat CASCADE: tanpa guard ini data kepegawaian ikut terhapus diam-diam.
         if ($company->employments()->exists()) {
             throw ApiErrorException::translated(422, 'company.has_employments', 'company.cannot_delete_has_employments');
+        }
+
+        // FK penjadwalan shift (T6D-PR5) bersifat RESTRICT: tolak 422 in-use, bukan 500.
+        if (ShiftPattern::query()->where('company_id', $company->id)->exists()) {
+            throw ApiErrorException::translated(422, 'company.has_shift_patterns', 'company.cannot_delete_has_shift_patterns');
+        }
+
+        if (ShiftRotation::query()->where('company_id', $company->id)->exists()) {
+            throw ApiErrorException::translated(422, 'company.has_shift_rotations', 'company.cannot_delete_has_shift_rotations');
+        }
+
+        if (ShiftSwapRequest::query()->where('company_id', $company->id)->exists()) {
+            throw ApiErrorException::translated(422, 'company.has_shift_swap_requests', 'company.cannot_delete_has_shift_swap_requests');
+        }
+
+        if (OvertimeRule::query()->where('company_id', $company->id)->exists()) {
+            throw ApiErrorException::translated(422, 'company.has_overtime_rules', 'company.cannot_delete_has_overtime_rules');
         }
 
         // FK consolidation_runs/eliminations bersifat RESTRICT: tolak dengan 422 in-use, bukan 500.

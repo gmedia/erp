@@ -3,7 +3,10 @@
 use App\Models\GoodsReceipt;
 use App\Models\InventoryStocktake;
 use App\Models\Product;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseOrderItem;
 use App\Models\Unit;
+use App\Models\Warehouse;
 use App\Support\Concurrency\StaleRecordGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -104,11 +107,14 @@ test('stocktake items sync bumps the parent version so a stale count-line save i
     ];
 
     // Hitungan pertama (versi klien masih valid) berhasil dan menaikkan versi induk.
-    postJson("/api/inventory-stocktakes/{$stocktake->id}/items", $line + [
+    $response = postJson("/api/inventory-stocktakes/{$stocktake->id}/items", $line + [
         StaleRecordGuard::FIELD => $seenAt->toIso8601String(),
     ])->assertOk();
 
     expect($stocktake->fresh()->updated_at->greaterThan($seenAt))->toBeTrue();
+    // Respons membawa versi induk terbaru agar klien memakainya sebagai expected_updated_at berikutnya.
+    expect($response->json('updated_at'))
+        ->toBe($stocktake->fresh()->updated_at->toIso8601String());
 
     // Klien kedua yang masih memegang versi lama harus ditolak, bukan menimpa hitungan.
     postJson("/api/inventory-stocktakes/{$stocktake->id}/items", $line + [
@@ -116,6 +122,53 @@ test('stocktake items sync bumps the parent version so a stale count-line save i
     ])
         ->assertStatus(409)
         ->assertJsonPath('error_code', 'stale_record.conflict');
+});
+
+test('stocktake create replays the stored response for the same Idempotency-Key without a second row', function () {
+    $warehouse = Warehouse::factory()->create();
+    $key = offlineKey();
+    $payload = [
+        'warehouse_id' => $warehouse->id,
+        'stocktake_date' => now()->toDateString(),
+        'status' => 'draft',
+    ];
+
+    $first = postJson('/api/inventory-stocktakes', $payload, ['Idempotency-Key' => $key]);
+    $first->assertCreated();
+
+    $replay = postJson('/api/inventory-stocktakes', $payload, ['Idempotency-Key' => $key]);
+    $replay->assertSuccessful();
+    expect($replay->headers->get('Idempotent-Replayed'))->toBe('true');
+    expect(InventoryStocktake::query()->where('warehouse_id', $warehouse->id)->count())->toBe(1);
+});
+
+test('goods receipt create replays the stored response for the same Idempotency-Key without a second row', function () {
+    $purchaseOrder = PurchaseOrder::factory()->create();
+    $poItem = PurchaseOrderItem::factory()->create(['purchase_order_id' => $purchaseOrder->id]);
+    $warehouse = Warehouse::factory()->create();
+    $key = offlineKey();
+    $payload = [
+        'purchase_order_id' => $purchaseOrder->id,
+        'warehouse_id' => $warehouse->id,
+        'receipt_date' => now()->toDateString(),
+        'status' => 'draft',
+        'items' => [[
+            'purchase_order_item_id' => $poItem->id,
+            'product_id' => $poItem->product_id,
+            'unit_id' => $poItem->unit_id,
+            'quantity_received' => '1',
+            'quantity_accepted' => '1',
+            'unit_price' => '1000',
+        ]],
+    ];
+
+    $first = postJson('/api/goods-receipts', $payload, ['Idempotency-Key' => $key]);
+    $first->assertCreated();
+
+    $replay = postJson('/api/goods-receipts', $payload, ['Idempotency-Key' => $key]);
+    $replay->assertSuccessful();
+    expect($replay->headers->get('Idempotent-Replayed'))->toBe('true');
+    expect(GoodsReceipt::query()->where('warehouse_id', $warehouse->id)->count())->toBe(1);
 });
 
 test('goods receipt update replays the stored response for the same Idempotency-Key', function () {

@@ -354,6 +354,21 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'performance',
+                'display_name' => 'Performance Appraisal',
+                'child' => [
+                    ['name' => 'performance.cycle.create', 'display_name' => 'Create Appraisal Cycle', 'child' => []],
+                    ['name' => 'performance.cycle.edit', 'display_name' => 'Edit Appraisal Cycle', 'child' => []],
+                    ['name' => 'performance.cycle.delete', 'display_name' => 'Delete Appraisal Cycle', 'child' => []],
+                    ['name' => 'performance.appraisal.create', 'display_name' => 'Create Employee Appraisal', 'child' => []],
+                    ['name' => 'performance.appraisal.edit', 'display_name' => 'Edit Employee Appraisal', 'child' => []],
+                    ['name' => 'performance.appraisal.delete', 'display_name' => 'Delete Employee Appraisal', 'child' => []],
+                    ['name' => 'performance.indicator.create', 'display_name' => 'Create KPI Indicator', 'child' => []],
+                    ['name' => 'performance.indicator.edit', 'display_name' => 'Edit KPI Indicator', 'child' => []],
+                    ['name' => 'performance.indicator.delete', 'display_name' => 'Delete KPI Indicator', 'child' => []],
+                ],
+            ],
+            [
                 'name' => 'customer',
                 'display_name' => 'Customer',
                 'child' => [
@@ -1834,6 +1849,16 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'biometric_device',
+                'display_name' => 'Biometric Device',
+                'child' => [
+                    ['name' => 'biometric_device.create', 'display_name' => 'Create Biometric Device', 'child' => []],
+                    ['name' => 'biometric_device.edit', 'display_name' => 'Edit Biometric Device', 'child' => []],
+                    ['name' => 'biometric_device.delete', 'display_name' => 'Delete Biometric Device', 'child' => []],
+                    ['name' => 'biometric_log', 'display_name' => 'View Biometric Attendance Logs', 'child' => []],
+                ],
+            ],
+            [
                 'name' => 'hr_leave',
                 'display_name' => 'HR Leave',
                 'child' => [
@@ -1854,6 +1879,21 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'shift_schedule',
+                'display_name' => 'Shift Schedule',
+                'child' => [
+                    ['name' => 'shift_schedule.pattern.create', 'display_name' => 'Create Shift Pattern', 'child' => []],
+                    ['name' => 'shift_schedule.pattern.edit', 'display_name' => 'Edit Shift Pattern', 'child' => []],
+                    ['name' => 'shift_schedule.pattern.delete', 'display_name' => 'Delete Shift Pattern', 'child' => []],
+                    ['name' => 'shift_schedule.rotation.create', 'display_name' => 'Create Shift Rotation', 'child' => []],
+                    ['name' => 'shift_schedule.rotation.edit', 'display_name' => 'Edit Shift Rotation', 'child' => []],
+                    ['name' => 'shift_schedule.rotation.delete', 'display_name' => 'Delete Shift Rotation', 'child' => []],
+                    ['name' => 'shift_schedule.swap.create', 'display_name' => 'Create Shift Swap', 'child' => []],
+                    ['name' => 'shift_schedule.swap.edit', 'display_name' => 'Edit Shift Swap', 'child' => []],
+                    ['name' => 'shift_schedule.swap.delete', 'display_name' => 'Delete Shift Swap', 'child' => []],
+                ],
+            ],
+            [
                 'name' => 'hr_payroll',
                 'display_name' => 'HR Payroll',
                 'child' => [
@@ -1870,6 +1910,21 @@ class PermissionSeeder extends Seeder
                     ['name' => 'hr_payroll.calculate', 'display_name' => 'Calculate HR Payroll Run', 'child' => []],
                     ['name' => 'hr_payroll.submit', 'display_name' => 'Submit HR Payroll Run', 'child' => []],
                     ['name' => 'hr_payroll.export_bank', 'display_name' => 'Export HR Payroll Bank Transfer', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'recruitment',
+                'display_name' => 'Recruitment',
+                'child' => [
+                    ['name' => 'recruitment.vacancy.create', 'display_name' => 'Create Recruitment Vacancy', 'child' => []],
+                    ['name' => 'recruitment.vacancy.edit', 'display_name' => 'Edit Recruitment Vacancy', 'child' => []],
+                    ['name' => 'recruitment.vacancy.delete', 'display_name' => 'Delete Recruitment Vacancy', 'child' => []],
+                    ['name' => 'recruitment.applicant.create', 'display_name' => 'Create Recruitment Applicant', 'child' => []],
+                    ['name' => 'recruitment.applicant.edit', 'display_name' => 'Edit Recruitment Applicant', 'child' => []],
+                    ['name' => 'recruitment.applicant.delete', 'display_name' => 'Delete Recruitment Applicant', 'child' => []],
+                    ['name' => 'recruitment.offer.create', 'display_name' => 'Create Recruitment Offer', 'child' => []],
+                    ['name' => 'recruitment.offer.edit', 'display_name' => 'Edit Recruitment Offer', 'child' => []],
+                    ['name' => 'recruitment.offer.delete', 'display_name' => 'Delete Recruitment Offer', 'child' => []],
                 ],
             ],
             [

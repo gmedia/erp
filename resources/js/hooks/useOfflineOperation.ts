@@ -76,6 +76,7 @@ export function useOfflineOperation<T = unknown>() {
                 url: buildOperationUrl(input.operation, input.documentId),
                 body: input.body,
                 expectedUpdatedAt: input.expectedUpdatedAt ?? null,
+                offline: descriptor.offline,
             });
         },
         [mutation],

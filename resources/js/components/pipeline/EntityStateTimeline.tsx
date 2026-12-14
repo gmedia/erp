@@ -8,8 +8,8 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useEntityPipeline } from '@/hooks/useEntityPipeline';
+import { getRegisteredIcon } from '@/lib/icon-map';
 import { formatDateTimeByRegionalSettings } from '@/utils/date-format';
-import * as LucideIcons from 'lucide-react';
 import { Activity } from 'lucide-react';
 import { useEffect } from 'react';
 
@@ -23,11 +23,7 @@ export function EntityStateTimeline({ entityType, entityId }: Readonly<Props>) {
         entityType,
         entityId,
     );
-    const iconRegistry = LucideIcons as unknown as Record<
-        string,
-        LucideIcons.LucideIcon
-    >;
-    const CommentIcon = iconRegistry.MessageCircle ?? Activity;
+    const CommentIcon = getRegisteredIcon('MessageCircle') ?? Activity;
 
     useEffect(() => {
         void fetchTimeline();
@@ -73,9 +69,9 @@ export function EntityStateTimeline({ entityType, entityId }: Readonly<Props>) {
                         {timeline.map((entry, idx) => {
                             const isInitial = idx === timeline.length - 1;
                             const IconComponent =
-                                (entry.to_state?.icon
-                                    ? iconRegistry[entry.to_state.icon]
-                                    : undefined) ?? Activity;
+                                getRegisteredIcon(
+                                    entry.to_state?.icon ?? null,
+                                ) ?? Activity;
 
                             return (
                                 <div key={entry.id} className="relative">

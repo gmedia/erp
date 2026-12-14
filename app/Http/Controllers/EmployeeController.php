@@ -9,6 +9,7 @@ use App\Actions\Employees\IndexEmployeesAction;
 use App\Actions\Employees\SyncEmployeePermissionsAction;
 use App\Actions\Uploads\ConsumeImportSpreadsheetAction;
 use App\Domain\Employees\EmployeeFilterService;
+use App\Exceptions\ApiErrorException;
 use App\Http\Requests\Employees\CheckEmployeeImportStructureRequest;
 use App\Http\Requests\Employees\ExportEmployeeRequest;
 use App\Http\Requests\Employees\ImportEmployeeRequest;
@@ -19,8 +20,11 @@ use App\Http\Requests\Employees\UpdateEmployeeRequest;
 use App\Http\Resources\Employees\EmployeeCollection;
 use App\Http\Resources\Employees\EmployeeResource;
 use App\Models\Employee;
+use App\Models\ShiftRotation;
+use App\Models\ShiftSwapRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Controller for employee management operations.
@@ -98,7 +102,32 @@ class EmployeeController extends Controller
      */
     public function destroy(Employee $employee): JsonResponse
     {
-        return $this->destroyModel($employee);
+        return DB::transaction(function () use ($employee): JsonResponse {
+            /** @var Employee $locked */
+            $locked = Employee::query()->whereKey($employee->id)->lockForUpdate()->firstOrFail();
+
+            // Karyawan yang memiliki riwayat penilaian kinerja tidak boleh dihapus (FK restrict, UU PDP).
+            if ($locked->appraisals()->exists()) {
+                throw ApiErrorException::translated(422, 'employee.in_use', 'employee.in_use');
+            }
+
+            // FK shift_rotations.employee_id dan shift_swap_requests.requester/target_employee_id bersifat RESTRICT
+            // (T6D-PR5): tolak 422 in-use, bukan 500.
+            if (ShiftRotation::query()->where('employee_id', $locked->id)->exists()
+                || ShiftSwapRequest::query()
+                    ->where('requester_employee_id', $locked->id)
+                    ->orWhere('target_employee_id', $locked->id)
+                    ->exists()) {
+                throw ApiErrorException::translated(422, 'shift_scheduling.employee_in_use', 'shift_scheduling.employee_in_use');
+            }
+
+            // Log punch biometrik menahan karyawan (FK restrict, #1405): 422 terlokalisasi, bukan 500 mentah.
+            if ($locked->biometricAttendanceLogs()->exists()) {
+                throw ApiErrorException::translated(422, 'biometric.employee_in_use', 'biometric.employee_in_use');
+            }
+
+            return $this->destroyModel($locked);
+        });
     }
 
     /**

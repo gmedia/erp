@@ -1998,7 +1998,7 @@ invariant('W7-17 depreciation journal text is generated through i18n in en and i
         ->toContain("__('asset_depreciation_run.");
 
     foreach (['en', 'id'] as $locale) {
-        $strings = json_decode(file_get_contents(lang_path("{$locale}.json")), true, 512, JSON_THROW_ON_ERROR);
+        $strings = translationsAll($locale);
 
         foreach (['asset_depreciation_run.journal_description', 'asset_depreciation_run.memo_expense', 'asset_depreciation_run.memo_accumulated'] as $key) {
             expect(array_key_exists($key, $strings))->toBeTrue("lang/{$locale}.json must define {$key}");

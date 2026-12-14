@@ -41,6 +41,15 @@ const Departments = lazy(() => import('./pages/departments/index'));
 const Positions = lazy(() => import('./pages/positions/index'));
 const Employees = lazy(() => import('./pages/employees/index'));
 const HrLeaves = lazy(() => import('./pages/hr-leaves/index'));
+const RecruitmentVacancies = lazy(
+    () => import('./pages/hr-recruitment/vacancies/index'),
+);
+const RecruitmentApplicants = lazy(
+    () => import('./pages/hr-recruitment/applicants/index'),
+);
+const RecruitmentOffers = lazy(
+    () => import('./pages/hr-recruitment/offers/index'),
+);
 const HrEss = lazy(() => import('./pages/hr-ess/index'));
 const Customers = lazy(() => import('./pages/customers/index'));
 const CustomerCategories = lazy(
@@ -82,6 +91,19 @@ const DocumentSequences = lazy(
 );
 const Warehouses = lazy(() => import('./pages/warehouses/index'));
 const WmsLocations = lazy(() => import('./pages/wms/locations/index'));
+const HrmShiftPatterns = lazy(() => import('./pages/hrm/shift-patterns/index'));
+const HrmShiftRotations = lazy(
+    () => import('./pages/hrm/shift-rotations/index'),
+);
+const HrmShiftSwaps = lazy(() => import('./pages/hrm/shift-swaps/index'));
+const HrmOvertimeRules = lazy(() => import('./pages/hrm/overtime-rules/index'));
+const HrmAppraisalCycles = lazy(
+    () => import('./pages/hrm/appraisal-cycles/index'),
+);
+const HrmKpiIndicators = lazy(() => import('./pages/hrm/kpi-indicators/index'));
+const HrmEmployeeAppraisals = lazy(
+    () => import('./pages/hrm/employee-appraisals/index'),
+);
 const WmsPickWaves = lazy(() => import('./pages/wms/pick-waves/index'));
 const WmsPickList = lazy(() => import('./pages/wms/pick-waves/pick-list'));
 const WmsPickScanner = lazy(() => import('./pages/wms/pick-waves/scan'));
@@ -480,6 +502,30 @@ export default function AppRoutes() {
                     }
                 />
                 <Route
+                    path="/hr/recruitment/vacancies"
+                    element={
+                        <P>
+                            <RecruitmentVacancies />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/hr/recruitment/applicants"
+                    element={
+                        <P>
+                            <RecruitmentApplicants />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/hr/recruitment/offers"
+                    element={
+                        <P>
+                            <RecruitmentOffers />
+                        </P>
+                    }
+                />
+                <Route
                     path="/ess"
                     element={
                         <P>
@@ -670,6 +716,62 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <WmsLocations />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/hrm/shift-patterns"
+                    element={
+                        <P>
+                            <HrmShiftPatterns />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/hrm/shift-rotations"
+                    element={
+                        <P>
+                            <HrmShiftRotations />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/hrm/shift-swaps"
+                    element={
+                        <P>
+                            <HrmShiftSwaps />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/hrm/overtime-rules"
+                    element={
+                        <P>
+                            <HrmOvertimeRules />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/hrm/appraisal-cycles"
+                    element={
+                        <P>
+                            <HrmAppraisalCycles />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/hrm/kpi-indicators"
+                    element={
+                        <P>
+                            <HrmKpiIndicators />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/hrm/employee-appraisals"
+                    element={
+                        <P>
+                            <HrmEmployeeAppraisals />
                         </P>
                     }
                 />

@@ -7,7 +7,7 @@ import {
     type AssistantDraftType,
     type DraftActionItem,
 } from '@/lib/assistant-draft-prefill';
-import { CustomEntityConfig } from '@/utils/entityConfigs';
+import type { CustomEntityConfig } from '@/utils/entity-configs/types';
 import type { SortingState } from '@tanstack/react-table';
 import React, { useMemo } from 'react';
 
