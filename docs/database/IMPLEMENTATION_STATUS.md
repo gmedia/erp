@@ -1,22 +1,22 @@
 # Implementation Status — Database Modules
 
-> **Last updated:** 2026-12-13
+> **Last updated:** 2026-12-14
 >
-> **Empirical repo baseline:** rilis `v1.9.0` (`main @ 71324628`, 2026-12-13) — dihitung ulang dengan perintah
-> `find`/`rg` yang dapat diulang (rekursif, sama dengan `docs/roadmap/erp-competitive-analysis.md` §1.4):
-> `127` berkas route API (`routes/api/*.php`), `175` baris menu (`MenuSeeder`, hasil seed), `80` panduan pengguna
-> (`docs/user-guide-*.md`), `236` model Eloquent (`app/Models`, rekursif; `225` tingkat atas), `305` migrasi
-> (`database/migrations/*.php`), `88` seeder (`database/seeders`, rekursif; `83` tingkat atas), `157` model
-> memakai `HasPublicUlid` (berkas trait tidak dihitung), `1.039` berkas `*Test.php` (`tests/Feature` +
-> `tests/Unit`), `146` direktori E2E (`tests/e2e`, tingkat pertama), dan spec Playwright web + Android mengikuti
-> `.github/workflows/tests.yml` dengan pengecualian `.github/ci/e2e-excluded.txt` (lihat juga
-> `docs/module-registry.md`). Tabel aktif dan jumlah tabel baru pascabiruprint dicatat di bagian *Completed
-> Milestones* dan `docs/roadmap/erp-competitive-analysis.md` §1.4.
+> **Empirical repo baseline:** `main @ 54255951` (2026-12-14, pascarilis `v1.9.0`; post-merge #1399, #1401, #1403,
+> #1406) — dihitung ulang dengan perintah `find`/`rg` yang dapat diulang (rekursif):
+> `131` berkas route API (`routes/api/*.php`), `246` model Eloquent (`app/Models`, rekursif), `167` model
+> memakai `HasPublicUlid` (`rg -l HasPublicUlid app/Models`), `318` migrasi (`database/migrations/*.php`),
+> `88` seeder (`database/seeders`, rekursif), `1.047` berkas `*Test.php` (`tests/Feature` + `tests/Unit`),
+> `146` direktori E2E (`tests/e2e`, tingkat pertama), dan `80` panduan pengguna (`docs/user-guide-*.md`).
+> Spec Playwright web + Android mengikuti `.github/workflows/tests.yml` dengan pengecualian
+> `.github/ci/e2e-excluded.txt` (lihat juga `docs/module-registry.md`). Jumlah `175` baris menu (`MenuSeeder`)
+> tidak dihitung ulang pada refresh ini.
 >
-> **Baseline sebelumnya:** pascabiruprint pra-`v1.9.0` (`main @ b7dedd6e`, 2026-12-11) dan rilis `v1.8.0`
+> **Baseline sebelumnya:** rilis `v1.9.0` (`main @ 71324628`, 2026-12-13: `127` route, `175` menu, `80` panduan,
+> `236` model, `305` migrasi, `88` seeder, `157` model ber-ULID, `1.039` test). Angka rilis `v1.8.0`
 > (`main @ b32f40ad`: `113` route, `158` menu, `74` panduan, `187` model, `241` migrasi, `67` seeder). Angka
-> pascabiruprint `204` model dan `80` seeder dihitung tingkat atas; angka `v1.9.0` di atas dihitung rekursif
-> sehingga tidak sebanding langsung tanpa menyebutkan metodenya.
+> pascabiruprint `204` model dan `80` seeder dihitung tingkat atas; angka `v1.9.0` dihitung rekursif sehingga
+> tidak sebanding langsung tanpa menyebutkan metodenya.
 >
 > **Purpose:** Referensi cepat untuk AI agent dan developer tentang status implementasi setiap modul database. Dokumen ini adalah satu-satunya sumber kebenaran untuk status implementasi — jangan duplikasi informasi ini di file desain individual.
 >
@@ -88,6 +88,10 @@
 | 53 | External Portal Identity — Pelanggan & Pemasok (`T5B-PR1` #1297) | `routes/api/portal.php` | ✅ Implemented (fondasi) | `PortalAccount` (ULID, terpisah dari `User`, terkunci `company_id` + `customer_id`/`supplier_id`), `routes/api/portal.php`, middleware `EnsureExternalPortalContext`; sisa alur portal pelanggan/vendor pada Track 5B |
 | 54 | Bank H2H — AP Disbursement Batches (`T5B-PR10` #1313) | `routes/api/ap-disbursement-batches.php` | ✅ Implemented | `ApDisbursementBatch`, `ApDisbursementBatchItem`; maker-checker (SoD), checksum SHA-256, berkas instruksi bank pada disk privat, unduhan ber-otorisasi; AP Payment `confirmed` terkunci per batch |
 | 55 | Native Retail POS (`T6C-POS-PR1..14`) | `docs/user-guide-pos-retail.md` | ✅ Implemented | `/api/pos/v1` + `pos-backoffice`; `PosTerminal`, `PosAuthSession`, `PosShift`, `PosOrder`, `PosOrderItem`, `PosPayment`, `PosRefund`, `PosRefundItem`, `PosCashMovement`, `PosStockVariance` (10 tabel); `pos_stock_variances` + kliring selisih stok `21160`; pajak Digunggung & B2B CoreTax; Pest `tests/Feature/Pos/` (12 berkas) + E2E `tests/e2e/pos/`; klien Flutter *white-label* di fork `gmedia/erp-pos-client` |
+| 56 | Recruitment / ATS (`T6D-PR1` #1399, `PR2` #1400 in flight) | `docs/user-guide-hrm-talent.md#recruitment` | 🔨 Partial (backend merged) | `JobVacancy`, `Applicant` (`routes/api/recruitment.php`); konversi pelamar ke `Employee`; Pest `tests/Feature/Hrm/RecruitmentTest.php` (`recruitment`); UI `PR2` dan E2E menyusul |
+| 57 | KPI & Performance Appraisal (`T6D-PR3` #1401, `PR4` #1407 in flight) | `docs/user-guide-hrm-talent.md#performance` | 🔨 Partial (backend merged) | `AppraisalCycle`, `KpiIndicator`, `EmployeeAppraisal`, `AppraisalScore` (`routes/api/performance.php`); Pest `tests/Feature/Hrm/PerformanceAppraisal*Test.php` (`performance`); UI `PR4` menyusul |
+| 58 | Complex Shift Scheduling (`T6D-PR5` #1402, `PR6` #1404 in flight) | `docs/user-guide-hrm-talent.md#shift-scheduling` | 🔨 In flight | Pola rotasi, pertukaran shift, dan lembur otomatis di atas `WorkShift`, `AttendanceRecord`, `OvertimeRequest`; belum ter-merge |
+| 59 | Biometric Attendance Connector (`T6D-PR7` #1403, #1406 security) | `docs/user-guide-hrm-talent.md#biometric-attendance` | ✅ Implemented (backend) | `BiometricDevice`, `BiometricAttendanceLog` (`routes/api/biometric.php`, `biometric-ingest.php`); template biometrik tidak disimpan (whitelist payload + batas ukuran #1406); Pest `tests/Feature/Hrm/BiometricAttendanceTest.php` (`biometric`) |
 
 ---
 
