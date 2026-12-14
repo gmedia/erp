@@ -2,8 +2,10 @@
 
 import axiosInstance from '@/lib/axios';
 import {
+    discardRecord,
     enqueueMutation,
     listQueueRecords,
+    retryNow,
     type QueueMethod,
     type QueueRecord,
 } from '@/lib/offline/queue';
@@ -15,7 +17,7 @@ import {
 import { ulid } from '@/lib/offline/ulid';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 /**
  * Pembungkus mutasi TanStack (T5C2-PR1, #1368).
@@ -46,7 +48,16 @@ export interface OfflineQueueStatus {
     pending: number;
     conflict: number;
     failed: number;
+    records: QueueRecord[];
     lastEvent: ReplayEvent | null;
+}
+
+export const OFFLINE_QUEUE_CHANGED_EVENT = 'erp:offline-queue-changed';
+
+export function notifyOfflineQueueChanged(): void {
+    if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event(OFFLINE_QUEUE_CHANGED_EVENT));
+    }
 }
 
 function isNetworkError(error: unknown): boolean {
@@ -127,6 +138,7 @@ export function useOfflineQueueStatus(): OfflineQueueStatus {
         pending: 0,
         conflict: 0,
         failed: 0,
+        records: [],
         lastEvent: null,
     });
 
@@ -144,6 +156,7 @@ export function useOfflineQueueStatus(): OfflineQueueStatus {
                 ).length,
                 conflict: records.filter((r) => r.status === 'conflict').length,
                 failed: records.filter((r) => r.status === 'failed').length,
+                records,
                 lastEvent,
             });
         };
@@ -154,12 +167,37 @@ export function useOfflineQueueStatus(): OfflineQueueStatus {
                 void refresh(event);
             }
         });
+        const onQueueChanged = () => void refresh(null);
+        window.addEventListener(OFFLINE_QUEUE_CHANGED_EVENT, onQueueChanged);
 
         return () => {
             active = false;
             unsubscribe();
+            window.removeEventListener(
+                OFFLINE_QUEUE_CHANGED_EVENT,
+                onQueueChanged,
+            );
         };
     }, []);
 
     return status;
+}
+
+// Retry/discard hanya berlaku untuk failed/conflict (dijaga di queue.ts).
+export function useOfflineQueueActions() {
+    const retry = useCallback(async (clientMutationId: string) => {
+        const next = await retryNow(clientMutationId);
+        notifyOfflineQueueChanged();
+
+        return next;
+    }, []);
+
+    const discard = useCallback(async (clientMutationId: string) => {
+        const removed = await discardRecord(clientMutationId);
+        notifyOfflineQueueChanged();
+
+        return removed;
+    }, []);
+
+    return { retry, discard };
 }

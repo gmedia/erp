@@ -2,17 +2,23 @@
  * Pembungkus IndexedDB tipis untuk antrean offline (T5C2-PR1, #1368). Tanpa dependensi baru.
  *
  * Store:
- * - `queue` : satu record per mutasi tertunda (payload sudah terenkripsi, lihat crypto.ts).
- * - `meta`  : pasangan key/value kecil (mis. penanda versi skema).
+ * - `queue`      : satu record per mutasi tertunda (payload sudah terenkripsi, lihat crypto.ts).
+ * - `meta`       : pasangan key/value kecil (mis. kunci web non-extractable).
+ * - `quarantine` : record yang gagal verifikasi checksum/struktur. Dipindah ke sini (tidak
+ *                  dihapus) agar bisa diperiksa. Lihat integrity.ts.
+ *
+ * Versi 2 hanya menambah store `quarantine` (T5C2-PR3, #1370); upgrade dari v1 tidak mengubah
+ * data yang sudah ada.
  *
  * Semua operasi memakai IDBDatabase langsung; error dilempar apa adanya agar pemanggil bisa
  * memutuskan retry. Modul ini tidak menyimpan state global selain koneksi yang di-cache.
  */
 
 export const OFFLINE_DB_BASE_NAME = 'erp-offline';
-export const OFFLINE_DB_VERSION = 1;
+export const OFFLINE_DB_VERSION = 2;
 export const QUEUE_STORE = 'queue';
 export const META_STORE = 'meta';
+export const QUARANTINE_STORE = 'quarantine';
 
 export interface OfflineNamespace {
     company: string;
@@ -67,6 +73,11 @@ export function openOfflineDb(): Promise<IDBDatabase> {
             }
             if (!db.objectStoreNames.contains(META_STORE)) {
                 db.createObjectStore(META_STORE, { keyPath: 'key' });
+            }
+            if (!db.objectStoreNames.contains(QUARANTINE_STORE)) {
+                db.createObjectStore(QUARANTINE_STORE, {
+                    keyPath: 'clientMutationId',
+                });
             }
         };
         request.onsuccess = () => resolve(request.result);
