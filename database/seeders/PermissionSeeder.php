@@ -1865,6 +1865,8 @@ class PermissionSeeder extends Seeder
                     ['name' => 'custom_field.definition.create', 'display_name' => 'Create Custom Field Definition', 'child' => []],
                     ['name' => 'custom_field.definition.edit', 'display_name' => 'Edit Custom Field Definition', 'child' => []],
                     ['name' => 'custom_field.definition.delete', 'display_name' => 'Delete Custom Field Definition', 'child' => []],
+                    ['name' => 'custom_field.value.view', 'display_name' => 'View Custom Field Values', 'child' => []],
+                    ['name' => 'custom_field.value.edit', 'display_name' => 'Edit Custom Field Values', 'child' => []],
                 ],
             ],
             [

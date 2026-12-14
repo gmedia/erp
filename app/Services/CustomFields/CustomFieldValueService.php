@@ -134,6 +134,14 @@ final class CustomFieldValueService
     }
 
     /**
+     * Nilai bertipe untuk satu baris tersimpan (dipakai pembacaan per definisi tanpa duplikasi logika tipe).
+     */
+    public function typedValue(CustomFieldDefinition $definition, CustomFieldValue $row): int|string|bool|null
+    {
+        return $this->toTyped($definition, $row);
+    }
+
+    /**
      * Apakah definisi masih punya nilai tersimpan. Dipakai guard hapus definisi (422) agar data pengguna
      * tidak hilang diam-diam; FK RESTRICT tetap menjadi pengaman terakhir.
      */

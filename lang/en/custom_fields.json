@@ -21,5 +21,8 @@
     "custom_fields.value_option_invalid": "The value must be one of the configured options.",
     "custom_fields.value_relation_invalid": "The value must be a valid record identifier.",
     "custom_fields.value_out_of_range": "The value is outside the allowed range.",
-    "custom_fields.value_in_use": "This custom field still has values and cannot be deleted. Remove the values first."
+    "custom_fields.value_in_use": "This custom field still has values and cannot be deleted. Remove the values first.",
+    "custom_fields.value_duplicate": "Each custom field may appear only once in a single request.",
+    "custom_fields.entity_unsupported": "This entity does not support custom fields.",
+    "custom_fields.entity_record_not_found": "The record was not found."
 }
