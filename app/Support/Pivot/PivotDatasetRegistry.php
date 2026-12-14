@@ -175,8 +175,8 @@ final class PivotDatasetRegistry
             'label' => 'Sales Orders',
             'base' => 'sales_orders as so',
             'joins' => [
-                'cu' => ['table' => 'customers', 'on' => 'cu.id = so.customer_id'],
-                'br' => ['table' => 'branches', 'on' => 'br.id = so.branch_id'],
+                'cu' => self::join('customers', 'cu.id = so.customer_id'),
+                'br' => self::join('branches', 'br.id = so.branch_id'),
             ],
             'dateColumn' => 'so.order_date',
             'companyColumn' => 'so.company_id',
@@ -184,15 +184,15 @@ final class PivotDatasetRegistry
             'warehouseColumn' => null,
             'scopeJoins' => [],
             'dimensions' => [
-                'status' => ['label' => 'Status', 'type' => 'string', 'expression' => 'so.status', 'join' => null],
-                'customer' => ['label' => 'Customer', 'type' => 'string', 'expression' => 'cu.name', 'join' => 'cu'],
-                'branch' => ['label' => 'Branch', 'type' => 'string', 'expression' => 'br.name', 'join' => 'br'],
-                'month' => ['label' => 'Month', 'type' => 'date', 'expression' => "DATE_FORMAT(so.order_date, '%Y-%m')", 'join' => null],
+                'status' => self::dimension('Status', 'so.status'),
+                'customer' => self::dimension('Customer', 'cu.name', 'cu'),
+                'branch' => self::dimension('Branch', 'br.name', 'br'),
+                'month' => self::monthDimension('so.order_date'),
             ],
             'metrics' => [
-                'count' => ['label' => 'Count', 'function' => 'count', 'expression' => null, 'join' => null],
-                'sum:grand_total' => ['label' => 'Grand Total', 'function' => 'sum', 'expression' => 'so.grand_total', 'join' => null],
-                'sum:subtotal' => ['label' => 'Subtotal', 'function' => 'sum', 'expression' => 'so.subtotal', 'join' => null],
+                'count' => self::countMetric(),
+                'sum:grand_total' => self::sumMetric('Grand Total', 'so.grand_total'),
+                'sum:subtotal' => self::sumMetric('Subtotal', 'so.subtotal'),
             ],
         ];
     }
@@ -206,8 +206,8 @@ final class PivotDatasetRegistry
             'label' => 'Purchase Orders',
             'base' => 'purchase_orders as po',
             'joins' => [
-                'su' => ['table' => 'suppliers', 'on' => 'su.id = po.supplier_id'],
-                'wh' => ['table' => 'warehouses', 'on' => 'wh.id = po.warehouse_id'],
+                'su' => self::join('suppliers', 'su.id = po.supplier_id'),
+                'wh' => self::join('warehouses', 'wh.id = po.warehouse_id'),
             ],
             'dateColumn' => 'po.order_date',
             'companyColumn' => 'po.company_id',
@@ -215,15 +215,15 @@ final class PivotDatasetRegistry
             'warehouseColumn' => 'po.warehouse_id',
             'scopeJoins' => [],
             'dimensions' => [
-                'status' => ['label' => 'Status', 'type' => 'string', 'expression' => 'po.status', 'join' => null],
-                'supplier' => ['label' => 'Supplier', 'type' => 'string', 'expression' => 'su.name', 'join' => 'su'],
-                'warehouse' => ['label' => 'Warehouse', 'type' => 'string', 'expression' => 'wh.name', 'join' => 'wh'],
-                'month' => ['label' => 'Month', 'type' => 'date', 'expression' => "DATE_FORMAT(po.order_date, '%Y-%m')", 'join' => null],
+                'status' => self::dimension('Status', 'po.status'),
+                'supplier' => self::dimension('Supplier', 'su.name', 'su'),
+                'warehouse' => self::dimension('Warehouse', 'wh.name', 'wh'),
+                'month' => self::monthDimension('po.order_date'),
             ],
             'metrics' => [
-                'count' => ['label' => 'Count', 'function' => 'count', 'expression' => null, 'join' => null],
-                'sum:grand_total' => ['label' => 'Grand Total', 'function' => 'sum', 'expression' => 'po.grand_total', 'join' => null],
-                'sum:subtotal' => ['label' => 'Subtotal', 'function' => 'sum', 'expression' => 'po.subtotal', 'join' => null],
+                'count' => self::countMetric(),
+                'sum:grand_total' => self::sumMetric('Grand Total', 'po.grand_total'),
+                'sum:subtotal' => self::sumMetric('Subtotal', 'po.subtotal'),
             ],
         ];
     }
@@ -237,8 +237,8 @@ final class PivotDatasetRegistry
             'label' => 'Stock Movements',
             'base' => 'stock_movements as sm',
             'joins' => [
-                'wh' => ['table' => 'warehouses', 'on' => 'wh.id = sm.warehouse_id'],
-                'pr' => ['table' => 'products', 'on' => 'pr.id = sm.product_id'],
+                'wh' => self::join('warehouses', 'wh.id = sm.warehouse_id'),
+                'pr' => self::join('products', 'pr.id = sm.product_id'),
             ],
             'dateColumn' => 'sm.moved_at',
             'companyColumn' => 'sm.company_id',
@@ -246,15 +246,15 @@ final class PivotDatasetRegistry
             'warehouseColumn' => 'sm.warehouse_id',
             'scopeJoins' => [],
             'dimensions' => [
-                'movement_type' => ['label' => 'Movement Type', 'type' => 'string', 'expression' => 'sm.movement_type', 'join' => null],
-                'warehouse' => ['label' => 'Warehouse', 'type' => 'string', 'expression' => 'wh.name', 'join' => 'wh'],
-                'product' => ['label' => 'Product', 'type' => 'string', 'expression' => 'pr.name', 'join' => 'pr'],
-                'month' => ['label' => 'Month', 'type' => 'date', 'expression' => "DATE_FORMAT(sm.moved_at, '%Y-%m')", 'join' => null],
+                'movement_type' => self::dimension('Movement Type', 'sm.movement_type'),
+                'warehouse' => self::dimension('Warehouse', 'wh.name', 'wh'),
+                'product' => self::dimension('Product', 'pr.name', 'pr'),
+                'month' => self::monthDimension('sm.moved_at'),
             ],
             'metrics' => [
-                'count' => ['label' => 'Count', 'function' => 'count', 'expression' => null, 'join' => null],
-                'sum:quantity_in' => ['label' => 'Quantity In', 'function' => 'sum', 'expression' => 'sm.quantity_in', 'join' => null],
-                'sum:quantity_out' => ['label' => 'Quantity Out', 'function' => 'sum', 'expression' => 'sm.quantity_out', 'join' => null],
+                'count' => self::countMetric(),
+                'sum:quantity_in' => self::sumMetric('Quantity In', 'sm.quantity_in'),
+                'sum:quantity_out' => self::sumMetric('Quantity Out', 'sm.quantity_out'),
             ],
         ];
     }
@@ -270,9 +270,9 @@ final class PivotDatasetRegistry
             'label' => 'Journal Entry Lines',
             'base' => 'journal_entry_lines as jl',
             'joins' => [
-                'je' => ['table' => 'journal_entries', 'on' => 'je.id = jl.journal_entry_id'],
-                'ac' => ['table' => 'accounts', 'on' => 'ac.id = jl.account_id'],
-                'br' => ['table' => 'branches', 'on' => 'br.id = je.branch_id'],
+                'je' => self::join('journal_entries', 'je.id = jl.journal_entry_id'),
+                'ac' => self::join('accounts', 'ac.id = jl.account_id'),
+                'br' => self::join('branches', 'br.id = je.branch_id'),
             ],
             'dateColumn' => 'je.entry_date',
             'companyColumn' => 'je.company_id',
@@ -280,16 +280,56 @@ final class PivotDatasetRegistry
             'warehouseColumn' => null,
             'scopeJoins' => ['je'],
             'dimensions' => [
-                'status' => ['label' => 'Status', 'type' => 'string', 'expression' => 'je.status', 'join' => 'je'],
-                'account' => ['label' => 'Account', 'type' => 'string', 'expression' => 'ac.name', 'join' => 'ac'],
-                'branch' => ['label' => 'Branch', 'type' => 'string', 'expression' => 'br.name', 'join' => 'br'],
-                'month' => ['label' => 'Month', 'type' => 'date', 'expression' => "DATE_FORMAT(je.entry_date, '%Y-%m')", 'join' => 'je'],
+                'status' => self::dimension('Status', 'je.status', 'je'),
+                'account' => self::dimension('Account', 'ac.name', 'ac'),
+                'branch' => self::dimension('Branch', 'br.name', 'br'),
+                'month' => self::monthDimension('je.entry_date', 'je'),
             ],
             'metrics' => [
-                'count' => ['label' => 'Count', 'function' => 'count', 'expression' => 'jl.id', 'join' => null],
-                'sum:debit' => ['label' => 'Debit', 'function' => 'sum', 'expression' => 'jl.debit', 'join' => null],
-                'sum:credit' => ['label' => 'Credit', 'function' => 'sum', 'expression' => 'jl.credit', 'join' => null],
+                'count' => self::countMetric('jl.id'),
+                'sum:debit' => self::sumMetric('Debit', 'jl.debit'),
+                'sum:credit' => self::sumMetric('Credit', 'jl.credit'),
             ],
         ];
+    }
+
+    /**
+     * @return Join
+     */
+    private static function join(string $table, string $on): array
+    {
+        return ['table' => $table, 'on' => $on];
+    }
+
+    /**
+     * @return Dimension
+     */
+    private static function dimension(string $label, string $expression, ?string $join = null, string $type = 'string'): array
+    {
+        return ['label' => $label, 'type' => $type, 'expression' => $expression, 'join' => $join];
+    }
+
+    /**
+     * @return Dimension
+     */
+    private static function monthDimension(string $column, ?string $join = null): array
+    {
+        return self::dimension('Month', "DATE_FORMAT({$column}, '%Y-%m')", $join, 'date');
+    }
+
+    /**
+     * @return Metric
+     */
+    private static function countMetric(?string $expression = null): array
+    {
+        return ['label' => 'Count', 'function' => 'count', 'expression' => $expression, 'join' => null];
+    }
+
+    /**
+     * @return Metric
+     */
+    private static function sumMetric(string $label, string $expression): array
+    {
+        return ['label' => $label, 'function' => 'sum', 'expression' => $expression, 'join' => null];
     }
 }

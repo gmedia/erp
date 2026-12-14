@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Pivot;
 
 use App\Domain\Company\CompanyScopeResolver;
+use App\Http\Requests\Pivot\Concerns\ValidatesPivotDefinitionConfig;
 use App\Models\PivotReportDefinition;
 use App\Support\Pivot\PivotDatasetRegistry;
 use Illuminate\Foundation\Http\FormRequest;
@@ -15,6 +16,8 @@ use Illuminate\Validation\Validator;
  */
 class UpdatePivotReportDefinitionRequest extends FormRequest
 {
+    use ValidatesPivotDefinitionConfig;
+
     public function authorize(): bool
     {
         return true;
@@ -35,17 +38,7 @@ class UpdatePivotReportDefinitionRequest extends FormRequest
             'name' => ['sometimes', 'string', 'max:120', Rule::unique('pivot_report_definitions', 'name')
                 ->where('company_id', $companyId)
                 ->ignore($definition?->getKey())],
-            'config' => ['sometimes', 'array'],
-            'config.rows' => ['nullable', 'array', 'max:' . PivotDatasetRegistry::MAX_ROW_DIMENSIONS],
-            'config.rows.*' => ['string', 'max:60'],
-            'config.columns' => ['nullable', 'array', 'max:' . PivotDatasetRegistry::MAX_COLUMN_DIMENSIONS],
-            'config.columns.*' => ['string', 'max:60'],
-            'config.metrics' => ['sometimes', 'array', 'min:1', 'max:' . PivotDatasetRegistry::MAX_METRICS],
-            'config.metrics.*' => ['string', 'max:60'],
-            'config.filters' => ['nullable', 'array', 'max:' . PivotDatasetRegistry::MAX_FILTERS],
-            'config.filters.*.dimension' => ['required', 'string', 'max:60'],
-            'config.filters.*.value' => ['required', 'max:120'],
-            'is_shared' => ['sometimes', 'boolean'],
+            ...$this->pivotConfigRules(required: false),
         ];
     }
 
@@ -70,20 +63,7 @@ class UpdatePivotReportDefinitionRequest extends FormRequest
                     return;
                 }
 
-                $definitionSpec = PivotDatasetRegistry::definition($definition->dataset);
-                $dimensions = array_merge($config['rows'] ?? [], $config['columns'] ?? []);
-                $metrics = $config['metrics'] ?? [];
-                $filterDims = array_map(static fn (array $f): string => (string) ($f['dimension'] ?? ''), $config['filters'] ?? []);
-
-                $unknown = [
-                    ...array_diff($dimensions, array_keys($definitionSpec['dimensions'])),
-                    ...array_diff($metrics, array_keys($definitionSpec['metrics'])),
-                    ...array_diff($filterDims, array_keys($definitionSpec['dimensions'])),
-                ];
-
-                if ($unknown !== []) {
-                    $validator->errors()->add('dataset', __('pivot_bi.invalid_definition'));
-                }
+                $this->addUnknownPivotKeyErrors($validator, PivotDatasetRegistry::definition($definition->dataset), $config);
             },
         ];
     }
