@@ -354,6 +354,21 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'performance',
+                'display_name' => 'Performance Appraisal',
+                'child' => [
+                    ['name' => 'performance.cycle.create', 'display_name' => 'Create Appraisal Cycle', 'child' => []],
+                    ['name' => 'performance.cycle.edit', 'display_name' => 'Edit Appraisal Cycle', 'child' => []],
+                    ['name' => 'performance.cycle.delete', 'display_name' => 'Delete Appraisal Cycle', 'child' => []],
+                    ['name' => 'performance.appraisal.create', 'display_name' => 'Create Employee Appraisal', 'child' => []],
+                    ['name' => 'performance.appraisal.edit', 'display_name' => 'Edit Employee Appraisal', 'child' => []],
+                    ['name' => 'performance.appraisal.delete', 'display_name' => 'Delete Employee Appraisal', 'child' => []],
+                    ['name' => 'performance.indicator.create', 'display_name' => 'Create KPI Indicator', 'child' => []],
+                    ['name' => 'performance.indicator.edit', 'display_name' => 'Edit KPI Indicator', 'child' => []],
+                    ['name' => 'performance.indicator.delete', 'display_name' => 'Delete KPI Indicator', 'child' => []],
+                ],
+            ],
+            [
                 'name' => 'customer',
                 'display_name' => 'Customer',
                 'child' => [

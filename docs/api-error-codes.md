@@ -569,6 +569,27 @@ Hanya aktif bila klien mengirim header `Idempotency-Key` (ULID) dan route memaka
 
 Catatan: `idempotency.*` dipakai middleware `EnsureIdempotentMutation`; `stale_record.conflict` dipakai helper `App\Support\Concurrency\StaleRecordGuard` (contoh integrasi di PR ini).
 
+## Penilaian kinerja & KPI (T6D-PR3, #1393)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `employee.in_use` | 422 | `DELETE /api/employees/{employee}` | This employee has performance appraisal history and cannot be deleted. |
+| `performance.cycle_duplicate` | 422 | `POST /api/appraisal-cycles`, `PUT /api/appraisal-cycles/{appraisal_cycle}` | A cycle with this name and period start already exists. |
+| `performance.cycle_in_use` | 422 | `DELETE /api/appraisal-cycles/{appraisal_cycle}` | This appraisal cycle still has employee appraisals and cannot be deleted. |
+| `performance.cycle_closed` | 422 | `PUT /api/appraisal-cycles/{appraisal_cycle}`, `POST /api/employee-appraisals`, `PUT /api/employee-appraisals/{employee_appraisal}`, `POST /api/employee-appraisals/{employee_appraisal}/submit`, `POST /api/employee-appraisals/{employee_appraisal}/calibrate`, `POST /api/employee-appraisals/{employee_appraisal}/finalize` | This appraisal cycle is closed and can no longer be changed. |
+| `performance.cycle_not_draft` | 422 | `POST /api/appraisal-cycles/{appraisal_cycle}/activate` | Only draft appraisal cycles can be activated. |
+| `performance.cycle_not_active` | 422 | `POST /api/appraisal-cycles/{appraisal_cycle}/close`, `POST /api/employee-appraisals/{employee_appraisal}/finalize` | The appraisal cycle must be active for this action. |
+| `performance.weight_sum_invalid` | 422 | `POST /api/appraisal-cycles/{appraisal_cycle}/activate` | The total weight of active KPI indicators must equal exactly 100 before the cycle can be activated. |
+| `performance.max_score_invalid` | 422 | `POST /api/employee-appraisals/{employee_appraisal}/submit` | The maximum score of a KPI indicator must be greater than zero. |
+| `performance.indicator_duplicate` | 422 | `POST /api/kpi-indicators`, `PUT /api/kpi-indicators/{kpi_indicator}` | A KPI indicator with this code already exists. |
+| `performance.indicator_in_use` | 422 | `DELETE /api/kpi-indicators/{kpi_indicator}` | This KPI indicator has already been scored and cannot be deleted. |
+| `performance.appraisal_duplicate` | 422 | `POST /api/employee-appraisals` | An appraisal for this employee already exists in this cycle. |
+| `performance.appraisal_not_draft` | 422 | `PUT /api/employee-appraisals/{employee_appraisal}`, `DELETE /api/employee-appraisals/{employee_appraisal}` | Only draft appraisals can be changed or deleted. |
+| `performance.appraisal_finalized` | 422 | `PUT /api/employee-appraisals/{employee_appraisal}`, `POST /api/employee-appraisals/{employee_appraisal}/calibrate`, `POST /api/employee-appraisals/{employee_appraisal}/submit` | A finalized appraisal is terminal and cannot be changed. |
+| `performance.invalid_transition` | 422 | `POST /api/employee-appraisals/{employee_appraisal}/submit`, `POST /api/employee-appraisals/{employee_appraisal}/calibrate`, `POST /api/employee-appraisals/{employee_appraisal}/finalize` | This status transition is not allowed for the current appraisal status. |
+| `performance.calibration_forbidden` | 403 | `POST /api/employee-appraisals/{employee_appraisal}/calibrate` | Only the assigned reviewer or an HR user with appraisal edit permission can calibrate this appraisal. |
+| `performance.self_calibration_forbidden` | 403 | `POST /api/employee-appraisals/{employee_appraisal}/calibrate` | You cannot calibrate your own appraisal. |
+
 ## Recruitment HRM (T6D-PR1, #1391)
 
 | error_code | HTTP | Endpoint | Message (en) |

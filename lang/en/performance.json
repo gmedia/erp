@@ -1,0 +1,18 @@
+{
+    "performance.cycle_duplicate": "A cycle with this name and period start already exists.",
+    "performance.cycle_in_use": "This appraisal cycle still has employee appraisals and cannot be deleted.",
+    "performance.cycle_closed": "This appraisal cycle is closed and can no longer be changed.",
+    "performance.cycle_not_draft": "Only draft appraisal cycles can be activated.",
+    "performance.cycle_not_active": "The appraisal cycle must be active for this action.",
+    "performance.weight_sum_invalid": "The total weight of active KPI indicators must equal exactly 100 before the cycle can be activated.",
+    "performance.max_score_invalid": "The maximum score of a KPI indicator must be greater than zero.",
+    "performance.indicator_duplicate": "A KPI indicator with this code already exists.",
+    "performance.indicator_in_use": "This KPI indicator has already been scored and cannot be deleted.",
+    "performance.appraisal_duplicate": "An appraisal for this employee already exists in this cycle.",
+    "performance.appraisal_not_draft": "Only draft appraisals can be changed or deleted.",
+    "performance.appraisal_finalized": "A finalized appraisal is terminal and cannot be changed.",
+    "performance.invalid_transition": "This status transition is not allowed for the current appraisal status.",
+    "performance.calibration_forbidden": "Only the assigned reviewer or an HR user with appraisal edit permission can calibrate this appraisal.",
+    "performance.self_calibration_forbidden": "You cannot calibrate your own appraisal.",
+    "employee.in_use": "This employee has performance appraisal history and cannot be deleted."
+}
