@@ -1,0 +1,5 @@
+{
+    "pivot_bi.invalid_definition": "The pivot definition uses a dataset, dimension, metric, or filter that is not allowed.",
+    "pivot_bi.date_range_exceeded": "The date range must be valid and no longer than 366 days.",
+    "pivot_bi.too_many_cells": "The pivot result has too many cells. Reduce the row or column dimensions."
+}

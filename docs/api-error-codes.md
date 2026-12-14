@@ -645,6 +645,9 @@ Kunci pesan ada di `lang/{en,id}/shift_scheduling.json`.
 | `shift_scheduling.swap_duplicate_pending` | 422 | `POST /api/shift-swap-requests` | This employee already has a pending shift swap request for this date. |
 | `shift_scheduling.swap_attendance_missing` | 422 | `POST /api/shift-swap-requests/{shift_swap_request}/approve` | Attendance for one of the employees on this date is missing, so the swap cannot be applied. |
 | `shift_scheduling.employee_in_use` | 422 | `DELETE /api/employees/{employee}` | This employee has shift rotations or swap requests and cannot be deleted. |
+| `pivot_report.invalid_definition` | 422 | `POST /api/pivot-reports/run`, `POST /api/pivot-report-definitions`, `PUT /api/pivot-report-definitions/{pivot_report_definition}` | The pivot definition uses a dataset, dimension, metric, or filter that is not allowed. |
+| `pivot_report.date_range_exceeded` | 422 | `POST /api/pivot-reports/run` | The date range must be valid and no longer than 366 days. |
+| `pivot_report.too_many_cells` | 422 | `POST /api/pivot-reports/run` | The pivot result has too many cells. Reduce the row or column dimensions. |
 
 Catatan: rotasi/pola/pengajuan milik perusahaan lain disembunyikan 404 (`hidesForeignCompanyRecords`); tidak ada 403 lintas perusahaan pada rute ber-ULID.
 
