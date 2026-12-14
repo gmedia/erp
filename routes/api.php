@@ -28,6 +28,9 @@ Route::post('social/two-factor/verify', [SocialAuthController::class, 'verifyTwo
 
 require __DIR__ . '/api/mobile-app.php';
 
+// Ingest mesin absensi biometrik (T6D-PR7, #1397): publik, diautentikasi token perangkat (bukan Sanctum user).
+require __DIR__ . '/api/biometric-ingest.php';
+
 // === POS NATIVE v1 (PKCE publik + token terminal `pos:operate`, T6C-POS-PR4 #1248) ===
 require __DIR__ . '/api/pos-v1.php';
 
@@ -110,6 +113,7 @@ Route::middleware(['auth:sanctum', RejectRestrictedTokenOnGeneralApi::class])->g
     require __DIR__ . '/api/cash-flow-forecast.php';
     require __DIR__ . '/api/hr-profiles.php';
     require __DIR__ . '/api/recruitment.php';
+    require __DIR__ . '/api/biometric.php';
     require __DIR__ . '/api/exchange-rates.php';
     require __DIR__ . '/api/fiscal-years.php';
     require __DIR__ . '/api/fx-revaluations.php';
@@ -117,6 +121,7 @@ Route::middleware(['auth:sanctum', RejectRestrictedTokenOnGeneralApi::class])->g
     require __DIR__ . '/api/hr-payroll-runs.php';
     require __DIR__ . '/api/hr-attendance.php';
     require __DIR__ . '/api/hr-overtime.php';
+    require __DIR__ . '/api/performance.php';
     require __DIR__ . '/api/inventory-stocktakes.php';
     require __DIR__ . '/api/journal-entries.php';
     require __DIR__ . '/api/general-ledger-report.php';

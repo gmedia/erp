@@ -9,6 +9,7 @@ use App\Actions\Employees\IndexEmployeesAction;
 use App\Actions\Employees\SyncEmployeePermissionsAction;
 use App\Actions\Uploads\ConsumeImportSpreadsheetAction;
 use App\Domain\Employees\EmployeeFilterService;
+use App\Exceptions\ApiErrorException;
 use App\Http\Requests\Employees\CheckEmployeeImportStructureRequest;
 use App\Http\Requests\Employees\ExportEmployeeRequest;
 use App\Http\Requests\Employees\ImportEmployeeRequest;
@@ -21,6 +22,7 @@ use App\Http\Resources\Employees\EmployeeResource;
 use App\Models\Employee;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Controller for employee management operations.
@@ -98,7 +100,22 @@ class EmployeeController extends Controller
      */
     public function destroy(Employee $employee): JsonResponse
     {
-        return $this->destroyModel($employee);
+        return DB::transaction(function () use ($employee): JsonResponse {
+            /** @var Employee $locked */
+            $locked = Employee::query()->whereKey($employee->id)->lockForUpdate()->firstOrFail();
+
+            // Karyawan yang memiliki riwayat penilaian kinerja tidak boleh dihapus (FK restrict, UU PDP).
+            if ($locked->appraisals()->exists()) {
+                throw ApiErrorException::translated(422, 'employee.in_use', 'employee.in_use');
+            }
+
+            // Log punch biometrik menahan karyawan (FK restrict, #1405): 422 terlokalisasi, bukan 500 mentah.
+            if ($locked->biometricAttendanceLogs()->exists()) {
+                throw ApiErrorException::translated(422, 'biometric.employee_in_use', 'biometric.employee_in_use');
+            }
+
+            return $this->destroyModel($locked);
+        });
     }
 
     /**

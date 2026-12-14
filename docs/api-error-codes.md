@@ -569,6 +569,27 @@ Hanya aktif bila klien mengirim header `Idempotency-Key` (ULID) dan route memaka
 
 Catatan: `idempotency.*` dipakai middleware `EnsureIdempotentMutation`; `stale_record.conflict` dipakai helper `App\Support\Concurrency\StaleRecordGuard` (contoh integrasi di PR ini).
 
+## Penilaian kinerja & KPI (T6D-PR3, #1393)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `employee.in_use` | 422 | `DELETE /api/employees/{employee}` | This employee has performance appraisal history and cannot be deleted. |
+| `performance.cycle_duplicate` | 422 | `POST /api/appraisal-cycles`, `PUT /api/appraisal-cycles/{appraisal_cycle}` | A cycle with this name and period start already exists. |
+| `performance.cycle_in_use` | 422 | `DELETE /api/appraisal-cycles/{appraisal_cycle}` | This appraisal cycle still has employee appraisals and cannot be deleted. |
+| `performance.cycle_closed` | 422 | `PUT /api/appraisal-cycles/{appraisal_cycle}`, `POST /api/employee-appraisals`, `PUT /api/employee-appraisals/{employee_appraisal}`, `POST /api/employee-appraisals/{employee_appraisal}/submit`, `POST /api/employee-appraisals/{employee_appraisal}/calibrate`, `POST /api/employee-appraisals/{employee_appraisal}/finalize` | This appraisal cycle is closed and can no longer be changed. |
+| `performance.cycle_not_draft` | 422 | `POST /api/appraisal-cycles/{appraisal_cycle}/activate` | Only draft appraisal cycles can be activated. |
+| `performance.cycle_not_active` | 422 | `POST /api/appraisal-cycles/{appraisal_cycle}/close`, `POST /api/employee-appraisals/{employee_appraisal}/finalize` | The appraisal cycle must be active for this action. |
+| `performance.weight_sum_invalid` | 422 | `POST /api/appraisal-cycles/{appraisal_cycle}/activate` | The total weight of active KPI indicators must equal exactly 100 before the cycle can be activated. |
+| `performance.max_score_invalid` | 422 | `POST /api/employee-appraisals/{employee_appraisal}/submit` | The maximum score of a KPI indicator must be greater than zero. |
+| `performance.indicator_duplicate` | 422 | `POST /api/kpi-indicators`, `PUT /api/kpi-indicators/{kpi_indicator}` | A KPI indicator with this code already exists. |
+| `performance.indicator_in_use` | 422 | `DELETE /api/kpi-indicators/{kpi_indicator}` | This KPI indicator has already been scored and cannot be deleted. |
+| `performance.appraisal_duplicate` | 422 | `POST /api/employee-appraisals` | An appraisal for this employee already exists in this cycle. |
+| `performance.appraisal_not_draft` | 422 | `PUT /api/employee-appraisals/{employee_appraisal}`, `DELETE /api/employee-appraisals/{employee_appraisal}` | Only draft appraisals can be changed or deleted. |
+| `performance.appraisal_finalized` | 422 | `PUT /api/employee-appraisals/{employee_appraisal}`, `POST /api/employee-appraisals/{employee_appraisal}/calibrate`, `POST /api/employee-appraisals/{employee_appraisal}/submit` | A finalized appraisal is terminal and cannot be changed. |
+| `performance.invalid_transition` | 422 | `POST /api/employee-appraisals/{employee_appraisal}/submit`, `POST /api/employee-appraisals/{employee_appraisal}/calibrate`, `POST /api/employee-appraisals/{employee_appraisal}/finalize` | This status transition is not allowed for the current appraisal status. |
+| `performance.calibration_forbidden` | 403 | `POST /api/employee-appraisals/{employee_appraisal}/calibrate` | Only the assigned reviewer or an HR user with appraisal edit permission can calibrate this appraisal. |
+| `performance.self_calibration_forbidden` | 403 | `POST /api/employee-appraisals/{employee_appraisal}/calibrate` | You cannot calibrate your own appraisal. |
+
 ## Recruitment HRM (T6D-PR1, #1391)
 
 | error_code | HTTP | Endpoint | Message (en) |
@@ -587,6 +608,14 @@ Catatan: `idempotency.*` dipakai middleware `EnsureIdempotentMutation`; `stale_r
 | `recruitment.vacancy_status_invalid` | 422 | `POST /api/job-vacancies/{job_vacancy}/transition` | The vacancy cannot move from :from to :to. |
 | `recruitment.reference_invalid` | 422 | `POST/PUT /api/job-vacancies`, `POST/PUT /api/job-applicants`, `POST/PUT /api/job-offers` | The selected reference is not valid for this company. |
 | `recruitment.field_prohibited` | 422 | `POST/PUT /api/job-vacancies` | This field cannot be set directly. |
+| `biometric.employee_not_found` | 422 | `POST /api/biometric/attendance` | The employee code is not recognized for this device's company. |
+| `biometric.employee_no_branch` | 422 | `POST /api/biometric/attendance` | This employee has no branch assigned, so attendance cannot be recorded. Assign a branch first. |
+| `biometric.attendance_locked_by_payroll` | 422 | `POST /api/biometric/attendance` | This attendance day is locked by a payroll run and cannot be changed by a device punch. |
+| `biometric.payload_too_large` | 422 | `POST /api/biometric/attendance` | The device payload exceeds the 4 KB limit and was rejected. |
+| `biometric.employee_in_use` | 422 | `DELETE /api/employees/{employee}` | This employee has biometric punch logs and cannot be deleted. Deactivate the employee instead. |
+| `biometric.device_unauthenticated` | 401 | `POST /api/biometric/attendance` | The device token is missing, invalid, or the device is inactive. |
+| `biometric.serial_number_taken` | 422 | `POST /api/biometric-devices`, `PUT /api/biometric-devices/{biometric_device}` | A device with this serial number already exists for this company. |
+| `biometric.device_in_use` | 422 | `DELETE /api/biometric-devices/{biometric_device}` | This device still has attendance logs and cannot be deleted. Deactivate it instead. |
 
 ## Menambah kode baru
 

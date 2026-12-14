@@ -290,6 +290,22 @@ class AppServiceProvider extends ServiceProvider
         $this->registerRateLimiter('pos-bootstrap', 60, $isTesting);
         $this->registerRateLimiter('portal-auth', 20, $isTesting);
         $this->registerPaymentWebhookRateLimiter($isTesting);
+        $this->registerBiometricIngestRateLimiter($isTesting);
+    }
+
+    /**
+     * Ingest perangkat biometrik (T6D-PR7, #1397): 300/menit per kombinasi IP + token bearer (hash), terpisah
+     * dari `throttle:api`. Kunci memakai hash token agar satu perangkat tidak menghabiskan kuota perangkat lain.
+     */
+    protected function registerBiometricIngestRateLimiter(bool $isTesting): void
+    {
+        RateLimiter::for('biometric-ingest', function (Request $request) use ($isTesting) {
+            if ($isTesting) {
+                return Limit::none();
+            }
+
+            return Limit::perMinute(300)->by($request->ip() . '|' . hash('sha256', (string) $request->bearerToken()));
+        });
     }
 
     /**
