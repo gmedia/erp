@@ -109,23 +109,39 @@ async function createPatternViaApi(
     );
 }
 
-const SWAP_WORK_DATE = '2026-01-05';
+/**
+ * Tanggal unik per run (hari di masa depan, di luar rentang data demo),
+ * sehingga pengajuan pending dari run sebelumnya tidak pernah bentrok
+ * (`swap_duplicate_pending`) dan tidak terdorong keluar halaman 1.
+ */
+function uniqueSwapWorkDate(suffix: number): string {
+    const base = Date.UTC(2031, 0, 1);
+    const offsetDays = suffix % 3650;
+    return new Date(base + offsetDays * 86_400_000).toISOString().slice(0, 10);
+}
 
 /**
- * Membatalkan pengajuan pending lama untuk pemohon + tanggal yang sama.
- * Backend menolak duplikat pending (422 swap_duplicate_pending), sehingga
- * sisa run sebelumnya harus dibersihkan agar test idempoten.
+ * Membuat pengajuan tukar shift via API dan memastikan respons 2xx.
+ * Pengajuan pending pemohon pada tanggal yang sama dibatalkan dulu
+ * (backend menolak duplikat pending dengan 422).
  */
-async function cancelStalePendingSwapsViaApi(
+async function createPendingSwapViaApi(
     page: Page,
-    requesterEmployeeId: number,
-): Promise<void> {
-    await page.evaluate(
-        async ({ requesterEmployeeId, workDate }) => {
+    input: {
+        requesterEmployeeId: number;
+        targetEmployeeId: number;
+        shiftId: number;
+        workDate: string;
+        reason: string;
+    },
+): Promise<{ ulid: string }> {
+    return page.evaluate(
+        async ({ payload }) => {
             const token = localStorage.getItem('api_token') ?? '';
             const activeCompany = localStorage.getItem('active_company_id');
             const headers: Record<string, string> = {
                 Accept: 'application/json',
+                'Content-Type': 'application/json',
                 'X-Requested-With': 'XMLHttpRequest',
                 Authorization: `Bearer ${token}`,
             };
@@ -153,8 +169,9 @@ async function cancelStalePendingSwapsViaApi(
                     requester_employee_id: number;
                 }) =>
                     row.status === 'pending' &&
-                    String(row.work_date).slice(0, 10) === workDate &&
-                    Number(row.requester_employee_id) === requesterEmployeeId,
+                    String(row.work_date).slice(0, 10) === payload.workDate &&
+                    Number(row.requester_employee_id) ===
+                        payload.requesterEmployeeId,
             );
 
             for (const row of stale) {
@@ -169,36 +186,6 @@ async function cancelStalePendingSwapsViaApi(
                     );
                 }
             }
-        },
-        { requesterEmployeeId, workDate: SWAP_WORK_DATE },
-    );
-}
-
-async function createPendingSwapViaApi(
-    page: Page,
-    input: {
-        requesterEmployeeId: number;
-        targetEmployeeId: number;
-        shiftId: number;
-        reason: string;
-    },
-): Promise<void> {
-    await cancelStalePendingSwapsViaApi(page, input.requesterEmployeeId);
-
-    await page.evaluate(
-        async ({ payload, workDate }) => {
-            const token = localStorage.getItem('api_token') ?? '';
-            const activeCompany = localStorage.getItem('active_company_id');
-            const headers: Record<string, string> = {
-                Accept: 'application/json',
-                'Content-Type': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-                Authorization: `Bearer ${token}`,
-            };
-
-            if (activeCompany) {
-                headers['X-Company-Id'] = activeCompany;
-            }
 
             const response = await fetch('/api/shift-swap-requests', {
                 method: 'POST',
@@ -206,7 +193,7 @@ async function createPendingSwapViaApi(
                 body: JSON.stringify({
                     requester_employee_id: payload.requesterEmployeeId,
                     target_employee_id: payload.targetEmployeeId,
-                    work_date: workDate,
+                    work_date: payload.workDate,
                     requester_shift_id: payload.shiftId,
                     target_shift_id: payload.shiftId,
                     reason: payload.reason,
@@ -218,8 +205,12 @@ async function createPendingSwapViaApi(
                     `swap ${response.status}: ${(await response.text()).slice(0, 300)}`,
                 );
             }
+
+            const body = await response.json();
+
+            return { ulid: String(body.data.ulid) };
         },
-        { payload: input, workDate: SWAP_WORK_DATE },
+        { payload: input },
     );
 }
 
@@ -314,11 +305,14 @@ test.describe('HRM shift scheduling UI', () => {
 
         expect(seed.employeeIds).toHaveLength(2);
 
-        const swapReason = `Tukar uji ${Date.now()}`;
+        const suffix = Date.now();
+        const swapReason = `Tukar uji ${suffix}`;
+        const workDate = uniqueSwapWorkDate(suffix);
         await createPendingSwapViaApi(page, {
             requesterEmployeeId: seed.employeeIds[0],
             targetEmployeeId: seed.employeeIds[1],
             shiftId: seed.shiftId,
+            workDate,
             reason: swapReason,
         });
 
@@ -330,7 +324,15 @@ test.describe('HRM shift scheduling UI', () => {
             }),
         ).toBeVisible();
 
-        const row = page.getByRole('row').filter({ hasText: swapReason });
+        await page.getByRole('combobox').first().click();
+        await page
+            .getByRole('option', { name: /^(Menunggu|Pending)$/ })
+            .click();
+
+        const row = page
+            .getByRole('row')
+            .filter({ hasText: swapReason })
+            .filter({ hasText: workDate });
 
         await expect(row).toBeVisible({ timeout: 15_000 });
         await row.getByRole('button', { name: /^(Setujui|Approve)$/ }).click();

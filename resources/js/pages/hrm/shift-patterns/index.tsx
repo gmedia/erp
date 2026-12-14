@@ -4,31 +4,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
 
-import { DataTable } from '@/components/common/DataTableCore';
-import { PageHeader } from '@/components/common/PageHeader';
-import { paginationProps, useListTable } from '@/components/common/list-table';
+import { useListTable } from '@/components/common/list-table';
+import { ShiftListShell } from '@/components/shift-scheduling/ShiftListShell';
 import {
     buildDefaultPattern,
-    paginatorMeta,
     resizePattern,
     type Paginated,
     type PatternDay,
     type ShiftPattern,
     type WorkShiftOption,
 } from '@/components/shift-scheduling/types';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -51,7 +38,6 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
-import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
 import { createActionsColumn } from '@/utils/columns';
 import { parseApiError } from '@/utils/errorHandling';
@@ -480,136 +466,58 @@ export default function ShiftPatternsPage() {
         [t, can],
     );
 
-    const meta = paginatorMeta(listQuery.data);
-
-    if (!canView) {
-        return (
-            <AppLayout>
-                <Helmet>
-                    <title>{t('shift_scheduling.patterns.title')}</title>
-                </Helmet>
-                <div className="p-4 md:p-6">
-                    <p className="text-sm text-muted-foreground">
-                        {t('shift_scheduling.common.no_permission')}
-                    </p>
-                </div>
-            </AppLayout>
-        );
-    }
-
     return (
-        <AppLayout>
-            <Helmet>
-                <title>{t('shift_scheduling.patterns.title')}</title>
-            </Helmet>
-
-            <div className="space-y-6 p-4 md:p-6">
-                <PageHeader
-                    title={t('shift_scheduling.patterns.title')}
-                    description={t('shift_scheduling.patterns.description')}
-                    actions={
-                        <Button
-                            onClick={() => {
-                                setEditing(null);
-                                setDialogOpen(true);
-                            }}
-                            disabled={!can('shift_schedule.pattern.create')}
-                        >
-                            <Plus className="size-3.5" />
-                            {t('shift_scheduling.patterns.add')}
-                        </Button>
-                    }
-                />
-
-                {listQuery.isError && (
-                    <div
-                        role="alert"
-                        className="flex items-center justify-between rounded-md border border-destructive/30 bg-destructive-soft p-3 text-sm"
-                    >
-                        <span>{t('shift_scheduling.common.error')}</span>
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => void listQuery.refetch()}
-                        >
-                            {t('shift_scheduling.common.retry')}
-                        </Button>
-                    </div>
-                )}
-
-                <DataTable<ShiftPattern>
-                    columns={columns}
-                    data={listQuery.data?.data ?? []}
-                    pagination={paginationProps(meta)}
-                    onPageChange={table.setPage}
-                    onPageSizeChange={table.onPageSizeChange}
-                    onSearchChange={table.onSearchChange}
-                    filterValue={table.search}
-                    filters={{}}
-                    onFilterChange={() => undefined}
-                    onResetFilters={table.resetSearch}
-                    isLoading={listQuery.isLoading}
-                    searchPlaceholder={t('shift_scheduling.common.search')}
-                    entityName={t('shift_scheduling.patterns.title')}
-                />
-
-                {!listQuery.isLoading &&
-                    !listQuery.isError &&
-                    (listQuery.data?.data ?? []).length === 0 && (
-                        <p className="text-sm text-muted-foreground">
-                            {t('shift_scheduling.patterns.empty')}
-                        </p>
-                    )}
-            </div>
-
-            {dialogOpen && (
-                <PatternFormDialog
-                    record={editing}
-                    shifts={shiftsQuery.data ?? []}
-                    isSaving={saveMutation.isPending}
-                    onClose={() => {
-                        setDialogOpen(false);
+        <ShiftListShell<ShiftPattern>
+            title={t('shift_scheduling.patterns.title')}
+            description={t('shift_scheduling.patterns.description')}
+            headerActions={
+                <Button
+                    onClick={() => {
                         setEditing(null);
+                        setDialogOpen(true);
                     }}
-                    onSubmit={(payload) => saveMutation.mutate(payload)}
-                />
-            )}
-
-            <AlertDialog
-                open={deleting !== null}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        setDeleting(null);
-                    }
-                }}
-            >
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            {t('shift_scheduling.patterns.delete_title')}
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            {t('shift_scheduling.patterns.delete_confirm', {
-                                name: deleting?.name ?? '',
-                            })}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>
-                            {t('shift_scheduling.common.cancel')}
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            onClick={() => {
-                                if (deleting !== null) {
-                                    deleteMutation.mutate(deleting);
-                                }
-                            }}
-                        >
-                            {t('shift_scheduling.common.delete')}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-        </AppLayout>
+                    disabled={!can('shift_schedule.pattern.create')}
+                >
+                    <Plus className="size-3.5" />
+                    {t('shift_scheduling.patterns.add')}
+                </Button>
+            }
+            canView={canView}
+            table={table}
+            query={listQuery}
+            columns={columns}
+            emptyKey="shift_scheduling.patterns.empty"
+            dialogs={
+                dialogOpen ? (
+                    <PatternFormDialog
+                        record={editing}
+                        shifts={shiftsQuery.data ?? []}
+                        isSaving={saveMutation.isPending}
+                        onClose={() => {
+                            setDialogOpen(false);
+                            setEditing(null);
+                        }}
+                        onSubmit={(payload) => saveMutation.mutate(payload)}
+                    />
+                ) : null
+            }
+            deleting={
+                deleting === null
+                    ? null
+                    : {
+                          title: t('shift_scheduling.patterns.delete_title'),
+                          description: t(
+                              'shift_scheduling.patterns.delete_confirm',
+                              { name: deleting.name },
+                          ),
+                      }
+            }
+            onCloseDelete={() => setDeleting(null)}
+            onConfirmDelete={() => {
+                if (deleting !== null) {
+                    deleteMutation.mutate(deleting);
+                }
+            }}
+        />
     );
 }
