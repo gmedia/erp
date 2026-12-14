@@ -1638,6 +1638,19 @@ class MenuSeeder extends Seeder
                         'child' => [],
                     ],
                     [
+                        'name' => 'custom_fields',
+                        'display_name' => 'Custom Fields',
+                        'permissions' => [
+                            'custom_field',
+                            'custom_field.definition.create',
+                            'custom_field.definition.edit',
+                            'custom_field.definition.delete',
+                        ],
+                        'icon' => 'SlidersHorizontal',
+                        'url' => 'settings/custom-fields',
+                        'child' => [],
+                    ],
+                    [
                         'name' => 'webhooks',
                         'display_name' => 'Webhooks',
                         'permissions' => [
