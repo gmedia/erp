@@ -145,6 +145,49 @@ describe('lowongan kerja (job vacancy)', function () {
     });
 });
 
+describe('transisi status lowongan (job vacancy)', function () {
+    test('draft -> open -> closed mencatat opened_at dan closed_at', function () {
+        $company = Company::factory()->create();
+        $user = recruitmentUser($company, null, recruitmentFullPermissions());
+        Sanctum::actingAs($user);
+        $vacancy = recruitmentVacancy($company, ['status' => JobVacancy::STATUS_DRAFT]);
+
+        postJson("/api/job-vacancies/{$vacancy->ulid}/transition", ['status' => 'open'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'open');
+
+        expect($vacancy->refresh()->opened_at)->not->toBeNull();
+
+        postJson("/api/job-vacancies/{$vacancy->ulid}/transition", ['status' => 'closed'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'closed');
+
+        expect($vacancy->refresh()->closed_at)->not->toBeNull();
+    });
+
+    test('transisi di luar matriks ditolak 422 dan status tidak berubah', function () {
+        $company = Company::factory()->create();
+        $user = recruitmentUser($company, null, recruitmentFullPermissions());
+        Sanctum::actingAs($user);
+        $vacancy = recruitmentVacancy($company, ['status' => JobVacancy::STATUS_CLOSED]);
+
+        postJson("/api/job-vacancies/{$vacancy->ulid}/transition", ['status' => 'open'])->assertUnprocessable();
+
+        expect($vacancy->refresh()->status)->toBe(JobVacancy::STATUS_CLOSED);
+    });
+
+    test('status di luar daftar ditolak 422 dan tanpa izin edit ditolak 403', function () {
+        $company = Company::factory()->create();
+        $vacancy = recruitmentVacancy($company, ['status' => JobVacancy::STATUS_DRAFT]);
+
+        Sanctum::actingAs(recruitmentUser($company, null, recruitmentFullPermissions()));
+        postJson("/api/job-vacancies/{$vacancy->ulid}/transition", ['status' => 'bogus'])->assertUnprocessable();
+
+        Sanctum::actingAs(recruitmentUser($company, null, ['recruitment', 'recruitment.vacancy.create']));
+        postJson("/api/job-vacancies/{$vacancy->ulid}/transition", ['status' => 'open'])->assertForbidden();
+    });
+});
+
 describe('transisi tahap pelamar', function () {
     test('transisi valid mengikuti matriks dan tahap terminal tidak berubah', function () {
         $company = Company::factory()->create();
