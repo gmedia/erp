@@ -48,8 +48,9 @@ const FULL_BOTH = [
     '#^app/Actions/(Concerns|Reports|AccountingPosting|EntityStates|Approvals|ApprovalFlows|ApprovalDelegations|ApprovalMonitoring)/#',
     '#^app/(Http/Controllers|Exports|Domain)/Concerns/#',
     '#^app/(Services|Console|DTOs|Imports|Support|Traits|Policies|Jobs|Events|Listeners|Notifications)/#',
-    '#^routes/(api|web|console)\.php$#',
-    '#^database/seeders/#',
+    '#^routes/(web|console)\.php$#',
+    // Other seeders stay full. PermissionSeeder/MenuSeeder have dedicated, narrower rules below.
+    '#^database/seeders/(?!PermissionSeeder\.php$|MenuSeeder\.php$)#',
 ];
 
 const FULL_PEST = [
@@ -65,13 +66,34 @@ const FULL_E2E = [
     '#^database/migrations/#',
     '#^tests/e2e/(helpers|shared-test-factories|global-setup)\.ts$#',
     '#^playwright\.config\.ts$#',
-    '#^resources/js/(components/(common|ui)|lib|hooks|utils|layouts|contexts|types)/#',
-    '#^resources/js/(app-routes|app|main)\.tsx$#',
+    // lib/ holds the shared registries too; those are handled by the post-pass (SHARED_FRONTEND_REGISTRY).
+    '#^resources/js/(components/(common|ui)|hooks|utils|layouts|contexts|types)/#',
+    '#^resources/js/lib/(?!page-help-map\.ts$|icon-map\.ts$)#',
+    '#^resources/js/(app|main)\.tsx$#',
     '#^resources/js/route-modules/#',
 ];
 
-// Translation changes affect every E2E locale and the Pest locale parity suite.
-const LANG_PATTERN = '#^lang/(?:[^/]+/)?[^/]+\.json$#';
+// Root translation files (sentence keys / generic keys) affect every E2E locale.
+const LANG_ROOT_PATTERN = '#^lang/(en|id)\.json$#';
+// Per-module translation files: lang/{en,id}/<module>.json (issue #1364).
+const LANG_MODULE_PATTERN = '#^lang/(en|id)/([A-Za-z0-9_-]+)\.json$#';
+
+// Guard suites that must run on every code change in affected mode, even when
+// the mapper resolves a narrow module. They are cheap and catch cross-cutting
+// regressions (architecture rules, translation parity, permission seeding).
+const MANDATORY_GROUPS = ['architecture', 'locale', 'permissions'];
+
+// Shared database seeders: they touch cross-module data but do not force full runs.
+const PERMISSION_SEEDER = '#^database/seeders/PermissionSeeder\.php$#';
+const MENU_SEEDER = '#^database/seeders/MenuSeeder\.php$#';
+
+// Route aggregator: forces full only when no module route file is changed in the same diff.
+const ROUTES_AGGREGATOR = '#^routes/api\.php$#';
+const ROUTES_MODULE = '#^routes/api/[a-z0-9-]+\.php$#';
+
+// Shared frontend registries: forces full E2E only when no page/module file is changed in the same diff.
+const SHARED_FRONTEND_REGISTRY = '#^resources/js/(app-routes\.tsx|lib/page-help-map\.ts|lib/icon-map\.ts)$#';
+const FRONTEND_MODULE_PATH = '#^resources/js/(pages|components)/[a-z0-9-]+/#';
 
 const MODULE_PATTERNS = [
     '#^app/Actions/([A-Za-z0-9]+)/#',
@@ -168,6 +190,22 @@ function scanE2EDirs(string $root): array
     return array_keys($dirs);
 }
 
+/**
+ * True when the diff contains a module-scoped file (route module file or a page/component
+ * under a module folder). Used to decide whether a shared registry is "narrow".
+ */
+function hasModuleFileChange(array $files): bool
+{
+    foreach ($files as $path) {
+        $path = preg_replace('#^\./#', '', trim($path)) ?? '';
+        if (preg_match(ROUTES_MODULE, $path) || preg_match(FRONTEND_MODULE_PATH, $path)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 function fileGroups(string $root, string $path): array
 {
     $full = $root . '/' . $path;
@@ -206,6 +244,9 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs): ar
     $ignored = [];
     $reasons = [];
     $considered = 0;
+    $aggregatorFiles = [];
+    // True when a module-specific source (module route/page/lang/test/Action) resolved a scope.
+    $moduleScoped = false;
 
     foreach ($files as $path) {
         // Strip only a leading "./" prefix; ltrim($path, './') also removed
@@ -237,6 +278,9 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs): ar
             continue;
         }
 
+        // Any non-ignored path counts as a code change; guard suites run for it (MANDATORY_GROUPS).
+        $considered++;
+
         $both = matchesAny($path, FULL_BOTH);
         $isFullPest = $both || matchesAny($path, FULL_PEST);
         $isFullE2e = $both || matchesAny($path, FULL_E2E);
@@ -251,20 +295,53 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs): ar
 
         $resolved = $isFullPest || $isFullE2e;
 
-        if (! $resolved && preg_match(LANG_PATTERN, $path)) {
+        if (! $resolved && preg_match(LANG_ROOT_PATTERN, $path)) {
+            // Root lang files carry generic/sentence keys used by every module.
             $fullE2e = true;
             $reasons[] = "full_e2e: {$path}";
-            if (in_array('locale', $groups, true)) {
-                $pest['locale'] = true;
+            $resolved = true;
+        } elseif (! $resolved && preg_match(LANG_MODULE_PATTERN, $path, $lm)) {
+            // Module lang file: map to that module's group and E2E dir when they exist.
+            $moduleSlug = kebab($lm[2]);
+            $hit = false;
+            foreach (candidates($moduleSlug) as $slug) {
+                if (in_array($slug, $groups, true)) {
+                    $pest[$slug] = true;
+                    $hit = true;
+                }
+                if (in_array($slug, $e2eDirs, true)) {
+                    $e2e[$slug] = true;
+                    $hit = true;
+                }
             }
+            if (! $hit) {
+                // Unknown module key set: stay conservative.
+                $fullE2e = true;
+                $reasons[] = "full_e2e: {$path} (no module match)";
+            } else {
+                $moduleScoped = true;
+            }
+            $resolved = true;
+        } elseif (! $resolved && preg_match(PERMISSION_SEEDER, $path)) {
+            $pest['permissions'] = $pest['permissions'] ?? true;
+            $resolved = true;
+            $reasons[] = "permissions_seeder: {$path}";
+        } elseif (! $resolved && preg_match(MENU_SEEDER, $path)) {
+            // Menu entries are shared. Module UI files in the same PR map their E2E dirs.
+            $resolved = true;
+            $reasons[] = "menu_seeder: {$path}";
+        } elseif (! $resolved && (preg_match(ROUTES_AGGREGATOR, $path) || preg_match(SHARED_FRONTEND_REGISTRY, $path))) {
+            // Resolved by the post-pass below: forced full only when no sibling module file changed.
+            $aggregatorFiles[] = $path;
             $resolved = true;
         }
 
-        if (preg_match('#^tests/(Feature|Unit)/#', $path)) {
+        if (! $resolved && preg_match('#^tests/(Feature|Unit)/#', $path)) {
             // Changed test file: trust its own ->group() tags.
             foreach (fileGroups($root, $path) as $group) {
                 if (in_array($group, $groups, true)) {
                     $pest[$group] = true;
+                    $moduleScoped = true;
                 } else {
                     $fullPest = true;
                     $reasons[] = "unknown_group: {$path} -> {$group}";
@@ -280,10 +357,12 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs): ar
                     if (in_array($slug, $groups, true)) {
                         $pest[$slug] = true;
                         $resolved = true;
+                        $moduleScoped = true;
                     }
                     if (in_array($slug, $e2eDirs, true)) {
                         $e2e[$slug] = true;
                         $resolved = true;
+                        $moduleScoped = true;
                     }
                 }
                 break;
@@ -295,6 +374,34 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs): ar
             $fullPest = true;
             $fullE2e = true;
             $reasons[] = "unmapped: {$path}";
+        }
+    }
+
+    // Post-pass: shared aggregators/registries (routes/api.php, app-routes.tsx, icon-map.ts, ...)
+    // are only safe to treat as narrow when a module file in the same diff already maps a scope.
+    // Alone, they keep the conservative full E2E (their effect is global).
+    if ($aggregatorFiles !== []) {
+        $hasModuleScope = $moduleScoped || hasModuleFileChange($files);
+        if ($hasModuleScope) {
+            foreach ($aggregatorFiles as $agg) {
+                $reasons[] = "shared_with_module: {$agg}";
+            }
+        } else {
+            $fullE2e = true;
+            // Route/aggregator changes can break any Feature test too: keep full Pest when alone.
+            $fullPest = true;
+            foreach ($aggregatorFiles as $agg) {
+                $reasons[] = "full_e2e: {$agg} (shared, no module file in diff)";
+            }
+        }
+    }
+
+    // Guard suites run for every code change, even when the mapper resolves a narrow module.
+    if ($considered > 0) {
+        foreach (MANDATORY_GROUPS as $guard) {
+            if (in_array($guard, $groups, true)) {
+                $pest[$guard] = true;
+            }
         }
     }
 
@@ -400,13 +507,48 @@ function runSelfTest(string $root): int
         ['app/Models/Unknown.php', ['tier' => 'core', 'e2e_mode' => 'full']],
     ];
 
-    foreach ($cases as [$file, $expect]) {
-        $result = mapFiles($root, [$file], $groups, $dirs);
+    // Multi-file cases: [files[], expectations]. Exercises the post-pass and module lang mapping.
+    $multi = [
+        // Module lang file -> module group + E2E dir, no full flags.
+        [['lang/en/pos.json'], ['full_e2e' => false, 'full_pest' => false, 'pest_has' => 'pos', 'e2e_has' => 'pos']],
+        [['lang/id/pos.json'], ['full_e2e' => false, 'pest_has' => 'pos', 'e2e_has' => 'pos']],
+        // Root lang stays conservative.
+        [['lang/en.json'], ['full_e2e' => true, 'pest_has' => 'locale']],
+        // PermissionSeeder -> permissions group, no full flags.
+        [['database/seeders/PermissionSeeder.php'], ['full_e2e' => false, 'full_pest' => false, 'pest_has' => 'permissions']],
+        // MenuSeeder -> locale group, no full flags (module UI maps E2E dirs).
+        [['database/seeders/MenuSeeder.php'], ['full_e2e' => false, 'full_pest' => false, 'pest_has' => 'locale']],
+        // routes/api.php + module route file -> module scope, not full.
+        [['routes/api.php', 'routes/api/accounts.php'], ['full_e2e' => false, 'full_pest' => false, 'pest_has' => 'accounts', 'e2e_has' => 'accounts']],
+        // routes/api.php alone -> conservative full.
+        [['routes/api.php'], ['full_e2e' => true, 'full_pest' => true]],
+        // Shared frontend registry + page file -> module, not full E2E.
+        [['resources/js/app-routes.tsx', 'resources/js/pages/accounts/index.tsx'], ['full_e2e' => false, 'e2e_has' => 'accounts']],
+        // Shared registry alone -> conservative full E2E.
+        [['resources/js/lib/icon-map.ts'], ['full_e2e' => true]],
+        [['resources/js/lib/page-help-map.ts'], ['full_e2e' => true]],
+        // Guard groups present for any code change, even a narrow module one.
+        [['app/Actions/Accounts/CreateAccount.php'], ['full_e2e' => false, 'pest_has' => 'architecture']],
+        [['app/Actions/Accounts/CreateAccount.php'], ['pest_has' => 'locale']],
+        [['app/Actions/Accounts/CreateAccount.php'], ['pest_has' => 'permissions']],
+        // Docs-only change must not pull in guard groups.
+        [['docs/ci/x.md'], ['pest_groups_empty' => true]],
+    ];
+
+    foreach ($multi as [$files, $expect]) {
+        $result = mapFiles($root, $files, $groups, $dirs);
+        $cases[] = [implode(',', $files), $expect, $result];
+    }
+
+    foreach ($cases as $case) {
+        [$file, $expect] = $case;
+        $result = $case[2] ?? mapFiles($root, [$file], $groups, $dirs);
         foreach ($expect as $key => $value) {
             $ok = match (true) {
                 $key === 'pest_has' => in_array($value, $result['pest_groups'], true),
                 $key === 'e2e_has' => in_array($value, $result['e2e_dirs'], true),
                 $key === 'ignored_has' => in_array($value, $result['ignored'], true),
+                $key === 'pest_groups_empty' => ($result['pest_groups'] === []) === $value,
                 default => $result[$key] === $value,
             };
             if (! $ok) {
