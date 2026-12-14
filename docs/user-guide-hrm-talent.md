@@ -1,4 +1,7 @@
-# Panduan: SDM Talenta (Rekrutmen & Performa)
+# Panduan SDM Talent & Absensi Biometrik
+
+> Panduan ini mencakup modul HRM talent (Track 6D). Status fitur per bagian mengikuti
+> [roadmap §4.4](./roadmap/v1.9-v2.0-roadmap.md). Panduan lengkap (tangkapan layar dan skenario) menyusul pada PR8 (#1398).
 
 ## Recruitment
 
@@ -29,8 +32,13 @@ diperiksa ulang oleh server saat aksi dijalankan.
 
 ## Performance
 
-Modul penilaian kinerja mengelola siklus penilaian, indikator KPI, dan penilaian per karyawan.
-Panduan lengkap akan diperluas pada PR berikutnya (PR8).
+Mengelola siklus penilaian kinerja, indikator KPI, dan penilaian pegawai.
+
+- Buat siklus penilaian dengan periode dan indikator KPI beserta bobotnya.
+- Nilai setiap pegawai per indikator; skor dihitung dari bobot indikator.
+- Atasan melakukan kalibrasi sebelum penilaian difinalisasi.
+- Akses data kinerja dibatasi sesuai peran (pemisahan tugas dan UU PDP).
+- Status: backend dan antarmuka penilaian sudah tersedia (PR4, #1407).
 
 Halaman terkait:
 
@@ -39,3 +47,24 @@ Halaman terkait:
 - **Penilaian Karyawan** (`/hrm/employee-appraisals`): buat penilaian per karyawan, isi skor per indikator, lalu kirim, kalibrasi, dan finalisasi.
 
 Catatan: karyawan tidak dapat mengkalibrasi penilaiannya sendiri (pemisahan tugas).
+
+## Shift Scheduling
+
+Mengelola pola rotasi shift, pertukaran shift antar pegawai, dan lembur otomatis di atas jadwal kerja (`WorkShift`)
+dan absensi yang sudah ada.
+
+- Pola rotasi menentukan shift per pegawai untuk periode tertentu.
+- Pertukaran shift diajukan pegawai dan disetujui atasan sebelum jadwal berubah.
+- Lembur dihitung dari absensi di luar jadwal dan diajukan melalui alur lembur yang sudah ada.
+- Status: backend sudah tersedia (PR5, #1402). Antarmuka menyusul (PR6, #1404).
+
+## Biometric Attendance
+
+Menerima log kehadiran dari mesin absensi sidik jari atau wajah (konektor push, PR7 #1403).
+
+- Mesin mengirim ID pegawai dan cap waktu. ERP **tidak menyimpan data biometrik** (template sidik jari atau wajah
+  tetap di perangkat).
+- Setiap log diproses secara idempoten dan dicatat ke data absensi (`AttendanceRecord`); log ganda tidak
+  membuat entri kedua.
+- Payload dibatasi pada kunci yang diizinkan dan ukuran maksimum (#1406). Payload di luar whitelist ditolak.
+- Status: backend sudah tersedia. Antarmuka perangkat dan panduan lengkap menyusul (PR8, #1398).
