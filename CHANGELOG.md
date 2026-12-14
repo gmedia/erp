@@ -14,6 +14,51 @@ Semua `8/8` PR 6D sudah ter-merge dan masuk rilis [1.10.0](#1100---2026-12-14). 
 
 - Lihat bagian *Added* `## [1.10.0]` untuk daftar PR. Tidak ada item 6D yang tersisa di `[Unreleased]`.
 
+## [2.0.0] - 2026-12-14
+
+Rilis `v2.0.0` menutup **Track 6A — Custom Fields, Form Extensibility & Ad-Hoc Pivot BI** (`T6A-PR1..PR9` ter-merge;
+`PR10` hardening, seeder demo, panduan, dan E2E masih *in flight* di issue [#1422](https://github.com/gmedia/erp/issues/1422)).
+Seluruh migrasi bersifat **aditif**: tabel baru `custom_field_definitions`, `custom_field_values`, dan
+`pivot_report_definitions` beserta izinnya; tidak ada tabel yang di-drop dan tidak ada kolom eksisting yang diubah.
+Panduan upgrade: [docs/upgrade/v1.10-to-v2.0.md](./docs/upgrade/v1.10-to-v2.0.md). Issue rilis: [#1438](https://github.com/gmedia/erp/issues/1438).
+
+**Keputusan pemilik `2026-12-14` — iOS tetap ditunda.** Target iOS Track `5C-2` (`T5C2-PR4`, `PR5`, `PR6`) tidak termasuk
+`v2.0.0`. Repositori belum memiliki direktori `ios/`. Lihat *Ditunda eksplisit*.
+
+### Added
+
+#### Track 6A — Custom Fields & Pivot BI (`T6A-PR1..PR9` ter-merge, `PR10` in flight)
+
+- **Definisi custom field bertipe** (`T6A-PR1` [#1424](https://github.com/gmedia/erp/pull/1424), issue
+  [#1413](https://github.com/gmedia/erp/issues/1413)): tabel `custom_field_definitions` per perusahaan dan entitas
+  whitelist (`customers`, `suppliers`, `products`, `employees`, `assets`, `goods_receipts`, `delivery_orders`,
+  `purchase_orders`, `sales_orders`). Tidak ada tabel dinamis buatan pengguna.
+- **Penyimpanan nilai bertipe** (`T6A-PR2` [#1427](https://github.com/gmedia/erp/pull/1427), issue
+  [#1414](https://github.com/gmedia/erp/issues/1414)): `custom_field_values` dengan kolom bertipe terpisah
+  (teks, angka `decimal(18,6)`, tanggal, boolean, JSON terbatas).
+- **API dan validasi definisi serta nilai** (`T6A-PR3` [#1430](https://github.com/gmedia/erp/pull/1430), issue
+  [#1415](https://github.com/gmedia/erp/issues/1415)): `routes/api/custom-fields.php`.
+- **Integrasi FormRequest dan casting bertipe** (`T6A-PR4` [#1434](https://github.com/gmedia/erp/pull/1434), issue
+  [#1416](https://github.com/gmedia/erp/issues/1416)): entitas `Customer`, `Supplier`, `Product`, `Employee`, `Asset`.
+- **UI `/settings/custom-fields`** (`T6A-PR5` [#1433](https://github.com/gmedia/erp/pull/1433), issue
+  [#1417](https://github.com/gmedia/erp/issues/1417)): daftar, buat, ubah, dan hapus definisi dengan komponen shadcn.
+- **Form, daftar, dan filter yang dapat diperluas** (`T6A-PR6` [#1436](https://github.com/gmedia/erp/pull/1436), issue
+  [#1418](https://github.com/gmedia/erp/issues/1418)): bidang custom tampil di form, kolom daftar, dan filter entitas.
+- **Ekspor dan impor Excel** untuk definisi dan nilai custom field (`T6A-PR7` [#1437](https://github.com/gmedia/erp/pull/1437),
+  issue [#1419](https://github.com/gmedia/erp/issues/1419)).
+- **Backend pivot BI ad-hoc** (`T6A-PR8` [#1426](https://github.com/gmedia/erp/pull/1426), issue
+  [#1420](https://github.com/gmedia/erp/issues/1420)): dataset whitelisted (`sales_orders`, `purchase_orders`,
+  `stock_movements`, `journal_entries`), batas dimensi dan metrik, serta `routes/api/pivot-bi.php`.
+- **UI `/reports/pivot-builder` dan ekspor Excel** (`T6A-PR9` [#1431](https://github.com/gmedia/erp/pull/1431), issue
+  [#1421](https://github.com/gmedia/erp/issues/1421)).
+- **Hardening, seeder demo realistis, panduan, dan E2E** (`T6A-PR10`, issue [#1422](https://github.com/gmedia/erp/issues/1422)):
+  **belum ter-merge** pada saat rilis ini ditulis. Panduan
+  `docs/user-guide-custom-fields-pivot.md` (dibuat oleh PR10, belum ada di `main`) akan dikirim bersama PR10.
+
+### Changed
+
+- Menu **Custom Fields** (`settings/custom-fields`) dan **Pivot Builder** (`reports/pivot-builder`) didaftarkan di `MenuSeeder`.
+
 ## [1.10.0] - 2026-12-14
 
 Rilis `v1.10.0` adalah rilis interim sebelum Track 6A dan `v2.0.0`. Isinya menutup **Track 6D — HRM Talent & Absensi
