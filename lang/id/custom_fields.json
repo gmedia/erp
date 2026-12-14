@@ -1,0 +1,9 @@
+{
+    "custom_fields.code_taken": "Field kustom dengan kode ini sudah ada untuk entitas tersebut.",
+    "custom_fields.options_required_for_select": "Field pilihan membutuhkan minimal satu nilai opsi.",
+    "custom_fields.options_value_invalid": "Setiap opsi pilihan harus berupa teks tidak kosong dengan maksimal 150 karakter.",
+    "custom_fields.options_not_allowed_for_type": "Opsi hanya diizinkan untuk field pilihan (values) dan relasi (entity).",
+    "custom_fields.relation_entity_invalid": "Field relasi harus menunjuk entitas dari daftar yang didukung.",
+    "custom_fields.validation_key_not_allowed": "Aturan validasi memuat kunci yang tidak diizinkan untuk tipe field ini.",
+    "custom_fields.validation_value_invalid": "Nilai aturan validasi harus berupa angka atau teks."
+}

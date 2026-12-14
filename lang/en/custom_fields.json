@@ -1,0 +1,9 @@
+{
+    "custom_fields.code_taken": "A custom field with this code already exists for this entity.",
+    "custom_fields.options_required_for_select": "A select field requires at least one option value.",
+    "custom_fields.options_value_invalid": "Each select option must be a non-empty string of at most 150 characters.",
+    "custom_fields.options_not_allowed_for_type": "Options are only allowed for select (values) and relation (entity) fields.",
+    "custom_fields.relation_entity_invalid": "A relation field must target an entity from the supported list.",
+    "custom_fields.validation_key_not_allowed": "The validation rules contain a key that is not allowed for this field type.",
+    "custom_fields.validation_value_invalid": "Validation rule values must be numbers or strings."
+}
