@@ -118,12 +118,14 @@ stop_vite() {
 
 # Sidik jari isi berkas yang memengaruhi hasil build (kosong bila gagal dihitung).
 asset_fingerprint() {
-    find resources lang package.json package-lock.json vite.config.* tsconfig*.json components.json \
-        -type f -print0 2>/dev/null \
-        | LC_ALL=C sort -z \
-        | xargs -0 -r sha1sum 2>/dev/null \
-        | sha1sum \
-        | cut -d' ' -f1
+    # Sertakan mode build (VITE_E2E) agar build produksi tidak dipakai ulang untuk E2E dan sebaliknya.
+    {
+        printf 'VITE_E2E=%s\n' "${VITE_E2E:-0}"
+        find resources lang package.json package-lock.json vite.config.* tsconfig*.json components.json \
+            -type f -print0 2>/dev/null \
+            | LC_ALL=C sort -z \
+            | xargs -0 -r sha1sum 2>/dev/null
+    } | sha1sum | cut -d' ' -f1
 }
 
 # Stop Vite dev bila aktif + pastikan public/hot hilang + build aset.
@@ -151,8 +153,8 @@ prepare_assets() {
         return 0
     fi
 
-    log "Build aset Vite (npm run build)..."
-    if ! npm run build; then
+    log "Build aset Vite untuk E2E (VITE_E2E=1 npm run build)..."
+    if ! VITE_E2E=1 npm run build; then
         log_err "npm run build gagal."
         return 1
     fi

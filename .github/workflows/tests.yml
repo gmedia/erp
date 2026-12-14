@@ -803,6 +803,12 @@ jobs:
       - name: Install Playwright browsers
         run: bash scripts/ci-install-playwright.sh
 
+      # Seam test (window.__erpOffline) hanya dipasang bila VITE_E2E=1; build produksi tidak memuatnya.
+      - name: Build E2E assets (VITE_E2E=1)
+        env:
+          VITE_E2E: '1'
+        run: npm run build
+
       - name: Select E2E specs
         id: select
         env:
@@ -824,7 +830,7 @@ jobs:
         run: |
           mapfile -t SPECS < /tmp/e2e-specs.txt
           echo "E2E specs (${#SPECS[@]})"
-          npx playwright test "${SPECS[@]}" --shard=${{ matrix.shard }}/6 --reporter=line --retries=1
+          VITE_E2E=1 npx playwright test "${SPECS[@]}" --shard=${{ matrix.shard }}/6 --reporter=line --retries=1
 
       - name: Upload Playwright report
         if: failure()
