@@ -66,7 +66,7 @@ class DecideShiftSwapAction
 
     /**
      * Tukar shift pada `work_date`: baris absensi pemohon diisi shift target dan sebaliknya.
-     * Tidak membuat baris baru bila tidak ada absensi; penugasan rotasi tetap menjadi sumber kebenaran.
+     * Absensi kedua pihak wajib ada (422 bila tidak); tidak membuat baris baru.
      */
     private function applySwap(ShiftSwapRequest $swap): void
     {
@@ -90,7 +90,16 @@ class DecideShiftSwapAction
             );
         }
 
-        $requesterRecord?->forceFill(['work_shift_id' => $swap->target_shift_id])->save();
-        $targetRecord?->forceFill(['work_shift_id' => $swap->requester_shift_id])->save();
+        // Tanpa absensi kedua pihak tidak ada yang bisa ditukar: tolak 422 (bukan no-op diam-diam).
+        if ($requesterRecord === null || $targetRecord === null) {
+            throw ApiErrorException::translated(
+                422,
+                'shift_scheduling.swap_attendance_missing',
+                'shift_scheduling.swap_attendance_missing',
+            );
+        }
+
+        $requesterRecord->forceFill(['work_shift_id' => $swap->target_shift_id])->save();
+        $targetRecord->forceFill(['work_shift_id' => $swap->requester_shift_id])->save();
     }
 }

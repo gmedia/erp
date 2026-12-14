@@ -2,6 +2,7 @@
 
 namespace App\Actions\ShiftScheduling;
 
+use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
 use App\Models\Employee;
 use App\Models\ShiftPattern;
@@ -26,15 +27,18 @@ class GenerateShiftRotationsAction
     {
         $this->assertPatternShiftsInScope($pattern);
 
+        // Pola legacy tanpa company_id memakai perusahaan default agar penugasan tidak menulis NULL.
+        $companyId = (int) ($pattern->company_id ?? app(CompanyScopeResolver::class)->defaultCompanyId());
+
         $employeeIds = array_values(array_unique(array_map('intval', $employeeIds)));
 
-        return DB::transaction(function () use ($pattern, $employeeIds, $startDate, $endDate): array {
+        return DB::transaction(function () use ($pattern, $employeeIds, $startDate, $endDate, $companyId): array {
             $created = 0;
             $skipped = 0;
             $rotations = [];
 
             foreach ($employeeIds as $employeeId) {
-                $this->assertEmployeeInCompany($employeeId, (int) $pattern->company_id);
+                $this->assertEmployeeInCompany($employeeId, $companyId);
 
                 $existing = ShiftRotation::query()
                     ->where('shift_pattern_id', $pattern->id)
@@ -50,7 +54,7 @@ class GenerateShiftRotationsAction
                 }
 
                 $rotations[] = ShiftRotation::query()->create([
-                    'company_id' => $pattern->company_id,
+                    'company_id' => $companyId,
                     'shift_pattern_id' => $pattern->id,
                     'employee_id' => $employeeId,
                     'start_date' => $startDate->toDateString(),

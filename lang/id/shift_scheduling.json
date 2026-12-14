@@ -1,4 +1,5 @@
 {
+    "shift_scheduling.employee_in_use": "Karyawan ini memiliki rotasi shift atau pengajuan tukar shift dan tidak dapat dihapus.",
     "shift_scheduling.employee_out_of_scope": "Satu atau lebih karyawan bukan bagian dari perusahaan ini.",
     "shift_scheduling.overtime_rule_duplicate": "Aturan lembur untuk shift ini sudah ada di perusahaan ini.",
     "shift_scheduling.pattern_day_duplicate": "Setiap hari siklus hanya boleh muncul sekali dalam pola.",
@@ -9,6 +10,8 @@
     "shift_scheduling.pattern_shift_invalid": "Satu atau lebih shift kerja dalam pola tidak ditemukan atau tidak aktif.",
     "shift_scheduling.pattern_work_day_needs_shift": "Hari kerja harus merujuk ke shift kerja.",
     "shift_scheduling.rotations_generated": "Rotasi shift berhasil dibuat.",
+    "shift_scheduling.swap_attendance_missing": "Absensi salah satu karyawan pada tanggal ini tidak ada, sehingga tukar shift tidak dapat diterapkan.",
+    "shift_scheduling.swap_duplicate_pending": "Karyawan ini sudah memiliki pengajuan tukar shift yang masih menunggu untuk tanggal ini.",
     "shift_scheduling.swap_locked_by_payroll": "Absensi pada tanggal tukar shift ini sudah dikunci payroll.",
     "shift_scheduling.swap_not_pending": "Pengajuan tukar shift ini sudah diputuskan.",
     "shift_scheduling.swap_same_employee": "Pemohon dan karyawan target harus berbeda.",

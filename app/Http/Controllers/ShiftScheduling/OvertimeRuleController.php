@@ -40,8 +40,13 @@ class OvertimeRuleController extends Controller
 
     public function store(StoreOvertimeRuleRequest $request): JsonResponse
     {
+        $validated = $request->validated();
+
+        // Null dari klien tidak boleh masuk ke kolom NOT NULL (500): pakai default kolom secara eksplisit.
         $rule = $this->persist(fn () => OvertimeRule::query()->create([
-            ...$request->validated(),
+            ...$validated,
+            'min_minutes' => $validated['min_minutes'] ?? 30,
+            'is_active' => $validated['is_active'] ?? true,
             'company_id' => $this->activeCompanyId($request),
         ]));
 
@@ -50,7 +55,16 @@ class OvertimeRuleController extends Controller
 
     public function update(UpdateOvertimeRuleRequest $request, OvertimeRule $overtimeRule): JsonResponse
     {
-        $overtimeRule->fill(array_filter($request->validated(), fn ($value) => $value !== null));
+        // work_shift_id null itu bermakna (kembali ke aturan default perusahaan), jadi dipertahankan.
+        // Kolom lain yang null berarti "tidak dikirim" dan dibuang.
+        $validated = $request->validated();
+        $payload = array_filter($validated, fn ($value) => $value !== null);
+
+        if (array_key_exists('work_shift_id', $validated)) {
+            $payload['work_shift_id'] = $validated['work_shift_id'];
+        }
+
+        $overtimeRule->fill($payload);
 
         $rule = $this->persist(function () use ($overtimeRule): OvertimeRule {
             $overtimeRule->save();

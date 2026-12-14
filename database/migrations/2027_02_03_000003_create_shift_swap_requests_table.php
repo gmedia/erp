@@ -30,7 +30,14 @@ return new class extends Migration
             $table->timestamp('decided_at')->nullable();
             $table->timestamps();
 
-            $table->unique(['company_id', 'requester_employee_id', 'work_date'], 'shift_swap_requester_date_unique');
+            // Hanya pengajuan pending yang mengunci (perusahaan, pemohon, tanggal). Status terminal
+            // (rejected/cancelled) memakai NULL sehingga pemohon boleh mengajukan ulang setelah ditolak.
+            // NULL dibedakan oleh MariaDB pada unique index, jadi baris terminal tidak bentrok.
+            $table->unsignedBigInteger('pending_request_key')
+                ->nullable()
+                ->virtualAs("CASE WHEN status = 'pending' THEN requester_employee_id ELSE NULL END");
+
+            $table->unique(['company_id', 'pending_request_key', 'work_date'], 'shift_swap_pending_requester_date_unique');
             $table->index(['company_id', 'status']);
         });
     }

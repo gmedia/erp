@@ -33,7 +33,8 @@ class StoreShiftSwapRequest extends FormRequest
             'target_employee_id' => ['required', 'integer', 'bail', $employeeInCompany()],
             'work_date' => ['required', 'date_format:Y-m-d'],
             'requester_shift_id' => ['required', 'integer', 'bail', Rule::exists('work_shifts', 'id')->where(fn ($q) => $q->where('is_active', true))],
-            'target_shift_id' => ['nullable', 'integer', 'bail', Rule::exists('work_shifts', 'id')->where(fn ($q) => $q->where('is_active', true))],
+            // Wajib: persetujuan menukar shift; target null akan mengosongkan shift pemohon saat disetujui.
+            'target_shift_id' => ['required', 'integer', 'bail', Rule::exists('work_shifts', 'id')->where(fn ($q) => $q->where('is_active', true))],
             'branch_id' => ['nullable', 'integer', 'bail', Rule::exists('branches', 'id')->where(fn ($q) => $q->where('company_id', $companyId))],
             'reason' => ['required', 'string', 'max:1000'],
         ];

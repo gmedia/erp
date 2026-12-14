@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\ShiftScheduling;
 
 use App\Actions\ShiftScheduling\GenerateShiftRotationsAction;
+use App\Domain\Company\CompanyScopeResolver;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ShiftScheduling\GenerateShiftRotationsRequest;
@@ -47,7 +48,14 @@ class ShiftRotationController extends Controller
         $pattern = ShiftPattern::query()->where('ulid', $validated['shift_pattern_id'])->first();
 
         // Pola milik perusahaan lain / tidak ada = 404 seragam (tidak membocorkan keberadaan).
-        if ($pattern === null || (int) $pattern->company_id !== $this->activeCompanyId($request)) {
+        // Pola legacy tanpa company_id dianggap milik perusahaan default (konsisten dengan CompanyQueryScope).
+        if ($pattern === null) {
+            abort(404);
+        }
+
+        $patternCompanyId = $pattern->company_id ?? app(CompanyScopeResolver::class)->defaultCompanyId();
+
+        if ((int) $patternCompanyId !== $this->activeCompanyId($request)) {
             abort(404);
         }
 
