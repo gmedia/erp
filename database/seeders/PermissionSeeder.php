@@ -1879,6 +1879,21 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'shift_schedule',
+                'display_name' => 'Shift Schedule',
+                'child' => [
+                    ['name' => 'shift_schedule.pattern.create', 'display_name' => 'Create Shift Pattern', 'child' => []],
+                    ['name' => 'shift_schedule.pattern.edit', 'display_name' => 'Edit Shift Pattern', 'child' => []],
+                    ['name' => 'shift_schedule.pattern.delete', 'display_name' => 'Delete Shift Pattern', 'child' => []],
+                    ['name' => 'shift_schedule.rotation.create', 'display_name' => 'Create Shift Rotation', 'child' => []],
+                    ['name' => 'shift_schedule.rotation.edit', 'display_name' => 'Edit Shift Rotation', 'child' => []],
+                    ['name' => 'shift_schedule.rotation.delete', 'display_name' => 'Delete Shift Rotation', 'child' => []],
+                    ['name' => 'shift_schedule.swap.create', 'display_name' => 'Create Shift Swap', 'child' => []],
+                    ['name' => 'shift_schedule.swap.edit', 'display_name' => 'Edit Shift Swap', 'child' => []],
+                    ['name' => 'shift_schedule.swap.delete', 'display_name' => 'Delete Shift Swap', 'child' => []],
+                ],
+            ],
+            [
                 'name' => 'hr_payroll',
                 'display_name' => 'HR Payroll',
                 'child' => [

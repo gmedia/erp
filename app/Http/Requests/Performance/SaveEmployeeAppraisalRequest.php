@@ -24,6 +24,9 @@ class SaveEmployeeAppraisalRequest extends AuthorizedFormRequest
             'employee_id' => ['bail', ...$required, 'integer', 'min:1'],
             'reviewer_user_id' => ['bail', ...$optional, 'integer', 'min:1'],
             'notes' => ['bail', ...$optional, 'string', 'max:2000'],
+            'scores' => ['bail', 'sometimes', 'array', 'max:200'],
+            'scores.*.kpi_indicator_id' => ['bail', 'required', 'integer', 'min:1', 'distinct'],
+            'scores.*.score' => ['bail', 'required', 'numeric', 'min:0', 'max:100000', 'regex:/\A\d{1,6}(\.\d{1,2})?\z/'],
             // Dikeluarkan dari CRUD: diisi aksi khusus, bukan klien.
             'status' => ['prohibited'],
             'total_score' => ['prohibited'],

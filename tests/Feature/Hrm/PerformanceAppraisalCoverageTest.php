@@ -713,3 +713,68 @@ it('serialises timestamps as ISO 8601 strings and null when unset', function () 
 
     expect($payload['submitted_at'])->toBeString();
 });
+
+/* ---------------------------------------------------------- per-indicator score sync (update) */
+
+it('saves per-indicator scores on a draft appraisal and removes rows omitted from the payload', function () {
+    $actor = appraisalUser(appraisalFullPermissions());
+    Sanctum::actingAs($actor, ['*']);
+    $cycle = appraisalCycleFor($actor, ['status' => AppraisalCycle::STATUS_ACTIVE]);
+    $kpiA = appraisalIndicator('60.0000', 'KPI-SYNC-A');
+    $kpiB = appraisalIndicator('40.0000', 'KPI-SYNC-B');
+    $appraisal = appraisalFor($cycle, reviewer: $actor);
+    AppraisalScore::factory()->create(['employee_appraisal_id' => $appraisal->id, 'kpi_indicator_id' => $kpiB->id, 'score' => '10.00']);
+
+    putJson("/api/employee-appraisals/{$appraisal->ulid}", [
+        'scores' => [['kpi_indicator_id' => $kpiA->id, 'score' => '75.50']],
+    ])->assertOk()
+        ->assertJsonCount(1, 'data.scores')
+        ->assertJsonPath('data.scores.0.kpi_indicator_id', $kpiA->id);
+
+    expect(AppraisalScore::query()->where('employee_appraisal_id', $appraisal->id)->pluck('kpi_indicator_id')->all())
+        ->toEqual([$kpiA->id]);
+});
+
+it('rejects a score row that references an indicator from another company (404, no oracle)', function () {
+    $actor = appraisalUser(appraisalFullPermissions());
+    Sanctum::actingAs($actor, ['*']);
+    $cycle = appraisalCycleFor($actor, ['status' => AppraisalCycle::STATUS_ACTIVE]);
+    $foreign = KpiIndicator::factory()->create(['company_id' => Company::factory()->create()->id, 'weight' => '100.0000']);
+    $appraisal = appraisalFor($cycle, reviewer: $actor);
+
+    putJson("/api/employee-appraisals/{$appraisal->ulid}", [
+        'scores' => [['kpi_indicator_id' => $foreign->id, 'score' => '5.00']],
+    ])->assertNotFound();
+
+    expect(AppraisalScore::query()->where('employee_appraisal_id', $appraisal->id)->exists())->toBeFalse();
+});
+
+it('refuses to change scores once the appraisal is submitted (not draft, 422)', function () {
+    $actor = appraisalUser(appraisalFullPermissions());
+    Sanctum::actingAs($actor, ['*']);
+    $cycle = appraisalCycleFor($actor, ['status' => AppraisalCycle::STATUS_ACTIVE]);
+    $kpi = appraisalIndicator('100.0000', 'KPI-SYNC-LOCK');
+    $appraisal = appraisalFor($cycle, reviewer: $actor);
+    $appraisal->update(['status' => EmployeeAppraisal::STATUS_SUBMITTED]);
+
+    putJson("/api/employee-appraisals/{$appraisal->ulid}", [
+        'scores' => [['kpi_indicator_id' => $kpi->id, 'score' => '90.00']],
+    ])->assertStatus(422)
+        ->assertJsonPath('error_code', 'performance.appraisal_not_draft');
+});
+
+it('exposes cycle and employee names in the resource for an authorised viewer only', function () {
+    $owner = appraisalUser(['performance']);
+    $cycle = AppraisalCycle::factory()->create(['company_id' => $owner->employee->currentEmployment->company_id, 'name' => 'Siklus Uji']);
+    $appraisal = appraisalFor($cycle, employeeUser: $owner);
+    $appraisal->load(['cycle', 'employee']);
+
+    $ownerPayload = (new EmployeeAppraisalResource($appraisal))->toArray(Request::create('/api/employee-appraisals', 'GET')->setUserResolver(fn () => $owner));
+    $stranger = appraisalUser(['performance']);
+    $strangerPayload = (new EmployeeAppraisalResource($appraisal))->toArray(Request::create('/api/employee-appraisals', 'GET')->setUserResolver(fn () => $stranger));
+
+    expect($ownerPayload['cycle']['name'])->toBe('Siklus Uji')
+        ->and($ownerPayload['employee']['id'])->toBe($owner->employee->id)
+        ->and($strangerPayload['cycle']['name'])->toBe('Siklus Uji')
+        ->and($strangerPayload['employee'])->toBeNull();
+});

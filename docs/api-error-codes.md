@@ -63,6 +63,10 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `supplier.has_portal_accounts` | 422 | `DELETE /api/suppliers/{supplier}` | This supplier still has a portal account and cannot be deleted. |
 | `company.has_subsidiaries` | 422 | `DELETE /api/companies/{company}` | This company still has subsidiaries and cannot be deleted. |
 | `company.has_employments` | 422 | `DELETE /api/companies/{company}` | The company still has employment records and cannot be deleted. |
+| `company.has_shift_patterns` | 422 | `DELETE /api/companies/{company}` | The company still has shift patterns and cannot be deleted. |
+| `company.has_shift_rotations` | 422 | `DELETE /api/companies/{company}` | The company still has shift rotations and cannot be deleted. |
+| `company.has_shift_swap_requests` | 422 | `DELETE /api/companies/{company}` | The company still has shift swap requests and cannot be deleted. |
+| `company.has_overtime_rules` | 422 | `DELETE /api/companies/{company}` | The company still has overtime rules and cannot be deleted. |
 | `company.has_consolidation` | 422 | `DELETE /api/companies/{company}` | The company is used in consolidation runs and cannot be deleted. |
 | `company.has_portal_accounts` | 422 | `DELETE /api/companies/{company}` | This company still has portal accounts and cannot be deleted. |
 | `company.has_pjap_config` | 422 | `DELETE /api/companies/{company}` | This company still has a PJAP configuration and cannot be deleted. |
@@ -386,6 +390,8 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `company.has_work_centers` | 422 | `DELETE /api/companies/{company}` | This company still has work centers and cannot be deleted. |
 | `company.has_bom_routings` | 422 | `DELETE /api/companies/{company}` | This company still has BOM routings and cannot be deleted. |
 | `branch.has_work_centers` | 422 | `DELETE /api/branches/{branch}` | This branch still has work centers and cannot be deleted. |
+| `branch.has_shift_patterns` | 422 | `DELETE /api/branches/{branch}` | This branch still has shift patterns and cannot be deleted. |
+| `branch.has_shift_swap_requests` | 422 | `DELETE /api/branches/{branch}` | This branch still has shift swap requests and cannot be deleted. |
 | `intercompany.same_company_not_allowed` | 422 | `POST /api/intercompany-transactions`, `PUT /api/intercompany-transactions/{intercompany_transaction}` | Source and target company must be different. Use inter-branch clearing for transfers within one company. |
 | `intercompany.company_inactive` | 422 | `POST`/`PUT /api/intercompany-transactions` | Both the source and target company must exist and be active. |
 | `intercompany.currency_inactive` | 422 | `POST`/`PUT /api/intercompany-transactions` | The selected currency is not active. |
@@ -616,6 +622,31 @@ Catatan: `idempotency.*` dipakai middleware `EnsureIdempotentMutation`; `stale_r
 | `biometric.device_unauthenticated` | 401 | `POST /api/biometric/attendance` | The device token is missing, invalid, or the device is inactive. |
 | `biometric.serial_number_taken` | 422 | `POST /api/biometric-devices`, `PUT /api/biometric-devices/{biometric_device}` | A device with this serial number already exists for this company. |
 | `biometric.device_in_use` | 422 | `DELETE /api/biometric-devices/{biometric_device}` | This device still has attendance logs and cannot be deleted. Deactivate it instead. |
+
+## Penjadwalan shift kompleks (T6D-PR5, #1395)
+
+Kunci pesan ada di `lang/{en,id}/shift_scheduling.json`.
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `shift_scheduling.pattern_in_use` | 422 | `DELETE /api/shift-patterns/{shift_pattern}` | This shift pattern is already assigned to employees and cannot be deleted. |
+| `shift_scheduling.pattern_shift_invalid` | 422 | `POST /api/shift-rotations/generate` | One or more work shifts in the pattern are missing or inactive. |
+| `shift_scheduling.pattern_day_duplicate` | 422 | `POST /api/shift-patterns`, `PUT /api/shift-patterns/{shift_pattern}` | Each cycle day may appear only once in the pattern. |
+| `shift_scheduling.pattern_day_out_of_cycle` | 422 | `POST /api/shift-patterns`, `PUT /api/shift-patterns/{shift_pattern}` | Pattern day is greater than the cycle length. |
+| `shift_scheduling.pattern_incomplete_cycle` | 422 | `POST /api/shift-patterns`, `PUT /api/shift-patterns/{shift_pattern}` | The pattern must define exactly one entry for every day of the cycle. |
+| `shift_scheduling.pattern_off_day_has_shift` | 422 | `POST /api/shift-patterns`, `PUT /api/shift-patterns/{shift_pattern}` | An off day cannot have a work shift. |
+| `shift_scheduling.pattern_work_day_needs_shift` | 422 | `POST /api/shift-patterns`, `PUT /api/shift-patterns/{shift_pattern}` | A work day must reference a work shift. |
+| `shift_scheduling.employee_out_of_scope` | 422 | `POST /api/shift-rotations/generate` | One or more employees are not part of this company. |
+| `shift_scheduling.swap_same_employee` | 422 | `POST /api/shift-swap-requests` | The requester and target employee must be different. |
+| `shift_scheduling.swap_not_pending` | 422 | `POST /api/shift-swap-requests/{shift_swap_request}/approve`, `.../reject`, `DELETE /api/shift-swap-requests/{shift_swap_request}` | This shift swap request has already been decided. |
+| `shift_scheduling.swap_self_approval_forbidden` | 403 | `POST /api/shift-swap-requests/{shift_swap_request}/approve`, `.../reject` | You cannot approve or reject your own shift swap request. |
+| `shift_scheduling.swap_locked_by_payroll` | 422 | `POST /api/shift-swap-requests/{shift_swap_request}/approve` | The attendance for this swap date is locked by payroll. |
+| `shift_scheduling.overtime_rule_duplicate` | 422 | `POST /api/overtime-rules`, `PUT /api/overtime-rules/{overtime_rule}` | An overtime rule already exists for this shift in this company. |
+| `shift_scheduling.swap_duplicate_pending` | 422 | `POST /api/shift-swap-requests` | This employee already has a pending shift swap request for this date. |
+| `shift_scheduling.swap_attendance_missing` | 422 | `POST /api/shift-swap-requests/{shift_swap_request}/approve` | Attendance for one of the employees on this date is missing, so the swap cannot be applied. |
+| `shift_scheduling.employee_in_use` | 422 | `DELETE /api/employees/{employee}` | This employee has shift rotations or swap requests and cannot be deleted. |
+
+Catatan: rotasi/pola/pengajuan milik perusahaan lain disembunyikan 404 (`hidesForeignCompanyRecords`); tidak ada 403 lintas perusahaan pada rute ber-ULID.
 
 ## Menambah kode baru
 
