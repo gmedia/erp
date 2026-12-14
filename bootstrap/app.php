@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AuthenticateBiometricDevice;
 use App\Http\Middleware\AuthenticateScopedApiKey;
 use App\Http\Middleware\CheckAnyPermission;
 use App\Http\Middleware\CheckEntityStatePermission;
@@ -53,6 +54,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'api.key' => AuthenticateScopedApiKey::class,
+            'biometric.device' => AuthenticateBiometricDevice::class,
             'idempotent' => EnsureIdempotentMutation::class,
             'permission' => CheckPermission::class,
             'permission-any' => CheckAnyPermission::class,
