@@ -36,6 +36,17 @@ class EmployeeAppraisalResource extends JsonResource
             'employee_id' => $appraisal->employee_id,
             'reviewer_user_id' => $appraisal->reviewer_user_id,
             'status' => $appraisal->status,
+            'employee' => $canViewScores && $appraisal->relationLoaded('employee') && $appraisal->employee !== null
+                ? ['id' => $appraisal->employee->id, 'name' => $appraisal->employee->name]
+                : null,
+            'cycle' => $appraisal->relationLoaded('cycle') && $appraisal->cycle !== null
+                ? [
+                    'id' => $appraisal->cycle->id,
+                    'ulid' => $appraisal->cycle->ulid,
+                    'name' => $appraisal->cycle->name,
+                    'status' => $appraisal->cycle->status,
+                ]
+                : null,
             'total_score' => $canViewScores ? $appraisal->total_score : null,
             'notes' => $canViewScores ? $appraisal->notes : null,
             'scores' => $canViewScores
