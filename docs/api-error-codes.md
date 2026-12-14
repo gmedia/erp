@@ -648,6 +648,12 @@ Kunci pesan ada di `lang/{en,id}/shift_scheduling.json`.
 
 Catatan: rotasi/pola/pengajuan milik perusahaan lain disembunyikan 404 (`hidesForeignCompanyRecords`); tidak ada 403 lintas perusahaan pada rute ber-ULID.
 
+## Field kustom (T6A-PR2, #1414)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `custom_field.in_use` | 422 | `DELETE /api/custom-field-definitions/{custom_field}` | This custom field still has values and cannot be deleted. Remove the values first. |
+
 ## Menambah kode baru
 
 1. Pakai `ApiErrorException::translated($status, '<modul>.<alasan>', '<modul>_api.<key>')`.
