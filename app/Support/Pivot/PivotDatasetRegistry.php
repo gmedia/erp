@@ -171,30 +171,24 @@ final class PivotDatasetRegistry
      */
     private static function salesOrders(): array
     {
-        return [
-            'label' => 'Sales Orders',
-            'base' => 'sales_orders as so',
-            'joins' => [
+        return self::fact(
+            label: 'Sales Orders',
+            base: 'sales_orders as so',
+            joins: [
                 'cu' => self::join('customers', 'cu.id = so.customer_id'),
                 'br' => self::join('branches', 'br.id = so.branch_id'),
             ],
-            'dateColumn' => 'so.order_date',
-            'companyColumn' => 'so.company_id',
-            'branchColumn' => 'so.branch_id',
-            'warehouseColumn' => null,
-            'scopeJoins' => [],
-            'dimensions' => [
+            dateColumn: 'so.order_date',
+            companyColumn: 'so.company_id',
+            branchColumn: 'so.branch_id',
+            dimensions: [
                 'status' => self::dimension('Status', 'so.status'),
                 'customer' => self::dimension('Customer', 'cu.name', 'cu'),
                 'branch' => self::dimension('Branch', 'br.name', 'br'),
                 'month' => self::monthDimension('so.order_date'),
             ],
-            'metrics' => [
-                'count' => self::countMetric(),
-                'sum:grand_total' => self::sumMetric('Grand Total', 'so.grand_total'),
-                'sum:subtotal' => self::sumMetric('Subtotal', 'so.subtotal'),
-            ],
-        ];
+            metrics: self::orderMetrics('so'),
+        );
     }
 
     /**
@@ -202,30 +196,24 @@ final class PivotDatasetRegistry
      */
     private static function purchaseOrders(): array
     {
-        return [
-            'label' => 'Purchase Orders',
-            'base' => 'purchase_orders as po',
-            'joins' => [
+        return self::fact(
+            label: 'Purchase Orders',
+            base: 'purchase_orders as po',
+            joins: [
                 'su' => self::join('suppliers', 'su.id = po.supplier_id'),
                 'wh' => self::join('warehouses', 'wh.id = po.warehouse_id'),
             ],
-            'dateColumn' => 'po.order_date',
-            'companyColumn' => 'po.company_id',
-            'branchColumn' => null,
-            'warehouseColumn' => 'po.warehouse_id',
-            'scopeJoins' => [],
-            'dimensions' => [
+            dateColumn: 'po.order_date',
+            companyColumn: 'po.company_id',
+            warehouseColumn: 'po.warehouse_id',
+            dimensions: [
                 'status' => self::dimension('Status', 'po.status'),
                 'supplier' => self::dimension('Supplier', 'su.name', 'su'),
                 'warehouse' => self::dimension('Warehouse', 'wh.name', 'wh'),
                 'month' => self::monthDimension('po.order_date'),
             ],
-            'metrics' => [
-                'count' => self::countMetric(),
-                'sum:grand_total' => self::sumMetric('Grand Total', 'po.grand_total'),
-                'sum:subtotal' => self::sumMetric('Subtotal', 'po.subtotal'),
-            ],
-        ];
+            metrics: self::orderMetrics('po'),
+        );
     }
 
     /**
@@ -233,30 +221,28 @@ final class PivotDatasetRegistry
      */
     private static function stockMovements(): array
     {
-        return [
-            'label' => 'Stock Movements',
-            'base' => 'stock_movements as sm',
-            'joins' => [
+        return self::fact(
+            label: 'Stock Movements',
+            base: 'stock_movements as sm',
+            joins: [
                 'wh' => self::join('warehouses', 'wh.id = sm.warehouse_id'),
                 'pr' => self::join('products', 'pr.id = sm.product_id'),
             ],
-            'dateColumn' => 'sm.moved_at',
-            'companyColumn' => 'sm.company_id',
-            'branchColumn' => null,
-            'warehouseColumn' => 'sm.warehouse_id',
-            'scopeJoins' => [],
-            'dimensions' => [
+            dateColumn: 'sm.moved_at',
+            companyColumn: 'sm.company_id',
+            warehouseColumn: 'sm.warehouse_id',
+            dimensions: [
                 'movement_type' => self::dimension('Movement Type', 'sm.movement_type'),
                 'warehouse' => self::dimension('Warehouse', 'wh.name', 'wh'),
                 'product' => self::dimension('Product', 'pr.name', 'pr'),
                 'month' => self::monthDimension('sm.moved_at'),
             ],
-            'metrics' => [
+            metrics: [
                 'count' => self::countMetric(),
                 'sum:quantity_in' => self::sumMetric('Quantity In', 'sm.quantity_in'),
                 'sum:quantity_out' => self::sumMetric('Quantity Out', 'sm.quantity_out'),
             ],
-        ];
+        );
     }
 
     /**
@@ -266,30 +252,78 @@ final class PivotDatasetRegistry
      */
     private static function journalEntries(): array
     {
-        return [
-            'label' => 'Journal Entry Lines',
-            'base' => 'journal_entry_lines as jl',
-            'joins' => [
+        return self::fact(
+            label: 'Journal Entry Lines',
+            base: 'journal_entry_lines as jl',
+            joins: [
                 'je' => self::join('journal_entries', 'je.id = jl.journal_entry_id'),
                 'ac' => self::join('accounts', 'ac.id = jl.account_id'),
                 'br' => self::join('branches', 'br.id = je.branch_id'),
             ],
-            'dateColumn' => 'je.entry_date',
-            'companyColumn' => 'je.company_id',
-            'branchColumn' => 'je.branch_id',
-            'warehouseColumn' => null,
-            'scopeJoins' => ['je'],
-            'dimensions' => [
+            dateColumn: 'je.entry_date',
+            companyColumn: 'je.company_id',
+            branchColumn: 'je.branch_id',
+            scopeJoins: ['je'],
+            dimensions: [
                 'status' => self::dimension('Status', 'je.status', 'je'),
                 'account' => self::dimension('Account', 'ac.name', 'ac'),
                 'branch' => self::dimension('Branch', 'br.name', 'br'),
                 'month' => self::monthDimension('je.entry_date', 'je'),
             ],
-            'metrics' => [
+            metrics: [
                 'count' => self::countMetric('jl.id'),
                 'sum:debit' => self::sumMetric('Debit', 'jl.debit'),
                 'sum:credit' => self::sumMetric('Credit', 'jl.credit'),
             ],
+        );
+    }
+
+    /**
+     * Membentuk definisi dataset. Default: tanpa kolom gudang (dokumen cabang), tanpa scope join.
+     *
+     * @param  array<string, Join>  $joins
+     * @param  array<string, Dimension>  $dimensions
+     * @param  array<string, Metric>  $metrics
+     * @param  list<string>  $scopeJoins
+     * @return Definition
+     */
+    private static function fact(
+        string $label,
+        string $base,
+        array $joins,
+        string $dateColumn,
+        string $companyColumn,
+        array $dimensions,
+        array $metrics,
+        ?string $branchColumn = null,
+        ?string $warehouseColumn = null,
+        array $scopeJoins = [],
+    ): array {
+        return [
+            'label' => $label,
+            'base' => $base,
+            'joins' => $joins,
+            'dateColumn' => $dateColumn,
+            'companyColumn' => $companyColumn,
+            'branchColumn' => $branchColumn,
+            'warehouseColumn' => $warehouseColumn,
+            'scopeJoins' => $scopeJoins,
+            'dimensions' => $dimensions,
+            'metrics' => $metrics,
+        ];
+    }
+
+    /**
+     * Metrik standar dokumen order (sales/purchase): jumlah dokumen, grand total, dan subtotal.
+     *
+     * @return array<string, Metric>
+     */
+    private static function orderMetrics(string $alias): array
+    {
+        return [
+            'count' => self::countMetric(),
+            'sum:grand_total' => self::sumMetric('Grand Total', "{$alias}.grand_total"),
+            'sum:subtotal' => self::sumMetric('Subtotal', "{$alias}.subtotal"),
         ];
     }
 
