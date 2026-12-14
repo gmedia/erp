@@ -151,18 +151,18 @@ function OvertimeRuleFormDialog({
                 <DialogHeader>
                     <DialogTitle>
                         {record
-                            ? t('shift_scheduling_ui.overtime.edit')
-                            : t('shift_scheduling_ui.overtime.add')}
+                            ? t('shift_scheduling.overtime.edit')
+                            : t('shift_scheduling.overtime.add')}
                     </DialogTitle>
                     <DialogDescription>
-                        {t('shift_scheduling_ui.overtime.description')}
+                        {t('shift_scheduling.overtime.description')}
                     </DialogDescription>
                 </DialogHeader>
 
                 <div className="space-y-4">
                     <div className="space-y-2">
                         <Label>
-                            {t('shift_scheduling_ui.overtime.field.shift')}
+                            {t('shift_scheduling.overtime.field.shift')}
                         </Label>
                         <Select
                             value={form.workShiftId}
@@ -177,7 +177,7 @@ function OvertimeRuleFormDialog({
                             <SelectContent>
                                 <SelectItem value={ALL_SHIFTS}>
                                     {t(
-                                        'shift_scheduling_ui.overtime.all_shifts',
+                                        'shift_scheduling.overtime.all_shifts',
                                     )}
                                 </SelectItem>
                                 {shifts.map((shift) => (
@@ -197,7 +197,7 @@ function OvertimeRuleFormDialog({
                             <div key={key} className="space-y-2">
                                 <Label htmlFor={`overtime-${key}`}>
                                     {t(
-                                        `shift_scheduling_ui.overtime.${labelKey}`,
+                                        `shift_scheduling.overtime.${labelKey}`,
                                     )}
                                 </Label>
                                 <Input
@@ -222,7 +222,7 @@ function OvertimeRuleFormDialog({
                     <div className="space-y-2">
                         <Label htmlFor="overtime-min-minutes">
                             {t(
-                                'shift_scheduling_ui.overtime.field.min_minutes',
+                                'shift_scheduling.overtime.field.min_minutes',
                             )}
                         </Label>
                         <Input
@@ -243,7 +243,7 @@ function OvertimeRuleFormDialog({
 
                     <div className="flex items-center justify-between rounded-md border p-3">
                         <Label htmlFor="overtime-active">
-                            {t('shift_scheduling_ui.common.active')}
+                            {t('shift_scheduling.common.active')}
                         </Label>
                         <Switch
                             id="overtime-active"
@@ -262,7 +262,7 @@ function OvertimeRuleFormDialog({
                         onClick={onClose}
                         disabled={isSaving}
                     >
-                        {t('shift_scheduling_ui.common.cancel')}
+                        {t('shift_scheduling.common.cancel')}
                     </Button>
                     <Button
                         type="button"
@@ -271,7 +271,7 @@ function OvertimeRuleFormDialog({
                             isSaving || !multipliersValid || !minutesValid
                         }
                     >
-                        {t('shift_scheduling_ui.common.save')}
+                        {t('shift_scheduling.common.save')}
                     </Button>
                 </DialogFooter>
             </DialogContent>
@@ -330,7 +330,7 @@ export default function OvertimeRulesPage() {
             }
         },
         onSuccess: () => {
-            toast.success(t('shift_scheduling_ui.overtime.saved'));
+            toast.success(t('shift_scheduling.overtime.saved'));
             setDialogOpen(false);
             setEditing(null);
             invalidate();
@@ -343,7 +343,7 @@ export default function OvertimeRulesPage() {
             await axios.delete(`/api/overtime-rules/${record.ulid}`);
         },
         onSuccess: () => {
-            toast.success(t('shift_scheduling_ui.overtime.deleted'));
+            toast.success(t('shift_scheduling.overtime.deleted'));
             setDeleting(null);
             invalidate();
         },
@@ -362,9 +362,9 @@ export default function OvertimeRulesPage() {
         () => [
             {
                 id: 'shift',
-                header: t('shift_scheduling_ui.overtime.column.shift'),
+                header: t('shift_scheduling.overtime.column.shift'),
                 meta: {
-                    headerLabel: t('shift_scheduling_ui.overtime.column.shift'),
+                    headerLabel: t('shift_scheduling.overtime.column.shift'),
                 },
                 cell: ({ row }) => {
                     const shiftId = row.original.work_shift_id;
@@ -372,7 +372,7 @@ export default function OvertimeRulesPage() {
                     return (
                         <span className="font-medium text-foreground">
                             {shiftId === null
-                                ? t('shift_scheduling_ui.overtime.all_shifts')
+                                ? t('shift_scheduling.overtime.all_shifts')
                                 : (shiftNames.get(shiftId) ?? `#${shiftId}`)}
                         </span>
                     );
@@ -380,46 +380,46 @@ export default function OvertimeRulesPage() {
             },
             {
                 accessorKey: 'weekday_multiplier',
-                header: t('shift_scheduling_ui.overtime.column.weekday'),
+                header: t('shift_scheduling.overtime.column.weekday'),
                 meta: {
                     headerLabel: t(
-                        'shift_scheduling_ui.overtime.column.weekday',
+                        'shift_scheduling.overtime.column.weekday',
                     ),
                 },
             },
             {
                 accessorKey: 'weekend_multiplier',
-                header: t('shift_scheduling_ui.overtime.column.weekend'),
+                header: t('shift_scheduling.overtime.column.weekend'),
                 meta: {
                     headerLabel: t(
-                        'shift_scheduling_ui.overtime.column.weekend',
+                        'shift_scheduling.overtime.column.weekend',
                     ),
                 },
             },
             {
                 accessorKey: 'holiday_multiplier',
-                header: t('shift_scheduling_ui.overtime.column.holiday'),
+                header: t('shift_scheduling.overtime.column.holiday'),
                 meta: {
                     headerLabel: t(
-                        'shift_scheduling_ui.overtime.column.holiday',
+                        'shift_scheduling.overtime.column.holiday',
                     ),
                 },
             },
             {
                 accessorKey: 'min_minutes',
-                header: t('shift_scheduling_ui.overtime.column.min_minutes'),
+                header: t('shift_scheduling.overtime.column.min_minutes'),
                 meta: {
                     headerLabel: t(
-                        'shift_scheduling_ui.overtime.column.min_minutes',
+                        'shift_scheduling.overtime.column.min_minutes',
                     ),
                 },
             },
             {
                 id: 'is_active',
-                header: t('shift_scheduling_ui.overtime.column.status'),
+                header: t('shift_scheduling.overtime.column.status'),
                 meta: {
                     headerLabel: t(
-                        'shift_scheduling_ui.overtime.column.status',
+                        'shift_scheduling.overtime.column.status',
                     ),
                 },
                 cell: ({ row }) => (
@@ -427,8 +427,8 @@ export default function OvertimeRulesPage() {
                         variant={row.original.is_active ? 'success' : 'outline'}
                     >
                         {row.original.is_active
-                            ? t('shift_scheduling_ui.common.active')
-                            : t('shift_scheduling_ui.common.inactive')}
+                            ? t('shift_scheduling.common.active')
+                            : t('shift_scheduling.common.inactive')}
                     </Badge>
                 ),
             },
@@ -449,11 +449,11 @@ export default function OvertimeRulesPage() {
         return (
             <AppLayout>
                 <Helmet>
-                    <title>{t('shift_scheduling_ui.overtime.title')}</title>
+                    <title>{t('shift_scheduling.overtime.title')}</title>
                 </Helmet>
                 <div className="p-4 md:p-6">
                     <p className="text-sm text-muted-foreground">
-                        {t('shift_scheduling_ui.common.no_permission')}
+                        {t('shift_scheduling.common.no_permission')}
                     </p>
                 </div>
             </AppLayout>
@@ -465,13 +465,13 @@ export default function OvertimeRulesPage() {
     return (
         <AppLayout>
             <Helmet>
-                <title>{t('shift_scheduling_ui.overtime.title')}</title>
+                <title>{t('shift_scheduling.overtime.title')}</title>
             </Helmet>
 
             <div className="space-y-6 p-4 md:p-6">
                 <PageHeader
-                    title={t('shift_scheduling_ui.overtime.title')}
-                    description={t('shift_scheduling_ui.overtime.description')}
+                    title={t('shift_scheduling.overtime.title')}
+                    description={t('shift_scheduling.overtime.description')}
                     actions={
                         <Button
                             onClick={() => {
@@ -481,7 +481,7 @@ export default function OvertimeRulesPage() {
                             disabled={!can('shift_schedule.pattern.create')}
                         >
                             <Plus className="size-3.5" />
-                            {t('shift_scheduling_ui.overtime.add')}
+                            {t('shift_scheduling.overtime.add')}
                         </Button>
                     }
                 />
@@ -491,13 +491,13 @@ export default function OvertimeRulesPage() {
                         role="alert"
                         className="flex items-center justify-between rounded-md border border-destructive/30 bg-destructive-soft p-3 text-sm"
                     >
-                        <span>{t('shift_scheduling_ui.common.error')}</span>
+                        <span>{t('shift_scheduling.common.error')}</span>
                         <Button
                             size="sm"
                             variant="outline"
                             onClick={() => void listQuery.refetch()}
                         >
-                            {t('shift_scheduling_ui.common.retry')}
+                            {t('shift_scheduling.common.retry')}
                         </Button>
                     </div>
                 )}
@@ -514,15 +514,15 @@ export default function OvertimeRulesPage() {
                     onFilterChange={() => undefined}
                     onResetFilters={table.resetSearch}
                     isLoading={listQuery.isLoading}
-                    searchPlaceholder={t('shift_scheduling_ui.common.search')}
-                    entityName={t('shift_scheduling_ui.overtime.title')}
+                    searchPlaceholder={t('shift_scheduling.common.search')}
+                    entityName={t('shift_scheduling.overtime.title')}
                 />
 
                 {!listQuery.isLoading &&
                     !listQuery.isError &&
                     (listQuery.data?.data ?? []).length === 0 && (
                         <p className="text-sm text-muted-foreground">
-                            {t('shift_scheduling_ui.overtime.empty')}
+                            {t('shift_scheduling.overtime.empty')}
                         </p>
                     )}
             </div>
@@ -551,15 +551,15 @@ export default function OvertimeRulesPage() {
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>
-                            {t('shift_scheduling_ui.overtime.delete_title')}
+                            {t('shift_scheduling.overtime.delete_title')}
                         </AlertDialogTitle>
                         <AlertDialogDescription>
-                            {t('shift_scheduling_ui.overtime.delete_confirm')}
+                            {t('shift_scheduling.overtime.delete_confirm')}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>
-                            {t('shift_scheduling_ui.common.cancel')}
+                            {t('shift_scheduling.common.cancel')}
                         </AlertDialogCancel>
                         <AlertDialogAction
                             onClick={() => {
@@ -568,7 +568,7 @@ export default function OvertimeRulesPage() {
                                 }
                             }}
                         >
-                            {t('shift_scheduling_ui.common.delete')}
+                            {t('shift_scheduling.common.delete')}
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

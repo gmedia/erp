@@ -129,7 +129,7 @@ function CycleEditor({
     return (
         <div className="space-y-2">
             <p className="text-sm text-muted-foreground">
-                {t('shift_scheduling_ui.patterns.cycle_hint')}
+                {t('shift_scheduling.patterns.cycle_hint')}
             </p>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {pattern.map((entry) => (
@@ -138,7 +138,7 @@ function CycleEditor({
                         className="flex items-center gap-3 rounded-md border p-2"
                     >
                         <span className="w-16 shrink-0 text-sm font-medium">
-                            {t('shift_scheduling_ui.patterns.day_label', {
+                            {t('shift_scheduling.patterns.day_label', {
                                 day: String(entry.day),
                             })}
                         </span>
@@ -156,8 +156,8 @@ function CycleEditor({
                             }
                         >
                             {entry.is_off
-                                ? t('shift_scheduling_ui.common.off')
-                                : t('shift_scheduling_ui.common.work')}
+                                ? t('shift_scheduling.common.off')
+                                : t('shift_scheduling.common.work')}
                         </Button>
                         <Select
                             value={
@@ -175,7 +175,7 @@ function CycleEditor({
                             <SelectTrigger className="min-w-0 flex-1">
                                 <SelectValue
                                     placeholder={t(
-                                        'shift_scheduling_ui.patterns.select_shift',
+                                        'shift_scheduling.patterns.select_shift',
                                     )}
                                 />
                             </SelectTrigger>
@@ -242,18 +242,18 @@ function PatternFormDialog({
                 <DialogHeader>
                     <DialogTitle>
                         {record
-                            ? t('shift_scheduling_ui.patterns.edit')
-                            : t('shift_scheduling_ui.patterns.add')}
+                            ? t('shift_scheduling.patterns.edit')
+                            : t('shift_scheduling.patterns.add')}
                     </DialogTitle>
                     <DialogDescription>
-                        {t('shift_scheduling_ui.patterns.description')}
+                        {t('shift_scheduling.patterns.description')}
                     </DialogDescription>
                 </DialogHeader>
 
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-2">
                         <Label htmlFor="pattern-name">
-                            {t('shift_scheduling_ui.patterns.field.name')}
+                            {t('shift_scheduling.patterns.field.name')}
                         </Label>
                         <Input
                             id="pattern-name"
@@ -267,7 +267,7 @@ function PatternFormDialog({
                     </div>
                     <div className="space-y-2">
                         <Label htmlFor="pattern-cycle">
-                            {t('shift_scheduling_ui.patterns.field.cycle_days')}
+                            {t('shift_scheduling.patterns.field.cycle_days')}
                         </Label>
                         <Input
                             id="pattern-cycle"
@@ -301,7 +301,7 @@ function PatternFormDialog({
 
                 <div className="flex items-center justify-between rounded-md border p-3">
                     <Label htmlFor="pattern-active">
-                        {t('shift_scheduling_ui.patterns.field.is_active')}
+                        {t('shift_scheduling.patterns.field.is_active')}
                     </Label>
                     <Switch
                         id="pattern-active"
@@ -314,7 +314,7 @@ function PatternFormDialog({
 
                 <div className="space-y-2">
                     <h3 className="text-sm font-semibold">
-                        {t('shift_scheduling_ui.patterns.cycle_editor')}
+                        {t('shift_scheduling.patterns.cycle_editor')}
                     </h3>
                     <div className="max-h-[50vh] overflow-y-auto pr-1">
                         <CycleEditor
@@ -328,7 +328,7 @@ function PatternFormDialog({
                     </div>
                     {error === 'shift' && (
                         <p className="text-sm text-destructive">
-                            {t('shift_scheduling_ui.patterns.select_shift')}
+                            {t('shift_scheduling.patterns.select_shift')}
                         </p>
                     )}
                 </div>
@@ -340,10 +340,10 @@ function PatternFormDialog({
                         onClick={onClose}
                         disabled={isSaving}
                     >
-                        {t('shift_scheduling_ui.common.cancel')}
+                        {t('shift_scheduling.common.cancel')}
                     </Button>
                     <Button type="button" onClick={submit} disabled={isSaving}>
-                        {t('shift_scheduling_ui.common.save')}
+                        {t('shift_scheduling.common.save')}
                     </Button>
                 </DialogFooter>
             </DialogContent>
@@ -408,7 +408,7 @@ export default function ShiftPatternsPage() {
             }
         },
         onSuccess: () => {
-            toast.success(t('shift_scheduling_ui.patterns.saved'));
+            toast.success(t('shift_scheduling.patterns.saved'));
             setDialogOpen(false);
             setEditing(null);
             invalidate();
@@ -421,7 +421,7 @@ export default function ShiftPatternsPage() {
             await axios.delete(`/api/shift-patterns/${record.ulid}`);
         },
         onSuccess: () => {
-            toast.success(t('shift_scheduling_ui.patterns.deleted'));
+            toast.success(t('shift_scheduling.patterns.deleted'));
             setDeleting(null);
             invalidate();
         },
@@ -432,9 +432,9 @@ export default function ShiftPatternsPage() {
         () => [
             {
                 accessorKey: 'name',
-                header: t('shift_scheduling_ui.patterns.column.name'),
+                header: t('shift_scheduling.patterns.column.name'),
                 meta: {
-                    headerLabel: t('shift_scheduling_ui.patterns.column.name'),
+                    headerLabel: t('shift_scheduling.patterns.column.name'),
                 },
                 cell: ({ row }) => (
                     <span className="font-medium text-foreground">
@@ -444,19 +444,19 @@ export default function ShiftPatternsPage() {
             },
             {
                 accessorKey: 'cycle_days',
-                header: t('shift_scheduling_ui.patterns.column.cycle_days'),
+                header: t('shift_scheduling.patterns.column.cycle_days'),
                 meta: {
                     headerLabel: t(
-                        'shift_scheduling_ui.patterns.column.cycle_days',
+                        'shift_scheduling.patterns.column.cycle_days',
                     ),
                 },
             },
             {
                 id: 'is_active',
-                header: t('shift_scheduling_ui.patterns.column.status'),
+                header: t('shift_scheduling.patterns.column.status'),
                 meta: {
                     headerLabel: t(
-                        'shift_scheduling_ui.patterns.column.status',
+                        'shift_scheduling.patterns.column.status',
                     ),
                 },
                 cell: ({ row }) => (
@@ -464,8 +464,8 @@ export default function ShiftPatternsPage() {
                         variant={row.original.is_active ? 'success' : 'outline'}
                     >
                         {row.original.is_active
-                            ? t('shift_scheduling_ui.common.active')
-                            : t('shift_scheduling_ui.common.inactive')}
+                            ? t('shift_scheduling.common.active')
+                            : t('shift_scheduling.common.inactive')}
                     </Badge>
                 ),
             },
@@ -488,11 +488,11 @@ export default function ShiftPatternsPage() {
         return (
             <AppLayout>
                 <Helmet>
-                    <title>{t('shift_scheduling_ui.patterns.title')}</title>
+                    <title>{t('shift_scheduling.patterns.title')}</title>
                 </Helmet>
                 <div className="p-4 md:p-6">
                     <p className="text-sm text-muted-foreground">
-                        {t('shift_scheduling_ui.common.no_permission')}
+                        {t('shift_scheduling.common.no_permission')}
                     </p>
                 </div>
             </AppLayout>
@@ -502,13 +502,13 @@ export default function ShiftPatternsPage() {
     return (
         <AppLayout>
             <Helmet>
-                <title>{t('shift_scheduling_ui.patterns.title')}</title>
+                <title>{t('shift_scheduling.patterns.title')}</title>
             </Helmet>
 
             <div className="space-y-6 p-4 md:p-6">
                 <PageHeader
-                    title={t('shift_scheduling_ui.patterns.title')}
-                    description={t('shift_scheduling_ui.patterns.description')}
+                    title={t('shift_scheduling.patterns.title')}
+                    description={t('shift_scheduling.patterns.description')}
                     actions={
                         <Button
                             onClick={() => {
@@ -518,7 +518,7 @@ export default function ShiftPatternsPage() {
                             disabled={!can('shift_schedule.pattern.create')}
                         >
                             <Plus className="size-3.5" />
-                            {t('shift_scheduling_ui.patterns.add')}
+                            {t('shift_scheduling.patterns.add')}
                         </Button>
                     }
                 />
@@ -528,13 +528,13 @@ export default function ShiftPatternsPage() {
                         role="alert"
                         className="flex items-center justify-between rounded-md border border-destructive/30 bg-destructive-soft p-3 text-sm"
                     >
-                        <span>{t('shift_scheduling_ui.common.error')}</span>
+                        <span>{t('shift_scheduling.common.error')}</span>
                         <Button
                             size="sm"
                             variant="outline"
                             onClick={() => void listQuery.refetch()}
                         >
-                            {t('shift_scheduling_ui.common.retry')}
+                            {t('shift_scheduling.common.retry')}
                         </Button>
                     </div>
                 )}
@@ -551,15 +551,15 @@ export default function ShiftPatternsPage() {
                     onFilterChange={() => undefined}
                     onResetFilters={table.resetSearch}
                     isLoading={listQuery.isLoading}
-                    searchPlaceholder={t('shift_scheduling_ui.common.search')}
-                    entityName={t('shift_scheduling_ui.patterns.title')}
+                    searchPlaceholder={t('shift_scheduling.common.search')}
+                    entityName={t('shift_scheduling.patterns.title')}
                 />
 
                 {!listQuery.isLoading &&
                     !listQuery.isError &&
                     (listQuery.data?.data ?? []).length === 0 && (
                         <p className="text-sm text-muted-foreground">
-                            {t('shift_scheduling_ui.patterns.empty')}
+                            {t('shift_scheduling.patterns.empty')}
                         </p>
                     )}
             </div>
@@ -588,17 +588,17 @@ export default function ShiftPatternsPage() {
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>
-                            {t('shift_scheduling_ui.patterns.delete_title')}
+                            {t('shift_scheduling.patterns.delete_title')}
                         </AlertDialogTitle>
                         <AlertDialogDescription>
-                            {t('shift_scheduling_ui.patterns.delete_confirm', {
+                            {t('shift_scheduling.patterns.delete_confirm', {
                                 name: deleting?.name ?? '',
                             })}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>
-                            {t('shift_scheduling_ui.common.cancel')}
+                            {t('shift_scheduling.common.cancel')}
                         </AlertDialogCancel>
                         <AlertDialogAction
                             onClick={() => {
@@ -607,7 +607,7 @@ export default function ShiftPatternsPage() {
                                 }
                             }}
                         >
-                            {t('shift_scheduling_ui.common.delete')}
+                            {t('shift_scheduling.common.delete')}
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

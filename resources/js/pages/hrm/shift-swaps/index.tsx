@@ -103,11 +103,11 @@ export default function ShiftSwapsPage() {
         },
         onSuccess: (decision) => {
             toast.success(
-                t('shift_scheduling_ui.swaps.decided', {
+                t('shift_scheduling.swaps.decided', {
                     decision: t(
                         decision === 'approve'
-                            ? 'shift_scheduling_ui.swaps.status.approved'
-                            : 'shift_scheduling_ui.swaps.status.rejected',
+                            ? 'shift_scheduling.swaps.status.approved'
+                            : 'shift_scheduling.swaps.status.rejected',
                     ).toLowerCase(),
                 }),
             );
@@ -121,15 +121,15 @@ export default function ShiftSwapsPage() {
         () => [
             createTextColumn<ShiftSwapRequest>({
                 accessorKey: 'work_date',
-                label: t('shift_scheduling_ui.swaps.column.work_date'),
+                label: t('shift_scheduling.swaps.column.work_date'),
                 primary: true,
             }),
             {
                 id: 'requester',
-                header: t('shift_scheduling_ui.swaps.column.requester'),
+                header: t('shift_scheduling.swaps.column.requester'),
                 meta: {
                     headerLabel: t(
-                        'shift_scheduling_ui.swaps.column.requester',
+                        'shift_scheduling.swaps.column.requester',
                     ),
                 },
                 cell: ({ row }) =>
@@ -138,9 +138,9 @@ export default function ShiftSwapsPage() {
             },
             {
                 id: 'target',
-                header: t('shift_scheduling_ui.swaps.column.target'),
+                header: t('shift_scheduling.swaps.column.target'),
                 meta: {
-                    headerLabel: t('shift_scheduling_ui.swaps.column.target'),
+                    headerLabel: t('shift_scheduling.swaps.column.target'),
                 },
                 cell: ({ row }) =>
                     row.original.target?.name ??
@@ -148,18 +148,18 @@ export default function ShiftSwapsPage() {
             },
             createTextColumn<ShiftSwapRequest>({
                 accessorKey: 'reason',
-                label: t('shift_scheduling_ui.swaps.column.reason'),
+                label: t('shift_scheduling.swaps.column.reason'),
             }),
             {
                 id: 'status',
-                header: t('shift_scheduling_ui.swaps.column.status'),
+                header: t('shift_scheduling.swaps.column.status'),
                 meta: {
-                    headerLabel: t('shift_scheduling_ui.swaps.column.status'),
+                    headerLabel: t('shift_scheduling.swaps.column.status'),
                 },
                 cell: ({ row }) => (
                     <Badge variant={STATUS_VARIANT[row.original.status]}>
                         {t(
-                            `shift_scheduling_ui.swaps.status.${row.original.status}`,
+                            `shift_scheduling.swaps.status.${row.original.status}`,
                         )}
                     </Badge>
                 ),
@@ -184,7 +184,7 @@ export default function ShiftSwapsPage() {
                                     setDeciding({ swap, decision: 'reject' })
                                 }
                             >
-                                {t('shift_scheduling_ui.swaps.reject')}
+                                {t('shift_scheduling.swaps.reject')}
                             </Button>
                             <Button
                                 size="sm"
@@ -192,7 +192,7 @@ export default function ShiftSwapsPage() {
                                     setDeciding({ swap, decision: 'approve' })
                                 }
                             >
-                                {t('shift_scheduling_ui.swaps.approve')}
+                                {t('shift_scheduling.swaps.approve')}
                             </Button>
                         </div>
                     );
@@ -206,11 +206,11 @@ export default function ShiftSwapsPage() {
         return (
             <AppLayout>
                 <Helmet>
-                    <title>{t('shift_scheduling_ui.swaps.title')}</title>
+                    <title>{t('shift_scheduling.swaps.title')}</title>
                 </Helmet>
                 <div className="p-4 md:p-6">
                     <p className="text-sm text-muted-foreground">
-                        {t('shift_scheduling_ui.common.no_permission')}
+                        {t('shift_scheduling.common.no_permission')}
                     </p>
                 </div>
             </AppLayout>
@@ -223,17 +223,17 @@ export default function ShiftSwapsPage() {
     return (
         <AppLayout>
             <Helmet>
-                <title>{t('shift_scheduling_ui.swaps.title')}</title>
+                <title>{t('shift_scheduling.swaps.title')}</title>
             </Helmet>
 
             <div className="space-y-6 p-4 md:p-6">
                 <PageHeader
-                    title={t('shift_scheduling_ui.swaps.title')}
-                    description={t('shift_scheduling_ui.swaps.description')}
+                    title={t('shift_scheduling.swaps.title')}
+                    description={t('shift_scheduling.swaps.description')}
                 />
 
                 <p className="text-sm text-muted-foreground">
-                    {t('shift_scheduling_ui.common.sod_note')}
+                    {t('shift_scheduling.common.sod_note')}
                 </p>
 
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -249,12 +249,12 @@ export default function ShiftSwapsPage() {
                         </SelectTrigger>
                         <SelectContent>
                             <SelectItem value="all">
-                                {t('shift_scheduling_ui.swaps.filter.all')}
+                                {t('shift_scheduling.swaps.filter.all')}
                             </SelectItem>
                             {STATUSES.map((status) => (
                                 <SelectItem key={status} value={status}>
                                     {t(
-                                        `shift_scheduling_ui.swaps.status.${status}`,
+                                        `shift_scheduling.swaps.status.${status}`,
                                     )}
                                 </SelectItem>
                             ))}
@@ -267,13 +267,13 @@ export default function ShiftSwapsPage() {
                         role="alert"
                         className="flex items-center justify-between rounded-md border border-destructive/30 bg-destructive-soft p-3 text-sm"
                     >
-                        <span>{t('shift_scheduling_ui.common.error')}</span>
+                        <span>{t('shift_scheduling.common.error')}</span>
                         <Button
                             size="sm"
                             variant="outline"
                             onClick={() => void listQuery.refetch()}
                         >
-                            {t('shift_scheduling_ui.common.retry')}
+                            {t('shift_scheduling.common.retry')}
                         </Button>
                     </div>
                 )}
@@ -293,15 +293,15 @@ export default function ShiftSwapsPage() {
                         setStatusFilter('');
                     }}
                     isLoading={listQuery.isLoading}
-                    searchPlaceholder={t('shift_scheduling_ui.common.search')}
-                    entityName={t('shift_scheduling_ui.swaps.title')}
+                    searchPlaceholder={t('shift_scheduling.common.search')}
+                    entityName={t('shift_scheduling.swaps.title')}
                 />
 
                 {!listQuery.isLoading &&
                     !listQuery.isError &&
                     rows.length === 0 && (
                         <p className="text-sm text-muted-foreground">
-                            {t('shift_scheduling_ui.swaps.empty')}
+                            {t('shift_scheduling.swaps.empty')}
                         </p>
                     )}
             </div>
@@ -318,11 +318,11 @@ export default function ShiftSwapsPage() {
                     <DialogHeader>
                         <DialogTitle>
                             {deciding?.decision === 'approve'
-                                ? t('shift_scheduling_ui.swaps.approve')
-                                : t('shift_scheduling_ui.swaps.reject')}
+                                ? t('shift_scheduling.swaps.approve')
+                                : t('shift_scheduling.swaps.reject')}
                         </DialogTitle>
                         <DialogDescription>
-                            {t('shift_scheduling_ui.common.sod_note')}
+                            {t('shift_scheduling.common.sod_note')}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -333,7 +333,7 @@ export default function ShiftSwapsPage() {
                             onClick={() => setDeciding(null)}
                             disabled={decideMutation.isPending}
                         >
-                            {t('shift_scheduling_ui.common.cancel')}
+                            {t('shift_scheduling.common.cancel')}
                         </Button>
                         <Button
                             type="button"
@@ -349,8 +349,8 @@ export default function ShiftSwapsPage() {
                             }}
                         >
                             {deciding?.decision === 'approve'
-                                ? t('shift_scheduling_ui.swaps.approve')
-                                : t('shift_scheduling_ui.swaps.reject')}
+                                ? t('shift_scheduling.swaps.approve')
+                                : t('shift_scheduling.swaps.reject')}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

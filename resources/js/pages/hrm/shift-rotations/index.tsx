@@ -148,7 +148,7 @@ export default function ShiftRotationsPage() {
         },
         onSuccess: (data) => {
             toast.success(
-                t('shift_scheduling_ui.rotations.generated', {
+                t('shift_scheduling.rotations.generated', {
                     created: String(data.data.created),
                     skipped: String(data.data.skipped),
                 }),
@@ -166,7 +166,7 @@ export default function ShiftRotationsPage() {
             await axios.delete(`/api/shift-rotations/${record.ulid}`);
         },
         onSuccess: () => {
-            toast.success(t('shift_scheduling_ui.rotations.deleted'));
+            toast.success(t('shift_scheduling.rotations.deleted'));
             void queryClient.invalidateQueries({
                 queryKey: ['shift-rotations'],
             });
@@ -186,53 +186,53 @@ export default function ShiftRotationsPage() {
         () => [
             {
                 id: 'employee',
-                header: t('shift_scheduling_ui.rotations.column.employee'),
+                header: t('shift_scheduling.rotations.column.employee'),
                 meta: {
                     headerLabel: t(
-                        'shift_scheduling_ui.rotations.column.employee',
+                        'shift_scheduling.rotations.column.employee',
                     ),
                 },
                 cell: ({ row }) => (
                     <span className="font-medium text-foreground">
                         {row.original.employee?.name ??
-                            t('shift_scheduling_ui.common.not_set')}
+                            t('shift_scheduling.common.not_set')}
                     </span>
                 ),
             },
             {
                 id: 'pattern',
-                header: t('shift_scheduling_ui.rotations.column.pattern'),
+                header: t('shift_scheduling.rotations.column.pattern'),
                 meta: {
                     headerLabel: t(
-                        'shift_scheduling_ui.rotations.column.pattern',
+                        'shift_scheduling.rotations.column.pattern',
                     ),
                 },
                 cell: ({ row }) =>
                     row.original.pattern?.name ??
-                    t('shift_scheduling_ui.common.not_set'),
+                    t('shift_scheduling.common.not_set'),
             },
             createTextColumn<ShiftRotation>({
                 accessorKey: 'start_date',
-                label: t('shift_scheduling_ui.rotations.column.start_date'),
+                label: t('shift_scheduling.rotations.column.start_date'),
             }),
             {
                 id: 'end_date',
-                header: t('shift_scheduling_ui.rotations.column.end_date'),
+                header: t('shift_scheduling.rotations.column.end_date'),
                 meta: {
                     headerLabel: t(
-                        'shift_scheduling_ui.rotations.column.end_date',
+                        'shift_scheduling.rotations.column.end_date',
                     ),
                 },
                 cell: ({ row }) =>
                     row.original.end_date ??
-                    t('shift_scheduling_ui.common.not_set'),
+                    t('shift_scheduling.common.not_set'),
             },
             {
                 id: 'status',
-                header: t('shift_scheduling_ui.rotations.column.status'),
+                header: t('shift_scheduling.rotations.column.status'),
                 meta: {
                     headerLabel: t(
-                        'shift_scheduling_ui.rotations.column.status',
+                        'shift_scheduling.rotations.column.status',
                     ),
                 },
                 cell: ({ row }) => (
@@ -244,8 +244,8 @@ export default function ShiftRotationsPage() {
                         }
                     >
                         {row.original.status === 'active'
-                            ? t('shift_scheduling_ui.rotations.status_active')
-                            : t('shift_scheduling_ui.rotations.status_ended')}
+                            ? t('shift_scheduling.rotations.status_active')
+                            : t('shift_scheduling.rotations.status_ended')}
                     </Badge>
                 ),
             },
@@ -257,11 +257,11 @@ export default function ShiftRotationsPage() {
         return (
             <AppLayout>
                 <Helmet>
-                    <title>{t('shift_scheduling_ui.rotations.title')}</title>
+                    <title>{t('shift_scheduling.rotations.title')}</title>
                 </Helmet>
                 <div className="p-4 md:p-6">
                     <p className="text-sm text-muted-foreground">
-                        {t('shift_scheduling_ui.common.no_permission')}
+                        {t('shift_scheduling.common.no_permission')}
                     </p>
                 </div>
             </AppLayout>
@@ -273,19 +273,19 @@ export default function ShiftRotationsPage() {
     return (
         <AppLayout>
             <Helmet>
-                <title>{t('shift_scheduling_ui.rotations.title')}</title>
+                <title>{t('shift_scheduling.rotations.title')}</title>
             </Helmet>
 
             <div className="space-y-6 p-4 md:p-6">
                 <PageHeader
-                    title={t('shift_scheduling_ui.rotations.title')}
-                    description={t('shift_scheduling_ui.rotations.description')}
+                    title={t('shift_scheduling.rotations.title')}
+                    description={t('shift_scheduling.rotations.description')}
                 />
 
                 <Card>
                     <CardHeader>
                         <CardTitle>
-                            {t('shift_scheduling_ui.rotations.generate')}
+                            {t('shift_scheduling.rotations.generate')}
                         </CardTitle>
                     </CardHeader>
                     <CardContent className="grid gap-4 lg:grid-cols-2">
@@ -293,7 +293,7 @@ export default function ShiftRotationsPage() {
                             <div className="space-y-2">
                                 <Label>
                                     {t(
-                                        'shift_scheduling_ui.rotations.field.pattern',
+                                        'shift_scheduling.rotations.field.pattern',
                                     )}
                                 </Label>
                                 <Select
@@ -309,7 +309,7 @@ export default function ShiftRotationsPage() {
                                     <SelectTrigger>
                                         <SelectValue
                                             placeholder={t(
-                                                'shift_scheduling_ui.patterns.select_shift',
+                                                'shift_scheduling.patterns.select_shift',
                                             )}
                                         />
                                     </SelectTrigger>
@@ -331,7 +331,7 @@ export default function ShiftRotationsPage() {
                             <div className="space-y-2">
                                 <Label htmlFor="rotation-employees">
                                     {t(
-                                        'shift_scheduling_ui.rotations.field.employees',
+                                        'shift_scheduling.rotations.field.employees',
                                     )}
                                 </Label>
                                 <Input
@@ -352,7 +352,7 @@ export default function ShiftRotationsPage() {
                                 <div className="space-y-2">
                                     <Label htmlFor="rotation-start">
                                         {t(
-                                            'shift_scheduling_ui.rotations.field.start_date',
+                                            'shift_scheduling.rotations.field.start_date',
                                         )}
                                     </Label>
                                     <Input
@@ -371,7 +371,7 @@ export default function ShiftRotationsPage() {
                                 <div className="space-y-2">
                                     <Label htmlFor="rotation-cycles">
                                         {t(
-                                            'shift_scheduling_ui.rotations.field.cycles',
+                                            'shift_scheduling.rotations.field.cycles',
                                         )}
                                     </Label>
                                     <Input
@@ -396,7 +396,7 @@ export default function ShiftRotationsPage() {
                                     {endDate !== null && (
                                         <p className="text-xs text-muted-foreground">
                                             {t(
-                                                'shift_scheduling_ui.rotations.end_from_cycles',
+                                                'shift_scheduling.rotations.end_from_cycles',
                                                 { date: endDate },
                                             )}
                                         </p>
@@ -409,18 +409,18 @@ export default function ShiftRotationsPage() {
                                 onClick={() => generateMutation.mutate()}
                                 disabled={!canSubmit}
                             >
-                                {t('shift_scheduling_ui.rotations.generate')}
+                                {t('shift_scheduling.rotations.generate')}
                             </Button>
                         </div>
 
                         <div className="space-y-2">
                             <h3 className="text-sm font-semibold">
-                                {t('shift_scheduling_ui.rotations.preview')}
+                                {t('shift_scheduling.rotations.preview')}
                             </h3>
                             {preview.length === 0 ? (
                                 <p className="text-sm text-muted-foreground">
                                     {t(
-                                        'shift_scheduling_ui.rotations.preview_empty',
+                                        'shift_scheduling.rotations.preview_empty',
                                     )}
                                 </p>
                             ) : (
@@ -432,7 +432,7 @@ export default function ShiftRotationsPage() {
                                         >
                                             <p className="mb-2 text-sm font-medium">
                                                 {t(
-                                                    'shift_scheduling_ui.rotations.preview_employee',
+                                                    'shift_scheduling.rotations.preview_employee',
                                                     { id: String(id) },
                                                 )}
                                             </p>
@@ -453,10 +453,10 @@ export default function ShiftRotationsPage() {
                                                         <div>
                                                             {cell.isOff
                                                                 ? t(
-                                                                      'shift_scheduling_ui.common.off',
+                                                                      'shift_scheduling.common.off',
                                                                   )
                                                                 : t(
-                                                                      'shift_scheduling_ui.common.work',
+                                                                      'shift_scheduling.common.work',
                                                                   )}
                                                         </div>
                                                     </div>
@@ -475,13 +475,13 @@ export default function ShiftRotationsPage() {
                         role="alert"
                         className="flex items-center justify-between rounded-md border border-destructive/30 bg-destructive-soft p-3 text-sm"
                     >
-                        <span>{t('shift_scheduling_ui.common.error')}</span>
+                        <span>{t('shift_scheduling.common.error')}</span>
                         <Button
                             size="sm"
                             variant="outline"
                             onClick={() => void rotationsQuery.refetch()}
                         >
-                            {t('shift_scheduling_ui.common.retry')}
+                            {t('shift_scheduling.common.retry')}
                         </Button>
                     </div>
                 )}
@@ -498,21 +498,21 @@ export default function ShiftRotationsPage() {
                     onFilterChange={() => undefined}
                     onResetFilters={table.resetSearch}
                     isLoading={rotationsQuery.isLoading}
-                    searchPlaceholder={t('shift_scheduling_ui.common.search')}
+                    searchPlaceholder={t('shift_scheduling.common.search')}
                     onDelete={
                         canDelete
                             ? (record) =>
                                   deleteMutation.mutate(record as ShiftRotation)
                             : undefined
                     }
-                    entityName={t('shift_scheduling_ui.rotations.title')}
+                    entityName={t('shift_scheduling.rotations.title')}
                 />
 
                 {!rotationsQuery.isLoading &&
                     !rotationsQuery.isError &&
                     (rotationsQuery.data?.data ?? []).length === 0 && (
                         <p className="text-sm text-muted-foreground">
-                            {t('shift_scheduling_ui.rotations.empty')}
+                            {t('shift_scheduling.rotations.empty')}
                         </p>
                     )}
             </div>
