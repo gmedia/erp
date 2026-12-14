@@ -2,18 +2,27 @@
 
 namespace App\Http\Controllers\CustomFields;
 
+use App\Actions\Uploads\ConsumeImportSpreadsheetAction;
 use App\Exceptions\ApiErrorException;
+use App\Exports\CustomFields\CustomFieldValueExport;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\CustomFields\ExportCustomFieldValuesRequest;
+use App\Http\Requests\CustomFields\ImportCustomFieldValuesRequest;
 use App\Http\Requests\CustomFields\IndexCustomFieldValuesRequest;
 use App\Http\Requests\CustomFields\SetCustomFieldValuesRequest;
+use App\Imports\CustomFields\CustomFieldValueImport;
 use App\Models\CustomFieldDefinition;
 use App\Models\CustomFieldValue;
 use App\Services\CustomFields\CustomFieldEntityLocator;
+use App\Services\CustomFields\CustomFieldSpreadsheet;
 use App\Services\CustomFields\CustomFieldValueService;
+use App\Support\ExportStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Maatwebsite\Excel\Facades\Excel;
 
 /**
  * Nilai field kustom per record entity (T6A-PR3, #1415).
@@ -75,6 +84,69 @@ class CustomFieldValueController extends Controller
                 'values' => $result,
             ],
         ]);
+    }
+
+    /**
+     * Ekspor nilai field kustom satu entity (format long), dibatasi record yang terlihat user (T6A-PR7, #1419).
+     * `entity_id` opsional mempersempit ke satu record; record di luar scope tidak pernah masuk berkas.
+     */
+    public function export(ExportCustomFieldValuesRequest $request, CustomFieldValueService $values, CustomFieldEntityLocator $locator): JsonResponse
+    {
+        $companyId = $this->activeCompanyId($request);
+        $entity = (string) $request->validated('entity');
+        $entityId = $request->filled('entity_id') ? (int) $request->validated('entity_id') : null;
+
+        if (! $locator->isSupported($entity)) {
+            throw ApiErrorException::translated(422, 'custom_field.entity_unsupported', 'custom_fields.entity_unsupported');
+        }
+
+        $records = $locator->visibleRecords($entity, $companyId, $request->user(), $entityId, CustomFieldSpreadsheet::MAX_EXPORT_ROWS);
+
+        $definitions = CustomFieldDefinition::query()
+            ->where('company_id', $companyId)
+            ->where('entity', $entity)
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        $filename = 'custom_field_values_' . $entity . '_export_' . now()->format('Y-m-d_H-i-s') . '.xlsx';
+        $filePath = 'exports/' . $filename;
+
+        ExportStorage::store(
+            new CustomFieldValueExport($entity, $records, $definitions, $companyId, $values),
+            $filePath,
+        );
+
+        return response()->json([
+            'url' => ExportStorage::url($filePath),
+            'filename' => $filename,
+        ]);
+    }
+
+    /**
+     * Impor nilai dari Excel (T6A-PR7, #1419). Setiap baris divalidasi tipe/opsi/required dan record harus
+     * terlihat user. Idempoten per (definisi, entity, entity_id); baris invalid dilaporkan.
+     */
+    public function import(ImportCustomFieldValuesRequest $request, ConsumeImportSpreadsheetAction $consume, CustomFieldValueService $values, CustomFieldEntityLocator $locator): JsonResponse
+    {
+        $companyId = $this->activeCompanyId($request);
+        $user = $request->user();
+
+        $summary = $consume->executeFromRequest(
+            $request,
+            function (UploadedFile $file) use ($companyId, $user, $values, $locator): array {
+                $importer = new CustomFieldValueImport($companyId, $user, $values, $locator);
+                Excel::import($importer, $file);
+
+                return [
+                    'saved' => $importer->saved,
+                    'errors' => $importer->errors,
+                ];
+            },
+        );
+
+        return response()->json($summary);
     }
 
     /**

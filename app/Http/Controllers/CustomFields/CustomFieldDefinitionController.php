@@ -2,16 +2,24 @@
 
 namespace App\Http\Controllers\CustomFields;
 
+use App\Actions\Uploads\ConsumeImportSpreadsheetAction;
 use App\Exceptions\ApiErrorException;
+use App\Exports\CustomFields\CustomFieldDefinitionExport;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\CustomFields\ExportCustomFieldDefinitionsRequest;
+use App\Http\Requests\CustomFields\ImportCustomFieldDefinitionsRequest;
 use App\Http\Requests\CustomFields\SaveCustomFieldDefinitionRequest;
 use App\Http\Resources\CustomFields\CustomFieldDefinitionResource;
+use App\Imports\CustomFields\CustomFieldDefinitionImport;
 use App\Models\CustomFieldDefinition;
 use App\Services\CustomFields\CustomFieldValueService;
+use App\Support\ExportStorage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Maatwebsite\Excel\Facades\Excel;
 
 /**
  * Definisi field kustom (T6A-PR1, #1413). Semua record dikunci ke perusahaan aktif: record milik perusahaan
@@ -41,6 +49,51 @@ class CustomFieldDefinitionController extends Controller
             ->paginate(min(max((int) $request->query('per_page', 15), 1), 100));
 
         return CustomFieldDefinitionResource::collection($definitions)->response();
+    }
+
+    /**
+     * Ekspor definisi perusahaan aktif ke Excel (T6A-PR7, #1419). Berkas disimpan di disk ekspor,
+     * respons `{url, filename}` seperti ekspor modul lain.
+     */
+    public function export(ExportCustomFieldDefinitionsRequest $request): JsonResponse
+    {
+        $companyId = $this->activeCompanyId($request);
+        $entity = $request->filled('entity') ? (string) $request->query('entity') : null;
+
+        $filename = 'custom_field_definitions_export_' . now()->format('Y-m-d_H-i-s') . '.xlsx';
+        $filePath = 'exports/' . $filename;
+
+        ExportStorage::store(new CustomFieldDefinitionExport($companyId, $entity), $filePath);
+
+        return response()->json([
+            'url' => ExportStorage::url($filePath),
+            'filename' => $filename,
+        ]);
+    }
+
+    /**
+     * Impor definisi dari Excel (T6A-PR7, #1419). Idempoten per (perusahaan, entity, code); baris invalid
+     * dilaporkan tanpa menggagalkan baris valid.
+     */
+    public function import(ImportCustomFieldDefinitionsRequest $request, ConsumeImportSpreadsheetAction $consume): JsonResponse
+    {
+        $companyId = $this->activeCompanyId($request);
+
+        $summary = $consume->executeFromRequest(
+            $request,
+            function (UploadedFile $file) use ($companyId): array {
+                $importer = new CustomFieldDefinitionImport($companyId);
+                Excel::import($importer, $file);
+
+                return [
+                    'created' => $importer->created,
+                    'updated' => $importer->updated,
+                    'errors' => $importer->errors,
+                ];
+            },
+        );
+
+        return response()->json($summary);
     }
 
     public function store(SaveCustomFieldDefinitionRequest $request): JsonResponse

@@ -82,6 +82,32 @@ final class CustomFieldEntityLocator
     }
 
     /**
+     * Daftar record yang terlihat user (perusahaan + cabang), dibatasi `$limit`. Dipakai ekspor nilai agar
+     * cakupan sama persis dengan `find()` (satu definisi scope).
+     *
+     * @return list<Model>
+     */
+    public function visibleRecords(string $entity, int $companyId, ?User $user, ?int $onlyId, int $limit): array
+    {
+        if (! $this->isSupported($entity)) {
+            return [];
+        }
+
+        $modelClass = self::MODELS[$entity];
+        /** @var Builder<Model> $query */
+        $query = $modelClass::query();
+
+        $this->applyCompany($query, $companyId);
+        $this->applyBranch($query, $companyId, $user);
+
+        if ($onlyId !== null) {
+            $query->whereKey($onlyId);
+        }
+
+        return $query->orderBy($query->getModel()->getQualifiedKeyName())->limit($limit)->get()->all();
+    }
+
+    /**
      * @param  Builder<Model>  $query
      */
     private function applyCompany(Builder $query, int $companyId): void

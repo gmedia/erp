@@ -2,6 +2,7 @@
 
 import { useCustomFieldColumns } from '@/components/custom-fields/CustomFieldColumns';
 import { CustomFieldForm } from '@/components/custom-fields/CustomFieldForm';
+import { CustomFieldTransferActions } from '@/components/custom-fields/CustomFieldTransferActions';
 import {
     CUSTOM_FIELD_QUERY_KEY,
     useCustomFieldMutations,
@@ -50,6 +51,7 @@ export default function CustomFieldsSettingsPage() {
                     delete: 'custom_field.definition.delete',
                 }}
                 getExtraActionItems={() => []}
+                headerActions={<CustomFieldTransferActions />}
             />
 
             <CustomFieldForm
