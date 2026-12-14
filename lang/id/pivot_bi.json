@@ -1,0 +1,5 @@
+{
+    "pivot_bi.invalid_definition": "Definisi pivot memakai dataset, dimensi, metrik, atau filter yang tidak diizinkan.",
+    "pivot_bi.date_range_exceeded": "Rentang tanggal harus valid dan tidak lebih dari 366 hari.",
+    "pivot_bi.too_many_cells": "Hasil pivot terlalu banyak sel. Kurangi dimensi baris atau kolom."
+}
