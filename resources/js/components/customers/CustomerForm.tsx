@@ -15,6 +15,7 @@ import {
 } from '@/components/common/PartyTaxIdentityFields';
 import SelectField from '@/components/common/SelectField';
 import { TextareaField } from '@/components/common/TextareaField';
+import { EntityCustomFieldsSection } from '@/components/custom-fields/EntityCustomFieldsSection';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useEntityForm } from '@/hooks/useEntityForm';
 
@@ -53,10 +54,17 @@ const getCustomerFormDefaults = (
             status: 'active',
             notes: '',
             ...emptyPartyTaxIdentity,
+            custom_fields: {},
         };
     }
 
     return {
+        custom_fields: Object.fromEntries(
+            Object.entries(entity.custom_fields ?? {}).map(([key, value]) => [
+                key,
+                value ?? '',
+            ]),
+        ),
         name: entity.name,
         email: entity.email,
         phone: entity.phone || '',
@@ -155,6 +163,7 @@ export const CustomerForm = memo<CustomerFormProps>(function CustomerForm({
                 rows={2}
             />
             <PartyTaxIdentityFields fl={ft} />
+            <EntityCustomFieldsSection entity="customers" />
         </EntityForm>
     );
 });

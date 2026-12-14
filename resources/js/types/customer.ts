@@ -15,6 +15,7 @@ export interface Customer extends BaseEntity, PartyTaxIdentity {
     category_id: number | string;
     status: 'active' | 'inactive';
     notes: string | null;
+    custom_fields?: Record<string, unknown>;
 }
 
 export interface CustomerFormData extends PartyTaxIdentityFormData {
@@ -26,4 +27,5 @@ export interface CustomerFormData extends PartyTaxIdentityFormData {
     category_id: string;
     status: 'active' | 'inactive';
     notes: string;
+    custom_fields?: Record<string, unknown>;
 }

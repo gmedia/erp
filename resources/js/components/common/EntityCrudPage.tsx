@@ -2,13 +2,17 @@
 
 import { CrudPage } from '@/components/common/CrudPage';
 import { DataTable } from '@/components/common/DataTableCore';
+import { buildEntityCustomFieldColumns } from '@/components/custom-fields/buildEntityCustomFieldColumns';
+import { useEntityCustomFieldDefinitions } from '@/components/custom-fields/useEntityCustomFieldDefinitions';
+import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import {
     type AssistantDraftType,
     type DraftActionItem,
 } from '@/lib/assistant-draft-prefill';
+import type { CustomFieldEntity } from '@/types/custom-field';
 import type { CustomEntityConfig } from '@/utils/entity-configs/types';
-import type { SortingState } from '@tanstack/react-table';
+import type { ColumnDef, SortingState } from '@tanstack/react-table';
 import React, { useMemo } from 'react';
 
 // Form component types
@@ -25,6 +29,46 @@ export type EntityCrudConfig<T extends object = object> =
         getExtraActionItems?: (item: T) => React.ReactNode[];
         draftPrefillType?: AssistantDraftType;
     };
+
+type DataTableProps = React.ComponentProps<typeof DataTable>;
+type CustomFieldRow = { custom_fields?: Record<string, unknown> | null };
+
+function createCustomFieldDataTable(entity: CustomFieldEntity) {
+    return function CustomFieldDataTable(props: DataTableProps) {
+        const { t } = useTranslation();
+        const { definitions, isEnabled } =
+            useEntityCustomFieldDefinitions(entity);
+        const labels = {
+            yes: t('form_fields.custom_fields.yes'),
+            no: t('form_fields.custom_fields.no'),
+        };
+
+        const columns =
+            isEnabled && definitions.length > 0
+                ? insertBeforeActions(
+                      props.columns,
+                      buildEntityCustomFieldColumns<CustomFieldRow>(
+                          definitions,
+                          labels,
+                      ) as ColumnDef<unknown>[],
+                  )
+                : props.columns;
+
+        return <DataTable {...props} columns={columns} />;
+    };
+}
+
+function insertBeforeActions<T>(
+    columns: ColumnDef<T>[],
+    extra: ColumnDef<T>[],
+): ColumnDef<T>[] {
+    const last = columns[columns.length - 1];
+    if (last === undefined) {
+        return [...extra];
+    }
+
+    return [...columns.slice(0, -1), ...extra, last];
+}
 
 type CrudFormProps<T extends object> = {
     open: boolean;
@@ -108,6 +152,10 @@ export function createEntityCrudPage<T extends object>(
         throw new Error('Entity configuration must include formType');
     }
 
+    const customFieldDataTable = config.customFieldsEntity
+        ? createCustomFieldDataTable(config.customFieldsEntity)
+        : DataTable;
+
     // Create the page component using the configuration
     const EntityCrudPage = (): React.JSX.Element => {
         const { can } = usePermissions();
@@ -140,7 +188,7 @@ export function createEntityCrudPage<T extends object>(
                         detailLoadErrorMessage: config.detailLoadErrorMessage,
                         draftPrefillType: config.draftPrefillType,
 
-                        DataTableComponent: DataTable,
+                        DataTableComponent: customFieldDataTable,
                         FormComponent: config.formComponent,
 
                         mapDataTableProps: (props) => ({

@@ -57,6 +57,8 @@
     "form_fields.custom_fields.is_active": "Active",
     "form_fields.custom_fields.yes": "Yes",
     "form_fields.custom_fields.no": "No",
+    "form_fields.custom_fields.select_placeholder": "Select an option",
+    "form_fields.custom_fields.range_hint": "Range: {min} to {max}",
     "form_fields.custom_fields.active": "Active",
     "form_fields.custom_fields.inactive": "Inactive",
     "custom_fields.saved_created": "Custom field created",

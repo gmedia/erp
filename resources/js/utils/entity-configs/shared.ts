@@ -118,6 +118,7 @@ export function createComplexEntityConfig<T = Record<string, unknown>>(
         permissionPrefix: options.permissionPrefix,
         titleKey: options.titleKey,
         descriptionKey: options.descriptionKey,
+        customFieldsEntity: options.customFieldsEntity,
     };
 }
 
