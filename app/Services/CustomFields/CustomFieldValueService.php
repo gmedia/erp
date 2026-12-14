@@ -5,6 +5,7 @@ namespace App\Services\CustomFields;
 use App\Models\CustomFieldDefinition;
 use App\Models\CustomFieldValue;
 use DateTimeImmutable;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -102,13 +103,15 @@ final class CustomFieldValueService
      * Baca nilai bertipe untuk satu record: map `code => nilai` untuk semua definisi AKTIF perusahaan dan
      * entity tersebut. Definisi tanpa nilai muncul dengan `null`.
      *
+     * @param  EloquentCollection<int, CustomFieldDefinition>|null  $definitions  definisi aktif yang sudah dimuat (opsional)
      * @return array<string, int|string|bool|null>
      */
-    public function getValues(string $entity, int $entityId, int $companyId): array
+    public function getValues(string $entity, int $entityId, int $companyId, ?EloquentCollection $definitions = null): array
     {
         $this->assertEntity($entity);
 
-        $definitions = CustomFieldDefinition::query()
+        // Pemanggil yang sudah memuat definisi (mis. resource index) memberikannya agar tidak query per baris.
+        $definitions ??= CustomFieldDefinition::query()
             ->where('company_id', $companyId)
             ->where('entity', $entity)
             ->where('is_active', true)

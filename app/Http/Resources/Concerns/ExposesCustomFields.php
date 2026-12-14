@@ -5,6 +5,7 @@ namespace App\Http\Resources\Concerns;
 use App\Domain\Company\CompanyScopeResolver;
 use App\Models\CustomFieldDefinition;
 use App\Services\CustomFields\CustomFieldValueService;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 
@@ -18,13 +19,15 @@ use Illuminate\Http\Request;
  */
 trait ExposesCustomFields
 {
+    private const CUSTOM_FIELD_DEFINITIONS_ATTRIBUTE = '_custom_field_definitions';
+
     /**
      * Entity whitelist resource ini (kunci sama dengan `CustomFieldDefinition::ENTITIES`).
      */
     abstract protected function customFieldEntity(): string;
 
     /**
-     * @return array<string, int|string|bool|null>|null
+     * @return array<string, int|string|bool|null>|null null = tidak ada definisi (kunci disembunyikan)
      */
     protected function customFieldsPayload(Request $request): ?array
     {
@@ -46,23 +49,46 @@ trait ExposesCustomFields
             return null;
         }
 
-        $hasDefinitions = CustomFieldDefinition::query()
-            ->where('company_id', (int) $companyId)
-            ->where('entity', $this->customFieldEntity())
-            ->where('is_active', true)
-            ->exists();
+        $definitions = $this->memoizedActiveDefinitions($request, (int) $companyId);
 
-        if (! $hasDefinitions) {
+        if ($definitions->isEmpty()) {
             return null;
         }
 
         return app(CustomFieldValueService::class)
-            ->getValues($this->customFieldEntity(), (int) $model->getKey(), (int) $companyId);
+            ->getValues($this->customFieldEntity(), (int) $model->getKey(), (int) $companyId, $definitions);
     }
 
     /**
-     * @return array<string, int|string|bool|null>|null null = tidak ada definisi (kunci disembunyikan)
+     * Definisi aktif entity untuk satu perusahaan, dimemoize per request. Satu query dipakai untuk seluruh
+     * baris pada respons index (bukan N+1 per resource). Cache disimpan di atribut request, jadi tidak
+     * bocor antar request (Octane) maupun antar test.
+     *
+     * @return EloquentCollection<int, CustomFieldDefinition>
      */
+    private function memoizedActiveDefinitions(Request $request, int $companyId): EloquentCollection
+    {
+        $key = self::CUSTOM_FIELD_DEFINITIONS_ATTRIBUTE . '.' . $this->customFieldEntity() . '.' . $companyId;
+
+        $cached = $request->attributes->get($key);
+
+        if ($cached instanceof EloquentCollection) {
+            return $cached;
+        }
+
+        $definitions = CustomFieldDefinition::query()
+            ->where('company_id', $companyId)
+            ->where('entity', $this->customFieldEntity())
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        $request->attributes->set($key, $definitions);
+
+        return $definitions;
+    }
+
     /**
      * Perusahaan yang sudah di-resolve untuk request ini (atribut diisi resolver/middleware). Tidak pernah
      * memicu resolve ulang yang bisa melempar 403 pada endpoint baca.
