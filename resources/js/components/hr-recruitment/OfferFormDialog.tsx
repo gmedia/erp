@@ -3,20 +3,12 @@
 import { useState } from 'react';
 
 import { AsyncSelect } from '@/components/common/AsyncSelect';
-import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/contexts/i18n-context';
 
+import { RecruitmentFormDialog } from './RecruitmentFormDialog';
 import type { JobApplicant, JobOffer } from './types';
 
 type OfferFormState = {
@@ -74,90 +66,67 @@ export function OfferFormDialog({
     };
 
     return (
-        <Dialog open onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="sm:max-w-lg">
-                <DialogHeader>
-                    <DialogTitle>
-                        {record
-                            ? t('page.recruitment.edit_offer')
-                            : t('page.recruitment.add_offer')}
-                    </DialogTitle>
-                    <DialogDescription>
-                        {t('page.recruitment.offers_description')}
-                    </DialogDescription>
-                </DialogHeader>
+        <RecruitmentFormDialog
+            title={
+                record
+                    ? t('page.recruitment.edit_offer')
+                    : t('page.recruitment.add_offer')
+            }
+            description={t('page.recruitment.offers_description')}
+            canSubmit={canSubmit}
+            isSaving={isSaving}
+            onClose={onClose}
+            onSubmit={submit}
+        >
+            <div className="grid gap-2">
+                <Label>{t('page.recruitment.applicant')}</Label>
+                <AsyncSelect
+                    value={form.job_applicant_id}
+                    onValueChange={(value) => set('job_applicant_id', value)}
+                    url="/api/job-applicants"
+                    placeholder={t('page.recruitment.select_applicant')}
+                    labelFn={(item: JobApplicant) =>
+                        `${item.name} (${item.email})`
+                    }
+                    disabled={record !== null}
+                />
+            </div>
 
-                <div className="grid gap-4">
-                    <div className="grid gap-2">
-                        <Label>{t('page.recruitment.applicant')}</Label>
-                        <AsyncSelect
-                            value={form.job_applicant_id}
-                            onValueChange={(value) =>
-                                set('job_applicant_id', value)
-                            }
-                            url="/api/job-applicants"
-                            placeholder={t('page.recruitment.select_applicant')}
-                            labelFn={(item: JobApplicant) =>
-                                `${item.name} (${item.email})`
-                            }
-                            disabled={record !== null}
-                        />
-                    </div>
+            <div className="grid gap-2">
+                <Label>{t('page.recruitment.position')}</Label>
+                <AsyncSelect
+                    value={form.position_id}
+                    onValueChange={(value) => set('position_id', value)}
+                    url="/api/positions"
+                    placeholder={t('page.recruitment.select_position')}
+                />
+            </div>
 
-                    <div className="grid gap-2">
-                        <Label>{t('page.recruitment.position')}</Label>
-                        <AsyncSelect
-                            value={form.position_id}
-                            onValueChange={(value) => set('position_id', value)}
-                            url="/api/positions"
-                            placeholder={t('page.recruitment.select_position')}
-                        />
-                    </div>
+            <div className="grid gap-2">
+                <Label htmlFor="offer-salary">
+                    {t('page.recruitment.salary')}
+                </Label>
+                <Input
+                    id="offer-salary"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={form.salary}
+                    onChange={(event) => set('salary', event.target.value)}
+                />
+            </div>
 
-                    <div className="grid gap-2">
-                        <Label htmlFor="offer-salary">
-                            {t('page.recruitment.salary')}
-                        </Label>
-                        <Input
-                            id="offer-salary"
-                            type="number"
-                            min={0}
-                            step="0.01"
-                            value={form.salary}
-                            onChange={(event) =>
-                                set('salary', event.target.value)
-                            }
-                        />
-                    </div>
-
-                    <div className="grid gap-2">
-                        <Label htmlFor="offer-notes">
-                            {t('page.recruitment.notes')}
-                        </Label>
-                        <Textarea
-                            id="offer-notes"
-                            value={form.notes}
-                            maxLength={5000}
-                            onChange={(event) =>
-                                set('notes', event.target.value)
-                            }
-                        />
-                    </div>
-                </div>
-
-                <DialogFooter>
-                    <Button
-                        variant="outline"
-                        onClick={onClose}
-                        disabled={isSaving}
-                    >
-                        {t('common.cancel')}
-                    </Button>
-                    <Button onClick={submit} disabled={!canSubmit || isSaving}>
-                        {t('common.save')}
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+            <div className="grid gap-2">
+                <Label htmlFor="offer-notes">
+                    {t('page.recruitment.notes')}
+                </Label>
+                <Textarea
+                    id="offer-notes"
+                    value={form.notes}
+                    maxLength={5000}
+                    onChange={(event) => set('notes', event.target.value)}
+                />
+            </div>
+        </RecruitmentFormDialog>
     );
 }

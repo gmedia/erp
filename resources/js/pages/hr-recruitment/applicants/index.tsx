@@ -1,6 +1,5 @@
 'use client';
 
-import { useMutation } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
@@ -15,8 +14,8 @@ import {
     RECRUITMENT_ENDPOINTS,
     useApplicantStageMutation,
     useConvertApplicantMutation,
-    useInvalidateRecruitment,
     useRecruitmentList,
+    useRecruitmentSaveMutation,
 } from '@/components/hr-recruitment/api';
 import { ApplicantDetailDialog } from '@/components/hr-recruitment/ApplicantDetailDialog';
 import { ApplicantFormDialog } from '@/components/hr-recruitment/ApplicantFormDialog';
@@ -41,7 +40,6 @@ import {
 import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
-import axios from '@/lib/axios';
 import { createActionsColumn } from '@/utils/columns';
 import { parseApiError } from '@/utils/errorHandling';
 
@@ -51,7 +49,6 @@ export default function RecruitmentApplicantsPage() {
     const { t } = useTranslation();
     const { can } = usePermissions();
     const table = useListTable(25);
-    const invalidate = useInvalidateRecruitment();
 
     const [vacancyId, setVacancyId] = useState('');
     const [stage, setStage] = useState('');
@@ -76,25 +73,15 @@ export default function RecruitmentApplicantsPage() {
     const stageMutation = useApplicantStageMutation();
     const convertMutation = useConvertApplicantMutation();
 
-    const saveMutation = useMutation({
-        mutationFn: async (payload: Record<string, unknown>) => {
-            if (editing === null) {
-                await axios.post(RECRUITMENT_ENDPOINTS.applicants, payload);
-            } else {
-                await axios.put(
-                    `${RECRUITMENT_ENDPOINTS.applicants}/${editing.ulid}`,
-                    payload,
-                );
-            }
-        },
-        onSuccess: () => {
+    const saveMutation = useRecruitmentSaveMutation(
+        RECRUITMENT_ENDPOINTS.applicants,
+        editing,
+        () => {
             toast.success(t('page.recruitment.saved'));
             setDialogOpen(false);
             setEditing(null);
-            void invalidate();
         },
-        onError: (error) => toast.error(parseApiError(error).message),
-    });
+    );
 
     const moveApplicant = useCallback(
         (applicant: JobApplicant, target: ApplicantStage) => {

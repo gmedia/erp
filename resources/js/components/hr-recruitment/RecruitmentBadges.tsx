@@ -1,24 +1,22 @@
 'use client';
 
+import type { ComponentProps } from 'react';
+
 import { Badge } from '@/components/ui/badge';
 import { useTranslation } from '@/contexts/i18n-context';
 
 import type { ApplicantStage, OfferStatus, VacancyStatus } from './types';
 
-const VACANCY_BADGE: Record<
-    VacancyStatus,
-    'outline' | 'success' | 'warning' | 'destructive-soft' | 'secondary'
-> = {
+type BadgeVariant = ComponentProps<typeof Badge>['variant'];
+
+const VACANCY_BADGE: Record<VacancyStatus, BadgeVariant> = {
     draft: 'outline',
     open: 'success',
     closed: 'secondary',
     cancelled: 'destructive-soft',
 };
 
-const STAGE_BADGE: Record<
-    ApplicantStage,
-    'outline' | 'success' | 'warning' | 'destructive-soft' | 'secondary'
-> = {
+const STAGE_BADGE: Record<ApplicantStage, BadgeVariant> = {
     applied: 'outline',
     screening: 'secondary',
     interview: 'secondary',
@@ -28,10 +26,7 @@ const STAGE_BADGE: Record<
     withdrawn: 'outline',
 };
 
-const OFFER_BADGE: Record<
-    OfferStatus,
-    'outline' | 'success' | 'warning' | 'destructive-soft' | 'secondary'
-> = {
+const OFFER_BADGE: Record<OfferStatus, BadgeVariant> = {
     draft: 'outline',
     sent: 'secondary',
     accepted: 'success',
@@ -39,36 +34,42 @@ const OFFER_BADGE: Record<
     expired: 'outline',
 };
 
+function RecruitmentStatusBadge({
+    variant,
+    labelKey,
+}: Readonly<{ variant: BadgeVariant; labelKey: string }>) {
+    const { t } = useTranslation();
+
+    return <Badge variant={variant}>{t(labelKey)}</Badge>;
+}
+
 export function VacancyStatusBadge({
     status,
 }: Readonly<{ status: VacancyStatus }>) {
-    const { t } = useTranslation();
-
     return (
-        <Badge variant={VACANCY_BADGE[status]}>
-            {t(`page.recruitment.status_${status}`)}
-        </Badge>
+        <RecruitmentStatusBadge
+            variant={VACANCY_BADGE[status]}
+            labelKey={`page.recruitment.status_${status}`}
+        />
     );
 }
 
 export function StageBadge({ stage }: Readonly<{ stage: ApplicantStage }>) {
-    const { t } = useTranslation();
-
     return (
-        <Badge variant={STAGE_BADGE[stage]}>
-            {t(`page.recruitment.stage_${stage}`)}
-        </Badge>
+        <RecruitmentStatusBadge
+            variant={STAGE_BADGE[stage]}
+            labelKey={`page.recruitment.stage_${stage}`}
+        />
     );
 }
 
 export function OfferStatusBadge({
     status,
 }: Readonly<{ status: OfferStatus }>) {
-    const { t } = useTranslation();
-
     return (
-        <Badge variant={OFFER_BADGE[status]}>
-            {t(`page.recruitment.status_${status}`)}
-        </Badge>
+        <RecruitmentStatusBadge
+            variant={OFFER_BADGE[status]}
+            labelKey={`page.recruitment.status_${status}`}
+        />
     );
 }

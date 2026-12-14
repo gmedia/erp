@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 
 import type { PaginatedResponse } from '@/components/wms/wms-types';
 import axios from '@/lib/axios';
+import { parseApiError } from '@/utils/errorHandling';
 
 import type {
     ApplicantStage,
@@ -66,6 +68,29 @@ export function useInvalidateRecruitment() {
 
     return () =>
         queryClient.invalidateQueries({ queryKey: [RECRUITMENT_QUERY_ROOT] });
+}
+
+export function useRecruitmentSaveMutation(
+    endpoint: string,
+    editing: { ulid: string } | null,
+    onSaved: () => void,
+) {
+    const invalidate = useInvalidateRecruitment();
+
+    return useMutation({
+        mutationFn: async (payload: Record<string, unknown>) => {
+            if (editing === null) {
+                await axios.post(endpoint, payload);
+            } else {
+                await axios.put(`${endpoint}/${editing.ulid}`, payload);
+            }
+        },
+        onSuccess: () => {
+            onSaved();
+            void invalidate();
+        },
+        onError: (error) => toast.error(parseApiError(error).message),
+    });
 }
 
 export function useVacancyStatusMutation() {

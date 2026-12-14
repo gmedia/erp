@@ -1,6 +1,5 @@
 'use client';
 
-import { useMutation } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -11,8 +10,8 @@ import { useListTable } from '@/components/common/list-table';
 import { PageHeader } from '@/components/common/PageHeader';
 import {
     RECRUITMENT_ENDPOINTS,
-    useInvalidateRecruitment,
     useRecruitmentList,
+    useRecruitmentSaveMutation,
 } from '@/components/hr-recruitment/api';
 import { OfferFormDialog } from '@/components/hr-recruitment/OfferFormDialog';
 import { OfferStatusBadge } from '@/components/hr-recruitment/RecruitmentBadges';
@@ -24,15 +23,12 @@ import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
-import axios from '@/lib/axios';
 import { createActionsColumn } from '@/utils/columns';
-import { parseApiError } from '@/utils/errorHandling';
 
 export default function RecruitmentOffersPage() {
     const { t } = useTranslation();
     const { can } = usePermissions();
     const table = useListTable(25);
-    const invalidate = useInvalidateRecruitment();
 
     const list = useRecruitmentList<JobOffer>(
         RECRUITMENT_ENDPOINTS.offers,
@@ -47,25 +43,15 @@ export default function RecruitmentOffersPage() {
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editing, setEditing] = useState<JobOffer | null>(null);
 
-    const saveMutation = useMutation({
-        mutationFn: async (payload: Record<string, unknown>) => {
-            if (editing === null) {
-                await axios.post(RECRUITMENT_ENDPOINTS.offers, payload);
-            } else {
-                await axios.put(
-                    `${RECRUITMENT_ENDPOINTS.offers}/${editing.ulid}`,
-                    payload,
-                );
-            }
-        },
-        onSuccess: () => {
+    const saveMutation = useRecruitmentSaveMutation(
+        RECRUITMENT_ENDPOINTS.offers,
+        editing,
+        () => {
             toast.success(t('page.recruitment.saved'));
             setDialogOpen(false);
             setEditing(null);
-            void invalidate();
         },
-        onError: (error) => toast.error(parseApiError(error).message),
-    });
+    );
 
     const canCreate = can('recruitment.offer.create');
     const canEdit = can('recruitment.offer.edit');
