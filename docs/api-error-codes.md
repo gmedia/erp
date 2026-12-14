@@ -584,6 +584,9 @@ Catatan: `idempotency.*` dipakai middleware `EnsureIdempotentMutation`; `stale_r
 | `recruitment.position_in_use` | 422 | `DELETE /api/positions/{position}` | This position is still used by job vacancies or job offers and cannot be deleted. |
 | `recruitment.branch_in_use` | 422 | `DELETE /api/branches/{branch}` | This branch is still used by job vacancies or applicants and cannot be deleted. |
 | `recruitment.company_in_use` | 422 | `DELETE /api/companies/{company}` | This company is still used by recruitment records and cannot be deleted. |
+| `recruitment.vacancy_status_invalid` | 422 | `POST /api/job-vacancies/{job_vacancy}/transition` | The vacancy cannot move from :from to :to. |
+| `recruitment.reference_invalid` | 422 | `POST/PUT /api/job-vacancies`, `POST/PUT /api/job-applicants`, `POST/PUT /api/job-offers` | The selected reference is not valid for this company. |
+| `recruitment.field_prohibited` | 422 | `POST/PUT /api/job-vacancies` | This field cannot be set directly. |
 
 ## Menambah kode baru
 

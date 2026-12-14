@@ -105,6 +105,7 @@ test.describe('Recruitment (T6D-PR2)', () => {
                 email: applicantEmail,
             },
         });
+        expect(created.ok(), `POST /api/job-applicants gagal: ${created.status()}`).toBeTruthy();
         expect(created.status()).toBe(201);
 
         await page.goto(APPLICANTS_ROUTE);
@@ -114,16 +115,44 @@ test.describe('Recruitment (T6D-PR2)', () => {
         await expect(applicantRow).toBeVisible();
         await applicantRow.getByRole('button', { name: applicantName, exact: true }).click();
 
-        const detail = page.getByRole('dialog');
-        await detail.getByRole('button', { name: 'Pindah ke Seleksi berkas', exact: true }).click();
+        const detail = page.getByRole('dialog', { name: applicantName });
+        await expect(detail).toBeVisible();
+
+        const moveToScreening = detail.getByRole('button', {
+            name: 'Pindah ke Seleksi berkas',
+            exact: true,
+        });
+        await expect(moveToScreening).toBeEnabled();
+        const transition = page.waitForResponse(
+            (res) =>
+                res.request().method() === 'POST' &&
+                res.url().includes('/transition'),
+        );
+        await moveToScreening.click();
+        const transitionRes = await transition;
+        expect(transitionRes.ok(), `transition gagal: ${transitionRes.status()}`).toBeTruthy();
         await expect(page.getByText('Pelamar dipindahkan ke Seleksi berkas.')).toBeVisible();
 
-        await expect(detail.getByRole('button', { name: 'Konversi menjadi Karyawan', exact: true })).toBeVisible();
-        await detail.getByRole('button', { name: 'Konversi menjadi Karyawan', exact: true }).click();
+        const convertButton = detail.getByRole('button', {
+            name: 'Konversi menjadi Karyawan',
+            exact: true,
+        });
+        await expect(convertButton).toBeEnabled();
+        await convertButton.click();
 
         const confirm = page.getByRole('alertdialog');
         await expect(confirm.getByText('Konversi pelamar menjadi karyawan?')).toBeVisible();
-        await confirm.getByRole('button', { name: 'Konversi menjadi Karyawan', exact: true }).click();
+
+        const convert = page.waitForResponse(
+            (res) =>
+                res.request().method() === 'POST' &&
+                res.url().includes('/convert'),
+        );
+        await confirm
+            .getByRole('button', { name: 'Konversi menjadi Karyawan', exact: true })
+            .click();
+        const convertRes = await convert;
+        expect(convertRes.ok(), `convert gagal: ${convertRes.status()}`).toBeTruthy();
 
         await expect(page.getByText('Pelamar berhasil dikonversi menjadi karyawan.')).toBeVisible();
         await expect(page.getByTestId('applicant-converted-employee')).toBeVisible();
