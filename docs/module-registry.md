@@ -1107,6 +1107,17 @@ E2E testing uses Playwright. Tests are organized by module in `tests/e2e/`.
 | 37 | User Guide | `user-guide` | `Feature/UserGuide/UserGuideControllerTest.php` | API markdown untuk halaman Panduan Pengguna |
 | 38 | Social Login | `social-auth` | `Feature/SocialAuth/*.php` (10 files) | OAuth state, policy, 2FA, ticket cleanup; E2E di `tests/e2e/social-login/` |
 
+## Registry Pest & E2E — HRM Talent & Biometrik (6D)
+
+Panduan pengguna: [user-guide-hrm-talent.md](./user-guide-hrm-talent.md) (anchor `#recruitment`, `#performance`, `#shift-scheduling`, `#biometric-attendance`). Status per PR: [roadmap §4.4](./roadmap/v1.9-v2.0-roadmap.md).
+
+| # | Modul | Group | Files | E2E | Catatan |
+|---|-------|-------|-------|-----|---------|
+| 1 | Recruitment (vacancies, applicants, offers) | `recruitment` | `Feature/Hrm/RecruitmentTest.php` | — (menyusul bersama UI `PR2` #1400; `PR8` #1398 ditunda) | Backend `PR1` #1399; konversi pelamar ke `Employee`; memakai `Pipeline` + `ApprovalFlow` |
+| 2 | Performance Appraisal (cycles, KPI, appraisals) | `performance` | `Feature/Hrm/PerformanceAppraisalTest.php`, `Feature/Hrm/PerformanceAppraisalCoverageTest.php` | — (menyusul bersama UI `PR4` #1407; `PR8` #1398 ditunda) | Backend `PR3` #1401; akses data kinerja dibatasi SoD |
+| 3 | Shift Scheduling (patterns, rotations, swaps, overtime) | — | — (belum di `main`) | — | In flight `PR5` #1402 + UI `PR6` #1404; daftarkan group `shift-scheduling` setelah merge |
+| 4 | Biometric Attendance (devices, logs, ingestion) | `biometric` | `Feature/Hrm/BiometricAttendanceTest.php` | — (E2E ditunda `PR8` #1398) | Backend `PR7` #1403; whitelist payload + batas ukuran #1406; tidak menyimpan template biometrik |
+
 ---
 
 ## Struktur Test Target
