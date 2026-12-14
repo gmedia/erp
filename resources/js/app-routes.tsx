@@ -317,6 +317,9 @@ const ReportInventoryStocktakeVariance = lazy(
 const ReportStockMovement = lazy(
     () => import('./pages/reports/stock-movement/index'),
 );
+const ReportPivotBuilder = lazy(
+    () => import('./pages/reports/pivot-builder/index'),
+);
 const ReportStockAdjustment = lazy(
     () => import('./pages/reports/stock-adjustment/index'),
 );
@@ -1786,6 +1789,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <ReportStockMovement />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/reports/pivot-builder"
+                    element={
+                        <P>
+                            <ReportPivotBuilder />
                         </P>
                     }
                 />

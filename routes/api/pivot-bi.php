@@ -25,5 +25,6 @@ Route::middleware('permission:pivot_report,true')->group(function () {
 
     Route::middleware('permission:pivot_report.run,true')->group(function () {
         Route::post('pivot-reports/run', [PivotReportController::class, 'run']);
+        Route::post('pivot-reports/export', [PivotReportController::class, 'export']);
     });
 });

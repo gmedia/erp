@@ -72,10 +72,11 @@ class BuildPivotReportAction
         $query->selectRaw($this->selectClause($definition, $dimensionKeys, $metricKeys));
 
         if ($dimensionKeys !== []) {
-            $query->groupBy(array_map(
+            // groupByRaw: ekspresi (mis. DATE_FORMAT(...)) berasal dari registri dan tidak boleh di-backtick.
+            $query->groupByRaw(implode(', ', array_map(
                 static fn (string $key): string => $definition['dimensions'][$key]['expression'],
                 $dimensionKeys,
-            ));
+            )));
         }
 
         // Baris hasil grup = jumlah sel (baris x kolom) yang muncul. Melebihi batas = 422, bukan terpotong diam-diam.
