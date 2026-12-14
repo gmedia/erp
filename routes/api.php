@@ -109,6 +109,7 @@ Route::middleware(['auth:sanctum', RejectRestrictedTokenOnGeneralApi::class])->g
     require __DIR__ . '/api/employees.php';
     require __DIR__ . '/api/cash-flow-forecast.php';
     require __DIR__ . '/api/hr-profiles.php';
+    require __DIR__ . '/api/recruitment.php';
     require __DIR__ . '/api/exchange-rates.php';
     require __DIR__ . '/api/fiscal-years.php';
     require __DIR__ . '/api/fx-revaluations.php';

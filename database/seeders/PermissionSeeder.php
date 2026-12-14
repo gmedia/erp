@@ -1888,6 +1888,21 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'recruitment',
+                'display_name' => 'Recruitment',
+                'child' => [
+                    ['name' => 'recruitment.vacancy.create', 'display_name' => 'Create Recruitment Vacancy', 'child' => []],
+                    ['name' => 'recruitment.vacancy.edit', 'display_name' => 'Edit Recruitment Vacancy', 'child' => []],
+                    ['name' => 'recruitment.vacancy.delete', 'display_name' => 'Delete Recruitment Vacancy', 'child' => []],
+                    ['name' => 'recruitment.applicant.create', 'display_name' => 'Create Recruitment Applicant', 'child' => []],
+                    ['name' => 'recruitment.applicant.edit', 'display_name' => 'Edit Recruitment Applicant', 'child' => []],
+                    ['name' => 'recruitment.applicant.delete', 'display_name' => 'Delete Recruitment Applicant', 'child' => []],
+                    ['name' => 'recruitment.offer.create', 'display_name' => 'Create Recruitment Offer', 'child' => []],
+                    ['name' => 'recruitment.offer.edit', 'display_name' => 'Edit Recruitment Offer', 'child' => []],
+                    ['name' => 'recruitment.offer.delete', 'display_name' => 'Delete Recruitment Offer', 'child' => []],
+                ],
+            ],
+            [
                 'name' => 'cash_advance',
                 'display_name' => 'Uang Muka Karyawan',
                 'child' => [

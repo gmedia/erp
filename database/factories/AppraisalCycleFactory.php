@@ -29,7 +29,7 @@ class AppraisalCycleFactory extends Factory
             'company_id' => fn (): int => Company::query()->orderByDesc('is_default')->orderBy('id')->value('id')
                 ?? Company::factory()->create()->id,
             'branch_id' => null,
-            'name' => 'Penilaian Kinerja ' . $year,
+            'name' => 'Penilaian Kinerja ' . $year . ' ' . $this->faker->unique()->bothify('??##'),
             'period_start' => "{$year}-01-01",
             'period_end' => "{$year}-12-31",
             'status' => AppraisalCycle::STATUS_DRAFT,

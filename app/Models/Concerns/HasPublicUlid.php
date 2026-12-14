@@ -55,7 +55,7 @@ trait HasPublicUlid
             return $query->where('ulid', strtolower($key));
         }
 
-        if (ctype_digit($key) && (bool) config('ulid.numeric_route_fallback', true)) {
+        if (ctype_digit($key) && $this->allowsNumericRouteFallback()) {
             $this->logNumericRouteFallback($key);
 
             return $query->where($this->getKeyName(), $key);
@@ -63,6 +63,16 @@ trait HasPublicUlid
 
         // Bukan ULID dan bukan fallback numerik: tidak ada yang cocok.
         return $query->whereRaw('1 = 0');
+    }
+
+    /**
+     * Fallback id numerik di route binding. Default mengikuti `config('ulid.numeric_route_fallback')`
+     * (transisi global). Entitas baru yang tidak punya klien lama (mis. recruitment, #1391) menimpa
+     * ini menjadi `false` agar hanya ULID yang diterima sejak awal.
+     */
+    protected function allowsNumericRouteFallback(): bool
+    {
+        return (bool) config('ulid.numeric_route_fallback', true);
     }
 
     /**
