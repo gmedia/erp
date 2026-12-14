@@ -2,12 +2,14 @@
 
 namespace App\Exports\CustomFields;
 
+use App\Exports\Concerns\WritesTextCells;
 use App\Models\CustomFieldDefinition;
 use App\Services\CustomFields\CustomFieldSpreadsheet;
 use App\Services\CustomFields\CustomFieldValueService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 
 /**
@@ -19,8 +21,10 @@ use Maatwebsite\Excel\Concerns\WithHeadings;
  * - Definisi aktif saja. Nilai kosong tidak diekspor (tidak ada baris), agar impor ulang tidak menghapus data.
  * - Dibatasi `MAX_EXPORT_ROWS` baris nilai.
  */
-class CustomFieldValueExport implements FromCollection, WithHeadings
+class CustomFieldValueExport implements FromCollection, WithCustomValueBinder, WithHeadings
 {
+    use WritesTextCells;
+
     /**
      * @param  string  $entity  whitelist (sudah divalidasi)
      * @param  list<Model>  $records  record yang sudah lolos locator

@@ -2,18 +2,22 @@
 
 namespace App\Exports\CustomFields;
 
+use App\Exports\Concerns\WritesTextCells;
 use App\Models\CustomFieldDefinition;
 use App\Services\CustomFields\CustomFieldSpreadsheet;
 use Illuminate\Database\Eloquent\Builder;
 use Maatwebsite\Excel\Concerns\FromQuery;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 
 /**
  * Ekspor definisi field kustom (T6A-PR7, #1419). Hanya perusahaan aktif; kolom sama dengan format impor.
  */
-class CustomFieldDefinitionExport implements FromQuery, WithHeadings, WithMapping
+class CustomFieldDefinitionExport implements FromQuery, WithCustomValueBinder, WithHeadings, WithMapping
 {
+    use WritesTextCells;
+
     /**
      * @param  int  $companyId  perusahaan aktif (wajib; tidak diambil dari input)
      * @param  string|null  $entity  filter entity opsional (sudah divalidasi whitelist)
