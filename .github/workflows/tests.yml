@@ -438,7 +438,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run tests with coverage
-        if: ${{ needs.changes.outputs.pest_mode != 'none' && (needs.changes.outputs.pest_mode == 'full' || matrix.shard == 1) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' && ((needs.changes.outputs.pest_mode || 'full') == 'full' || matrix.shard == 1) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         env:
           PEST_MODE: ${{ needs.changes.outputs.pest_mode }}
           PEST_GROUPS: ${{ needs.changes.outputs.pest_groups }}
@@ -447,7 +447,7 @@ jobs:
           set +e
           set -uo pipefail
           ARGS=(--colors=always --coverage-php="coverage-shard-${SHARD}.cov")
-          if [ "${PEST_MODE:-}" = "full" ]; then ARGS+=(--shard="${SHARD}/6"); fi
+          if [ "${PEST_MODE:-full}" = "full" ]; then ARGS+=(--shard="${SHARD}/6"); fi
           AFFECTED=0
           if [ "${PEST_MODE:-}" = "affected" ]; then
             AFFECTED=1
@@ -491,7 +491,7 @@ jobs:
           fi
 
       - name: Run tests
-        if: ${{ needs.changes.outputs.pest_mode != 'none' && (needs.changes.outputs.pest_mode == 'full' || matrix.shard == 1) && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' && ((needs.changes.outputs.pest_mode || 'full') == 'full' || matrix.shard == 1) && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
         env:
           PEST_MODE: ${{ needs.changes.outputs.pest_mode }}
           PEST_GROUPS: ${{ needs.changes.outputs.pest_groups }}
@@ -500,7 +500,7 @@ jobs:
           set +e
           set -uo pipefail
           ARGS=(--colors=always)
-          if [ "${PEST_MODE:-}" = "full" ]; then ARGS+=(--shard="${SHARD}/6"); fi
+          if [ "${PEST_MODE:-full}" = "full" ]; then ARGS+=(--shard="${SHARD}/6"); fi
           AFFECTED=0
           if [ "${PEST_MODE:-}" = "affected" ]; then
             AFFECTED=1
@@ -544,7 +544,7 @@ jobs:
           fi
 
       - name: Upload Pest coverage shard
-        if: ${{ always() && needs.changes.outputs.pest_mode != 'none' && (needs.changes.outputs.pest_mode == 'full' || matrix.shard == 1) }}
+        if: ${{ always() && (needs.changes.outputs.pest_mode || 'full') != 'none' && ((needs.changes.outputs.pest_mode || 'full') == 'full' || matrix.shard == 1) }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         continue-on-error: true
         with:

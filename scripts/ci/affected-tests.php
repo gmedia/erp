@@ -130,7 +130,8 @@ function kebab(string $value): string
 
 function slugAlias(string $slug): string
 {
-    $aliases = ['dashboards' => 'dashboard'];
+    // dashboards -> dashboard; recruitment-ui (lang/en/recruitment-ui.json) -> recruitment (same module).
+    $aliases = ['dashboards' => 'dashboard', 'recruitment-ui' => 'recruitment'];
 
     return $aliases[$slug] ?? $slug;
 }
@@ -194,11 +195,23 @@ function scanE2EDirs(string $root): array
  * True when the diff contains a module-scoped file (route module file or a page/component
  * under a module folder). Used to decide whether a shared registry is "narrow".
  */
-function hasModuleFileChange(array $files): bool
+function hasRouteModuleChange(array $files): bool
 {
     foreach ($files as $path) {
         $path = preg_replace('#^\./#', '', trim($path)) ?? '';
-        if (preg_match(ROUTES_MODULE, $path) || preg_match(FRONTEND_MODULE_PATH, $path)) {
+        if (preg_match(ROUTES_MODULE, $path)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+function hasFrontendModuleChange(array $files): bool
+{
+    foreach ($files as $path) {
+        $path = preg_replace('#^\./#', '', trim($path)) ?? '';
+        if (preg_match(FRONTEND_MODULE_PATH, $path)) {
             return true;
         }
     }
@@ -245,6 +258,7 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs): ar
     $reasons = [];
     $considered = 0;
     $aggregatorFiles = [];
+    $seederFiles = [];
     // True when a module-specific source (module route/page/lang/test/Action) resolved a scope.
     $moduleScoped = false;
 
@@ -322,14 +336,12 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs): ar
                 $moduleScoped = true;
             }
             $resolved = true;
-        } elseif (! $resolved && preg_match(PERMISSION_SEEDER, $path)) {
+        } elseif (! $resolved && (preg_match(PERMISSION_SEEDER, $path) || preg_match(MENU_SEEDER, $path))) {
+            // Shared seeders affect every module's access/navigation. Like the aggregators they
+            // only narrow when a module file in the same diff maps a scope; alone they go full E2E.
             $pest['permissions'] = $pest['permissions'] ?? true;
+            $seederFiles[] = $path;
             $resolved = true;
-            $reasons[] = "permissions_seeder: {$path}";
-        } elseif (! $resolved && preg_match(MENU_SEEDER, $path)) {
-            // Menu entries are shared. Module UI files in the same PR map their E2E dirs.
-            $resolved = true;
-            $reasons[] = "menu_seeder: {$path}";
         } elseif (! $resolved && (preg_match(ROUTES_AGGREGATOR, $path) || preg_match(SHARED_FRONTEND_REGISTRY, $path))) {
             // Resolved by the post-pass below: forced full only when no sibling module file changed.
             $aggregatorFiles[] = $path;
@@ -369,7 +381,7 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs): ar
             }
         }
 
-        $isCodeRoot = (bool) preg_match('#^(app/|routes/|resources/js/|database/|tests/)#', $path);
+        $isCodeRoot = (bool) preg_match('#^(app/|routes/|resources/js/|resources/views/|database/|tests/)#', $path);
         if (! $resolved && $isCodeRoot) {
             $fullPest = true;
             $fullE2e = true;
@@ -380,17 +392,33 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs): ar
     // Post-pass: shared aggregators/registries (routes/api.php, app-routes.tsx, icon-map.ts, ...)
     // are only safe to treat as narrow when a module file in the same diff already maps a scope.
     // Alone, they keep the conservative full E2E (their effect is global).
-    if ($aggregatorFiles !== []) {
-        $hasModuleScope = $moduleScoped || hasModuleFileChange($files);
-        if ($hasModuleScope) {
-            foreach ($aggregatorFiles as $agg) {
+    // Seeders (PermissionSeeder/MenuSeeder) affect every module's access/navigation: same rule as the aggregators.
+    $shared = array_merge($aggregatorFiles, $seederFiles);
+    if ($shared !== []) {
+        // routes/api.php is only narrowed by a changed module route file (routes/api/<module>.php).
+        // A page/component change does not prove the API-wide aggregator is safe.
+        $routesAggregatorChanged = false;
+        $frontendRegistryChanged = false;
+        foreach ($aggregatorFiles as $agg) {
+            if (preg_match(ROUTES_AGGREGATOR, $agg)) {
+                $routesAggregatorChanged = true;
+            } else {
+                $frontendRegistryChanged = true;
+            }
+        }
+        $routesNarrow = ! $routesAggregatorChanged || hasRouteModuleChange($files);
+        $frontendNarrow = ! $frontendRegistryChanged || hasFrontendModuleChange($files);
+        // Seeders are only narrowed by a module scope in the same diff (a module route, page, or test group).
+        $seedersNarrow = $seederFiles === [] || $moduleScoped || hasRouteModuleChange($files) || hasFrontendModuleChange($files);
+        if ($routesNarrow && $frontendNarrow && $seedersNarrow) {
+            foreach ($shared as $agg) {
                 $reasons[] = "shared_with_module: {$agg}";
             }
         } else {
             $fullE2e = true;
-            // Route/aggregator changes can break any Feature test too: keep full Pest when alone.
+            // Route/seeder changes can break any Feature test too: keep full Pest when alone.
             $fullPest = true;
-            foreach ($aggregatorFiles as $agg) {
+            foreach ($shared as $agg) {
                 $reasons[] = "full_e2e: {$agg} (shared, no module file in diff)";
             }
         }
@@ -462,6 +490,14 @@ function runSelfTest(string $root): int
     $dirs = scanE2EDirs($root);
     $failures = 0;
 
+    // A renamed guard group would otherwise be dropped silently by the in_array filter.
+    foreach (MANDATORY_GROUPS as $guard) {
+        if (! in_array($guard, $groups, true)) {
+            $failures++;
+            fwrite(STDERR, "FAIL mandatory guard group '{$guard}' not found in tests/ ->group() tags\n");
+        }
+    }
+
     $cases = [
         ['docs/readme.md', ['full_pest' => false, 'full_e2e' => false]],
         ['.github/workflows/tests.yml', ['full_pest' => true, 'full_e2e' => true]],
@@ -514,14 +550,23 @@ function runSelfTest(string $root): int
         [['lang/id/pos.json'], ['full_e2e' => false, 'pest_has' => 'pos', 'e2e_has' => 'pos']],
         // Root lang stays conservative.
         [['lang/en.json'], ['full_e2e' => true, 'pest_has' => 'locale']],
-        // PermissionSeeder -> permissions group, no full flags.
-        [['database/seeders/PermissionSeeder.php'], ['full_e2e' => false, 'full_pest' => false, 'pest_has' => 'permissions']],
-        // MenuSeeder -> locale group, no full flags (module UI maps E2E dirs).
-        [['database/seeders/MenuSeeder.php'], ['full_e2e' => false, 'full_pest' => false, 'pest_has' => 'locale']],
+        // Seeders alone are shared (not module-scoped): full E2E + full Pest (audit finding 1).
+        [['database/seeders/PermissionSeeder.php'], ['full_e2e' => true, 'full_pest' => true, 'pest_has' => 'permissions']],
+        [['database/seeders/MenuSeeder.php'], ['full_e2e' => true, 'full_pest' => true]],
+        // Seeder + a module file in the same diff -> narrow.
+        [['database/seeders/MenuSeeder.php', 'app/Actions/Accounts/CreateAccount.php'], ['full_e2e' => false, 'full_pest' => false, 'e2e_has' => 'accounts']],
         // routes/api.php + module route file -> module scope, not full.
         [['routes/api.php', 'routes/api/accounts.php'], ['full_e2e' => false, 'full_pest' => false, 'pest_has' => 'accounts', 'e2e_has' => 'accounts']],
         // routes/api.php alone -> conservative full.
         [['routes/api.php'], ['full_e2e' => true, 'full_pest' => true]],
+        // routes/api.php + an unrelated page (no route module) -> API-wide edit stays full (audit finding 3).
+        [['routes/api.php', 'resources/js/pages/accounts/index.tsx'], ['full_e2e' => true, 'full_pest' => true]],
+        // routes/api.php + a route module of another module -> narrow.
+        [['routes/api.php', 'routes/api/pos.php'], ['full_e2e' => false, 'full_pest' => false, 'pest_has' => 'pos']],
+        // Unmapped blade view escalates to full (audit finding 4).
+        [['resources/views/emails/unknown.blade.php'], ['full_e2e' => true, 'full_pest' => true]],
+        // recruitment-ui lang maps to the recruitment module, not full (audit finding 6).
+        [['lang/en/recruitment-ui.json'], ['full_e2e' => false, 'full_pest' => false, 'pest_has' => 'recruitment']],
         // Shared frontend registry + page file -> module, not full E2E.
         [['resources/js/app-routes.tsx', 'resources/js/pages/accounts/index.tsx'], ['full_e2e' => false, 'e2e_has' => 'accounts']],
         // Shared registry alone -> conservative full E2E.
