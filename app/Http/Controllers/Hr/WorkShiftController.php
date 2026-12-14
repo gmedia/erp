@@ -8,6 +8,8 @@ use App\Http\Requests\Hr\StoreWorkShiftRequest;
 use App\Http\Requests\Hr\UpdateWorkShiftRequest;
 use App\Http\Resources\Hr\WorkShiftResource;
 use App\Models\AttendanceRecord;
+use App\Models\OvertimeRule;
+use App\Models\ShiftSwapRequest;
 use App\Models\WorkShift;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -70,7 +72,13 @@ class WorkShiftController extends Controller
     public function destroy(WorkShift $workShift): JsonResponse
     {
         // FK attendance_records.work_shift_id = restrictOnDelete: shift yang sudah dipakai tidak boleh hilang diam-diam.
-        $inUse = AttendanceRecord::query()->where('work_shift_id', $workShift->id)->exists();
+        // Penjadwalan shift (T6D-PR5) juga merujuk shift ini dengan FK RESTRICT: cek semuanya agar tidak 500.
+        $inUse = AttendanceRecord::query()->where('work_shift_id', $workShift->id)->exists()
+            || ShiftSwapRequest::query()
+                ->where('requester_shift_id', $workShift->id)
+                ->orWhere('target_shift_id', $workShift->id)
+                ->exists()
+            || OvertimeRule::query()->where('work_shift_id', $workShift->id)->exists();
 
         if ($inUse) {
             throw ApiErrorException::translated(422, 'hr.work_shift_in_use', 'hr.work_shift_in_use');

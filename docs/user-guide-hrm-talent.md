@@ -21,7 +21,15 @@ Mengelola siklus penilaian kinerja, indikator KPI, dan penilaian pegawai.
 - Nilai setiap pegawai per indikator; skor dihitung dari bobot indikator.
 - Atasan melakukan kalibrasi sebelum penilaian difinalisasi.
 - Akses data kinerja dibatasi sesuai peran (pemisahan tugas dan UU PDP).
-- Status: backend sudah tersedia. Antarmuka penilaian menyusul (PR4, #1407).
+- Status: backend dan antarmuka penilaian sudah tersedia (PR4, #1407).
+
+Halaman terkait:
+
+- **Siklus Penilaian** (`/hrm/appraisal-cycles`): buat siklus periode, aktifkan setelah total bobot KPI aktif tepat 100, lalu tutup siklus.
+- **Indikator KPI** (`/hrm/kpi-indicators`): kelola kode, bobot, skor maksimum, dan status aktif indikator.
+- **Penilaian Karyawan** (`/hrm/employee-appraisals`): buat penilaian per karyawan, isi skor per indikator, lalu kirim, kalibrasi, dan finalisasi.
+
+Catatan: karyawan tidak dapat mengkalibrasi penilaiannya sendiri (pemisahan tugas).
 
 ## Shift Scheduling
 
@@ -31,7 +39,7 @@ dan absensi yang sudah ada.
 - Pola rotasi menentukan shift per pegawai untuk periode tertentu.
 - Pertukaran shift diajukan pegawai dan disetujui atasan sebelum jadwal berubah.
 - Lembur dihitung dari absensi di luar jadwal dan diajukan melalui alur lembur yang sudah ada.
-- Status: dalam pengerjaan (PR5 #1402, antarmuka PR6 #1404). Belum tersedia di rilis `main` ini.
+- Status: backend sudah tersedia (PR5, #1402). Antarmuka menyusul (PR6, #1404).
 
 ## Biometric Attendance
 

@@ -22,6 +22,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $status
  * @property string $total_score
  * @property string|null $notes
+ * @property-read AppraisalCycle|null $cycle
+ * @property-read Employee|null $employee
  */
 class EmployeeAppraisal extends Model
 {
