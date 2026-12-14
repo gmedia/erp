@@ -1,0 +1,18 @@
+{
+    "performance.cycle_duplicate": "Siklus dengan nama dan tanggal mulai periode ini sudah ada.",
+    "performance.cycle_in_use": "Siklus penilaian ini masih memiliki penilaian karyawan dan tidak dapat dihapus.",
+    "performance.cycle_closed": "Siklus penilaian ini sudah ditutup dan tidak dapat diubah lagi.",
+    "performance.cycle_not_draft": "Hanya siklus penilaian berstatus draf yang dapat diaktifkan.",
+    "performance.cycle_not_active": "Siklus penilaian harus berstatus aktif untuk tindakan ini.",
+    "performance.weight_sum_invalid": "Total bobot indikator KPI aktif harus tepat 100 sebelum siklus dapat diaktifkan.",
+    "performance.max_score_invalid": "Nilai maksimum indikator KPI harus lebih besar dari nol.",
+    "performance.indicator_duplicate": "Indikator KPI dengan kode ini sudah ada.",
+    "performance.indicator_in_use": "Indikator KPI ini sudah dipakai untuk penilaian dan tidak dapat dihapus.",
+    "performance.appraisal_duplicate": "Penilaian untuk karyawan ini sudah ada pada siklus ini.",
+    "performance.appraisal_not_draft": "Hanya penilaian berstatus draf yang dapat diubah atau dihapus.",
+    "performance.appraisal_finalized": "Penilaian yang sudah difinalisasi bersifat final dan tidak dapat diubah.",
+    "performance.invalid_transition": "Perubahan status ini tidak diizinkan untuk status penilaian saat ini.",
+    "performance.calibration_forbidden": "Hanya reviewer yang ditetapkan atau pengguna HR dengan izin ubah penilaian yang dapat mengkalibrasi penilaian ini.",
+    "performance.self_calibration_forbidden": "Anda tidak dapat mengkalibrasi penilaian Anda sendiri.",
+    "employee.in_use": "Karyawan ini memiliki riwayat penilaian kinerja dan tidak dapat dihapus."
+}

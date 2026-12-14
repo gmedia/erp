@@ -24,6 +24,7 @@ use App\Models\ShiftRotation;
 use App\Models\ShiftSwapRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Controller for employee management operations.
@@ -101,17 +102,27 @@ class EmployeeController extends Controller
      */
     public function destroy(Employee $employee): JsonResponse
     {
-        // FK shift_rotations.employee_id dan shift_swap_requests.requester/target_employee_id bersifat RESTRICT
-        // (T6D-PR5): tolak 422 in-use, bukan 500.
-        if (ShiftRotation::query()->where('employee_id', $employee->id)->exists()
-            || ShiftSwapRequest::query()
-                ->where('requester_employee_id', $employee->id)
-                ->orWhere('target_employee_id', $employee->id)
-                ->exists()) {
-            throw ApiErrorException::translated(422, 'shift_scheduling.employee_in_use', 'shift_scheduling.employee_in_use');
-        }
+        return DB::transaction(function () use ($employee): JsonResponse {
+            /** @var Employee $locked */
+            $locked = Employee::query()->whereKey($employee->id)->lockForUpdate()->firstOrFail();
 
-        return $this->destroyModel($employee);
+            // Karyawan yang memiliki riwayat penilaian kinerja tidak boleh dihapus (FK restrict, UU PDP).
+            if ($locked->appraisals()->exists()) {
+                throw ApiErrorException::translated(422, 'employee.in_use', 'employee.in_use');
+            }
+
+            // FK shift_rotations.employee_id dan shift_swap_requests.requester/target_employee_id bersifat RESTRICT
+            // (T6D-PR5): tolak 422 in-use, bukan 500.
+            if (ShiftRotation::query()->where('employee_id', $locked->id)->exists()
+                || ShiftSwapRequest::query()
+                    ->where('requester_employee_id', $locked->id)
+                    ->orWhere('target_employee_id', $locked->id)
+                    ->exists()) {
+                throw ApiErrorException::translated(422, 'shift_scheduling.employee_in_use', 'shift_scheduling.employee_in_use');
+            }
+
+            return $this->destroyModel($locked);
+        });
     }
 
     /**

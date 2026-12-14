@@ -354,6 +354,21 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'performance',
+                'display_name' => 'Performance Appraisal',
+                'child' => [
+                    ['name' => 'performance.cycle.create', 'display_name' => 'Create Appraisal Cycle', 'child' => []],
+                    ['name' => 'performance.cycle.edit', 'display_name' => 'Edit Appraisal Cycle', 'child' => []],
+                    ['name' => 'performance.cycle.delete', 'display_name' => 'Delete Appraisal Cycle', 'child' => []],
+                    ['name' => 'performance.appraisal.create', 'display_name' => 'Create Employee Appraisal', 'child' => []],
+                    ['name' => 'performance.appraisal.edit', 'display_name' => 'Edit Employee Appraisal', 'child' => []],
+                    ['name' => 'performance.appraisal.delete', 'display_name' => 'Delete Employee Appraisal', 'child' => []],
+                    ['name' => 'performance.indicator.create', 'display_name' => 'Create KPI Indicator', 'child' => []],
+                    ['name' => 'performance.indicator.edit', 'display_name' => 'Edit KPI Indicator', 'child' => []],
+                    ['name' => 'performance.indicator.delete', 'display_name' => 'Delete KPI Indicator', 'child' => []],
+                ],
+            ],
+            [
                 'name' => 'customer',
                 'display_name' => 'Customer',
                 'child' => [
@@ -1831,6 +1846,16 @@ class PermissionSeeder extends Seeder
                     ['name' => 'hr_attendance.edit', 'display_name' => 'Edit HR Attendance', 'child' => []],
                     ['name' => 'hr_attendance.delete', 'display_name' => 'Delete HR Attendance', 'child' => []],
                     ['name' => 'hr_attendance.export', 'display_name' => 'Export HR Attendance', 'child' => []],
+                ],
+            ],
+            [
+                'name' => 'biometric_device',
+                'display_name' => 'Biometric Device',
+                'child' => [
+                    ['name' => 'biometric_device.create', 'display_name' => 'Create Biometric Device', 'child' => []],
+                    ['name' => 'biometric_device.edit', 'display_name' => 'Edit Biometric Device', 'child' => []],
+                    ['name' => 'biometric_device.delete', 'display_name' => 'Delete Biometric Device', 'child' => []],
+                    ['name' => 'biometric_log', 'display_name' => 'View Biometric Attendance Logs', 'child' => []],
                 ],
             ],
             [

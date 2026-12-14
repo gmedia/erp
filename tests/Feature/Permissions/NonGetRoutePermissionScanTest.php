@@ -57,6 +57,9 @@ function nonGetPermissionExemptions(): array
             . 'dibatasi throttle:pos-auth.',
         'POST api/portal/v1/auth/login' => 'Login portal pelanggan/vendor publik; '
             . 'dibatasi limiter portal-auth dan hak akses ditentukan tipe akun portal.',
+        'POST api/biometric/attendance' => 'Ingest mesin absensi biometrik (ADMS/ZKTeco-class push); bukan user. '
+            . 'Diautentikasi token perangkat (middleware biometric.device, hash SHA-256, hash_equals) yang terikat '
+            . 'perusahaan perangkat, dan dibatasi limiter biometric-ingest. Tidak ada sesi user maupun izin modul.',
     ];
 }
 
