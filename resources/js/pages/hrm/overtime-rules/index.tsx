@@ -1,10 +1,9 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { toast } from 'sonner';
 
 import { useListTable } from '@/components/common/list-table';
 import { ShiftListShell } from '@/components/shift-scheduling/ShiftListShell';
@@ -13,6 +12,7 @@ import {
     type Paginated,
     type WorkShiftOption,
 } from '@/components/shift-scheduling/types';
+import { useShiftCrudMutations } from '@/components/shift-scheduling/useShiftCrudMutations';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -37,7 +37,6 @@ import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import axios from '@/lib/axios';
 import { createActionsColumn } from '@/utils/columns';
-import { parseApiError } from '@/utils/errorHandling';
 
 const ALL_SHIFTS = 'all';
 const MULTIPLIER_MIN = 1;
@@ -262,7 +261,6 @@ function OvertimeRuleFormDialog({
 export default function OvertimeRulesPage() {
     const { t } = useTranslation();
     const { can } = usePermissions();
-    const queryClient = useQueryClient();
     const table = useListTable(25);
 
     const [dialogOpen, setDialogOpen] = useState(false);
@@ -297,38 +295,19 @@ export default function OvertimeRulesPage() {
         enabled: canView,
     });
 
-    const invalidate = () => {
-        void queryClient.invalidateQueries({ queryKey: ['overtime-rules'] });
-    };
-
-    const saveMutation = useMutation({
-        mutationFn: async (payload: Record<string, unknown>) => {
-            if (editing === null) {
-                await axios.post('/api/overtime-rules', payload);
-            } else {
-                await axios.put(`/api/overtime-rules/${editing.ulid}`, payload);
-            }
-        },
-        onSuccess: () => {
-            toast.success(t('shift_scheduling.overtime.saved'));
-            setDialogOpen(false);
-            setEditing(null);
-            invalidate();
-        },
-        onError: (error) => toast.error(parseApiError(error).message),
-    });
-
-    const deleteMutation = useMutation({
-        mutationFn: async (record: OvertimeRule) => {
-            await axios.delete(`/api/overtime-rules/${record.ulid}`);
-        },
-        onSuccess: () => {
-            toast.success(t('shift_scheduling.overtime.deleted'));
-            setDeleting(null);
-            invalidate();
-        },
-        onError: (error) => toast.error(parseApiError(error).message),
-    });
+    const { saveMutation, deleteMutation } =
+        useShiftCrudMutations<OvertimeRule>({
+            endpoint: '/api/overtime-rules',
+            queryKey: 'overtime-rules',
+            savedKey: 'shift_scheduling.overtime.saved',
+            deletedKey: 'shift_scheduling.overtime.deleted',
+            editing,
+            onSaved: () => {
+                setDialogOpen(false);
+                setEditing(null);
+            },
+            onDeleted: () => setDeleting(null),
+        });
 
     const shiftNames = useMemo(
         () =>

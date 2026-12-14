@@ -6,6 +6,7 @@ type SeedContext = {
     shiftId: number;
     shiftName: string;
     employeeIds: number[];
+    employees: { id: number; branchId: number }[];
 };
 
 async function loadSeedContext(page: Page): Promise<SeedContext> {
@@ -48,15 +49,31 @@ async function loadSeedContext(page: Page): Promise<SeedContext> {
             );
         }
 
+        const employeeRows = employees.data
+            .filter(
+                (row: {
+                    user_id: number | null;
+                    current_employment: { branch_id: number | null } | null;
+                }) =>
+                    row.user_id === null &&
+                    row.current_employment?.branch_id != null,
+            )
+            .slice(0, 2)
+            .map(
+                (row: {
+                    id: number;
+                    current_employment: { branch_id: number };
+                }) => ({
+                    id: Number(row.id),
+                    branchId: Number(row.current_employment.branch_id),
+                }),
+            );
+
         return {
             shiftId: Number(shifts.data[0].id),
             shiftName: String(shifts.data[0].name),
-            employeeIds: employees.data
-                .filter(
-                    (row: { user_id: number | null }) => row.user_id === null,
-                )
-                .slice(0, 2)
-                .map((row: { id: number }) => Number(row.id)),
+            employeeIds: employeeRows.map((row) => row.id),
+            employees: employeeRows,
         };
     });
 }
@@ -118,6 +135,57 @@ function uniqueSwapWorkDate(suffix: number): string {
     const base = Date.UTC(2031, 0, 1);
     const offsetDays = suffix % 3650;
     return new Date(base + offsetDays * 86_400_000).toISOString().slice(0, 10);
+}
+
+/**
+ * Absensi harian pemohon dan target pada `workDate`. Persetujuan tukar shift
+ * menukar `work_shift_id` pada kedua baris absensi, jadi tanpa baris ini
+ * backend menolak approve dengan 422 `swap_attendance_missing`.
+ * Duplikat (employee_id, attendance_date) dari run sebelumnya dianggap sukses.
+ */
+async function ensureAttendanceViaApi(
+    page: Page,
+    input: {
+        employees: { id: number; branchId: number }[];
+        shiftId: number;
+        workDate: string;
+    },
+): Promise<void> {
+    await page.evaluate(async ({ employees, shiftId, workDate }) => {
+        const token = localStorage.getItem('api_token') ?? '';
+        const activeCompany = localStorage.getItem('active_company_id');
+        const headers: Record<string, string> = {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            Authorization: `Bearer ${token}`,
+        };
+
+        if (activeCompany) {
+            headers['X-Company-Id'] = activeCompany;
+        }
+
+        for (const employee of employees) {
+            const response = await fetch('/api/attendance-records', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({
+                    employee_id: employee.id,
+                    branch_id: employee.branchId,
+                    attendance_date: workDate,
+                    work_shift_id: shiftId,
+                    status: 'present',
+                }),
+            });
+
+            // 422 = duplikat (employee_id, attendance_date) dari run sebelumnya.
+            if (!response.ok && response.status !== 422) {
+                throw new Error(
+                    `attendance ${response.status}: ${(await response.text()).slice(0, 300)}`,
+                );
+            }
+        }
+    }, input);
 }
 
 /**
@@ -308,6 +376,11 @@ test.describe('HRM shift scheduling UI', () => {
         const suffix = Date.now();
         const swapReason = `Tukar uji ${suffix}`;
         const workDate = uniqueSwapWorkDate(suffix);
+        await ensureAttendanceViaApi(page, {
+            employees: seed.employees,
+            shiftId: seed.shiftId,
+            workDate,
+        });
         await createPendingSwapViaApi(page, {
             requesterEmployeeId: seed.employeeIds[0],
             targetEmployeeId: seed.employeeIds[1],
@@ -339,13 +412,39 @@ test.describe('HRM shift scheduling UI', () => {
 
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible();
+        const approveResponse = page.waitForResponse(
+            (response) =>
+                response.request().method() === 'POST' &&
+                /\/api\/shift-swap-requests\/[^/]+\/approve$/.test(
+                    new URL(response.url()).pathname,
+                ),
+        );
         await dialog
             .getByRole('button', { name: /^(Setujui|Approve)$/ })
             .click();
 
+        const approved = await approveResponse;
+        expect(
+            approved.status(),
+            `approve body: ${(await approved.text()).slice(0, 400)}`,
+        ).toBe(200);
+
         await expect(
             page.getByText(/Pengajuan disetujui|Request approved/i),
         ).toBeVisible();
-        await expect(row.getByText(/Disetujui|Approved/)).toBeVisible();
+
+        await page.getByRole('combobox').first().click();
+        await page
+            .getByRole('option', { name: /^(Semua status|All statuses)$/ })
+            .click();
+
+        const decidedRow = page
+            .getByRole('row')
+            .filter({ hasText: swapReason })
+            .filter({ hasText: workDate });
+
+        await expect(decidedRow.getByText(/Disetujui|Approved/)).toBeVisible({
+            timeout: 15_000,
+        });
     });
 });

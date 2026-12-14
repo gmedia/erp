@@ -1,10 +1,9 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { toast } from 'sonner';
 
 import { useListTable } from '@/components/common/list-table';
 import { ShiftListShell } from '@/components/shift-scheduling/ShiftListShell';
@@ -16,6 +15,7 @@ import {
     type ShiftPattern,
     type WorkShiftOption,
 } from '@/components/shift-scheduling/types';
+import { useShiftCrudMutations } from '@/components/shift-scheduling/useShiftCrudMutations';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -40,7 +40,6 @@ import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import axios from '@/lib/axios';
 import { createActionsColumn } from '@/utils/columns';
-import { parseApiError } from '@/utils/errorHandling';
 
 const MAX_CYCLE_DAYS = 366;
 
@@ -340,7 +339,6 @@ function PatternFormDialog({
 export default function ShiftPatternsPage() {
     const { t } = useTranslation();
     const { can } = usePermissions();
-    const queryClient = useQueryClient();
     const table = useListTable(25);
 
     const [dialogOpen, setDialogOpen] = useState(false);
@@ -381,38 +379,19 @@ export default function ShiftPatternsPage() {
         enabled: canView,
     });
 
-    const invalidate = () => {
-        void queryClient.invalidateQueries({ queryKey: ['shift-patterns'] });
-    };
-
-    const saveMutation = useMutation({
-        mutationFn: async (payload: Record<string, unknown>) => {
-            if (editing === null) {
-                await axios.post('/api/shift-patterns', payload);
-            } else {
-                await axios.put(`/api/shift-patterns/${editing.ulid}`, payload);
-            }
-        },
-        onSuccess: () => {
-            toast.success(t('shift_scheduling.patterns.saved'));
-            setDialogOpen(false);
-            setEditing(null);
-            invalidate();
-        },
-        onError: (error) => toast.error(parseApiError(error).message),
-    });
-
-    const deleteMutation = useMutation({
-        mutationFn: async (record: ShiftPattern) => {
-            await axios.delete(`/api/shift-patterns/${record.ulid}`);
-        },
-        onSuccess: () => {
-            toast.success(t('shift_scheduling.patterns.deleted'));
-            setDeleting(null);
-            invalidate();
-        },
-        onError: (error) => toast.error(parseApiError(error).message),
-    });
+    const { saveMutation, deleteMutation } =
+        useShiftCrudMutations<ShiftPattern>({
+            endpoint: '/api/shift-patterns',
+            queryKey: 'shift-patterns',
+            savedKey: 'shift_scheduling.patterns.saved',
+            deletedKey: 'shift_scheduling.patterns.deleted',
+            editing,
+            onSaved: () => {
+                setDialogOpen(false);
+                setEditing(null);
+            },
+            onDeleted: () => setDeleting(null),
+        });
 
     const columns = useMemo<ColumnDef<ShiftPattern>[]>(
         () => [
