@@ -10,7 +10,12 @@ import { fileURLToPath } from 'node:url';
  */
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const configFile = resolve(root, 'resources/js/utils/entityConfigs.ts');
+// Konfigurasi entity dipecah per modul di utils/entity-configs/ (berkas tunggal entityConfigs.ts sudah tidak ada).
+const configDir = resolve(root, 'resources/js/utils/entity-configs');
+const configFiles = readdirSync(configDir)
+    .filter((name) => name.endsWith('.ts'))
+    .sort()
+    .map((name) => join(configDir, name));
 const routesDir = resolve(root, 'routes/api');
 
 const routePermissions = new Set(
@@ -25,7 +30,7 @@ const routePermissions = new Set(
         ),
 );
 
-const source = readFileSync(configFile, 'utf8');
+const source = configFiles.map((file) => readFileSync(file, 'utf8')).join('\n');
 const declarations = [
     ...source.matchAll(
         /export const (\w+Config)\s*=\s*create(?:Simple|Complex)EntityConfig/g,
@@ -50,7 +55,7 @@ declarations.forEach((match, index) => {
     }
 });
 
-const rel = relative(root, configFile);
+const rel = relative(root, configDir);
 
 if (invalid.length > 0) {
     console.error(

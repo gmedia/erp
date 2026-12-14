@@ -4108,6 +4108,7 @@
         "pipeline": "Pipeline",
         "pipeline_audit_trail": "Pipeline Audit Trail",
         "pipeline_dashboard": "Pipeline Dashboard",
+        "pivot_report": "Pivot Builder",
         "position": "Position",
         "posting_journal": "Posting Journals",
         "product": "Product",

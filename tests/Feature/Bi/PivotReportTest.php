@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Support\Pivot\PivotDatasetRegistry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 
@@ -441,4 +442,56 @@ it('mendaftarkan izin pivot_report ke katalog setelah migrasi', function () {
 
     $parent = Permission::query()->where('name', 'pivot_report')->firstOrFail();
     expect(Permission::query()->where('parent_id', $parent->id)->count())->toBe(4);
+});
+
+// --- Ekspor Excel (T6A-PR9, #1421) ------------------------------------------------------------
+
+it('mengekspor hasil pivot ke xlsx dan menolak tanpa izin run', function () {
+    Storage::fake(config('filesystems.export_disk', 'public'));
+
+    $company = Company::factory()->create();
+    $branch = Branch::factory()->create(['company_id' => $company->id]);
+    pivotActor(pivotRunPermissions(), $company, $branch);
+    pivotSalesOrder($company, $branch, 'confirmed', '120.00');
+
+    $response = postJson('/api/pivot-reports/export', pivotRunPayload(['rows' => ['status'], 'columns' => ['month']]))
+        ->assertOk()
+        ->assertJsonStructure(['url', 'filename']);
+
+    expect($response->json('filename'))->toEndWith('.xlsx');
+    Storage::disk(config('filesystems.export_disk', 'public'))
+        ->assertExists('exports/' . $response->json('filename'));
+});
+
+it('menolak ekspor tanpa izin pivot_report.run', function () {
+    $company = Company::factory()->create();
+    pivotActor(['pivot_report'], $company);
+
+    postJson('/api/pivot-reports/export', pivotRunPayload())->assertForbidden();
+});
+
+it('menerapkan batas validasi yang sama pada ekspor', function () {
+    $company = Company::factory()->create();
+    pivotActor(pivotRunPermissions(), $company);
+
+    postJson('/api/pivot-reports/export', pivotRunPayload(['dataset' => 'users']))
+        ->assertStatus(422);
+});
+
+it('mengelompokkan dimensi bulan (DATE_FORMAT) tanpa backtick pada eksekusi', function () {
+    $company = Company::factory()->create();
+    $branch = Branch::factory()->create(['company_id' => $company->id]);
+    pivotActor(pivotRunPermissions(), $company, $branch);
+    pivotSalesOrder($company, $branch, 'confirmed', '10.00', '2027-01-05');
+    pivotSalesOrder($company, $branch, 'confirmed', '20.00', '2027-02-05');
+
+    postJson('/api/pivot-reports/run', pivotRunPayload([
+        'rows' => ['month'],
+        'metrics' => ['sum:grand_total'],
+        'date_from' => '2027-01-01',
+        'date_to' => '2027-02-28',
+    ]))
+        ->assertOk()
+        ->assertJsonPath('data.rows.0.key', '2027-01')
+        ->assertJsonPath('data.rows.1.key', '2027-02');
 });
