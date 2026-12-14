@@ -32,6 +32,7 @@ jobs:
       pest_groups: ${{ steps.affected.outputs.pest_groups }}
       e2e_dirs: ${{ steps.affected.outputs.e2e_dirs }}
       pest_mode: ${{ steps.affected.outputs.pest_mode }}
+      pest_shards: ${{ steps.affected.outputs.pest_shards }}
       tier: ${{ steps.affected.outputs.tier }}
       e2e_mode: ${{ steps.affected.outputs.e2e_mode }}
     steps:
@@ -65,9 +66,9 @@ jobs:
           out() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
           # Default to full so a failed/empty mapper step can never silently skip Pest or E2E.
           out full_pest true; out full_e2e true; out pest_groups '[]'; out e2e_dirs '[]'; out pest_mode full
-          out tier core; out e2e_mode full
+          out tier core; out e2e_mode full; out pest_shards '[1,2,3,4,5,6]'
           full() {
-            out full_pest true; out full_e2e true; out pest_mode full; out tier core; out e2e_mode full
+            out full_pest true; out full_e2e true; out pest_mode full; out tier core; out e2e_mode full; out pest_shards '[1,2,3,4,5,6]'
             echo "Affected-tests: FULL ($1)" >> "$GITHUB_STEP_SUMMARY"
           }
           if [ "${FORCE_FULL:-}" = "1" ]; then full "CI_FORCE_FULL=1"; exit 0; fi
@@ -99,6 +100,8 @@ jobs:
             echo "pest_groups=" . json_encode($groups) . "\n";
             echo "e2e_dirs=" . json_encode($e2eDirs) . "\n";
             echo "pest_mode=" . $mode . "\n";
+            // Only shard 1 runs in none mode (see pest job strategy.matrix).
+            echo "pest_shards=" . json_encode($mode === "none" ? [1] : [1, 2, 3, 4, 5, 6]) . "\n";
             echo "tier=" . $tier . "\n";
             echo "e2e_mode=" . $e2eMode . "\n";
           ' | tee /tmp/affected-output.txt >> "$GITHUB_OUTPUT"
@@ -334,7 +337,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        # pest_mode=none: only shard 1 starts (records the skip; pest-sonar and ci need pest success).
+        # Any other mode, or an empty output (changes failed), runs all six shards.
+        shard: ${{ fromJSON(needs.changes.outputs.pest_shards || '[1,2,3,4,5,6]') }}
     permissions:
       contents: read
       packages: read
