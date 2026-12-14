@@ -109,6 +109,11 @@ class EmployeeController extends Controller
                 throw ApiErrorException::translated(422, 'employee.in_use', 'employee.in_use');
             }
 
+            // Log punch biometrik menahan karyawan (FK restrict, #1405): 422 terlokalisasi, bukan 500 mentah.
+            if ($locked->biometricAttendanceLogs()->exists()) {
+                throw ApiErrorException::translated(422, 'biometric.employee_in_use', 'biometric.employee_in_use');
+            }
+
             return $this->destroyModel($locked);
         });
     }

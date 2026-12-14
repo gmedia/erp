@@ -4,5 +4,7 @@
     "biometric.device_unauthenticated": "Token perangkat tidak ada, tidak valid, atau perangkat tidak aktif.",
     "biometric.device_in_use": "Perangkat ini masih memiliki log absensi dan tidak dapat dihapus. Nonaktifkan saja.",
     "biometric.serial_number_taken": "Perangkat dengan nomor seri ini sudah ada untuk perusahaan ini.",
-    "biometric.attendance_locked_by_payroll": "Hari absensi ini dikunci oleh proses penggajian dan tidak dapat diubah oleh punch perangkat."
+    "biometric.attendance_locked_by_payroll": "Hari absensi ini dikunci oleh proses penggajian dan tidak dapat diubah oleh punch perangkat.",
+    "biometric.payload_too_large": "Payload perangkat melebihi batas 4 KB dan ditolak.",
+    "biometric.employee_in_use": "Karyawan ini memiliki log punch biometrik dan tidak dapat dihapus. Nonaktifkan karyawan saja."
 }

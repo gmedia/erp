@@ -129,6 +129,14 @@ class Employee extends Model
     }
 
     /**
+     * Log punch biometrik karyawan (#1405). FK restrict: karyawan yang punya log tidak dihapus (422 terlokalisasi).
+     */
+    public function biometricAttendanceLogs(): HasMany
+    {
+        return $this->hasMany(BiometricAttendanceLog::class);
+    }
+
+    /**
      * Profil HR (PTKP, BPJS, rekening, PII terenkripsi). Satu per karyawan.
      *
      * @return HasOne<EmployeeHrProfile, $this>

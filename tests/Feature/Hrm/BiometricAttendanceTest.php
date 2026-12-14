@@ -385,6 +385,92 @@ describe('ingest punch perangkat', function () {
             ->and(BiometricAttendanceLog::query()->count())->toBe(0);
     });
 
+    test('raw_payload hanya menyimpan kunci whitelist; kunci tak dikenal dibuang sebelum persist (#1405)', function () {
+        $company = Company::factory()->create();
+        $branch = Branch::factory()->create(['company_id' => $company->id]);
+        biometricEmployee($company, 'EMP-00106', $branch);
+        [, $token] = biometricDeviceWithToken($company);
+
+        $this->withToken($token)->postJson('/api/biometric/attendance', [
+            'employee_code' => 'EMP-00106',
+            'punched_at' => '2026-12-10 08:00:00',
+            'direction' => 'in',
+            'device_serial' => 'ZK-LOBBY-01',
+            'verify_mode' => 'fp',
+            'work_code' => '3',
+            'status' => '0',
+            'blob' => 'AAAA',
+            'vendor_extra' => ['nested' => 'x'],
+        ])->assertCreated();
+
+        $log = BiometricAttendanceLog::query()->sole();
+
+        $stored = $log->raw_payload;
+        ksort($stored);
+
+        expect($stored)->toBe([
+            'device_serial' => 'ZK-LOBBY-01',
+            'direction' => 'in',
+            'employee_code' => 'EMP-00106',
+            'punched_at' => '2026-12-10 08:00:00',
+            'status' => '0',
+            'verify_mode' => 'fp',
+            'work_code' => '3',
+        ])->and($stored)->not->toHaveKeys(['blob', 'vendor_extra']);
+    });
+
+    test('kunci template/face/image/fingerprint/photo tidak pernah tersimpan (ditolak 422, tidak ada log)', function () {
+        $company = Company::factory()->create();
+        biometricEmployee($company, 'EMP-00107');
+        [, $token] = biometricDeviceWithToken($company);
+
+        foreach (['template', 'face', 'image', 'fingerprint', 'photo'] as $key) {
+            $this->withToken($token)->postJson('/api/biometric/attendance', [
+                'employee_code' => 'EMP-00107',
+                'punched_at' => '2026-12-10 08:00:00',
+                $key => 'AAAA',
+            ])->assertUnprocessable();
+        }
+
+        expect(BiometricAttendanceLog::query()->count())->toBe(0);
+    });
+
+    test('body melebihi 4 KB ditolak 422 terlokalisasi dan tidak ada log tersimpan', function () {
+        $company = Company::factory()->create();
+        biometricEmployee($company, 'EMP-00108');
+        [, $token] = biometricDeviceWithToken($company);
+
+        $this->withToken($token)->postJson('/api/biometric/attendance', [
+            'employee_code' => 'EMP-00108',
+            'punched_at' => '2026-12-10 08:00:00',
+            'device_serial' => str_repeat('A', 5000),
+        ])
+            ->assertUnprocessable()
+            ->assertJsonPath('error_code', 'biometric.payload_too_large');
+
+        expect(BiometricAttendanceLog::query()->count())->toBe(0);
+    });
+
+    test('karyawan yang punya log punch tidak dapat dihapus (422 terlokalisasi, bukan 500 FK)', function () {
+        $company = Company::factory()->create();
+        Sanctum::actingAs(biometricUser($company, ['employee', 'employee.delete']));
+        $employee = biometricEmployee($company, 'EMP-00109');
+        [$device] = biometricDeviceWithToken($company);
+
+        BiometricAttendanceLog::factory()->create([
+            'company_id' => $company->id,
+            'biometric_device_id' => $device->id,
+            'employee_id' => $employee->id,
+            'employee_code' => 'EMP-00109',
+        ]);
+
+        deleteJson("/api/employees/{$employee->id}")
+            ->assertUnprocessable()
+            ->assertJsonPath('error_code', 'biometric.employee_in_use');
+
+        expect(Employee::query()->whereKey($employee->id)->exists())->toBeTrue();
+    });
+
     test('skema biometrik tidak memiliki kolom template', function () {
         $forbidden = ['template', 'fingerprint', 'face', 'biometric_template', 'template_data'];
 
