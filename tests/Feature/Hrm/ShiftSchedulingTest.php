@@ -972,6 +972,116 @@ it('lets a branch-scoped operator generate rotations for a company-wide pattern 
     expect(ShiftRotation::query()->where('employee_id', $employee->id)->value('company_id'))->toBe($actor['company']->id);
 });
 
+// --- Cakupan baris baru: rotasi CRUD, 404 generate, keputusan non-pending --------------------------
+
+it('lists, shows, and deletes a shift rotation of the active company', function () {
+    $actor = shiftActor(['shift_schedule', 'shift_schedule.rotation.delete']);
+    $pattern = ShiftPattern::factory()->create(['company_id' => $actor['company']->id, 'branch_id' => null]);
+    $rotation = ShiftRotation::factory()->create([
+        'company_id' => $actor['company']->id,
+        'shift_pattern_id' => $pattern->id,
+        'employee_id' => shiftEmployeeIn($actor['company'])->id,
+    ]);
+
+    getJson('/api/shift-rotations')->assertOk()->assertJsonPath('total', 1);
+    getJson("/api/shift-rotations/{$rotation->ulid}")->assertOk()->assertJsonPath('data.ulid', $rotation->ulid);
+    deleteJson("/api/shift-rotations/{$rotation->ulid}")->assertNoContent();
+
+    expect(ShiftRotation::query()->whereKey($rotation->id)->exists())->toBeFalse();
+});
+
+it('returns 404 when generating rotations from a pattern ulid that does not exist', function () {
+    $actor = shiftActor(['shift_schedule', 'shift_schedule.rotation.create']);
+
+    postJson('/api/shift-rotations/generate', [
+        'shift_pattern_id' => str_repeat('0', 26),
+        'employee_ids' => [shiftEmployeeIn($actor['company'])->id],
+        'start_date' => '2027-03-01',
+    ])->assertNotFound();
+});
+
+it('returns 404 when generating rotations from a pattern of another company (legacy-null safe)', function () {
+    $actor = shiftActor(['shift_schedule', 'shift_schedule.rotation.create']);
+    $other = Company::factory()->create(['is_default' => false]);
+    $pattern = ShiftPattern::factory()->create(['company_id' => $other->id, 'branch_id' => null]);
+
+    postJson('/api/shift-rotations/generate', [
+        'shift_pattern_id' => $pattern->ulid,
+        'employee_ids' => [shiftEmployeeIn($actor['company'])->id],
+        'start_date' => '2027-03-01',
+    ])->assertNotFound();
+});
+
+it('rejects deciding a swap whose decision was already recorded (decide-level 422)', function () {
+    $actor = shiftActor(['shift_schedule', 'shift_schedule.swap.edit']);
+    $shift = WorkShift::factory()->create();
+    $swap = ShiftSwapRequest::factory()->create([
+        'company_id' => $actor['company']->id,
+        'requester_employee_id' => shiftEmployeeIn($actor['company'])->id,
+        'target_employee_id' => shiftEmployeeIn($actor['company'])->id,
+        'requester_shift_id' => $shift->id,
+        'target_shift_id' => $shift->id,
+        'status' => ShiftSwapRequest::STATUS_CANCELLED,
+    ]);
+
+    postJson("/api/shift-swap-requests/{$swap->ulid}/approve")
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'shift_scheduling.swap_not_pending');
+});
+
+it('rejects deleting a swap that is no longer pending (422)', function () {
+    $actor = shiftActor(['shift_schedule', 'shift_schedule.swap.delete']);
+    $shift = WorkShift::factory()->create();
+    $swap = ShiftSwapRequest::factory()->create([
+        'company_id' => $actor['company']->id,
+        'requester_employee_id' => shiftEmployeeIn($actor['company'])->id,
+        'target_employee_id' => shiftEmployeeIn($actor['company'])->id,
+        'requester_shift_id' => $shift->id,
+        'target_shift_id' => $shift->id,
+        'status' => ShiftSwapRequest::STATUS_APPROVED,
+    ]);
+
+    deleteJson("/api/shift-swap-requests/{$swap->ulid}")
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'shift_scheduling.swap_not_pending');
+});
+
+it('lists and shows a swap request of the active company', function () {
+    $actor = shiftActor(['shift_schedule', 'shift_schedule.swap.create']);
+    $shift = WorkShift::factory()->create();
+    $swap = ShiftSwapRequest::factory()->create([
+        'company_id' => $actor['company']->id,
+        'requester_employee_id' => shiftEmployeeIn($actor['company'])->id,
+        'target_employee_id' => shiftEmployeeIn($actor['company'])->id,
+        'requester_shift_id' => $shift->id,
+        'target_shift_id' => $shift->id,
+        'status' => ShiftSwapRequest::STATUS_PENDING,
+    ]);
+
+    getJson('/api/shift-swap-requests?status=pending')->assertOk()->assertJsonPath('total', 1);
+    getJson("/api/shift-swap-requests/{$swap->ulid}")->assertOk()->assertJsonPath('data.ulid', $swap->ulid);
+});
+
+it('lists overtime rules of the active company and shows one', function () {
+    $actor = shiftActor(['shift_schedule']);
+    $rule = OvertimeRule::factory()->create(['company_id' => $actor['company']->id, 'work_shift_id' => null]);
+
+    getJson('/api/overtime-rules')->assertOk()->assertJsonPath('total', 1);
+    getJson("/api/overtime-rules/{$rule->ulid}")->assertOk()->assertJsonPath('data.ulid', $rule->ulid);
+});
+
+it('updates and deletes an overtime rule of the active company', function () {
+    $actor = shiftActor(['shift_schedule', 'shift_schedule.pattern.edit', 'shift_schedule.pattern.delete']);
+    $rule = OvertimeRule::factory()->create(['company_id' => $actor['company']->id, 'work_shift_id' => null]);
+
+    putJson("/api/overtime-rules/{$rule->ulid}", ['weekday_multiplier' => 2.5])
+        ->assertOk()
+        ->assertJsonPath('data.weekday_multiplier', '2.5000');
+
+    deleteJson("/api/overtime-rules/{$rule->ulid}")->assertNoContent();
+    expect(OvertimeRule::query()->whereKey($rule->id)->exists())->toBeFalse();
+});
+
 // --- Lembur: pengali benar-benar diterapkan (MEDIUM 5) & default (MEDIUM 6) ------------------------
 
 it('multiplies overtime hours by the multiplier to a 2-decimal payable amount', function () {
