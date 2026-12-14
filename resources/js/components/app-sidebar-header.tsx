@@ -1,6 +1,7 @@
 import { AssistantDrawerTrigger } from '@/components/assistant/AssistantDrawerTrigger';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { EntitySwitcher } from '@/components/companies/EntitySwitcher';
+import { SyncStatusIndicator } from '@/components/offline/SyncStatusIndicator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem as BreadcrumbItemType } from '@/types';
@@ -26,6 +27,7 @@ export function AppSidebarHeader({
                 <Breadcrumbs breadcrumbs={breadcrumbs} />
             </div>
             <div className="ml-auto flex shrink-0 items-center gap-2">
+                <SyncStatusIndicator />
                 <EntitySwitcher />
                 <AssistantDrawerTrigger />
             </div>

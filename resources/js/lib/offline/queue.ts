@@ -22,12 +22,18 @@ import {
     type EncryptedPayload,
 } from './crypto';
 import {
+    QUARANTINE_STORE,
     QUEUE_STORE,
     deleteRecord,
     getAllRecords,
     getRecord,
     putRecord,
 } from './db';
+import {
+    sealRecord,
+    verifyStoredRecord,
+    type IntegrityFailureReason,
+} from './integrity';
 
 export type QueueStatus =
     | 'pending'
@@ -114,7 +120,7 @@ export async function enqueueMutation(
         body,
     };
 
-    await putRecord(QUEUE_STORE, record);
+    await putRecord(QUEUE_STORE, await sealRecord(record));
 
     return record;
 }
@@ -125,10 +131,86 @@ export async function getQueueRecord(
     return getRecord<QueueRecord>(QUEUE_STORE, clientMutationId);
 }
 
+// Record rusak tidak pernah ditampilkan atau dikirim; pemindahannya dilakukan restoreQueue().
 export async function listQueueRecords(): Promise<QueueRecord[]> {
-    const records = await getAllRecords<QueueRecord>(QUEUE_STORE);
+    const stored = await getAllRecords<unknown>(QUEUE_STORE);
+    const verified: QueueRecord[] = [];
+    for (const entry of stored) {
+        const verdict = await verifyStoredRecord(entry);
+        if (verdict.ok) {
+            verified.push(stripSeal(entry));
+        }
+    }
 
-    return records.sort((a, b) => a.createdAt - b.createdAt);
+    return verified.sort((a, b) => a.createdAt - b.createdAt);
+}
+
+function stripSeal(entry: unknown): QueueRecord {
+    const copy = { ...(entry as Record<string, unknown>) };
+    delete copy.checksum;
+
+    return copy as unknown as QueueRecord;
+}
+
+export interface RestoreReport {
+    restored: number;
+    quarantined: number;
+    reasons: IntegrityFailureReason[];
+}
+
+// Korupsi dipindah ke karantina, tidak dihapus, agar data yang bermasalah tetap bisa diperiksa.
+export async function restoreQueue(): Promise<RestoreReport> {
+    const stored = await getAllRecords<unknown>(QUEUE_STORE);
+    const reasons: IntegrityFailureReason[] = [];
+    let restored = 0;
+
+    for (const entry of stored) {
+        const verdict = await verifyStoredRecord(entry);
+        if (verdict.ok) {
+            restored += 1;
+            continue;
+        }
+
+        reasons.push(verdict.reason);
+        await quarantineEntry(entry);
+    }
+
+    return { restored, quarantined: reasons.length, reasons };
+}
+
+async function quarantineEntry(entry: unknown): Promise<void> {
+    const originalId = extractId(entry);
+    await putRecord(QUARANTINE_STORE, {
+        clientMutationId: originalId ?? crypto.randomUUID(),
+        quarantinedAt: Date.now(),
+        raw: entry,
+    });
+    if (originalId) {
+        await deleteRecord(QUEUE_STORE, originalId);
+    }
+}
+
+function extractId(entry: unknown): string | null {
+    if (entry === null || typeof entry !== 'object') {
+        return null;
+    }
+    const id = (entry as { clientMutationId?: unknown }).clientMutationId;
+
+    return typeof id === 'string' && id.length > 0 ? id : null;
+}
+
+export interface QuarantinedEntry {
+    clientMutationId: string;
+    quarantinedAt: number;
+}
+
+export async function listQuarantined(): Promise<QuarantinedEntry[]> {
+    const rows = await getAllRecords<QuarantinedEntry>(QUARANTINE_STORE);
+
+    return rows.map(({ clientMutationId, quarantinedAt }) => ({
+        clientMutationId,
+        quarantinedAt,
+    }));
 }
 
 /** Dekripsi body untuk ditampilkan atau dikirim ulang. */
@@ -152,7 +234,7 @@ export async function updateQueueRecord(
     }
 
     const next: QueueRecord = { ...current, ...patch, updatedAt: now };
-    await putRecord(QUEUE_STORE, next);
+    await putRecord(QUEUE_STORE, await sealRecord(next));
 
     return next;
 }
@@ -162,6 +244,60 @@ export async function removeQueueRecord(
     clientMutationId: string,
 ): Promise<void> {
     await deleteRecord(QUEUE_STORE, clientMutationId);
+}
+
+async function loadVerified(
+    clientMutationId: string,
+): Promise<QueueRecord | undefined> {
+    const stored = await getRecord<unknown>(QUEUE_STORE, clientMutationId);
+    if (stored === undefined) {
+        return undefined;
+    }
+    const verdict = await verifyStoredRecord(stored);
+
+    return verdict.ok ? stripSeal(stored) : undefined;
+}
+
+// Hanya failed/conflict yang boleh diulang manual; attempts direset agar backoff dimulai lagi.
+export async function retryNow(
+    clientMutationId: string,
+    now: number = Date.now(),
+): Promise<QueueRecord | undefined> {
+    const current = await loadVerified(clientMutationId);
+    if (
+        !current ||
+        (current.status !== 'failed' && current.status !== 'conflict')
+    ) {
+        return current;
+    }
+
+    return updateQueueRecord(
+        clientMutationId,
+        {
+            status: 'pending',
+            attempts: 0,
+            nextAttemptAt: now,
+            lastError: null,
+            lastErrorCode: null,
+        },
+        now,
+    );
+}
+
+// Record pending/syncing tidak boleh dibuang: mencegah kehilangan data tanpa sengaja.
+export async function discardRecord(
+    clientMutationId: string,
+): Promise<boolean> {
+    const current = await loadVerified(clientMutationId);
+    if (
+        !current ||
+        (current.status !== 'failed' && current.status !== 'conflict')
+    ) {
+        return false;
+    }
+    await deleteRecord(QUEUE_STORE, clientMutationId);
+
+    return true;
 }
 
 /** Record yang siap dikirim pada waktu `now` (pending dan sudah lewat backoff). */
@@ -184,7 +320,7 @@ export async function markRetryable(
     error: string,
     now: number = Date.now(),
 ): Promise<QueueRecord | undefined> {
-    const current = await getRecord<QueueRecord>(QUEUE_STORE, clientMutationId);
+    const current = await loadVerified(clientMutationId);
     if (!current) {
         return undefined;
     }
