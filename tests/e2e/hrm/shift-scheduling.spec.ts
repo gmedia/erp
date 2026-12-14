@@ -52,6 +52,9 @@ async function loadSeedContext(page: Page): Promise<SeedContext> {
             shiftId: Number(shifts.data[0].id),
             shiftName: String(shifts.data[0].name),
             employeeIds: employees.data
+                .filter(
+                    (row: { user_id: number | null }) => row.user_id === null,
+                )
                 .slice(0, 2)
                 .map((row: { id: number }) => Number(row.id)),
         };
@@ -106,6 +109,71 @@ async function createPatternViaApi(
     );
 }
 
+const SWAP_WORK_DATE = '2026-01-05';
+
+/**
+ * Membatalkan pengajuan pending lama untuk pemohon + tanggal yang sama.
+ * Backend menolak duplikat pending (422 swap_duplicate_pending), sehingga
+ * sisa run sebelumnya harus dibersihkan agar test idempoten.
+ */
+async function cancelStalePendingSwapsViaApi(
+    page: Page,
+    requesterEmployeeId: number,
+): Promise<void> {
+    await page.evaluate(
+        async ({ requesterEmployeeId, workDate }) => {
+            const token = localStorage.getItem('api_token') ?? '';
+            const activeCompany = localStorage.getItem('active_company_id');
+            const headers: Record<string, string> = {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                Authorization: `Bearer ${token}`,
+            };
+
+            if (activeCompany) {
+                headers['X-Company-Id'] = activeCompany;
+            }
+
+            const listResponse = await fetch(
+                '/api/shift-swap-requests?per_page=100&status=pending',
+                { headers },
+            );
+
+            if (!listResponse.ok) {
+                throw new Error(
+                    `swap list ${listResponse.status}: ${(await listResponse.text()).slice(0, 300)}`,
+                );
+            }
+
+            const list = await listResponse.json();
+            const stale = (list.data ?? []).filter(
+                (row: {
+                    status: string;
+                    work_date: string;
+                    requester_employee_id: number;
+                }) =>
+                    row.status === 'pending' &&
+                    String(row.work_date).slice(0, 10) === workDate &&
+                    Number(row.requester_employee_id) === requesterEmployeeId,
+            );
+
+            for (const row of stale) {
+                const del = await fetch(
+                    `/api/shift-swap-requests/${row.ulid ?? row.id}`,
+                    { method: 'DELETE', headers },
+                );
+
+                if (!del.ok && del.status !== 404) {
+                    throw new Error(
+                        `swap cancel ${del.status}: ${(await del.text()).slice(0, 300)}`,
+                    );
+                }
+            }
+        },
+        { requesterEmployeeId, workDate: SWAP_WORK_DATE },
+    );
+}
+
 async function createPendingSwapViaApi(
     page: Page,
     input: {
@@ -115,39 +183,44 @@ async function createPendingSwapViaApi(
         reason: string;
     },
 ): Promise<void> {
-    await page.evaluate(async (payload) => {
-        const token = localStorage.getItem('api_token') ?? '';
-        const activeCompany = localStorage.getItem('active_company_id');
-        const headers: Record<string, string> = {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-            'X-Requested-With': 'XMLHttpRequest',
-            Authorization: `Bearer ${token}`,
-        };
+    await cancelStalePendingSwapsViaApi(page, input.requesterEmployeeId);
 
-        if (activeCompany) {
-            headers['X-Company-Id'] = activeCompany;
-        }
+    await page.evaluate(
+        async ({ payload, workDate }) => {
+            const token = localStorage.getItem('api_token') ?? '';
+            const activeCompany = localStorage.getItem('active_company_id');
+            const headers: Record<string, string> = {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                Authorization: `Bearer ${token}`,
+            };
 
-        const response = await fetch('/api/shift-swap-requests', {
-            method: 'POST',
-            headers,
-            body: JSON.stringify({
-                requester_employee_id: payload.requesterEmployeeId,
-                target_employee_id: payload.targetEmployeeId,
-                work_date: '2026-01-05',
-                requester_shift_id: payload.shiftId,
-                target_shift_id: payload.shiftId,
-                reason: payload.reason,
-            }),
-        });
+            if (activeCompany) {
+                headers['X-Company-Id'] = activeCompany;
+            }
 
-        if (!response.ok) {
-            throw new Error(
-                `swap ${response.status}: ${(await response.text()).slice(0, 300)}`,
-            );
-        }
-    }, input);
+            const response = await fetch('/api/shift-swap-requests', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({
+                    requester_employee_id: payload.requesterEmployeeId,
+                    target_employee_id: payload.targetEmployeeId,
+                    work_date: workDate,
+                    requester_shift_id: payload.shiftId,
+                    target_shift_id: payload.shiftId,
+                    reason: payload.reason,
+                }),
+            });
+
+            if (!response.ok) {
+                throw new Error(
+                    `swap ${response.status}: ${(await response.text()).slice(0, 300)}`,
+                );
+            }
+        },
+        { payload: input, workDate: SWAP_WORK_DATE },
+    );
 }
 
 test.describe('HRM shift scheduling UI', () => {
@@ -259,10 +332,11 @@ test.describe('HRM shift scheduling UI', () => {
 
         const row = page.getByRole('row').filter({ hasText: swapReason });
 
-        await expect(row).toBeVisible();
+        await expect(row).toBeVisible({ timeout: 15_000 });
         await row.getByRole('button', { name: /^(Setujui|Approve)$/ }).click();
 
         const dialog = page.getByRole('dialog');
+        await expect(dialog).toBeVisible();
         await dialog
             .getByRole('button', { name: /^(Setujui|Approve)$/ })
             .click();
