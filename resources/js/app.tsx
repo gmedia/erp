@@ -11,12 +11,16 @@ import { AppI18nProvider } from './contexts/i18n-context';
 import { PortalAuthProvider } from './contexts/portal-auth-context';
 import { initializeTheme } from './hooks/use-appearance';
 import { startOfflineReplay } from './lib/offline/bootstrap';
+import { installOfflineTestSeam } from './lib/offline/test-seam';
 import { getToken, initTokenStorage } from './lib/token-storage';
 
 const queryClient = new QueryClient();
 
 // Initialize light / dark mode on load
 initializeTheme();
+
+// Global, bukan di layout: shell modul (stocktake/GR) tidak memasang AppSidebarLayout. No-op di produksi.
+installOfflineTestSeam();
 
 // Antrean offline (#1368): hanya bila ada sesi, agar replay tidak mengirim tanpa token.
 void initTokenStorage()
