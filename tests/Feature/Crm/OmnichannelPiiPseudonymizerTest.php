@@ -79,4 +79,69 @@ describe('PiiPseudonymizer', function () {
             ->and($masked['nested']['email'])->not->toContain('siti@example.com')
             ->and($masked['nested']['count'])->toBe(2);
     });
+
+    it('menggunakan scope default dari constructor string dan alias redaksi', function () {
+        $pseudonymizer = new PiiPseudonymizer('conv-default');
+        $explicit = new PiiPseudonymizer([], 'conv-default');
+        $text = 'Email budi@example.com';
+
+        $masked = $pseudonymizer->pseudonymize($text);
+
+        expect($masked)->toBe($explicit->pseudonymize($text, 'conv-default'))
+            ->and($pseudonymizer->redact($text))->toBe($masked)
+            ->and($pseudonymizer->mask($text))->toBe($masked)
+            ->and($pseudonymizer->sanitize($text))->toBe($masked)
+            ->and($pseudonymizer->maskArray(['body' => $text]))->toBe(['body' => $masked]);
+    });
+
+    it('menangani teks kosong, nama pendek, dan restore tanpa token', function () {
+        $pseudonymizer = new PiiPseudonymizer;
+
+        expect($pseudonymizer->pseudonymize(''))->toBe('')
+            ->and($pseudonymizer->containsPii(''))->toBeFalse()
+            ->and($pseudonymizer->restore('Teks tanpa token'))->toBe('Teks tanpa token');
+
+        $masked = $pseudonymizer->pseudonymize('A dan Budi hadir.', 'conv-short', ['A', '  ', 'Budi']);
+
+        expect($masked)->not->toContain('Budi')
+            ->and($masked)->toContain('A dan')
+            ->and($masked)->toMatch('/\[NAME_[a-f0-9]{10}\]/');
+
+        $withToken = $pseudonymizer->pseudonymize('budi@example.com', 'conv-short');
+        expect($pseudonymizer->restore($withToken . ' [EMAIL_aaaaaaaaaa]'))
+            ->toBe('budi@example.com [EMAIL_aaaaaaaaaa]');
+    });
+
+    it('mengenali seluruh pola PII termasuk NPWP 15 digit, telepon rumah, dan label nama', function () {
+        $pseudonymizer = new PiiPseudonymizer;
+
+        $npwp15 = $pseudonymizer->pseudonymize('NPWP 123456789012345', 'conv-pattern');
+        $parenthesized = $pseudonymizer->pseudonymize('Telepon (021) 555-1234', 'conv-pattern');
+        $landline = $pseudonymizer->pseudonymize('Telepon 021-555-1234', 'conv-pattern');
+        $international = $pseudonymizer->pseudonymize('Nomor +1 415 555 2671', 'conv-pattern');
+        $labeledId = $pseudonymizer->pseudonymize('Nama saya Budi Santoso', 'conv-pattern');
+        $labeledEn = $pseudonymizer->pseudonymize('my name is Siti Rahayu', 'conv-pattern');
+        $multiNames = $pseudonymizer->pseudonymize(
+            'Budi Santoso dan Budi hadir',
+            'conv-pattern',
+            ['Budi', 'Budi Santoso'],
+        );
+
+        expect($npwp15)->not->toContain('123456789012345')
+            ->and($npwp15)->toMatch('/\[NPWP_[a-f0-9]{10}\]/')
+            ->and($parenthesized)->not->toContain('(021) 555-1234')
+            ->and($parenthesized)->toMatch('/\[PHONE_[a-f0-9]{10}\]/')
+            ->and($landline)->not->toContain('021-555-1234')
+            ->and($landline)->toMatch('/\[PHONE_[a-f0-9]{10}\]/')
+            ->and($international)->not->toContain('+1 415 555 2671')
+            ->and($international)->toMatch('/\[PHONE_[a-f0-9]{10}\]/')
+            ->and($labeledId)->not->toContain('Budi Santoso')
+            ->and($labeledId)->toContain('Nama saya')
+            ->and($labeledId)->toMatch('/\[NAME_[a-f0-9]{10}\]/')
+            ->and($labeledEn)->not->toContain('Siti Rahayu')
+            ->and($labeledEn)->toContain('my name is')
+            ->and($labeledEn)->toMatch('/\[NAME_[a-f0-9]{10}\]/')
+            ->and($multiNames)->not->toContain('Budi')
+            ->and($multiNames)->toMatch('/\[NAME_[a-f0-9]{10}\]/');
+    });
 });

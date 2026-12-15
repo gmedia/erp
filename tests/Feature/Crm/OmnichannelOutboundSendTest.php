@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Omnichannel\SendOmnichannelMessageAction;
+use App\DTOs\Omnichannel\InboundMessage;
 use App\Exceptions\Omnichannel\OmnichannelAdapterException;
 use App\Mail\OmnichannelOutboundMail;
 use App\Models\Branch;
@@ -8,12 +9,60 @@ use App\Models\Company;
 use App\Models\OmnichannelChannel;
 use App\Models\OmnichannelConversation;
 use App\Models\OmnichannelMessage;
+use App\Services\Omnichannel\Contracts\OmnichannelChannelAdapter;
+use App\Services\Omnichannel\OmnichannelAdapterManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request as HttpRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 
 uses(RefreshDatabase::class)->group('crm');
+
+function omnichannelOutboundFakeAdapter(array $result, ?Throwable $exception = null): OmnichannelChannelAdapter
+{
+    return new class($result, $exception) implements OmnichannelChannelAdapter
+    {
+        /**
+         * @param  array<string, mixed>  $result
+         */
+        public function __construct(
+            private readonly array $result,
+            private readonly ?Throwable $exception,
+        ) {}
+
+        public function verifyWebhook(HttpRequest $request, OmnichannelChannel $channel): bool
+        {
+            return true;
+        }
+
+        /**
+         * @return list<InboundMessage>
+         */
+        public function parseInbound(array $payload): array
+        {
+            return [];
+        }
+
+        public function sendMessage(
+            OmnichannelChannel $channel,
+            OmnichannelConversation $conversation,
+            string $body,
+            array $attachments = [],
+        ): array {
+            if ($this->exception !== null) {
+                throw $this->exception;
+            }
+
+            return $this->result;
+        }
+
+        public function testConnection(OmnichannelChannel $channel): bool
+        {
+            return true;
+        }
+    };
+}
 
 describe('SendOmnichannelMessageAction', function () {
     beforeEach(function () {
@@ -109,5 +158,77 @@ describe('SendOmnichannelMessageAction', function () {
         Mail::assertSent(OmnichannelOutboundMail::class, function (OmnichannelOutboundMail $mail): bool {
             return $mail->bodyText === 'Terima kasih sudah menghubungi kami.';
         });
+    });
+
+    it('mendukung alias handle dan hasil adapter tanpa external id serta sent_at kosong', function () {
+        $manager = app(OmnichannelAdapterManager::class);
+        $manager->extend('whatsapp', fn (): OmnichannelChannelAdapter => omnichannelOutboundFakeAdapter([
+            'external_message_id' => null,
+            'status' => 'sent',
+        ]));
+
+        $channel = OmnichannelChannel::factory()->whatsapp()->forBranch($this->branch)->create();
+        $conversation = OmnichannelConversation::factory()->forChannel($channel)->create([
+            'contact_handle' => '6281234567890',
+            'last_message_at' => null,
+        ]);
+        $action = new SendOmnichannelMessageAction($manager);
+
+        $message = $action->handle(
+            $conversation,
+            'Halo lewat handle',
+            [['type' => 'image', 'id' => 'media-1']],
+            'Admin',
+        );
+
+        $conversation->refresh();
+
+        expect($message->external_message_id)->toBeNull()
+            ->and($message->attachments)->toBe([['type' => 'image', 'id' => 'media-1']])
+            ->and($message->sender_name)->toBe('Admin')
+            ->and($message->metadata)->toBe(['status' => 'sent'])
+            ->and($message->sent_at)->not->toBeNull()
+            ->and($conversation->last_message_at?->equalTo($message->sent_at))->toBeTrue();
+    });
+
+    it('menggunakan sendMessage dan fallback waktu saat sent_at tidak valid', function () {
+        $manager = app(OmnichannelAdapterManager::class);
+        $manager->extend('whatsapp', fn (): OmnichannelChannelAdapter => omnichannelOutboundFakeAdapter([
+            'external_message_id' => '',
+            'sent_at' => 'bukan-tanggal',
+            'status' => 'sent',
+            'metadata' => ['provider' => 'fake'],
+        ]));
+
+        $channel = OmnichannelChannel::factory()->whatsapp()->forBranch($this->branch)->create();
+        $conversation = OmnichannelConversation::factory()->forChannel($channel)->create([
+            'contact_handle' => '6281234567890',
+        ]);
+        $action = new SendOmnichannelMessageAction($manager);
+
+        $message = $action->sendMessage($conversation, 'Halo lewat sendMessage');
+
+        expect($message->external_message_id)->toBeNull()
+            ->and($message->metadata)->toBe(['provider' => 'fake', 'status' => 'sent'])
+            ->and($message->sent_at)->not->toBeNull();
+    });
+
+    it('memakai sent_at string valid dari adapter', function () {
+        $manager = app(OmnichannelAdapterManager::class);
+        $manager->extend('whatsapp', fn (): OmnichannelChannelAdapter => omnichannelOutboundFakeAdapter([
+            'external_message_id' => 'ext-valid',
+            'sent_at' => '2027-03-03 10:00:00',
+            'status' => 'sent',
+        ]));
+
+        $channel = OmnichannelChannel::factory()->whatsapp()->forBranch($this->branch)->create();
+        $conversation = OmnichannelConversation::factory()->forChannel($channel)->create([
+            'contact_handle' => '6281234567890',
+        ]);
+
+        $message = (new SendOmnichannelMessageAction($manager))->execute($conversation, 'Halo');
+
+        expect($message->external_message_id)->toBe('ext-valid')
+            ->and($message->sent_at?->toDateTimeString())->toBe('2027-03-03 10:00:00');
     });
 });
