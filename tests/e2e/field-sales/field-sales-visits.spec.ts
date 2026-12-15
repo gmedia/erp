@@ -80,12 +80,15 @@ function createAdminVisitFixture(suffix: string): AdminVisitFixture {
 type PermissionFixture = {
     viewerEmail: string;
     editorEmail: string;
+    noPermissionEmail: string;
     visitPurpose: string;
+    visitUlid: string;
 };
 
 function createPermissionFixture(suffix: string): PermissionFixture {
     const viewerEmail = `fs-viewer-${suffix}@example.com`;
     const editorEmail = `fs-editor-${suffix}@example.com`;
+    const noPermissionEmail = `fs-none-${suffix}@example.com`;
     const visitPurpose = `Kunjungan Izin ${suffix}`;
     const php = [
         `$admin = \\App\\Models\\User::where('email', config('app.admin'))->firstOrFail();`,
@@ -103,11 +106,50 @@ function createPermissionFixture(suffix: string): PermissionFixture {
         `};`,
         `$viewer = $make(${phpString(viewerEmail)}, ${phpString(`Field Sales Viewer ${suffix}`)}, ['field_sales_visit']);`,
         `$editor = $make(${phpString(editorEmail)}, ${phpString(`Field Sales Editor ${suffix}`)}, ['field_sales_visit', 'field_sales_visit.create', 'field_sales_visit.edit', 'customer', 'crm_lead', 'user']);`,
+        `$noPermission = $make(${phpString(noPermissionEmail)}, ${phpString(`Field Sales No Access ${suffix}`)}, []);`,
         `$visit = \\App\\Models\\FieldSalesVisit::factory()->checkedIn()->create(['company_id' => $companyId, 'branch_id' => $branch->id, 'sales_user_id' => $editor->id, 'purpose' => ${phpString(visitPurpose)}]);`,
-        `echo json_encode(['viewerEmail' => $viewer->email, 'editorEmail' => $editor->email, 'visitPurpose' => $visit->purpose]) . PHP_EOL;`,
+        `echo json_encode(['viewerEmail' => $viewer->email, 'editorEmail' => $editor->email, 'noPermissionEmail' => $noPermission->email, 'visitPurpose' => $visit->purpose, 'visitUlid' => $visit->ulid]) . PHP_EOL;`,
     ].join('\n');
 
     return parseLastJsonLine<PermissionFixture>(runTinker(php));
+}
+
+type ApiResult = {
+    status: number;
+    body: Record<string, unknown>;
+};
+
+async function apiRequest(
+    page: Page,
+    method: string,
+    path: string,
+    body?: Record<string, unknown>,
+): Promise<ApiResult> {
+    return page.evaluate(
+        async ({ requestMethod, requestPath, requestBody }) => {
+            const token = localStorage.getItem('api_token') ?? '';
+            const response = await fetch(requestPath, {
+                method: requestMethod,
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    Authorization: `Bearer ${token}`,
+                },
+                ...(requestBody ? { body: JSON.stringify(requestBody) } : {}),
+            });
+            let parsed: Record<string, unknown> = {};
+
+            try {
+                parsed = (await response.json()) as Record<string, unknown>;
+            } catch {
+                parsed = {};
+            }
+
+            return { status: response.status, body: parsed };
+        },
+        { requestMethod: method, requestPath: path, requestBody: body },
+    );
 }
 
 test.describe('Kunjungan Field Sales', () => {
@@ -158,6 +200,14 @@ test.describe('Kunjungan Field Sales', () => {
         await checkInDialog.getByLabel('Lintang').fill('-6.2');
         await checkInDialog.getByLabel('Bujur').fill('106.8166667');
         await checkInDialog.getByLabel('Akurasi (m)').fill('12.5');
+
+        await checkInDialog
+            .getByRole('button', { name: 'Check-in', exact: true })
+            .click();
+        await expect(checkInDialog.getByRole('alert')).toContainText(
+            'Persetujuan lokasi wajib diberikan.',
+        );
+
         await checkInDialog
             .getByRole('checkbox', { name: /Saya menyetujui/ })
             .check();
@@ -357,5 +407,52 @@ test.describe('Kunjungan Field Sales', () => {
         await expect(
             page.getByRole('menuitem', { name: 'Batalkan Kunjungan' }),
         ).toBeVisible();
+    });
+
+    test('menolak API kunjungan tanpa izin field_sales_visit dan menegakkan izin aksi', async ({
+        page,
+    }) => {
+        const suffix = `${RUN}${Math.floor(Math.random() * 1000)}`;
+        const fixture = createPermissionFixture(suffix);
+
+        await useIndonesian(page);
+        await login(page, fixture.viewerEmail, 'password', {
+            requireDashboard: false,
+        });
+
+        const viewerStore = await apiRequest(
+            page,
+            'POST',
+            '/api/field-sales/visits',
+            {
+                check_in_lat: -6.2088,
+                check_in_lng: 106.8456,
+                consent_given: true,
+                purpose: `Upaya check-in ${suffix}`,
+            },
+        );
+        expect(viewerStore.status).toBe(403);
+        expect(viewerStore.body.error_code).toBe('permission.denied');
+
+        const viewerPhoto = await apiRequest(
+            page,
+            'POST',
+            `/api/field-sales/visits/${fixture.visitUlid}/photos`,
+            { upload_id: '01ARZ3NDEKTSV4RRFFQ69G5FAV' },
+        );
+        expect(viewerPhoto.status).toBe(403);
+        expect(viewerPhoto.body.error_code).toBe('permission.denied');
+
+        await login(page, fixture.noPermissionEmail, 'password', {
+            requireDashboard: false,
+        });
+
+        const noPermissionList = await apiRequest(
+            page,
+            'GET',
+            '/api/field-sales/visits',
+        );
+        expect(noPermissionList.status).toBe(403);
+        expect(noPermissionList.body.error_code).toBe('permission.denied');
     });
 });

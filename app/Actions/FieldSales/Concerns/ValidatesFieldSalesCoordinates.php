@@ -12,14 +12,14 @@ trait ValidatesFieldSalesCoordinates
 {
     protected function assertLatitude(mixed $lat): void
     {
-        if (! is_numeric($lat) || (float) $lat < -90 || (float) $lat > 90) {
+        if (! is_numeric($lat) || ! is_finite((float) $lat) || (float) $lat < -90 || (float) $lat > 90) {
             throw ApiErrorException::translated(422, 'field_sales.invalid_coordinates', 'field_sales.invalid_coordinates');
         }
     }
 
     protected function assertLongitude(mixed $lng): void
     {
-        if (! is_numeric($lng) || (float) $lng < -180 || (float) $lng > 180) {
+        if (! is_numeric($lng) || ! is_finite((float) $lng) || (float) $lng < -180 || (float) $lng > 180) {
             throw ApiErrorException::translated(422, 'field_sales.invalid_coordinates', 'field_sales.invalid_coordinates');
         }
     }
@@ -32,7 +32,7 @@ trait ValidatesFieldSalesCoordinates
 
     protected function assertAccuracy(mixed $accuracy): void
     {
-        if ($accuracy !== null && (! is_numeric($accuracy) || (float) $accuracy < 0)) {
+        if ($accuracy !== null && (! is_numeric($accuracy) || ! is_finite((float) $accuracy) || (float) $accuracy < 0 || (float) $accuracy > 100000)) {
             throw ApiErrorException::translated(422, 'field_sales.invalid_coordinates', 'field_sales.invalid_coordinates');
         }
     }

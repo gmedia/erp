@@ -14,7 +14,7 @@ Index for agents and developers. Prefer these paths over inventing new status do
 | [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Implementation status SSOT (baseline `v2.0.0`, `main @ eb030176`: `134` route API, `188` menu, `82` panduan, `253` model, `328` migrasi, `90` seeder) |
 | [refactor-sonar-progress.md](./refactor-sonar-progress.md) | **FROZEN** Sonar batch A–G history |
 | [prompt-recommendations.md](./prompt-recommendations.md) | Template prompt untuk agent (create/refactor/test) |
-| `user-guide-*.md` | End-user guides served via `/api/user-guide` — indeks lengkap `82` panduan per domain di bagian [Panduan pengguna](#panduan-pengguna-user-guide-md) |
+| `user-guide-*.md` | End-user guides served via `/api/user-guide` — indeks lengkap `83` panduan per domain di bagian [Panduan pengguna](#panduan-pengguna-user-guide-md) |
 
 ## Roadmap & Analisis Kompetitif
 
@@ -32,7 +32,7 @@ Index for agents and developers. Prefer these paths over inventing new status do
 
 ## Panduan pengguna (`user-guide-*.md`)
 
-Seluruh `82` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna) dan dikelompokkan menurut domain berikut.
+Seluruh `83` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna) dan dikelompokkan menurut domain berikut.
 
 ### Umum, Dasbor & Master Data
 
@@ -110,6 +110,7 @@ Seluruh `82` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna
 |---------|-------|
 | [user-guide-sales-o2c.md](./user-guide-sales-o2c.md) | Order-to-Cash (O2C) Penjualan |
 | [user-guide-crm.md](./user-guide-crm.md) | CRM (Prospek & Peluang) |
+| [user-guide-field-sales.md](./user-guide-field-sales.md) | Kunjungan Field Sales (GPS Check-in, Foto, Consent & Retensi UU PDP) |
 | [user-guide-subscriptions.md](./user-guide-subscriptions.md) | Langganan Berulang (Paket, Langganan Pelanggan, Penagihan Berkala & Analitik MRR) |
 
 ### Pembelian, Persediaan & Manufaktur
