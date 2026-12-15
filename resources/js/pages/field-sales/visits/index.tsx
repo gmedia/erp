@@ -7,6 +7,7 @@ import {
     createSelectFilterField,
     type FieldDescriptor,
 } from '@/components/common/filters';
+import { OfflineSyncBadge } from '@/components/common/OfflineSyncBadge';
 import { LabelText } from '@/components/common/TranslatedText';
 import { CancelFieldSalesVisitDialog } from '@/components/field-sales/CancelFieldSalesVisitDialog';
 import { CheckInFieldSalesVisitDialog } from '@/components/field-sales/CheckInFieldSalesVisitDialog';
@@ -27,8 +28,14 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/contexts/auth-context';
 import { useTranslation } from '@/contexts/i18n-context';
 import { type FilterState, useCrudFilters } from '@/hooks/useCrudFilters';
+import { useOfflineOperation } from '@/hooks/useOfflineOperation';
 import { usePermissions } from '@/hooks/usePermissions';
 import axios from '@/lib/axios';
+import {
+    buildFieldSalesCheckInPayload,
+    buildFieldSalesCheckOutPayload,
+    buildOperationUrl,
+} from '@/lib/offline/operations';
 import { handleApiError } from '@/utils/errorHandling';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MapPin } from 'lucide-react';
@@ -105,49 +112,53 @@ export default function FieldSalesVisitsPage() {
         });
     };
 
-    const checkInMutation = useMutation({
-        mutationFn: async (payload: FieldSalesVisitCheckInPayload) => {
-            const { data } = await axios.post<{ data: FieldSalesVisit }>(
-                '/api/field-sales/visits',
-                payload,
-            );
+    const checkInOperation = useOfflineOperation<{ data: FieldSalesVisit }>();
+    const checkOutOperation = useOfflineOperation<{ data: FieldSalesVisit }>();
 
-            return data.data;
-        },
-        onSuccess: () => {
-            toast.success(t('field_sales.page.check_in.success'));
+    const handleCheckIn = async (payload: FieldSalesVisitCheckInPayload) => {
+        try {
+            const result = await checkInOperation.run({
+                operation: 'fieldSales.checkIn',
+                body: buildFieldSalesCheckInPayload(payload),
+            });
+
+            toast.success(
+                result.queued
+                    ? t('field_sales.page.check_in.queued')
+                    : t('field_sales.page.check_in.success'),
+            );
             setCheckInOpen(false);
             invalidateVisits();
-        },
-        onError: (error) => {
+        } catch (error) {
             handleApiError(error, t('field_sales.page.check_in.failed'));
-        },
-    });
+        }
+    };
 
-    const checkOutMutation = useMutation({
-        mutationFn: async ({
-            ulid,
-            payload,
-        }: {
-            ulid: string;
-            payload: FieldSalesVisitCheckOutPayload;
-        }) => {
-            const { data } = await axios.patch<{ data: FieldSalesVisit }>(
-                `/api/field-sales/visits/${ulid}`,
-                payload,
+    const handleCheckOut = async ({
+        ulid,
+        payload,
+    }: {
+        ulid: string;
+        payload: FieldSalesVisitCheckOutPayload;
+    }) => {
+        try {
+            const result = await checkOutOperation.run({
+                operation: 'fieldSales.checkOut',
+                documentId: ulid,
+                body: buildFieldSalesCheckOutPayload(payload),
+            });
+
+            toast.success(
+                result.queued
+                    ? t('field_sales.page.check_out.queued')
+                    : t('field_sales.page.check_out.success'),
             );
-
-            return data.data;
-        },
-        onSuccess: () => {
-            toast.success(t('field_sales.page.check_out.success'));
             setCheckOutVisit(null);
             invalidateVisits();
-        },
-        onError: (error) => {
+        } catch (error) {
             handleApiError(error, t('field_sales.page.check_out.failed'));
-        },
-    });
+        }
+    };
 
     const cancelMutation = useMutation({
         mutationFn: async ({
@@ -372,7 +383,10 @@ export default function FieldSalesVisitsPage() {
                 getExtraActionItems={getExtraActionItems}
             >
                 {canCreate && (
-                    <div className="flex justify-end">
+                    <div className="flex items-center justify-end gap-2">
+                        <OfflineSyncBadge
+                            url={buildOperationUrl('fieldSales.checkIn')}
+                        />
                         <Button onClick={() => setCheckInOpen(true)}>
                             <MapPin className="size-4" aria-hidden="true" />
                             {t('field_sales.page.check_in_button')}
@@ -384,8 +398,8 @@ export default function FieldSalesVisitsPage() {
             <CheckInFieldSalesVisitDialog
                 open={checkInOpen}
                 onOpenChange={setCheckInOpen}
-                onSubmit={(payload) => checkInMutation.mutate(payload)}
-                isLoading={checkInMutation.isPending}
+                onSubmit={(payload) => void handleCheckIn(payload)}
+                isLoading={checkInOperation.isPending}
             />
 
             <CheckOutFieldSalesVisitDialog
@@ -398,13 +412,13 @@ export default function FieldSalesVisitsPage() {
                 }}
                 onSubmit={(payload) => {
                     if (checkOutVisit) {
-                        checkOutMutation.mutate({
+                        void handleCheckOut({
                             ulid: checkOutVisit.ulid,
                             payload,
                         });
                     }
                 }}
-                isLoading={checkOutMutation.isPending}
+                isLoading={checkOutOperation.isPending}
             />
 
             <CancelFieldSalesVisitDialog

@@ -1,6 +1,8 @@
 'use client';
 
+import { OfflineSyncBadge } from '@/components/common/OfflineSyncBadge';
 import { LabelText } from '@/components/common/TranslatedText';
+import { buildOperationUrl } from '@/lib/offline/operations';
 import { createActionsColumn } from '@/utils/columns';
 import { formatDateTimeByRegionalSettings } from '@/utils/date-format';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -51,6 +53,20 @@ export function createFieldSalesVisitColumns(): ColumnDef<FieldSalesVisit>[] {
                         {row.original.purpose
                             ? row.original.purpose
                             : `#${row.original.ulid.slice(-8)}`}
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-1">
+                        <OfflineSyncBadge
+                            url={buildOperationUrl(
+                                'fieldSales.checkOut',
+                                row.original.ulid,
+                            )}
+                        />
+                        <OfflineSyncBadge
+                            url={buildOperationUrl(
+                                'fieldSales.attachPhoto',
+                                row.original.ulid,
+                            )}
+                        />
                     </div>
                 </div>
             ),

@@ -27,7 +27,8 @@ export class OfflineOperationBlockedError extends Error {
 
 export interface RunOfflineOperationInput {
     operation: OfflineOperationKey;
-    documentId: number | string;
+    /** `ulid`/id dokumen; tidak wajib untuk operasi koleksi seperti `fieldSales.checkIn`. */
+    documentId?: number | string | null;
     body?: unknown;
     /** `updated_at` yang terakhir dilihat klien (bila ada). */
     expectedUpdatedAt?: string | null;
@@ -38,8 +39,9 @@ function readOnline(): boolean {
 }
 
 /**
- * Jalankan satu operasi stocktake/GR lewat jalur yang tepat (T5C2-PR2, #1369):
- * - online  -> kirim langsung (PR1 `useOfflineMutation`).
+ * Jalankan satu operasi offline (stocktake/GR T5C2-PR2 #1369; kunjungan Field Sales
+ * T5C2-PR2b #1381) lewat jalur yang tepat:
+ * - online  -> kirim langsung (PR1 `useOfflineMutation`, membawa header Idempotency-Key).
  * - offline + operasi boleh diantrekan -> masuk antrean (PR1), hasil `queued: true`.
  * - offline + operasi online-only (posting GR) -> lempar `OfflineOperationBlockedError` tanpa
  *   mengantre, sehingga posting tidak pernah dijalankan terhadap data basi.

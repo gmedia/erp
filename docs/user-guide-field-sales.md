@@ -156,6 +156,37 @@ Aturan foto:
 
 ---
 
+## Mode Offline (Android)
+
+Kunjungan Field Sales terdaftar pada antrean offline-first T5C2-PR1 (`#1368`) untuk Android
+(iOS belum termasuk). Saat perangkat offline, aksi berikut disimpan terenkripsi di antrean lokal
+dan dikirim otomatis ketika kembali online:
+
+| Operasi | Mutasi API | Catatan |
+|---|---|---|
+| Check-in | `POST /api/field-sales/visits` | Payload pelanggan/prospek, tujuan, catatan, koordinat, dan persetujuan |
+| Check-out | `PATCH /api/field-sales/visits/{visit}` | Koordinat check-out, status `completed`, catatan opsional |
+| Perbarui catatan | `PATCH /api/field-sales/visits/{visit}` | Hanya `notes`; tersedia lewat **Detail > Ubah Catatan** |
+| Lampirkan foto | `POST /api/field-sales/visits/{visit}/photos` | Mutasi final memakai `upload_id` dari chunk upload ber-purpose `field_sales_visit_photo` |
+
+Catatan perilaku:
+
+- **Idempoten.** Setiap mutasi membawa header `Idempotency-Key` (ULID `clientMutationId`). Replay
+  dengan kunci dan payload yang sama mengembalikan respons tersimpan tanpa membuat kunjungan/foto
+  ganda atau mencatat aktivitas dua kali. Kunci yang sama dengan payload berbeda ditolak 422
+  `idempotency.payload_mismatch`.
+- **Chunk upload foto.** Berkas tetap diunggah lewat alur chunk upload yang sama untuk memperoleh
+  token `upload_id`; antrean hanya menyimpan mutasi final berbasis `upload_id`, bukan berkas biner.
+- **Status sinkronisasi.** Indikator header menampilkan status agregat (`pending`, `syncing`,
+  `conflict`, `failed`) beserta daftar operasi per kunjungan, kode/galat terakhir, serta aksi
+  **Coba lagi** / **Buang**. Badge per baris kunjungan menandai perubahan yang belum tersinkron.
+- **Retry & backoff.** Galat jaringan/5xx/429 dijadwalkan ulang dengan backoff eksponensial
+  (maksimal 5 menit, maksimal 8 percobaan). Galat validasi/izin 4xx menjadi `failed` dan tidak
+  di-retry otomatis; konflik 409 dipertahankan untuk tindakan manual.
+- **Batalkan kunjungan** tetap online-only karena bukan bagian dari cakupan antrean ini.
+
+---
+
 ## Daftar & Filter
 
 Daftar kunjungan menampilkan kolom kunjungan (tujuan), sales, pelanggan/prospek, waktu check-in,
