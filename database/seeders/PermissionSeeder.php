@@ -1839,6 +1839,15 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'omnichannel_inbox',
+                'display_name' => 'Omnichannel Inbox',
+                'child' => [
+                    ['name' => 'omnichannel_inbox.create', 'display_name' => 'Create Omnichannel Inbox', 'child' => []],
+                    ['name' => 'omnichannel_inbox.edit', 'display_name' => 'Edit Omnichannel Inbox', 'child' => []],
+                    ['name' => 'omnichannel_inbox.delete', 'display_name' => 'Delete Omnichannel Inbox', 'child' => []],
+                ],
+            ],
+            [
                 'name' => 'hr_attendance',
                 'display_name' => 'HR Attendance',
                 'child' => [

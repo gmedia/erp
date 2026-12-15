@@ -96,6 +96,11 @@ describe('Rollback migrasi skema CRM', function () {
     it('down() menghapus tabel CRM dan kolom sales_quotations.crm_opportunity_id, lalu up() memulihkannya', function () {
         $migration = crmMigration('2026_12_20_000040_create_crm_tables.php');
 
+        // Skema omnichannel (T6C-PR1) bergantung pada crm_leads/crm_opportunities. Rollback
+        // dependen dulu, sama seperti urutan `migrate:rollback`, agar down() CRM tidak tertahan FK.
+        $omnichannel = require database_path('migrations/2027_03_03_000001_create_omnichannel_tables.php');
+        $omnichannel->down();
+
         try {
             $migration->down();
 
@@ -107,12 +112,17 @@ describe('Rollback migrasi skema CRM', function () {
             if (! Schema::hasTable('crm_leads')) {
                 $migration->up();
             }
+            // Pulihkan dependen (omnichannel) setelah induknya (CRM) kembali.
+            if (! Schema::hasTable('omnichannel_channels')) {
+                $omnichannel->up();
+            }
         }
 
         foreach (CRM_MIGRATION_TABLES as $table) {
             expect(Schema::hasTable($table))->toBeTrue();
         }
         expect(Schema::hasColumn('sales_quotations', 'crm_opportunity_id'))->toBeTrue();
+        expect(Schema::hasTable('omnichannel_channels'))->toBeTrue();
     });
 });
 
