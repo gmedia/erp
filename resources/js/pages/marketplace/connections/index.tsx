@@ -54,6 +54,14 @@ import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
 import { formatDateTime } from '@/utils/formatters';
 
+type ConnectionRowAction = {
+    key: string;
+    label: string;
+    to?: string;
+    onClick?: () => void;
+    destructive?: boolean;
+};
+
 export default function MarketplaceConnectionsPage() {
     const { t } = useTranslation();
     const { can } = usePermissions();
@@ -110,6 +118,25 @@ export default function MarketplaceConnectionsPage() {
 
     const pageTitle = t('page.marketplace_connections.title');
 
+    const tablePagination = {
+        page: meta.current_page,
+        per_page: meta.per_page,
+        total: meta.total,
+        last_page: meta.last_page,
+        from: meta.from ?? 0,
+        to: meta.to ?? 0,
+    };
+
+    let tableStateMessage: string | null = null;
+
+    if (connectionsQuery.isLoading) {
+        tableStateMessage = t('common.loading');
+    } else if (connectionsQuery.isError) {
+        tableStateMessage = t('page.marketplace_connections.load_failed');
+    } else if (connections.length === 0) {
+        tableStateMessage = t('page.marketplace_connections.empty');
+    }
+
     const openCreate = () => {
         setEditing(null);
         setFormOpen(true);
@@ -118,6 +145,45 @@ export default function MarketplaceConnectionsPage() {
     const openEdit = (connection: MarketplaceConnection) => {
         setEditing(connection);
         setFormOpen(true);
+    };
+
+    const buildRowActions = (
+        connection: MarketplaceConnection,
+    ): ConnectionRowAction[] => {
+        const actions: ConnectionRowAction[] = [
+            {
+                key: 'detail',
+                label: t('page.marketplace_connections.detail'),
+                to: `/marketplace/connections/${connection.ulid}`,
+            },
+        ];
+
+        if (canEdit) {
+            actions.push({
+                key: 'edit',
+                label: t('page.marketplace_connections.edit'),
+                onClick: () => openEdit(connection),
+            });
+        }
+
+        if (canTest) {
+            actions.push({
+                key: 'test',
+                label: t('page.marketplace_connections.test_connection'),
+                onClick: () => testConnection.mutate(connection.ulid),
+            });
+        }
+
+        if (canDelete) {
+            actions.push({
+                key: 'delete',
+                label: t('page.marketplace_connections.delete'),
+                onClick: () => setDeleting(connection),
+                destructive: true,
+            });
+        }
+
+        return actions;
     };
 
     const handleSubmit = (values: MarketplaceConnectionFormValues) => {
@@ -297,35 +363,13 @@ export default function MarketplaceConnectionsPage() {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {connectionsQuery.isLoading ? (
+                                {tableStateMessage !== null ? (
                                     <TableRow>
                                         <TableCell
                                             colSpan={hasRowActions ? 5 : 4}
                                             className="py-8 text-center text-sm text-muted-foreground"
                                         >
-                                            {t('common.loading')}
-                                        </TableCell>
-                                    </TableRow>
-                                ) : connectionsQuery.isError ? (
-                                    <TableRow>
-                                        <TableCell
-                                            colSpan={hasRowActions ? 5 : 4}
-                                            className="py-8 text-center text-sm text-muted-foreground"
-                                        >
-                                            {t(
-                                                'page.marketplace_connections.load_failed',
-                                            )}
-                                        </TableCell>
-                                    </TableRow>
-                                ) : connections.length === 0 ? (
-                                    <TableRow>
-                                        <TableCell
-                                            colSpan={hasRowActions ? 5 : 4}
-                                            className="py-8 text-center text-sm text-muted-foreground"
-                                        >
-                                            {t(
-                                                'page.marketplace_connections.empty',
-                                            )}
+                                            {tableStateMessage}
                                         </TableCell>
                                     </TableRow>
                                 ) : (
@@ -407,56 +451,45 @@ export default function MarketplaceConnectionsPage() {
                                                                     'page.marketplace_connections.actions',
                                                                 )}
                                                             </DropdownMenuLabel>
-                                                            <DropdownMenuItem
-                                                                asChild
-                                                            >
-                                                                <Link
-                                                                    to={`/marketplace/connections/${connection.ulid}`}
-                                                                >
-                                                                    {t(
-                                                                        'page.marketplace_connections.detail',
-                                                                    )}
-                                                                </Link>
-                                                            </DropdownMenuItem>
-                                                            {canEdit && (
-                                                                <DropdownMenuItem
-                                                                    onClick={() =>
-                                                                        openEdit(
-                                                                            connection,
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    {t(
-                                                                        'page.marketplace_connections.edit',
-                                                                    )}
-                                                                </DropdownMenuItem>
-                                                            )}
-                                                            {canTest && (
-                                                                <DropdownMenuItem
-                                                                    onClick={() =>
-                                                                        testConnection.mutate(
-                                                                            connection.ulid,
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    {t(
-                                                                        'page.marketplace_connections.test_connection',
-                                                                    )}
-                                                                </DropdownMenuItem>
-                                                            )}
-                                                            {canDelete && (
-                                                                <DropdownMenuItem
-                                                                    className="text-destructive-foreground focus:text-destructive-foreground"
-                                                                    onClick={() =>
-                                                                        setDeleting(
-                                                                            connection,
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    {t(
-                                                                        'page.marketplace_connections.delete',
-                                                                    )}
-                                                                </DropdownMenuItem>
+                                                            {buildRowActions(
+                                                                connection,
+                                                            ).map((action) =>
+                                                                action.to ? (
+                                                                    <DropdownMenuItem
+                                                                        key={
+                                                                            action.key
+                                                                        }
+                                                                        asChild
+                                                                    >
+                                                                        <Link
+                                                                            to={
+                                                                                action.to
+                                                                            }
+                                                                        >
+                                                                            {
+                                                                                action.label
+                                                                            }
+                                                                        </Link>
+                                                                    </DropdownMenuItem>
+                                                                ) : (
+                                                                    <DropdownMenuItem
+                                                                        key={
+                                                                            action.key
+                                                                        }
+                                                                        className={
+                                                                            action.destructive
+                                                                                ? 'text-destructive-foreground focus:text-destructive-foreground'
+                                                                                : undefined
+                                                                        }
+                                                                        onClick={
+                                                                            action.onClick
+                                                                        }
+                                                                    >
+                                                                        {
+                                                                            action.label
+                                                                        }
+                                                                    </DropdownMenuItem>
+                                                                ),
                                                             )}
                                                         </DropdownMenuContent>
                                                     </DropdownMenu>
@@ -470,14 +503,7 @@ export default function MarketplaceConnectionsPage() {
                     </div>
 
                     <DataTablePagination
-                        pagination={{
-                            page: meta.current_page,
-                            per_page: meta.per_page,
-                            total: meta.total,
-                            last_page: meta.last_page,
-                            from: meta.from ?? 0,
-                            to: meta.to ?? 0,
-                        }}
+                        pagination={tablePagination}
                         onPageChange={handlePageChange}
                         onPageSizeChange={handlePageSizeChange}
                         disabled={connectionsQuery.isLoading}

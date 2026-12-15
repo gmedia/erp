@@ -134,6 +134,64 @@ export function toMarketplaceConnectionPayload(
     return payload;
 }
 
+const SWITCH_CLASS =
+    'flex items-center justify-between gap-3 rounded-md border p-3';
+
+type ConnectionSwitchFieldProps = {
+    name: string;
+    labelKey: string;
+    fallback: string;
+    wide?: boolean;
+};
+
+function ConnectionSwitchField({
+    name,
+    labelKey,
+    fallback,
+    wide = false,
+}: Readonly<ConnectionSwitchFieldProps>) {
+    return (
+        <SwitchField
+            name={name}
+            className={wide ? `${SWITCH_CLASS} sm:col-span-2` : SWITCH_CLASS}
+            label={{ key: labelKey, fallback }}
+        />
+    );
+}
+
+const SYNC_SWITCH_FIELDS: ReadonlyArray<{
+    name: string;
+    labelKey: string;
+    fallback: string;
+    wide?: boolean;
+}> = [
+    {
+        name: 'sync_stock',
+        labelKey: 'page.marketplace_connections.form_sync_stock',
+        fallback: 'Sync Stock',
+    },
+    {
+        name: 'sync_price',
+        labelKey: 'page.marketplace_connections.form_sync_price',
+        fallback: 'Sync Price',
+    },
+    {
+        name: 'sync_orders',
+        labelKey: 'page.marketplace_connections.form_sync_orders',
+        fallback: 'Sync Orders',
+        wide: true,
+    },
+];
+
+type FooterAction = {
+    key: string;
+    label: string;
+    onClick?: () => void;
+    submit?: boolean;
+    outline?: boolean;
+    disabled?: boolean;
+};
+
 type MarketplaceConnectionFormDialogProps = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
@@ -177,41 +235,81 @@ export function MarketplaceConnectionFormDialog({
             fallback: value,
         },
     }));
+    const dialogTitle = isCreate
+        ? t('page.marketplace_connections.add_title')
+        : t('page.marketplace_connections.edit_title');
+    const submitHandler = form.handleSubmit(onSubmit);
+    const nameFieldProps = {
+        name: 'name',
+        label: {
+            key: 'page.marketplace_connections.form_name',
+            fallback: 'Connection Name',
+        },
+        placeholder: {
+            key: 'page.marketplace_connections.form_name_placeholder',
+            fallback: 'e.g. Official Store',
+        },
+    };
+    const providerFieldProps = {
+        name: 'provider',
+        label: {
+            key: 'page.marketplace_connections.form_provider',
+            fallback: 'Provider',
+        },
+        options: providerOptions,
+    };
+    const secretFields = [
+        ...credentialFields.map((field) => ({
+            name: field,
+            label: { key: credentialLabelKey(field), fallback: field },
+        })),
+        {
+            name: 'webhook_secret',
+            label: {
+                key: 'page.marketplace_connections.form_webhook_secret',
+                fallback: 'Webhook Secret',
+            },
+        },
+    ];
+    const footerActions: FooterAction[] = [
+        {
+            key: 'cancel',
+            label: t('common.cancel'),
+            outline: true,
+            onClick: () => onOpenChange(false),
+        },
+    ];
+
+    if (!isCreate && entity && onTestConnection) {
+        footerActions.push({
+            key: 'test',
+            label: t('page.marketplace_connections.test_connection'),
+            outline: true,
+            disabled: isTesting,
+            onClick: () => onTestConnection(entity),
+        });
+    }
+
+    footerActions.push({
+        key: 'save',
+        label: t('common.save'),
+        submit: true,
+        disabled: isLoading,
+    });
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[640px]">
                 <DialogHeader>
-                    <DialogTitle>
-                        {isCreate
-                            ? t('page.marketplace_connections.add_title')
-                            : t('page.marketplace_connections.edit_title')}
-                    </DialogTitle>
+                    <DialogTitle>{dialogTitle}</DialogTitle>
                 </DialogHeader>
                 <Form {...form}>
                     <form
                         className="grid gap-3 sm:grid-cols-2"
-                        onSubmit={form.handleSubmit(onSubmit)}
+                        onSubmit={submitHandler}
                     >
-                        <InputField
-                            name="name"
-                            label={{
-                                key: 'page.marketplace_connections.form_name',
-                                fallback: 'Connection Name',
-                            }}
-                            placeholder={{
-                                key: 'page.marketplace_connections.form_name_placeholder',
-                                fallback: 'e.g. Official Store',
-                            }}
-                        />
-                        <SelectField
-                            name="provider"
-                            label={{
-                                key: 'page.marketplace_connections.form_provider',
-                                fallback: 'Provider',
-                            }}
-                            options={providerOptions}
-                        />
+                        <InputField {...nameFieldProps} />
+                        <SelectField {...providerFieldProps} />
                         <AsyncSelectField
                             name="branch_id"
                             label={{
@@ -223,13 +321,10 @@ export function MarketplaceConnectionFormDialog({
                             labelFn={namedOptionLabel}
                             valueFn={namedOptionValue}
                         />
-                        <SwitchField
+                        <ConnectionSwitchField
                             name="is_active"
-                            className="flex items-center justify-between gap-3 rounded-md border p-3"
-                            label={{
-                                key: 'page.marketplace_connections.form_active',
-                                fallback: 'Active',
-                            }}
+                            labelKey="page.marketplace_connections.form_active"
+                            fallback="Active"
                         />
 
                         <h3 className="text-sm font-semibold sm:col-span-2">
@@ -237,27 +332,15 @@ export function MarketplaceConnectionFormDialog({
                                 'page.marketplace_connections.form_credentials_section',
                             )}
                         </h3>
-                        {credentialFields.map((field) => (
+                        {secretFields.map((field) => (
                             <InputField
-                                key={field}
-                                name={field}
+                                key={field.name}
+                                name={field.name}
                                 type="password"
                                 autoComplete="new-password"
-                                label={{
-                                    key: credentialLabelKey(field),
-                                    fallback: field,
-                                }}
+                                label={field.label}
                             />
                         ))}
-                        <InputField
-                            name="webhook_secret"
-                            type="password"
-                            autoComplete="new-password"
-                            label={{
-                                key: 'page.marketplace_connections.form_webhook_secret',
-                                fallback: 'Webhook Secret',
-                            }}
-                        />
 
                         {!isCreate && entity?.has_credentials && (
                             <p className="text-sm text-muted-foreground sm:col-span-2">
@@ -272,54 +355,30 @@ export function MarketplaceConnectionFormDialog({
                                 'page.marketplace_connections.form_config_section',
                             )}
                         </h3>
-                        <SwitchField
-                            name="sync_stock"
-                            className="flex items-center justify-between gap-3 rounded-md border p-3"
-                            label={{
-                                key: 'page.marketplace_connections.form_sync_stock',
-                                fallback: 'Sync Stock',
-                            }}
-                        />
-                        <SwitchField
-                            name="sync_price"
-                            className="flex items-center justify-between gap-3 rounded-md border p-3"
-                            label={{
-                                key: 'page.marketplace_connections.form_sync_price',
-                                fallback: 'Sync Price',
-                            }}
-                        />
-                        <SwitchField
-                            name="sync_orders"
-                            className="flex items-center justify-between gap-3 rounded-md border p-3 sm:col-span-2"
-                            label={{
-                                key: 'page.marketplace_connections.form_sync_orders',
-                                fallback: 'Sync Orders',
-                            }}
-                        />
+                        {SYNC_SWITCH_FIELDS.map((field) => (
+                            <ConnectionSwitchField
+                                key={field.name}
+                                name={field.name}
+                                labelKey={field.labelKey}
+                                fallback={field.fallback}
+                                wide={field.wide}
+                            />
+                        ))}
 
                         <DialogFooter className="sm:col-span-2">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => onOpenChange(false)}
-                            >
-                                {t('common.cancel')}
-                            </Button>
-                            {!isCreate && entity && onTestConnection && (
+                            {footerActions.map((action) => (
                                 <Button
-                                    type="button"
-                                    variant="outline"
-                                    disabled={isTesting}
-                                    onClick={() => onTestConnection(entity)}
+                                    key={action.key}
+                                    type={action.submit ? 'submit' : 'button'}
+                                    variant={
+                                        action.outline ? 'outline' : 'default'
+                                    }
+                                    disabled={action.disabled}
+                                    onClick={action.onClick}
                                 >
-                                    {t(
-                                        'page.marketplace_connections.test_connection',
-                                    )}
+                                    {action.label}
                                 </Button>
-                            )}
-                            <Button type="submit" disabled={isLoading}>
-                                {t('common.save')}
-                            </Button>
+                            ))}
                         </DialogFooter>
                     </form>
                 </Form>

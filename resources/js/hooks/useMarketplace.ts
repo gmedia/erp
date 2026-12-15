@@ -12,7 +12,13 @@ import {
 import { useTranslation } from '@/contexts/i18n-context';
 import axios from '@/lib/axios';
 import { handleApiError } from '@/utils/errorHandling';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+    useMutation,
+    useQuery,
+    useQueryClient,
+    type QueryClient,
+    type QueryKey,
+} from '@tanstack/react-query';
 import { toast } from 'sonner';
 
 export const MARKETPLACE_CONNECTIONS_KEY = 'marketplace-connections';
@@ -42,21 +48,45 @@ export type MarketplaceLogQuery = {
     entity_type?: string;
 };
 
+function useMarketplacePaginatedQuery<T, P extends object>(
+    queryKey: QueryKey,
+    url: string,
+    params: P,
+    enabled = true,
+) {
+    return useQuery<MarketplacePaginatedResponse<T>>({
+        queryKey,
+        enabled,
+        queryFn: async () => {
+            const { data } = await axios.get(url, { params });
+
+            return data as MarketplacePaginatedResponse<T>;
+        },
+    });
+}
+
+function invalidateMarketplaceQueries(
+    queryClient: QueryClient,
+    queryKeys: QueryKey[],
+): void {
+    for (const queryKey of queryKeys) {
+        void queryClient.invalidateQueries({ queryKey });
+    }
+}
+
 export function useMarketplaceConnections(
     params: MarketplaceConnectionQuery,
     enabled = true,
 ) {
-    return useQuery<MarketplacePaginatedResponse<MarketplaceConnection>>({
-        queryKey: [MARKETPLACE_CONNECTIONS_KEY, params],
+    return useMarketplacePaginatedQuery<
+        MarketplaceConnection,
+        MarketplaceConnectionQuery
+    >(
+        [MARKETPLACE_CONNECTIONS_KEY, params],
+        '/api/marketplace/connections',
+        params,
         enabled,
-        queryFn: async () => {
-            const { data } = await axios.get('/api/marketplace/connections', {
-                params,
-            });
-
-            return data as MarketplacePaginatedResponse<MarketplaceConnection>;
-        },
-    });
+    );
 }
 
 export function useMarketplaceConnection(ulid: string | null) {
@@ -102,14 +132,13 @@ export function useSaveMarketplaceConnection(onSaved?: () => void) {
                         : 'page.marketplace_connections.created_success',
                 ),
             );
-            void queryClient.invalidateQueries({
-                queryKey: [MARKETPLACE_CONNECTIONS_KEY],
-            });
+            const queryKeys: QueryKey[] = [[MARKETPLACE_CONNECTIONS_KEY]];
+
             if (variables.ulid) {
-                void queryClient.invalidateQueries({
-                    queryKey: [MARKETPLACE_CONNECTION_KEY, variables.ulid],
-                });
+                queryKeys.push([MARKETPLACE_CONNECTION_KEY, variables.ulid]);
             }
+
+            invalidateMarketplaceQueries(queryClient, queryKeys);
             onSaved?.();
         },
         onError: (error) => {
@@ -131,9 +160,9 @@ export function useDeleteMarketplaceConnection(onDeleted?: () => void) {
         },
         onSuccess: () => {
             toast.success(t('page.marketplace_connections.deleted_success'));
-            void queryClient.invalidateQueries({
-                queryKey: [MARKETPLACE_CONNECTIONS_KEY],
-            });
+            invalidateMarketplaceQueries(queryClient, [
+                [MARKETPLACE_CONNECTIONS_KEY],
+            ]);
             onDeleted?.();
         },
         onError: (error) => {
@@ -145,37 +174,49 @@ export function useDeleteMarketplaceConnection(onDeleted?: () => void) {
     });
 }
 
-export function useTestMarketplaceConnection() {
+type ConnectionTestMessages = {
+    success: string;
+    failed: string;
+    error: string;
+};
+
+function useConnectionTestMutation(
+    endpoint: (ulid: string) => string,
+    messages: ConnectionTestMessages,
+) {
     const { t } = useTranslation();
 
     return useMutation({
         mutationFn: async (ulid: string) => {
-            const { data } = await axios.post(
-                `/api/marketplace/connections/${ulid}/test-connection`,
-            );
+            const response = await axios.post(endpoint(ulid));
+            const payload = response.data as {
+                data?: { connected?: boolean };
+            };
 
-            return Boolean(
-                (data as { data?: { connected?: boolean } }).data?.connected,
-            );
+            return Boolean(payload.data?.connected);
         },
         onSuccess: (connected) => {
-            if (connected) {
-                toast.success(
-                    t('page.marketplace_connections.test_connection_success'),
-                );
-            } else {
-                toast.error(
-                    t('page.marketplace_connections.test_connection_failed'),
-                );
+            if (!connected) {
+                toast.error(t(messages.failed));
+
+                return;
             }
+
+            toast.success(t(messages.success));
         },
-        onError: (error) => {
-            handleApiError(
-                error,
-                t('page.marketplace_connections.test_connection_error'),
-            );
-        },
+        onError: (error) => handleApiError(error, t(messages.error)),
     });
+}
+
+export function useTestMarketplaceConnection() {
+    return useConnectionTestMutation(
+        (ulid) => `/api/marketplace/connections/${ulid}/test-connection`,
+        {
+            success: 'page.marketplace_connections.test_connection_success',
+            failed: 'page.marketplace_connections.test_connection_failed',
+            error: 'page.marketplace_connections.test_connection_error',
+        },
+    );
 }
 
 export function useMarketplaceProductMappings(
@@ -183,18 +224,15 @@ export function useMarketplaceProductMappings(
     params: MarketplaceMappingQuery,
     enabled = true,
 ) {
-    return useQuery<MarketplacePaginatedResponse<MarketplaceProductMapping>>({
-        queryKey: [MARKETPLACE_MAPPINGS_KEY, connectionUlid, params],
-        enabled: Boolean(connectionUlid) && enabled,
-        queryFn: async () => {
-            const { data } = await axios.get(
-                `/api/marketplace/connections/${connectionUlid}/product-mappings`,
-                { params },
-            );
-
-            return data as MarketplacePaginatedResponse<MarketplaceProductMapping>;
-        },
-    });
+    return useMarketplacePaginatedQuery<
+        MarketplaceProductMapping,
+        MarketplaceMappingQuery
+    >(
+        [MARKETPLACE_MAPPINGS_KEY, connectionUlid, params],
+        `/api/marketplace/connections/${connectionUlid}/product-mappings`,
+        params,
+        Boolean(connectionUlid) && enabled,
+    );
 }
 
 type SaveMappingVariables = {
@@ -231,15 +269,11 @@ export function useSaveMarketplaceProductMapping(
                         : 'page.marketplace_connections.mapping_created_success',
                 ),
             );
-            void queryClient.invalidateQueries({
-                queryKey: [MARKETPLACE_MAPPINGS_KEY, connectionUlid],
-            });
-            void queryClient.invalidateQueries({
-                queryKey: [MARKETPLACE_CONNECTION_KEY, connectionUlid],
-            });
-            void queryClient.invalidateQueries({
-                queryKey: [MARKETPLACE_CONNECTIONS_KEY],
-            });
+            invalidateMarketplaceQueries(queryClient, [
+                [MARKETPLACE_MAPPINGS_KEY, connectionUlid],
+                [MARKETPLACE_CONNECTION_KEY, connectionUlid],
+                [MARKETPLACE_CONNECTIONS_KEY],
+            ]);
             onSaved?.();
         },
         onError: (error) => {
@@ -268,12 +302,10 @@ export function useDeleteMarketplaceProductMapping(
             toast.success(
                 t('page.marketplace_connections.mapping_deleted_success'),
             );
-            void queryClient.invalidateQueries({
-                queryKey: [MARKETPLACE_MAPPINGS_KEY, connectionUlid],
-            });
-            void queryClient.invalidateQueries({
-                queryKey: [MARKETPLACE_CONNECTION_KEY, connectionUlid],
-            });
+            invalidateMarketplaceQueries(queryClient, [
+                [MARKETPLACE_MAPPINGS_KEY, connectionUlid],
+                [MARKETPLACE_CONNECTION_KEY, connectionUlid],
+            ]);
             onDeleted?.();
         },
         onError: (error) => {
@@ -290,18 +322,15 @@ export function useMarketplaceSyncLogs(
     params: MarketplaceLogQuery,
     enabled = true,
 ) {
-    return useQuery<MarketplacePaginatedResponse<MarketplaceSyncLog>>({
-        queryKey: [MARKETPLACE_LOGS_KEY, connectionUlid, params],
-        enabled: Boolean(connectionUlid) && enabled,
-        queryFn: async () => {
-            const { data } = await axios.get(
-                `/api/marketplace/connections/${connectionUlid}/sync-logs`,
-                { params },
-            );
-
-            return data as MarketplacePaginatedResponse<MarketplaceSyncLog>;
-        },
-    });
+    return useMarketplacePaginatedQuery<
+        MarketplaceSyncLog,
+        MarketplaceLogQuery
+    >(
+        [MARKETPLACE_LOGS_KEY, connectionUlid, params],
+        `/api/marketplace/connections/${connectionUlid}/sync-logs`,
+        params,
+        Boolean(connectionUlid) && enabled,
+    );
 }
 
 type TriggerSyncResponse = MarketplaceSyncSummary | MarketplaceOrderSyncSummary;
@@ -346,15 +375,11 @@ export function useTriggerMarketplaceSync(connectionUlid: string) {
                 );
             }
 
-            void queryClient.invalidateQueries({
-                queryKey: [MARKETPLACE_LOGS_KEY, connectionUlid],
-            });
-            void queryClient.invalidateQueries({
-                queryKey: [MARKETPLACE_CONNECTION_KEY, connectionUlid],
-            });
-            void queryClient.invalidateQueries({
-                queryKey: [MARKETPLACE_CONNECTIONS_KEY],
-            });
+            invalidateMarketplaceQueries(queryClient, [
+                [MARKETPLACE_LOGS_KEY, connectionUlid],
+                [MARKETPLACE_CONNECTION_KEY, connectionUlid],
+                [MARKETPLACE_CONNECTIONS_KEY],
+            ]);
         },
         onError: (error) => {
             handleApiError(

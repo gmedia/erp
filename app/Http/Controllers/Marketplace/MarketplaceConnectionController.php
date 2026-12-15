@@ -49,24 +49,26 @@ class MarketplaceConnectionController extends Controller
         $provider = $this->stringParam($request, 'provider');
         $isActive = $request->input('is_active');
 
-        $connections = MarketplaceConnection::query()
+        $query = MarketplaceConnection::query()
             ->with(self::RELATIONS)
             ->withCount(['productMappings', 'syncLogs'])
-            ->tap(fn (Builder $query) => CompanyQueryScope::apply($query, $companyId))
-            ->when($scopedBranchId !== null, fn (Builder $query) => $query->where('branch_id', $scopedBranchId))
-            ->when($provider !== '', fn (Builder $query) => $query->where('provider', $provider))
-            ->when($isActive !== null && $isActive !== '', function (Builder $query) use ($isActive): void {
-                if ($isActive === true || $isActive === 1 || $isActive === '1' || $isActive === 'true') {
-                    $query->where('is_active', true);
-                } elseif ($isActive === false || $isActive === 0 || $isActive === '0' || $isActive === 'false') {
-                    $query->where('is_active', false);
-                } else {
-                    $query->whereRaw('1 = 0');
-                }
-            })
-            ->when($search !== '', fn (Builder $query) => $query->where('name', 'like', $term))
-            ->orderByDesc('id')
-            ->paginate($perPage);
+            ->tap(fn (Builder $query) => CompanyQueryScope::apply($query, $companyId));
+
+        if ($scopedBranchId !== null) {
+            $query->where('branch_id', $scopedBranchId);
+        }
+
+        if ($provider !== '') {
+            $query->where('provider', $provider);
+        }
+
+        $this->applyActiveFilter($query, $isActive);
+
+        if ($search !== '') {
+            $query->where('name', 'like', $term);
+        }
+
+        $connections = $query->orderByDesc('id')->paginate($perPage);
 
         return MarketplaceConnectionResource::collection($connections)->response();
     }
@@ -169,6 +171,27 @@ class MarketplaceConnectionController extends Controller
         }
 
         return response()->json(['data' => ['connected' => $connected]]);
+    }
+
+    private function applyActiveFilter(Builder $query, mixed $isActive): void
+    {
+        if ($isActive === null || $isActive === '') {
+            return;
+        }
+
+        if (in_array($isActive, [true, 1, '1', 'true'], true)) {
+            $query->where('is_active', true);
+
+            return;
+        }
+
+        if (in_array($isActive, [false, 0, '0', 'false'], true)) {
+            $query->where('is_active', false);
+
+            return;
+        }
+
+        $query->whereRaw('1 = 0');
     }
 
     /**

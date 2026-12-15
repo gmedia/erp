@@ -53,41 +53,41 @@ class MarketplaceConnectionResource extends JsonResource
      */
     private function sanitizeConfig(mixed $config): ?array
     {
-        if (! is_array($config)) {
-            return null;
-        }
-
-        return $this->sanitizeArray($config);
+        return is_array($config) ? $this->filterSensitiveEntries($config) : null;
     }
 
     /**
      * @param  array<string|int, mixed>  $values
      * @return array<string|int, mixed>
      */
-    private function sanitizeArray(array $values): array
+    private function filterSensitiveEntries(array $values): array
     {
-        $sanitized = [];
+        $result = [];
 
         foreach ($values as $key => $value) {
-            if (is_string($key) && $this->isSensitiveKey($key)) {
+            if (is_string($key) && $this->isSensitiveConfigKey($key)) {
                 continue;
             }
 
-            $sanitized[$key] = is_array($value) ? $this->sanitizeArray($value) : $value;
+            $result[$key] = is_array($value)
+                ? $this->filterSensitiveEntries($value)
+                : $value;
         }
 
-        return $sanitized;
+        return $result;
     }
 
-    private function isSensitiveKey(string $key): bool
+    private function isSensitiveConfigKey(string $key): bool
     {
         $normalized = strtolower($key);
+        $fragments = ['secret', 'token', 'password', 'credential'];
 
-        return str_contains($normalized, 'secret')
-            || str_contains($normalized, 'token')
-            || str_contains($normalized, 'password')
-            || str_contains($normalized, 'credential')
-            || str_ends_with($normalized, '_key')
-            || $normalized === 'key';
+        foreach ($fragments as $fragment) {
+            if (str_contains($normalized, $fragment)) {
+                return true;
+            }
+        }
+
+        return $normalized === 'key' || str_ends_with($normalized, '_key');
     }
 }
