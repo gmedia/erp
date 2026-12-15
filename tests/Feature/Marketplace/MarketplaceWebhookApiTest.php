@@ -400,6 +400,25 @@ describe('webhook marketplace', function () {
             ->and(MarketplaceOrderMapping::query()->count())->toBe(0);
     });
 
+    it('menolak webhook koneksi tanpa webhook_secret secara fail-closed', function () {
+        [, , $connection] = marketplaceWebhookWorld(['webhook_secret' => null]);
+        $adapter = new FakeMarketplaceAdapter;
+        $adapter->verifyWebhook = static fn (Request $request, MarketplaceConnection $connection): bool => true;
+        $adapter->orders = [marketplaceWebhookOrder()];
+        marketplaceWebhookBindAdapter(MarketplaceConnection::PROVIDER_SHOPEE, $adapter);
+
+        marketplaceWebhookPostRaw(
+            "/api/webhooks/marketplace/{$connection->ulid}",
+            marketplaceWebhookOrder(),
+            'signature',
+        )->assertUnauthorized()->assertJsonPath('message', 'Unauthorized.');
+
+        expect($adapter->verifyCalls)->toBe(0)
+            ->and(SalesOrder::query()->count())->toBe(0)
+            ->and(MarketplaceOrderMapping::query()->count())->toBe(0)
+            ->and(MarketplaceSyncLog::query()->count())->toBe(0);
+    });
+
     it('memperlakukan body JSON rusak atau skalar sebagai payload kosong', function () {
         [, , $connection] = marketplaceWebhookWorld();
         $adapter = new FakeMarketplaceAdapter;

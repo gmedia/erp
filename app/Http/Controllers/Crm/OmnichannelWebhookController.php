@@ -17,7 +17,8 @@ use Throwable;
  * Webhook omnichannel publik (T6C-CRM-PR3, #1454).
  *
  * Tanpa sesi/auth: kanal ber-ULID menentukan perusahaan, verifikasi dilakukan per kanal
- * oleh adapter (hash_equals). Kanal nonaktif/tidak dikenal dijawab 404.
+ * oleh adapter (hash_equals) dengan kontrak fail-closed. Kanal tanpa rahasia webhook
+ * atau adapter yang melempar exception selalu ditolak; kanal nonaktif/tidak dikenal 404.
  */
 class OmnichannelWebhookController extends Controller
 {
@@ -29,8 +30,16 @@ class OmnichannelWebhookController extends Controller
         $model = $this->resolveActiveChannel($channel);
         $adapter = $this->resolveAdapter($manager, $model);
 
+        if (! $this->hasWebhookSecret($model)) {
+            abort(403);
+        }
+
         if ($adapter instanceof WhatsAppCloudAdapter) {
-            $challenge = $adapter->webhookChallenge($request, $model);
+            try {
+                $challenge = $adapter->webhookChallenge($request, $model);
+            } catch (Throwable) {
+                $challenge = null;
+            }
 
             if (! is_string($challenge) || $challenge === '') {
                 abort(403);
@@ -39,7 +48,13 @@ class OmnichannelWebhookController extends Controller
             return response($challenge, 200, ['Content-Type' => 'text/plain']);
         }
 
-        if (! $adapter->verifyWebhook($request, $model)) {
+        try {
+            $verified = $adapter->verifyWebhook($request, $model);
+        } catch (Throwable) {
+            $verified = false;
+        }
+
+        if (! $verified) {
             abort(403);
         }
 
@@ -55,7 +70,17 @@ class OmnichannelWebhookController extends Controller
         $model = $this->resolveActiveChannel($channel);
         $adapter = $this->resolveAdapter($manager, $model);
 
-        if (! $adapter->verifyWebhook($request, $model)) {
+        if (! $this->hasWebhookSecret($model)) {
+            return response()->json(['message' => 'Unauthorized.'], 401);
+        }
+
+        try {
+            $verified = $adapter->verifyWebhook($request, $model);
+        } catch (Throwable) {
+            $verified = false;
+        }
+
+        if (! $verified) {
             return response()->json(['message' => 'Unauthorized.'], 401);
         }
 
@@ -68,6 +93,22 @@ class OmnichannelWebhookController extends Controller
             'status' => 'ok',
             'processed' => count($messages),
         ]);
+    }
+
+    private function hasWebhookSecret(OmnichannelChannel $channel): bool
+    {
+        $credentials = is_array($channel->credentials) ? $channel->credentials : [];
+        $config = is_array($channel->config) ? $channel->config : [];
+
+        foreach (['app_secret', 'webhook_secret', 'verify_token'] as $key) {
+            foreach ([$credentials[$key] ?? null, $config[$key] ?? null] as $candidate) {
+                if (is_string($candidate) && trim($candidate) !== '') {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private function resolveActiveChannel(string $channelUlid): OmnichannelChannel

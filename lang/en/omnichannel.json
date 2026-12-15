@@ -1,5 +1,9 @@
 {
     "omnichannel.link_scope_mismatch": "The selected record does not belong to the same company and branch as the conversation.",
+    "omnichannel.assignee_scope_mismatch": "The selected assignee does not belong to the same company and branch as the conversation.",
+    "omnichannel.app_secret_required": "An App Secret of at least 8 characters is required for an active WhatsApp channel.",
+    "omnichannel.webhook_secret_required": "A Webhook Secret or Verify Token of at least 8 characters is required for an active email channel.",
+    "omnichannel.base_url_not_allowed": "Per-channel base_url override is not allowed.",
     "omnichannel.send_failed": "Failed to send the omnichannel message.",
     "page.omnichannel_inbox.title": "Omnichannel Inbox",
     "page.omnichannel_inbox.description": "Handle WhatsApp and email conversations with customers and link them to CRM records.",
@@ -88,6 +92,7 @@
     "page.omnichannel_channels.form_whatsapp_section": "WhatsApp Configuration",
     "page.omnichannel_channels.form_phone_number_id": "Phone Number ID",
     "page.omnichannel_channels.form_access_token": "Access Token",
+    "page.omnichannel_channels.form_app_secret": "App Secret",
     "page.omnichannel_channels.form_verify_token": "Verify Token",
     "page.omnichannel_channels.form_api_version": "API Version",
     "page.omnichannel_channels.form_email_section": "Email Configuration",

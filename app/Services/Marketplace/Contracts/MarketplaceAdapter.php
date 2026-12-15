@@ -19,6 +19,11 @@ interface MarketplaceAdapter
 {
     /**
      * Memverifikasi webhook masuk dari marketplace untuk sebuah koneksi.
+     *
+     * Kontrak fail-closed: adapter WAJIB mengembalikan false bila rahasia
+     * verifikasi tidak dikonfigurasi/kosong, tanda tangan hilang, atau tidak cocok.
+     * Jangan pernah mengembalikan true secara default; gunakan perbandingan
+     * timing-safe (mis. hash_equals) atas body mentah.
      */
     public function verifyWebhook(Request $request, MarketplaceConnection $connection): bool;
 

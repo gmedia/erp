@@ -6,7 +6,10 @@ use App\Models\CrmLead;
 use App\Models\OmnichannelChannel;
 use App\Models\OmnichannelConversation;
 use App\Models\OmnichannelMessage;
+use App\Services\Omnichannel\Adapters\WhatsAppCloudAdapter;
+use App\Services\Omnichannel\OmnichannelAdapterManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Testing\TestResponse;
 
 use function Pest\Laravel\getJson;
@@ -211,5 +214,66 @@ describe('webhook omnichannel', function () {
             json_encode(omnichannelWebhookPayload(), JSON_THROW_ON_ERROR),
             ['X-Hub-Signature-256' => 'sha256=deadbeef'],
         )->assertNotFound();
+    });
+
+    it('menolak verifikasi GET kanal tanpa rahasia webhook', function () {
+        [, $branch] = omnichannelWebhookWorld();
+        $channel = omnichannelWebhookChannel($branch, [
+            'config' => [
+                'provider' => 'cloud_api',
+                'verify_token' => null,
+                'app_secret' => null,
+            ],
+        ]);
+
+        getJson(
+            "/api/webhooks/omnichannel/{$channel->ulid}?hub.mode=subscribe&hub.verify_token=verify-token-123&hub.challenge=x",
+        )->assertForbidden();
+    });
+
+    it('memproses payload JSON rusak bertanda tangan valid sebagai nol pesan', function () {
+        [, $branch] = omnichannelWebhookWorld();
+        $channel = omnichannelWebhookChannel($branch);
+        $body = '{bukan-json';
+        $signature = 'sha256=' . hash_hmac('sha256', $body, 'secret-abc');
+
+        omnichannelWebhookPostRaw(
+            "/api/webhooks/omnichannel/{$channel->ulid}",
+            $body,
+            ['X-Hub-Signature-256' => $signature],
+        )->assertOk()
+            ->assertJsonPath('status', 'ok')
+            ->assertJsonPath('processed', 0);
+    });
+
+    it('menolak verifikasi GET WhatsApp saat adapter melempar exception', function () {
+        [, $branch] = omnichannelWebhookWorld();
+        $channel = omnichannelWebhookChannel($branch);
+        $throwing = new class extends WhatsAppCloudAdapter
+        {
+            public function webhookChallenge(Request $request, OmnichannelChannel $channel): ?string
+            {
+                throw new RuntimeException('challenge broken');
+            }
+        };
+        $manager = app(OmnichannelAdapterManager::class);
+        $manager->extend('whatsapp', fn (): WhatsAppCloudAdapter => $throwing);
+        app()->instance(OmnichannelAdapterManager::class, $manager);
+
+        getJson(
+            "/api/webhooks/omnichannel/{$channel->ulid}?hub.mode=subscribe&hub.verify_token=verify-token-123&hub.challenge=x",
+        )->assertForbidden();
+    });
+
+    it('mengembalikan 404 saat tipe kanal tidak memiliki adapter', function () {
+        [, $branch] = omnichannelWebhookWorld();
+        $channel = OmnichannelChannel::factory()->forBranch($branch)->create([
+            'channel_type' => 'sms',
+            'config' => ['webhook_secret' => 'sms-secret'],
+            'credentials' => [],
+            'is_active' => true,
+        ]);
+
+        getJson("/api/webhooks/omnichannel/{$channel->ulid}?token=sms-secret")->assertNotFound();
     });
 });

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Omnichannel\Adapters;
 
+use App\Actions\Uploads\PromoteChunkedUploadAction;
 use App\DTOs\Omnichannel\InboundMessage;
 use App\Exceptions\Omnichannel\OmnichannelAdapterException;
 use App\Models\OmnichannelChannel;
@@ -13,15 +14,17 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 /**
  * Adapter WhatsApp Cloud API (Graph API) untuk omnichannel CRM (T6C-CRM-PR2, #1453).
  *
  * - Verifikasi webhook GET: hub.mode/hub.verify_token/hub.challenge terhadap config kanal.
- * - Verifikasi POST: tanda tangan X-Hub-Signature-256 bila `app_secret` dikonfigurasi.
+ * - Verifikasi POST: wajib `app_secret` + tanda tangan X-Hub-Signature-256 (fail-closed).
  * - Parsing pesan masuk: contacts/messages, teks + metadata media, id eksternal, timestamp.
- * - Pengiriman keluar: POST /{api_version}/{phone_number_id}/messages.
+ * - Pengiriman keluar: POST /{api_version}/{phone_number_id}/messages memakai base URL
+ *   konfigurasi instalasi (override per-channel ditolak/diabaikan).
  * - Kredensial dibaca per kanal dari `credentials`/`config` (tidak ada kredensial global).
  */
 class WhatsAppCloudAdapter implements OmnichannelChannelAdapter
@@ -41,44 +44,41 @@ class WhatsAppCloudAdapter implements OmnichannelChannelAdapter
 
     public function verifyWebhook(Request $request, OmnichannelChannel $channel): bool
     {
+        if ($request->isMethod('GET')) {
+            return $this->verifySubscription($request, $channel);
+        }
+
+        if (! $request->isMethod('POST')) {
+            return false;
+        }
+
+        // POST tidak boleh memakai jalur verifikasi subscription (hub.mode/hub.*)
+        // atau token-only fallback; wajib HMAC X-Hub-Signature-256 dengan app_secret (#1489).
         $query = $request->query();
-        $mode = $this->queryValue($query, 'hub.mode', 'hub_mode');
 
-        if ($mode !== null) {
-            if ($mode !== 'subscribe') {
-                return false;
-            }
-
-            $token = $this->queryValue($query, 'hub.verify_token', 'hub_verify_token');
-            $configured = $this->configValue($channel, 'verify_token');
-
-            return $token !== null
-                && $configured !== null
-                && hash_equals($configured, $token);
+        if (
+            $this->queryValue($query, 'hub.mode', 'hub_mode') !== null
+            || $this->queryValue($query, 'hub.verify_token', 'hub_verify_token') !== null
+            || $this->queryValue($query, 'hub.challenge', 'hub_challenge') !== null
+        ) {
+            return false;
         }
 
         $secret = $this->configValue($channel, 'app_secret');
 
-        if ($secret !== null) {
-            $signature = $request->header('X-Hub-Signature-256');
-
-            if (! is_string($signature) || $signature === '') {
-                return false;
-            }
-
-            $expected = 'sha256=' . hash_hmac('sha256', $request->getContent(), $secret);
-
-            return hash_equals($expected, $signature);
+        if ($secret === null) {
+            return false;
         }
 
-        $token = $this->queryValue($query, 'hub.verify_token', 'hub_verify_token');
-        if ($token !== null) {
-            $configured = $this->configValue($channel, 'verify_token');
+        $signature = $request->header('X-Hub-Signature-256');
 
-            return $configured !== null && hash_equals($configured, $token);
+        if (! is_string($signature) || $signature === '') {
+            return false;
         }
 
-        return true;
+        $expected = 'sha256=' . hash_hmac('sha256', $request->getContent(), $secret);
+
+        return hash_equals($expected, $signature);
     }
 
     /**
@@ -86,7 +86,7 @@ class WhatsAppCloudAdapter implements OmnichannelChannelAdapter
      */
     public function webhookChallenge(Request $request, OmnichannelChannel $channel): ?string
     {
-        if (! $this->verifyWebhook($request, $channel)) {
+        if (! $request->isMethod('GET') || ! $this->verifyWebhook($request, $channel)) {
             return null;
         }
 
@@ -155,18 +155,21 @@ class WhatsAppCloudAdapter implements OmnichannelChannelAdapter
         $apiVersion = $this->configValue($channel, 'api_version')
             ?? $this->configString('omnichannel.whatsapp.api_version')
             ?? self::DEFAULT_API_VERSION;
-        $baseUrl = rtrim(
-            $this->configValue($channel, 'base_url')
-            ?? $this->configString('omnichannel.whatsapp.base_url')
-            ?? self::DEFAULT_BASE_URL,
-            '/',
-        );
+        // Base URL hanya dari konfigurasi instalasi, tidak pernah dari channel (#1489).
+        $baseUrl = $this->resolveBaseUrl();
 
         $recipient = trim($conversation->contact_handle);
         if ($recipient === '') {
             throw OmnichannelAdapterException::forChannel('whatsapp', 'conversation has no contact handle');
         }
 
+        $attachments = $this->resolveUploadedAttachments(
+            $attachments,
+            $accessToken,
+            $baseUrl,
+            $apiVersion,
+            $phoneNumberId,
+        );
         $payload = $this->buildOutboundPayload($recipient, $body, $attachments);
         $url = sprintf('%s/%s/%s/messages', $baseUrl, trim($apiVersion, '/'), $phoneNumberId);
 
@@ -229,12 +232,7 @@ class WhatsAppCloudAdapter implements OmnichannelChannelAdapter
         $apiVersion = $this->configValue($channel, 'api_version')
             ?? $this->configString('omnichannel.whatsapp.api_version')
             ?? self::DEFAULT_API_VERSION;
-        $baseUrl = rtrim(
-            $this->configValue($channel, 'base_url')
-            ?? $this->configString('omnichannel.whatsapp.base_url')
-            ?? self::DEFAULT_BASE_URL,
-            '/',
-        );
+        $baseUrl = $this->resolveBaseUrl();
         $url = sprintf('%s/%s/%s', $baseUrl, trim($apiVersion, '/'), $phoneNumberId);
 
         try {
@@ -247,6 +245,26 @@ class WhatsAppCloudAdapter implements OmnichannelChannelAdapter
         } catch (Throwable) {
             return false;
         }
+    }
+
+    private function verifySubscription(Request $request, OmnichannelChannel $channel): bool
+    {
+        $query = $request->query();
+        $mode = $this->queryValue($query, 'hub.mode', 'hub_mode');
+
+        if ($mode !== null && $mode !== 'subscribe') {
+            return false;
+        }
+
+        $token = $this->queryValue($query, 'hub.verify_token', 'hub_verify_token');
+
+        if ($token === null) {
+            return false;
+        }
+
+        $configured = $this->configValue($channel, 'verify_token');
+
+        return $configured !== null && hash_equals($configured, $token);
     }
 
     /**
@@ -350,6 +368,153 @@ class WhatsAppCloudAdapter implements OmnichannelChannelAdapter
         }
 
         return $messages;
+    }
+
+    /**
+     * @param  array<int, mixed>  $attachments
+     * @return array<int, mixed>
+     */
+    private function resolveUploadedAttachments(
+        array $attachments,
+        string $accessToken,
+        string $baseUrl,
+        string $apiVersion,
+        string $phoneNumberId,
+    ): array {
+        $resolved = [];
+
+        foreach ($attachments as $attachment) {
+            if (! is_array($attachment)) {
+                $resolved[] = $attachment;
+
+                continue;
+            }
+
+            $disk = $attachment['disk'] ?? null;
+            $path = $attachment['path'] ?? null;
+
+            if (! is_string($disk) || ! is_string($path) || $disk === '' || $path === '') {
+                $resolved[] = $attachment;
+
+                continue;
+            }
+
+            $resolved[] = $this->uploadMediaAttachment(
+                $attachment,
+                $accessToken,
+                $baseUrl,
+                $apiVersion,
+                $phoneNumberId,
+            );
+        }
+
+        return $resolved;
+    }
+
+    /**
+     * @param  array<string, mixed>  $attachment
+     * @return array{type: string, id: string, filename: string}
+     */
+    private function uploadMediaAttachment(
+        array $attachment,
+        string $accessToken,
+        string $baseUrl,
+        string $apiVersion,
+        string $phoneNumberId,
+    ): array {
+        $disk = (string) ($attachment['disk'] ?? '');
+        $path = (string) ($attachment['path'] ?? '');
+        $allowedDisk = PromoteChunkedUploadAction::diskFor('omnichannel_attachment');
+        $folder = trim((string) config('uploads.purposes.omnichannel_attachment.folder', 'omnichannel/attachments'), '/');
+        $normalized = ltrim(str_replace('\\', '/', $path), '/');
+
+        if (
+            $disk !== $allowedDisk
+            || $folder === ''
+            || $normalized === ''
+            || str_contains($normalized, '..')
+            || ! str_starts_with($normalized, $folder . '/')
+        ) {
+            throw OmnichannelAdapterException::forChannel('whatsapp', 'invalid attachment descriptor');
+        }
+
+        $mimeType = is_string($attachment['mime_type'] ?? null) && trim($attachment['mime_type']) !== ''
+            ? trim($attachment['mime_type'])
+            : 'application/octet-stream';
+        $filename = is_string($attachment['filename'] ?? null) && trim($attachment['filename']) !== ''
+            ? basename(trim($attachment['filename']))
+            : basename($normalized);
+        $type = match (true) {
+            str_starts_with(strtolower($mimeType), 'image/') => 'image',
+            str_starts_with(strtolower($mimeType), 'video/') => 'video',
+            str_starts_with(strtolower($mimeType), 'audio/') => 'audio',
+            default => 'document',
+        };
+
+        $stream = Storage::disk($disk)->readStream($normalized);
+
+        if (! is_resource($stream)) {
+            throw OmnichannelAdapterException::forChannel('whatsapp', 'attachment file missing');
+        }
+
+        $mediaUrl = sprintf('%s/%s/%s/media', $baseUrl, trim($apiVersion, '/'), $phoneNumberId);
+
+        try {
+            $response = Http::withToken($accessToken)
+                ->acceptJson()
+                ->timeout(self::DEFAULT_TIMEOUT_SECONDS)
+                ->attach('file', $stream, $filename, ['Content-Type' => $mimeType])
+                ->post($mediaUrl, ['messaging_product' => 'whatsapp']);
+        } catch (ConnectionException $e) {
+            throw OmnichannelAdapterException::forChannel('whatsapp', 'media upload connection error', $e);
+        } catch (Throwable $e) {
+            throw OmnichannelAdapterException::forChannel('whatsapp', 'media upload request error', $e);
+        } finally {
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+        }
+
+        if (! $response->successful()) {
+            throw OmnichannelAdapterException::forChannel(
+                'whatsapp',
+                'media upload returned HTTP ' . $response->status(),
+            );
+        }
+
+        $body = $response->json();
+        $mediaId = is_array($body) ? $this->stringOrNull($body['id'] ?? null) : null;
+
+        if ($mediaId === null) {
+            throw OmnichannelAdapterException::forChannel('whatsapp', 'media upload missing id');
+        }
+
+        return [
+            'type' => $type,
+            'id' => $mediaId,
+            'filename' => $filename,
+        ];
+    }
+
+    private function resolveBaseUrl(): string
+    {
+        $configured = $this->configString('omnichannel.whatsapp.base_url') ?? self::DEFAULT_BASE_URL;
+        $parts = parse_url($configured);
+
+        if (
+            ! is_array($parts)
+            || ($parts['scheme'] ?? null) !== 'https'
+            || ! is_string($parts['host'] ?? null)
+            || $parts['host'] === ''
+            || isset($parts['user'])
+            || isset($parts['pass'])
+            || isset($parts['query'])
+            || isset($parts['fragment'])
+        ) {
+            return self::DEFAULT_BASE_URL;
+        }
+
+        return rtrim($configured, '/');
     }
 
     /**

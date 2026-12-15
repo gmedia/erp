@@ -203,6 +203,7 @@ test.describe('Omnichannel Channels', () => {
         await createDialog.getByLabel('Nama Kanal').fill(channelName);
         await createDialog.getByLabel('Phone Number ID').fill('1234567890');
         await createDialog.getByLabel('Access Token').fill('token-rahasia');
+        await createDialog.getByLabel('App Secret').fill('rahasia-app-secret');
         await createDialog.getByLabel('Verify Token').fill('verify-rahasia');
         await createDialog.getByLabel('Versi API').fill('v20.0');
 
@@ -233,6 +234,7 @@ test.describe('Omnichannel Channels', () => {
         );
         await expect(editDialog.getByLabel('Versi API')).toHaveValue('v20.0');
         await expect(editDialog.getByLabel('Access Token')).toHaveValue('');
+        await expect(editDialog.getByLabel('App Secret')).toHaveValue('');
         await expect(editDialog.getByLabel('Verify Token')).toHaveValue('');
         await expect(
             editDialog.getByText(

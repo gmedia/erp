@@ -81,6 +81,8 @@ class OmnichannelChannelResource extends JsonResource
         return str_contains($normalized, 'secret')
             || str_contains($normalized, 'token')
             || str_contains($normalized, 'password')
-            || str_contains($normalized, 'credential');
+            || str_contains($normalized, 'credential')
+            || $normalized === 'key'
+            || str_ends_with($normalized, '_key');
     }
 }

@@ -32,6 +32,7 @@ const channelFormSchema = z.object({
     is_active: z.boolean(),
     phone_number_id: z.string().max(255),
     access_token: z.string().max(2000),
+    app_secret: z.string().max(2000),
     verify_token: z.string().max(2000),
     api_version: z.string().max(50),
     provider: z.enum(['smtp', 'imap']),
@@ -58,6 +59,7 @@ function getDefaults(entity?: OmnichannelChannel | null): ChannelFormValues {
         is_active: entity?.is_active ?? true,
         phone_number_id: configString(config, 'phone_number_id'),
         access_token: '',
+        app_secret: '',
         verify_token: '',
         api_version: configString(config, 'api_version') || 'v20.0',
         provider: configString(config, 'provider') === 'imap' ? 'imap' : 'smtp',
@@ -101,6 +103,7 @@ export function toChannelPayload(
         assignFilled(config, 'phone_number_id', values.phone_number_id);
         assignFilled(config, 'api_version', values.api_version);
         assignFilled(credentials, 'access_token', values.access_token);
+        assignFilled(credentials, 'app_secret', values.app_secret);
         assignFilled(credentials, 'verify_token', values.verify_token);
     } else {
         config.provider = values.provider;
@@ -252,6 +255,15 @@ export function ChannelFormDialog({
                                     label={{
                                         key: 'page.omnichannel_channels.form_access_token',
                                         fallback: 'Access Token',
+                                    }}
+                                />
+                                <InputField
+                                    name="app_secret"
+                                    type="password"
+                                    autoComplete="new-password"
+                                    label={{
+                                        key: 'page.omnichannel_channels.form_app_secret',
+                                        fallback: 'App Secret',
                                     }}
                                 />
                                 <InputField

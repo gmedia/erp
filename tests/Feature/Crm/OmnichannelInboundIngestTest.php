@@ -8,6 +8,7 @@ use App\Models\OmnichannelChannel;
 use App\Models\OmnichannelConversation;
 use App\Models\OmnichannelMessage;
 use App\Services\Omnichannel\InboundMessageService;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -523,5 +524,64 @@ describe('InboundMessageService', function () {
             ->and($stored->ulid)->toBe($messageUlid)
             ->and($stored->external_message_id)->toBe('wamid-race-msg')
             ->and(OmnichannelMessage::query()->count())->toBe(1);
+    });
+
+    it('mengisi contact_name percakapan hasil race yang awalnya null', function () {
+        $channel = omnichannelIngestChannel(OmnichannelChannel::TYPE_WHATSAPP, $this->branch);
+        $fired = false;
+        $conversationUlid = (string) Str::ulid();
+
+        Event::listen(
+            'eloquent.creating: ' . OmnichannelConversation::class,
+            function (OmnichannelConversation $conversation) use (&$fired, $conversationUlid): void {
+                if ($fired || $conversation->contact_handle !== '6281234567896') {
+                    return;
+                }
+
+                $fired = true;
+                DB::table('omnichannel_conversations')->insert([
+                    'ulid' => $conversationUlid,
+                    'company_id' => $conversation->company_id,
+                    'branch_id' => $conversation->branch_id,
+                    'omnichannel_channel_id' => $conversation->omnichannel_channel_id,
+                    'contact_name' => null,
+                    'contact_handle' => $conversation->contact_handle,
+                    'status' => OmnichannelConversation::STATUS_OPEN,
+                    'unread_count' => 0,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            },
+        );
+
+        $message = app(InboundMessageService::class)->ingest($channel, new InboundMessage(
+            externalMessageId: 'wamid-race-null-name',
+            contactHandle: '6281234567896',
+            contactName: 'Budi Santoso',
+            body: 'Halo',
+        ));
+        $conversation = OmnichannelConversation::query()->findOrFail($message->omnichannel_conversation_id);
+
+        expect($fired)->toBeTrue()
+            ->and($conversation->ulid)->toBe($conversationUlid)
+            ->and($conversation->contact_name)->toBe('Budi Santoso');
+    });
+
+    it('meneruskan ulang UniqueConstraintViolationException saat pesan tanpa external id gagal dibuat', function () {
+        $channel = omnichannelIngestChannel(OmnichannelChannel::TYPE_WHATSAPP, $this->branch);
+
+        Event::listen(
+            'eloquent.creating: ' . OmnichannelMessage::class,
+            function (): void {
+                throw new UniqueConstraintViolationException('mariadb', 'insert', [], new RuntimeException('duplicate'));
+            },
+        );
+
+        expect(fn () => app(InboundMessageService::class)->ingest($channel, new InboundMessage(
+            externalMessageId: null,
+            contactHandle: '6281234567897',
+            contactName: 'Budi Santoso',
+            body: 'Halo',
+        )))->toThrow(UniqueConstraintViolationException::class);
     });
 });

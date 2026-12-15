@@ -53,16 +53,25 @@ class EmailChannelAdapter implements OmnichannelChannelAdapter
 
         $token = $this->configValue($channel, 'verify_token');
 
-        if ($token !== null) {
-            $query = $request->query();
-            $provided = $query['token']
-                ?? $query['verify_token']
-                ?? $request->header('X-Omnichannel-Token');
+        // Fail closed: kanal tanpa webhook_secret maupun verify_token tidak pernah
+        // menerima webhook. Token query hanya untuk GET verifikasi; POST wajib HMAC
+        // bila secret ada, atau token header bila hanya token yang dikonfigurasi (#1489).
+        if ($token === null) {
+            return false;
+        }
+
+        if ($request->isMethod('POST')) {
+            $provided = $request->header('X-Omnichannel-Token');
 
             return is_string($provided) && hash_equals($token, $provided);
         }
 
-        return true;
+        $query = $request->query();
+        $provided = $query['token']
+            ?? $query['verify_token']
+            ?? $request->header('X-Omnichannel-Token');
+
+        return is_string($provided) && hash_equals($token, $provided);
     }
 
     /**
@@ -156,7 +165,7 @@ class EmailChannelAdapter implements OmnichannelChannelAdapter
             bodyText: $body,
             fromAddress: $fromAddress,
             fromName: $fromName,
-            attachmentItems: $attachments,
+            attachmentItems: $this->sanitizeAttachments($attachments),
         );
 
         try {
@@ -195,6 +204,42 @@ class EmailChannelAdapter implements OmnichannelChannelAdapter
             || $this->filledString($credentials['from_email'] ?? null);
 
         return $hasImap || $hasSmtp || $hasFrom;
+    }
+
+    /**
+     * Whitelist bentuk lampiran email: hanya descriptor disk/path server dan metadata
+     * aman. Path/file lokal mentah tanpa disk yang di-resolve server selalu dibuang.
+     *
+     * @param  array<int, mixed>  $attachments
+     * @return list<array<string, mixed>>
+     */
+    private function sanitizeAttachments(array $attachments): array
+    {
+        $sanitized = [];
+
+        foreach ($attachments as $attachment) {
+            if (! is_array($attachment)) {
+                continue;
+            }
+
+            $clean = array_intersect_key($attachment, array_flip([
+                'disk',
+                'path',
+                'filename',
+                'mime_type',
+                'size_bytes',
+            ]));
+
+            if (isset($clean['path']) && ! isset($clean['disk'])) {
+                unset($clean['path']);
+            }
+
+            if ($clean !== []) {
+                $sanitized[] = $clean;
+            }
+        }
+
+        return $sanitized;
     }
 
     /**

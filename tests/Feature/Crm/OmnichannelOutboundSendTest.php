@@ -9,13 +9,17 @@ use App\Models\Company;
 use App\Models\OmnichannelChannel;
 use App\Models\OmnichannelConversation;
 use App\Models\OmnichannelMessage;
+use App\Models\User;
 use App\Services\Omnichannel\Contracts\OmnichannelChannelAdapter;
 use App\Services\Omnichannel\OmnichannelAdapterManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request as HttpRequest;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class)->group('crm');
 
@@ -230,5 +234,128 @@ describe('SendOmnichannelMessageAction', function () {
 
         expect($message->external_message_id)->toBe('ext-valid')
             ->and($message->sent_at?->toDateTimeString())->toBe('2027-03-03 10:00:00');
+    });
+
+    it('menolak token lampiran yang tidak valid atau milik pengguna lain', function () {
+        Storage::fake('local');
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        $channel = OmnichannelChannel::factory()->whatsapp()->forBranch($this->branch)->create();
+        $conversation = OmnichannelConversation::factory()->forChannel($channel)->create([
+            'contact_handle' => '6281234567890',
+        ]);
+        $upload = completedChunkedUpload($owner, 'omnichannel_attachment', 'dokumen.pdf', 'application/pdf', 'isi');
+        $action = app(SendOmnichannelMessageAction::class);
+
+        expect(fn () => $action->execute($conversation, 'Halo', [['upload_id' => 'missing-token']]))
+            ->toThrow(InvalidArgumentException::class, 'Invalid attachment upload token.');
+
+        Sanctum::actingAs($other);
+
+        expect(fn () => $action->execute($conversation, 'Halo', [['upload_id' => $upload->id]]))
+            ->toThrow(InvalidArgumentException::class, 'Invalid attachment upload token.');
+    });
+
+    it('membersihkan lampiran non-token, mengabaikan path/file lokal, dan memakai mime fallback', function () {
+        Storage::fake('local');
+        $user = User::factory()->create();
+        $upload = completedChunkedUpload($user, 'omnichannel_attachment', 'dokumen.bin', 'application/pdf', 'isi');
+        $upload->update(['mime_type' => null]);
+
+        $adapter = new class implements OmnichannelChannelAdapter
+        {
+            /** @var array<int, mixed> */
+            public array $receivedAttachments = [];
+
+            public function verifyWebhook(HttpRequest $request, OmnichannelChannel $channel): bool
+            {
+                return true;
+            }
+
+            /** @return list<InboundMessage> */
+            public function parseInbound(array $payload): array
+            {
+                return [];
+            }
+
+            public function sendMessage(
+                OmnichannelChannel $channel,
+                OmnichannelConversation $conversation,
+                string $body,
+                array $attachments = [],
+            ): array {
+                $this->receivedAttachments = $attachments;
+
+                return [
+                    'external_message_id' => 'ext-bersih',
+                    'sent_at' => Carbon::parse('2027-03-03 10:00:00'),
+                    'status' => 'sent',
+                ];
+            }
+
+            public function testConnection(OmnichannelChannel $channel): bool
+            {
+                return true;
+            }
+        };
+
+        $manager = app(OmnichannelAdapterManager::class);
+        $manager->extend('whatsapp', fn (): OmnichannelChannelAdapter => $adapter);
+        $channel = OmnichannelChannel::factory()->whatsapp()->forBranch($this->branch)->create();
+        $conversation = OmnichannelConversation::factory()->forChannel($channel)->create([
+            'contact_handle' => '6281234567890',
+        ]);
+
+        Sanctum::actingAs($user);
+
+        $message = (new SendOmnichannelMessageAction($manager))->execute($conversation, 'Halo', [
+            'bukan-array',
+            ['path' => '/etc/passwd'],
+            ['file' => '/etc/passwd'],
+            ['upload_id' => $upload->id],
+        ]);
+
+        expect($adapter->receivedAttachments)->toHaveCount(1)
+            ->and($adapter->receivedAttachments[0]['filename'])->toBe('dokumen.bin')
+            ->and($adapter->receivedAttachments[0]['mime_type'])->toBe('application/octet-stream')
+            ->and($message->attachments)->toBe([[
+                'filename' => 'dokumen.bin',
+                'mime_type' => 'application/octet-stream',
+                'size_bytes' => strlen('isi'),
+            ]]);
+    });
+
+    it('memperbarui last_message_at pada model percakapan saat baris terkunci tidak ditemukan', function () {
+        $manager = app(OmnichannelAdapterManager::class);
+        $manager->extend('whatsapp', fn (): OmnichannelChannelAdapter => omnichannelOutboundFakeAdapter([
+            'external_message_id' => 'ext-orphan',
+            'sent_at' => Carbon::parse('2027-03-03 10:00:00'),
+            'status' => 'sent',
+        ]));
+
+        $channel = OmnichannelChannel::factory()->whatsapp()->forBranch($this->branch)->create();
+        $conversation = OmnichannelConversation::factory()->forChannel($channel)->create([
+            'contact_handle' => '6281234567890',
+            'last_message_at' => Carbon::parse('2027-03-03 09:00:00'),
+        ]);
+        $deleted = false;
+
+        Event::listen(
+            'eloquent.created: ' . OmnichannelMessage::class,
+            function (OmnichannelMessage $message) use ($conversation, &$deleted): void {
+                if ($deleted || $message->omnichannel_conversation_id !== $conversation->id) {
+                    return;
+                }
+
+                $deleted = true;
+                OmnichannelConversation::query()->whereKey($conversation->id)->delete();
+            },
+        );
+
+        $message = (new SendOmnichannelMessageAction($manager))->execute($conversation, 'Halo');
+
+        expect($deleted)->toBeTrue()
+            ->and($message->external_message_id)->toBe('ext-orphan')
+            ->and($conversation->last_message_at?->toDateTimeString())->toBe('2027-03-03 10:00:00');
     });
 });

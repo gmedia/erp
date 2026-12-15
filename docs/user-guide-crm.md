@@ -189,9 +189,10 @@ Setelah berhasil, notifikasi menampilkan nomor penawaran dan tautan **Buka penaw
 Halaman **Kotak Masuk Omnichannel** (`/crm/inbox`) menampilkan percakapan WhatsApp dan email dalam satu daftar. Gunakan filter status, kanal, penanggung jawab, dan pencarian untuk menemukan percakapan.
 
 1. Pilih percakapan pada panel kiri untuk membuka utas pesan masuk dan keluar.
-2. Tulis balasan pada kotak balasan lalu klik **Kirim Balasan**.
-3. Ubah status percakapan (**Terbuka**, **Menunggu**, **Ditutup**) atau penanggung jawab melalui kontrol di kepala utas.
+2. Tulis balasan pada kotak balasan lalu klik **Kirim Balasan**. Lampiran balasan hanya diterima sebagai token chunk upload ber-purpose `omnichannel_attachment`; path/file lokal server dari klien ditolak (422) dan berkas dipromosikan ke disk privat.
+3. Ubah status percakapan (**Terbuka**, **Menunggu**, **Ditutup**) atau penanggung jawab melalui kontrol di kepala utas. Penanggung jawab harus berada pada perusahaan dan cabang yang sama dengan percakapan.
 4. Klik **Tautkan Data CRM** untuk menghubungkan percakapan dengan prospek, peluang, atau pelanggan pada perusahaan dan cabang yang sama.
+5. Metadata email (mis. `to`, `cc`, `subject`, `message_id`) dipseudonimkan sebelum disimpan dan saat ditampilkan lewat API.
 
 ---
 
@@ -200,9 +201,9 @@ Halaman **Kotak Masuk Omnichannel** (`/crm/inbox`) menampilkan percakapan WhatsA
 Halaman **Kanal Omnichannel** (`/settings/omnichannel-channels`) mengelola koneksi WhatsApp dan email yang dipakai kotak masuk.
 
 1. Klik **Tambah Kanal**, isi nama, pilih tipe kanal, lalu lengkapi konfigurasi khusus tipe tersebut.
-2. Untuk WhatsApp, isi **Phone Number ID**, **Access Token**, **Verify Token**, dan **Versi API**.
-3. Untuk Email, pilih penyedia (SMTP/IMAP), isi alamat pengirim, dan lengkapi kredensial webhook serta server.
-4. Kredensial yang tersimpan tidak pernah ditampilkan; biarkan kolom kredensial kosong saat mengubah kanal untuk mempertahankan nilai lama.
+2. Untuk WhatsApp, isi **Phone Number ID**, **Access Token**, **App Secret**, **Verify Token**, dan **Versi API**. Kanal WhatsApp aktif wajib memiliki **App Secret** (minimal 8 karakter); webhook POST hanya diterima dengan tanda tangan `X-Hub-Signature-256` yang valid, sedangkan verifikasi `hub.mode`/`hub.challenge` hanya untuk GET. Override `base_url` per kanal ditolak; pengiriman selalu memakai base URL resmi yang dikonfigurasi instalasi.
+3. Untuk Email, pilih penyedia (SMTP/IMAP), isi alamat pengirim, dan lengkapi kredensial webhook serta server. Kanal email aktif wajib memiliki **Webhook Secret** (minimal 8 karakter) atau **Verify Token**; bila keduanya ada, HMAC body lebih diutamakan untuk POST. Webhook ditolak bila rahasia/token tidak dikonfigurasi atau tidak valid.
+4. Kredensial yang tersimpan tidak pernah ditampilkan; biarkan kolom kredensial kosong saat mengubah kanal untuk mempertahankan nilai lama. Nilai config sensitif (termasuk `key`/`*_key`) tidak pernah dikembalikan API.
 5. Gunakan aksi **Uji Koneksi** untuk memeriksa koneksi kanal dan **Hapus** untuk menghapus kanal beserta percakapannya.
 
 ---

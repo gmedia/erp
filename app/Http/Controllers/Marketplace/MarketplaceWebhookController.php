@@ -46,6 +46,12 @@ class MarketplaceWebhookController extends Controller
             abort(404);
         }
 
+        $secret = $model->webhook_secret;
+
+        if (! is_string($secret) || trim($secret) === '') {
+            return response()->json(['message' => 'Unauthorized.'], 401);
+        }
+
         try {
             $verified = $adapter->verifyWebhook($request, $model);
         } catch (Throwable) {
