@@ -35,7 +35,7 @@ function hardeningWorld(): array
     $company = Company::query()->orderByDesc('is_default')->orderBy('id')->first()
         ?? Company::factory()->create(['is_default' => true]);
     $branch = Branch::factory()->create(['company_id' => $company->id]);
-    $user = hardeningUser($branch->id);
+    $user = omnichannelHardeningUser($branch->id);
 
     return [$company, $branch, $user];
 }
@@ -43,7 +43,7 @@ function hardeningWorld(): array
 /**
  * @param  array<int, string>  $extraPermissions
  */
-function hardeningUser(int $branchId, array $extraPermissions = []): User
+function omnichannelHardeningUser(int $branchId, array $extraPermissions = []): User
 {
     return CreatesBranchScopedUser::make($branchId, ['omnichannel_inbox'], [
         'omnichannel_inbox.create',
@@ -384,9 +384,9 @@ describe('hardening omnichannel M-01/L-01/L-02/I-01', function () {
         $channel = hardeningWhatsAppChannel($branch);
         $conversation = OmnichannelConversation::factory()->forChannel($channel)->create();
 
-        $sameBranchUser = hardeningUser($branch->id);
-        $otherBranchUser = hardeningUser($otherBranch->id);
-        $otherCompanyUser = hardeningUser($otherCompanyBranch->id);
+        $sameBranchUser = omnichannelHardeningUser($branch->id);
+        $otherBranchUser = omnichannelHardeningUser($otherBranch->id);
+        $otherCompanyUser = omnichannelHardeningUser($otherCompanyBranch->id);
 
         Sanctum::actingAs($user);
 
