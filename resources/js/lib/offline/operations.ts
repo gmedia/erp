@@ -55,75 +55,94 @@ export interface OfflineOperationDescriptor {
     reasonIfOnlineOnly?: string;
 }
 
-export const OFFLINE_OPERATIONS: Readonly<
-    Record<OfflineOperationKey, OfflineOperationDescriptor>
-> = {
-    'stocktake.saveCounts': {
-        key: 'stocktake.saveCounts',
-        method: 'POST',
-        pathKind: 'items',
-        offline: true,
+type OperationGroup = OfflineOperationDescriptor['orderGroup'];
+
+type OperationSpec = readonly [
+    key: OfflineOperationKey,
+    method: OfflineOperationDescriptor['method'],
+    pathKind: OfflineOperationDescriptor['pathKind'],
+    reasonIfOnlineOnly?: string,
+];
+
+interface OperationGroupSpec {
+    orderGroup: OperationGroup;
+    operations: readonly OperationSpec[];
+}
+
+/** Spesifikasi ringkas per operasi; `reasonIfOnlineOnly` terisi berarti operasi online-only. */
+const OPERATION_GROUPS: readonly OperationGroupSpec[] = [
+    {
         orderGroup: 'stocktake',
+        operations: [
+            ['stocktake.saveCounts', 'POST', 'items'],
+            ['stocktake.saveDraft', 'PUT', 'document'],
+            ['stocktake.submit', 'PUT', 'document'],
+        ],
     },
-    'stocktake.saveDraft': {
-        key: 'stocktake.saveDraft',
-        method: 'PUT',
-        pathKind: 'document',
-        offline: true,
-        orderGroup: 'stocktake',
-    },
-    'stocktake.submit': {
-        key: 'stocktake.submit',
-        method: 'PUT',
-        pathKind: 'document',
-        offline: true,
-        orderGroup: 'stocktake',
-    },
-    'goodsReceipt.saveDraft': {
-        key: 'goodsReceipt.saveDraft',
-        method: 'PUT',
-        pathKind: 'document',
-        offline: true,
+    {
         orderGroup: 'goodsReceipt',
+        operations: [
+            ['goodsReceipt.saveDraft', 'PUT', 'document'],
+            [
+                'goodsReceipt.post',
+                'PUT',
+                'document',
+                'Posting membuat stok, jurnal, dan qty PO; harus divalidasi terhadap server secara langsung.',
+            ],
+        ],
     },
-    'goodsReceipt.post': {
-        key: 'goodsReceipt.post',
-        method: 'PUT',
-        pathKind: 'document',
+    {
+        orderGroup: 'fieldSales',
+        operations: [
+            ['fieldSales.checkIn', 'POST', 'collection'],
+            ['fieldSales.checkOut', 'PATCH', 'document'],
+            ['fieldSales.updateNotes', 'PATCH', 'document'],
+            ['fieldSales.attachPhoto', 'POST', 'photos'],
+        ],
+    },
+];
+
+function defineOperation(
+    key: OfflineOperationKey,
+    method: OfflineOperationDescriptor['method'],
+    pathKind: OfflineOperationDescriptor['pathKind'],
+    orderGroup: OperationGroup,
+    reasonIfOnlineOnly?: string,
+): OfflineOperationDescriptor {
+    if (reasonIfOnlineOnly === undefined) {
+        return { key, method, pathKind, offline: true, orderGroup };
+    }
+
+    return {
+        key,
+        method,
+        pathKind,
         offline: false,
-        orderGroup: 'goodsReceipt',
-        reasonIfOnlineOnly:
-            'Posting membuat stok, jurnal, dan qty PO; harus divalidasi terhadap server secara langsung.',
-    },
-    'fieldSales.checkIn': {
-        key: 'fieldSales.checkIn',
-        method: 'POST',
-        pathKind: 'collection',
-        offline: true,
-        orderGroup: 'fieldSales',
-    },
-    'fieldSales.checkOut': {
-        key: 'fieldSales.checkOut',
-        method: 'PATCH',
-        pathKind: 'document',
-        offline: true,
-        orderGroup: 'fieldSales',
-    },
-    'fieldSales.updateNotes': {
-        key: 'fieldSales.updateNotes',
-        method: 'PATCH',
-        pathKind: 'document',
-        offline: true,
-        orderGroup: 'fieldSales',
-    },
-    'fieldSales.attachPhoto': {
-        key: 'fieldSales.attachPhoto',
-        method: 'POST',
-        pathKind: 'photos',
-        offline: true,
-        orderGroup: 'fieldSales',
-    },
-};
+        orderGroup,
+        reasonIfOnlineOnly,
+    };
+}
+
+function buildOfflineOperations(): Readonly<
+    Record<OfflineOperationKey, OfflineOperationDescriptor>
+> {
+    const entries: [OfflineOperationKey, OfflineOperationDescriptor][] = [];
+
+    for (const { orderGroup, operations } of OPERATION_GROUPS) {
+        for (const [key, method, pathKind, reason] of operations) {
+            entries.push([
+                key,
+                defineOperation(key, method, pathKind, orderGroup, reason),
+            ]);
+        }
+    }
+
+    return Object.fromEntries(entries) as Readonly<
+        Record<OfflineOperationKey, OfflineOperationDescriptor>
+    >;
+}
+
+export const OFFLINE_OPERATIONS = buildOfflineOperations();
 
 const RESOURCE_PATH: Record<OfflineOperationDescriptor['orderGroup'], string> =
     {
