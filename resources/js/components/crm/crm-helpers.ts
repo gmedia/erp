@@ -111,6 +111,9 @@ export const CRM_LEAD_SOURCES = [
     'website',
     'exhibition',
     'cold_call',
+    'whatsapp',
+    'email',
+    'omnichannel',
     'other',
 ] as const;
 
