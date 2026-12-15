@@ -8,25 +8,25 @@ Laravel 12 backend organized by responsibility: Actions (business logic), Domain
 
 ```
 app/
-├── Actions/{Module}/        # 61 modules — business logic (index, store, update, delete, export)
-│   └── Concerns/            # 19 shared action files (10 traits) — SimpleCrud actions, export filters
-├── Console/Commands/        # Artisan commands (backfills, maintenance)
-├── Domain/{Module}/         # 48 modules — filter services, query builders
-├── DTOs/{Module}/           # 24 modules — validated input → typed object
-│   └── Concerns/            # Shared DTO traits
-├── Exports/                 # 71 Laravel Excel exports (declarative columns() pattern)
-│   └── Concerns/            # SimpleCrudExport, AbstractReportIndexExport, InteractsWithExportFilters
+├── Actions/{Module}/        # 98 subdirs (97 modules + Concerns/) — business logic (index, store, update, delete, export)
+│   └── Concerns/            # 30 shared action files (21 traits) — SimpleCrud actions, export filters
+├── Console/Commands/        # Artisan commands (backfills, maintenance) — 17 files
+├── Domain/{Module}/         # 50 subdirs (49 modules + Concerns/) — filter services, query builders
+├── DTOs/{Module}/           # 26 subdirs (25 modules + Concerns/) — validated input → typed object
+│   └── Concerns/            # Shared DTO traits (1 file)
+├── Exports/                 # 79 top-level Laravel Excel exports (95 PHP files total incl. Concerns/ and nested) — declarative columns() pattern
+│   └── Concerns/            # 13 files: SimpleCrudExport, AbstractReportIndexExport, InteractsWithExportFilters
 ├── Http/
-│   ├── Controllers/         # 90 controllers (Admin/, Api/, Concerns/)
-│   ├── Middleware/           # Custom middleware
-│   ├── Requests/{Module}/   # 54 FormRequest dirs
-│   └── Resources/{Module}/  # 55 API resource dirs
-├── Imports/                 # Import classes (Excel)
-├── Mail/                    # Mailable classes
-├── Models/                  # 89 Eloquent models
-│   └── Concerns/            # Model traits
-├── Providers/               # Service providers
-├── Services/                # 5 application services (financial, currency, budgets)
+│   ├── Controllers/         # 274 controller PHP files (recursive; Admin/, Api/, Concerns/, module dirs)
+│   ├── Middleware/          # Custom middleware — 13 files
+│   ├── Requests/{Module}/   # 99 subdirs — FormRequest per module
+│   └── Resources/{Module}/  # 90 subdirs — API resource per module
+├── Imports/                 # Import classes (Excel) — 7 files
+├── Mail/                    # Mailable classes — 2 files
+├── Models/                  # 253 Eloquent models (recursive; 242 top-level)
+│   └── Concerns/            # 11 model traits
+├── Providers/               # Service providers — 5 files
+├── Services/                # 9 top-level application services (financial, currency, budgets, stock)
 └── Traits/                  # 2 global traits
 ```
 
@@ -42,7 +42,7 @@ app/
 | Add model | `Models/` — with `HasFactory`, typed `$fillable`, `$casts` |
 | Shared controller logic | `Http/Controllers/Concerns/` — `LoadsResourceRelations`, `StoresItemsInTransaction` |
 | Shared export logic | `Exports/Concerns/InteractsWithExportFilters` |
-| Shared action logic | `Actions/Concerns/` — 19 files (10 traits) |
+| Shared action logic | `Actions/Concerns/` — 30 files (21 traits) |
 | Artisan command | `Console/Commands/` — backfills, maintenance |
 | Financial service | `Services/FinancialReportService.php`, `BudgetVarianceService.php` |
 | Pipeline engine | `Models/Pipeline.php`, `PipelineState.php`, `PipelineTransition.php`, `PipelineEntityState.php` |

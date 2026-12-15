@@ -2,15 +2,15 @@
 
 ## OVERVIEW
 
-143 migrations, 96 factories, 37 seeders. Migrations are append-only after merge; factories mirror models 1:1; seeders are idempotent.
+328 migrations, 168 factories, 90 seeders. Migrations are append-only after merge; factories mirror models 1:1; seeders are idempotent.
 
 ## STRUCTURE
 
 ```
 database/
-├── migrations/   # 143 timestamped, anonymous-class migrations
-├── factories/    # 96 model factories (`@extends Factory<Model>`)
-└── seeders/      # 37 seeders (base data + *SampleDataSeeder)
+├── migrations/   # 328 timestamped, anonymous-class migrations
+├── factories/    # 168 model factories (`@extends Factory<Model>`)
+└── seeders/      # 90 seeders (base data + demo seeders: `*SampleDataSeeder` (20), `*DemoSeeder` and others)
 ```
 
 ## WHERE TO LOOK
@@ -20,7 +20,7 @@ database/
 | Add table/column | `migrations/` — new timestamped file |
 | Model factory | `factories/{Model}Factory.php` |
 | Reference/base data | `seeders/{Module}Seeder.php` |
-| Demo data | `seeders/{Module}SampleDataSeeder.php` |
+| Demo data | `seeders/{Module}DemoSeeder.php` atau `seeders/{Module}SampleDataSeeder.php` |
 | Model casts/fillable | `app/Models/` — see `app/AGENTS.md` |
 
 ## CONVENTIONS
@@ -32,7 +32,7 @@ database/
 - **Kolom ulid** — tabel entitas dengan route/halaman detail wajib `$table->ulid('ulid')->unique()` (PK tetap `id`). Detail: `docs/development-patterns.md` → **Kunci URL publik (ULID)**.
 - **Factories** — `definition(): array` returns relationships as `Model::factory()`, never hard-coded IDs. Keep the `@extends Factory<Model>` generic for PHPStan.
 - **Idempotent seeders** — use `firstOrCreate` / `updateOrCreate`; re-running `db:seed` must not duplicate rows.
-- **Naming** — sample/demo data seeders end in `SampleDataSeeder`.
+- **Naming** — demo data seeders end in `DemoSeeder` (mayoritas) atau `SampleDataSeeder`; base/reference seeders end in `Seeder`.
 
 ### Seeder Data Rules (MANDATORY)
 

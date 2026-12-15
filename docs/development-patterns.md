@@ -17,7 +17,7 @@ Setiap CRUD module hanya butuh 1 page file (6 lines):
 'use client';
 
 import { createEntityCrudPage } from '@/components/common/EntityCrudPage';
-import { xxxConfig } from '@/utils/entityConfigs';
+import { xxxConfig } from '@/utils/entity-configs/xxx';
 
 export default createEntityCrudPage(xxxConfig);
 ```
@@ -36,7 +36,7 @@ export default createEntityCrudPage(config);
 
 ### Entity Config
 
-Registrasi di `resources/js/utils/entityConfigs.ts`:
+Registrasi di `resources/js/utils/entity-configs/{module}.ts` (satu file per entitas):
 
 **Simple CRUD** (hanya name field):
 
@@ -622,7 +622,7 @@ Issue #1364: root `lang/{en,id}.json` tidak lagi menampung key modul.
 
 ### Frontend
 
-- [ ] Config di `entityConfigs.ts` (simple atau complex)
+- [ ] Config di `utils/entity-configs/{module}.ts` (simple atau complex)
 - [ ] Page file di `pages/{module-slug}/index.tsx`
 - [ ] Route di `app-routes.tsx`
 - [ ] Sibling files: `Columns.tsx`, `Filters.tsx`, `Form.tsx` (pakai `useEntityForm`), `ViewModal.tsx` (pakai `ViewField` + `memo`)
@@ -690,8 +690,8 @@ Migrasi pemanggil dilakukan bertahap per modul (lihat issue #527).
 | Helper                       | Location                                            | Purpose                                  |
 | ---------------------------- | --------------------------------------------------- | ---------------------------------------- |
 | `useEntityForm`              | `hooks/useEntityForm.ts`                            | Eliminates form setup boilerplate        |
-| `createSimpleEntityConfig`   | `utils/entityConfigs.ts`                            | Config for name-only entities            |
-| `createComplexEntityConfig`  | `utils/entityConfigs.ts`                            | Config for multi-field entities          |
+| `createSimpleEntityConfig`   | `utils/entity-configs/shared.ts`                    | Config for name-only entities            |
+| `createComplexEntityConfig`  | `utils/entity-configs/shared.ts`                    | Config for multi-field entities          |
 | `createEntityCrudPage`       | `components/common/EntityCrudPage.tsx`              | Page factory from config                 |
 | `ReportDataTablePage`        | `components/common/ReportDataTablePage.tsx`         | Report page shell                        |
 | `ViewField`                  | `components/common/ViewField.tsx`                   | Consistent field display                 |
