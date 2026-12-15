@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Uploads\PromoteChunkedUploadAction;
+use App\Domain\Company\CompanyScopeResolver;
 use App\Http\Controllers\Crm\OmnichannelConversationController;
 use App\Http\Requests\Crm\SaveOmnichannelChannelRequest;
 use App\Http\Requests\Crm\SendOmnichannelMessageRequest;
@@ -580,7 +581,7 @@ describe('hardening omnichannel M-01/L-01/L-02/I-01', function () {
 
     it('memakai perusahaan default untuk tautan tanpa company_id dan branch_id', function () {
         [$company] = hardeningWorld();
-        $resolver = app(\App\Domain\Company\CompanyScopeResolver::class);
+        $resolver = app(CompanyScopeResolver::class);
 
         expect($resolver->normalizeCompanyId(null))->toBe($company->id);
     });
