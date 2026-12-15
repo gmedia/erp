@@ -40,7 +40,7 @@ Cari komentar terakhir berisi `<!-- checkpoint -->` atau `<!-- claim -->`. Itu p
 
 File berikut **masih** dibaca dari repo — bukan dipindah ke Issues:
 
-- `AGENTS.md` — aturan arsitektur, anti-pattern, workflow, batas ≤3 tool/turn, Sail
+- `AGENTS.md` — aturan arsitektur, anti-pattern, workflow, Tool & Process Concurrency (config-bound), Sail
 - `docs/development-patterns.md` — pola CRUD/report/export/FY
 - `docs/module-registry.md` — metadata test per modul
 - `task.md` — **arsip status lama saja**, jangan dijadikan sumber aktif

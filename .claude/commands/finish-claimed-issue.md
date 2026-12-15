@@ -22,7 +22,7 @@ Baca dulu:
 - Komentar issue #117 via: gh api repos/gmedia/erp/issues/117/comments --jq '.[] | .body'
   (gh issue view --comments mungkin gagal di host ini karena deprecation GraphQL Projects classic — sudah ada fallback REST)
 
-Kerjakan serial, ≤3 tool/turn, sesuai AGENTS.md:
+Kerjakan sesuai AGENTS.md (Tool & Process Concurrency config-bound):
 1. Verifikasi branch aktif masih feat/issue-117-email-notification-approval. Kalau belum, checkout branch itu. Jangan buat branch baru.
 2. Baca issue #117 untuk objective + DoD. Ringkas 1 objective + 1 next action.
 3. Implementasi fitur notifikasi email approval sesuai scope issue:

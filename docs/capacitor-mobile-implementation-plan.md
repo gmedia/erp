@@ -298,7 +298,7 @@ Fase ini adalah **jembatan** agar pengguna iPhone tetap bisa melakukan approval 
 - `rtk git` untuk git; **verifikasi** `git config --get core.hooksPath` → `.githooks`.
 - Semua perintah runtime via `./vendor/bin/sail`. Host tanpa npm/php → perintah mobile juga lewat `sail npm` / CI.
 - **Jangan tunggu CI/CD.**
-- Maksimal 3 tool call per turn; serial setelah interrupt. Tidak ada parallel agent swarm.
+- Concurrency dibatasi config host (`opencode.json`/`omo.jsonc`); parallel tool/subagent/background monitor diperbolehkan dalam batas tersebut. Setelah interrupt, lanjut dari checkpoint issue + `git status`.
 - Rule 0: tanpa `'gmedia'`, domain, tenant, logo, atau nama korporat di kode/UI/migrasi/seeder/test/docs generik. Kecuali identifier infra repo (`gmedia/erp`, `gmedia_erp`).
 - Test group kebab-case, satu group per test. `Sanctum::actingAs()`, `assertJson()` — bukan `actingAs()`/`assertInertia()`.
 - `sail bin duster fix` setelah perubahan PHP; `npm run types` sebelum merge; SonarCloud Web API (`curl`) untuk quality gate.
