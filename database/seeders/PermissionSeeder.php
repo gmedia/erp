@@ -1848,6 +1848,15 @@ class PermissionSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'field_sales_visit',
+                'display_name' => 'Field Sales Visit',
+                'child' => [
+                    ['name' => 'field_sales_visit.create', 'display_name' => 'Create Field Sales Visit', 'child' => []],
+                    ['name' => 'field_sales_visit.edit', 'display_name' => 'Edit Field Sales Visit', 'child' => []],
+                    ['name' => 'field_sales_visit.delete', 'display_name' => 'Delete Field Sales Visit', 'child' => []],
+                ],
+            ],
+            [
                 'name' => 'hr_attendance',
                 'display_name' => 'HR Attendance',
                 'child' => [
