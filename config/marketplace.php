@@ -16,4 +16,16 @@ return [
 
     'adapters' => [],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Ukuran batch sinkronisasi stok/harga
+    |--------------------------------------------------------------------------
+    |
+    | Jumlah maksimum pemetaan produk yang didorong per pemanggilan
+    | MarketplaceStockSyncService / MarketplacePriceSyncService.
+    |
+    */
+
+    'sync_batch_size' => 50,
+
 ];

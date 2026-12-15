@@ -291,6 +291,7 @@ class AppServiceProvider extends ServiceProvider
         $this->registerRateLimiter('portal-auth', 20, $isTesting);
         $this->registerPaymentWebhookRateLimiter($isTesting);
         $this->registerOmnichannelWebhookRateLimiter($isTesting);
+        $this->registerMarketplaceWebhookRateLimiter($isTesting);
         $this->registerBiometricIngestRateLimiter($isTesting);
     }
 
@@ -336,6 +337,21 @@ class AppServiceProvider extends ServiceProvider
             }
 
             return Limit::perMinute(120)->by($request->ip() . '|' . strtolower((string) $request->route('channel')));
+        });
+    }
+
+    /**
+     * Webhook marketplace (T6C-MKT-PR2, #1461): 120/menit per kombinasi IP + ULID koneksi, terpisah dari
+     * `throttle:api` agar badai retry penyedia tidak menghabiskan kuota pengguna internal.
+     */
+    protected function registerMarketplaceWebhookRateLimiter(bool $isTesting): void
+    {
+        RateLimiter::for('marketplace-webhooks', function (Request $request) use ($isTesting) {
+            if ($isTesting) {
+                return Limit::none();
+            }
+
+            return Limit::perMinute(120)->by($request->ip() . '|' . strtolower((string) $request->route('connection')));
         });
     }
 
