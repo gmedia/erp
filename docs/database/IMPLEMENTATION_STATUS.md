@@ -1,26 +1,28 @@
 # Implementation Status — Database Modules
 
-> **Last updated:** 2026-12-14
+> **Last updated:** 2026-12-15
 >
-> **Rilis:** `v2.0.0` (2026-12-14, issue [#1438](https://github.com/gmedia/erp/issues/1438)): Track `6A` `PR1–PR10` ter-merge (`PR10` = [#1440](https://github.com/gmedia/erp/pull/1440), issue [#1422](https://github.com/gmedia/erp/issues/1422)). Sebelumnya `v1.10.0` (interim): Track `6D` `8/8` PR, `5C-2` `PR3` (#1410), iOS ditunda (keputusan pemilik `2026-12-14`). Ringkasan di [CHANGELOG.md](../../CHANGELOG.md) `## [2.0.0]` dan `## [1.10.0]`; panduan upgrade di [docs/upgrade/v1.10-to-v2.0.md](../upgrade/v1.10-to-v2.0.md) dan [docs/upgrade/v1.9-to-v1.10.md](../upgrade/v1.9-to-v1.10.md).
+> **Rilis:** `v2.1.0` (2026-12-15, issue [#1480](https://github.com/gmedia/erp/issues/1480)): Track `6C` CRM Omnichannel (`T6C-CRM-PR1..4`), Field Sales GPS (`T6C-FS-PR1..4`), dan Marketplace (`T6C-MKT-PR1..4`) selesai (12 PR: #1464, #1465, #1466, #1468, #1467, #1469, #1473, #1475, #1472, #1474, #1478, #1479). Sebelumnya `v2.0.0` (2026-12-14, issue [#1438](https://github.com/gmedia/erp/issues/1438)): Track `6A` `PR1–PR10` ter-merge (`PR10` = [#1440](https://github.com/gmedia/erp/pull/1440), issue [#1422](https://github.com/gmedia/erp/issues/1422)); `v1.10.0` (interim): Track `6D` `8/8` PR, `5C-2` `PR3` (#1410), iOS ditunda (keputusan pemilik `2026-12-14`). Ringkasan di [CHANGELOG.md](../../CHANGELOG.md) `## [2.1.0]`, `## [2.0.0]`, dan `## [1.10.0]`; panduan upgrade di [docs/upgrade/v2.0-to-v2.1.md](../upgrade/v2.0-to-v2.1.md), [docs/upgrade/v1.10-to-v2.0.md](../upgrade/v1.10-to-v2.0.md), dan [docs/upgrade/v1.9-to-v1.10.md](../upgrade/v1.9-to-v1.10.md).
 >
-> **Empirical repo baseline:** `main @ eb030176` (2026-12-14, rilis `v2.0.0`) — dihitung ulang dengan perintah
+> **Empirical repo baseline:** `main @ 2280350e` (2026-12-15, rilis `v2.1.0`) — dihitung ulang dengan perintah
 > `find`/`rg` yang dapat diulang (rekursif):
-> `134` berkas route API (`routes/api/*.php`, rekursif), `253` model Eloquent (`app/Models`, rekursif), `173` model
-> memakai `HasPublicUlid` (`rg -l HasPublicUlid app/Models`), `328` migrasi (`database/migrations/*.php`),
-> `90` seeder (`database/seeders`, rekursif), `1.057` berkas `*Test.php` (`tests/Feature` + `tests/Unit`),
-> `150` direktori E2E (`tests/e2e`, tingkat pertama), `82` panduan pengguna (`docs/user-guide-*.md`), dan
-> `188` entri menu (`database/seeders/MenuSeeder.php`: seluruh node `name`, termasuk `child` rekursif; tanpa
+> `139` berkas route API (`routes/api/*.php`, rekursif), `262` model Eloquent (`app/Models`, rekursif), `181` model
+> memakai `HasPublicUlid` (`rg -l HasPublicUlid app/Models`), `334` migrasi (`database/migrations/*.php`),
+> `92` seeder (`database/seeders`, rekursif), `1.084` berkas `*Test.php` (`tests/Feature` + `tests/Unit`),
+> `152` direktori E2E (`tests/e2e`, tingkat pertama), `84` panduan pengguna (`docs/user-guide-*.md`), dan
+> `193` entri menu (`database/seeders/MenuSeeder.php`: seluruh node `name`, termasuk `child` rekursif; tanpa
 > berkas drop-in `database/seeders/menus/`). Spec Playwright web + Android mengikuti `.github/workflows/tests.yml`
 > dengan pengecualian `.github/ci/e2e-excluded.txt` (lihat juga `docs/module-registry.md`).
 >
-> **Baseline sebelumnya:** rilis `v1.9.0` (`main @ 54255951`, 2026-12-14: `131` route, `246` model, `167` model
-> ber-ULID, `318` migrasi, `88` seeder, `1.047` test, `146` direktori E2E, `80` panduan, `175` menu tidak
-> dihitung ulang). Baseline `v1.9.0` awal (`main @ 71324628`, 2026-12-13: `127` route, `175` menu, `80` panduan,
-> `236` model, `305` migrasi, `88` seeder, `157` model ber-ULID, `1.039` test). Angka rilis `v1.8.0`
-> (`main @ b32f40ad`: `113` route, `158` menu, `74` panduan, `187` model, `241` migrasi, `67` seeder). Angka
-> pascabiruprint `204` model dan `80` seeder dihitung tingkat atas; angka `v1.9.0` dihitung rekursif sehingga
-> tidak sebanding langsung tanpa menyebutkan metodenya.
+> **Baseline sebelumnya:** rilis `v2.0.0` (`main @ eb030176`, 2026-12-14: `134` route, `253` model, `173` model
+> ber-ULID, `328` migrasi, `90` seeder, `1.057` test, `150` direktori E2E, `82` panduan, `188` menu). Rilis
+> `v1.9.0` (`main @ 54255951`, 2026-12-14: `131` route, `246` model, `167` model ber-ULID, `318` migrasi, `88`
+> seeder, `1.047` test, `146` direktori E2E, `80` panduan, `175` menu tidak dihitung ulang). Baseline `v1.9.0`
+> awal (`main @ 71324628`, 2026-12-13: `127` route, `175` menu, `80` panduan, `236` model, `305` migrasi, `88`
+> seeder, `157` model ber-ULID, `1.039` test). Angka rilis `v1.8.0` (`main @ b32f40ad`: `113` route, `158` menu,
+> `74` panduan, `187` model, `241` migrasi, `67` seeder). Angka pascabiruprint `204` model dan `80` seeder
+> dihitung tingkat atas; angka `v1.9.0` dihitung rekursif sehingga tidak sebanding langsung tanpa menyebutkan
+> metodenya.
 >
 > **Purpose:** Referensi cepat untuk AI agent dan developer tentang status implementasi setiap modul database. Dokumen ini adalah satu-satunya sumber kebenaran untuk status implementasi — jangan duplikasi informasi ini di file desain individual.
 >
@@ -66,7 +68,7 @@
 | 27 | Audit Logs | — | ✅ Implemented | Read-only + export (`AuditLogController`); recording perubahan entitas |
 | 28 | Notifications | — | ✅ Implemented | In-app + push FCM; device token API |
 | 29 | Device Tokens | — | ✅ Implemented | Registrasi/penghapusan token perangkat (push notification) |
-| 30 | User Guide | — | ✅ Implemented | API `/api/user-guide` untuk halaman Panduan Pengguna (77 user guide) |
+| 30 | User Guide | — | ✅ Implemented | API `/api/user-guide` untuk halaman Panduan Pengguna (84 user guide) |
 | 31 | Social Login | `docs/social-login-design.md` | ✅ Implemented | OAuth state, policy, 2FA, ticket cleanup |
 | 32 | Backup | — | ✅ Implemented | Scheduler `backup:run`/`clean`, hanya database (lihat `routes/console.php`, #694) |
 | 33 | Asisten AI (F0 + F1 + F2) | `docs/ai-assistant-design.md` | ✅ Implemented | `routes/api/assistant.php`, 73 files di `app/Services/Assistant/`, 25 tools (21 read-only F1 + 4 draft actions F2), SSE streaming (`AssistantSseStreamResponder`), local `KnowledgeSearch`; user chat (`AssistantChatPanel`), guide-only O2, & admin usage statistics (`AssistantUsagePanel`, gated `assistant.admin`) di `pages/assistant/`; admin connection & chat test UI (`AssistantSettingsSection` / `AssistantConnectionTestPanel`) di `pages/admin-settings/` |
@@ -97,6 +99,9 @@
 | 58 | Complex Shift Scheduling (`T6D-PR5` #1402, `PR6` #1404) | `docs/user-guide-hrm-talent.md#shift-scheduling` | ✅ Implemented | Pola rotasi, pertukaran shift, dan lembur otomatis di atas `WorkShift`, `AttendanceRecord`, `OvertimeRequest` (`routes/api/shift-scheduling.php`); UI perencana rotasi (`PR6`); E2E `tests/e2e/hrm/shift-scheduling.spec.ts` (#1411) |
 | 60 | Custom Fields & Pivot BI (`T6A-PR1` #1424 … `PR10` #1440 ter-merge; issue #1422) | `docs/roadmap/v1.9-v2.0-roadmap.md` §4.1 | ✅ Implemented (`PR1–PR10` merged, rilis `v2.0.0`) | `custom_field_definitions`, `custom_field_values` (`routes/api/custom-fields.php`); `pivot_report_definitions` + backend pivot BI (`routes/api/pivot-bi.php`); UI `/settings/custom-fields` (`PR5` #1433), form/daftar/filter (`PR6` #1436), ekspor/impor Excel (`PR7` #1437), UI `/reports/pivot-builder` & ekspor Excel (`PR9` #1431); hardening lintas-tenant, demo seeder idempoten, panduan [user-guide-custom-fields-pivot.md](../user-guide-custom-fields-pivot.md), dan E2E (`PR10` #1440) |
 | 59 | Biometric Attendance Connector (`T6D-PR7` #1403, #1406 security) | `docs/user-guide-hrm-talent.md#biometric-attendance` | ✅ Implemented (backend) | `BiometricDevice`, `BiometricAttendanceLog` (`routes/api/biometric.php`, `biometric-ingest.php`); template biometrik tidak disimpan (whitelist payload + batas ukuran #1406); Pest `tests/Feature/Hrm/BiometricAttendanceTest.php` (`biometric`) |
+| 61 | CRM Omnichannel Inbox (`T6C-CRM-PR1..4` #1464, #1465, #1466, #1468) | `docs/user-guide-crm.md` | ✅ Implemented (`4/4` PR merged, rilis `v2.1.0`) | `omnichannel_channels`, `omnichannel_conversations`, `omnichannel_messages` (ULID); `routes/api/omnichannel.php` + `omnichannel-webhooks.php`; adapter WhatsApp Cloud & Email, `PiiPseudonymizer`, ingest masuk idempoten; UI `/crm/inbox` & `/settings/omnichannel-channels`; Pest `tests/Feature/Crm/Omnichannel*Test.php` (9 berkas) + E2E `tests/e2e/crm/omnichannel-*.spec.ts` |
+| 62 | Field Sales GPS Check-in (`T6C-FS-PR1..4` #1467, #1469, #1473, #1475) | `docs/user-guide-field-sales.md` | ✅ Implemented (`4/4` PR merged, rilis `v2.1.0`) | `field_sales_visits`, `field_sales_visit_photos` (ULID); `routes/api/field-sales.php`; check-in/check-out GPS, consent & retensi UU PDP (`FIELD_SALES_RETENTION_MONTHS`), foto chunk upload purpose `field_sales_visit_photo` di disk privat; UI `/field-sales/visits`; `DemoFieldSalesSeeder`; Pest `tests/Feature/FieldSales/` (5 berkas) + E2E `tests/e2e/field-sales/field-sales-visits.spec.ts` |
+| 63 | Marketplace Connectors (`T6C-MKT-PR1..4` #1472, #1474, #1478, #1479) | `docs/user-guide-marketplace.md` | ✅ Implemented (`4/4` PR merged, rilis `v2.1.0`; adapter opsional) | `marketplace_connections`, `marketplace_product_mappings`, `marketplace_order_mappings`, `marketplace_sync_logs` (3 tabel ULID); `routes/api/marketplace.php` + `marketplace-webhooks.php`; sinkron stok/harga/pesanan + webhook publik + log; UI `/marketplace/connections` & detail; `DemoMarketplaceSeeder`; Pest `tests/Feature/Marketplace/` (13 berkas) + E2E `tests/e2e/marketplace/` |
 
 ---
 
@@ -191,6 +196,34 @@ tanpa tabel di-drop pada rentang `6c6c7993..b7dedd6e`):
 `payment_webhook_events`, `portal_accounts`, `ap_disbursement_batches`, `ap_disbursement_batch_items`,
 `pos_terminals`, `pos_auth_sessions`, `pos_shifts`, `pos_orders`, `pos_order_items`, `pos_payments`,
 `pos_refunds`, `pos_refund_items`, `pos_cash_movements`, `pos_stock_variances`.
+
+---
+
+### ✅ Track 6C — CRM Omnichannel, Field Sales GPS Check-in & Marketplace (`v2.1.0`)
+
+**Status:** `v2.1.0` (2026-12-15, issue [#1480](https://github.com/gmedia/erp/issues/1480)); seluruh `12/12` PR Track 6C CRM/Field Sales/Marketplace ter-merge. POS ritel native (`T6C-POS-PR1..14`) sudah dirilis di `v1.9.0`.
+
+| Track / PR | PR GitHub | Cakupan | Status |
+|---|---|---|---|
+| `T6C-CRM-PR1..4` | #1464, #1465, #1466, #1468 | Omnichannel channels/conversations/messages (`ulid`), adapter WhatsApp Cloud & Email, `PiiPseudonymizer`, API inbox + webhook publik, UI `/crm/inbox` & `/settings/omnichannel-channels`; panduan [user-guide-crm.md](../user-guide-crm.md) | ✅ `4/4` merged |
+| `T6C-FS-PR1..4` | #1467, #1469, #1473, #1475 | `field_sales_visits` + `field_sales_visit_photos` (`ulid`), check-in/check-out GPS, consent & retensi UU PDP, foto chunk upload privat, UI `/field-sales/visits`, `DemoFieldSalesSeeder`; panduan [user-guide-field-sales.md](../user-guide-field-sales.md) | ✅ `4/4` merged |
+| `T6C-MKT-PR1..4` | #1472, #1474, #1478, #1479 | `marketplace_connections`, `marketplace_product_mappings`, `marketplace_order_mappings`, `marketplace_sync_logs`, kontrak adapter, sinkron stok/harga/pesanan, webhook publik, UI `/marketplace/connections` & detail, `DemoMarketplaceSeeder`; panduan [user-guide-marketplace.md](../user-guide-marketplace.md) | ✅ `4/4` merged |
+
+**Tabel baru (9):** `omnichannel_channels`, `omnichannel_conversations`, `omnichannel_messages`,
+`field_sales_visits`, `field_sales_visit_photos`, `marketplace_connections`, `marketplace_product_mappings`,
+`marketplace_order_mappings`, `marketplace_sync_logs`.
+
+**Izin baru:** `omnichannel_inbox` (+ `.create|edit|delete`), `field_sales_visit` (+ `.create|edit|delete`),
+`marketplace_connection` (+ `.create|edit|delete|sync`).
+
+**Rute & UI:** `routes/api/omnichannel.php`, `routes/api/omnichannel-webhooks.php`, `routes/api/field-sales.php`,
+`routes/api/marketplace.php`, `routes/api/marketplace-webhooks.php`; halaman
+`resources/js/pages/crm-inbox/`, `resources/js/pages/settings/omnichannel-channels.tsx`,
+`resources/js/pages/field-sales/visits/`, `resources/js/pages/marketplace/connections/`.
+
+**Tes:** Pest `tests/Feature/Crm/Omnichannel*` (9 berkas), `tests/Feature/FieldSales/` (5 berkas),
+`tests/Feature/Marketplace/` (13 berkas); E2E `tests/e2e/crm/omnichannel-*.spec.ts`,
+`tests/e2e/field-sales/field-sales-visits.spec.ts`, `tests/e2e/marketplace/`.
 
 ---
 
@@ -488,6 +521,7 @@ Lihat roadmap kanonis terbaru dan prioritas pengembangan berikutnya di:
 
 | Date | Milestone |
 |------|-----------|
+| 2026-12-15 | Rilis `v2.1.0` (issue [#1480](https://github.com/gmedia/erp/issues/1480)): Track `6C` CRM Omnichannel (`T6C-CRM-PR1..4`), Field Sales GPS (`T6C-FS-PR1..4`), dan Marketplace (`T6C-MKT-PR1..4`) selesai (12 PR: #1464, #1465, #1466, #1468, #1467, #1469, #1473, #1475, #1472, #1474, #1478, #1479); panduan upgrade [docs/upgrade/v2.0-to-v2.1.md](../upgrade/v2.0-to-v2.1.md); baseline empiris `main @ 2280350e`. CI Pest `10` shard / E2E `8` shard (#1477) dan pembaruan docs/agent rules (#1444, #1446–#1449, #1451, #1470). |
 | 2026-12-14 | Rilis interim `v1.10.0` (`CHANGELOG.md` `[1.10.0]`, panduan `docs/upgrade/v1.9-to-v1.10.md`, issue [#1412](https://github.com/gmedia/erp/issues/1412)): Track 6D HRM `8/8` PR ter-merge (#1399–#1411), `5C-2` `PR3` (#1410), keamanan biometrik #1406, penyegaran dokumen #1409, gerbang CI cepat #1425 + audit #1429. iOS `5C-2` ditunda (keputusan pemilik `2026-12-14`). Track 6A masih berjalan dan masuk `v2.0.0`. |
 | 2026-12-14 | Dokumen rilis `v2.0.0` (`CHANGELOG.md` `[2.0.0]`, panduan `docs/upgrade/v1.10-to-v2.0.md`, issue [#1438](https://github.com/gmedia/erp/issues/1438)): Track 6A `PR1–PR9` ter-merge (#1424, #1427, #1430, #1434, #1433, #1436, #1437, #1426, #1431); `PR10` (#1422) in flight dan belum di-merge. |
 | 2026-12-14 | Finalisasi `v2.0.0` (issue [#1441](https://github.com/gmedia/erp/issues/1441)): Track 6A `PR1–PR10` ter-merge; `PR10` = [#1440](https://github.com/gmedia/erp/pull/1440) (suite keamanan lintas-tenant, demo seeder idempoten, panduan [user-guide-custom-fields-pivot.md](../user-guide-custom-fields-pivot.md), E2E). Track 6A selesai dan dirilis di `v2.0.0`. |

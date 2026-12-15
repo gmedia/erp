@@ -14,6 +14,85 @@ Semua `8/8` PR 6D sudah ter-merge dan masuk rilis [1.10.0](#1100---2026-12-14). 
 
 - Lihat bagian *Added* `## [1.10.0]` untuk daftar PR. Tidak ada item 6D yang tersisa di `[Unreleased]`.
 
+## [2.1.0] - 2026-12-15
+
+Rilis `v2.1.0` menutup **Track 6C — CRM Omnichannel, Field Sales GPS Check-in & Marketplace Indonesia** (POS ritel native sudah dirilis di `v1.9.0`). Seluruh migrasi bersifat **aditif**: tabel baru `omnichannel_channels`, `omnichannel_conversations`, `omnichannel_messages`, `field_sales_visits`, `field_sales_visit_photos`, `marketplace_connections`, `marketplace_product_mappings`, `marketplace_order_mappings`, dan `marketplace_sync_logs` beserta izinnya; tidak ada tabel yang di-drop dan tidak ada kolom eksisting yang diubah. Panduan upgrade: [docs/upgrade/v2.0-to-v2.1.md](./docs/upgrade/v2.0-to-v2.1.md). Issue rilis: [#1480](https://github.com/gmedia/erp/issues/1480).
+
+### Added
+
+#### Track 6C — CRM Omnichannel (`T6C-CRM-PR1..PR4`)
+
+- **Skema, model, dan izin omnichannel** (`T6C-CRM-PR1` [#1464](https://github.com/gmedia/erp/pull/1464), issue
+  [#1452](https://github.com/gmedia/erp/issues/1452)): tabel `omnichannel_channels`, `omnichannel_conversations`, dan
+  `omnichannel_messages` (kunci publik `ulid`), serta izin `omnichannel_inbox` beserta anak
+  `omnichannel_inbox.create|edit|delete`.
+- **Adapter kanal, pseudonimisasi PII, dan ingest pesan masuk** (`T6C-CRM-PR2` [#1465](https://github.com/gmedia/erp/pull/1465),
+  issue [#1453](https://github.com/gmedia/erp/issues/1453)): adapter WhatsApp Cloud dan Email, `PiiPseudonymizer`
+  sebelum konten dikirim ke LLM, dan ingest pesan masuk yang idempoten per percakapan.
+- **API inbox dan webhook** (`T6C-CRM-PR3` [#1466](https://github.com/gmedia/erp/pull/1466), issue
+  [#1454](https://github.com/gmedia/erp/issues/1454)): `routes/api/omnichannel.php` (percakapan, pesan, kanal, uji
+  koneksi) dan endpoint publik `GET|POST /api/webhooks/omnichannel/{channel}` dengan rate limiter `omnichannel-webhooks`.
+- **UI inbox dan pengaturan kanal** (`T6C-CRM-PR4` [#1468](https://github.com/gmedia/erp/pull/1468), issue
+  [#1455](https://github.com/gmedia/erp/issues/1455)): halaman `/crm/inbox` dan `/settings/omnichannel-channels`;
+  panduan pengguna [docs/user-guide-crm.md](./docs/user-guide-crm.md).
+
+#### Track 6C — Field Sales GPS Check-in (`T6C-FS-PR1..PR4`)
+
+- **Skema, model, dan izin kunjungan** (`T6C-FS-PR1` [#1467](https://github.com/gmedia/erp/pull/1467), issue
+  [#1456](https://github.com/gmedia/erp/issues/1456)): tabel `field_sales_visits` dan `field_sales_visit_photos`
+  (kunci publik `ulid`), serta izin `field_sales_visit` beserta anak `field_sales_visit.create|edit|delete`.
+- **Aksi dan API kunjungan** (`T6C-FS-PR2` [#1469](https://github.com/gmedia/erp/pull/1469), issue
+  [#1457](https://github.com/gmedia/erp/issues/1457)): check-in/check-out dengan koordinat GPS, consent dan retensi
+  UU PDP (`FIELD_SALES_RETENTION_MONTHS`, default 24 bulan), foto lewat chunk upload purpose
+  `field_sales_visit_photo` di disk privat, serta `routes/api/field-sales.php`.
+- **UI kunjungan** (`T6C-FS-PR3` [#1473](https://github.com/gmedia/erp/pull/1473), issue
+  [#1458](https://github.com/gmedia/erp/issues/1458)): halaman `/field-sales/visits` (daftar, filter, detail, galeri
+  foto, dan linimasa).
+- **Hardening, demo seeder, panduan, dan uji keamanan** (`T6C-FS-PR4` [#1475](https://github.com/gmedia/erp/pull/1475),
+  issue [#1459](https://github.com/gmedia/erp/issues/1459)): suite keamanan lintas-tenant/cabang, `DemoFieldSalesSeeder`
+  idempoten, panduan [docs/user-guide-field-sales.md](./docs/user-guide-field-sales.md), dan E2E Playwright.
+
+#### Track 6C — Marketplace Connectors (`T6C-MKT-PR1..PR4`)
+
+- **Skema, model, dan kontrak adapter** (`T6C-MKT-PR1` [#1472](https://github.com/gmedia/erp/pull/1472), issue
+  [#1460](https://github.com/gmedia/erp/issues/1460)): tabel `marketplace_connections`,
+  `marketplace_product_mappings`, `marketplace_order_mappings`, dan `marketplace_sync_logs`, izin
+  `marketplace_connection` beserta anak `marketplace_connection.create|edit|delete|sync`, serta kontrak
+  `MarketplaceAdapter`.
+- **Layanan sinkronisasi dan ingest webhook** (`T6C-MKT-PR2` [#1474](https://github.com/gmedia/erp/pull/1474), issue
+  [#1461](https://github.com/gmedia/erp/issues/1461)): sinkronisasi stok, harga, dan pesanan; impor pesanan idempoten;
+  log sinkronisasi; serta webhook publik `POST /api/webhooks/marketplace/{connection}` dengan rate limiter
+  `marketplace-webhooks`.
+- **API koneksi dan UI** (`T6C-MKT-PR3` [#1478](https://github.com/gmedia/erp/pull/1478), issue
+  [#1462](https://github.com/gmedia/erp/issues/1462)): `routes/api/marketplace.php`, halaman `/marketplace/connections`
+  dan `/marketplace/connections/{ulid}` (pemetaan produk, log sinkronisasi, dan pemicu sinkron manual).
+- **Hardening, demo seeder, panduan, dan uji keamanan** (`T6C-MKT-PR4` [#1479](https://github.com/gmedia/erp/pull/1479),
+  issue [#1463](https://github.com/gmedia/erp/issues/1463)): suite keamanan lintas-tenant, `DemoMarketplaceSeeder`
+  idempoten, panduan [docs/user-guide-marketplace.md](./docs/user-guide-marketplace.md), dan E2E Playwright.
+
+### Changed
+
+- **Menu baru:** CRM > Field Sales Visits (`/field-sales/visits`), CRM > Omnichannel Inbox (`/crm/inbox`), CRM >
+  Omnichannel Channels (`/settings/omnichannel-channels`), serta Marketplace > Marketplace Connections
+  (`/marketplace/connections`) didaftarkan di `MenuSeeder`.
+- **CI:** Pest dipecah menjadi `10` shard dan E2E menjadi `8` shard (`#1477`, issue
+  [#1476](https://github.com/gmedia/erp/issues/1476)).
+- **Dokumentasi dan aturan agent:** penyegaran README modul dan baseline (`#1444`, issue
+  [#1443](https://github.com/gmedia/erp/issues/1443)), audit markdown scope A–D (`#1446`, `#1447`, `#1448`, `#1449`,
+  issue [#1445](https://github.com/gmedia/erp/issues/1445)), keselarasan dokumen command `.claude` dengan konvensi
+  `Closes #N` (`#1451`, issue [#1450](https://github.com/gmedia/erp/issues/1450)), dan revisi aturan konkurensi
+  config-bound (`#1470` → [#1471](https://github.com/gmedia/erp/pull/1471)).
+
+### Security
+
+- **Field Sales (UU PDP):** persetujuan lokasi wajib, retensi default 24 bulan (`FIELD_SALES_RETENTION_MONTHS`),
+  koordinat dan foto hanya diekspos kepada pengguna berizin `field_sales_visit`, foto disimpan di disk privat tanpa
+  URL publik, serta isolasi data lintas-perusahaan dan lintas-cabang.
+- **Marketplace:** kredensial dan webhook secret disimpan terenkripsi dan write-only, tanda tangan webhook diverifikasi
+  per koneksi, isolasi lintas-tenant, serta rate limit `120` permintaan/menit per IP + ULID.
+- **Omnichannel:** kredensial kanal disimpan terenkripsi dan tidak dikembalikan ke klien, PII dipseudonimkan sebelum
+  dikirim ke LLM, verifikasi webhook per kanal, dan rate limit `120` permintaan/menit per IP + ULID.
+
 ## [2.0.0] - 2026-12-14
 
 Rilis `v2.0.0` menutup **Track 6A — Custom Fields, Form Extensibility & Ad-Hoc Pivot BI** (`T6A-PR1..PR10` seluruhnya ter-merge;

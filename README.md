@@ -10,11 +10,11 @@
 
 This Enterprise Resource Planning (ERP) system is a comprehensive business management platform designed to streamline and integrate core business operations across multiple departments. Built with modern web technologies, the system provides a unified solution for managing financial records, assets, customers, suppliers, products, employees, and organizational branches.
 
-## Cakupan Modul (`v2.0.0`)
+## Cakupan Modul (`v2.1.0`)
 
-Seluruh roadmap Phase 1–4 telah selesai dan ter-merge (`92/92` PR atomik: Phase 1 `16/16`, Phase 2 `23/23`, Phase 3 `19/19`, Phase 4 `34/34`). Sejak `v1.8.0`, rilis `v1.9.0` → `v1.10.0` → `v2.0.0` menambahkan Track 5A–5D (URL ULID, portal & payment gateway/bank H2H, WMS bin/wave, sinkronisasi offline Android, HA/replika baca), Track 6A–6D (custom fields & BI builder, manufaktur lanjutan, POS ritel native, HRM talent & absensi biometrik), serta Business Health Check (BHC) dengan PDF direksi. Ringkasan rilis: [CHANGELOG.md](CHANGELOG.md); peta jalan: [docs/roadmap/v1.9-v2.0-roadmap.md](docs/roadmap/v1.9-v2.0-roadmap.md). Status per modul: [docs/database/IMPLEMENTATION_STATUS.md](docs/database/IMPLEMENTATION_STATUS.md); peta jalan Fase 1–4: [docs/roadmap/module-priority-roadmap.md](docs/roadmap/module-priority-roadmap.md); indeks dokumentasi: [docs/README.md](docs/README.md).
+Seluruh roadmap Phase 1–4 telah selesai dan ter-merge (`92/92` PR atomik: Phase 1 `16/16`, Phase 2 `23/23`, Phase 3 `19/19`, Phase 4 `34/34`). Sejak `v1.8.0`, rilis `v1.9.0` → `v1.10.0` → `v2.0.0` → `v2.1.0` menambahkan Track 5A–5D (URL ULID, portal & payment gateway/bank H2H, WMS bin/wave, sinkronisasi offline Android, HA/replika baca), Track 6A–6D (custom fields & BI builder, manufaktur lanjutan, POS ritel native, CRM omnichannel, Field Sales GPS check-in, konektor marketplace, HRM talent & absensi biometrik), serta Business Health Check (BHC) dengan PDF direksi. Ringkasan rilis: [CHANGELOG.md](CHANGELOG.md); peta jalan: [docs/roadmap/v1.9-v2.0-roadmap.md](docs/roadmap/v1.9-v2.0-roadmap.md). Status per modul: [docs/database/IMPLEMENTATION_STATUS.md](docs/database/IMPLEMENTATION_STATUS.md); peta jalan Fase 1–4: [docs/roadmap/module-priority-roadmap.md](docs/roadmap/module-priority-roadmap.md); indeks dokumentasi: [docs/README.md](docs/README.md).
 
-Baseline empiris `v2.0.0` (`main @ eb030176`): `134` berkas route API, `188` entri menu, `82` panduan pengguna, `253` model, `328` migrasi, `90` seeder, `173` model ber-ULID, `1.057` berkas test, `150` direktori E2E. Angka dihitung rekursif dengan `find`/`rg` pada `routes/api`, `app/Models`, `database/seeders`, dan `tests/Feature` + `tests/Unit`; menu dihitung dari seluruh node `child` di `MenuSeeder` (lihat [IMPLEMENTATION_STATUS.md](docs/database/IMPLEMENTATION_STATUS.md)).
+Baseline empiris `v2.1.0` (`main @ 2280350e`): `139` berkas route API, `193` entri menu, `84` panduan pengguna, `262` model, `334` migrasi, `92` seeder, `181` model ber-ULID, `1.084` berkas test, `152` direktori E2E. Angka dihitung rekursif dengan `find`/`rg` pada `routes/api`, `app/Models`, `database/seeders`, dan `tests/Feature` + `tests/Unit`; menu dihitung dari seluruh node `child` di `MenuSeeder` (lihat [IMPLEMENTATION_STATUS.md](docs/database/IMPLEMENTATION_STATUS.md)).
 
 - [x] Master data: produk, kategori, satuan, pelanggan, pemasok, karyawan, cabang, perusahaan (multi-entitas), gudang.
 - [x] Akuntansi & keuangan: bagan akun berversi, jurnal umum/posting/berulang, tahun fiskal & penutupan periode, kliring antar cabang, rekonsiliasi bank, anggaran, utang usaha (AP), piutang usaha (AR), laporan keuangan, dasbor keuangan & umur piutang/utang.
@@ -41,6 +41,9 @@ Baseline empiris `v2.0.0` (`main @ eb030176`): `134` berkas route API, `188` ent
 - [x] Custom fields bertipe & pivot BI builder (Track 6A): definisi field per modul dan laporan pivot ([panduan](docs/user-guide-custom-fields-pivot.md)).
 - [x] Manufaktur lanjutan (Track 6B): work center, routing, CRP, QC, subkontrak, dan analisis variance ([panduan](docs/user-guide-advanced-manufacturing.md)).
 - [x] POS ritel native (Track 6C): API `/api/pos/v1` ([panduan](docs/user-guide-pos-retail.md)).
+- [x] CRM omnichannel (Track 6C): kotak masuk WhatsApp & Email, kanal per perusahaan, adapter opsional, pseudonimisasi PII, dan webhook masuk ([panduan](docs/user-guide-crm.md)).
+- [x] Field Sales GPS check-in (Track 6C): kunjungan sales dengan koordinat GPS, foto chunk upload di disk privat, consent & retensi UU PDP ([panduan](docs/user-guide-field-sales.md)).
+- [x] Konektor marketplace (Track 6C): koneksi per perusahaan, pemetaan produk, sinkronisasi stok/harga/pesanan, webhook, dan log sinkronisasi ([panduan](docs/user-guide-marketplace.md)).
 - [x] HRM talent & absensi biometrik (Track 6D) ([panduan](docs/user-guide-hrm-talent.md)).
 
 ---

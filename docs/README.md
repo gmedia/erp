@@ -6,12 +6,12 @@ Index for agents and developers. Prefer these paths over inventing new status do
 
 | Doc | Role |
 |-----|------|
-| [../CHANGELOG.md](../CHANGELOG.md) | Catatan rilis (`v2.0.0`, `2026-12-14`; riwayat `v1.10.0`, `v1.9.0`, `v1.8.0`), panduan upgrade on-premise per rilis (terbaru: [upgrade/v1.10-to-v2.0.md](./upgrade/v1.10-to-v2.0.md)) |
+| [../CHANGELOG.md](../CHANGELOG.md) | Catatan rilis (`v2.1.0`, `2026-12-15`; riwayat `v2.0.0`, `v1.10.0`, `v1.9.0`, `v1.8.0`), panduan upgrade on-premise per rilis (terbaru: [upgrade/v2.0-to-v2.1.md](./upgrade/v2.0-to-v2.1.md)) |
 | [development-patterns.md](./development-patterns.md) | Canonical implementation patterns (CRUD, reports, FY auto-select) |
 | [ui-design-rules.md](./ui-design-rules.md) | Aturan UI: page shell, toolbar, tabel, warna status, form, modal |
 | [api-error-codes.md](./api-error-codes.md) | Kode error API dan format respons |
 | [module-registry.md](./module-registry.md) | E2E + Pest registry — **counts = table/YAML rows** |
-| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Implementation status SSOT (baseline `v2.0.0`, `main @ eb030176`: `134` route API, `188` menu, `82` panduan, `253` model, `328` migrasi, `90` seeder) |
+| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Implementation status SSOT (baseline `v2.1.0`, `main @ 2280350e`: `139` route API, `193` menu, `84` panduan, `262` model, `334` migrasi, `92` seeder) |
 | [refactor-sonar-progress.md](./refactor-sonar-progress.md) | **FROZEN** Sonar batch A–G history |
 | [prompt-recommendations.md](./prompt-recommendations.md) | Template prompt untuk agent (create/refactor/test) |
 | `user-guide-*.md` | End-user guides served via `/api/user-guide` — indeks lengkap `84` panduan per domain di bagian [Panduan pengguna](#panduan-pengguna-user-guide-md) |
@@ -20,11 +20,11 @@ Index for agents and developers. Prefer these paths over inventing new status do
 
 | Dokumen | Peran |
 |---------|-------|
-| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Sumber kebenaran status implementasi aktual repositori (baseline `v2.0.0`, Phase 1–4 selesai `92/92` PR: baseline empiris & status seluruh modul) |
+| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Sumber kebenaran status implementasi aktual repositori (baseline `v2.1.0`, Phase 1–4 selesai `92/92` PR: baseline empiris & status seluruh modul) |
 | [roadmap/erp-competitive-analysis.md](./roadmap/erp-competitive-analysis.md) | Analisis kompetitif edisi `v1.8.0` (`main @ 6c6c7993`) dengan snapshot pascabiruprint (§1.4) dan rilis `v1.9.0` (§1.5, `main @ 71324628`): metrik empiris, matriks 12 domain vs 5 ERP pembanding, skor 8 dimensi, kepatuhan 7 pilar regulasi Indonesia, serta keunggulan & celah |
-| [roadmap/v1.9-v2.0-roadmap.md](./roadmap/v1.9-v2.0-roadmap.md) | Peta jalan strategis pasca-`v1.8.0`: rilis `v1.9.0` (migrasi ULID 52 model, portal & payment gateway/bank H2H, WMS bin/wave, mobile offline/iOS, HA) dan `v2.0.0` (custom field & BI, manufaktur lanjutan, CRM omnichannel/POS, HRM talent & biometrik), skor prioritas berbobot & DAG |
+| [roadmap/v1.9-v2.0-roadmap.md](./roadmap/v1.9-v2.0-roadmap.md) | Peta jalan strategis pasca-`v1.8.0`: rilis `v1.9.0` (migrasi ULID 52 model, portal & payment gateway/bank H2H, WMS bin/wave, mobile offline/iOS, HA), `v2.0.0` (custom field & BI, manufaktur lanjutan, POS, HRM talent & biometrik), dan `v2.1.0` (CRM omnichannel, Field Sales GPS, marketplace), skor prioritas berbobot & DAG |
 | [roadmap/dokfin-capability-blueprint.md](./roadmap/dokfin-capability-blueprint.md) | Blueprint arsitektur & backlog PR atomik pemanenan kapabilitas `v1.9.0`–`v2.0.0` (**disetujui & terkunci pemilik `2026-12-10`, #1192**): Payment Gateway adapter (`T5B-PG-PR1..7`), Business Health Check 24 indikator & PDF direksi (`BHC-PR1..7`), strategi mobile Capacitor v8 (`5C-2`), serta backend POS native `/api/pos/v1` (`T6C-POS-PR1..14`) + fork mandiri klien Flutter POS white-label |
-| [roadmap/module-priority-roadmap.md](./roadmap/module-priority-roadmap.md) | Peta jalan kanonis Fase 1–4 (**selesai `92/92` PR pada `v1.8.0`**; Track 5–6 pasca-`v1.8.0` dirilis `v1.9.0`–`v2.0.0`), matriks skor prioritas berbobot, graf DAG, kontrak `company_id`, & Non-Goals |
+| [roadmap/module-priority-roadmap.md](./roadmap/module-priority-roadmap.md) | Peta jalan kanonis Fase 1–4 (**selesai `92/92` PR pada `v1.8.0`**; Track 5–6 pasca-`v1.8.0` dirilis `v1.9.0`–`v2.1.0`), matriks skor prioritas berbobot, graf DAG, kontrak `company_id`, & Non-Goals |
 | [roadmap/platform-differentiation-strategy.md](./roadmap/platform-differentiation-strategy.md) | Strategi diferensiasi on-premise Fase 2–4: Asisten AI (optimasi token/SSE/F2), Mobile Barcode/Offline, & Hub Fase 4 |
 | [roadmap/phase-1a-tax-coretax-blueprint.md](./roadmap/phase-1a-tax-coretax-blueprint.md) | Cetak biru teknis Track 1A: Tax Engine data-driven, dual-mode jurnal `v1.4.0`, Faktur Pajak/Bupot, & ekspor Coretax DJP (`T1A-PR1`–`T1A-PR8`) |
 | [roadmap/phase-1b-o2c-pricing-blueprint.md](./roadmap/phase-1b-o2c-pricing-blueprint.md) | Cetak biru teknis Track 1B: `document_sequences`, `ProductPrice` V2, & Order-to-Cash barang/jasa (`T1B-PR1`–`T1B-PR8`) |
@@ -109,7 +109,7 @@ Seluruh `84` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna
 | Panduan | Topik |
 |---------|-------|
 | [user-guide-sales-o2c.md](./user-guide-sales-o2c.md) | Order-to-Cash (O2C) Penjualan |
-| [user-guide-crm.md](./user-guide-crm.md) | CRM (Prospek & Peluang) |
+| [user-guide-crm.md](./user-guide-crm.md) | CRM (Prospek, Peluang, Kotak Masuk Omnichannel & Kanal) |
 | [user-guide-field-sales.md](./user-guide-field-sales.md) | Kunjungan Field Sales (GPS Check-in, Foto, Consent & Retensi UU PDP) |
 | [user-guide-marketplace.md](./user-guide-marketplace.md) | Marketplace (Koneksi, Pemetaan Produk, Sinkronisasi Stok/Harga/Pesanan, Webhook & Log) |
 | [user-guide-subscriptions.md](./user-guide-subscriptions.md) | Langganan Berulang (Paket, Langganan Pelanggan, Penagihan Berkala & Analitik MRR) |
@@ -205,6 +205,7 @@ Seluruh `84` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna
 
 | Doc | Role |
 |-----|------|
+| [upgrade/v2.0-to-v2.1.md](./upgrade/v2.0-to-v2.1.md) | Panduan upgrade on-premise `v2.0.0 → v2.1.0` (migrasi aditif Track 6C CRM omnichannel, Field Sales GPS, Marketplace, verifikasi, rollback) |
 | [upgrade/v1.10-to-v2.0.md](./upgrade/v1.10-to-v2.0.md) | Panduan upgrade on-premise `v1.10.0 → v2.0.0` (migrasi aditif Track 6A, verifikasi, rollback) |
 | [upgrade/v1.9-to-v1.10.md](./upgrade/v1.9-to-v1.10.md) | Panduan upgrade on-premise `v1.9.0 → v1.10.0` (Track 6D HRM) |
 | [upgrade/v1.8-to-v1.9.md](./upgrade/v1.8-to-v1.9.md) | Panduan upgrade on-premise `v1.8.0 → v1.9.0` (backup, migrasi, backfill ULID, seeder, verifikasi, rollback) |
@@ -231,4 +232,4 @@ Koordinasi aktif sejak 2026-11-17 berada di **https://github.com/gmedia/erp/issu
 - `task.changelog.md` — changelog produk
 - `task.handoff-archive.md` — arsip handoff E2E
 
-Rute API dipisah per modul: setiap modul punya berkas sendiri di `routes/api/{module-slug}.php` (`113` berkas) yang didaftarkan secara eksplisit lewat `require __DIR__ . '/api/{module-slug}.php';` di `routes/api.php` (bukan auto-include; berkas yang tidak di-`require` tidak akan termuat).
+Rute API dipisah per modul: setiap modul punya berkas sendiri di `routes/api/{module-slug}.php` (`139` berkas) yang didaftarkan secara eksplisit lewat `require __DIR__ . '/api/{module-slug}.php';` di `routes/api.php` (bukan auto-include; berkas yang tidak di-`require` tidak akan termuat).
