@@ -61,7 +61,7 @@ Pemilihan skill: [skills/DECISION.md](./skills/DECISION.md).
 |-------|--------------|---------------------|
 | `refactor-safe` | rename, move, split, merge, delete, refactor lintas file | typo lokal, styling kecil, edit satu file tanpa dependency risk |
 
-Catatan: `AGENTS.md` membatasi subagent (default 0, maks 1) demi stabilitas host — pakai hanya bila diminta user.
+Catatan: subagent boleh dipakai sesuai kebutuhan (riset, refactor aman, monitoring latar); concurrency dibatasi config host `opencode.json`/`omo.jsonc`.
 
 ## Hemat Token
 

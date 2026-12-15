@@ -22,7 +22,7 @@ Baca dulu:
 
 Ikuti checklist verifikasi server kedua di issue #119, pakai issue kecil #117 (notifikasi email approval) sebagai objek uji. FOKUS ke mekanisme koordinasi, JANGAN mulai mengerjakan fitur penuh.
 
-Lakukan langkah ini sekali, serial (batas ≤3 tool/turn sesuai AGENTS.md):
+Lakukan langkah ini sekali, sesuai AGENTS.md (Tool & Process Concurrency config-bound):
 1. git checkout main && git pull --ff-only
 2. gh auth status  → laporkan akun yang terdeteksi. Harus oppytut.
 3. git config user.name && git config user.email → kalau kosong, set dari git log -1 --format='%an <%ae>'

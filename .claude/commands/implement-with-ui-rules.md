@@ -26,7 +26,7 @@ Baca dulu, SEBELUM menulis kode:
 5. Issue #115 via gh api repos/gmedia/erp/issues/115/comments --jq '.[] | .body'
    (fallback REST; gh issue view --comments bisa gagal)
 
-Lakukan serial, ≤3 tool/turn:
+Ikuti AGENTS.md Tool & Process Concurrency (config-bound):
 1. Verifikasi branch (klaim dulu dengan /claim-issue bila belum).
 2. Tulis 1 paragraf ringkas di komentar issue #115 SEBELUM coding, berisi:
    - Aturan UI Bagian 2 mana yang relevan (sebut ID/nomor, mis. 2.6 Form, 2.7 Modal, 2.5 warna)

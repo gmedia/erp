@@ -46,7 +46,7 @@ For every **navigable** page in `docs/module-registry.md` (aligned with MenuSeed
 
 ## 3. Hard constraints (host + OpenCode)
 
-Host profile (typical): ~8 GiB RAM, 4 CPU, swap in use; free memory often **2–4 GiB**. OpenCode dies if process fan-out is high.
+Host profile (typical): ~8 GiB RAM, 4 CPU, swap in use; free memory often **2–4 GiB**. Keep process fan-out within host config limits (`opencode.json`/`omo.jsonc`); see AGENTS.md Tool & Process Concurrency.
 
 | Rule | Requirement |
 |------|-------------|
@@ -244,7 +244,7 @@ Aggregate **top shared** vs **page-specific**. Prefer one epic doc over 85 GitHu
 - [ ] `FINDINGS.md` + `BACKLOG.md` triaged P0–P3  
 - [ ] At least one shared-shell PR if Wave 1 found repeated patterns  
 - [ ] No route/permission regressions from visual work  
-- [ ] Host not double-stacked; process budget respected  
+- [ ] Host not double-stacked; concurrency within host config limits (`opencode.json`/`omo.jsonc`), no simultaneous Pest processes
 
 **Rough calendar (serial, part-time):** setup + waves 1–5 ≈ **1–2 weeks**; implementation redesign extra.
 
@@ -254,7 +254,7 @@ Aggregate **top shared** vs **page-specific**. Prefer one epic doc over 85 GitHu
 
 | Risk | Mitigation |
 |------|------------|
-| OOM / OpenCode kill | workers=1, small batches, memory check, no agent swarms |
+| OOM / OpenCode kill | workers=1, small batches, memory check, concurrency bounded by host config (`opencode.json`/`omo.jsonc`) |
 | 403 / blank SPA | full-perm user; manifest fail |
 | Empty data misread as bad UX | note dataset in manifest |
 | Missing Vite assets | use existing container build; no second npm dev |
@@ -282,7 +282,7 @@ Aggregate **top shared** vs **page-specific**. Prefer one epic doc over 85 GitHu
 ```
 Read your claimed issue at gmedia/erp/issues (gh issue view N --comments; fallback: gh api repos/gmedia/erp/issues/N/comments --jq '.[] | .body', marker <!-- checkpoint -->), then docs/visual-audit-plan.md (this file). task.md is deprecated.
 Do NOT capture all 85 pages in one session.
-Respect AGENTS.md process budget (≤3 tools/turn, serial).
+Follow AGENTS.md Tool & Process Concurrency (config-bound via `opencode.json`/`omo.jsonc`; parallel tools/subagents/background monitors allowed within limits).
 Host RAM limited: 1 browser worker, batch 3–5 screenshots per review agent.
 Next executable step unless the issue says otherwise: Wave 0 setup, then Wave 1 only.
 Base URL: http://127.0.0.1:82/ — check /up before browser work.

@@ -69,7 +69,7 @@ Guard **fail-open** saat `gh` tidak tersedia/offline, jadi pekerjaan tanpa jarin
 
 ## 4. Kerjakan & buka PR
 
-- Ikuti konvensi `AGENTS.md` (≤3 tool/turn, serial, Sail, Sanctum, dll).
+- Ikuti konvensi `AGENTS.md` (Tool & Process Concurrency config-bound, Sail, Sanctum, dll).
 - PR description wajib memuat `Closes #N` dan template handoff (What was done / Files changed / Verification / Next steps).
 - Setelah `gh pr create`, workflow `issue-lifecycle.yml` otomatis mengganti label ke `status:in-review`. Saat PR di-merge → issue ditutup otomatis dan label menjadi `status:done`.
 

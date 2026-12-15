@@ -9,60 +9,25 @@
 2. **One task = one branch** (`feat/*` or `fix/*`) = **one MR/PR.**
 3. **Every MR must have a handoff** (what was done, files changed, next steps).
 4. **Session start: process open MRs first** — merge if green, fix if red.
-5. **Process budget (OpenCode stability) — HARD LIMIT.** Parallel tool/agent fan-out kills the host session. Follow **Tool & Process Concurrency** below with zero exceptions.
+5. **Config-bound concurrency.** Concurrency is bounded by host config (`opencode.json` + `omo.jsonc`: `background_task.defaultConcurrency`, `modelConcurrency`). The old OpenCode-kill hard limit is retired; parallel tools/subagents/background tasks are allowed within those limits, including background monitors for CI/merge waits so chat stays responsive; subagents are allowed for orchestrator and rented-server workers; never run two Pest processes simultaneously on the same host. Detail: **Tool & Process Concurrency** below.
 6. **Seeder data harus realistis (WAJIB).** Data demo tidak boleh menampilkan penanda seperti `sample`, `dummy`, `test`, `contoh`, atau `lorem` di field yang dilihat pengguna (kode, nama, tujuan, catatan, plat, SIM). Pakai format produksi (mis. `VL-2026-0001`, `B 1234 XYZ`, `Budi Santoso`). Seeder wajib idempoten, mencakup semua stage workflow, konsisten dengan source of truth (approval/pipeline), dan membersihkan data demo lama bila format kode berubah. Detail: `database/AGENTS.md` → **Seeder Data Rules (MANDATORY)**.
 7. **Semua komponen UI wajib memakai shadcn-ui (WAJIB).** Gunakan primitives yang sudah ada di `resources/js/components/ui/*` (Button, Input, Select, Dialog, Tabs, DropdownMenu, Calendar, dll.) sebelum membuat elemen HTML mentah. Untuk kebutuhan khusus, buat wrapper di `components/common`/`components/vehicle-loans` yang tetap memakai primitives shadcn; jangan menambah UI library baru tanpa persetujuan. Contoh: date-time picker memakai `Input`, upload memakai `Button` + `Input`, bukan `<input type=file>` polos.
 8. **Ikon sidebar/modul wajib terdaftar di icon-map (WAJIB).** Setiap menu di `database/seeders/MenuSeeder.php` — termasuk semua child menu — wajib memakai nama ikon Lucide yang valid dan **wajib** ditambahkan ke **dua tempat** di `resources/js/lib/icon-map.ts`: import dari `lucide-react` dan entry di `iconMap`. Jangan mengandalkan fallback `CircleHelp`; fallback hanya jaring pengaman agar sidebar tidak kosong. Saat menambah/mengubah menu, jalankan `npm run check:menu-icons` dan pastikan hasilnya `0 missing`; audit ikon adalah bagian dari Definition of Done, bukan task terpisah. Contoh benar: `CarFront`, `ClipboardPlus`, `ChartNoAxesCombined`, `ShieldCheck` untuk family Vehicle Loans.
 9. **Unggah berkas wajib chunk upload lewat backend (WAJIB, #813/#812).** Setiap fitur baru yang menerima berkas memakai `useChunkedUpload` + `ChunkedFileInput` (klien → `POST /api/uploads` → `PUT /api/uploads/{id}/chunks/{n}` → `POST /api/uploads/{id}/complete` → token), lalu form submit hanya mengirim `upload_id`. Backend memvalidasi token dengan `UploadTokenRule` dan memindahkan berkas lewat `PromoteChunkedUploadAction` di dalam transaksi bisnis. **DILARANG** `file`/`mimes:`/`max:` multipart langsung di FormRequest baru, **DILARANG** presigned URL atau unggah langsung ke object storage dari klien. Purpose wajib didaftarkan di `config/uploads.php` (ekstensi, MIME, ukuran maks, folder). Detail: `docs/development-patterns.md` → **Unggah berkas**.
 10. **Kunci URL publik wajib ULID (WAJIB, #817/#819).** Entitas baru yang punya route API atau halaman detail wajib memiliki kolom publik `ulid` (char 26, unique, diisi otomatis) dan memakainya sebagai route key; PK `bigint` tetap untuk FK dan relasi. Pakai trait `App\Models\Concerns\HasPublicUlid` (sudah mencakup `HasUlids`, `uniqueIds(): ['ulid']`, dan `getRouteKeyName(): 'ulid'`); jangan menduplikasi ketiganya di model. Contoh: `app/Models/Asset.php`. URL API dan SPA memakai `ulid`; **DILARANG** `${item.id}` di path URL atau tautan (navigate, href, `targetUrl` notifikasi, deep link). JSON tetap memuat `id` + `ulid`; FK di payload dan AsyncSelect tetap id numerik. ULID **bukan** kontrol akses: `show/update/destroy` tetap diotorisasi permission dan cabang. Detail: `docs/development-patterns.md` → **Kunci URL publik (ULID)**.
 
-## Tool & Process Concurrency (HARD — prevents OpenCode kill)
+## Tool & Process Concurrency (config-bound)
 
-> OpenCode has repeatedly been killed when the agent fired many tools/subagents in one turn. Prefer **serial** work. Throughput is secondary to session survival.
+> Concurrency is bounded by host config (`opencode.json` + `omo.jsonc`: `background_task.defaultConcurrency`, `modelConcurrency`), not by a fixed per-turn tool cap. This section is guidance, not a hard cap.
 
-### Hard limits (per assistant turn)
+- Parallelize independent reads/searches/tool calls/subagents when useful; keep fan-out purposeful (no duplicate work or redundant swarms).
+- `run_in_background=true` is allowed for long waits (CI, mergers, monitoring) so the main chat stays responsive.
+- Subagents are allowed on orchestrator AND rented-server workers (research, safe refactor, background monitoring).
+- Related edits sequential; independent edits may be parallel if non-overlapping.
+- Never run two Pest processes simultaneously on the same host (shared `testing` DB).
+- After an interrupt, resume from the claimed issue checkpoint (`gh issue view N --comments`, marker `<!-- checkpoint -->`; fallback: `gh api repos/gmedia/erp/issues/N/comments --jq '.[] | .body'`) + `git status`.
 
-| Kind | Max per turn | Notes |
-|------|--------------|-------|
-| Total tool calls | **3** | Prefer **1–2**. Never “spray” reads/greps. |
-| Background `task` / explore / librarian | **0 default** | Use only if user explicitly asks for parallel research. Max **1** if used. |
-| `run_in_background=true` | **Avoid** | Prefer sync, single agent. |
-| Simultaneous file reads | **1–2** | Do not batch 5–10 `Read` calls. |
-| Simultaneous bash / git / gh | **1** | Chain with `&&` in one shell if sequential steps needed. |
-| SonarCloud API (`curl`) | **1** | One call, then reason; next call only if needed. MCP servers are not used. |
-
-### Required workflow
-
-1. **One file at a time** for edits: read → edit → next file. Never parallel multi-file edit batches.
-2. **One search at a time**: one `grep`/`glob`/`bash`, use results, then next search.
-3. **No parallel subagent swarms** for “explore everything”. Main agent greps/reads directly for small scopes.
-4. **After any kill / interrupt**: resume with **strict serial** mode (1 tool per step) until the task finishes.
-5. **When in doubt**: fewer tools. Incomplete progress + alive session > full plan + dead OpenCode.
-
-### Explicitly forbidden
-
-- ❌ 5+ tool calls in a single assistant message
-- ❌ Multiple `task(subagent_type="explore"|"librarian")` in parallel
-- ❌ Parallel `Read` of many files “to save time”
-- ❌ Parallel Sonar + git + file reads + explore agents together
-- ❌ Spawning agents for work the main agent can do with one `grep`/`Read`
-
-### Allowed exceptions (still keep total ≤ 3 tools)
-
-- Two independent **tiny** reads of known paths (e.g. two line ranges already identified)
-- One `git status`/`log` combined in a **single** bash script
-- User explicitly orders parallel research (“fire explore agents”)
-
-### Post-kill recovery (MANDATORY)
-
-1. After OpenCode kill / interrupt: **strict serial** — **1 tool call per assistant turn** until the interrupted task is finished or stable.
-2. Do **not** re-fire explore/librarian/oracle swarms to “catch up”.
-3. Resume from claimed GitHub Issue (`gh issue view N --comments`, marker `<!-- checkpoint -->`; fallback bila gagal: `gh api repos/gmedia/erp/issues/N/comments --jq '.[] | .body'`) + `git status` only; re-apply unfinished edits **one file at a time**. `task.md` is deprecated.
-4. Prefer completing a small shippable slice (commit/PR) over re-planning the whole theme.
-
-### Why this exists
-
-Host RAM/CPU is limited. Parallel `Read`/`Edit`/`task` batches have **killed OpenCode mid-T5** (and earlier sessions). Session survival > agent throughput.
+History: earlier unbounded fan-out killed OpenCode mid-T5; it is now mitigated at config level (`opencode.json` / `omo.jsonc`), so this section is guidance, not a hard cap.
 
 ### E2E: Playwright di host, Laravel tetap di Docker
 
@@ -224,7 +189,7 @@ Guard menolak push dari branch tanpa pola `<type>/issue-N-slug`, issue belum `st
 - ❌ Empty MR descriptions
 - ❌ Force-push or rebase shared branches
 - ❌ Using raw `git` directly — always use `rtk git`
-- ❌ **Multi-process fan-out** (many tools/agents in one turn) — kills OpenCode; see **Tool & Process Concurrency**
+- ❌ Unbounded fan-out beyond host config limits — see **Tool & Process Concurrency**
 
 ## Agent Tooling (OpenCode & Claude CLI — tanpa MCP)
 

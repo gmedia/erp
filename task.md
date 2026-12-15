@@ -38,7 +38,7 @@
 - Mass Wave 2 (85 leaves)  
 - Commit `e2e/`  
 - Wait on CI  
-- >3 tools/turn  
+- Fan-out beyond host config limits (`opencode.json`/`omo.jsonc`)
 - Merge home into financial dashboard  
 - Redirect `/` to FD  
 - Force-add `opencode.json` unless policy changes

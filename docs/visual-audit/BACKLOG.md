@@ -112,7 +112,7 @@ Kerjakan berurutan G1 → G7.
 - Prefer shared chrome over per-module hacks
 - Re-capture only **exception** surfaces later — not 85 leaves
 - PNGs stay gitignored; cite paths in MR description
-- Agents: **AGENTS.md Tool & Process Concurrency** (≤3 tools/turn; post-kill = 1 tool/turn)
+- Agents: **AGENTS.md Tool & Process Concurrency** (config-bound via `opencode.json`/`omo.jsonc`; parallel tools/subagents/background monitors allowed within host limits)
 
 ## Harness route selection
 
