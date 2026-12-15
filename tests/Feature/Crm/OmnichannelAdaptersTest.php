@@ -284,7 +284,7 @@ describe('WhatsAppCloudAdapter', function () {
         expect($adapter->testConnection($channel))->toBeFalse();
     });
 
-    it('mengenali channelType whatsapp dan memverifikasi webhook tanpa mode atau tanda tangan', function () {
+    it('mengenali channelType whatsapp dan menolak webhook tanpa app_secret atau tanda tangan', function () {
         $adapter = new WhatsAppCloudAdapter;
         expect($adapter->channelType())->toBe(OmnichannelChannel::TYPE_WHATSAPP);
 
@@ -302,7 +302,7 @@ describe('WhatsAppCloudAdapter', function () {
         expect($adapter->verifyWebhook($unsubscribe, $channel))->toBeFalse()
             ->and($adapter->verifyWebhook($tokenOnly, $channel))->toBeTrue()
             ->and($adapter->webhookChallenge($tokenOnly, $channel))->toBe('abc')
-            ->and($adapter->verifyWebhook($plain, $channel))->toBeTrue();
+            ->and($adapter->verifyWebhook($plain, $channel))->toBeFalse();
 
         $channelWithoutToken = omnichannelWhatsAppChannel(['config' => ['verify_token' => null]]);
         expect($adapter->verifyWebhook($tokenOnly, $channelWithoutToken))->toBeFalse();
@@ -619,7 +619,7 @@ describe('EmailChannelAdapter', function () {
             ])))->toBeFalse();
     });
 
-    it('mengenali channelType email dan memverifikasi webhook dengan secret, token, atau tanpa konfigurasi', function () {
+    it('mengenali channelType email dan memverifikasi webhook dengan secret, token, atau gagal tertutup', function () {
         $adapter = new EmailChannelAdapter;
         expect($adapter->channelType())->toBe(OmnichannelChannel::TYPE_EMAIL);
 
@@ -627,7 +627,7 @@ describe('EmailChannelAdapter', function () {
             'config' => [],
             'credentials' => [],
         ]);
-        expect($adapter->verifyWebhook(HttpRequest::create('/webhooks/email', 'POST'), $open))->toBeTrue();
+        expect($adapter->verifyWebhook(HttpRequest::create('/webhooks/email', 'POST'), $open))->toBeFalse();
 
         $secretChannel = OmnichannelChannel::factory()->email()->create([
             'config' => ['webhook_secret' => 'rahasia-webhook'],

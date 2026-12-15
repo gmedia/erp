@@ -136,6 +136,7 @@ async function createInboxFixture(
                 smtp_host: 'smtp.example.com',
                 smtp_username: `inbox.${suffix}@example.com`,
                 smtp_password: 'rahasia-e2e',
+                webhook_secret: 'rahasia-webhook-e2e',
             },
             is_active: true,
         },

@@ -200,6 +200,31 @@ return [
             'max_kb' => 10240,
         ],
 
+        // Lampiran balasan omnichannel (issue #1489). Disk privat: berkas hanya dibaca
+        // server untuk dilampirkan ke email atau diunggah ke penyedia pesan, tidak
+        // pernah diakses lewat URL publik. Batas 10 MB.
+        'omnichannel_attachment' => [
+            'folder' => 'omnichannel/attachments',
+            'disk' => 'export_private',
+            'extensions' => ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'txt', 'csv', 'doc', 'docx', 'xls', 'xlsx'],
+            'mimes' => [
+                'application/pdf',
+                'image/png',
+                'image/jpeg',
+                'image/webp',
+                'text/plain',
+                'text/csv',
+                'application/msword',
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                'application/vnd.ms-excel',
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'application/zip',
+                'application/x-ole-storage',
+                'application/CDFV2',
+            ],
+            'max_kb' => 10240,
+        ],
+
         // Lampiran proyek (T4C-PR1, #1073): kontrak, SOW, dan dokumen pendukung. Disk ekspor, batas 10 MB.
         'project_attachment' => [
             'folder' => 'projects/attachments',

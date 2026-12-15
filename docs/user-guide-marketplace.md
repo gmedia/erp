@@ -200,6 +200,7 @@ Karakteristik webhook:
 
 - **Tanpa sesi/auth pengguna.** ULID koneksi menentukan perusahaan; verifikasi dilakukan per
   koneksi oleh adapter penyedia (mis. HMAC atas body mentah dengan `webhook_secret` koneksi).
+  Koneksi tanpa `webhook_secret` ditolak **401** dan adapter wajib fail-closed.
 - Tanda tangan tidak valid, tidak ada, atau memakai rahasia koneksi lain ditolak **401**
   `Unauthorized.` tanpa menulis sales order, pelanggan, pemetaan, maupun log.
 - Koneksi nonaktif, ULID tidak dikenal, atau penyedia tanpa adapter menghasilkan **404** tanpa efek

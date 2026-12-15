@@ -21,6 +21,11 @@ interface OmnichannelChannelAdapter
     /**
      * Memverifikasi webhook masuk. Untuk WhatsApp GET challenge, adapter juga
      * menyediakan webhookChallenge() untuk mengembalikan nilai hub.challenge.
+     *
+     * Kontrak fail-closed: adapter WAJIB mengembalikan false bila rahasia/token
+     * verifikasi tidak dikonfigurasi, kosong, hilang, atau tidak cocok. Jangan pernah
+     * mengembalikan true secara default. Verifikasi POST harus memakai HMAC atas
+     * body mentah (mis. X-Hub-Signature-256) dengan perbandingan timing-safe.
      */
     public function verifyWebhook(Request $request, OmnichannelChannel $channel): bool;
 

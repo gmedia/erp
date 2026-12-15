@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Crm;
 
 use App\Models\OmnichannelMessage;
+use App\Services\Omnichannel\PiiPseudonymizer;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -21,6 +22,15 @@ class OmnichannelMessageResource extends JsonResource
     public function toArray(Request $request): array
     {
         $message = $this->resource;
+        $metadata = $message->metadata;
+
+        if (is_array($metadata)) {
+            $names = is_string($message->sender_name) && trim($message->sender_name) !== ''
+                ? [$message->sender_name]
+                : [];
+            $metadata = (new PiiPseudonymizer('message:' . $message->ulid))
+                ->pseudonymizeArray($metadata, null, $names);
+        }
 
         return [
             'id' => $message->id,
@@ -32,7 +42,7 @@ class OmnichannelMessageResource extends JsonResource
             'body' => $message->body,
             'attachments' => $message->attachments,
             'external_message_id' => $message->external_message_id,
-            'metadata' => $message->metadata,
+            'metadata' => $metadata,
             'pii_redacted' => (bool) $message->pii_redacted,
             'sent_at' => $message->sent_at?->toIso8601String(),
             'created_at' => $message->created_at?->toIso8601String(),

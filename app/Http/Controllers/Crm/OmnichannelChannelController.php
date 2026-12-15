@@ -86,6 +86,7 @@ class OmnichannelChannelController extends Controller
             $request,
             SaveOmnichannelChannelRequest::rulesFor(true, $companyId),
         );
+        SaveOmnichannelChannelRequest::assertActiveWebhookConfiguration($validated);
 
         $requestedValidatedBranchId = $validated['branch_id'] ?? null;
         $branchId = $this->resolveBranchScope(
@@ -119,6 +120,7 @@ class OmnichannelChannelController extends Controller
             $request,
             SaveOmnichannelChannelRequest::rulesFor(false, $companyId, (int) $channel->getKey()),
         );
+        SaveOmnichannelChannelRequest::assertActiveWebhookConfiguration($validated, $channel);
 
         if (array_key_exists('branch_id', $validated)) {
             if ($this->resolveBranchScope(null) !== null) {

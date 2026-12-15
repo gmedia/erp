@@ -1,5 +1,9 @@
 {
     "omnichannel.link_scope_mismatch": "Data yang dipilih bukan milik perusahaan dan cabang yang sama dengan percakapan.",
+    "omnichannel.assignee_scope_mismatch": "Penanggung jawab yang dipilih bukan milik perusahaan dan cabang yang sama dengan percakapan.",
+    "omnichannel.app_secret_required": "App Secret minimal 8 karakter wajib diisi untuk kanal WhatsApp yang aktif.",
+    "omnichannel.webhook_secret_required": "Webhook Secret atau Verify Token minimal 8 karakter wajib diisi untuk kanal email yang aktif.",
+    "omnichannel.base_url_not_allowed": "Override base_url per kanal tidak diizinkan.",
     "omnichannel.send_failed": "Gagal mengirim pesan omnichannel.",
     "page.omnichannel_inbox.title": "Kotak Masuk Omnichannel",
     "page.omnichannel_inbox.description": "Tangani percakapan WhatsApp dan email dengan pelanggan lalu tautkan ke data CRM.",
@@ -88,6 +92,7 @@
     "page.omnichannel_channels.form_whatsapp_section": "Konfigurasi WhatsApp",
     "page.omnichannel_channels.form_phone_number_id": "Phone Number ID",
     "page.omnichannel_channels.form_access_token": "Access Token",
+    "page.omnichannel_channels.form_app_secret": "App Secret",
     "page.omnichannel_channels.form_verify_token": "Verify Token",
     "page.omnichannel_channels.form_api_version": "Versi API",
     "page.omnichannel_channels.form_email_section": "Konfigurasi Email",

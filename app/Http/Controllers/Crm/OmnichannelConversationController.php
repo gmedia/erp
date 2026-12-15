@@ -19,6 +19,7 @@ use App\Models\CrmLead;
 use App\Models\CrmOpportunity;
 use App\Models\Customer;
 use App\Models\OmnichannelConversation;
+use App\Models\User;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -103,6 +104,7 @@ class OmnichannelConversationController extends Controller
         $validated = $this->validateCrmPayload($request, UpdateOmnichannelConversationRequest::rulesFor());
 
         $this->assertLinksMatchConversation($conversation, $validated);
+        $this->assertAssigneeInConversationScope($conversation, $validated);
         $conversation->update($validated);
 
         return $this->present($conversation);
@@ -143,6 +145,51 @@ class OmnichannelConversationController extends Controller
         }
 
         return (new OmnichannelMessageResource($message))->response()->setStatusCode(201);
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    private function assertAssigneeInConversationScope(OmnichannelConversation $conversation, array $validated): void
+    {
+        if (! array_key_exists('assigned_user_id', $validated) || $validated['assigned_user_id'] === null) {
+            return;
+        }
+
+        $user = User::query()
+            ->with(['employee.currentEmployment.branch'])
+            ->find((int) $validated['assigned_user_id']);
+
+        if ($user === null) {
+            throw ValidationException::withMessages([
+                'assigned_user_id' => [__('omnichannel.assignee_scope_mismatch')],
+            ]);
+        }
+
+        $resolver = app(CompanyScopeResolver::class);
+        $defaultCompanyId = $resolver->defaultCompanyId();
+        $conversationCompanyId = $conversation->company_id !== null
+            ? (int) $conversation->company_id
+            : $defaultCompanyId;
+        $userCompanyId = $resolver->userCompanyId($user) ?? $defaultCompanyId;
+
+        if ($conversationCompanyId !== null && $userCompanyId !== $conversationCompanyId) {
+            throw ValidationException::withMessages([
+                'assigned_user_id' => [__('omnichannel.assignee_scope_mismatch')],
+            ]);
+        }
+
+        $userBranchId = $user->employee?->currentEmployment?->branch_id;
+
+        if (
+            $conversation->branch_id !== null
+            && $userBranchId !== null
+            && (int) $userBranchId !== (int) $conversation->branch_id
+        ) {
+            throw ValidationException::withMessages([
+                'assigned_user_id' => [__('omnichannel.assignee_scope_mismatch')],
+            ]);
+        }
     }
 
     /**

@@ -67,7 +67,7 @@ function omnichannelApiWorld(): array
 function omnichannelApiChannel(Branch $branch, array $overrides = []): OmnichannelChannel
 {
     return OmnichannelChannel::factory()->whatsapp()->forBranch($branch)->create(array_merge([
-        'config' => ['provider' => 'cloud_api', 'api_version' => 'v20.0'],
+        'config' => ['provider' => 'cloud_api', 'api_version' => 'v20.0', 'app_secret' => 'secret-abc'],
         'credentials' => [
             'phone_number_id' => '1234567890',
             'access_token' => 'access-token-abc',
@@ -95,6 +95,7 @@ describe('kanal omnichannel API', function () {
             'credentials' => [
                 'phone_number_id' => '1234567890',
                 'access_token' => 'rahasia-token-xyz',
+                'app_secret' => 'rahasia-app-secret',
             ],
             'config' => [
                 'provider' => 'cloud_api',

@@ -123,8 +123,15 @@ class InboundMessageService
             $message->contactName !== null ? [$message->contactName] : [],
         );
 
-        $metadata = $message->metadata;
+        $originalMetadata = $message->metadata;
+        $redactedMetadata = $this->pseudonymizer->pseudonymizeArray(
+            $originalMetadata,
+            $scope,
+            $message->contactName !== null ? [$message->contactName] : [],
+        );
+        $metadata = $redactedMetadata;
         $metadata['pseudonymized_body'] = $pseudonymizedBody;
+        $piiRedacted = $pseudonymizedBody !== $message->body || $redactedMetadata !== $originalMetadata;
 
         try {
             $stored = OmnichannelMessage::query()->create([
@@ -136,7 +143,7 @@ class InboundMessageService
                 'attachments' => $message->attachments !== [] ? $message->attachments : null,
                 'external_message_id' => $externalId,
                 'metadata' => $metadata,
-                'pii_redacted' => $pseudonymizedBody !== $message->body,
+                'pii_redacted' => $piiRedacted,
                 'sent_at' => $sentAt,
             ]);
         } catch (UniqueConstraintViolationException $e) {
