@@ -290,6 +290,7 @@ class AppServiceProvider extends ServiceProvider
         $this->registerRateLimiter('pos-bootstrap', 60, $isTesting);
         $this->registerRateLimiter('portal-auth', 20, $isTesting);
         $this->registerPaymentWebhookRateLimiter($isTesting);
+        $this->registerOmnichannelWebhookRateLimiter($isTesting);
         $this->registerBiometricIngestRateLimiter($isTesting);
     }
 
@@ -320,6 +321,21 @@ class AppServiceProvider extends ServiceProvider
             }
 
             return Limit::perMinute(120)->by($request->ip() . '|' . strtolower((string) $request->route('configUlid')));
+        });
+    }
+
+    /**
+     * Webhook omnichannel (T6C-CRM-PR3, #1454): 120/menit per kombinasi IP + ULID kanal, terpisah dari
+     * `throttle:api` agar badai retry penyedia tidak menghabiskan kuota pengguna internal.
+     */
+    protected function registerOmnichannelWebhookRateLimiter(bool $isTesting): void
+    {
+        RateLimiter::for('omnichannel-webhooks', function (Request $request) use ($isTesting) {
+            if ($isTesting) {
+                return Limit::none();
+            }
+
+            return Limit::perMinute(120)->by($request->ip() . '|' . strtolower((string) $request->route('channel')));
         });
     }
 

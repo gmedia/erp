@@ -47,6 +47,8 @@ function nonGetPermissionExemptions(): array
             . 'izin dicek middleware entity-state-permission.',
         'POST api/webhooks/payment-gateways/{driver}/{configUlid}' => 'Callback penyedia pembayaran tanpa sesi; '
             . 'diautentikasi kriptografis per konfigurasi (hash_equals) dan dibatasi limiter payment-webhooks.',
+        'POST api/webhooks/omnichannel/{channel}' => 'Webhook omnichannel tanpa sesi; '
+            . 'diautentikasi kriptografis per kanal oleh adapter (hash_equals) dan dibatasi limiter omnichannel-webhooks.',
         'POST api/uploads' => $ownUpload,
         'POST api/uploads/{upload}/complete' => $ownUpload,
         'PUT api/uploads/{upload}/chunks/{index}' => $ownUpload,
