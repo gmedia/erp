@@ -580,11 +580,9 @@ describe('hardening omnichannel M-01/L-01/L-02/I-01', function () {
 
     it('memakai perusahaan default untuk tautan tanpa company_id dan branch_id', function () {
         [$company] = hardeningWorld();
-        $controller = app(OmnichannelConversationController::class);
-        $method = new ReflectionMethod($controller, 'resolveCompanyId');
-        $method->setAccessible(true);
+        $resolver = app(\\App\\Domain\\Company\\CompanyScopeResolver::class);
 
-        expect($method->invoke($controller, null, null))->toBe($company->id);
+        expect($resolver->normalizeCompanyId(null))->toBe($company->id);
     });
 
     it('menyusun aturan request kanal dan balasan omnichannel lewat rules()', function () {
