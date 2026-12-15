@@ -4,17 +4,19 @@
 >
 > **Rilis:** `v2.0.0` (2026-12-14, issue [#1438](https://github.com/gmedia/erp/issues/1438)): Track `6A` `PR1–PR10` ter-merge (`PR10` = [#1440](https://github.com/gmedia/erp/pull/1440), issue [#1422](https://github.com/gmedia/erp/issues/1422)). Sebelumnya `v1.10.0` (interim): Track `6D` `8/8` PR, `5C-2` `PR3` (#1410), iOS ditunda (keputusan pemilik `2026-12-14`). Ringkasan di [CHANGELOG.md](../../CHANGELOG.md) `## [2.0.0]` dan `## [1.10.0]`; panduan upgrade di [docs/upgrade/v1.10-to-v2.0.md](../upgrade/v1.10-to-v2.0.md) dan [docs/upgrade/v1.9-to-v1.10.md](../upgrade/v1.9-to-v1.10.md).
 >
-> **Empirical repo baseline:** `main @ 54255951` (2026-12-14, pascarilis `v1.9.0`; post-merge #1399, #1401, #1403,
-> #1406) — dihitung ulang dengan perintah `find`/`rg` yang dapat diulang (rekursif):
-> `131` berkas route API (`routes/api/*.php`), `246` model Eloquent (`app/Models`, rekursif), `167` model
-> memakai `HasPublicUlid` (`rg -l HasPublicUlid app/Models`), `318` migrasi (`database/migrations/*.php`),
-> `88` seeder (`database/seeders`, rekursif), `1.047` berkas `*Test.php` (`tests/Feature` + `tests/Unit`),
-> `146` direktori E2E (`tests/e2e`, tingkat pertama), dan `80` panduan pengguna (`docs/user-guide-*.md`).
-> Spec Playwright web + Android mengikuti `.github/workflows/tests.yml` dengan pengecualian
-> `.github/ci/e2e-excluded.txt` (lihat juga `docs/module-registry.md`). Jumlah `175` baris menu (`MenuSeeder`)
-> tidak dihitung ulang pada refresh ini.
+> **Empirical repo baseline:** `main @ eb030176` (2026-12-14, rilis `v2.0.0`) — dihitung ulang dengan perintah
+> `find`/`rg` yang dapat diulang (rekursif):
+> `134` berkas route API (`routes/api/*.php`, rekursif), `253` model Eloquent (`app/Models`, rekursif), `173` model
+> memakai `HasPublicUlid` (`rg -l HasPublicUlid app/Models`), `328` migrasi (`database/migrations/*.php`),
+> `90` seeder (`database/seeders`, rekursif), `1.057` berkas `*Test.php` (`tests/Feature` + `tests/Unit`),
+> `150` direktori E2E (`tests/e2e`, tingkat pertama), `82` panduan pengguna (`docs/user-guide-*.md`), dan
+> `188` entri menu (`database/seeders/MenuSeeder.php`: seluruh node `name`, termasuk `child` rekursif; tanpa
+> berkas drop-in `database/seeders/menus/`). Spec Playwright web + Android mengikuti `.github/workflows/tests.yml`
+> dengan pengecualian `.github/ci/e2e-excluded.txt` (lihat juga `docs/module-registry.md`).
 >
-> **Baseline sebelumnya:** rilis `v1.9.0` (`main @ 71324628`, 2026-12-13: `127` route, `175` menu, `80` panduan,
+> **Baseline sebelumnya:** rilis `v1.9.0` (`main @ 54255951`, 2026-12-14: `131` route, `246` model, `167` model
+> ber-ULID, `318` migrasi, `88` seeder, `1.047` test, `146` direktori E2E, `80` panduan, `175` menu tidak
+> dihitung ulang). Baseline `v1.9.0` awal (`main @ 71324628`, 2026-12-13: `127` route, `175` menu, `80` panduan,
 > `236` model, `305` migrasi, `88` seeder, `157` model ber-ULID, `1.039` test). Angka rilis `v1.8.0`
 > (`main @ b32f40ad`: `113` route, `158` menu, `74` panduan, `187` model, `241` migrasi, `67` seeder). Angka
 > pascabiruprint `204` model dan `80` seeder dihitung tingkat atas; angka `v1.9.0` dihitung rekursif sehingga
