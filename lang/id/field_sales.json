@@ -1,0 +1,16 @@
+{
+    "field_sales.visit_already_active": "Sales ini masih memiliki kunjungan aktif yang belum check-out.",
+    "field_sales.visit_not_checked_in": "Hanya kunjungan berstatus checked_in yang dapat di-check-out.",
+    "field_sales.visit_not_cancellable": "Kunjungan ini sudah tidak dapat dibatalkan.",
+    "field_sales.visit_not_owner": "Anda bukan pemilik kunjungan ini.",
+    "field_sales.visit_cancelled": "Kunjungan yang dibatalkan tidak dapat menerima foto.",
+    "field_sales.consent_required": "Persetujuan lokasi wajib diberikan untuk check-in.",
+    "field_sales.invalid_coordinates": "Koordinat GPS atau akurasi tidak valid.",
+    "field_sales.customer_not_found": "Pelanggan tidak ditemukan.",
+    "field_sales.customer_branch_mismatch": "Pelanggan harus berasal dari cabang dan perusahaan yang sama.",
+    "field_sales.lead_not_found": "Prospek CRM tidak ditemukan.",
+    "field_sales.lead_branch_mismatch": "Prospek CRM harus berasal dari cabang dan perusahaan yang sama.",
+    "field_sales.cancel_reason_required": "Alasan atau catatan pembatalan wajib diisi.",
+    "field_sales.sales_user_required": "Sales yang valid diperlukan untuk check-in.",
+    "field_sales.branch_required": "Cabang diperlukan untuk check-in."
+}

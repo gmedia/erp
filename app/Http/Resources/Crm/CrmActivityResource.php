@@ -5,6 +5,7 @@ namespace App\Http\Resources\Crm;
 use App\Models\CrmActivity;
 use App\Models\CrmLead;
 use App\Models\CrmOpportunity;
+use App\Models\FieldSalesVisit;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -56,7 +57,7 @@ class CrmActivityResource extends JsonResource
     {
         $subject = $activity->subject;
 
-        return $subject instanceof CrmLead || $subject instanceof CrmOpportunity
+        return $subject instanceof CrmLead || $subject instanceof CrmOpportunity || $subject instanceof FieldSalesVisit
             ? $subject->ulid
             : null;
     }
@@ -66,6 +67,7 @@ class CrmActivityResource extends JsonResource
         return match ($subjectType) {
             CrmLead::class => 'lead',
             CrmOpportunity::class => 'opportunity',
+            FieldSalesVisit::class => 'field_sales_visit',
             default => $subjectType,
         };
     }

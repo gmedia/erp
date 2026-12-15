@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -41,6 +42,7 @@ use Illuminate\Support\Carbon;
  * @property-read Customer|null $customer
  * @property-read CrmLead|null $crmLead
  * @property-read Collection<int, FieldSalesVisitPhoto> $photos
+ * @property-read Collection<int, CrmActivity> $activities
  *
  * @method static \Database\Factories\FieldSalesVisitFactory factory($count = null, $state = [])
  *
@@ -77,7 +79,7 @@ class FieldSalesVisit extends Model
         'branch:id,name',
         'company:id,name',
         'salesUser:id,name',
-        'customer:id,name',
+        'customer:id,ulid,name',
         'crmLead:id,ulid,lead_number',
         'photos',
     ];
@@ -172,5 +174,15 @@ class FieldSalesVisit extends Model
     public function photos(): HasMany
     {
         return $this->hasMany(FieldSalesVisitPhoto::class, 'field_sales_visit_id');
+    }
+
+    /**
+     * Jejak aktivitas CRM untuk kunjungan ini (check-in, check-out, pembatalan).
+     *
+     * @return MorphMany<CrmActivity, $this>
+     */
+    public function activities(): MorphMany
+    {
+        return $this->morphMany(CrmActivity::class, 'subject');
     }
 }

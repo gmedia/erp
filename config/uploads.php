@@ -190,6 +190,16 @@ return [
             'max_kb' => 10240,
         ],
 
+        // Foto kunjungan Field Sales (T6C-FS-PR2, #1457). Koordinat/foto kunjungan adalah data
+        // pribadi (UU PDP), jadi disk privat tanpa URL publik. Batas 10 MB untuk foto kamera.
+        'field_sales_visit_photo' => [
+            'folder' => 'field-sales/visit-photos',
+            'disk' => 'export_private',
+            'extensions' => ['jpg', 'jpeg', 'png', 'webp'],
+            'mimes' => ['image/jpeg', 'image/png', 'image/webp'],
+            'max_kb' => 10240,
+        ],
+
         // Lampiran proyek (T4C-PR1, #1073): kontrak, SOW, dan dokumen pendukung. Disk ekspor, batas 10 MB.
         'project_attachment' => [
             'folder' => 'projects/attachments',

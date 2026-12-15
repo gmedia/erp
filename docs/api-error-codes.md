@@ -665,6 +665,27 @@ Catatan: rotasi/pola/pengajuan milik perusahaan lain disembunyikan 404 (`hidesFo
 | `custom_field.entity_unsupported` | 422 | `GET/PUT /api/custom-field-values/{entity}/{entityId}` | This entity does not support custom fields. |
 | `custom_field.import_too_many_rows` | 422 | `POST /api/custom-field-definitions/import`, `POST /api/custom-field-values/import` | The file exceeds the import row limit. Split it into several files. |
 
+## Field Sales Visit (T6C-FS-PR2, #1457)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `field_sales.visit_already_active` | 422 | `POST /api/field-sales/visits` | This sales user already has an active checked-in visit. |
+| `field_sales.visit_not_checked_in` | 422 | `PATCH /api/field-sales/visits/{visit}` | Only a checked-in visit can be checked out. |
+| `field_sales.visit_not_cancellable` | 422 | `PATCH /api/field-sales/visits/{visit}` | This visit can no longer be cancelled. |
+| `field_sales.visit_not_owner` | 403 | `PATCH /api/field-sales/visits/{visit}` (check-out) | You do not own this visit. |
+| `field_sales.visit_cancelled` | 422 | `POST /api/field-sales/visits/{visit}/photos` | A cancelled visit cannot accept photos. |
+| `field_sales.consent_required` | 422 | `POST /api/field-sales/visits` | Location consent is required to check in. |
+| `field_sales.invalid_coordinates` | 422 | `POST /api/field-sales/visits`, `PATCH /api/field-sales/visits/{visit}`, `POST /api/field-sales/visits/{visit}/photos` | The GPS coordinates or accuracy are invalid. |
+| `field_sales.customer_not_found` | 422 | `POST /api/field-sales/visits` | Customer not found. |
+| `field_sales.customer_branch_mismatch` | 422 | `POST /api/field-sales/visits` | The customer must belong to the same branch and company. |
+| `field_sales.lead_not_found` | 422 | `POST /api/field-sales/visits` | CRM lead not found. |
+| `field_sales.lead_branch_mismatch` | 422 | `POST /api/field-sales/visits` | The CRM lead must belong to the same branch and company. |
+| `field_sales.cancel_reason_required` | 422 | `PATCH /api/field-sales/visits/{visit}` | A cancellation reason or note is required. |
+| `field_sales.sales_user_required` | 422 | `POST /api/field-sales/visits` | A valid sales user is required for check-in. |
+| `field_sales.branch_required` | 422 | `POST /api/field-sales/visits` | A branch is required for check-in. |
+
+Kunci pesan ada di `lang/{en,id}/field_sales.json`.
+
 ## Menambah kode baru
 
 1. Pakai `ApiErrorException::translated($status, '<modul>.<alasan>', '<modul>_api.<key>')`.
