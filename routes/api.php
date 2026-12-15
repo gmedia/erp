@@ -65,6 +65,16 @@ Route::prefix('webhooks/omnichannel')
         require __DIR__ . '/api/omnichannel-webhooks.php';
     });
 
+// === WEBHOOK MARKETPLACE (publik, T6C-MKT-PR2 #1461) ===
+// Tanpa sesi/auth: koneksi ber-ULID menentukan perusahaan; verifikasi per koneksi oleh adapter.
+// Dibatasi limiter `marketplace-webhooks`, bukan `throttle:api`; tanpa ResolveCompanyContext.
+Route::prefix('webhooks/marketplace')
+    ->withoutMiddleware([ThrottleRequests::class . ':api', ResolveCompanyContext::class])
+    ->middleware('throttle:marketplace-webhooks')
+    ->group(function () {
+        require __DIR__ . '/api/marketplace-webhooks.php';
+    });
+
 // === PROTECTED ===
 Route::middleware(['auth:sanctum', RejectRestrictedTokenOnGeneralApi::class])->group(function () {
     Route::post('logout', [AuthController::class, 'logout']);
