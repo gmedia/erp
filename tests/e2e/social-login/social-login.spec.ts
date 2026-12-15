@@ -48,20 +48,22 @@ test('social redirect endpoint is called with the selected provider', async ({
   page,
 }) => {
   await stubPolicy(page);
-  let requested = '';
-  await page.route('**/api/social/google/redirect', (route) => {
-    requested = route.request().url();
-    return route.fulfill({
+  await page.route('**/api/social/google/redirect', (route) =>
+    route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({ url: '/login', state: 'test-state' }),
-    });
-  });
+    }),
+  );
 
   await page.goto('/login');
+  const redirectRequestPromise = page.waitForRequest(
+    '**/api/social/google/redirect',
+  );
   await page.locator(byTest('social-login-google')).click();
+  const redirectRequest = await redirectRequestPromise;
 
-  expect(requested).toContain('/api/social/google/redirect');
+  expect(redirectRequest.url()).toContain('/api/social/google/redirect');
 });
 
 test('callback exchanges ticket and lands on dashboard', async ({ page }) => {
