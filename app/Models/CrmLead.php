@@ -59,6 +59,12 @@ class CrmLead extends Model
 
     public const SOURCE_COLD_CALL = 'cold_call';
 
+    public const SOURCE_WHATSAPP = 'whatsapp';
+
+    public const SOURCE_EMAIL = 'email';
+
+    public const SOURCE_OMNICHANNEL = 'omnichannel';
+
     public const SOURCE_OTHER = 'other';
 
     /**
@@ -69,6 +75,9 @@ class CrmLead extends Model
         self::SOURCE_WEBSITE,
         self::SOURCE_EXHIBITION,
         self::SOURCE_COLD_CALL,
+        self::SOURCE_WHATSAPP,
+        self::SOURCE_EMAIL,
+        self::SOURCE_OMNICHANNEL,
         self::SOURCE_OTHER,
     ];
 
