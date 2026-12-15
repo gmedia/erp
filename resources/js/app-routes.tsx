@@ -214,6 +214,12 @@ const CrmLeads = lazy(() => import('./pages/crm-leads/index'));
 const CrmOpportunities = lazy(() => import('./pages/crm-opportunities/index'));
 const CrmInbox = lazy(() => import('./pages/crm-inbox/index'));
 const FieldSalesVisits = lazy(() => import('./pages/field-sales/visits/index'));
+const MarketplaceConnections = lazy(
+    () => import('./pages/marketplace/connections/index'),
+);
+const MarketplaceConnectionDetail = lazy(
+    () => import('./pages/marketplace/connections/show'),
+);
 const SalesOrders = lazy(() => import('./pages/sales-orders/index'));
 const DeliveryOrders = lazy(() => import('./pages/delivery-orders/index'));
 const SalesReturns = lazy(() => import('./pages/sales-returns/index'));
@@ -1337,6 +1343,24 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <FieldSalesVisits />
+                        </P>
+                    }
+                />
+
+                {/* Marketplace (T6C-MKT-PR3, #1462) */}
+                <Route
+                    path="/marketplace/connections"
+                    element={
+                        <P>
+                            <MarketplaceConnections />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/marketplace/connections/:ulid"
+                    element={
+                        <P>
+                            <MarketplaceConnectionDetail />
                         </P>
                     }
                 />

@@ -5,6 +5,11 @@
  * dipetakan tetap menampilkan tombol bantuan dengan isi umum dan tautan ke
  * daftar Panduan Pengguna.
  */
+const MARKETPLACE_CONNECTIONS_HELP = {
+    path: '/marketplace/connections',
+    target: 'marketplace#koneksi-marketplace',
+} as const;
+
 const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/dashboard': 'dashboard',
     '/employees': 'employee',
@@ -127,6 +132,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/field-sales/visits': 'field-sales#check-in-dan-check-out',
     '/crm/inbox': 'crm#kotak-masuk-omnichannel',
     '/settings/omnichannel-channels': 'crm#kanal-omnichannel',
+    [MARKETPLACE_CONNECTIONS_HELP.path]: MARKETPLACE_CONNECTIONS_HELP.target,
     '/hr/attendance': 'hrm-payroll#absensi-jadwal-shift-hari-libur',
     '/hr/leaves': 'hrm-payroll#pengajuan-cuti-lembur-pp-35-2021-approvalflow',
     '/hr/recruitment/vacancies': 'hrm-talent#recruitment',
@@ -158,6 +164,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
 };
 
 const PREFIX_HELP_SLUGS: Array<[string, string]> = [
+    [MARKETPLACE_CONNECTIONS_HELP.path, MARKETPLACE_CONNECTIONS_HELP.target],
     ['/reports/business-health-check', 'business-health-check'],
     ['/vehicle-loans', 'vehicle-loans'],
     ['/cash-advances', 'treasury-expense#uang-muka-karyawan-klaim-beban'],
