@@ -184,6 +184,29 @@ Setelah berhasil, notifikasi menampilkan nomor penawaran dan tautan **Buka penaw
 
 ---
 
+## 6. Kotak Masuk Omnichannel
+
+Halaman **Kotak Masuk Omnichannel** (`/crm/inbox`) menampilkan percakapan WhatsApp dan email dalam satu daftar. Gunakan filter status, kanal, penanggung jawab, dan pencarian untuk menemukan percakapan.
+
+1. Pilih percakapan pada panel kiri untuk membuka utas pesan masuk dan keluar.
+2. Tulis balasan pada kotak balasan lalu klik **Kirim Balasan**.
+3. Ubah status percakapan (**Terbuka**, **Menunggu**, **Ditutup**) atau penanggung jawab melalui kontrol di kepala utas.
+4. Klik **Tautkan Data CRM** untuk menghubungkan percakapan dengan prospek, peluang, atau pelanggan pada perusahaan dan cabang yang sama.
+
+---
+
+## 7. Kanal Omnichannel
+
+Halaman **Kanal Omnichannel** (`/settings/omnichannel-channels`) mengelola koneksi WhatsApp dan email yang dipakai kotak masuk.
+
+1. Klik **Tambah Kanal**, isi nama, pilih tipe kanal, lalu lengkapi konfigurasi khusus tipe tersebut.
+2. Untuk WhatsApp, isi **Phone Number ID**, **Access Token**, **Verify Token**, dan **Versi API**.
+3. Untuk Email, pilih penyedia (SMTP/IMAP), isi alamat pengirim, dan lengkapi kredensial webhook serta server.
+4. Kredensial yang tersimpan tidak pernah ditampilkan; biarkan kolom kredensial kosong saat mengubah kanal untuk mempertahankan nilai lama.
+5. Gunakan aksi **Uji Koneksi** untuk memeriksa koneksi kanal dan **Hapus** untuk menghapus kanal beserta percakapannya.
+
+---
+
 ## Hak Akses Ringkas
 
 | Tindakan | Izin |
@@ -198,3 +221,6 @@ Setelah berhasil, notifikasi menampilkan nomor penawaran dan tautan **Buka penaw
 | Menghapus peluang | `crm_opportunity.delete` |
 | Membuat penawaran dari peluang | `crm_opportunity.convert` dan `sales_quotation.create` |
 | Melihat, menambah, menyelesaikan aktivitas | `crm_activity` dan `crm_activity.create` / `crm_activity.edit` |
+| Melihat kotak masuk & kanal omnichannel | `omnichannel_inbox` |
+| Mengirim balasan, menautkan CRM, mengubah percakapan | `omnichannel_inbox.create` / `omnichannel_inbox.edit` |
+| Menambah, mengubah, menguji, menghapus kanal | `omnichannel_inbox.create` / `omnichannel_inbox.edit` / `omnichannel_inbox.delete` |

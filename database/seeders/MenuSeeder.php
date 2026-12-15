@@ -998,7 +998,7 @@ class MenuSeeder extends Seeder
             [
                 'name' => 'crm',
                 'display_name' => 'CRM',
-                'permissions' => ['crm_lead', 'crm_opportunity'],
+                'permissions' => ['crm_lead', 'crm_opportunity', 'omnichannel_inbox'],
                 'icon' => 'Handshake',
                 'url' => null,
                 'child' => [
@@ -1028,6 +1028,32 @@ class MenuSeeder extends Seeder
                         ],
                         'icon' => 'Kanban',
                         'url' => 'crm-opportunities',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'omnichannel_inbox',
+                        'display_name' => 'Omnichannel Inbox',
+                        'permissions' => [
+                            'omnichannel_inbox',
+                            'omnichannel_inbox.create',
+                            'omnichannel_inbox.edit',
+                            'omnichannel_inbox.delete',
+                        ],
+                        'icon' => 'MessagesSquare',
+                        'url' => 'crm/inbox',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'omnichannel_channels',
+                        'display_name' => 'Omnichannel Channels',
+                        'permissions' => [
+                            'omnichannel_inbox',
+                            'omnichannel_inbox.create',
+                            'omnichannel_inbox.edit',
+                            'omnichannel_inbox.delete',
+                        ],
+                        'icon' => 'Settings2',
+                        'url' => 'settings/omnichannel-channels',
                         'child' => [],
                     ],
                 ],

@@ -124,6 +124,8 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/document-sequences': 'sales-o2c#nomor-dokumen-document-sequence',
     '/crm-leads': 'crm#mengelola-prospek',
     '/crm-opportunities': 'crm#mengelola-peluang',
+    '/crm/inbox': 'crm#kotak-masuk-omnichannel',
+    '/settings/omnichannel-channels': 'crm#kanal-omnichannel',
     '/hr/attendance': 'hrm-payroll#absensi-jadwal-shift-hari-libur',
     '/hr/leaves': 'hrm-payroll#pengajuan-cuti-lembur-pp-35-2021-approvalflow',
     '/hr/recruitment/vacancies': 'hrm-talent#recruitment',
