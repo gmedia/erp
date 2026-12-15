@@ -3,10 +3,12 @@
 > [!WARNING]
 > **DEPRECATED for cross-server coordination (2026-11-17).** File ini dipertahankan hanya sebagai arsip status lama. Koordinasi kerja aktif, klaim, handoff, dan next action sekarang berada di **https://github.com/gmedia/erp/issues** (label `status:*`, komentar `<!-- claim -->`). Gunakan prompt `/claim-issue` untuk mulai dan `/continue-progress` untuk melanjutkan. Jangan menulis status kerja baru di sini — gunakan komentar issue.
 
-**Last updated:** 2026-08-26  (superseded by GitHub Issues)  
-**Current milestone:** Visual shared-shell themes **closed**; waiting for new product brief  
-**Branch:** `main` (pull before work)  
-**Open PRs:** none  
+> **Snapshot historis (bukan status terkini):** nilai di bawah (`Last updated`, `Current milestone`, `Branch`, `Open PRs`) adalah keadaan `2026-08-26` dan sudah usang. Status terkini ada di [CHANGELOG.md](./CHANGELOG.md) (`v2.0.0`, 2026-12-14) dan [docs/database/IMPLEMENTATION_STATUS.md](./docs/database/IMPLEMENTATION_STATUS.md).
+
+**Last updated:** 2026-08-26 (superseded by GitHub Issues; snapshot historis)
+**Current milestone (historis):** Visual shared-shell themes **closed**; waiting for new product brief
+**Branch (historis):** `main` (pull before work)
+**Open PRs (historis):** none (per 2026-08-26)
 
 ## Read order
 
