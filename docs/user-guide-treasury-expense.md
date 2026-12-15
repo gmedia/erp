@@ -14,10 +14,9 @@ merencanakan posisi kas ke depan. Cakupannya:
 Panduan ini memakai contoh netral (perusahaan **perusahaan.contoh**, pengguna
 `kasir@perusahaan.contoh`). Sesuaikan dengan data perusahaan Anda.
 
-> **Status ketersediaan layar.** Kategori Beban dan Kas Kecil tersedia melalui API dan aturan
-> izin yang dijelaskan di bawah. Layar Uang Muka dan Klaim Beban mengikuti rilis modul tersebut;
-> aturan bisnis dan izinnya sudah ditetapkan dan dijelaskan di sini agar prosedur dapat disiapkan
-> lebih awal. Halaman **Proyeksi Arus Kas** sudah dapat dipakai sepenuhnya.
+> **Status ketersediaan layar.** Seluruh layar modul ini (Kategori Beban, Kas Kecil, Uang Muka
+> Karyawan, Klaim Beban, dan Proyeksi Arus Kas) sudah tersedia dan dapat dipakai sesuai izin
+> yang dijelaskan di bawah.
 
 ## Akses & Izin
 

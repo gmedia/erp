@@ -183,7 +183,7 @@ Untuk setiap baris **Proposed**, tekan **Konfirmasi** setelah memeriksa kandidat
 
 ## Ekspor Pembayaran Bank H2H
 
-Ekspor **Bank Host-to-Host (H2H)** mengubah pembayaran utang (`ApPayment`) yang sudah dikonfirmasi menjadi berkas instruksi transfer massal untuk bank. Pada rilis ini pembuatan batch dilakukan melalui endpoint back-office; tidak ada tombol khusus di portal pelanggan atau vendor.
+Ekspor **Bank Host-to-Host (H2H)** mengubah pembayaran utang (`ApPayment`) yang sudah dikonfirmasi menjadi berkas instruksi transfer massal untuk bank. Saat ini pembuatan batch dilakukan melalui endpoint back-office; tidak ada tombol khusus di portal pelanggan atau vendor.
 
 ### Syarat pembayaran
 
