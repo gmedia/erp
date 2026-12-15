@@ -212,6 +212,7 @@ const CustomerInvoices = lazy(() => import('./pages/customer-invoices/index'));
 const SalesQuotations = lazy(() => import('./pages/sales-quotations/index'));
 const CrmLeads = lazy(() => import('./pages/crm-leads/index'));
 const CrmOpportunities = lazy(() => import('./pages/crm-opportunities/index'));
+const CrmInbox = lazy(() => import('./pages/crm-inbox/index'));
 const SalesOrders = lazy(() => import('./pages/sales-orders/index'));
 const DeliveryOrders = lazy(() => import('./pages/delivery-orders/index'));
 const SalesReturns = lazy(() => import('./pages/sales-returns/index'));
@@ -270,6 +271,9 @@ const SettingsTwoFactor = lazy(() => import('./pages/settings/two-factor'));
 const AdminSettings = lazy(() => import('./pages/admin-settings/index'));
 const SettingsCustomFields = lazy(
     () => import('./pages/settings/custom-fields'),
+);
+const SettingsOmnichannelChannels = lazy(
+    () => import('./pages/settings/omnichannel-channels'),
 );
 const SystemHealth = lazy(() => import('./pages/system-health/index'));
 
@@ -1319,6 +1323,14 @@ export default function AppRoutes() {
                         </P>
                     }
                 />
+                <Route
+                    path="/crm/inbox"
+                    element={
+                        <P>
+                            <CrmInbox />
+                        </P>
+                    }
+                />
 
                 {/* AR Module (Accounts Receivable) */}
                 <Route
@@ -1598,6 +1610,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <SettingsCustomFields />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/settings/omnichannel-channels"
+                    element={
+                        <P>
+                            <SettingsOmnichannelChannels />
                         </P>
                     }
                 />

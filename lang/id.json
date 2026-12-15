@@ -4160,6 +4160,8 @@
         "crm": "CRM",
         "crm_lead": "Prospek",
         "crm_opportunity": "Peluang",
+        "omnichannel_inbox": "Kotak Masuk Omnichannel",
+        "omnichannel_channels": "Kanal Omnichannel",
         "landed_costs": "Biaya Tambahan",
         "project_timesheets": "Timesheet Proyek",
         "exchange_rate": "Kurs & Mata Uang",

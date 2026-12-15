@@ -4160,6 +4160,8 @@
         "crm": "CRM",
         "crm_lead": "Leads",
         "crm_opportunity": "Opportunities",
+        "omnichannel_inbox": "Omnichannel Inbox",
+        "omnichannel_channels": "Omnichannel Channels",
         "landed_costs": "Landed Costs",
         "project_timesheets": "Project Timesheets",
         "exchange_rate": "Exchange Rates",
