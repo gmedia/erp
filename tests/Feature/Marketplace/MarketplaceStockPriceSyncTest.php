@@ -15,6 +15,7 @@ use App\Services\Marketplace\Contracts\MarketplaceAdapter;
 use App\Services\Marketplace\MarketplaceAdapterManager;
 use App\Services\Marketplace\MarketplacePriceSyncService;
 use App\Services\Marketplace\MarketplaceStockSyncService;
+use App\Services\Marketplace\MarketplaceSyncLogger;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -196,6 +197,91 @@ describe('MarketplaceStockSyncService', function () {
         expect($result['success'])->toBe(1)
             ->and($adapter->stockPushes)->toHaveCount(1);
     });
+
+    it('mendorong stok koneksi tanpa cabang dari seluruh gudang perusahaan', function () {
+        $company = Company::factory()->create();
+        $branch = Branch::factory()->create(['company_id' => $company->id]);
+        $otherCompany = Company::factory()->create();
+        $otherBranch = Branch::factory()->create(['company_id' => $otherCompany->id]);
+        $connection = MarketplaceConnection::factory()->create([
+            'company_id' => $company->id,
+            'branch_id' => null,
+            'provider' => MarketplaceConnection::PROVIDER_SHOPEE,
+            'name' => 'Toko Tanpa Cabang ' . uniqid(),
+        ]);
+        $product = Product::factory()->create([
+            'branch_id' => $branch->id,
+            'selling_price' => 100000,
+        ]);
+        MarketplaceProductMapping::factory()->forConnection($connection)->create([
+            'product_id' => $product->id,
+            'external_product_id' => 'MP-COMPANY-001',
+            'external_sku' => 'SKU-COMPANY-001',
+        ]);
+        $warehouse = Warehouse::factory()->create(['branch_id' => $branch->id]);
+        $otherWarehouse = Warehouse::factory()->create(['branch_id' => $otherBranch->id]);
+
+        StockMovement::factory()->create([
+            'product_id' => $product->id,
+            'warehouse_id' => $warehouse->id,
+            'balance_after' => 7,
+            'moved_at' => Carbon::now(),
+        ]);
+        StockMovement::factory()->create([
+            'product_id' => $product->id,
+            'warehouse_id' => $otherWarehouse->id,
+            'balance_after' => 99,
+            'moved_at' => Carbon::now(),
+        ]);
+
+        $adapter = new FakeMarketplaceAdapter;
+        marketplacePushBindAdapter(MarketplaceConnection::PROVIDER_SHOPEE, $adapter);
+
+        $result = app(MarketplaceStockSyncService::class)->push($connection);
+
+        expect($result['total'])->toBe(1)
+            ->and($result['success'])->toBe(1)
+            ->and($adapter->stockPushes)->toHaveCount(1)
+            ->and($adapter->stockPushes[0]['stock'])->toBe(7);
+    });
+
+    it('memakai pesan kegagalan bawaan saat exception tanpa pesan', function () {
+        [, , $connection, $product] = marketplacePushWorld();
+        $mapping = MarketplaceProductMapping::factory()->forConnection($connection)->create([
+            'product_id' => $product->id,
+            'external_product_id' => 'MP-EMPTY-ERR',
+            'external_sku' => 'SKU-EMPTY-ERR',
+        ]);
+        $adapter = new FakeMarketplaceAdapter;
+        $adapter->stockResults['MP-EMPTY-ERR'] = new RuntimeException('');
+        marketplacePushBindAdapter(MarketplaceConnection::PROVIDER_SHOPEE, $adapter);
+
+        $result = app(MarketplaceStockSyncService::class)->sync($connection);
+        $failed = MarketplaceSyncLog::query()
+            ->where('status', MarketplaceSyncLog::STATUS_FAILED)
+            ->where('entity_id', $mapping->id)
+            ->firstOrFail();
+
+        expect($result['failed'])->toBe(1)
+            ->and($failed->message)->toBe('Marketplace rejected stock update.');
+    });
+
+    it('menyiapkan konteks stok kosong saat tidak ada pemetaan', function () {
+        [, , $connection] = marketplacePushWorld();
+        $service = new class(app(MarketplaceSyncLogger::class), app(MarketplaceAdapterManager::class)) extends MarketplaceStockSyncService
+        {
+            /**
+             * @param  list<MarketplaceProductMapping>  $mappings
+             * @return array<int, mixed>
+             */
+            public function prepareContextForTest(MarketplaceConnection $connection, array $mappings): array
+            {
+                return $this->prepareContext($connection, $mappings);
+            }
+        };
+
+        expect($service->prepareContextForTest($connection, []))->toBe([]);
+    });
 });
 
 describe('MarketplacePriceSyncService', function () {
@@ -270,5 +356,19 @@ describe('MarketplacePriceSyncService', function () {
 
         expect($result['success'])->toBe(1)
             ->and($adapter->pricePushes)->toHaveCount(1);
+    });
+
+    it('mengembalikan hasil kosong saat tidak ada pemetaan aktif', function () {
+        [, , $connection, , $mapping] = marketplacePushWorld();
+        $mapping->update(['is_active' => false]);
+        $adapter = new FakeMarketplaceAdapter;
+        marketplacePushBindAdapter(MarketplaceConnection::PROVIDER_SHOPEE, $adapter);
+
+        $result = app(MarketplacePriceSyncService::class)->push($connection);
+
+        expect($result)->toBe(['total' => 0, 'success' => 0, 'failed' => 0, 'results' => []])
+            ->and($adapter->pricePushes)->toBe([])
+            ->and(MarketplaceSyncLog::query()->count())->toBe(0)
+            ->and($connection->fresh()->last_synced_at)->toBeNull();
     });
 });

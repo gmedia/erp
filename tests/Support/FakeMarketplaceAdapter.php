@@ -28,6 +28,8 @@ class FakeMarketplaceAdapter implements MarketplaceAdapter
      */
     public array $orders = [];
 
+    public ?Throwable $parseOrderWebhookException = null;
+
     /**
      * @var list<array<string, mixed>>
      */
@@ -73,6 +75,10 @@ class FakeMarketplaceAdapter implements MarketplaceAdapter
 
     public function parseOrderWebhook(array $payload): array
     {
+        if ($this->parseOrderWebhookException !== null) {
+            throw $this->parseOrderWebhookException;
+        }
+
         return $this->orders;
     }
 

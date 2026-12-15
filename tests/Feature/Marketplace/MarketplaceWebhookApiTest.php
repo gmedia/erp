@@ -99,6 +99,14 @@ function marketplaceWebhookPostRaw(string $uri, array $payload, ?string $signatu
     return test()->call('POST', $uri, [], [], [], $server, $body);
 }
 
+function marketplaceWebhookPostRawBody(string $uri, string $body): TestResponse
+{
+    return test()->call('POST', $uri, [], [], [], [
+        'CONTENT_TYPE' => 'application/json',
+        'HTTP_ACCEPT' => 'application/json',
+    ], $body);
+}
+
 function marketplaceWebhookHmacVerifier(): Closure
 {
     return static function (Request $request, MarketplaceConnection $connection): bool {
@@ -348,5 +356,68 @@ describe('webhook marketplace', function () {
             ->and($orderB->items->first()->product_id)->toBe($productB->id)
             ->and($mappingA->sales_order_id)->toBe($orderA->id)
             ->and($mappingB->sales_order_id)->toBe($orderB->id);
+    });
+
+    it('mengembalikan 401 saat verifikasi adapter melempar exception', function () {
+        [, , $connection] = marketplaceWebhookWorld();
+        $adapter = new FakeMarketplaceAdapter;
+        $adapter->verifyWebhook = static function (Request $request, MarketplaceConnection $connection): bool {
+            throw new RuntimeException('Verifier broken');
+        };
+        $adapter->orders = [marketplaceWebhookOrder()];
+        marketplaceWebhookBindAdapter(MarketplaceConnection::PROVIDER_SHOPEE, $adapter);
+
+        marketplaceWebhookPostRaw(
+            "/api/webhooks/marketplace/{$connection->ulid}",
+            marketplaceWebhookOrder(),
+            'signature',
+        )->assertUnauthorized()->assertJsonPath('message', 'Unauthorized.');
+
+        expect($adapter->verifyCalls)->toBe(1)
+            ->and(SalesOrder::query()->count())->toBe(0)
+            ->and(MarketplaceOrderMapping::query()->count())->toBe(0)
+            ->and(MarketplaceSyncLog::query()->count())->toBe(0);
+    });
+
+    it('mengembalikan 500 saat pemrosesan pesanan webhook gagal', function () {
+        [, , $connection] = marketplaceWebhookWorld();
+        $adapter = new FakeMarketplaceAdapter;
+        $adapter->verifyWebhook = static fn (Request $request, MarketplaceConnection $connection): bool => true;
+        $adapter->parseOrderWebhookException = new RuntimeException('Adapter parse failure');
+        marketplaceWebhookBindAdapter(MarketplaceConnection::PROVIDER_SHOPEE, $adapter);
+
+        marketplaceWebhookPostRaw(
+            "/api/webhooks/marketplace/{$connection->ulid}",
+            marketplaceWebhookOrder(),
+            'signature',
+        )->assertStatus(500)->assertJsonPath('message', 'Webhook processing failed.');
+
+        $log = MarketplaceSyncLog::query()->firstOrFail();
+
+        expect($log->status)->toBe(MarketplaceSyncLog::STATUS_FAILED)
+            ->and($log->message)->toContain('Adapter parse failure')
+            ->and(SalesOrder::query()->count())->toBe(0)
+            ->and(MarketplaceOrderMapping::query()->count())->toBe(0);
+    });
+
+    it('memperlakukan body JSON rusak atau skalar sebagai payload kosong', function () {
+        [, , $connection] = marketplaceWebhookWorld();
+        $adapter = new FakeMarketplaceAdapter;
+        $adapter->verifyWebhook = static fn (Request $request, MarketplaceConnection $connection): bool => true;
+        marketplaceWebhookBindAdapter(MarketplaceConnection::PROVIDER_SHOPEE, $adapter);
+
+        marketplaceWebhookPostRawBody("/api/webhooks/marketplace/{$connection->ulid}", '{not-json')
+            ->assertOk()
+            ->assertJsonPath('status', 'ok')
+            ->assertJsonPath('processed', 0);
+
+        marketplaceWebhookPostRawBody("/api/webhooks/marketplace/{$connection->ulid}", '123')
+            ->assertOk()
+            ->assertJsonPath('status', 'ok')
+            ->assertJsonPath('processed', 0);
+
+        expect($adapter->verifyCalls)->toBe(2)
+            ->and(MarketplaceOrderMapping::query()->count())->toBe(0)
+            ->and(MarketplaceSyncLog::query()->count())->toBe(0);
     });
 });
