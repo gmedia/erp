@@ -52,7 +52,7 @@ Apakah modul ini:
 | Path |
 |------|
 | `resources/js/pages/{features}/index.tsx` |
-| `resources/js/utils/entityConfigs.ts` (tambah config baru) |
+| `resources/js/utils/entity-configs/{feature}.ts` (config baru; helper di `shared.ts`) |
 
 ### Tests
 | Path | Base Trait |
@@ -544,12 +544,12 @@ generateModuleTests(config);
 'use client';
 
 import { createEntityCrudPage } from '@/components/common/EntityCrudPage';
-import { {feature}Config } from '@/utils/entityConfigs';
+import { {feature}Config } from '@/utils/entity-configs/{feature}';
 
 export default createEntityCrudPage({feature}Config);
 ```
 
-### Entity Configuration (tambah ke entityConfigs.ts)
+### Entity Configuration (buat `utils/entity-configs/{feature}.ts`)
 ```typescript
 export const {feature}Config = createSimpleEntityConfig({
     entityName: '{Feature}',           // Singular, PascalCase (e.g., 'Customer Category')
@@ -613,7 +613,7 @@ export const {feature}Config = createSimpleEntityConfig({
 8. **Routes** - Buat file `routes/api/{features}.php` (satu `require` di grup `auth:sanctum` pada `routes/api.php`; `routes/api.php` hanya loader auth publik + registrasi, jangan menulis route modul di sana)
 
 ### Phase 3: Frontend
-1. Tambah config di `resources/js/utils/entityConfigs.ts`
+1. Buat config di `resources/js/utils/entity-configs/{feature}.ts`
 2. Buat halaman di `resources/js/pages/{features}/index.tsx`
 3. Register lazy-loaded route di `resources/js/app-routes.tsx`:
    ```tsx
@@ -668,7 +668,7 @@ npx playwright test tests/e2e/{features}/
 ### Frontend
 - [ ] Page component menggunakan `createEntityCrudPage()`
 - [ ] Config menggunakan `createSimpleEntityConfig()`
-- [ ] Config ditambahkan di `entityConfigs.ts`
+- [ ] Config dibuat di `utils/entity-configs/{feature}.ts`
 - [ ] Entity name sesuai display format
 - [ ] API base menggunakan kebab-case plural
 - [ ] Teks UI memakai `useTranslation` + kunci di `lang/en.json` & `lang/id.json` (English default tidak berubah)

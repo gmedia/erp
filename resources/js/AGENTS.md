@@ -18,7 +18,7 @@ resources/js/
 │   └── {module-slug}/       # 57 component dirs total — module-specific sibling files
 ├── hooks/                   # 30 hooks (useEntityForm, useCrudQuery, useCrudMutations, usePipelineState)
 ├── types/                   # 46 TypeScript type definition files
-├── utils/                   # entityConfigs.ts, schemas, helpers
+├── utils/                   # entity-configs/ (per-entity + shared.ts), schemas, helpers
 ├── contexts/                # React contexts (auth, i18n)
 ├── layouts/                 # App/Auth/Settings/Admin layouts
 ├── lib/                     # Utility wrappers (react-helmet-async shim, utils.ts)
@@ -27,21 +27,21 @@ resources/js/
 
 ## WHERE TO LOOK
 
-| Task              | Location                                                                             |
-| ----------------- | ------------------------------------------------------------------------------------ |
-| Add page route    | `app-routes.tsx` — lazy `<Route>`                                                    |
-| Simple CRUD page  | `pages/{slug}/index.tsx` — 6 lines with `createEntityCrudPage`                       |
-| Complex CRUD page | `pages/{slug}/index.tsx` + `components/{slug}/` (4 sibling files)                    |
-| Report page       | `pages/reports/{slug}/index.tsx` — `ReportDataTablePage`                             |
-| Entity config     | `utils/entityConfigs.ts` — `createSimpleEntityConfig` or `createComplexEntityConfig` |
-| Form schema       | `utils/schemas.ts` or inline — Zod                                                   |
-| Shared hooks      | `hooks/useEntityForm.ts`, `hooks/useCrudQuery.ts`, `hooks/useCrudMutations.ts`       |
-| UI primitives     | `components/ui/` — Shadcn (button, dialog, table, etc.)                              |
-| Common components | `components/common/` — EntityForm, ViewField, ViewModalShell, DataTable              |
-| Item dialog       | `components/common/ItemFormDialog.tsx` — nested transaction line items               |
-| Pipeline runtime  | `components/pipeline/EntityStateActions.tsx` + `EntityStateTimeline.tsx`             |
-| Pipeline CRUD     | `components/pipelines/` — Columns, Filters, Form, StateManager, TransitionManager    |
-| Type defs         | `types/{module}.ts`                                                                  |
+| Task              | Location                                                                                                                                  |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Add page route    | `app-routes.tsx` — lazy `<Route>`                                                                                                         |
+| Simple CRUD page  | `pages/{slug}/index.tsx` — 6 lines with `createEntityCrudPage`                                                                            |
+| Complex CRUD page | `pages/{slug}/index.tsx` + `components/{slug}/` (4 sibling files)                                                                         |
+| Report page       | `pages/reports/{slug}/index.tsx` — `ReportDataTablePage`                                                                                  |
+| Entity config     | `utils/entity-configs/{slug}.ts` — `createSimpleEntityConfig` or `createComplexEntityConfig` (helper di `utils/entity-configs/shared.ts`) |
+| Form schema       | `utils/schemas.ts` or inline — Zod                                                                                                        |
+| Shared hooks      | `hooks/useEntityForm.ts`, `hooks/useCrudQuery.ts`, `hooks/useCrudMutations.ts`                                                            |
+| UI primitives     | `components/ui/` — Shadcn (button, dialog, table, etc.)                                                                                   |
+| Common components | `components/common/` — EntityForm, ViewField, ViewModalShell, DataTable                                                                   |
+| Item dialog       | `components/common/ItemFormDialog.tsx` — nested transaction line items                                                                    |
+| Pipeline runtime  | `components/pipeline/EntityStateActions.tsx` + `EntityStateTimeline.tsx`                                                                  |
+| Pipeline CRUD     | `components/pipelines/` — Columns, Filters, Form, StateManager, TransitionManager                                                         |
+| Type defs         | `types/{module}.ts`                                                                                                                       |
 
 ## CONVENTIONS
 
