@@ -580,7 +580,7 @@ describe('hardening omnichannel M-01/L-01/L-02/I-01', function () {
 
     it('memakai perusahaan default untuk tautan tanpa company_id dan branch_id', function () {
         [$company] = hardeningWorld();
-        $resolver = app(\\App\\Domain\\Company\\CompanyScopeResolver::class);
+        $resolver = app(\App\Domain\Company\CompanyScopeResolver::class);
 
         expect($resolver->normalizeCompanyId(null))->toBe($company->id);
     });
