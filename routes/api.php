@@ -112,6 +112,7 @@ Route::middleware(['auth:sanctum', RejectRestrictedTokenOnGeneralApi::class])->g
     require __DIR__ . '/api/crm-activities.php';
     require __DIR__ . '/api/crm-opportunities.php';
     require __DIR__ . '/api/omnichannel.php';
+    require __DIR__ . '/api/field-sales.php';
     require __DIR__ . '/api/ar-receipts.php';
     require __DIR__ . '/api/credit-notes.php';
     require __DIR__ . '/api/currencies.php';

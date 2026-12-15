@@ -1,0 +1,16 @@
+{
+    "field_sales.visit_already_active": "This sales user already has an active checked-in visit.",
+    "field_sales.visit_not_checked_in": "Only a checked-in visit can be checked out.",
+    "field_sales.visit_not_cancellable": "This visit can no longer be cancelled.",
+    "field_sales.visit_not_owner": "You do not own this visit.",
+    "field_sales.visit_cancelled": "A cancelled visit cannot accept photos.",
+    "field_sales.consent_required": "Location consent is required to check in.",
+    "field_sales.invalid_coordinates": "The GPS coordinates or accuracy are invalid.",
+    "field_sales.customer_not_found": "Customer not found.",
+    "field_sales.customer_branch_mismatch": "The customer must belong to the same branch and company.",
+    "field_sales.lead_not_found": "CRM lead not found.",
+    "field_sales.lead_branch_mismatch": "The CRM lead must belong to the same branch and company.",
+    "field_sales.cancel_reason_required": "A cancellation reason or note is required.",
+    "field_sales.sales_user_required": "A valid sales user is required for check-in.",
+    "field_sales.branch_required": "A branch is required for check-in."
+}
