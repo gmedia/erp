@@ -213,6 +213,7 @@ const SalesQuotations = lazy(() => import('./pages/sales-quotations/index'));
 const CrmLeads = lazy(() => import('./pages/crm-leads/index'));
 const CrmOpportunities = lazy(() => import('./pages/crm-opportunities/index'));
 const CrmInbox = lazy(() => import('./pages/crm-inbox/index'));
+const FieldSalesVisits = lazy(() => import('./pages/field-sales/visits/index'));
 const SalesOrders = lazy(() => import('./pages/sales-orders/index'));
 const DeliveryOrders = lazy(() => import('./pages/delivery-orders/index'));
 const SalesReturns = lazy(() => import('./pages/sales-returns/index'));
@@ -1328,6 +1329,14 @@ export default function AppRoutes() {
                     element={
                         <P>
                             <CrmInbox />
+                        </P>
+                    }
+                />
+                <Route
+                    path="/field-sales/visits"
+                    element={
+                        <P>
+                            <FieldSalesVisits />
                         </P>
                     }
                 />

@@ -998,7 +998,7 @@ class MenuSeeder extends Seeder
             [
                 'name' => 'crm',
                 'display_name' => 'CRM',
-                'permissions' => ['crm_lead', 'crm_opportunity', 'omnichannel_inbox'],
+                'permissions' => ['crm_lead', 'crm_opportunity', 'field_sales_visit', 'omnichannel_inbox'],
                 'icon' => 'Handshake',
                 'url' => null,
                 'child' => [
@@ -1028,6 +1028,19 @@ class MenuSeeder extends Seeder
                         ],
                         'icon' => 'Kanban',
                         'url' => 'crm-opportunities',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'field_sales_visits',
+                        'display_name' => 'Field Sales Visits',
+                        'permissions' => [
+                            'field_sales_visit',
+                            'field_sales_visit.create',
+                            'field_sales_visit.edit',
+                            'field_sales_visit.delete',
+                        ],
+                        'icon' => 'MapPin',
+                        'url' => 'field-sales/visits',
                         'child' => [],
                     ],
                     [
