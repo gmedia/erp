@@ -11,6 +11,7 @@ use App\Http\Resources\Marketplace\MarketplaceConnectionResource;
 use App\Models\MarketplaceConnection;
 use App\Services\Marketplace\MarketplaceAdapterManager;
 use App\Support\Company\CompanyQueryScope;
+use App\Support\Validation\StrictPositiveInt;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -84,10 +85,8 @@ class MarketplaceConnectionController extends Controller
     {
         $companyId = $this->activeCompanyId($request);
         $validated = $request->validated();
-        $requestedBranchId = $validated['branch_id'] ?? null;
-        $branchId = $this->resolveBranchScope(
-            is_int($requestedBranchId) && $requestedBranchId > 0 ? $requestedBranchId : null,
-        );
+        $requestedBranchId = StrictPositiveInt::coerce($validated['branch_id'] ?? null);
+        $branchId = $this->resolveBranchScope($requestedBranchId);
 
         if ($branchId !== null) {
             $this->abortUnlessBranchInActiveCompany($request, $branchId);
@@ -115,7 +114,9 @@ class MarketplaceConnectionController extends Controller
             if ($this->resolveBranchScope(null) !== null) {
                 unset($validated['branch_id']);
             } elseif ($validated['branch_id'] !== null) {
-                $validated['branch_id'] = $this->resolveBranchScope((int) $validated['branch_id']);
+                $validated['branch_id'] = $this->resolveBranchScope(
+                    StrictPositiveInt::coerce($validated['branch_id']),
+                );
             }
         }
 

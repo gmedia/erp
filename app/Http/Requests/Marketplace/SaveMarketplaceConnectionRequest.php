@@ -6,6 +6,7 @@ use App\Domain\Company\CompanyScopeResolver;
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Http\Requests\Marketplace\Concerns\AssertsMarketplaceScope;
 use App\Models\MarketplaceConnection;
+use App\Support\Validation\StrictPositiveInt;
 use Closure;
 use Illuminate\Validation\Rule;
 
@@ -56,8 +57,8 @@ class SaveMarketplaceConnectionRequest extends AuthorizedFormRequest
                 },
             ],
             'branch_id' => $isCreate
-                ? ['nullable', 'integer', 'exists:branches,id']
-                : ['sometimes', 'nullable', 'integer', 'exists:branches,id'],
+                ? ['nullable', 'bail', StrictPositiveInt::rule(), 'exists:branches,id']
+                : ['sometimes', 'nullable', 'bail', StrictPositiveInt::rule(), 'exists:branches,id'],
             'credentials' => ['sometimes', 'nullable', 'array'],
             'webhook_secret' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'config' => ['sometimes', 'nullable', 'array'],

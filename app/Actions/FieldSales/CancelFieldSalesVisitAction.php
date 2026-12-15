@@ -35,7 +35,7 @@ class CancelFieldSalesVisitAction
             /** @var FieldSalesVisit $locked */
             $locked = FieldSalesVisit::query()->lockForUpdate()->findOrFail($visit->id);
 
-            $this->assertCanModify($locked, $actor, false);
+            $this->assertCanModify($locked, $actor);
 
             if (! in_array($locked->status, [FieldSalesVisit::STATUS_PLANNED, FieldSalesVisit::STATUS_CHECKED_IN], true)) {
                 throw ApiErrorException::translated(422, 'field_sales.visit_not_cancellable', 'field_sales.visit_not_cancellable');

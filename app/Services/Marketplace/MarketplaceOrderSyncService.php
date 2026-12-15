@@ -6,6 +6,7 @@ namespace App\Services\Marketplace;
 
 use App\Actions\SalesOrders\GenerateSalesOrderNumberAction;
 use App\Actions\SalesOrders\StoreSalesOrderAction;
+use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\Marketplace\MarketplaceSyncException;
 use App\Models\Branch;
 use App\Models\Company;
@@ -403,6 +404,7 @@ class MarketplaceOrderSyncService
 
         $mappedItems = [];
         $unmappedItems = [];
+        $companies = app(CompanyScopeResolver::class);
 
         foreach ($items as $index => $item) {
             $externalProductId = $this->stringValue($item['external_product_id'] ?? null);
@@ -430,8 +432,11 @@ class MarketplaceOrderSyncService
             }
 
             $product = $mapping->product;
+            $productCompanyId = $companies->normalizeCompanyId(
+                $product->company_id !== null ? (int) $product->company_id : null,
+            );
 
-            if ($companyId !== null && $product->company_id !== null && (int) $product->company_id !== $companyId) {
+            if ($companyId !== null && $productCompanyId !== null && $productCompanyId !== $companyId) {
                 $unmappedItems[] = [...$flag, 'reason' => 'product_company_mismatch'];
 
                 continue;

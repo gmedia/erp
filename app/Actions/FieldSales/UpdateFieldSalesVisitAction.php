@@ -27,7 +27,7 @@ class UpdateFieldSalesVisitAction
             /** @var FieldSalesVisit $locked */
             $locked = FieldSalesVisit::query()->lockForUpdate()->findOrFail($visit->id);
 
-            $this->assertCanModify($locked, $resolvedActor, false);
+            $this->assertCanModify($locked, $resolvedActor);
 
             if (array_key_exists('notes', $data)) {
                 $locked->update(['notes' => $data['notes']]);

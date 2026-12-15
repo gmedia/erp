@@ -3,7 +3,7 @@
 namespace App\Http\Resources\FieldSales;
 
 use App\Models\FieldSalesVisitPhoto;
-use App\Models\User;
+use App\Support\FieldSales\FieldSalesCoordinateAccess;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -23,9 +23,7 @@ class FieldSalesVisitPhotoResource extends JsonResource
     public function toArray(Request $request): array
     {
         $photo = $this->resource;
-        $user = $request->user();
-        $canViewCoordinates = $user instanceof User
-            && ($user->employee?->hasPermission('field_sales_visit') ?? false);
+        $canViewCoordinates = FieldSalesCoordinateAccess::canView($request);
 
         $data = [
             'id' => $photo->id,

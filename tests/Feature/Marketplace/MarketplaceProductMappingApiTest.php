@@ -241,6 +241,51 @@ describe('pemetaan produk marketplace API', function () {
             ->and($company->id)->not->toBe($foreignCompany->id);
     });
 
+    it('menormalkan company_id null legacy ke perusahaan default pada validasi produk', function () {
+        [$company, $branch] = marketplaceMappingApiWorld();
+        $foreignCompany = Company::factory()->create(['is_default' => false]);
+        $foreignBranch = Branch::factory()->create(['company_id' => $foreignCompany->id]);
+
+        $legacyConnection = MarketplaceConnection::factory()->forBranch($branch)->create([
+            'company_id' => null,
+            'provider' => MarketplaceConnection::PROVIDER_SHOPEE,
+            'name' => 'Toko Legacy ' . uniqid(),
+        ]);
+        $legacyProduct = marketplaceMappingApiProduct($branch);
+        $legacyProduct->forceFill(['company_id' => null])->save();
+        $foreignProductSameBranch = marketplaceMappingApiProduct($branch);
+        $foreignProductSameBranch->forceFill(['company_id' => $foreignCompany->id])->save();
+
+        Sanctum::actingAs(marketplaceMappingApiFullUser());
+
+        postJson("/api/marketplace/connections/{$legacyConnection->ulid}/product-mappings", [
+            'product_id' => $legacyProduct->id,
+            'external_product_id' => 'MP-LEGACY-NULL',
+        ])->assertCreated();
+
+        postJson("/api/marketplace/connections/{$legacyConnection->ulid}/product-mappings", [
+            'product_id' => $foreignProductSameBranch->id,
+            'external_product_id' => 'MP-LEGACY-FOREIGN',
+        ])->assertStatus(422)
+            ->assertJsonValidationErrors('product_id')
+            ->assertJsonPath('errors.product_id.0', __('marketplace.product_company_mismatch'));
+
+        $foreignConnection = MarketplaceConnection::factory()->forBranch($foreignBranch)->create([
+            'provider' => MarketplaceConnection::PROVIDER_SHOPEE,
+            'name' => 'Toko Asing ' . uniqid(),
+        ]);
+        Sanctum::actingAs(marketplaceMappingApiBranchUser($foreignBranch->id));
+
+        postJson("/api/marketplace/connections/{$foreignConnection->ulid}/product-mappings", [
+            'product_id' => $legacyProduct->id,
+            'external_product_id' => 'MP-FOREIGN-LEGACY',
+        ])->assertStatus(422)
+            ->assertJsonValidationErrors('product_id')
+            ->assertJsonPath('errors.product_id.0', __('marketplace.product_company_mismatch'));
+
+        expect($company->id)->not->toBe($foreignCompany->id);
+    });
+
     it('membatasi pemetaan pada cabang/perusahaan dan izin pengguna', function () {
         [$company, $ownBranch] = marketplaceMappingApiWorld();
         $foreignBranch = Branch::factory()->create(['company_id' => $company->id]);

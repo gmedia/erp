@@ -255,6 +255,30 @@ describe('koneksi marketplace API', function () {
         expect($connection->webhook_secret)->toBe('whsec-baru');
     });
 
+    it('menormalkan branch_id string numerik menjadi integer', function () {
+        [$company, $branch] = marketplaceConnectionApiWorld();
+        $otherBranch = Branch::factory()->create(['company_id' => $company->id]);
+        Sanctum::actingAs(marketplaceConnectionApiFullUser());
+
+        $created = postJson('/api/marketplace/connections', [
+            'provider' => MarketplaceConnection::PROVIDER_SHOPEE,
+            'name' => 'Toko Branch String',
+            'branch_id' => (string) $branch->id,
+        ])->assertCreated()
+            ->assertJsonPath('data.branch_id', $branch->id);
+
+        $connection = MarketplaceConnection::query()->where('ulid', $created->json('data.ulid'))->firstOrFail();
+
+        expect($connection->branch_id)->toBe($branch->id);
+
+        putJson("/api/marketplace/connections/{$connection->ulid}", [
+            'branch_id' => (string) $otherBranch->id,
+        ])->assertOk()
+            ->assertJsonPath('data.branch_id', $otherBranch->id);
+
+        expect($connection->fresh()->branch_id)->toBe($otherBranch->id);
+    });
+
     it('menghapus koneksi beserta pemetaan dan log sinkronisasinya', function () {
         [, $branch] = marketplaceConnectionApiWorld();
         $connection = marketplaceConnectionApiConnection($branch);

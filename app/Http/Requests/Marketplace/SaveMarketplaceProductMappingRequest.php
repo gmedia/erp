@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Marketplace;
 
+use App\Domain\Company\CompanyScopeResolver;
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Http\Requests\Marketplace\Concerns\AssertsMarketplaceScope;
 use App\Models\MarketplaceConnection;
@@ -83,10 +84,18 @@ abstract class SaveMarketplaceProductMappingRequest extends AuthorizedFormReques
                     return;
                 }
 
+                $companies = app(CompanyScopeResolver::class);
+                $connectionCompanyId = $companies->normalizeCompanyId(
+                    $connection->company_id !== null ? (int) $connection->company_id : null,
+                );
+                $productCompanyId = $companies->normalizeCompanyId(
+                    $product->company_id !== null ? (int) $product->company_id : null,
+                );
+
                 if (
-                    $connection->company_id !== null
-                    && $product->company_id !== null
-                    && (int) $connection->company_id !== (int) $product->company_id
+                    $connectionCompanyId !== null
+                    && $productCompanyId !== null
+                    && $connectionCompanyId !== $productCompanyId
                 ) {
                     $validator->errors()->add('product_id', __('marketplace.product_company_mismatch'));
                 }

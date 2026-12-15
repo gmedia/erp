@@ -5,6 +5,8 @@ namespace App\Http\Resources\FieldSales;
 use App\Models\FieldSalesVisit;
 use App\Models\FieldSalesVisitPhoto;
 use App\Models\User;
+use App\Support\FieldSales\FieldSalesCoordinateAccess;
+use App\Support\FieldSales\FieldSalesUserScopeResolver;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -14,6 +16,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  *
  * Koordinat GPS hanya diekspos kepada user yang memiliki izin `field_sales_visit`
  * (endpoint sendiri sudah dilindungi middleware permission + cakupan cabang/perusahaan).
+ * Nama sales user luar cakupan perusahaan/cabang tidak diekspos.
  *
  * @property FieldSalesVisit $resource
  *
@@ -27,7 +30,7 @@ class FieldSalesVisitResource extends JsonResource
     public function toArray(Request $request): array
     {
         $visit = $this->resource;
-        $canViewCoordinates = $this->canViewCoordinates($request);
+        $canViewCoordinates = FieldSalesCoordinateAccess::canView($request);
 
         $data = [
             'id' => $visit->id,
@@ -37,7 +40,7 @@ class FieldSalesVisitResource extends JsonResource
             'branch_id' => $visit->branch_id,
             'branch' => $visit->branch->only(['id', 'name']),
             'sales_user_id' => $visit->sales_user_id,
-            'sales_user' => $visit->salesUser->only(['id', 'name']),
+            'sales_user' => $this->salesUserData($visit, $request),
             'customer_id' => $visit->customer_id,
             'customer' => $visit->customer?->only(['id', 'ulid', 'name']),
             'crm_lead_id' => $visit->crm_lead_id,
@@ -92,10 +95,22 @@ class FieldSalesVisitResource extends JsonResource
         return $data;
     }
 
-    private function canViewCoordinates(Request $request): bool
+    /**
+     * @return array{id: int, name: string}|null
+     */
+    private function salesUserData(FieldSalesVisit $visit, Request $request): ?array
     {
-        $user = $request->user();
+        $salesUser = $visit->salesUser;
+        $actor = $request->user();
 
-        return $user instanceof User && ($user->employee?->hasPermission('field_sales_visit') ?? false);
+        if ($actor instanceof User && (int) $actor->id === (int) $salesUser->id) {
+            return $salesUser->only(['id', 'name']);
+        }
+
+        if (! app(FieldSalesUserScopeResolver::class)->userBelongsToVisit($salesUser, $visit)) {
+            return null;
+        }
+
+        return $salesUser->only(['id', 'name']);
     }
 }

@@ -381,6 +381,22 @@ describe('otorisasi foto Field Sales', function () {
             'upload_id' => $colleagueToken->id,
             'lat' => -6.2005,
             'lng' => 106.8005,
+        ])->assertStatus(403)
+            ->assertJsonPath('error_code', 'field_sales.visit_not_owner');
+
+        expect($colleagueToken->fresh()->status)->toBe(ChunkedUpload::STATUS_COMPLETED);
+
+        $manager = fieldSalesSecurityUser($world['branchA1'], ['field_sales_visit'], [
+            'field_sales_visit.edit',
+            'view_all_branches',
+        ]);
+        $managerToken = completedChunkedUpload($manager, 'field_sales_visit_photo', 'kunjungan-kolega.jpg', 'image/jpeg', 'jpeg-bytes');
+        Sanctum::actingAs($manager);
+
+        postJson("/api/field-sales/visits/{$visit->ulid}/photos", [
+            'upload_id' => $managerToken->id,
+            'lat' => -6.2005,
+            'lng' => 106.8005,
         ])->assertCreated()
             ->assertJsonPath('data.original_name', 'kunjungan-kolega.jpg')
             ->assertJsonPath('data.lat', '-6.2005000')

@@ -186,7 +186,7 @@ it('menerapkan cakupan dan menolak koordinat invalid atau kunjungan dibatalkan',
     ])->assertStatus(422)->assertJsonValidationErrors(['lat', 'lng']);
 });
 
-it('mengizinkan rekan cabang berizin edit melampirkan foto kunjungan', function () {
+it('menolak rekan cabang non-pemilik dan mengizinkan pemilik atau pengguna view_all_branches melampirkan foto', function () {
     [$company, $branch] = fieldSalesPhotoCompanyWithBranch();
     $owner = fieldSalesPhotoUser($branch->id);
     $colleague = fieldSalesPhotoUser($branch->id);
@@ -198,8 +198,32 @@ it('mengizinkan rekan cabang berizin edit melampirkan foto kunjungan', function 
 
     postJson("/api/field-sales/visits/{$visit->ulid}/photos", [
         'upload_id' => $token->id,
+    ])->assertStatus(403)->assertJsonPath('error_code', 'field_sales.visit_not_owner');
+
+    expect($visit->fresh()->photos)->toHaveCount(0)
+        ->and($token->fresh()->status)->toBe(ChunkedUpload::STATUS_COMPLETED);
+
+    $ownerToken = completedChunkedUpload($owner, 'field_sales_visit_photo', 'kunjungan.jpg', 'image/jpeg', 'jpeg-bytes');
+    Sanctum::actingAs($owner);
+
+    postJson("/api/field-sales/visits/{$visit->ulid}/photos", [
+        'upload_id' => $ownerToken->id,
     ])->assertCreated();
 
     expect($visit->fresh()->photos)->toHaveCount(1)
-        ->and($token->fresh()->status)->toBe(ChunkedUpload::STATUS_USED);
+        ->and($ownerToken->fresh()->status)->toBe(ChunkedUpload::STATUS_USED);
+
+    $manager = CreatesBranchScopedUser::make($branch->id, ['field_sales_visit'], [
+        'field_sales_visit.edit',
+        'view_all_branches',
+    ]);
+    $managerToken = completedChunkedUpload($manager, 'field_sales_visit_photo', 'kunjungan.jpg', 'image/jpeg', 'jpeg-bytes');
+    Sanctum::actingAs($manager);
+
+    postJson("/api/field-sales/visits/{$visit->ulid}/photos", [
+        'upload_id' => $managerToken->id,
+    ])->assertCreated();
+
+    expect($visit->fresh()->photos)->toHaveCount(2)
+        ->and($managerToken->fresh()->status)->toBe(ChunkedUpload::STATUS_USED);
 });
