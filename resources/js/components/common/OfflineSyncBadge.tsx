@@ -2,6 +2,7 @@
 
 import { Badge } from '@/components/ui/badge';
 import { useOptionalTranslation } from '@/contexts/i18n-context';
+import { OFFLINE_QUEUE_CHANGED_EVENT } from '@/hooks/useOfflineMutation';
 import {
     summarizeSyncState,
     type OfflineSyncState,
@@ -47,10 +48,16 @@ export function OfflineSyncBadge({ url }: { url: string }) {
                 refresh();
             }
         });
+        const onQueueChanged = () => refresh();
+        window.addEventListener(OFFLINE_QUEUE_CHANGED_EVENT, onQueueChanged);
 
         return () => {
             active = false;
             unsubscribe();
+            window.removeEventListener(
+                OFFLINE_QUEUE_CHANGED_EVENT,
+                onQueueChanged,
+            );
         };
     }, [url]);
 

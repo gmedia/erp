@@ -1,6 +1,7 @@
 'use client';
 
 import { ChunkedFileInput } from '@/components/common/ChunkedFileInput';
+import { OfflineSyncBadge } from '@/components/common/OfflineSyncBadge';
 import { ViewField } from '@/components/common/ViewField';
 import { Button } from '@/components/ui/button';
 import {
@@ -11,20 +12,28 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/contexts/i18n-context';
 import { type ChunkedUploadResult } from '@/hooks/useChunkedUpload';
+import { useOfflineOperation } from '@/hooks/useOfflineOperation';
 import axios from '@/lib/axios';
+import {
+    buildFieldSalesNotesPayload,
+    buildFieldSalesPhotoAttachPayload,
+    buildOperationUrl,
+    FIELD_SALES_VISIT_PHOTO_PURPOSE,
+} from '@/lib/offline/operations';
 import { formatDateTimeByRegionalSettings } from '@/utils/date-format';
 import { handleApiError } from '@/utils/errorHandling';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image as ImageIcon } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 import { FieldSalesStatusBadge } from './FieldSalesStatusBadge';
 import {
-    FIELD_SALES_VISITS_QUERY_KEY,
     FIELD_SALES_VISIT_QUERY_KEY,
+    FIELD_SALES_VISITS_QUERY_KEY,
     fieldSalesVisitParty,
     fieldSalesVisitQueryKey,
     fieldSalesVisitTitle,
@@ -153,44 +162,87 @@ export function FieldSalesVisitDetailDialog({
     });
 
     const current = detailQuery.data ?? visit;
+    const [editingNotes, setEditingNotes] = useState(false);
+    const [notesDraft, setNotesDraft] = useState('');
+    const attachPhotoOperation = useOfflineOperation<unknown>();
+    const notesOperation = useOfflineOperation<unknown>();
 
-    const attachPhoto = useMutation({
-        mutationFn: async ({
-            ulid,
-            uploadId,
-        }: {
-            ulid: string;
-            uploadId: string;
-        }) => {
-            const { data } = await axios.post(
-                `/api/field-sales/visits/${ulid}/photos`,
-                { upload_id: uploadId },
+    const invalidateVisitQueries = () => {
+        void queryClient.invalidateQueries({
+            queryKey: [FIELD_SALES_VISIT_QUERY_KEY],
+        });
+        void queryClient.invalidateQueries({
+            queryKey: [FIELD_SALES_VISITS_QUERY_KEY],
+        });
+    };
+
+    const handleAttachPhoto = async () => {
+        if (!current || !uploadResult) {
+            return;
+        }
+
+        try {
+            const result = await attachPhotoOperation.run({
+                operation: 'fieldSales.attachPhoto',
+                documentId: current.ulid,
+                body: buildFieldSalesPhotoAttachPayload({
+                    upload_id: uploadResult.uploadId,
+                }),
+            });
+
+            toast.success(
+                result.queued
+                    ? t('field_sales.page.detail.photo_queued')
+                    : t('field_sales.page.detail.photo_saved'),
             );
-
-            return data;
-        },
-        onSuccess: () => {
-            toast.success(t('field_sales.page.detail.photo_saved'));
             setUploadResult(null);
             setUploadKey((key) => key + 1);
-            void queryClient.invalidateQueries({
-                queryKey: [FIELD_SALES_VISIT_QUERY_KEY],
-            });
-            void queryClient.invalidateQueries({
-                queryKey: [FIELD_SALES_VISITS_QUERY_KEY],
-            });
-        },
-        onError: (error) => {
+            invalidateVisitQueries();
+        } catch (error) {
             handleApiError(error, t('field_sales.page.detail.photo_failed'));
-        },
-    });
+        }
+    };
+
+    const handleSaveNotes = async () => {
+        if (!current) {
+            return;
+        }
+
+        try {
+            const trimmed = notesDraft.trim();
+            const result = await notesOperation.run({
+                operation: 'fieldSales.updateNotes',
+                documentId: current.ulid,
+                body: buildFieldSalesNotesPayload(
+                    trimmed === '' ? null : trimmed,
+                ),
+            });
+
+            toast.success(
+                result.queued
+                    ? t('field_sales.page.detail.notes_queued')
+                    : t('field_sales.page.detail.notes_saved'),
+            );
+            setEditingNotes(false);
+            invalidateVisitQueries();
+        } catch (error) {
+            handleApiError(error, t('field_sales.page.detail.notes_failed'));
+        }
+    };
 
     useEffect(() => {
         if (!open) {
             setUploadResult(null);
             setUploadKey((key) => key + 1);
+            setEditingNotes(false);
+            setNotesDraft('');
         }
     }, [open]);
+
+    useEffect(() => {
+        setEditingNotes(false);
+        setNotesDraft(current?.notes ?? '');
+    }, [current?.ulid, current?.notes]);
 
     const timeline = useMemo(
         () => (current ? buildTimeline(current, t) : []),
@@ -227,9 +279,36 @@ export function FieldSalesVisitDetailDialog({
                                 <h3 className="text-sm font-semibold">
                                     {t('field_sales.page.detail.overview')}
                                 </h3>
-                                <FieldSalesStatusBadge
-                                    status={current.status}
-                                />
+                                <div className="flex flex-wrap items-center justify-end gap-2">
+                                    <OfflineSyncBadge
+                                        url={buildOperationUrl(
+                                            'fieldSales.updateNotes',
+                                            current.ulid,
+                                        )}
+                                    />
+                                    {canEdit &&
+                                        current.status !== 'cancelled' &&
+                                        !editingNotes && (
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => {
+                                                    setNotesDraft(
+                                                        current.notes ?? '',
+                                                    );
+                                                    setEditingNotes(true);
+                                                }}
+                                            >
+                                                {t(
+                                                    'field_sales.page.detail.notes_edit',
+                                                )}
+                                            </Button>
+                                        )}
+                                    <FieldSalesStatusBadge
+                                        status={current.status}
+                                    />
+                                </div>
                             </div>
                             <div className="grid gap-2 sm:grid-cols-2">
                                 <ViewField
@@ -319,6 +398,51 @@ export function FieldSalesVisitDetailDialog({
                                     value={current.retention_until ?? '-'}
                                 />
                             </div>
+                            {editingNotes && (
+                                <div
+                                    className="grid gap-2 border-t border-border pt-2"
+                                    data-testid="field-sales-notes-editor"
+                                >
+                                    <Textarea
+                                        id="field-sales-notes-editor"
+                                        value={notesDraft}
+                                        onChange={(event) =>
+                                            setNotesDraft(event.target.value)
+                                        }
+                                        placeholder={t(
+                                            'field_sales.page.detail.notes_placeholder',
+                                        )}
+                                        rows={3}
+                                        maxLength={5000}
+                                        disabled={notesOperation.isPending}
+                                    />
+                                    <div className="flex justify-end gap-2">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() =>
+                                                setEditingNotes(false)
+                                            }
+                                            disabled={notesOperation.isPending}
+                                        >
+                                            {t('common.cancel')}
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            onClick={() =>
+                                                void handleSaveNotes()
+                                            }
+                                            disabled={notesOperation.isPending}
+                                        >
+                                            {t(
+                                                'field_sales.page.detail.notes_save',
+                                            )}
+                                        </Button>
+                                    </div>
+                                </div>
+                            )}
                         </section>
 
                         <section className="grid gap-2">
@@ -371,9 +495,17 @@ export function FieldSalesVisitDetailDialog({
                         </section>
 
                         <section className="grid gap-2">
-                            <h3 className="text-sm font-semibold">
-                                {t('field_sales.page.detail.photos')}
-                            </h3>
+                            <div className="flex items-center justify-between gap-2">
+                                <h3 className="text-sm font-semibold">
+                                    {t('field_sales.page.detail.photos')}
+                                </h3>
+                                <OfflineSyncBadge
+                                    url={buildOperationUrl(
+                                        'fieldSales.attachPhoto',
+                                        current.ulid,
+                                    )}
+                                />
+                            </div>
                             {current.photos.length === 0 ? (
                                 <p className="text-sm text-muted-foreground">
                                     {t('field_sales.page.detail.photos_empty')}
@@ -454,7 +586,7 @@ export function FieldSalesVisitDetailDialog({
                                 <ChunkedFileInput
                                     key={uploadKey}
                                     id="field-sales-photo-input"
-                                    purpose="field_sales_visit_photo"
+                                    purpose={FIELD_SALES_VISIT_PHOTO_PURPOSE}
                                     accept=".jpg,.jpeg,.png,.webp"
                                     maxMb={10}
                                     value={uploadResult}
@@ -468,15 +600,10 @@ export function FieldSalesVisitDetailDialog({
                                 />
                                 <Button
                                     type="button"
-                                    onClick={() =>
-                                        uploadResult &&
-                                        attachPhoto.mutate({
-                                            ulid: current.ulid,
-                                            uploadId: uploadResult.uploadId,
-                                        })
-                                    }
+                                    onClick={() => void handleAttachPhoto()}
                                     disabled={
-                                        !uploadResult || attachPhoto.isPending
+                                        !uploadResult ||
+                                        attachPhotoOperation.isPending
                                     }
                                 >
                                     {t('field_sales.page.detail.photo_save')}

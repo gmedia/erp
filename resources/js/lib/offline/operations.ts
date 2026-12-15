@@ -1,5 +1,6 @@
 /**
- * Deskriptor operasi offline-first untuk stocktake dan goods receipt (T5C2-PR2, #1369).
+ * Deskriptor operasi offline-first untuk stocktake, goods receipt (T5C2-PR2, #1369), dan
+ * kunjungan Field Sales (T5C2-PR2b, #1381).
  *
  * Modul ini murni (tanpa React/IndexedDB) agar aturan keputusan bisa diuji di Node. Setiap
  * operasi menyatakan:
@@ -15,6 +16,11 @@
  *   TIDAK diantrekan: posting membuat movement stok, jurnal, dan qty PO diterima, serta bergantung
  *   pada keadaan PO/COA/periode yang harus divalidasi terhadap server saat itu juga. Antrean bisa
  *   memposting terhadap data yang sudah basi. Posting dilakukan online saja.
+ * - Field Sales Visit: check-in (POST koleksi), check-out/catatan (PATCH dokumen), dan lampiran
+ *   foto (POST .../photos dengan `upload_id` dari chunk upload ber-purpose
+ *   `field_sales_visit_photo`) bisa diantrekan. Semua mutasi idempoten lewat header
+ *   `Idempotency-Key`; foto hanya diantrekan sebagai mutasi final berbasis `upload_id`, bukan
+ *   berkas multipart. Batalkan kunjungan tetap online-only (di luar cakupan PR ini).
  */
 
 export type OfflineOperationKey =
@@ -22,7 +28,11 @@ export type OfflineOperationKey =
     | 'stocktake.saveDraft'
     | 'stocktake.submit'
     | 'goodsReceipt.saveDraft'
-    | 'goodsReceipt.post';
+    | 'goodsReceipt.post'
+    | 'fieldSales.checkIn'
+    | 'fieldSales.checkOut'
+    | 'fieldSales.updateNotes'
+    | 'fieldSales.attachPhoto';
 
 export type OfflineOperationStatus =
     | 'pending'
@@ -34,13 +44,13 @@ export type OfflineOperationStatus =
 export interface OfflineOperationDescriptor {
     key: OfflineOperationKey;
     /** Metode HTTP yang dipakai untuk antrean dan jalur online. */
-    method: 'POST' | 'PUT';
+    method: 'POST' | 'PUT' | 'PATCH';
     /** Path relatif terhadap id dokumen; ditentukan oleh `buildOperationUrl`. */
-    pathKind: 'items' | 'document';
+    pathKind: 'items' | 'document' | 'collection' | 'photos';
     /** Boleh diantrekan saat offline. `false` = hanya online, UI harus memblokir saat offline. */
     offline: boolean;
     /** Operasi dengan `orderGroup` sama diurutkan (enqueue order). */
-    orderGroup: 'stocktake' | 'goodsReceipt';
+    orderGroup: 'stocktake' | 'goodsReceipt' | 'fieldSales';
     /** Alasan singkat untuk UI/handoff bila operasi online-only. */
     reasonIfOnlineOnly?: string;
 }
@@ -85,26 +95,74 @@ export const OFFLINE_OPERATIONS: Readonly<
         reasonIfOnlineOnly:
             'Posting membuat stok, jurnal, dan qty PO; harus divalidasi terhadap server secara langsung.',
     },
+    'fieldSales.checkIn': {
+        key: 'fieldSales.checkIn',
+        method: 'POST',
+        pathKind: 'collection',
+        offline: true,
+        orderGroup: 'fieldSales',
+    },
+    'fieldSales.checkOut': {
+        key: 'fieldSales.checkOut',
+        method: 'PATCH',
+        pathKind: 'document',
+        offline: true,
+        orderGroup: 'fieldSales',
+    },
+    'fieldSales.updateNotes': {
+        key: 'fieldSales.updateNotes',
+        method: 'PATCH',
+        pathKind: 'document',
+        offline: true,
+        orderGroup: 'fieldSales',
+    },
+    'fieldSales.attachPhoto': {
+        key: 'fieldSales.attachPhoto',
+        method: 'POST',
+        pathKind: 'photos',
+        offline: true,
+        orderGroup: 'fieldSales',
+    },
 };
 
 const RESOURCE_PATH: Record<OfflineOperationDescriptor['orderGroup'], string> =
     {
         stocktake: '/api/inventory-stocktakes',
         goodsReceipt: '/api/goods-receipts',
+        fieldSales: '/api/field-sales/visits',
     };
 
 /**
  * Bangun URL operasi. Identifier publik yang dipakai: `id` numerik untuk jalur API stocktake/GR
- * (route ini masih berbasis id; ULID belum diterapkan pada modul ini).
+ * (route ini masih berbasis id; ULID belum diterapkan pada modul ini), dan `ulid` untuk Field
+ * Sales Visit (`fieldSales.checkIn` adalah koleksi sehingga tidak memerlukan id dokumen).
  */
 export function buildOperationUrl(
     key: OfflineOperationKey,
-    documentId: number | string,
+    documentId?: number | string | null,
 ): string {
     const descriptor = OFFLINE_OPERATIONS[key];
-    const base = `${RESOURCE_PATH[descriptor.orderGroup]}/${documentId}`;
+    const basePath = RESOURCE_PATH[descriptor.orderGroup];
 
-    return descriptor.pathKind === 'items' ? `${base}/items` : base;
+    if (descriptor.pathKind === 'collection') {
+        return basePath;
+    }
+
+    if (documentId === null || documentId === undefined || documentId === '') {
+        throw new Error('offline_operation_document_required');
+    }
+
+    const base = `${basePath}/${documentId}`;
+
+    if (descriptor.pathKind === 'items') {
+        return `${base}/items`;
+    }
+
+    if (descriptor.pathKind === 'photos') {
+        return `${base}/photos`;
+    }
+
+    return base;
 }
 
 /** Apakah operasi boleh diantrekan dalam kondisi offline. */
@@ -211,6 +269,118 @@ export function buildStocktakeSaveCountsPayload(
     return buildSaveCountsBody(current, editedLine, expectedUpdatedAt);
 }
 
+/** Purpose chunk upload foto kunjungan Field Sales (lihat `config/uploads.php`). */
+export const FIELD_SALES_VISIT_PHOTO_PURPOSE = 'field_sales_visit_photo';
+
+export interface FieldSalesCheckInInput {
+    customer_id?: number | null;
+    crm_lead_id?: number | null;
+    purpose?: string | null;
+    notes?: string | null;
+    check_in_lat: number;
+    check_in_lng: number;
+    check_in_accuracy_m?: number | null;
+    consent_given: boolean;
+}
+
+/**
+ * Bentuk payload check-in yang stabil untuk antrean/online. Rujukan pelanggan/prospek hanya
+ * dikirim bila terisi; field opsional lain dipertahankan apa adanya agar hash idempotensi klien
+ * dan replay konsisten.
+ */
+export function buildFieldSalesCheckInPayload(
+    input: FieldSalesCheckInInput,
+): FieldSalesCheckInInput {
+    const payload: FieldSalesCheckInInput = {
+        check_in_lat: input.check_in_lat,
+        check_in_lng: input.check_in_lng,
+        consent_given: input.consent_given,
+    };
+
+    if (input.customer_id !== undefined && input.customer_id !== null) {
+        payload.customer_id = input.customer_id;
+    }
+    if (input.crm_lead_id !== undefined && input.crm_lead_id !== null) {
+        payload.crm_lead_id = input.crm_lead_id;
+    }
+    if (input.purpose !== undefined) {
+        payload.purpose = input.purpose;
+    }
+    if (input.notes !== undefined) {
+        payload.notes = input.notes;
+    }
+    if (
+        input.check_in_accuracy_m !== undefined &&
+        input.check_in_accuracy_m !== null
+    ) {
+        payload.check_in_accuracy_m = input.check_in_accuracy_m;
+    }
+
+    return payload;
+}
+
+export interface FieldSalesCheckOutInput {
+    status?: 'completed';
+    check_out_lat: number;
+    check_out_lng: number;
+    notes?: string | null;
+}
+
+export function buildFieldSalesCheckOutPayload(
+    input: FieldSalesCheckOutInput,
+): Required<
+    Pick<FieldSalesCheckOutInput, 'status' | 'check_out_lat' | 'check_out_lng'>
+> &
+    Pick<FieldSalesCheckOutInput, 'notes'> {
+    return {
+        status: 'completed',
+        check_out_lat: input.check_out_lat,
+        check_out_lng: input.check_out_lng,
+        ...(input.notes !== undefined ? { notes: input.notes } : {}),
+    };
+}
+
+export function buildFieldSalesNotesPayload(notes: string | null): {
+    notes: string | null;
+} {
+    return { notes };
+}
+
+export interface FieldSalesPhotoAttachInput {
+    upload_id: string;
+    taken_at?: string | null;
+    lat?: number | string | null;
+    lng?: number | string | null;
+}
+
+/**
+ * Mutasi final lampiran foto memakai token chunk upload (`upload_id`) ber-purpose
+ * `field_sales_visit_photo`, bukan berkas multipart. `upload_id` wajib terisi.
+ */
+export function buildFieldSalesPhotoAttachPayload(
+    input: FieldSalesPhotoAttachInput,
+): FieldSalesPhotoAttachInput {
+    const uploadId = input.upload_id.trim();
+
+    if (uploadId === '') {
+        throw new Error('field_sales_photo_upload_id_required');
+    }
+
+    const payload: FieldSalesPhotoAttachInput = { upload_id: uploadId };
+
+    if (input.taken_at !== undefined && input.taken_at !== null) {
+        payload.taken_at = input.taken_at;
+    }
+    if (input.lat !== undefined && input.lat !== null) {
+        payload.lat = input.lat;
+    }
+    if (input.lng !== undefined && input.lng !== null) {
+        payload.lng = input.lng;
+    }
+
+    return payload;
+}
+
 export type OfflineSyncState = 'none' | 'pending' | 'conflict' | 'failed';
 
 export interface SyncRecordLike {
@@ -253,6 +423,10 @@ export const OPERATION_PRIORITY: Readonly<Record<OfflineOperationKey, number>> =
         'stocktake.submit': 2,
         'goodsReceipt.saveDraft': 0,
         'goodsReceipt.post': 1,
+        'fieldSales.checkIn': 0,
+        'fieldSales.updateNotes': 1,
+        'fieldSales.attachPhoto': 2,
+        'fieldSales.checkOut': 3,
     };
 
 export interface DocumentOperationInput {

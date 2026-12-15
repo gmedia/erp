@@ -120,6 +120,7 @@ export function useOfflineMutation<T = unknown>() {
                     url: input.url,
                     body,
                 });
+                notifyOfflineQueueChanged();
 
                 return { queued: true, clientMutationId };
             }

@@ -573,7 +573,7 @@ Hanya aktif bila klien mengirim header `Idempotency-Key` (ULID) dan route memaka
 | `idempotency.in_progress` | 409 | Route ber-middleware `idempotent` | A request with this Idempotency-Key is still being processed. Try again shortly. |
 | `stale_record.conflict` | 409 | Route update yang menerima `expected_updated_at` (helper `StaleRecordGuard`) | This record was changed by someone else since you loaded it. Reload it and review your changes. |
 
-Catatan: `idempotency.*` dipakai middleware `EnsureIdempotentMutation`; `stale_record.conflict` dipakai helper `App\Support\Concurrency\StaleRecordGuard` (contoh integrasi di PR ini).
+Catatan: `idempotency.*` dipakai middleware `EnsureIdempotentMutation`; `stale_record.conflict` dipakai helper `App\Support\Concurrency\StaleRecordGuard` (contoh integrasi di PR ini). Mutasi Field Sales Visit (`POST/PATCH /api/field-sales/visits`, `POST /api/field-sales/visits/{visit}/photos`) juga memakai middleware `idempotent` (T5C2-PR2b, #1381).
 
 ## Penilaian kinerja & KPI (T6D-PR3, #1393)
 

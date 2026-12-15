@@ -87,12 +87,48 @@ export function hasBlockingConflict(
     return records.some((record) => record.status === 'conflict');
 }
 
-export type SyncEntity = 'stocktake' | 'goodsReceipt' | 'unknown';
+export type SyncEntity =
+    | 'stocktake'
+    | 'goodsReceipt'
+    | 'fieldSales'
+    | 'unknown';
 
 const ENTITY_BY_PREFIX: ReadonlyArray<[string, SyncEntity]> = [
     ['/api/inventory-stocktakes/', 'stocktake'],
     ['/api/goods-receipts/', 'goodsReceipt'],
 ];
+
+const FIELD_SALES_VISITS_PATH = '/api/field-sales/visits';
+
+function resolveEntity(path: string): SyncEntity {
+    if (
+        path === FIELD_SALES_VISITS_PATH ||
+        path.startsWith(`${FIELD_SALES_VISITS_PATH}/`)
+    ) {
+        return 'fieldSales';
+    }
+
+    const match = ENTITY_BY_PREFIX.find(([prefix]) => path.startsWith(prefix));
+
+    return match ? match[1] : 'unknown';
+}
+
+function resolveVerb(entity: SyncEntity, method: string, path: string): string {
+    if (entity === 'fieldSales') {
+        if (method === 'POST' && path === FIELD_SALES_VISITS_PATH) {
+            return 'checkIn';
+        }
+        if (method === 'POST' && path.endsWith('/photos')) {
+            return 'photoUpload';
+        }
+
+        return 'documentSave';
+    }
+
+    return method === 'POST' && path.endsWith('/items')
+        ? 'countSave'
+        : 'documentSave';
+}
 
 // Hanya membaca path (tanpa query/body) agar aman ditampilkan: tidak ada PII.
 export function describeOperation(
@@ -100,12 +136,8 @@ export function describeOperation(
     url: string,
 ): { entity: SyncEntity; operationKey: string } {
     const path = url.split('?')[0] ?? '';
-    const match = ENTITY_BY_PREFIX.find(([prefix]) => path.startsWith(prefix));
-    const entity: SyncEntity = match ? match[1] : 'unknown';
-    const verb =
-        method === 'POST' && path.endsWith('/items')
-            ? 'countSave'
-            : 'documentSave';
+    const entity = resolveEntity(path);
+    const verb = resolveVerb(entity, method, path);
 
     return {
         entity,
