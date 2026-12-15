@@ -1,0 +1,4 @@
+{
+    "omnichannel.link_scope_mismatch": "The selected record does not belong to the same company and branch as the conversation.",
+    "omnichannel.send_failed": "Failed to send the omnichannel message."
+}

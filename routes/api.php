@@ -55,6 +55,16 @@ Route::post('webhooks/payment-gateways/{driver}/{configUlid}', PaymentGatewayWeb
     ->withoutMiddleware([ThrottleRequests::class . ':api', ResolveCompanyContext::class])
     ->middleware('throttle:payment-webhooks');
 
+// === WEBHOOK OMNICHANNEL (publik, T6C-CRM-PR3 #1454) ===
+// Tanpa sesi/auth: kanal ber-ULID menentukan perusahaan; verifikasi per kanal oleh adapter.
+// Dibatasi limiter `omnichannel-webhooks`, bukan `throttle:api`; tanpa ResolveCompanyContext.
+Route::prefix('webhooks/omnichannel')
+    ->withoutMiddleware([ThrottleRequests::class . ':api', ResolveCompanyContext::class])
+    ->middleware('throttle:omnichannel-webhooks')
+    ->group(function () {
+        require __DIR__ . '/api/omnichannel-webhooks.php';
+    });
+
 // === PROTECTED ===
 Route::middleware(['auth:sanctum', RejectRestrictedTokenOnGeneralApi::class])->group(function () {
     Route::post('logout', [AuthController::class, 'logout']);
@@ -101,6 +111,7 @@ Route::middleware(['auth:sanctum', RejectRestrictedTokenOnGeneralApi::class])->g
     require __DIR__ . '/api/crm-leads.php';
     require __DIR__ . '/api/crm-activities.php';
     require __DIR__ . '/api/crm-opportunities.php';
+    require __DIR__ . '/api/omnichannel.php';
     require __DIR__ . '/api/ar-receipts.php';
     require __DIR__ . '/api/credit-notes.php';
     require __DIR__ . '/api/currencies.php';

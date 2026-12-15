@@ -651,6 +651,12 @@ Kunci pesan ada di `lang/{en,id}/shift_scheduling.json`.
 
 Catatan: rotasi/pola/pengajuan milik perusahaan lain disembunyikan 404 (`hidesForeignCompanyRecords`); tidak ada 403 lintas perusahaan pada rute ber-ULID.
 
+## Omnichannel (T6C-CRM-PR3, #1454)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `omnichannel.send_failed` | 502 | `POST /api/omnichannel/conversations/{conversation}/messages` | Failed to send the omnichannel message. |
+
 ## Field kustom (T6A-PR2, #1414)
 
 | error_code | HTTP | Endpoint | Pesan (en) |
