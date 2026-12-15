@@ -187,6 +187,98 @@ describe('kanal omnichannel API', function () {
             ->assertJsonPath('data.connected', false);
     });
 
+    it('melaporkan koneksi gagal saat tipe kanal tidak memiliki adapter', function () {
+        [, $branch] = omnichannelApiWorld();
+        $channel = OmnichannelChannel::factory()->forBranch($branch)->create([
+            'channel_type' => 'sms',
+            'credentials' => [],
+            'config' => [],
+        ]);
+        Sanctum::actingAs(omnichannelApiFullUser());
+
+        postJson("/api/omnichannel/channels/{$channel->ulid}/test-connection")
+            ->assertOk()
+            ->assertJsonPath('data.connected', false);
+    });
+
+    it('memfilter daftar kanal berdasarkan status aktif, tipe, dan pencarian', function () {
+        [, $branch] = omnichannelApiWorld();
+        $active = omnichannelApiChannel($branch, ['name' => 'Kanal WhatsApp Aktif']);
+        $inactive = OmnichannelChannel::factory()->email()->forBranch($branch)->create([
+            'name' => 'Kanal Email Nonaktif',
+            'is_active' => false,
+        ]);
+        Sanctum::actingAs(omnichannelApiFullUser());
+
+        getJson('/api/omnichannel/channels?is_active=1')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.ulid', $active->ulid);
+
+        getJson('/api/omnichannel/channels?is_active=0')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.ulid', $inactive->ulid);
+
+        getJson('/api/omnichannel/channels?is_active=tidak-dikenal')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        getJson('/api/omnichannel/channels?channel_type=email&q=Nonaktif')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.ulid', $inactive->ulid);
+    });
+
+    it('memindahkan kanal ke cabang lain dan mempertahankan nama yang sama saat memperbarui', function () {
+        [$company, $ownBranch] = omnichannelApiWorld();
+        $otherBranch = Branch::factory()->create(['company_id' => $company->id]);
+        $channel = omnichannelApiChannel($ownBranch, ['name' => 'Kanal Pindah Cabang']);
+        Sanctum::actingAs(omnichannelApiFullUser());
+
+        putJson("/api/omnichannel/channels/{$channel->ulid}", [
+            'name' => 'Kanal Pindah Cabang',
+            'branch_id' => $otherBranch->id,
+            'config' => [
+                'provider' => 'cloud_api',
+                'api_version' => 'v21.0',
+                'app_secret' => 'secret-abc',
+            ],
+        ])->assertOk()
+            ->assertJsonPath('data.name', 'Kanal Pindah Cabang')
+            ->assertJsonPath('data.branch_id', $otherBranch->id)
+            ->assertJsonPath('data.config.api_version', 'v21.0');
+
+        expect($channel->fresh()->branch_id)->toBe($otherBranch->id);
+    });
+
+    it('mengabaikan pemindahan cabang oleh pengguna terikat cabang dan menggabungkan kredensial', function () {
+        [, $branch] = omnichannelApiWorld();
+        $channel = omnichannelApiChannel($branch);
+        Sanctum::actingAs(omnichannelApiBranchUser($branch->id));
+
+        putJson("/api/omnichannel/channels/{$channel->ulid}", [
+            'branch_id' => $branch->id,
+            'credentials' => ['access_token' => 'token-cabang'],
+        ])->assertOk()->assertJsonPath('data.branch_id', $branch->id);
+
+        $channel->refresh();
+        expect($channel->credentials['phone_number_id'])->toBe('1234567890')
+            ->and($channel->credentials['access_token'])->toBe('token-cabang');
+    });
+
+    it('menghapus kredensial kanal saat update mengirim null', function () {
+        [, $branch] = omnichannelApiWorld();
+        $channel = omnichannelApiChannel($branch);
+        Sanctum::actingAs(omnichannelApiFullUser());
+
+        putJson("/api/omnichannel/channels/{$channel->ulid}", [
+            'credentials' => null,
+        ])->assertOk()->assertJsonPath('data.has_credentials', false);
+
+        expect($channel->fresh()->credentials)->toBeNull();
+    });
+
     it('membatasi daftar dan detail kanal pada cabang serta perusahaan pengguna', function () {
         [$company, $ownBranch] = omnichannelApiWorld();
         $foreignBranch = Branch::factory()->create(['company_id' => $company->id]);
@@ -266,6 +358,19 @@ describe('percakapan omnichannel API', function () {
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.ulid', $conversationA->ulid);
+
+        getJson('/api/omnichannel/conversations?assigned_user_id=bukan-angka')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        getJson('/api/omnichannel/conversations?channel=' . $ownChannelA->id)
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.ulid', $conversationA->ulid);
+
+        getJson('/api/omnichannel/conversations?channel=bukan-ulid')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
 
         getJson('/api/omnichannel/conversations?q=khusus')
             ->assertOk()
@@ -378,6 +483,32 @@ describe('percakapan omnichannel API', function () {
             ->assertJsonValidationErrors('customer_id');
 
         expect($companyA->id)->not->toBe($companyB->id);
+    });
+
+    it('memperbarui status percakapan tanpa memeriksa penugasan saat assigned_user_id tidak dikirim', function () {
+        [, $branch] = omnichannelApiWorld();
+        $channel = omnichannelApiChannel($branch);
+        $conversation = omnichannelApiConversation($channel);
+        Sanctum::actingAs(omnichannelApiFullUser());
+
+        patchJson("/api/omnichannel/conversations/{$conversation->ulid}", [
+            'status' => OmnichannelConversation::STATUS_CLOSED,
+        ])->assertOk()->assertJsonPath('data.status', OmnichannelConversation::STATUS_CLOSED);
+    });
+
+    it('mengizinkan tautan CRM dengan company_id kosong selama cabangnya cocok', function () {
+        [, $branch] = omnichannelApiWorld();
+        $channel = omnichannelApiChannel($branch);
+        $conversation = omnichannelApiConversation($channel);
+        $lead = CrmLead::factory()->create([
+            'branch_id' => $branch->id,
+            'company_id' => null,
+        ]);
+        Sanctum::actingAs(omnichannelApiFullUser());
+
+        patchJson("/api/omnichannel/conversations/{$conversation->ulid}", [
+            'crm_lead_id' => $lead->id,
+        ])->assertOk()->assertJsonPath('data.crm_lead_id', $lead->id);
     });
 
     it('menampilkan daftar pesan berurutan kronologis', function () {

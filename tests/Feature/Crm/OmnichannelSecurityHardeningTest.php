@@ -1,6 +1,9 @@
 <?php
 
 use App\Actions\Uploads\PromoteChunkedUploadAction;
+use App\Http\Controllers\Crm\OmnichannelConversationController;
+use App\Http\Requests\Crm\SaveOmnichannelChannelRequest;
+use App\Http\Requests\Crm\SendOmnichannelMessageRequest;
 use App\Mail\OmnichannelOutboundMail;
 use App\Models\Branch;
 use App\Models\ChunkedUpload;
@@ -17,6 +20,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 use Tests\Traits\CreatesBranchScopedUser;
 
@@ -321,6 +325,44 @@ describe('hardening omnichannel H-01/H-02/H-03 webhook dan kanal', function () {
         ])->assertStatus(422)->assertJsonValidationErrors('credentials.base_url');
     });
 
+    it('menolak rahasia webhook yang terlalu pendek atau bukan string', function () {
+        [, $branch, $user] = hardeningWorld();
+        Sanctum::actingAs($user);
+
+        postJson('/api/omnichannel/channels', [
+            'name' => 'WhatsApp Secret Pendek',
+            'channel_type' => OmnichannelChannel::TYPE_WHATSAPP,
+            'branch_id' => $branch->id,
+            'credentials' => [
+                'phone_number_id' => '1234567890',
+                'access_token' => 'access-token-abc',
+                'app_secret' => 'pendek',
+            ],
+            'is_active' => true,
+        ])->assertStatus(422)->assertJsonValidationErrors('credentials.app_secret');
+
+        postJson('/api/omnichannel/channels', [
+            'name' => 'Email Secret Pendek',
+            'channel_type' => OmnichannelChannel::TYPE_EMAIL,
+            'branch_id' => $branch->id,
+            'config' => ['webhook_secret' => 'pendek'],
+            'credentials' => ['smtp_host' => 'smtp.example.com'],
+            'is_active' => true,
+        ])->assertStatus(422)->assertJsonValidationErrors('config.webhook_secret');
+
+        postJson('/api/omnichannel/channels', [
+            'name' => 'WhatsApp Secret Bukan String',
+            'channel_type' => OmnichannelChannel::TYPE_WHATSAPP,
+            'branch_id' => $branch->id,
+            'config' => ['app_secret' => 12345],
+            'credentials' => [
+                'phone_number_id' => '1234567890',
+                'access_token' => 'access-token-abc',
+            ],
+            'is_active' => true,
+        ])->assertStatus(422)->assertJsonValidationErrors('config.app_secret');
+    });
+
     it('tidak pernah mengirim access token ke base_url per-channel yang tersimpan', function () {
         [, $branch, $user] = hardeningWorld();
         $channel = hardeningWhatsAppChannel($branch, ['base_url' => 'https://attacker.example']);
@@ -507,5 +549,74 @@ describe('hardening omnichannel M-01/L-01/L-02/I-01', function () {
             "/api/webhooks/omnichannel/{$noSecret->ulid}",
             $body,
         )->assertUnauthorized();
+    });
+
+    it('memakai perusahaan default untuk percakapan tanpa company_id saat memeriksa penugasan', function () {
+        [, $branch, $user] = hardeningWorld();
+        $channel = hardeningWhatsAppChannel($branch);
+        $conversation = OmnichannelConversation::factory()->forChannel($channel)->create([
+            'company_id' => null,
+        ]);
+        $assignee = omnichannelHardeningUser($branch->id);
+
+        Sanctum::actingAs($user);
+
+        patchJson("/api/omnichannel/conversations/{$conversation->ulid}", [
+            'assigned_user_id' => $assignee->id,
+        ])->assertOk()->assertJsonPath('data.assigned_user_id', $assignee->id);
+    });
+
+    it('menolak penugasan ke pengguna yang tidak ditemukan pada pemeriksaan scope', function () {
+        [, $branch] = hardeningWorld();
+        $channel = hardeningWhatsAppChannel($branch);
+        $conversation = OmnichannelConversation::factory()->forChannel($channel)->create();
+        $controller = app(OmnichannelConversationController::class);
+        $method = new ReflectionMethod($controller, 'assertAssigneeInConversationScope');
+        $method->setAccessible(true);
+
+        expect(fn () => $method->invoke($controller, $conversation, ['assigned_user_id' => 999999]))
+            ->toThrow(ValidationException::class);
+    });
+
+    it('memakai perusahaan default untuk tautan tanpa company_id dan branch_id', function () {
+        [$company] = hardeningWorld();
+        $controller = app(OmnichannelConversationController::class);
+        $method = new ReflectionMethod($controller, 'resolveCompanyId');
+        $method->setAccessible(true);
+
+        expect($method->invoke($controller, null, null))->toBe($company->id);
+    });
+
+    it('menyusun aturan request kanal dan balasan omnichannel lewat rules()', function () {
+        $channel = OmnichannelChannel::factory()->whatsapp()->create();
+        $saveRequest = SaveOmnichannelChannelRequest::create(
+            "/api/omnichannel/channels/{$channel->ulid}",
+            'PUT',
+        );
+        $saveRequest->setContainer(app());
+        app()->instance('request', $saveRequest);
+
+        expect($saveRequest->rules())->toHaveKeys([
+            'name',
+            'channel_type',
+            'branch_id',
+            'credentials',
+            'config',
+            'is_active',
+        ]);
+
+        $messageRequest = SendOmnichannelMessageRequest::create(
+            '/api/omnichannel/conversations/01ARZ3NDEKTSV4RRFFQ69G5FAV/messages',
+            'POST',
+        );
+
+        expect($messageRequest->rules())->toHaveKeys([
+            'body',
+            'attachments',
+            'attachments.*',
+            'attachments.*.path',
+            'attachments.*.file',
+            'attachments.*.upload_id',
+        ]);
     });
 });

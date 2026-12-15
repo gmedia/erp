@@ -62,6 +62,7 @@ describe('OmnichannelOutboundMail', function () {
                     'bukan-array',
                     ['disk' => 'local', 'path' => ''],
                     ['disk' => 'local', 'path' => '/tidak-ada/berkas.pdf'],
+                    ['disk' => 'local', 'path' => 'omnichannel/attachments/tidak-ada.pdf'],
                 ],
             );
 

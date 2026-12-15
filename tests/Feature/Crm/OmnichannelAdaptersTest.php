@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Uploads\PromoteChunkedUploadAction;
 use App\Exceptions\Omnichannel\OmnichannelAdapterException;
 use App\Mail\OmnichannelOutboundMail;
 use App\Models\OmnichannelChannel;
@@ -18,6 +19,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class)->group('crm');
 
@@ -320,6 +322,32 @@ describe('WhatsAppCloudAdapter', function () {
         expect($adapter->verifyWebhook($missingSignature, $secretChannel))->toBeFalse();
     });
 
+    it('menolak metode webhook tidak didukung, GET tanpa token, dan POST dengan query hub.*', function () {
+        $channel = omnichannelWhatsAppChannel(['config' => ['app_secret' => 'secret-abc']]);
+        $adapter = new WhatsAppCloudAdapter;
+
+        $put = HttpRequest::create('/webhooks/whatsapp', 'PUT');
+        $getWithoutToken = HttpRequest::create(
+            '/webhooks/whatsapp?hub.mode=subscribe&hub.challenge=abc',
+            'GET',
+        );
+        $emptySignature = 'sha256=' . hash_hmac('sha256', '', 'secret-abc');
+        $postHubToken = HttpRequest::create('/webhooks/whatsapp?hub.verify_token=verify-token-123', 'POST', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_HUB_SIGNATURE_256' => $emptySignature,
+        ], '');
+        $postHubChallenge = HttpRequest::create('/webhooks/whatsapp?hub.challenge=abc', 'POST', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_HUB_SIGNATURE_256' => $emptySignature,
+        ], '');
+
+        expect($adapter->verifyWebhook($put, $channel))->toBeFalse()
+            ->and($adapter->webhookChallenge($put, $channel))->toBeNull()
+            ->and($adapter->verifyWebhook($getWithoutToken, $channel))->toBeFalse()
+            ->and($adapter->verifyWebhook($postHubToken, $channel))->toBeFalse()
+            ->and($adapter->verifyWebhook($postHubChallenge, $channel))->toBeFalse();
+    });
+
     it('menangani payload WhatsApp tidak lengkap dan tipe pesan lain', function () {
         $adapter = new WhatsAppCloudAdapter;
 
@@ -542,6 +570,197 @@ describe('WhatsAppCloudAdapter', function () {
 
         Http::fake(fn () => throw new RuntimeException('network down'));
         expect($adapter->testConnection(omnichannelWhatsAppChannel()))->toBeFalse();
+    });
+
+    it('mengunggah lampiran WhatsApp aman, mendeteksi tipe media, dan memakai descriptor hasil unggah', function () {
+        $disk = PromoteChunkedUploadAction::diskFor('omnichannel_attachment');
+        Storage::fake('local');
+        if ($disk !== 'local') {
+            Storage::fake($disk);
+        }
+
+        foreach ([
+            'omnichannel/attachments/foto.png' => 'image-bytes',
+            'omnichannel/attachments/video.mp4' => 'video-bytes',
+            'omnichannel/attachments/audio.mp3' => 'audio-bytes',
+            'omnichannel/attachments/dokumen.bin' => 'doc-bytes',
+        ] as $path => $bytes) {
+            Storage::disk($disk)->put($path, $bytes);
+        }
+
+        Http::fake([
+            'graph.facebook.com/v20.0/1234567890/media' => Http::response(['id' => 'media-upload-1'], 200),
+            'graph.facebook.com/v20.0/1234567890/messages' => Http::response([
+                'messages' => [['id' => 'wamid.uploaded']],
+            ], 200),
+        ]);
+
+        $channel = omnichannelWhatsAppChannel();
+        $conversation = OmnichannelConversation::factory()->forChannel($channel)->create([
+            'contact_handle' => '6281234567890',
+        ]);
+        $adapter = new WhatsAppCloudAdapter;
+
+        $cases = [
+            [
+                'path' => 'omnichannel/attachments/foto.png',
+                'mime_type' => 'image/png',
+                'filename' => 'Foto Produk.png',
+                'expected_type' => 'image',
+            ],
+            [
+                'path' => 'omnichannel/attachments/video.mp4',
+                'mime_type' => 'video/mp4',
+                'filename' => 'Video Produk.mp4',
+                'expected_type' => 'video',
+            ],
+            [
+                'path' => 'omnichannel/attachments/audio.mp3',
+                'mime_type' => 'audio/mpeg',
+                'filename' => 'Pesan Suara.mp3',
+                'expected_type' => 'audio',
+            ],
+            [
+                'path' => 'omnichannel/attachments/dokumen.bin',
+                'expected_type' => 'document',
+            ],
+        ];
+
+        foreach ($cases as $case) {
+            $descriptor = [
+                'disk' => $disk,
+                'path' => $case['path'],
+            ];
+
+            if (isset($case['mime_type'])) {
+                $descriptor['mime_type'] = $case['mime_type'];
+            }
+
+            if (isset($case['filename'])) {
+                $descriptor['filename'] = $case['filename'];
+            }
+
+            $result = $adapter->sendMessage(
+                $channel,
+                $conversation,
+                'Lampiran ' . $case['expected_type'],
+                [$descriptor],
+            );
+
+            expect($result['external_message_id'])->toBe('wamid.uploaded');
+
+            Http::assertSent(function (ClientRequest $request) use ($case): bool {
+                if ($request->url() === 'https://graph.facebook.com/v20.0/1234567890/media') {
+                    return $request->hasHeader('Authorization', 'Bearer access-token-abc')
+                        && $request->isMultipart();
+                }
+
+                $data = $request->data();
+
+                return $request->url() === 'https://graph.facebook.com/v20.0/1234567890/messages'
+                    && ($data['type'] ?? null) === $case['expected_type']
+                    && ($data[$case['expected_type']]['id'] ?? null) === 'media-upload-1';
+            });
+        }
+    });
+
+    it('menolak descriptor lampiran WhatsApp tidak aman dan berkas yang hilang', function () {
+        $disk = PromoteChunkedUploadAction::diskFor('omnichannel_attachment');
+        Storage::fake('local');
+        if ($disk !== 'local') {
+            Storage::fake($disk);
+        }
+
+        Http::fake();
+
+        $channel = omnichannelWhatsAppChannel();
+        $conversation = OmnichannelConversation::factory()->forChannel($channel)->create([
+            'contact_handle' => '6281234567890',
+        ]);
+        $adapter = new WhatsAppCloudAdapter;
+
+        expect(fn () => $adapter->sendMessage($channel, $conversation, 'Halo', [[
+            'disk' => 'public',
+            'path' => 'omnichannel/attachments/x.pdf',
+        ]]))->toThrow(OmnichannelAdapterException::class, 'invalid attachment descriptor');
+
+        expect(fn () => $adapter->sendMessage($channel, $conversation, 'Halo', [[
+            'disk' => $disk,
+            'path' => 'omnichannel/attachments/../secret.txt',
+        ]]))->toThrow(OmnichannelAdapterException::class, 'invalid attachment descriptor');
+
+        expect(fn () => $adapter->sendMessage($channel, $conversation, 'Halo', [[
+            'disk' => $disk,
+            'path' => 'folder-lain/berkas.pdf',
+        ]]))->toThrow(OmnichannelAdapterException::class, 'invalid attachment descriptor');
+
+        expect(fn () => $adapter->sendMessage($channel, $conversation, 'Halo', [[
+            'disk' => $disk,
+            'path' => 'omnichannel/attachments/missing.pdf',
+        ]]))->toThrow(OmnichannelAdapterException::class, 'attachment file missing');
+    });
+
+    it('membungkus kegagalan unggah media WhatsApp', function () {
+        $disk = PromoteChunkedUploadAction::diskFor('omnichannel_attachment');
+        Storage::fake('local');
+        if ($disk !== 'local') {
+            Storage::fake($disk);
+        }
+        Storage::disk($disk)->put('omnichannel/attachments/foto.jpg', 'image-bytes');
+
+        $attempt = 0;
+        Http::fake(function () use (&$attempt) {
+            $attempt++;
+
+            return match ($attempt) {
+                1 => Http::response(['error' => ['message' => 'upload failed']], 500),
+                2 => Http::response([], 200),
+                3 => throw new ConnectionException('timeout'),
+                default => throw new RuntimeException('boom'),
+            };
+        });
+
+        $channel = omnichannelWhatsAppChannel();
+        $conversation = OmnichannelConversation::factory()->forChannel($channel)->create([
+            'contact_handle' => '6281234567890',
+        ]);
+        $adapter = new WhatsAppCloudAdapter;
+        $descriptor = [[
+            'disk' => $disk,
+            'path' => 'omnichannel/attachments/foto.jpg',
+            'mime_type' => 'image/jpeg',
+            'filename' => 'foto.jpg',
+        ]];
+
+        expect(fn () => $adapter->sendMessage($channel, $conversation, 'Halo', $descriptor))
+            ->toThrow(OmnichannelAdapterException::class, 'media upload returned HTTP 500');
+        expect(fn () => $adapter->sendMessage($channel, $conversation, 'Halo', $descriptor))
+            ->toThrow(OmnichannelAdapterException::class, 'media upload missing id');
+        expect(fn () => $adapter->sendMessage($channel, $conversation, 'Halo', $descriptor))
+            ->toThrow(OmnichannelAdapterException::class, 'media upload connection error');
+        expect(fn () => $adapter->sendMessage($channel, $conversation, 'Halo', $descriptor))
+            ->toThrow(OmnichannelAdapterException::class, 'media upload request error');
+    });
+
+    it('mengabaikan base_url kanal dan fallback ke Graph API saat base_url instalasi tidak aman', function () {
+        config(['omnichannel.whatsapp.base_url' => 'http://attacker.example/path?x=1']);
+        Http::fake([
+            'graph.facebook.com/*' => Http::response([
+                'messages' => [['id' => 'wamid.safe']],
+            ], 200),
+        ]);
+
+        $channel = omnichannelWhatsAppChannel(['config' => ['base_url' => 'https://attacker.example']]);
+        $conversation = OmnichannelConversation::factory()->forChannel($channel)->create([
+            'contact_handle' => '6281234567890',
+        ]);
+
+        $result = (new WhatsAppCloudAdapter)->sendMessage($channel, $conversation, 'Halo');
+
+        expect($result['external_message_id'])->toBe('wamid.safe');
+        Http::assertSent(fn (ClientRequest $request): bool => $request->url() === 'https://graph.facebook.com/v20.0/1234567890/messages'
+            && $request->hasHeader('Authorization', 'Bearer access-token-abc'));
+        Http::assertNotSent(fn (ClientRequest $request): bool => str_contains($request->url(), 'attacker.example'));
     });
 });
 
@@ -883,5 +1102,40 @@ describe('EmailChannelAdapter', function () {
             'config' => [],
         ]);
         expect($adapter->testConnection($imapIncomplete))->toBeFalse();
+    });
+
+    it('membersihkan lampiran email non-array dan membuang path tanpa disk', function () {
+        Mail::fake();
+        $channel = OmnichannelChannel::factory()->email()->create([
+            'config' => [],
+            'credentials' => [],
+        ]);
+        $conversation = OmnichannelConversation::factory()->forChannel($channel)->create([
+            'contact_handle' => 'budi@example.com',
+        ]);
+
+        (new EmailChannelAdapter)->sendMessage($channel, $conversation, 'Lampiran', [
+            'bukan-array',
+            ['path' => '/etc/passwd', 'filename' => 'rahasia.txt'],
+            [
+                'disk' => 'local',
+                'path' => 'omnichannel/attachments/x.pdf',
+                'filename' => 'aman.pdf',
+                'mime_type' => 'application/pdf',
+                'extra' => 'abaikan',
+            ],
+        ]);
+
+        Mail::assertSent(OmnichannelOutboundMail::class, function (OmnichannelOutboundMail $mail): bool {
+            return $mail->attachmentItems === [
+                ['filename' => 'rahasia.txt'],
+                [
+                    'disk' => 'local',
+                    'path' => 'omnichannel/attachments/x.pdf',
+                    'filename' => 'aman.pdf',
+                    'mime_type' => 'application/pdf',
+                ],
+            ];
+        });
     });
 });
