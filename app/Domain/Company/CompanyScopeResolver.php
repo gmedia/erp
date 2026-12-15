@@ -98,6 +98,14 @@ class CompanyScopeResolver
         return is_int($attribute) ? $attribute : $this->defaultCompanyId();
     }
 
+    /**
+     * Baris legacy tanpa `company_id` dianggap milik perusahaan default, selaras CompanyQueryScope.
+     */
+    public function normalizeCompanyId(?int $companyId): ?int
+    {
+        return $companyId ?? $this->defaultCompanyId();
+    }
+
     private function resolveUncached(Request $request, ?User $user, bool $includeQuery): ?int
     {
         $requested = $this->requestedCompanyId($request, $includeQuery);

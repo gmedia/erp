@@ -50,7 +50,7 @@ class AttachFieldSalesVisitPhotoAction
             /** @var FieldSalesVisit $locked */
             $locked = FieldSalesVisit::query()->lockForUpdate()->findOrFail($visit->id);
 
-            $this->assertCanModify($locked, $resolvedActor, false);
+            $this->assertCanModify($locked, $resolvedActor);
 
             if ($locked->status === FieldSalesVisit::STATUS_CANCELLED) {
                 throw ApiErrorException::translated(422, 'field_sales.visit_cancelled', 'field_sales.visit_cancelled');

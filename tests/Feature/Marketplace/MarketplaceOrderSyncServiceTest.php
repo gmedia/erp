@@ -229,6 +229,68 @@ describe('MarketplaceOrderSyncService', function () {
             ->and(SalesOrder::query()->count())->toBe(0);
     });
 
+    it('menormalkan company_id null produk legacy ke perusahaan default saat memetakan item', function () {
+        $defaultCompany = Company::query()->orderByDesc('is_default')->orderBy('id')->first()
+            ?? Company::factory()->create(['is_default' => true]);
+        $defaultBranch = Branch::factory()->create(['company_id' => $defaultCompany->id]);
+        $defaultConnection = MarketplaceConnection::factory()->forBranch($defaultBranch)->create([
+            'provider' => MarketplaceConnection::PROVIDER_SHOPEE,
+            'name' => 'Toko Default ' . uniqid(),
+        ]);
+        $legacyDefaultProduct = Product::factory()->create([
+            'branch_id' => $defaultBranch->id,
+            'selling_price' => 150000,
+        ]);
+        $legacyDefaultProduct->forceFill(['company_id' => null])->save();
+        MarketplaceProductMapping::factory()->forConnection($defaultConnection)->create([
+            'product_id' => $legacyDefaultProduct->id,
+            'external_product_id' => 'MP-DEFAULT-NULL',
+            'external_sku' => 'SKU-DEFAULT-NULL',
+        ]);
+
+        $defaultMapping = app(MarketplaceOrderSyncService::class)->ingest($defaultConnection, marketplaceOrderPayload([
+            'external_order_id' => 'ORD-DEFAULT-NULL-001',
+            'items' => [[
+                'external_product_id' => 'MP-DEFAULT-NULL',
+                'external_sku' => 'SKU-DEFAULT-NULL',
+                'quantity' => 1,
+                'unit_price' => 150000,
+            ]],
+        ]));
+
+        expect($defaultMapping->sales_order_id)->not->toBeNull();
+
+        $otherCompany = Company::factory()->create(['is_default' => false]);
+        $otherBranch = Branch::factory()->create(['company_id' => $otherCompany->id]);
+        $otherConnection = MarketplaceConnection::factory()->forBranch($otherBranch)->create([
+            'provider' => MarketplaceConnection::PROVIDER_SHOPEE,
+            'name' => 'Toko Lain ' . uniqid(),
+        ]);
+        $legacyForeignProduct = Product::factory()->create([
+            'branch_id' => $otherBranch->id,
+            'selling_price' => 150000,
+        ]);
+        $legacyForeignProduct->forceFill(['company_id' => null])->save();
+        MarketplaceProductMapping::factory()->forConnection($otherConnection)->create([
+            'product_id' => $legacyForeignProduct->id,
+            'external_product_id' => 'MP-FOREIGN-NULL',
+            'external_sku' => 'SKU-FOREIGN-NULL',
+        ]);
+
+        $foreignMapping = app(MarketplaceOrderSyncService::class)->ingest($otherConnection, marketplaceOrderPayload([
+            'external_order_id' => 'ORD-FOREIGN-NULL-001',
+            'items' => [[
+                'external_product_id' => 'MP-FOREIGN-NULL',
+                'external_sku' => 'SKU-FOREIGN-NULL',
+                'quantity' => 1,
+                'unit_price' => 150000,
+            ]],
+        ]));
+
+        expect($foreignMapping->sales_order_id)->toBeNull()
+            ->and($foreignMapping->metadata['unmapped_items'][0]['reason'])->toBe('product_company_mismatch');
+    });
+
     it('menjalankan impor lewat ImportMarketplaceOrderAction', function () {
         [, , $connection] = marketplaceOrderWorld();
         $mapping = app(ImportMarketplaceOrderAction::class)->execute($connection, marketplaceOrderPayload([

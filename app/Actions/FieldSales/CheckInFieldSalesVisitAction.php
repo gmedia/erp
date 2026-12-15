@@ -11,6 +11,9 @@ use App\Models\CrmLead;
 use App\Models\Customer;
 use App\Models\FieldSalesVisit;
 use App\Models\User;
+use App\Support\Access\BranchScopeResolver;
+use App\Support\Company\CompanyQueryScope;
+use App\Support\FieldSales\FieldSalesUserScopeResolver;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -21,7 +24,9 @@ use Illuminate\Support\Facades\DB;
  * - koordinat check-in wajib dalam rentang lat -90..90 / lng -180..180, akurasi >= 0;
  * - persetujuan (consent) wajib; `consent_given_at` diisi waktu check-in dan
  *   `retention_until` dihitung dari `config('field_sales.retention_months')` (default 24 bulan);
- * - hanya boleh ada satu kunjungan aktif (`checked_in`) per `sales_user_id`;
+ * - target `sales_user_id` wajib berada di perusahaan & cabang kunjungan (atau aktor sendiri);
+ *   hanya user dengan `view_all_branches` yang boleh menargetkan sales lain;
+ * - hanya boleh ada satu kunjungan aktif (`checked_in`) per `sales_user_id` pada perusahaan + cabang;
  * - pelanggan/prospek yang ditautkan wajib berada di cabang & perusahaan yang sama;
  * - jejak aktivitas dicatat sebagai `CrmActivity` dengan subjek kunjungan.
  */
@@ -31,6 +36,7 @@ class CheckInFieldSalesVisitAction
 
     public function __construct(
         private readonly RecordFieldSalesVisitActivityAction $activities,
+        private readonly FieldSalesUserScopeResolver $userScopes,
     ) {}
 
     /**
@@ -42,9 +48,21 @@ class CheckInFieldSalesVisitAction
             ? (int) $data['sales_user_id']
             : $actor?->id;
 
-        if ($salesUserId === null || $salesUserId <= 0 || ! User::query()->whereKey($salesUserId)->exists()) {
+        if ($salesUserId === null || $salesUserId <= 0) {
             throw ApiErrorException::translated(422, 'field_sales.sales_user_required', 'field_sales.sales_user_required');
         }
+
+        $salesUser = User::query()->find($salesUserId);
+
+        if (! $salesUser instanceof User) {
+            throw ApiErrorException::translated(422, 'field_sales.sales_user_required', 'field_sales.sales_user_required');
+        }
+
+        $companyId = $branch->company_id !== null
+            ? (int) $branch->company_id
+            : app(CompanyScopeResolver::class)->defaultCompanyId();
+
+        $this->assertSalesUserInScope($salesUser, $actor, $branch, $companyId);
 
         if (! filter_var($data['consent_given'] ?? $data['consent'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
             throw ApiErrorException::translated(422, 'field_sales.consent_required', 'field_sales.consent_required');
@@ -56,10 +74,6 @@ class CheckInFieldSalesVisitAction
 
         $this->assertCoordinatesPair($lat, $lng);
         $this->assertAccuracy($accuracy);
-
-        $companyId = $branch->company_id !== null
-            ? (int) $branch->company_id
-            : app(CompanyScopeResolver::class)->defaultCompanyId();
 
         $customerId = $this->resolveCustomerId($data, $branch, $companyId);
         $crmLeadId = $this->resolveCrmLeadId($data, $branch, $companyId);
@@ -94,12 +108,14 @@ class CheckInFieldSalesVisitAction
             // Serialisasi check-in per sales user agar dua request paralel tidak membuat dua visit aktif.
             User::query()->whereKey($salesUserId)->lockForUpdate()->first();
 
-            $hasActiveVisit = FieldSalesVisit::query()
+            $activeQuery = FieldSalesVisit::query()
                 ->where('sales_user_id', $salesUserId)
-                ->where('status', FieldSalesVisit::STATUS_CHECKED_IN)
-                ->exists();
+                ->where('branch_id', $branch->id)
+                ->where('status', FieldSalesVisit::STATUS_CHECKED_IN);
 
-            if ($hasActiveVisit) {
+            CompanyQueryScope::apply($activeQuery, $companyId);
+
+            if ($activeQuery->exists()) {
                 throw ApiErrorException::translated(422, 'field_sales.visit_already_active', 'field_sales.visit_already_active');
             }
 
@@ -136,6 +152,37 @@ class CheckInFieldSalesVisitAction
         });
     }
 
+    private function assertSalesUserInScope(
+        User $salesUser,
+        ?User $actor,
+        Branch $branch,
+        ?int $companyId,
+    ): void {
+        $isSelf = $actor !== null && (int) $actor->id === (int) $salesUser->id;
+        $actorCanAssignOthers = $actor !== null
+            && app(BranchScopeResolver::class)->userCanViewAllBranches($actor);
+
+        if (! $isSelf && $actor !== null && ! $actorCanAssignOthers) {
+            throw ApiErrorException::translated(422, 'field_sales.sales_user_required', 'field_sales.sales_user_required');
+        }
+
+        $scope = $this->userScopes->resolve($salesUser);
+        $targetCompanyId = $scope['company_id'];
+        $targetBranchId = $scope['branch_id'];
+
+        if ($companyId !== null && $targetCompanyId !== null && $targetCompanyId !== $companyId) {
+            throw ApiErrorException::translated(422, 'field_sales.sales_user_required', 'field_sales.sales_user_required');
+        }
+
+        if ($targetBranchId !== null && $targetBranchId !== (int) $branch->id) {
+            throw ApiErrorException::translated(422, 'field_sales.sales_user_required', 'field_sales.sales_user_required');
+        }
+
+        if (! $isSelf && ($targetCompanyId === null || $targetBranchId === null)) {
+            throw ApiErrorException::translated(422, 'field_sales.sales_user_required', 'field_sales.sales_user_required');
+        }
+    }
+
     /**
      * @param  array<string, mixed>  $data
      */
@@ -151,7 +198,9 @@ class CheckInFieldSalesVisitAction
             throw ApiErrorException::translated(422, 'field_sales.customer_not_found', 'field_sales.customer_not_found');
         }
 
-        $customerCompanyId = $customer->company_id !== null ? (int) $customer->company_id : null;
+        $customerCompanyId = app(CompanyScopeResolver::class)->normalizeCompanyId(
+            $customer->company_id !== null ? (int) $customer->company_id : null,
+        );
 
         if (
             (int) $customer->branch_id !== (int) $branch->id
@@ -178,7 +227,9 @@ class CheckInFieldSalesVisitAction
             throw ApiErrorException::translated(422, 'field_sales.lead_not_found', 'field_sales.lead_not_found');
         }
 
-        $leadCompanyId = $lead->company_id !== null ? (int) $lead->company_id : null;
+        $leadCompanyId = app(CompanyScopeResolver::class)->normalizeCompanyId(
+            $lead->company_id !== null ? (int) $lead->company_id : null,
+        );
 
         if (
             (int) $lead->branch_id !== (int) $branch->id

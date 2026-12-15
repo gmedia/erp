@@ -2,6 +2,7 @@
 
 namespace App\Actions\FieldSales\Concerns;
 
+use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
 use App\Models\FieldSalesVisit;
 use App\Models\User;
@@ -16,7 +17,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 trait AssertsFieldSalesVisitAccess
 {
-    protected function assertCanModify(FieldSalesVisit $visit, ?User $actor, bool $requireOwnership = true): void
+    protected function assertCanModify(FieldSalesVisit $visit, ?User $actor): void
     {
         if ($actor === null) {
             return;
@@ -31,12 +32,16 @@ trait AssertsFieldSalesVisitAccess
                 throw new NotFoundHttpException;
             }
 
-            $employmentCompanyId = $employee->currentEmployment?->company_id;
+            $companies = app(CompanyScopeResolver::class);
+            $employmentCompanyId = $companies->normalizeCompanyId($companies->userCompanyId($actor));
+            $visitCompanyId = $companies->normalizeCompanyId(
+                $visit->company_id !== null ? (int) $visit->company_id : null,
+            );
 
             if (
                 $employmentCompanyId !== null
-                && $visit->company_id !== null
-                && (int) $visit->company_id !== (int) $employmentCompanyId
+                && $visitCompanyId !== null
+                && $employmentCompanyId !== $visitCompanyId
                 && ! $employee->hasPermission('view_all_companies')
             ) {
                 throw new NotFoundHttpException;
@@ -44,8 +49,7 @@ trait AssertsFieldSalesVisitAccess
         }
 
         if (
-            $requireOwnership
-            && (int) $visit->sales_user_id !== (int) $actor->id
+            (int) $visit->sales_user_id !== (int) $actor->id
             && ! ($employee?->hasPermission('view_all_branches') ?? false)
         ) {
             throw ApiErrorException::translated(403, 'field_sales.visit_not_owner', 'field_sales.visit_not_owner');

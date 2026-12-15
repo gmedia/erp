@@ -39,10 +39,12 @@ Catatan penting:
 
 - Semua endpoint memerlukan izin induk `field_sales_visit`. Izin aksi (`.create` / `.edit`)
   diperiksa di server, bukan hanya disembunyikan di antarmuka.
-- Check-out hanya dapat dilakukan oleh **pemilik kunjungan** atau pengguna dengan
-  `view_all_branches`.
-- Membatalkan kunjungan, mengubah catatan, dan melampirkan foto memerlukan
-  `field_sales_visit.edit` serta kunjungan berada di cabang dan perusahaan yang sama.
+- Check-out, pembatalan, perubahan catatan, dan lampiran foto hanya dapat dilakukan oleh
+  **pemilik kunjungan** atau pengguna dengan `view_all_branches`.
+- Pembatalan, perubahan catatan, dan lampiran foto memerlukan `field_sales_visit.edit` serta
+  kunjungan berada di cabang dan perusahaan yang sama.
+- Check-in dengan `sales_user_id` milik sales lain hanya diizinkan untuk pengguna dengan
+  `view_all_branches`; target wajib berada di perusahaan dan cabang kunjungan yang sama.
 - Pengguna tanpa izin `field_sales_visit` tidak dapat membuka halaman atau memanggil API
   kunjungan (403 `permission.denied`).
 
@@ -125,6 +127,11 @@ berikut:
   `field_sales.retention_months` (default **24 bulan**). Nilai dapat diatur per instalasi lewat
   environment `FIELD_SALES_RETENTION_MONTHS` pada `config/field_sales.php`. Nilai konfigurasi
   yang tidak positif otomatis memakai 24 bulan.
+- **Penegakan retensi.** Command `field-sales:prune-expired` menghapus kunjungan yang melewati
+  `retention_until` beserta foto (baris DB dan berkas di disk privat) serta aktivitas CRM-nya.
+  Command ini dijadwalkan harian lewat scheduler Laravel (`routes/console.php`). Untuk audit
+  tanpa menghapus data, jalankan `sail artisan field-sales:prune-expired --dry-run`. Pastikan
+  scheduler (`sail artisan schedule:work` atau cron `schedule:run`) aktif di server.
 - **Penyimpanan foto privat.** Foto kunjungan disimpan pada disk privat (`export_private`) di
   folder `field-sales/visit-photos` tanpa URL publik. Berkas hanya dapat dipakai lewat token
   chunk upload ber-purpose `field_sales_visit_photo`.
@@ -148,7 +155,8 @@ berikut:
 
 Aturan foto:
 
-- Memerlukan izin `field_sales_visit.edit` dan kunjungan berada di cabang/perusahaan yang sama.
+- Memerlukan izin `field_sales_visit.edit`, kunjungan berada di cabang/perusahaan yang sama,
+  serta pengguna adalah pemilik kunjungan atau memiliki `view_all_branches`.
 - Kunjungan berstatus `cancelled` tidak dapat menerima foto (422 `field_sales.visit_cancelled`).
 - Nama asli, MIME, dan ukuran berkas diambil dari catatan unggahan, bukan dari payload klien.
 - Koordinat foto (`lat`, `lng`) bersifat opsional dan harus dalam rentang valid bila diisi.
@@ -267,6 +275,8 @@ Setelah `migrate:fresh --seed`:
 | Pelanggan/prospek ditolak | 422 `field_sales.customer_branch_mismatch` / `lead_branch_mismatch` | Pilih pelanggan/prospek dari cabang dan perusahaan yang sama |
 | Check-out ditolak | 422 `field_sales.visit_not_checked_in` | Hanya kunjungan `checked_in` yang bisa di-check-out |
 | Check-out ditolak | 403 `field_sales.visit_not_owner` | Hanya pemilik kunjungan atau pengguna `view_all_branches` |
+| Pembatalan/perubahan/foto ditolak | 403 `field_sales.visit_not_owner` | Hanya pemilik kunjungan atau pengguna `view_all_branches` |
+| Check-in untuk sales lain ditolak | 422 `field_sales.sales_user_required` | Target harus sales di perusahaan & cabang yang sama; penugasan sales lain memerlukan `view_all_branches` |
 | Pembatalan ditolak | 422 `field_sales.cancel_reason_required` | Isi alasan atau catatan pembatalan |
 | Data tidak ditemukan | 404 | Kunjungan berada di cabang lain; gunakan akun cabang yang sesuai |
 | Akses ditolak | 403 `company.scope_forbidden` | Kunjungan milik perusahaan lain; periksa perusahaan aktif |

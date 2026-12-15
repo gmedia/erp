@@ -15,7 +15,6 @@ use App\Http\Requests\Crm\SendOmnichannelMessageRequest;
 use App\Http\Requests\Crm\UpdateOmnichannelConversationRequest;
 use App\Http\Resources\Crm\OmnichannelConversationResource;
 use App\Http\Resources\Crm\OmnichannelMessageResource;
-use App\Models\Branch;
 use App\Models\CrmLead;
 use App\Models\CrmOpportunity;
 use App\Models\Customer;
@@ -197,8 +196,11 @@ class OmnichannelConversationController extends Controller
         ?int $entityCompanyId,
         ?int $entityBranchId,
     ): void {
-        $conversationCompanyId = $conversation->company_id !== null ? (int) $conversation->company_id : null;
-        $resolvedEntityCompanyId = $this->resolveCompanyId($entityCompanyId, $entityBranchId);
+        $companies = app(CompanyScopeResolver::class);
+        $conversationCompanyId = $companies->normalizeCompanyId(
+            $conversation->company_id !== null ? (int) $conversation->company_id : null,
+        );
+        $resolvedEntityCompanyId = $companies->normalizeCompanyId($entityCompanyId);
 
         if ($conversationCompanyId !== null && $resolvedEntityCompanyId !== $conversationCompanyId) {
             throw ValidationException::withMessages([
@@ -211,21 +213,6 @@ class OmnichannelConversationController extends Controller
                 $field => [__('omnichannel.link_scope_mismatch')],
             ]);
         }
-    }
-
-    private function resolveCompanyId(?int $companyId, ?int $branchId): ?int
-    {
-        if ($companyId !== null) {
-            return $companyId;
-        }
-
-        if ($branchId !== null) {
-            $branchCompanyId = Branch::query()->whereKey($branchId)->value('company_id');
-
-            return is_numeric($branchCompanyId) ? (int) $branchCompanyId : null;
-        }
-
-        return app(CompanyScopeResolver::class)->defaultCompanyId();
     }
 
     private function filterByChannel(Builder $query, string $channel): void

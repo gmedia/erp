@@ -10,6 +10,7 @@ use App\Actions\VehicleLoans\CleanupVehicleLoansAction;
 use App\Actions\VehicleLoans\NotifyOverdueVehicleLoansAction;
 use App\Console\Commands\CleanupSocialLoginTickets;
 use App\Console\Commands\PruneApiKeyUsageLogsCommand;
+use App\Console\Commands\PruneExpiredFieldSalesVisitsCommand;
 use App\Console\Commands\PruneStaleDeviceTokens;
 use App\Console\Commands\RunSubscriptionBillingCommand;
 use App\Console\Commands\RunSystemHealthChecks;
@@ -118,6 +119,10 @@ Schedule::command(PruneStaleDeviceTokens::class)
 Schedule::command(PruneApiKeyUsageLogsCommand::class)
     ->daily()
     ->name('prune-api-key-usage-logs');
+
+Schedule::command(PruneExpiredFieldSalesVisitsCommand::class)
+    ->daily()
+    ->name('prune-expired-field-sales-visits');
 
 Schedule::command('assistant:prune')
     ->daily()

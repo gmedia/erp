@@ -340,6 +340,45 @@ describe('percakapan omnichannel API', function () {
         expect($conversation->fresh()->crm_lead_id)->toBe($lead->id);
     });
 
+    it('menormalkan company_id null legacy pada pemeriksaan tautan CRM', function () {
+        [$companyA, $branchA] = omnichannelApiWorld();
+        $companyB = Company::factory()->create(['is_default' => false]);
+        $branchB = Branch::factory()->create(['company_id' => $companyB->id]);
+
+        $channelA = omnichannelApiChannel($branchA);
+        $legacyConversation = omnichannelApiConversation($channelA, ['company_id' => null]);
+        $legacyCustomerA = Customer::factory()->create(['branch_id' => $branchA->id]);
+        $legacyCustomerA->forceFill(['company_id' => null])->save();
+        $foreignCustomerSameBranch = Customer::factory()->create(['branch_id' => $branchA->id]);
+        $foreignCustomerSameBranch->forceFill(['company_id' => $companyB->id])->save();
+
+        Sanctum::actingAs(omnichannelApiBranchUser($branchA->id));
+
+        patchJson("/api/omnichannel/conversations/{$legacyConversation->ulid}", [
+            'customer_id' => $legacyCustomerA->id,
+        ])->assertOk()
+            ->assertJsonPath('data.customer_id', $legacyCustomerA->id);
+
+        patchJson("/api/omnichannel/conversations/{$legacyConversation->ulid}", [
+            'customer_id' => $foreignCustomerSameBranch->id,
+        ])->assertStatus(422)
+            ->assertJsonValidationErrors('customer_id');
+
+        $channelB = omnichannelApiChannel($branchB);
+        $conversationB = omnichannelApiConversation($channelB);
+        $legacyCustomerB = Customer::factory()->create(['branch_id' => $branchB->id]);
+        $legacyCustomerB->forceFill(['company_id' => null])->save();
+
+        Sanctum::actingAs(omnichannelApiBranchUser($branchB->id));
+
+        patchJson("/api/omnichannel/conversations/{$conversationB->ulid}", [
+            'customer_id' => $legacyCustomerB->id,
+        ])->assertStatus(422)
+            ->assertJsonValidationErrors('customer_id');
+
+        expect($companyA->id)->not->toBe($companyB->id);
+    });
+
     it('menampilkan daftar pesan berurutan kronologis', function () {
         [, $branch] = omnichannelApiWorld();
         $channel = omnichannelApiChannel($branch);
