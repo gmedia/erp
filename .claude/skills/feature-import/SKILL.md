@@ -16,7 +16,7 @@ Sebelum membuat file, pelajari modul target:
 
 ## 2. Struktur Backend
 
-> **Berkas import wajib chunk upload (#813/#812/#847).** Jangan memakai `'file'`/`mimes:`/`max:` multipart dan jangan memakai `$request->file('file')`. Semua modul import memakai satu purpose bersama `import_spreadsheet` (sudah terdaftar di `config/uploads.php`: ekstensi xlsx/xls/csv, maks 10 MB) — tidak perlu purpose baru per modul. Frontend memakai `useChunkedUpload` + `ChunkedFileInput` (via `components/common/ImportDialog.tsx`) dan form hanya mengirim `upload_id`. Backend memvalidasi token dengan `UploadTokenRule` (`App\Support\Uploads\UploadTokenRule`) dan mengonsumsinya lewat `ConsumeImportSpreadsheetAction` (yang memanggil `PromoteChunkedUploadAction` di dalam transaksi). Detail: `docs/development-patterns.md` → **Unggah berkas**.
+> **Berkas import wajib chunk upload (#813/#812/#847).** Jangan memakai `'file'`/`mimes:`/`max:` multipart dan jangan memakai `$request->file('file')`. Semua modul import memakai satu purpose bersama `import_spreadsheet` (sudah terdaftar di `config/uploads.php`: ekstensi xlsx/xls/csv, maks 10 MB) — tidak perlu purpose baru per modul. Frontend memakai `useChunkedUpload` + `ChunkedFileInput` (via `resources/js/components/common/ImportDialog.tsx`) dan form hanya mengirim `upload_id`. Backend memvalidasi token dengan `UploadTokenRule` (`App\Support\Uploads\UploadTokenRule`) dan mengonsumsinya lewat `ConsumeImportSpreadsheetAction` (yang memanggil `PromoteChunkedUploadAction` di dalam transaksi). Detail: `docs/development-patterns.md` → **Unggah berkas**.
 
 Fitur import membutuhkan 4 komponen utama di backend:
 

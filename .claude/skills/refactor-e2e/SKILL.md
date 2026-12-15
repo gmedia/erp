@@ -60,7 +60,7 @@ baca resources/js/components/{module}/{Module}Columns.tsx (baris 1–260)
 3. **Sortable Columns** — Pastikan sesuai REGISTRY MODUL
    - Kolom yang pakai `createSortingHeader()` atau `createTextColumn()` (default sortable) = sortable
    - Kolom yang pakai `enableSorting: false` = non-sortable
-   - Template referensi: `resources/Columns.tsx.template` di skill ini
+   - Template referensi: `.claude/skills/feature-crud-complex/resources/Columns.tsx.template`
 
 ### Langkah 3: Periksa Backend (SEBELUM Menulis Test)
 

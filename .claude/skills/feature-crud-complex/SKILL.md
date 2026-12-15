@@ -96,7 +96,7 @@ resources/js/
 │   ├── {Feature}Columns.tsx        # Table column definitions
 │   └── {Feature}ViewModal.tsx      # View/detail modal
 └── utils/
-    └── entityConfigs.ts            # Add config using createComplexEntityConfig()
+    └── entity-configs/{feature}.ts # Add config using createComplexEntityConfig() (helper: shared.ts)
 ```
 
 ### Testing
@@ -150,7 +150,7 @@ baca app/Exports/EmployeeExport.php (baris 1–200)
 baca resources/js/components/employees/EmployeeForm.tsx (baris 1–220)
 baca resources/js/components/employees/EmployeeFilters.tsx (baris 1–220)
 baca resources/js/components/employees/EmployeeColumns.tsx (baris 1–220)
-baca resources/js/utils/entityConfigs.ts (baris 1–260)  # Lihat employeeConfig
+baca resources/js/utils/entity-configs/employee.ts (baris 1–260)  # Lihat employeeConfig
 
 # Test Examples
 baca tests/Feature/Employees/EmployeeControllerTest.php (baris 1–240)
@@ -874,7 +874,7 @@ Route::middleware('permission:{feature},true')->group(function () {
 'use client';
 
 import { createEntityCrudPage } from '@/components/common/EntityCrudPage';
-import { {feature}Config } from '@/utils/entityConfigs';
+import { {feature}Config } from '@/utils/entity-configs/{feature}';
 
 export default createEntityCrudPage({feature}Config);
 ```
@@ -1381,7 +1381,7 @@ export function {Feature}ViewModal({ open, onClose, item }: {Feature}ViewModalPr
 #### 3.6. Entity Config
 
 ```typescript
-// Add to resources/js/utils/entityConfigs.ts
+// Add to resources/js/utils/entity-configs/{feature}.ts
 
 import { {feature}Columns } from '@/components/{features}/{Feature}Columns';
 import { create{Feature}FilterFields } from '@/components/{features}/{Feature}Filters';

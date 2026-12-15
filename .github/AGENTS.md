@@ -10,9 +10,15 @@ GitHub-only configuration: CI/CD workflows and issue templates. Agent rules, ski
 .github/
 ├── ISSUE_TEMPLATE/
 │   └── claim.md             # Template issue kerja (claim → branch → PR)
+├── ci/
+│   ├── e2e-excluded.txt     # Direktori E2E yang dikecualikan dari CI
+│   └── e2e-quarantine.txt   # Karantina per-spec (dijaga check-e2e-quarantine.sh)
 ├── workflows/
 │   ├── ci-image.yml         # Docker CI image build
+│   ├── e2e-android.yml      # E2E Android
+│   ├── e2e-octane.yml       # E2E Octane mingguan (2 node, LB Nginx)
 │   ├── issue-lifecycle.yml  # Label status:* otomatis saat PR dibuka/merge
+│   ├── nightly.yml          # Nightly full suite (harian 18:00 UTC)
 │   ├── release.yml          # Release workflow
 │   └── tests.yml            # Test pipeline (Pest 6 shard + Pest & Sonar merge, Playwright E2E 6 shard)
 └── AGENTS.md
