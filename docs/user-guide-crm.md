@@ -207,6 +207,18 @@ Halaman **Kanal Omnichannel** (`/settings/omnichannel-channels`) mengelola konek
 
 ---
 
+## 8. Kunjungan Field Sales
+
+Halaman **Kunjungan Field Sales** (`/field-sales/visits`) mencatat kunjungan sales lapangan dengan koordinat GPS, persetujuan lokasi, foto, dan linimasa aktivitas.
+
+1. Gunakan filter status, sales, pelanggan, dan rentang tanggal untuk menemukan kunjungan.
+2. Klik **Check-in Baru**, pilih pelanggan atau prospek (opsional), isi tujuan dan catatan, lalu ambil lokasi lewat tombol **Ambil Lokasi Saat Ini** atau masukkan lintang/bujur secara manual.
+3. Centang persetujuan lokasi, lalu klik **Check-in**.
+4. Buka **Detail** pada baris kunjungan untuk melihat linimasa check-in/check-out dan galeri foto. Unggah foto lewat tombol **Pilih Foto** lalu **Lampirkan Foto**.
+5. Untuk menutup kunjungan, pilih **Check-out**, konfirmasi koordinat, lalu simpan. Gunakan **Batalkan Kunjungan** dengan alasan untuk membatalkan kunjungan yang belum selesai.
+
+---
+
 ## Hak Akses Ringkas
 
 | Tindakan | Izin |
@@ -224,3 +236,6 @@ Halaman **Kanal Omnichannel** (`/settings/omnichannel-channels`) mengelola konek
 | Melihat kotak masuk & kanal omnichannel | `omnichannel_inbox` |
 | Mengirim balasan, menautkan CRM, mengubah percakapan | `omnichannel_inbox.create` / `omnichannel_inbox.edit` |
 | Menambah, mengubah, menguji, menghapus kanal | `omnichannel_inbox.create` / `omnichannel_inbox.edit` / `omnichannel_inbox.delete` |
+| Melihat kunjungan field sales | `field_sales_visit` |
+| Check-in kunjungan field sales | `field_sales_visit.create` |
+| Check-out, membatalkan, dan melampirkan foto kunjungan | `field_sales_visit.edit` |
