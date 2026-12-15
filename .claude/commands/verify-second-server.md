@@ -51,5 +51,5 @@ Laporkan PASS/FAIL per langkah + akun gh yang terdeteksi. Jangan buat branch ata
 ## Catatan
 
 - Prompt utama sengaja **berhenti sebelum PR** supaya uji tidak menghasilkan perubahan kode yang perlu di-merge.
-- Kalau semua PASS, lanjutkan dengan mengerjakan #117 penuh (PR `Refs #117`) untuk menguji transisi label `status:in-review → status:done`.
+- Kalau semua PASS, lanjutkan dengan mengerjakan #117 penuh (PR `Closes #117`) untuk menguji transisi label `status:in-review → status:done`.
 - Kalau FAIL di langkah 2 (akun `gh` beda), itu temuan paling penting — klaim terfragmentasi antar server dan harus disamakan sebelum work item dibagikan.

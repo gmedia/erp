@@ -1,5 +1,5 @@
 ---
-description: "Use when: melanjutkan work item yang sudah diklaim di host ini dari branch lokal sampai PR Refs #N dan verifikasi transisi label — menutup uji langkah 7 multi-server"
+description: "Use when: melanjutkan work item yang sudah diklaim di host ini dari branch lokal sampai PR Closes #N dan verifikasi transisi label — menutup uji langkah 7 multi-server"
 ---
 
 # Lanjutkan Issue yang Sudah Diklaim (host eksekusi)
@@ -33,12 +33,12 @@ Kerjakan serial, ≤3 tool/turn, sesuai AGENTS.md:
 4. Validasi: sail test --group yang relevan, sail bin duster fix, lalu cek git status.
 5. Tulis checkpoint ke issue #117 via /checkpoint-progress (komentar marker <!-- checkpoint -->).
 6. Commit dengan prefix feat:, push branch.
-7. Buka PR dengan: Refs #117 (BUKAN Closes #117) + handoff template (What was done / Files changed / Verification / Next steps).
+7. Buka PR dengan: Closes #117 + handoff template (What was done / Files changed / Verification / Next steps).
 8. VERIFIKASI TRANSISI LABEL (ini yang ingin dibuktikan):
    - Tunggu beberapa detik setelah gh pr create
    - Cek: gh issue view 117 --repo gmedia/erp --json state,labels --jq '{state,labels:[.labels[].name]}'
    - Harapan: state OPEN, label berubah jadi status:in-review (bukan claimed)
-   - Setelah PR di-merge (squash + delete branch), cek lagi: label jadi status:done, issue tetap OPEN
+   - Setelah PR di-merge (squash + delete branch), cek lagi: state CLOSED, label jadi status:done
 9. Update tabel "Klaim aktif" di issue #119: tandai #117 selesai, hapus baris server.
 
 Laporkan: commit hash, PR URL, status label sebelum/sesudah merge, dan apakah langkah 8 PASS.
@@ -48,11 +48,11 @@ Kalau ada FAIL di transisi label, jangan hapus apa pun — laporkan error persis
 ## Versi ringkas (kalau sudah yakin mekanismenya)
 
 ```text
-Lanjutkan #117 di host ini: kerjakan notifikasi email approval, commit feat:, push, buka PR dengan Refs #117 (bukan Closes), lalu verifikasi label issue berubah claimed → in-review → done dan issue tetap OPEN. Update tabel klaim di #119. Baca fallback REST untuk komentar di .claude/commands/continue-progress.md bila gh issue view --comments gagal.
+Lanjutkan #117 di host ini: kerjakan notifikasi email approval, commit feat:, push, buka PR dengan Closes #117, lalu verifikasi label issue berubah claimed → in-review → done dan issue CLOSED setelah merge. Update tabel klaim di #119. Baca fallback REST untuk komentar di .claude/commands/continue-progress.md bila gh issue view --comments gagal.
 ```
 
 ## Catatan
 
-- Jangan pakai `Closes #117` — itu akan menutup issue dan mengosongkan papan koordinasi.
+- PR wajib memakai `Closes #117` — issue ditutup otomatis saat PR di-merge dan label menjadi `status:done`.
 - Kalau `gh issue view --comments` gagal, pakai `gh api repos/gmedia/erp/issues/117/comments --jq '.[] | .body'`.
 - Setelah langkah 8 PASS, uji multi-server dinyatakan lengkap: 7/7 langkah berhasil dari host berbeda.

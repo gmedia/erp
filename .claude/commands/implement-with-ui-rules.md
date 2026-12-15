@@ -42,7 +42,7 @@ Lakukan serial, ≤3 tool/turn:
 4. Terapkan checklist Bagian 3 secara singkat: cek toolbar tidak berubah, modal tetap memo()+ViewModalShell, data-testid E2E tidak berubah tanpa update spec.
 5. Validasi: sail test --group asset-movements, npm run types, duster fix.
 6. /checkpoint-progress → komentar <!-- checkpoint --> di #115, sertakan ringkasan "aturan UI yang dipakai".
-7. Commit feat:, push, buka PR dengan Refs #115 (BUKAN Closes) + handoff.
+7. Commit feat:, push, buka PR dengan Closes #115 + handoff.
 
 Laporkan di akhir: pr URL, aturan UI yang dipakai, dan apakah langkah 2 dilakukan sebelum coding.
 ```
@@ -50,11 +50,11 @@ Laporkan di akhir: pr URL, aturan UI yang dipakai, dan apakah langkah 2 dilakuka
 ## Versi ringkas
 
 ```text
-Kerjakan #115. Sebelum coding, baca docs/ui-design-rules.md Bagian 2, lalu tulis di komentar issue aturan mana yang relevan + komponen shared yang dipakai. Implementasi upload dokumen Asset Movement (form Zod, storage, ViewModal), validasi test/types/duster, lalu PR Refs #115 dengan handoff. Sertakan bukti pemakaian aturan UI di checkpoint.
+Kerjakan #115. Sebelum coding, baca docs/ui-design-rules.md Bagian 2, lalu tulis di komentar issue aturan mana yang relevan + komponen shared yang dipakai. Implementasi upload dokumen Asset Movement (form Zod, storage, ViewModal), validasi test/types/duster, lalu PR Closes #115 dengan handoff. Sertakan bukti pemakaian aturan UI di checkpoint.
 ```
 
 ## Catatan
 
 - Kalau agent **tidak** menyebut aturan UI sama sekali dalam laporan, itu temuan: dokumen belum efektif dan perlu dipindah ke tempat yang lebih dekat dengan agent.
 - Jangan mengubah `data-testid` tanpa update spec E2E — aturan Bagian 2.4.
-- `Refs #115` menjaga issue tetap OPEN dengan label `status:done` setelah merge.
+- `Closes #115` menutup issue otomatis saat PR di-merge; label menjadi `status:done`.
