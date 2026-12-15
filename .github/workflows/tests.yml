@@ -66,9 +66,9 @@ jobs:
           out() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
           # Default to full so a failed/empty mapper step can never silently skip Pest or E2E.
           out full_pest true; out full_e2e true; out pest_groups '[]'; out e2e_dirs '[]'; out pest_mode full
-          out tier core; out e2e_mode full; out pest_shards '[1,2,3,4,5,6,7,8,9,10]'
+          out tier core; out e2e_mode full; out pest_shards '[1,2,3,4,5,6,7,8,9,10,11,12]'
           full() {
-            out full_pest true; out full_e2e true; out pest_mode full; out tier core; out e2e_mode full; out pest_shards '[1,2,3,4,5,6,7,8,9,10]'
+            out full_pest true; out full_e2e true; out pest_mode full; out tier core; out e2e_mode full; out pest_shards '[1,2,3,4,5,6,7,8,9,10,11,12]'
             echo "Affected-tests: FULL ($1)" >> "$GITHUB_STEP_SUMMARY"
           }
           if [ "${FORCE_FULL:-}" = "1" ]; then full "CI_FORCE_FULL=1"; exit 0; fi
@@ -101,7 +101,7 @@ jobs:
             echo "e2e_dirs=" . json_encode($e2eDirs) . "\n";
             echo "pest_mode=" . $mode . "\n";
             // Only shard 1 runs in none mode (see pest job strategy.matrix).
-            echo "pest_shards=" . json_encode($mode === "none" ? [1] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) . "\n";
+            echo "pest_shards=" . json_encode($mode === "none" ? [1] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) . "\n";
             echo "tier=" . $tier . "\n";
             echo "e2e_mode=" . $e2eMode . "\n";
           ' | tee /tmp/affected-output.txt >> "$GITHUB_OUTPUT"
@@ -323,7 +323,7 @@ jobs:
           fi
 
   pest:
-    name: Pest shard ${{ matrix.shard }}/10 via Sail
+    name: Pest shard ${{ matrix.shard }}/12 via Sail
     needs: changes
     # Always run: a failed/empty `changes` output must fall back to the full suite.
     if: ${{ !cancelled() }}
@@ -331,15 +331,15 @@ jobs:
     timeout-minutes: 45
     # Runs next to Quality. When Quality pushes autofixes, the `ci` job fails this run
     # and the follow-up run re-tests the new commit.
-    # Sharded (issue #820): 10 time-balanced shards. Each shard has its own Sail stack
+    # Sharded (issue #820): 12 time-balanced shards. Each shard has its own Sail stack
     # and DB `testing`; `tests/.pest/shards.json` holds CI-measured per-class timings.
     # Coverage per shard is merged by job `pest-sonar` (name kept for branch protection).
     strategy:
       fail-fast: false
       matrix:
         # pest_mode=none: only shard 1 starts (records the skip; pest-sonar and ci need pest success).
-        # Any other mode, or an empty output (changes failed), runs all ten shards.
-        shard: ${{ fromJSON(needs.changes.outputs.pest_shards || '[1,2,3,4,5,6,7,8,9,10]') }}
+        # Any other mode, or an empty output (changes failed), runs all twelve shards.
+        shard: ${{ fromJSON(needs.changes.outputs.pest_shards || '[1,2,3,4,5,6,7,8,9,10,11,12]') }}
     permissions:
       contents: read
       packages: read
@@ -447,7 +447,7 @@ jobs:
           set +e
           set -uo pipefail
           ARGS=(--colors=always --coverage-php="coverage-shard-${SHARD}.cov")
-          if [ "${PEST_MODE:-full}" = "full" ]; then ARGS+=(--shard="${SHARD}/10"); fi
+          if [ "${PEST_MODE:-full}" = "full" ]; then ARGS+=(--shard="${SHARD}/12"); fi
           AFFECTED=0
           if [ "${PEST_MODE:-}" = "affected" ]; then
             AFFECTED=1
@@ -500,7 +500,7 @@ jobs:
           set +e
           set -uo pipefail
           ARGS=(--colors=always)
-          if [ "${PEST_MODE:-full}" = "full" ]; then ARGS+=(--shard="${SHARD}/10"); fi
+          if [ "${PEST_MODE:-full}" = "full" ]; then ARGS+=(--shard="${SHARD}/12"); fi
           AFFECTED=0
           if [ "${PEST_MODE:-}" = "affected" ]; then
             AFFECTED=1
@@ -689,7 +689,7 @@ jobs:
           fi
 
   e2e:
-    name: Playwright E2E via Sail (shard ${{ matrix.shard }}/8)
+    name: Playwright E2E via Sail (shard ${{ matrix.shard }}/10)
     needs: changes
     # Runs for full/selective modes. docs tier (e2e_mode=none) skips E2E entirely.
     # Quarantine (issue #827) is per spec and is excluded here, see quarantine job.
@@ -698,11 +698,11 @@ jobs:
     timeout-minutes: 150
     # Parallel with Quality (option b, issue #162): autofixes are formatting-only;
     # `ci` still fails when autofix_applied=true and the follow-up run re-tests.
-    # Sharded across runners (issue #183): 8 shards, 1 Playwright worker each.
+    # Sharded across runners (issue #183): 10 shards, 1 Playwright worker each.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     permissions:
       contents: read
       packages: read
@@ -835,7 +835,7 @@ jobs:
         run: |
           mapfile -t SPECS < /tmp/e2e-specs.txt
           echo "E2E specs (${#SPECS[@]})"
-          VITE_E2E=1 npx playwright test "${SPECS[@]}" --shard=${{ matrix.shard }}/8 --reporter=line --retries=1
+          VITE_E2E=1 npx playwright test "${SPECS[@]}" --shard=${{ matrix.shard }}/10 --reporter=line --retries=1
 
       - name: Upload Playwright report
         if: failure()
