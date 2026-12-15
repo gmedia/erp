@@ -284,6 +284,8 @@ class DatabaseSeeder extends Seeder
             // Kunjungan Field Sales berstatus checked_in/completed/cancelled dengan koordinat Indonesia,
             // consent & retensi UU PDP, serta metadata foto (T6C-FS-PR4, #1459).
             DemoFieldSalesSeeder::class,
+            // Koneksi marketplace, pemetaan produk/pesanan, dan log sinkronisasi di semua status (T6C-MKT-PR4, #1463).
+            DemoMarketplaceSeeder::class,
             // Rekrutmen, penilaian kinerja, shift & lembur, dan log absensi biometrik demo (T6D-PR8, #1398).
             DemoAdvancedHrmSeeder::class,
             // Field kustom lintas entity, nilai realistis, dan definisi laporan pivot (T6A-PR10, #1422).

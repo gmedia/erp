@@ -152,6 +152,99 @@ test.describe('Marketplace Connections', () => {
         ).toHaveCount(0);
     });
 
+    test('menampilkan detail koneksi, mengubah dari halaman detail, dan menghapusnya', async ({
+        page,
+    }) => {
+        const suffix = uniqueSuffix();
+        const connectionName = `Toko Detail ${suffix}`;
+        const updatedName = `Toko Detail Utama ${suffix}`;
+
+        await loginWithLocale(page);
+        const connection = await createConnectionViaApi(page, {
+            provider: 'shopee',
+            name: connectionName,
+            credentials: {
+                partner_id: '100234567',
+                partner_key: 'rahasia-partner-detail',
+                shop_id: '778899',
+            },
+            webhook_secret: 'rahasia-webhook-detail',
+            config: {
+                sync_stock: true,
+                sync_price: true,
+                sync_orders: true,
+            },
+            is_active: true,
+        });
+        createdConnectionUlids.add(connection.ulid);
+
+        await page.goto(`/marketplace/connections/${connection.ulid}`);
+        await expect(
+            page.getByRole('heading', { name: connectionName }),
+        ).toBeVisible();
+        await expect(page.getByText('Shopee', { exact: true })).toBeVisible();
+        await expect(
+            page.getByText('Kredensial Terkonfigurasi', { exact: true }),
+        ).toBeVisible();
+        await expect(
+            page.getByText('Webhook Secret Terisi', { exact: true }),
+        ).toBeVisible();
+        await expect(page.getByText('rahasia-partner-detail')).toHaveCount(0);
+        await expect(page.getByText('rahasia-webhook-detail')).toHaveCount(0);
+
+        await page.getByRole('button', { name: 'Ubah', exact: true }).click();
+        const editDialog = page.getByRole('dialog', { name: 'Ubah Koneksi' });
+        await expect(editDialog).toBeVisible();
+        await expect(editDialog.getByLabel('Nama Koneksi')).toHaveValue(
+            connectionName,
+        );
+        await expect(editDialog.getByLabel('Partner Key')).toHaveValue('');
+        await expect(editDialog.getByLabel('Webhook Secret')).toHaveValue('');
+        await editDialog.getByLabel('Nama Koneksi').fill(updatedName);
+
+        const testResponse = page.waitForResponse(
+            (response) =>
+                response.url().includes('/test-connection') &&
+                response.request().method() === 'POST',
+        );
+        await editDialog.getByRole('button', { name: 'Uji Koneksi' }).click();
+        await expectResponseOk(await testResponse);
+        await expect(page.getByText('Koneksi gagal.').first()).toBeVisible();
+
+        const updateResponse = page.waitForResponse(
+            (response) =>
+                response.url().includes('/api/marketplace/connections/') &&
+                response.request().method() === 'PUT',
+        );
+        await editDialog.getByRole('button', { name: 'Simpan' }).click();
+        await expectResponseOk(await updateResponse);
+        await expect(editDialog).toBeHidden();
+        await expect(
+            page.getByRole('heading', { name: updatedName }),
+        ).toBeVisible();
+
+        await page.getByRole('button', { name: 'Hapus', exact: true }).click();
+        const deleteDialog = page.getByRole('alertdialog', {
+            name: 'Hapus Koneksi',
+        });
+        await expect(deleteDialog).toBeVisible();
+        const deleteResponse = page.waitForResponse(
+            (response) =>
+                response.url().includes('/api/marketplace/connections/') &&
+                response.request().method() === 'DELETE',
+        );
+        await deleteDialog.getByRole('button', { name: 'Hapus' }).click();
+        const deleted = await deleteResponse;
+        await expectResponseOk(deleted);
+        expect(deleted.status()).toBe(204);
+        await expect(
+            page.getByRole('heading', { name: 'Koneksi Marketplace' }),
+        ).toBeVisible();
+        await expect(
+            page.getByRole('row').filter({ hasText: updatedName }),
+        ).toHaveCount(0);
+    });
+
     test('memfilter daftar koneksi berdasarkan pencarian, penyedia, dan status', async ({
         page,
     }) => {

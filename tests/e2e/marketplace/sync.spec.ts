@@ -211,6 +211,53 @@ test.describe('Marketplace Sync Logs & Triggers', () => {
         ).toBeVisible();
     });
 
+    test('memuat ulang log sinkronisasi setelah pemicu sinkronisasi berhasil', async ({
+        page,
+    }) => {
+        const suffix = uniqueSuffix();
+        const connectionName = `Toko Sync Refresh ${suffix}`;
+
+        await loginWithLocale(page);
+        const connection = await createConnectionViaApi(page, {
+            provider: 'shopee',
+            name: connectionName,
+            is_active: true,
+        });
+        createdConnectionUlids.add(connection.ulid);
+        await seedSyncLogs(connection.ulid, suffix);
+
+        await page.route(
+            '**/api/marketplace/connections/*/sync-prices',
+            async (route) => {
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify({
+                        data: { total: 1, success: 1, failed: 0, results: [] },
+                    }),
+                });
+            },
+        );
+
+        await openDetail(page, connection.ulid, connectionName);
+        await page.getByRole('tab', { name: 'Log Sinkronisasi' }).click();
+        await expect(
+            page.getByText(`Log sinkronisasi ${suffix} #17`, { exact: true }),
+        ).toBeVisible();
+
+        const refetchPromise = page.waitForResponse(
+            (response) =>
+                response.url().includes('/sync-logs') &&
+                response.request().method() === 'GET',
+        );
+        await page.getByRole('button', { name: 'Sinkron Harga' }).click();
+        await expect(
+            page.getByText('Harga: 1 berhasil, 0 gagal dari 1.'),
+        ).toBeVisible();
+        const refetched = await refetchPromise;
+        expect(refetched.status()).toBeLessThan(400);
+    });
+
     test('menampilkan tombol kembali saat koneksi tidak ditemukan', async ({
         page,
     }) => {

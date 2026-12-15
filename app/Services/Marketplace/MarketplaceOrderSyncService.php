@@ -747,7 +747,13 @@ class MarketplaceOrderSyncService
             return null;
         }
 
-        return number_format((float) $trimmed, 2, '.', '');
+        $numeric = (float) $trimmed;
+
+        if (! is_finite($numeric)) {
+            return null;
+        }
+
+        return number_format($numeric, 2, '.', '');
     }
 
     private function stringValue(mixed $value): ?string
