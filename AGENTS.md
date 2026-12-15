@@ -305,8 +305,8 @@ ERP ini dipasang di banyak perusahaan berbeda (on premise). Kode, UI, dan dokume
 
 # PROJECT KNOWLEDGE BASE
 
-**Generated:** 2026-12-08 (baseline `v1.8.0`)
-**Commit:** `main @ b32f40ad` (counts: see `docs/database/IMPLEMENTATION_STATUS.md`)
+**Generated:** 2026-12-08 (refreshed for baseline `v2.0.0`, 2026-12-14)
+**Commit:** `main @ eb030176` (counts: see `docs/database/IMPLEMENTATION_STATUS.md`)
 **Branch:** main
 
 ## OVERVIEW
@@ -319,8 +319,8 @@ ERP system — Laravel 12 JSON API backend + React 19 full SPA frontend. Manages
 erp/
 ├── app/                # Backend: Actions, Domain, DTOs, Exports, Http, Models, Services
 ├── resources/js/       # Frontend SPA: React + TypeScript + Shadcn UI + TanStack Query
-├── routes/api/         # 113 modular route files (explicitly require'd in routes/api.php)
-├── database/           # Migrations (241), Factories (153), Seeders (67)
+├── routes/api/         # 134 modular route files (explicitly require'd in routes/api.php)
+├── database/           # Migrations (328), Factories (168), Seeders (90)
 ├── tests/              # Pest (Feature/Unit) + Playwright E2E (CI auto-discovers dirs; see .github/ci/e2e-excluded.txt)
 ├── docs/               # Design docs, module registry, 74 user guides
 ├── .claude/            # Agent skills, commands, subagents (OpenCode + Claude CLI)
@@ -352,8 +352,8 @@ erp/
 | Module metadata | `docs/module-registry.md` | Full E2E + Pest registry |
 | Dev patterns | `docs/development-patterns.md` | Canonical implementation guide |
 | UI design rules | `docs/ui-design-rules.md` | Aturan pembuatan + review/koreksi UI konsisten antar modul |
-| Migrations/factories/seeders | `database/` | 241 / 153 / 67 — see `database/AGENTS.md` |
-| Backend route files | `routes/api/` | 113 files — see `routes/AGENTS.md` |
+| Migrations/factories/seeders | `database/` | 328 / 168 / 90 — see `database/AGENTS.md` |
+| Backend route files | `routes/api/` | 134 files — see `routes/AGENTS.md` |
 | CI pipelines | `.github/workflows/`, `.gitlab/ci/` | Pest + Playwright + deploy |
 | Mobile build & APK | `docs/mobile-multi-company-build.md` | Build per perusahaan, distribusi APK privat |
 | Session handoff | `gmedia/erp/issues` | Active claim + checkpoint (`task.md` deprecated) |
@@ -452,9 +452,9 @@ sail artisan ide-helper:models -RW    # Model PHPDoc
 
 ## NOTES
 
-- **Large codebase** — lihat `docs/database/IMPLEMENTATION_STATUS.md` untuk baseline `v1.8.0` (`main @ b32f40ad`).
-- **113 API route files** (`sail artisan route:list --path=api`) — explicitly require'd in `routes/api.php`.
-- **187 models**, **241 migrations**, **153 factories**, **67 seeders**, **158 menu entries**, **24 AI tools**.
+- **Large codebase** — lihat `docs/database/IMPLEMENTATION_STATUS.md` untuk baseline `v2.0.0` (`main @ eb030176`).
+- **134 API route files** (`sail artisan route:list --path=api`) — explicitly require'd in `routes/api.php`.
+- **253 models**, **328 migrations**, **168 factories**, **90 seeders**, **188 menu entries** (`MenuSeeder.php`, termasuk child), **24 AI tools**.
 - **Backend** terstruktur per modul: `app/Actions/{Module}/`, filter domain di `app/Domain/`, dan DTO di `app/DTOs/`.
 - **Frontend** terstruktur per modul: `resources/js/pages/{slug}/` dan `resources/js/components/{slug}/`.
 - **Pest** (Feature/Unit) memakai `->group('{module-slug}')`; **Playwright E2E** ditemukan otomatis oleh CI per direktori `tests/e2e/*`, dengan pengecualian di `.github/ci/e2e-excluded.txt` (tanpa angka direktori/spec tetap).
