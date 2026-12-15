@@ -209,7 +209,7 @@ Halaman **Kanal Omnichannel** (`/settings/omnichannel-channels`) mengelola konek
 
 ## 8. Kunjungan Field Sales
 
-Halaman **Kunjungan Field Sales** (`/field-sales/visits`) mencatat kunjungan sales lapangan dengan koordinat GPS, persetujuan lokasi, foto, dan linimasa aktivitas.
+Halaman **Kunjungan Field Sales** (`/field-sales/visits`) mencatat kunjungan sales lapangan dengan koordinat GPS, persetujuan lokasi, foto, dan linimasa aktivitas. Panduan lengkap (termasuk consent & retensi UU PDP, izin, filter, dan pemecahan masalah): [Panduan Kunjungan Field Sales](./user-guide-field-sales.md).
 
 1. Gunakan filter status, sales, pelanggan, dan rentang tanggal untuk menemukan kunjungan.
 2. Klik **Check-in Baru**, pilih pelanggan atau prospek (opsional), isi tujuan dan catatan, lalu ambil lokasi lewat tombol **Ambil Lokasi Saat Ini** atau masukkan lintang/bujur secara manual.
