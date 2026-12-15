@@ -62,6 +62,10 @@ class FakeMarketplaceAdapter implements MarketplaceAdapter
      */
     public array $priceResults = [];
 
+    public bool $testConnectionResult = true;
+
+    public int $testConnectionCalls = 0;
+
     public function verifyWebhook(Request $request, MarketplaceConnection $connection): bool
     {
         $this->verifyCalls++;
@@ -135,6 +139,8 @@ class FakeMarketplaceAdapter implements MarketplaceAdapter
 
     public function testConnection(MarketplaceConnection $connection): bool
     {
-        return true;
+        $this->testConnectionCalls++;
+
+        return $this->testConnectionResult;
     }
 }

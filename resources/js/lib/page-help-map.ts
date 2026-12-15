@@ -127,6 +127,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/field-sales/visits': 'field-sales#check-in-dan-check-out',
     '/crm/inbox': 'crm#kotak-masuk-omnichannel',
     '/settings/omnichannel-channels': 'crm#kanal-omnichannel',
+    '/marketplace/connections': 'marketplace#koneksi-marketplace',
     '/hr/attendance': 'hrm-payroll#absensi-jadwal-shift-hari-libur',
     '/hr/leaves': 'hrm-payroll#pengajuan-cuti-lembur-pp-35-2021-approvalflow',
     '/hr/recruitment/vacancies': 'hrm-talent#recruitment',
@@ -158,6 +159,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
 };
 
 const PREFIX_HELP_SLUGS: Array<[string, string]> = [
+    ['/marketplace/connections', 'marketplace#koneksi-marketplace'],
     ['/reports/business-health-check', 'business-health-check'],
     ['/vehicle-loans', 'vehicle-loans'],
     ['/cash-advances', 'treasury-expense#uang-muka-karyawan-klaim-beban'],

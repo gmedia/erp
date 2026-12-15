@@ -1072,6 +1072,29 @@ class MenuSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'marketplace',
+                'display_name' => 'Marketplace',
+                'permissions' => ['marketplace_connection'],
+                'icon' => 'Plug',
+                'url' => null,
+                'child' => [
+                    [
+                        'name' => 'marketplace_connections',
+                        'display_name' => 'Marketplace Connections',
+                        'permissions' => [
+                            'marketplace_connection',
+                            'marketplace_connection.create',
+                            'marketplace_connection.edit',
+                            'marketplace_connection.delete',
+                            'marketplace_connection.sync',
+                        ],
+                        'icon' => 'Store',
+                        'url' => 'marketplace/connections',
+                        'child' => [],
+                    ],
+                ],
+            ],
+            [
                 'name' => 'report',
                 'display_name' => 'Report',
                 'permissions' => [

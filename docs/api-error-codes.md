@@ -686,6 +686,14 @@ Catatan: rotasi/pola/pengajuan milik perusahaan lain disembunyikan 404 (`hidesFo
 
 Kunci pesan ada di `lang/{en,id}/field_sales.json`.
 
+## Marketplace (T6C-MKT-PR3, #1462)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `marketplace.sync_failed` | 422 | `POST /api/marketplace/connections/{connection}/sync-stock`, `.../sync-prices`, `.../sync-orders` | Marketplace sync failed: :reason |
+
+Kunci pesan ada di `lang/{en,id}/marketplace.json`.
+
 ## Menambah kode baru
 
 1. Pakai `ApiErrorException::translated($status, '<modul>.<alasan>', '<modul>_api.<key>')`.
