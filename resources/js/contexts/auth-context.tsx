@@ -132,6 +132,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     children,
 }) => {
     const [user, setUser] = useState<User | null>(null);
+    const userRef = useRef<User | null>(null);
+    const updateUser = useCallback((nextUser: User | null) => {
+        userRef.current = nextUser;
+        setUser(nextUser);
+    }, []);
     const [employee, setEmployee] = useState<Employee | null>(null);
     const [menus, setMenus] = useState<MenuItem[]>([]);
     const [companyName, setCompanyName] = useState<string>('Laravel');
@@ -207,7 +212,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
                 return;
             }
 
-            setIsLoading(true);
+            // Background refresh (e.g. after saving profile/admin settings) must
+            // keep the current page mounted; only show the global loader when no
+            // user is loaded yet.
+            if (userRef.current === null) {
+                setIsLoading(true);
+            }
             setAuthError(false);
 
             const outcome = await fetchWithAuthRetry(
@@ -241,7 +251,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
                     ...syncedRegionalDateSettings,
                 };
 
-                setUser(data.user);
+                updateUser(data.user);
                 bindOfflineNamespace({
                     company: data.companyName,
                     userId: data.user.id,
@@ -272,7 +282,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             if (outcome.status === 'unauthorized') {
                 console.error('Failed to fetch auth state', outcome.error);
                 clearToken();
-                setUser(null);
+                updateUser(null);
                 setAuthError(false);
                 void unbindOfflineNamespace().catch(() => undefined);
                 setIsLoading(false);
@@ -295,7 +305,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
                 refreshInFlightRef.current = null;
             }
         }
-    }, []);
+    }, [updateUser]);
 
     useEffect(() => {
         void refreshAuth();
@@ -308,10 +318,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     const login = useCallback(
         (token: string, data: { user: User; employee: Employee }) => {
             setToken(token);
-            if (data.user) setUser(data.user);
+            if (data.user) updateUser(data.user);
             void refreshAuth();
         },
-        [refreshAuth],
+        [refreshAuth, updateUser],
     );
 
     const logout = useCallback(async () => {
@@ -326,9 +336,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             console.error(e);
         }
         clearToken();
-        setUser(null);
+        updateUser(null);
         globalThis.location.href = '/login';
-    }, []);
+    }, [updateUser]);
 
     const authContextValue = useMemo(
         () => ({
