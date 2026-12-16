@@ -35,6 +35,8 @@ jobs:
       pest_shards: ${{ steps.affected.outputs.pest_shards }}
       tier: ${{ steps.affected.outputs.tier }}
       e2e_mode: ${{ steps.affected.outputs.e2e_mode }}
+      e2e_shards: ${{ steps.affected.outputs.e2e_shards }}
+      e2e_shard_total: ${{ steps.affected.outputs.e2e_shard_total }}
     steps:
       - name: Checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -67,8 +69,10 @@ jobs:
           # Default to full so a failed/empty mapper step can never silently skip Pest or E2E.
           out full_pest true; out full_e2e true; out pest_groups '[]'; out e2e_dirs '[]'; out pest_mode full
           out tier core; out e2e_mode full; out pest_shards '[1,2,3,4,5,6,7,8,9,10,11,12]'
+          out e2e_shards '[1,2,3,4,5,6,7,8,9,10]'; out e2e_shard_total 10
           full() {
             out full_pest true; out full_e2e true; out pest_mode full; out tier core; out e2e_mode full; out pest_shards '[1,2,3,4,5,6,7,8,9,10,11,12]'
+            out e2e_shards '[1,2,3,4,5,6,7,8,9,10]'; out e2e_shard_total 10
             echo "Affected-tests: FULL ($1)" >> "$GITHUB_STEP_SUMMARY"
           }
           if [ "${FORCE_FULL:-}" = "1" ]; then full "CI_FORCE_FULL=1"; exit 0; fi
@@ -100,10 +104,23 @@ jobs:
             echo "pest_groups=" . json_encode($groups) . "\n";
             echo "e2e_dirs=" . json_encode($e2eDirs) . "\n";
             echo "pest_mode=" . $mode . "\n";
-            // Only shard 1 runs in none mode (see pest job strategy.matrix).
-            echo "pest_shards=" . json_encode($mode === "none" ? [1] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) . "\n";
+            // Only shard 1 runs in none/affected modes (see pest job strategy.matrix).
+            echo "pest_shards=" . json_encode($mode === "full" ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : [1]) . "\n";
+            $e2eShards = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+            $e2eShardTotal = 10;
+            if ($e2eMode === "selective") {
+              if (count($e2eDirs) <= 3) {
+                $e2eShards = [1];
+                $e2eShardTotal = 1;
+              } else {
+                $e2eShards = [1, 2, 3, 4];
+                $e2eShardTotal = 4;
+              }
+            }
             echo "tier=" . $tier . "\n";
             echo "e2e_mode=" . $e2eMode . "\n";
+            echo "e2e_shards=" . json_encode($e2eShards) . "\n";
+            echo "e2e_shard_total=" . $e2eShardTotal . "\n";
           ' | tee /tmp/affected-output.txt >> "$GITHUB_OUTPUT"
           MODE=$(sed -n 's/^pest_mode=//p' /tmp/affected-output.txt)
           TIER=$(sed -n 's/^tier=//p' /tmp/affected-output.txt)
@@ -333,10 +350,6 @@ jobs:
         if: steps.autofix.outputs.changed != 'true'
         run: ./vendor/bin/sail npm run build
 
-      - name: Build mobile bundle
-        if: steps.autofix.outputs.changed != 'true'
-        run: ./vendor/bin/sail npm run build:mobile
-
       - name: Save lint caches
         if: always()
         continue-on-error: true
@@ -367,8 +380,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # pest_mode=none: only shard 1 starts (records the skip; pest-sonar and ci need pest success).
-        # Any other mode, or an empty output (changes failed), runs all twelve shards.
+        # pest_mode=none/affected: only shard 1 starts (none records the skip; affected runs
+        # its groups unsharded; pest-sonar and ci need pest success).
+        # full mode, or an empty output (changes failed), runs all twelve shards.
         shard: ${{ fromJSON(needs.changes.outputs.pest_shards || '[1,2,3,4,5,6,7,8,9,10,11,12]') }}
     permissions:
       contents: read
@@ -390,6 +404,7 @@ jobs:
           ref: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref_name }}
 
       - name: Setup PHP
+        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
         uses: shivammathur/setup-php@d59004228537ca90c8dca680592a08a675bf52b6 # v2
         with:
           php-version: 8.4
@@ -397,11 +412,13 @@ jobs:
           coverage: none
 
       - name: Setup Node.js
+        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '20'
 
       - name: Prepare environment
+        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
         run: |
           cp .env.example .env
           sed -i "s/^WWWUSER=.*/WWWUSER=$(id -u)/" .env
@@ -410,15 +427,18 @@ jobs:
           chmod -R u+rwX,g+rwX,o-rwx storage/tmp
 
       - name: Bootstrap Sail dependencies
+        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
         run: composer install --no-interaction --prefer-dist --optimize-autoloader
 
       - name: Pull CI Sail image
+        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
         shell: bash
         timeout-minutes: 5
         run: |
           bash scripts/ci/pull-sail-image.sh
 
       - name: Start Sail
+        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
         run: |
           docker volume rm erp_sail-mariadb 2>/dev/null || true
           ./vendor/bin/sail up -d --wait
@@ -434,6 +454,7 @@ jobs:
           echo "::endgroup::"
 
       - name: Cache npm dependencies
+        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
         uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4
         with:
           path: ~/.npm
@@ -442,21 +463,26 @@ jobs:
 
       # node_modules is bind-mounted into Sail, so one runner install serves both sides.
       - name: Install Node dependencies
+        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
         run: npm ci --prefer-offline --no-audit --fund=false
 
       - name: Configure MinIO bucket
+        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
         run: |
           ./vendor/bin/sail exec -T minio mc alias set myminio http://localhost:9000 sail password
           ./vendor/bin/sail exec -T minio mc mb myminio/local || true
           ./vendor/bin/sail exec -T minio mc anonymous set download myminio/local || true
 
       - name: Generate Application Key
+        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
         run: ./vendor/bin/sail artisan key:generate
 
       - name: Clear configuration cache
+        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
         run: ./vendor/bin/sail artisan config:clear
 
       - name: Build assets
+        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
         run: npm run build
 
       - name: Skip tests (no affected Pest groups)
@@ -626,6 +652,7 @@ jobs:
           ref: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref_name }}
 
       - name: Setup PHP
+        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
         uses: shivammathur/setup-php@d59004228537ca90c8dca680592a08a675bf52b6 # v2
         with:
           php-version: 8.4
@@ -633,6 +660,7 @@ jobs:
           coverage: none
 
       - name: Prepare environment
+        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
         run: |
           cp .env.example .env
           sed -i "s/^WWWUSER=.*/WWWUSER=$(id -u)/" .env
@@ -641,20 +669,24 @@ jobs:
           chmod -R u+rwX,g+rwX,o-rwx storage/tmp
 
       - name: Bootstrap Sail dependencies
+        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
         run: composer install --no-interaction --prefer-dist --optimize-autoloader
 
       - name: Pull CI Sail image
+        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
         shell: bash
         timeout-minutes: 5
         run: |
           bash scripts/ci/pull-sail-image.sh
 
       - name: Start Sail
+        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
         run: |
           docker volume rm erp_sail-mariadb 2>/dev/null || true
           ./vendor/bin/sail up -d --wait
 
       - name: Download Pest coverage shards
+        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: pest-coverage-shard-*
@@ -662,6 +694,7 @@ jobs:
           merge-multiple: true
 
       - name: Merge Pest coverage shards into coverage.xml
+        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
         env:
           BASE_REF: ${{ github.base_ref || 'main' }}
         run: |
@@ -732,7 +765,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        shard: ${{ fromJSON(needs.changes.outputs.e2e_shards || '[1,2,3,4,5,6,7,8,9,10]') }}
     permissions:
       contents: read
       packages: read
@@ -865,7 +898,7 @@ jobs:
         run: |
           mapfile -t SPECS < /tmp/e2e-specs.txt
           echo "E2E specs (${#SPECS[@]})"
-          VITE_E2E=1 npx playwright test "${SPECS[@]}" --shard=${{ matrix.shard }}/10 --reporter=line --retries=1
+          VITE_E2E=1 npx playwright test "${SPECS[@]}" --shard=${{ matrix.shard }}/${{ needs.changes.outputs.e2e_shard_total || '10' }} --reporter=line --retries=1
 
       - name: Upload Playwright report
         if: failure()
@@ -1043,6 +1076,8 @@ jobs:
 
   mobile_android:
     name: Android debug build
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.tier != 'docs' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -1172,6 +1207,9 @@ jobs:
           # otherwise the required aggregate check would fail every docs-only PR.
           if [[ "$e2e_result" == "skipped" && "${{ needs.changes.outputs.e2e_mode }}" == "none" ]]; then e2e_result="success"; fi
           mobile_result="${{ needs.mobile_android.result }}"
+          # mobile_android is skipped only for the docs tier. Count that as a pass,
+          # matching e2e above, so docs-only PRs still pass the aggregate check.
+          if [[ "$mobile_result" == "skipped" && "${{ needs.changes.outputs.tier }}" == "docs" ]]; then mobile_result="success"; fi
 
           if [[ "$quality_result" == "success" ]]; then
             echo "✅ quality=success"
