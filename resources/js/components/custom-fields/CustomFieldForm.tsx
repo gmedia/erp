@@ -8,6 +8,7 @@ import { InputField } from '@/components/common/InputField';
 import SelectField from '@/components/common/SelectField';
 import { SwitchField } from '@/components/common/SwitchField';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useEntityForm } from '@/hooks/useEntityForm';
 import {
@@ -124,7 +125,7 @@ function OptionsEditor() {
                 ))}
             </ul>
             <div className="flex items-center gap-2">
-                <input
+                <Input
                     type="text"
                     value={draft}
                     onChange={(event) => setDraft(event.target.value)}
@@ -137,7 +138,7 @@ function OptionsEditor() {
                     placeholder={t(
                         'form_fields.custom_fields.option_placeholder',
                     )}
-                    className="h-9 flex-1 rounded-md border bg-background px-3 text-sm"
+                    className="flex-1"
                     aria-label={t(
                         'form_fields.custom_fields.option_placeholder',
                     )}

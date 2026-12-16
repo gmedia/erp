@@ -126,7 +126,7 @@ test.describe('Pivot BI builder', () => {
         await openBuilder(page);
 
         await expect(
-            page.getByRole('heading', { name: 'Pivot Builder' }),
+            page.getByRole('heading', { name: 'Penyusun Pivot' }),
         ).toBeVisible();
 
         await pickDataset(page, 'Sales Orders');
