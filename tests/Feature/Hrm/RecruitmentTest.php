@@ -495,6 +495,37 @@ describe('katalog izin recruitment', function () {
 });
 
 describe('penawaran kerja (job offer) lanjutan', function () {
+    test('resource penawaran memuat pelamar dan lowongan terkait', function () {
+        $company = Company::factory()->create();
+        Sanctum::actingAs(recruitmentUser($company, null, recruitmentFullPermissions()));
+        $vacancy = recruitmentVacancy($company, ['title' => 'Staf Akuntansi']);
+        $applicant = recruitmentApplicant($vacancy, [
+            'name' => 'Nurul Hidayati',
+            'email' => 'nurul.hidayati@example.com',
+            'stage' => 'offer',
+        ]);
+
+        $created = postJson('/api/job-offers', [
+            'job_applicant_id' => $applicant->id,
+            'salary' => 6500000,
+        ])->assertCreated();
+
+        expect($created->json('data.applicant.name'))->toBe('Nurul Hidayati')
+            ->and($created->json('data.applicant.vacancy.title'))->toBe('Staf Akuntansi');
+
+        $offer = JobOffer::query()->findOrFail($created->json('data.id'));
+
+        getJson("/api/job-offers/{$offer->ulid}")
+            ->assertOk()
+            ->assertJsonPath('data.applicant.name', 'Nurul Hidayati')
+            ->assertJsonPath('data.applicant.vacancy.title', 'Staf Akuntansi');
+
+        getJson('/api/job-offers')
+            ->assertOk()
+            ->assertJsonPath('data.0.applicant.name', 'Nurul Hidayati')
+            ->assertJsonPath('data.0.applicant.vacancy.title', 'Staf Akuntansi');
+    });
+
     test('update dan show penawaran mengikuti perusahaan aktif', function () {
         $company = Company::factory()->create();
         Sanctum::actingAs(recruitmentUser($company, null, recruitmentFullPermissions()));

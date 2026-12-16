@@ -61,6 +61,7 @@
     "shift_scheduling.rotations.generate": "Generate rotations",
     "shift_scheduling.rotations.field.pattern": "Pattern",
     "shift_scheduling.rotations.field.employees": "Employees (IDs, comma-separated)",
+    "shift_scheduling.rotations.select_employees": "Select employees",
     "shift_scheduling.rotations.field.start_date": "Start date",
     "shift_scheduling.rotations.field.cycles": "Number of cycles",
     "shift_scheduling.rotations.field.end_date": "End date",

@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 
 import { DataTable } from '@/components/common/DataTableCore';
 import { FilterDatePicker } from '@/components/common/FilterDatePicker';
+import { PageBanner } from '@/components/common/PageBanner';
 import { PageHeader } from '@/components/common/PageHeader';
 import { paginationProps, useListTable } from '@/components/common/list-table';
 import {
@@ -21,8 +22,15 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from '@/components/ui/popover';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import {
     Select,
     SelectContent,
@@ -34,10 +42,16 @@ import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
-import { createTextColumn } from '@/utils/columns';
+import { createActionsColumn, createDateColumn } from '@/utils/columns';
 import { parseApiError } from '@/utils/errorHandling';
+import { formatDate } from '@/utils/formatters';
 
 const PREVIEW_DAYS = 14;
+
+type EmployeeOption = {
+    id: number;
+    name: string;
+};
 
 type GenerateForm = {
     patternUlid: string;
@@ -69,6 +83,8 @@ export default function ShiftRotationsPage() {
     const table = useListTable(25);
 
     const [form, setForm] = useState<GenerateForm>(EMPTY_FORM);
+    const [employeePickerOpen, setEmployeePickerOpen] = useState(false);
+    const [employeeSearch, setEmployeeSearch] = useState('');
 
     const canView = can('shift_schedule');
     const canGenerate = can('shift_schedule.rotation.create');
@@ -85,6 +101,19 @@ export default function ShiftRotationsPage() {
             return data.data;
         },
         enabled: canView,
+    });
+
+    const employeesQuery = useQuery({
+        queryKey: ['shift-rotations', 'employees', 'options'],
+        queryFn: async () => {
+            const { data } = await axios.get<Paginated<EmployeeOption>>(
+                '/api/employees',
+                { params: { per_page: 100 } },
+            );
+
+            return data.data;
+        },
+        enabled: canView && canGenerate,
     });
 
     const rotationsQuery = useQuery({
@@ -112,6 +141,17 @@ export default function ShiftRotationsPage() {
         () => parseEmployeeIds(form.employeeIds),
         [form.employeeIds],
     );
+
+    const toggleEmployee = (id: number) => {
+        setForm((previous) => {
+            const current = parseEmployeeIds(previous.employeeIds);
+            const next = current.includes(id)
+                ? current.filter((value) => value !== id)
+                : [...current, id];
+
+            return { ...previous, employeeIds: next.join(',') };
+        });
+    };
 
     const cycleDays = selectedPattern?.cycle_days ?? 0;
 
@@ -192,6 +232,10 @@ export default function ShiftRotationsPage() {
                     headerLabel: t(
                         'shift_scheduling.rotations.column.employee',
                     ),
+                    mobile: 'title',
+                    mobileLabel: t(
+                        'shift_scheduling.rotations.column.employee',
+                    ),
                 },
                 cell: ({ row }) => (
                     <span className="font-medium text-foreground">
@@ -205,14 +249,17 @@ export default function ShiftRotationsPage() {
                 header: t('shift_scheduling.rotations.column.pattern'),
                 meta: {
                     headerLabel: t('shift_scheduling.rotations.column.pattern'),
+                    mobile: 'subtitle',
+                    mobileLabel: t('shift_scheduling.rotations.column.pattern'),
                 },
                 cell: ({ row }) =>
                     row.original.pattern?.name ??
                     t('shift_scheduling.common.not_set'),
             },
-            createTextColumn<ShiftRotation>({
+            createDateColumn<ShiftRotation>({
                 accessorKey: 'start_date',
                 label: t('shift_scheduling.rotations.column.start_date'),
+                mobile: 'detail',
             }),
             {
                 id: 'end_date',
@@ -221,16 +268,21 @@ export default function ShiftRotationsPage() {
                     headerLabel: t(
                         'shift_scheduling.rotations.column.end_date',
                     ),
+                    mobile: 'detail',
+                    mobileLabel: t(
+                        'shift_scheduling.rotations.column.end_date',
+                    ),
                 },
                 cell: ({ row }) =>
-                    row.original.end_date ??
-                    t('shift_scheduling.common.not_set'),
+                    formatDate(row.original.end_date, { fallback: '—' }),
             },
             {
                 id: 'status',
                 header: t('shift_scheduling.rotations.column.status'),
                 meta: {
                     headerLabel: t('shift_scheduling.rotations.column.status'),
+                    mobile: 'badge',
+                    mobileLabel: t('shift_scheduling.rotations.column.status'),
                 },
                 cell: ({ row }) => (
                     <Badge
@@ -246,8 +298,14 @@ export default function ShiftRotationsPage() {
                     </Badge>
                 ),
             },
+            createActionsColumn<ShiftRotation>({
+                onDelete: canDelete
+                    ? (record) => deleteMutation.mutate(record)
+                    : undefined,
+                canDelete: () => canDelete,
+            }),
         ],
-        [t],
+        [t, canDelete, deleteMutation],
     );
 
     if (!canView) {
@@ -326,11 +384,104 @@ export default function ShiftRotationsPage() {
                             </div>
 
                             <div className="space-y-2">
-                                <Label htmlFor="rotation-employees">
-                                    {t(
-                                        'shift_scheduling.rotations.field.employees',
-                                    )}
-                                </Label>
+                                <div className="flex items-center justify-between gap-2">
+                                    <Label htmlFor="rotation-employees">
+                                        {t(
+                                            'shift_scheduling.rotations.field.employees',
+                                        )}
+                                    </Label>
+                                    <Popover
+                                        open={employeePickerOpen}
+                                        onOpenChange={(open) => {
+                                            setEmployeePickerOpen(open);
+                                            if (!open) {
+                                                setEmployeeSearch('');
+                                            }
+                                        }}
+                                    >
+                                        <PopoverTrigger asChild>
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                disabled={!canGenerate}
+                                            >
+                                                {t(
+                                                    'shift_scheduling.rotations.select_employees',
+                                                )}
+                                            </Button>
+                                        </PopoverTrigger>
+                                        <PopoverContent
+                                            align="start"
+                                            className="w-72 p-2"
+                                        >
+                                            <Input
+                                                value={employeeSearch}
+                                                onChange={(event) =>
+                                                    setEmployeeSearch(
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                placeholder={t(
+                                                    'shift_scheduling.common.search',
+                                                )}
+                                                aria-label={t(
+                                                    'shift_scheduling.common.search',
+                                                )}
+                                                className="mb-2"
+                                            />
+                                            <ScrollArea className="max-h-60">
+                                                <div className="space-y-1">
+                                                    {(employeesQuery.data ?? [])
+                                                        .filter((employee) =>
+                                                            employee.name
+                                                                .toLowerCase()
+                                                                .includes(
+                                                                    employeeSearch.toLowerCase(),
+                                                                ),
+                                                        )
+                                                        .map((employee) => (
+                                                            <div
+                                                                key={
+                                                                    employee.id
+                                                                }
+                                                                className="flex items-center gap-2 rounded-md px-2 py-1.5"
+                                                            >
+                                                                <Checkbox
+                                                                    id={`rotation-employee-${employee.id}`}
+                                                                    checked={employeeIds.includes(
+                                                                        employee.id,
+                                                                    )}
+                                                                    onCheckedChange={() =>
+                                                                        toggleEmployee(
+                                                                            employee.id,
+                                                                        )
+                                                                    }
+                                                                    disabled={
+                                                                        !canGenerate
+                                                                    }
+                                                                />
+                                                                <Label
+                                                                    htmlFor={`rotation-employee-${employee.id}`}
+                                                                    className="min-w-0 flex-1 truncate text-sm font-normal"
+                                                                >
+                                                                    {
+                                                                        employee.name
+                                                                    }
+                                                                </Label>
+                                                                <span className="text-xs text-muted-foreground tabular-nums">
+                                                                    #
+                                                                    {
+                                                                        employee.id
+                                                                    }
+                                                                </span>
+                                                            </div>
+                                                        ))}
+                                                </div>
+                                            </ScrollArea>
+                                        </PopoverContent>
+                                    </Popover>
+                                </div>
                                 <Input
                                     id="rotation-employees"
                                     value={form.employeeIds}
@@ -465,19 +616,20 @@ export default function ShiftRotationsPage() {
                 </Card>
 
                 {rotationsQuery.isError && (
-                    <div
-                        role="alert"
-                        className="flex items-center justify-between rounded-md border border-destructive/30 bg-destructive-soft p-3 text-sm"
-                    >
-                        <span>{t('shift_scheduling.common.error')}</span>
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => void rotationsQuery.refetch()}
-                        >
-                            {t('shift_scheduling.common.retry')}
-                        </Button>
-                    </div>
+                    <PageBanner
+                        tone="destructive"
+                        title={t('shift_scheduling.common.error')}
+                        action={
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => void rotationsQuery.refetch()}
+                            >
+                                {t('shift_scheduling.common.retry')}
+                            </Button>
+                        }
+                    />
                 )}
 
                 <DataTable<ShiftRotation>
@@ -493,12 +645,6 @@ export default function ShiftRotationsPage() {
                     onResetFilters={table.resetSearch}
                     isLoading={rotationsQuery.isLoading}
                     searchPlaceholder={t('shift_scheduling.common.search')}
-                    onDelete={
-                        canDelete
-                            ? (record) =>
-                                  deleteMutation.mutate(record as ShiftRotation)
-                            : undefined
-                    }
                     entityName={t('shift_scheduling.rotations.title')}
                 />
 
