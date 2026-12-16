@@ -369,6 +369,7 @@
     "page.intercompany.type.recharge": "Recharge",
     "page.intercompany.type.sale": "Sale",
     "page.intercompany.type.transfer": "Transfer",
+    "page.manufacturing_crp.order_hours": "{hours} h",
     "page.mrp.action.buy": "Buy",
     "page.mrp.action.generate": "Generate Drafts",
     "page.mrp.action.make": "Make",
@@ -418,6 +419,10 @@
     "page.mrp.title": "MRP Planner",
     "page.mrp.toast.generate_success": "Draft documents generated",
     "page.mrp.toast.run_success": "MRP calculated",
+    "page.production_cost_variance.labor": "Labor",
+    "page.production_cost_variance.material": "Material",
+    "page.production_cost_variance.overhead": "Overhead",
+    "page.production_cost_variance.total": "Total",
     "page.production_orders.action.cancel": "Cancel Order",
     "page.production_orders.action.complete": "Record Output",
     "page.production_orders.action.issue": "Issue Materials",
@@ -996,5 +1001,6 @@
     "page.tax_reconciliation.title": "Tax Reconciliation",
     "page.withholding_tax_slips.description": "Manage issued and voided withholding tax slips.",
     "page.withholding_tax_slips.search_placeholder": "Search withholding tax slips...",
-    "page.withholding_tax_slips.title": "Withholding Tax Slips"
+    "page.withholding_tax_slips.title": "Withholding Tax Slips",
+    "page.wms_pick_waves.released_at": "Released at"
 }

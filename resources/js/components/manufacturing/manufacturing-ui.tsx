@@ -1,6 +1,6 @@
 'use client';
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { PageBanner } from '@/components/common/PageBanner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -51,10 +51,10 @@ export function ManufacturingErrorAlert({
     const { t } = useTranslation();
 
     return (
-        <Alert variant="destructive">
-            <AlertTitle>{title ?? t('common.load_error')}</AlertTitle>
-            <AlertDescription className="flex items-center justify-between gap-2">
-                <span>{parseApiError(error).message}</span>
+        <PageBanner
+            tone="destructive"
+            title={title ?? t('common.load_error')}
+            action={
                 <Button
                     type="button"
                     variant="link"
@@ -64,8 +64,10 @@ export function ManufacturingErrorAlert({
                 >
                     {t('common.retry')}
                 </Button>
-            </AlertDescription>
-        </Alert>
+            }
+        >
+            {parseApiError(error).message}
+        </PageBanner>
     );
 }
 

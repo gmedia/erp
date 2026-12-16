@@ -18,6 +18,7 @@ import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import type { WorkCenter } from '@/types/manufacturing-advanced';
 import { createActionsColumn } from '@/utils/columns';
+import { formatNumber, formatPercent } from '@/utils/formatters';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
 
@@ -52,7 +53,11 @@ export default function WorkCentersPage() {
             {
                 id: 'branch',
                 header: t('page.work_centers.branch'),
-                meta: { headerLabel: t('page.work_centers.branch') },
+                meta: {
+                    headerLabel: t('page.work_centers.branch'),
+                    mobile: 'detail',
+                    mobileLabel: t('page.work_centers.branch'),
+                },
                 cell: ({ row }) => (
                     <div className="max-w-48 truncate">
                         {row.original.branch?.name ??
@@ -63,12 +68,16 @@ export default function WorkCentersPage() {
             manufacturingNumericColumn<WorkCenter>(
                 'capacity_hours_per_day',
                 t('page.work_centers.capacity_hours_per_day'),
-                (record) => record.capacity_hours_per_day,
+                (record) => formatNumber(record.capacity_hours_per_day),
             ),
             manufacturingNumericColumn<WorkCenter>(
                 'efficiency_pct',
                 t('page.work_centers.efficiency_pct'),
-                (record) => `${record.efficiency_pct}%`,
+                (record) =>
+                    formatPercent(record.efficiency_pct, {
+                        minimumFractionDigits: 0,
+                        maximumFractionDigits: 2,
+                    }),
             ),
             manufacturingNumericColumn<WorkCenter>(
                 'working_days_per_week',
@@ -123,6 +132,7 @@ export default function WorkCentersPage() {
                 errorTitle={t('page.work_centers.load_error')}
                 searchPlaceholder={t('page.work_centers.search_placeholder')}
                 permissionPrefix="work_center"
+                hideAdd
                 onResetFilters={() => {
                     table.resetSearch();
                     setBranchId('');

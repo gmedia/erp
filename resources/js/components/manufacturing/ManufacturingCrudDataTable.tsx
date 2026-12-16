@@ -33,6 +33,7 @@ export function ManufacturingCrudDataTable<T extends { ulid: string }>({
     emptyState,
     hideSearch,
     mobileLayout,
+    hideAdd = false,
 }: Readonly<{
     crud: ManufacturingCrudDataTableState<T>;
     columns: ColumnDef<T>[];
@@ -44,6 +45,7 @@ export function ManufacturingCrudDataTable<T extends { ulid: string }>({
     emptyState?: ReactNode;
     hideSearch?: boolean;
     mobileLayout?: 'cards' | 'table';
+    hideAdd?: boolean;
 }>) {
     const { can } = usePermissions();
     const { query, table, openCreate, openEdit, setDeleting } = crud;
@@ -66,7 +68,9 @@ export function ManufacturingCrudDataTable<T extends { ulid: string }>({
                 isLoading={query.isLoading}
                 entityName={entityName}
                 onAdd={
-                    can(`${permissionPrefix}.create`) ? openCreate : undefined
+                    !hideAdd && can(`${permissionPrefix}.create`)
+                        ? openCreate
+                        : undefined
                 }
                 onEdit={can(`${permissionPrefix}.edit`) ? openEdit : undefined}
                 onDelete={
