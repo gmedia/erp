@@ -1,16 +1,6 @@
-import { AsyncSelect } from '@/components/common/AsyncSelect';
-import { PageHeader } from '@/components/common/PageHeader';
-import { ReportPageDescription } from '@/components/common/ReportDataTablePage';
 import { LabelText, TranslatedText } from '@/components/common/TranslatedText';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import {
     Table,
     TableBody,
@@ -20,26 +10,17 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { useTranslation } from '@/contexts/i18n-context';
-import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
-import { formatStatusLabel } from '@/lib/status-badge';
 import { cn, formatCurrency } from '@/lib/utils';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { Helmet } from 'react-helmet-async';
 import { useSearchParams } from 'react-router-dom';
 
 import type { ComputedSection } from './ComputedSectionsCard';
 import {
-    translateOr,
+    FinancialReportPageShell,
     type FinancialReportFiscalYear,
 } from './FinancialReportPageShell';
-
-type BreadcrumbItem = {
-    title: string;
-    href: string;
-};
 
 export interface FinancialTableRow {
     id: number | string;
@@ -109,27 +90,6 @@ type FinancialTableCardProps<TItem extends FinancialTableRow> = {
     footerLeadingCell?: ReactNode;
     children?: ReactNode;
 };
-
-export const resolveShellTitle = (
-    t: (key: string) => string,
-    key: string | undefined,
-    fallback: string,
-): string => {
-    if (!key) {
-        return fallback;
-    }
-    const translated = t(key);
-    return translated === key ? fallback : translated;
-};
-
-const buildBreadcrumbs = (
-    t: (key: string) => string,
-    title: string,
-    path: string,
-): BreadcrumbItem[] => [
-    { title: t('reports.breadcrumbGroup'), href: '#' },
-    { title, href: path },
-];
 
 export function useSingleYearReportSearchParams() {
     const [searchParams, setSearchParams] = useSearchParams();
@@ -245,7 +205,7 @@ export function useSingleYearFinancialReportPage<TReport>({
 }
 
 export function SingleYearFinancialReportPageShell({
-    title: fallbackTitle,
+    title,
     titleKey,
     description,
     descriptionKey,
@@ -262,137 +222,27 @@ export function SingleYearFinancialReportPageShell({
     hasError = false,
     children,
 }: Readonly<SingleYearFinancialReportPageShellProps>) {
-    const { t } = useTranslation();
-    const title = resolveShellTitle(t, titleKey, fallbackTitle);
-    let content: ReactNode;
-    if (isLoading) {
-        content = (
-            <div
-                role="status"
-                className="flex h-full items-center justify-center p-4 text-muted-foreground"
-            >
-                {t('reports.financial.loading')}
-            </div>
-        );
-    } else if (hasError) {
-        content = (
-            <div
-                role="alert"
-                className="flex h-full items-center justify-center p-4 text-destructive-foreground"
-            >
-                {t('reports.financial.error')}
-            </div>
-        );
-    } else {
-        content = (
-            <div className="flex w-full flex-col gap-3 p-4">
-                <PageHeader
-                    title={title}
-                    description={
-                        descriptionKey ? (
-                            <ReportPageDescription
-                                descriptionKey={descriptionKey}
-                            />
-                        ) : (
-                            description
-                        )
-                    }
-                    meta={headerMeta}
-                    actions={
-                        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-end sm:justify-end">
-                            <div className="flex w-full flex-col gap-1 sm:w-[220px] sm:shrink-0">
-                                <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
-                                    <LabelText
-                                        label={{
-                                            key: 'column.fiscal_year',
-                                            fallback: 'Fiscal Year',
-                                        }}
-                                    />
-                                </span>
-                                <Select
-                                    value={String(selectedYearId)}
-                                    onValueChange={onYearChange}
-                                >
-                                    <SelectTrigger
-                                        aria-label={translateOr(
-                                            t,
-                                            'column.fiscal_year',
-                                            'Fiscal Year',
-                                        )}
-                                    >
-                                        <SelectValue
-                                            placeholder={translateOr(
-                                                t,
-                                                'column.fiscal_year',
-                                                'Fiscal Year',
-                                            )}
-                                        />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {fiscalYears.map((fiscalYear) => (
-                                            <SelectItem
-                                                key={fiscalYear.id}
-                                                value={String(fiscalYear.id)}
-                                            >
-                                                {fiscalYear.name} ·{' '}
-                                                {translateOr(
-                                                    t,
-                                                    `reports.financial.fiscal_status.${fiscalYear.status}`,
-                                                    formatStatusLabel(
-                                                        fiscalYear.status,
-                                                    ),
-                                                )}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            {onBranchChange && (
-                                <div className="flex w-full flex-col gap-1 sm:w-[200px] sm:shrink-0">
-                                    <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
-                                        <LabelText
-                                            label={{
-                                                key: 'column.branch',
-                                                fallback: 'Branch',
-                                            }}
-                                        />
-                                    </span>
-                                    <AsyncSelect
-                                        url="/api/branches"
-                                        placeholder={translateOr(
-                                            t,
-                                            'column.all_branches',
-                                            'All Branches',
-                                        )}
-                                        value={branchId ?? ''}
-                                        onValueChange={onBranchChange}
-                                        label={translateOr(
-                                            t,
-                                            'column.branch',
-                                            'Branch',
-                                        )}
-                                    />
-                                </div>
-                            )}
-                            {headerActions}
-                        </div>
-                    }
-                />
-
-                {preContent}
-                {children}
-            </div>
-        );
-    }
-
     return (
-        <AppLayout breadcrumbs={buildBreadcrumbs(t, title, path)}>
-            <Helmet>
-                <title>{title}</title>
-            </Helmet>
-
-            {content}
-        </AppLayout>
+        <FinancialReportPageShell
+            title={title}
+            titleKey={titleKey}
+            description={description}
+            descriptionKey={descriptionKey}
+            path={path}
+            fiscalYears={fiscalYears}
+            selectedYearId={selectedYearId}
+            onYearChange={onYearChange}
+            branchId={branchId}
+            onBranchChange={onBranchChange}
+            headerMeta={headerMeta}
+            headerActions={headerActions}
+            preContent={preContent}
+            showFiscalYearStatus
+            isLoading={isLoading}
+            hasError={hasError}
+        >
+            {children}
+        </FinancialReportPageShell>
     );
 }
 
