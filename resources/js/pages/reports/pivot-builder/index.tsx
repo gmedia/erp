@@ -1,7 +1,9 @@
+import { FilterDatePicker } from '@/components/common/FilterDatePicker';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -465,31 +467,27 @@ export default function PivotBuilderPage() {
                                 )}
                             </div>
 
-                            <div className="grid gap-2">
-                                <Label htmlFor="pivot-date-from">
-                                    {t('pivot_bi.date_from')}
-                                </Label>
-                                <Input
-                                    id="pivot-date-from"
-                                    type="date"
-                                    value={dateFrom}
-                                    onChange={(e) =>
-                                        setDateFrom(e.target.value)
-                                    }
-                                />
-                            </div>
+                            <FilterDatePicker
+                                id="pivot-date-from"
+                                label={{
+                                    key: 'pivot_bi.date_from',
+                                    fallback: 'Date from',
+                                }}
+                                value={dateFrom}
+                                onChange={(e) => setDateFrom(e.target.value)}
+                                align="start"
+                            />
 
-                            <div className="grid gap-2">
-                                <Label htmlFor="pivot-date-to">
-                                    {t('pivot_bi.date_to')}
-                                </Label>
-                                <Input
-                                    id="pivot-date-to"
-                                    type="date"
-                                    value={dateTo}
-                                    onChange={(e) => setDateTo(e.target.value)}
-                                />
-                            </div>
+                            <FilterDatePicker
+                                id="pivot-date-to"
+                                label={{
+                                    key: 'pivot_bi.date_to',
+                                    fallback: 'Date to',
+                                }}
+                                value={dateTo}
+                                onChange={(e) => setDateTo(e.target.value)}
+                                align="start"
+                            />
                         </div>
 
                         {activeDataset && (
@@ -713,17 +711,18 @@ export default function PivotBuilderPage() {
                                 />
                             </div>
 
-                            <label className="flex items-center gap-2 text-sm">
-                                <input
-                                    type="checkbox"
-                                    className="size-4"
+                            <div className="flex items-center gap-2">
+                                <Checkbox
+                                    id="pivot-definition-shared"
                                     checked={definitionShared}
-                                    onChange={(e) =>
-                                        setDefinitionShared(e.target.checked)
+                                    onCheckedChange={(checked) =>
+                                        setDefinitionShared(checked === true)
                                     }
                                 />
-                                {t('pivot_bi.shared')}
-                            </label>
+                                <Label htmlFor="pivot-definition-shared">
+                                    {t('pivot_bi.shared')}
+                                </Label>
+                            </div>
 
                             <div className="flex flex-wrap gap-2 md:col-span-2">
                                 {canCreate && (

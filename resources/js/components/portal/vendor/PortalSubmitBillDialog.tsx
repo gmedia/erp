@@ -1,4 +1,5 @@
 import { ChunkedFileInput } from '@/components/common/ChunkedFileInput';
+import { FilterDatePicker } from '@/components/common/FilterDatePicker';
 import InputError from '@/components/input-error';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -363,19 +364,18 @@ export function PortalSubmitBillDialog({
                             />
                         </div>
 
-                        <div className="space-y-1.5">
-                            <Label htmlFor="portal-bill-invoice-date">
-                                {t('portal_vendor.supplier_invoice_date')}
-                            </Label>
-                            <Input
-                                id="portal-bill-invoice-date"
-                                type="date"
-                                value={supplierInvoiceDate}
-                                onChange={(event) =>
-                                    setSupplierInvoiceDate(event.target.value)
-                                }
-                            />
-                        </div>
+                        <FilterDatePicker
+                            id="portal-bill-invoice-date"
+                            label={{
+                                key: 'portal_vendor.supplier_invoice_date',
+                                fallback: 'Supplier invoice date',
+                            }}
+                            value={supplierInvoiceDate}
+                            onChange={(event) =>
+                                setSupplierInvoiceDate(event.target.value)
+                            }
+                            align="start"
+                        />
 
                         <div className="space-y-1.5">
                             <Label htmlFor="portal-bill-payment-terms">
@@ -391,37 +391,35 @@ export function PortalSubmitBillDialog({
                         </div>
 
                         <div className="space-y-1.5">
-                            <Label htmlFor="portal-bill-date">
-                                {t('portal_vendor.bill_date')}
-                            </Label>
-                            <Input
+                            <FilterDatePicker
                                 id="portal-bill-date"
-                                type="date"
+                                label={{
+                                    key: 'portal_vendor.bill_date',
+                                    fallback: 'Bill date',
+                                }}
                                 value={billDate}
-                                aria-invalid={
-                                    fieldErrors.bill_date ? true : undefined
-                                }
+                                invalid={Boolean(fieldErrors.bill_date)}
                                 onChange={(event) =>
                                     setBillDate(event.target.value)
                                 }
+                                align="start"
                             />
                             <InputError message={fieldErrors.bill_date} />
                         </div>
 
                         <div className="space-y-1.5">
-                            <Label htmlFor="portal-bill-due-date">
-                                {t('portal_vendor.due_date')}
-                            </Label>
-                            <Input
+                            <FilterDatePicker
                                 id="portal-bill-due-date"
-                                type="date"
+                                label={{
+                                    key: 'portal_vendor.due_date',
+                                    fallback: 'Due date',
+                                }}
                                 value={dueDate}
-                                aria-invalid={
-                                    fieldErrors.due_date ? true : undefined
-                                }
+                                invalid={Boolean(fieldErrors.due_date)}
                                 onChange={(event) =>
                                     setDueDate(event.target.value)
                                 }
+                                align="start"
                             />
                             <InputError message={fieldErrors.due_date} />
                         </div>

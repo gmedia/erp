@@ -1,5 +1,6 @@
 'use client';
 
+import { FilterDatePicker } from '@/components/common/FilterDatePicker';
 import { LabelText } from '@/components/common/TranslatedText';
 import {
     RATE_TYPE_OPTIONS,
@@ -121,22 +122,16 @@ export function ResolveRateDialog({
                             onChange={(e) => setFromCurrency(e.target.value)}
                         />
                     </div>
-                    <div className="grid gap-1.5">
-                        <Label htmlFor="resolve-date">
-                            <LabelText
-                                label={{
-                                    key: 'fx.resolve.date',
-                                    fallback: 'Date',
-                                }}
-                            />
-                        </Label>
-                        <Input
-                            id="resolve-date"
-                            type="date"
-                            value={date}
-                            onChange={(e) => setDate(e.target.value)}
-                        />
-                    </div>
+                    <FilterDatePicker
+                        id="resolve-date"
+                        label={{
+                            key: 'fx.resolve.date',
+                            fallback: 'Date',
+                        }}
+                        value={date}
+                        onChange={(event) => setDate(event.target.value)}
+                        align="start"
+                    />
                     <div className="grid gap-1.5 sm:col-span-2">
                         <Label>
                             <LabelText

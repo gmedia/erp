@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 
 import { DataTable } from '@/components/common/DataTableCore';
 import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
+import { FilterDatePicker } from '@/components/common/FilterDatePicker';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusActionDialog } from '@/components/common/StatusActionDialog';
 import { Badge } from '@/components/ui/badge';
@@ -309,40 +310,38 @@ export default function HrmAppraisalCyclesPage() {
                             />
                         </div>
                         <div className="grid gap-4 sm:grid-cols-2">
-                            <div className="space-y-2">
-                                <Label htmlFor="cycle-start">
-                                    {t('performance.ui.field.period_start')}
-                                </Label>
-                                <Input
-                                    id="cycle-start"
-                                    type="date"
-                                    value={form.period_start}
-                                    onChange={(event) =>
-                                        setForm({
-                                            ...form,
-                                            period_start: event.target.value,
-                                        })
-                                    }
-                                    required
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="cycle-end">
-                                    {t('performance.ui.field.period_end')}
-                                </Label>
-                                <Input
-                                    id="cycle-end"
-                                    type="date"
-                                    value={form.period_end}
-                                    onChange={(event) =>
-                                        setForm({
-                                            ...form,
-                                            period_end: event.target.value,
-                                        })
-                                    }
-                                    required
-                                />
-                            </div>
+                            <FilterDatePicker
+                                id="cycle-start"
+                                label={{
+                                    key: 'performance.ui.field.period_start',
+                                    fallback: 'Period start',
+                                }}
+                                value={form.period_start}
+                                onChange={(event) =>
+                                    setForm({
+                                        ...form,
+                                        period_start: event.target.value,
+                                    })
+                                }
+                                required
+                                align="start"
+                            />
+                            <FilterDatePicker
+                                id="cycle-end"
+                                label={{
+                                    key: 'performance.ui.field.period_end',
+                                    fallback: 'Period end',
+                                }}
+                                value={form.period_end}
+                                onChange={(event) =>
+                                    setForm({
+                                        ...form,
+                                        period_end: event.target.value,
+                                    })
+                                }
+                                required
+                                align="start"
+                            />
                         </div>
                         <DialogFooter>
                             <Button

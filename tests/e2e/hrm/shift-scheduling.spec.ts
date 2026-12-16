@@ -349,7 +349,21 @@ test.describe('HRM shift scheduling UI', () => {
         await page
             .getByLabel(/Karyawan \(ID|Employees \(IDs/)
             .fill(seed.employeeIds.join(','));
-        await page.getByLabel(/Tanggal mulai|Start date/).fill('2026-01-05');
+        await expect(
+            page.locator(
+                'input[type="date"], input[type="datetime-local"], input[type="month"]',
+            ),
+        ).toHaveCount(0);
+        const startDate = page.getByRole('textbox', {
+            name: /Tanggal mulai|Start date/,
+        });
+        await expect(startDate).toBeVisible();
+        await expect(
+            page
+                .getByRole('button', { name: /Tanggal mulai|Start date/ })
+                .filter({ has: page.locator('svg.lucide-calendar') }),
+        ).toBeVisible();
+        await startDate.fill('2026-01-05');
         await page.getByLabel(/Jumlah siklus|Number of cycles/).fill('1');
 
         await expect(

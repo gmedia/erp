@@ -7,6 +7,7 @@ import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
 
 import { DataTable } from '@/components/common/DataTableCore';
+import { FilterDatePicker } from '@/components/common/FilterDatePicker';
 import { PageHeader } from '@/components/common/PageHeader';
 import { paginationProps, useListTable } from '@/components/common/list-table';
 import {
@@ -345,25 +346,22 @@ export default function ShiftRotationsPage() {
                             </div>
 
                             <div className="grid gap-4 sm:grid-cols-2">
-                                <div className="space-y-2">
-                                    <Label htmlFor="rotation-start">
-                                        {t(
-                                            'shift_scheduling.rotations.field.start_date',
-                                        )}
-                                    </Label>
-                                    <Input
-                                        id="rotation-start"
-                                        type="date"
-                                        value={form.startDate}
-                                        onChange={(event) =>
-                                            setForm({
-                                                ...form,
-                                                startDate: event.target.value,
-                                            })
-                                        }
-                                        disabled={!canGenerate}
-                                    />
-                                </div>
+                                <FilterDatePicker
+                                    id="rotation-start"
+                                    label={{
+                                        key: 'shift_scheduling.rotations.field.start_date',
+                                        fallback: 'Start date',
+                                    }}
+                                    value={form.startDate}
+                                    onChange={(event) =>
+                                        setForm({
+                                            ...form,
+                                            startDate: event.target.value,
+                                        })
+                                    }
+                                    disabled={!canGenerate}
+                                    align="start"
+                                />
                                 <div className="space-y-2">
                                     <Label htmlFor="rotation-cycles">
                                         {t(
