@@ -6,9 +6,10 @@ import { useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 
 import { DataTable } from '@/components/common/DataTableCore';
+import { PageBanner } from '@/components/common/PageBanner';
 import { PageHeader } from '@/components/common/PageHeader';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import {
@@ -30,6 +31,7 @@ import { useTranslation } from '@/contexts/i18n-context';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
 import { parseApiError } from '@/utils/errorHandling';
+import { formatNumber, formatPercent } from '@/utils/formatters';
 
 type BinOccupancyRow = {
     bin_id: number;
@@ -83,7 +85,39 @@ type BinOccupancyResponse = {
 };
 
 function percent(value: string | null): string {
-    return value === null ? '—' : `${value}%`;
+    if (value === null || value === '') {
+        return '—';
+    }
+
+    return formatPercent(value, {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+    });
+}
+
+function MetricValue({
+    value,
+    utilization,
+    maximumFractionDigits,
+}: Readonly<{
+    value: string | null;
+    utilization: string | null;
+    maximumFractionDigits: number;
+}>) {
+    if (value === null || value === '') {
+        return <div className="text-right tabular-nums">—</div>;
+    }
+
+    return (
+        <div className="text-right tabular-nums">
+            {formatNumber(value, { maximumFractionDigits })}
+            {utilization !== null && utilization !== '' ? (
+                <span className="text-muted-foreground ml-1 text-xs">
+                    {percent(utilization)}
+                </span>
+            ) : null}
+        </div>
+    );
 }
 
 function SummaryCard({
@@ -92,14 +126,14 @@ function SummaryCard({
     hint,
 }: Readonly<{ label: string; value: string; hint?: string }>) {
     return (
-        <Card>
+        <Card className="py-0">
             <CardContent className="space-y-1 p-4">
-                <div className="text-sm text-muted-foreground">{label}</div>
-                <div className="text-2xl font-semibold tabular-nums">
+                <div className="text-muted-foreground text-sm">{label}</div>
+                <div className="whitespace-nowrap text-2xl font-semibold tabular-nums">
                     {value}
                 </div>
                 {hint ? (
-                    <div className="text-xs text-muted-foreground">{hint}</div>
+                    <div className="text-muted-foreground text-xs">{hint}</div>
                 ) : null}
             </CardContent>
         </Card>
@@ -180,13 +214,17 @@ export default function WmsBinOccupancyReportPage() {
             {
                 accessorKey: 'bin_code',
                 header: t('page.wms_bin_occupancy.bin'),
-                meta: { headerLabel: t('page.wms_bin_occupancy.bin') },
+                meta: {
+                    headerLabel: t('page.wms_bin_occupancy.bin'),
+                    mobile: 'title',
+                    mobileLabel: t('page.wms_bin_occupancy.bin'),
+                },
                 cell: ({ row }) => (
                     <div className="min-w-0">
-                        <div className="font-medium text-foreground">
+                        <div className="text-foreground font-medium">
                             {row.original.bin_code}
                         </div>
-                        <div className="truncate text-xs text-muted-foreground">
+                        <div className="text-muted-foreground truncate text-xs">
                             {row.original.warehouse?.code ?? ''}{' '}
                             {row.original.zone?.code ?? ''}{' '}
                             {row.original.rack?.code ?? ''}
@@ -197,9 +235,17 @@ export default function WmsBinOccupancyReportPage() {
             {
                 id: 'bin_type',
                 header: t('page.wms_bin_occupancy.bin_type'),
-                meta: { headerLabel: t('page.wms_bin_occupancy.bin_type') },
+                meta: {
+                    headerLabel: t('page.wms_bin_occupancy.bin_type'),
+                    mobile: 'badge',
+                    mobileLabel: t('page.wms_bin_occupancy.bin_type'),
+                },
                 cell: ({ row }) => (
-                    <Badge variant="secondary">{row.original.bin_type}</Badge>
+                    <Badge variant="secondary">
+                        {t(
+                            `page.wms_locations.bin_type_${row.original.bin_type}`,
+                        )}
+                    </Badge>
                 ),
             },
             {
@@ -208,10 +254,14 @@ export default function WmsBinOccupancyReportPage() {
                 meta: {
                     headerLabel: t('page.wms_bin_occupancy.on_hand_units'),
                     numeric: true,
+                    mobile: 'amount',
+                    mobileLabel: t('page.wms_bin_occupancy.on_hand_units'),
                 },
                 cell: ({ row }) => (
                     <div className="text-right tabular-nums">
-                        {row.original.on_hand_units}
+                        {formatNumber(row.original.on_hand_units, {
+                            maximumFractionDigits: 2,
+                        })}
                     </div>
                 ),
             },
@@ -221,6 +271,8 @@ export default function WmsBinOccupancyReportPage() {
                 meta: {
                     headerLabel: t('page.wms_bin_occupancy.unit_utilization'),
                     numeric: true,
+                    mobile: 'detail',
+                    mobileLabel: t('page.wms_bin_occupancy.unit_utilization'),
                 },
                 cell: ({ row }) => (
                     <div className="text-right tabular-nums">
@@ -234,14 +286,15 @@ export default function WmsBinOccupancyReportPage() {
                 meta: {
                     headerLabel: t('page.wms_bin_occupancy.weight'),
                     numeric: true,
+                    mobile: 'detail',
+                    mobileLabel: t('page.wms_bin_occupancy.weight'),
                 },
                 cell: ({ row }) => (
-                    <div className="text-right tabular-nums">
-                        {row.original.weight_used_kg ?? '—'}{' '}
-                        <span className="text-xs text-muted-foreground">
-                            {percent(row.original.weight_utilization_percent)}
-                        </span>
-                    </div>
+                    <MetricValue
+                        value={row.original.weight_used_kg}
+                        utilization={row.original.weight_utilization_percent}
+                        maximumFractionDigits={2}
+                    />
                 ),
             },
             {
@@ -250,20 +303,25 @@ export default function WmsBinOccupancyReportPage() {
                 meta: {
                     headerLabel: t('page.wms_bin_occupancy.volume'),
                     numeric: true,
+                    mobile: 'detail',
+                    mobileLabel: t('page.wms_bin_occupancy.volume'),
                 },
                 cell: ({ row }) => (
-                    <div className="text-right tabular-nums">
-                        {row.original.volume_used_m3 ?? '—'}{' '}
-                        <span className="text-xs text-muted-foreground">
-                            {percent(row.original.volume_utilization_percent)}
-                        </span>
-                    </div>
+                    <MetricValue
+                        value={row.original.volume_used_m3}
+                        utilization={row.original.volume_utilization_percent}
+                        maximumFractionDigits={3}
+                    />
                 ),
             },
             {
                 id: 'flags',
                 header: t('page.wms_bin_occupancy.flags'),
-                meta: { headerLabel: t('page.wms_bin_occupancy.flags') },
+                meta: {
+                    headerLabel: t('page.wms_bin_occupancy.flags'),
+                    mobile: 'badge',
+                    mobileLabel: t('page.wms_bin_occupancy.flags'),
+                },
                 cell: ({ row }) => (
                     <div className="flex flex-wrap gap-1">
                         {row.original.is_empty && (
@@ -327,7 +385,9 @@ export default function WmsBinOccupancyReportPage() {
                     />
                     <SummaryCard
                         label={t('page.wms_bin_occupancy.summary_units')}
-                        value={summary?.on_hand_units ?? '0.0000'}
+                        value={formatNumber(summary?.on_hand_units ?? 0, {
+                            maximumFractionDigits: 2,
+                        })}
                         hint={t('page.wms_bin_occupancy.summary_units_hint')}
                     />
                 </div>
@@ -412,21 +472,23 @@ export default function WmsBinOccupancyReportPage() {
                 </div>
 
                 {report.isError && (
-                    <Alert variant="destructive">
-                        <AlertTitle>
-                            {t('page.wms_bin_occupancy.load_error')}
-                        </AlertTitle>
-                        <AlertDescription className="flex items-center justify-between gap-2">
-                            <span>{parseApiError(report.error).message}</span>
-                            <button
+                    <PageBanner
+                        tone="destructive"
+                        title={t('page.wms_bin_occupancy.load_error')}
+                        action={
+                            <Button
                                 type="button"
-                                className="text-sm font-medium underline"
+                                variant="link"
+                                size="sm"
+                                className="h-auto p-0 text-current"
                                 onClick={() => void report.refetch()}
                             >
                                 {t('page.wms_bin_occupancy.retry')}
-                            </button>
-                        </AlertDescription>
-                    </Alert>
+                            </Button>
+                        }
+                    >
+                        {parseApiError(report.error).message}
+                    </PageBanner>
                 )}
 
                 <DataTable<BinOccupancyRow>

@@ -33,6 +33,7 @@ import type {
 import { useTranslation } from '@/contexts/i18n-context';
 import axios from '@/lib/axios';
 import { parseApiError } from '@/utils/errorHandling';
+import { formatDate } from '@/utils/formatters';
 
 export function CreateWaveDialog({
     warehouses,
@@ -250,7 +251,7 @@ export function CreateWaveDialog({
                                     )}
                                     {!binsQuery.isLoading &&
                                         (binsQuery.data ?? []).length === 0 && (
-                                            <p className="p-2 text-xs text-muted-foreground">
+                                            <p className="text-muted-foreground p-2 text-xs">
                                                 {t(
                                                     'page.wms_pick_waves.no_active_bins',
                                                 )}
@@ -261,13 +262,16 @@ export function CreateWaveDialog({
                                             key={bin.id}
                                             value={String(bin.id)}
                                         >
-                                            {bin.code} — {bin.bin_type}
+                                            {bin.code} —{' '}
+                                            {t(
+                                                `page.wms_locations.bin_type_${bin.bin_type}`,
+                                            )}
                                         </SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>
                             {pickingMode === 'batch' && (
-                                <p className="text-xs text-muted-foreground">
+                                <p className="text-muted-foreground text-xs">
                                     {t(
                                         'page.wms_pick_waves.staging_bin_required_hint',
                                     )}
@@ -281,20 +285,20 @@ export function CreateWaveDialog({
                             <Label>
                                 {t('page.wms_pick_waves.delivery_orders')}
                             </Label>
-                            <span className="text-xs text-muted-foreground">
+                            <span className="text-muted-foreground text-xs">
                                 {t('page.wms_pick_waves.selected_count', {
                                     count: String(selectedOrders.length),
                                 })}
                             </span>
                         </div>
 
-                        <ScrollArea className="h-64 rounded-lg bg-secondary/40 p-2">
+                        <ScrollArea className="bg-secondary/40 h-64 rounded-lg p-2">
                             {ordersQuery.isLoading ? (
-                                <p className="p-3 text-sm text-muted-foreground">
+                                <p className="text-muted-foreground p-3 text-sm">
                                     {t('common.loading')}
                                 </p>
                             ) : (ordersQuery.data ?? []).length === 0 ? (
-                                <p className="p-3 text-sm text-muted-foreground">
+                                <p className="text-muted-foreground p-3 text-sm">
                                     {t(
                                         'page.wms_pick_waves.no_eligible_orders',
                                     )}
@@ -304,7 +308,7 @@ export function CreateWaveDialog({
                                     {(ordersQuery.data ?? []).map((order) => (
                                         <label
                                             key={order.id}
-                                            className="flex cursor-pointer items-center gap-3 rounded-md p-2 hover:bg-accent"
+                                            className="hover:bg-accent flex cursor-pointer items-center gap-3 rounded-md p-2"
                                         >
                                             <Checkbox
                                                 checked={selectedOrders.includes(
@@ -318,9 +322,14 @@ export function CreateWaveDialog({
                                                 <span className="block truncate text-sm font-medium">
                                                     {order.delivery_number}
                                                 </span>
-                                                <span className="block truncate text-xs text-muted-foreground">
+                                                <span className="text-muted-foreground block truncate text-xs">
                                                     {order.customer_name ?? '—'}{' '}
-                                                    · {order.delivery_date} ·{' '}
+                                                    ·{' '}
+                                                    {formatDate(
+                                                        order.delivery_date,
+                                                        { fallback: '—' },
+                                                    )}{' '}
+                                                    ·{' '}
                                                     {t(
                                                         'page.wms_pick_waves.item_count',
                                                         {

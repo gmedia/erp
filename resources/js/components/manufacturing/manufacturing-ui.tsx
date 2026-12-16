@@ -1,6 +1,6 @@
 'use client';
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { PageBanner } from '@/components/common/PageBanner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -51,10 +51,10 @@ export function ManufacturingErrorAlert({
     const { t } = useTranslation();
 
     return (
-        <Alert variant="destructive">
-            <AlertTitle>{title ?? t('common.load_error')}</AlertTitle>
-            <AlertDescription className="flex items-center justify-between gap-2">
-                <span>{parseApiError(error).message}</span>
+        <PageBanner
+            tone="destructive"
+            title={title ?? t('common.load_error')}
+            action={
                 <Button
                     type="button"
                     variant="link"
@@ -64,8 +64,10 @@ export function ManufacturingErrorAlert({
                 >
                     {t('common.retry')}
                 </Button>
-            </AlertDescription>
-        </Alert>
+            }
+        >
+            {parseApiError(error).message}
+        </PageBanner>
     );
 }
 
@@ -75,9 +77,9 @@ export function ManufacturingEmptyState({
 }: Readonly<{ title: string; description?: string }>) {
     return (
         <div className="flex flex-col items-center gap-1 py-6 text-center">
-            <p className="text-sm font-medium text-foreground">{title}</p>
+            <p className="text-foreground text-sm font-medium">{title}</p>
             {description ? (
-                <p className="max-w-md text-sm text-muted-foreground">
+                <p className="text-muted-foreground max-w-md text-sm">
                     {description}
                 </p>
             ) : null}
@@ -266,11 +268,11 @@ export function ManufacturingSection({
         <section className="space-y-3">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h2 className="text-sm font-semibold text-foreground">
+                    <h2 className="text-foreground text-sm font-semibold">
                         {title}
                     </h2>
                     {description ? (
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-muted-foreground text-xs">
                             {description}
                         </p>
                     ) : null}

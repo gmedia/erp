@@ -11,9 +11,14 @@ export function manufacturingIdentityColumn<T>(
     return {
         accessorKey,
         header: label,
-        meta: { headerLabel: label, identity: true },
+        meta: {
+            headerLabel: label,
+            identity: true,
+            mobile: 'title',
+            mobileLabel: label,
+        },
         cell: ({ row }) => (
-            <div className="font-medium text-foreground">
+            <div className="text-foreground font-medium">
                 {String(row.original[accessorKey])}
             </div>
         ),
@@ -27,7 +32,11 @@ export function manufacturingNameColumn<T extends { name: string }>(
     return {
         accessorKey: 'name',
         header: label,
-        meta: { headerLabel: label },
+        meta: {
+            headerLabel: label,
+            mobile: 'subtitle',
+            mobileLabel: label,
+        },
         cell: ({ row }) => (
             <div
                 className={`${maxWidthClassName} truncate`}
@@ -46,8 +55,13 @@ export function manufacturingNumericColumn<T>(
 ): ColumnDef<T> {
     return {
         id,
-        header: label,
-        meta: { headerLabel: label, numeric: true },
+        header: () => <div className="text-right">{label}</div>,
+        meta: {
+            headerLabel: label,
+            numeric: true,
+            mobile: 'detail',
+            mobileLabel: label,
+        },
         cell: ({ row }) => (
             <div className="text-right tabular-nums">{value(row.original)}</div>
         ),
@@ -60,7 +74,11 @@ export function manufacturingActiveColumn<T extends { is_active: boolean }>(
     return {
         id: 'is_active',
         header: label,
-        meta: { headerLabel: label },
+        meta: {
+            headerLabel: label,
+            mobile: 'badge',
+            mobileLabel: label,
+        },
         cell: ({ row }) => (
             <ManufacturingStatusBadge
                 status={row.original.is_active ? 'active' : 'inactive'}
