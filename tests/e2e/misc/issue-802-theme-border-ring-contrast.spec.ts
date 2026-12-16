@@ -4,9 +4,9 @@ import { mkdirSync } from 'node:fs';
 import { expectResponseOk, login } from '../helpers';
 
 /**
- * #802: di ponsel, border input/select dan tombol outline harus terlihat untuk
- * semua preset tema (kontras >= 3:1), dan ring fokus tidak boleh terpotong oleh
- * viewport ScrollArea di dialog Filter. Desktop tidak berubah (dijaga #582).
+ * #802 / #1543: di ponsel, kontrol mengikuti bahasa visual datar §0.2 —
+ * input dan tombol outline memakai isian token tanpa border terlihat, dan
+ * ring fokus tidak boleh terpotong oleh viewport ScrollArea di dialog Filter.
  */
 
 const EVIDENCE_DIR = 'e2e/e2e-full/issue-802-theme-border-ring-contrast';
@@ -22,7 +22,6 @@ const THEMES = [
 ] as const;
 
 const MOBILE = { width: 390, height: 844 };
-const MIN_CONTRAST = 3;
 
 async function setThemePreset(page: Page, preset: string): Promise<void> {
     const token = await page.evaluate(() => localStorage.getItem('api_token'));
@@ -49,40 +48,16 @@ async function openFilterDialog(page: Page): Promise<void> {
     });
 }
 
-/** Rasio kontras WCAG antara dua warna rgb()/rgba(). */
-async function contrastRatio(
-    page: Page,
-    fg: string,
-    bg: string,
-): Promise<number> {
-    return page.evaluate(
-        ([a, b]) => {
-            const ctx = document.createElement('canvas').getContext('2d');
-            if (!ctx) return 0;
-            const toRgb = (c: string) => {
-                ctx.clearRect(0, 0, 1, 1);
-                ctx.fillStyle = c;
-                ctx.fillRect(0, 0, 1, 1);
-                const [r, g, bl, alpha] = ctx.getImageData(0, 0, 1, 1).data;
-                return { r, g, b: bl, alpha: alpha / 255 };
-            };
-            const lum = (c: { r: number; g: number; b: number }) => {
-                const lin = (v: number) => {
-                    const s = v / 255;
-                    return s <= 0.03928
-                        ? s / 12.92
-                        : Math.pow((s + 0.055) / 1.055, 2.4);
-                };
-                return (
-                    0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b)
-                );
-            };
-            const l1 = lum(toRgb(a));
-            const l2 = lum(toRgb(b));
-            return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-        },
-        [fg, bg],
-    );
+/** Warna latar token Tailwind untuk kelas tertentu (mis. `bg-secondary`). */
+async function tokenColor(page: Page, className: string): Promise<string> {
+    return page.evaluate((cls) => {
+        const probe = document.createElement('span');
+        probe.className = cls;
+        document.body.appendChild(probe);
+        const color = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return color;
+    }, className);
 }
 
 test.describe('border & ring ponsel #802', () => {
@@ -100,7 +75,7 @@ test.describe('border & ring ponsel #802', () => {
     });
 
     for (const preset of THEMES) {
-        test(`tema ${preset}: input cari dan tombol outline punya border terlihat dan ring tidak terpotong`, async ({
+        test(`tema ${preset}: kontrol datar tanpa border terlihat dan ring tidak terpotong`, async ({
             page,
         }) => {
             await page.goto('/employees', { waitUntil: 'domcontentloaded' });
@@ -134,38 +109,31 @@ test.describe('border & ring ponsel #802', () => {
                 )
                 .toBe(true);
 
-            const borderOf = (locator: ReturnType<Page['locator']>) =>
+            const styleOf = (locator: ReturnType<Page['locator']>) =>
                 locator.first().evaluate((el) => {
                     const cs = getComputedStyle(el);
                     return {
                         color: cs.borderTopColor,
                         width: cs.borderTopWidth,
-                        bg: getComputedStyle(
-                            el.closest('[role="dialog"]') ?? document.body,
-                        ).backgroundColor,
+                        bg: cs.backgroundColor,
                     };
                 });
 
-            const field = await borderOf(
+            const field = await styleOf(
                 page.locator('[role="dialog"] input[data-slot="input"]'),
             );
-            expect(field.color).not.toBe('rgba(0, 0, 0, 0)');
-            expect(parseFloat(field.width)).toBeGreaterThan(0);
-            expect(
-                await contrastRatio(page, field.color, field.bg),
-            ).toBeGreaterThanOrEqual(MIN_CONTRAST);
+            expect(field.color).toBe('rgba(0, 0, 0, 0)');
+            expect(field.width).toBe('1px');
+            expect(field.bg).toBe(await tokenColor(page, 'bg-secondary'));
 
             const outline = page
                 .locator('[role="dialog"] button[data-slot="button"]')
                 .filter({ hasText: /Atur ulang|Hapus semua/ })
                 .first();
             await expect(outline).toBeVisible();
-            const btn = await borderOf(outline);
-            expect(btn.color).not.toBe('rgba(0, 0, 0, 0)');
-            expect(parseFloat(btn.width)).toBeGreaterThan(0);
-            expect(
-                await contrastRatio(page, btn.color, btn.bg),
-            ).toBeGreaterThanOrEqual(MIN_CONTRAST);
+            const btn = await styleOf(outline);
+            expect(btn.width).toBe('0px');
+            expect(btn.bg).toBe(await tokenColor(page, 'bg-background'));
 
             await expect
                 .poll(async () =>
