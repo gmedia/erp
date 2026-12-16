@@ -611,6 +611,44 @@ class DemoAdvancedManufacturingSeeder extends Seeder
             'notes' => 'Menunggu hasil produksi sebelum pemeriksaan akhir.',
         ]);
 
+        $this->upsertInspection($companyId, 'QCI-2026-0004', [
+            'branch_id' => $branch->id,
+            'qc_inspection_plan_id' => $finalPlan->id,
+            'source_type' => QcInspection::SOURCE_PRODUCTION_ORDER,
+            'source_id' => $orders['released']->id,
+            'product_id' => $chair->id,
+            'product_lot_id' => null,
+            'inspected_qty' => '0.0000',
+            'passed_qty' => '0.0000',
+            'failed_qty' => '0.0000',
+            'status' => QcInspection::STATUS_IN_PROGRESS,
+            'inspector_user_id' => $inspectorId,
+            'inspected_at' => $this->dateWithinCurrentMonth(12)->setTime(9, 0),
+            'results' => null,
+            'notes' => 'Pemeriksaan akhir sedang berjalan untuk batch produksi terjadwal.',
+        ]);
+
+        $this->upsertInspection($companyId, 'QCI-2026-0005', [
+            'branch_id' => $branch->id,
+            'qc_inspection_plan_id' => $finalPlan->id,
+            'source_type' => QcInspection::SOURCE_PRODUCTION_ORDER,
+            'source_id' => $orders['favorable']->id,
+            'product_id' => $chair->id,
+            'product_lot_id' => null,
+            'inspected_qty' => '10.0000',
+            'passed_qty' => '9.0000',
+            'failed_qty' => '1.0000',
+            'status' => QcInspection::STATUS_CONDITIONAL,
+            'inspector_user_id' => $inspectorId,
+            'inspected_at' => $this->dateWithinCurrentMonth(13)->setTime(15, 0),
+            'results' => [
+                ['label' => 'Pemeriksaan visual permukaan', 'result' => 'pass', 'notes' => null],
+                ['label' => 'Dimensi rangka dan dudukan', 'result' => 'fail', 'notes' => 'Satu unit perlu perbaikan jahitan sebelum dikirim.'],
+                ['label' => 'Fungsi roda dan sandaran', 'result' => 'pass', 'notes' => null],
+            ],
+            'notes' => 'Satu unit lulus bersyarat setelah perbaikan ringan di area jahitan.',
+        ]);
+
         // Karantina lot gagal + catat disposisi lewat action yang sama dengan endpoint rekam hasil.
         app(SyncQcInspectionLotStatusAction::class)->execute($failedInspection->refresh(), $inspectorId);
     }
@@ -694,6 +732,8 @@ class DemoAdvancedManufacturingSeeder extends Seeder
             ],
         );
 
+        $this->subcontractStageOrders($products, $branch, $companyId, $supplier, $line);
+
         $this->ensureComponentStock($warehouse, [
             [$products['plywood'], '12.0000', '285000.00', 'Stok awal triplek rangka kursi kerja'],
             [$products['wheel'], '20.0000', '68000.00', 'Stok awal set roda kursi kerja'],
@@ -754,6 +794,89 @@ class DemoAdvancedManufacturingSeeder extends Seeder
                 ],
             ],
         ]);
+    }
+
+    /**
+     * Pesanan subkontrak pada tahap draft, issued, in_progress, dan cancelled. Pesanan `completed`
+     * dibentuk alur utama di atas. Tahap non-terminal tidak memposting stok atau jurnal agar kartu
+     * stok dan neraca tetap konsisten.
+     *
+     * @param  array<string, Product>  $products
+     */
+    private function subcontractStageOrders(
+        array $products,
+        Branch $branch,
+        int $companyId,
+        Supplier $supplier,
+        ?BillOfMaterial $line,
+    ): void {
+        $chair = $products['chair'];
+
+        $stages = [
+            [
+                'order_number' => 'SCO-2026-0002',
+                'status' => SubcontractOrder::STATUS_DRAFT,
+                'issued_at' => null,
+                'due_date' => $this->dateWithinCurrentMonth(22)->toDateString(),
+                'notes' => 'Pesanan subkontrak menunggu konfirmasi jadwal produksi subkontraktor.',
+                'quantity_sent' => '15.0000',
+                'item_notes' => 'Kursi kerja untuk pesanan reguler cabang Bandung.',
+            ],
+            [
+                'order_number' => 'SCO-2026-0003',
+                'status' => SubcontractOrder::STATUS_ISSUED,
+                'issued_at' => $this->dateWithinCurrentMonth(6)->setTime(9, 0),
+                'due_date' => $this->dateWithinCurrentMonth(20)->toDateString(),
+                'notes' => 'Pesanan dirilis ke subkontraktor, menunggu pengeluaran komponen.',
+                'quantity_sent' => '12.0000',
+                'item_notes' => 'Kursi kerja untuk pesanan distribusi wilayah timur.',
+            ],
+            [
+                'order_number' => 'SCO-2026-0004',
+                'status' => SubcontractOrder::STATUS_IN_PROGRESS,
+                'issued_at' => $this->dateWithinCurrentMonth(4)->setTime(8, 30),
+                'due_date' => $this->dateWithinCurrentMonth(16)->toDateString(),
+                'notes' => 'Komponen telah dikirim; perakitan berjalan di workshop subkontraktor.',
+                'quantity_sent' => '8.0000',
+                'item_notes' => 'Kursi kerja untuk pesanan korporasi.',
+            ],
+            [
+                'order_number' => 'SCO-2026-0005',
+                'status' => SubcontractOrder::STATUS_CANCELLED,
+                'issued_at' => null,
+                'due_date' => $this->dateWithinCurrentMonth(25)->toDateString(),
+                'notes' => 'Dibatalkan karena jadwal produksi internal mencukupi.',
+                'quantity_sent' => '5.0000',
+                'item_notes' => 'Kursi kerja untuk pesanan tambahan yang dialihkan ke produksi internal.',
+            ],
+        ];
+
+        foreach ($stages as $stage) {
+            $order = SubcontractOrder::query()->updateOrCreate(
+                ['company_id' => $companyId, 'order_number' => $stage['order_number']],
+                [
+                    'branch_id' => $branch->id,
+                    'supplier_id' => $supplier->id,
+                    'bill_of_material_id' => $line?->id,
+                    'production_order_id' => null,
+                    'status' => $stage['status'],
+                    'issued_at' => $stage['issued_at'],
+                    'due_date' => $stage['due_date'],
+                    'notes' => $stage['notes'],
+                ],
+            );
+
+            $order->items()->updateOrCreate(
+                ['product_id' => $chair->id],
+                [
+                    'quantity_sent' => $stage['quantity_sent'],
+                    'quantity_returned' => '0.0000',
+                    'quantity_scrap' => '0.0000',
+                    'unit_cost' => '401500.0000',
+                    'notes' => $stage['item_notes'],
+                ],
+            );
+        }
     }
 
     /**
