@@ -231,7 +231,7 @@ export const BudgetForm = memo<BudgetFormProps>(function BudgetForm({
                                                 'Period End',
                                             )}
                                         </TableHead>
-                                        <TableHead className="w-[20%] text-right">
+                                        <TableHead className="w-[20%] text-right tabular-nums">
                                             {fl(
                                                 'column_allocated_amount',
                                                 'Allocated Amount',
@@ -356,7 +356,7 @@ export const BudgetForm = memo<BudgetFormProps>(function BudgetForm({
                                                         {current.period_end ||
                                                             '-'}
                                                     </TableCell>
-                                                    <TableCell className="text-right">
+                                                    <TableCell className="text-right tabular-nums">
                                                         {formatCurrencyByRegionalSettings(
                                                             Number(
                                                                 current.allocated_amount,
@@ -410,7 +410,7 @@ export const BudgetForm = memo<BudgetFormProps>(function BudgetForm({
                                         >
                                             {fl('total', 'Total')}
                                         </TableCell>
-                                        <TableCell className="text-right font-bold">
+                                        <TableCell className="text-right font-bold tabular-nums">
                                             {formatCurrencyByRegionalSettings(
                                                 totalAllocated,
                                                 {

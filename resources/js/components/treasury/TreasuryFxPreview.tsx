@@ -106,7 +106,7 @@ export function TreasuryFxPreview({
     return (
         <div
             data-testid="treasury-fx-preview"
-            className="space-y-1 rounded-md border bg-muted/40 p-3 text-sm"
+            className="space-y-1 rounded-md bg-muted/40 p-3 text-sm"
         >
             <p className="font-medium">{t('form_fields.treasury_fx.title')}</p>
             <p className="text-muted-foreground">{message}</p>

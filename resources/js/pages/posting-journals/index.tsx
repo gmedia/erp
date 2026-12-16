@@ -203,12 +203,12 @@ export default function Index() {
                         </div>
                     </TableCell>
 
-                    <TableCell className="pt-4 text-right align-top">
+                    <TableCell className="pt-4 text-right align-top tabular-nums">
                         {formatCurrencyByRegionalSettings(item.total_debit, {
                             locale: FORMAT_LOCALE,
                         })}
                     </TableCell>
-                    <TableCell className="pt-4 text-right align-top">
+                    <TableCell className="pt-4 text-right align-top tabular-nums">
                         {formatCurrencyByRegionalSettings(item.total_credit, {
                             locale: FORMAT_LOCALE,
                         })}
@@ -397,8 +397,12 @@ export default function Index() {
                             </TableHead>
                             <TableHead>Journal</TableHead>
                             <TableHead className="w-[220px]">Lines</TableHead>
-                            <TableHead className="text-right">Debit</TableHead>
-                            <TableHead className="text-right">Credit</TableHead>
+                            <TableHead className="text-right tabular-nums">
+                                Debit
+                            </TableHead>
+                            <TableHead className="text-right tabular-nums">
+                                Credit
+                            </TableHead>
                             <TableHead className="text-center">
                                 Status
                             </TableHead>

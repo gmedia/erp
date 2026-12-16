@@ -54,7 +54,7 @@ export const ExpenseBreakdown = memo<ExpenseBreakdownProps>(
         return (
             <Card className="flex h-[300px] w-full flex-col">
                 <CardHeader className="pb-2">
-                    <CardTitle>
+                    <CardTitle className="text-base font-semibold">
                         {t('financialDashboard.top_expenses')}
                     </CardTitle>
                 </CardHeader>
@@ -77,7 +77,7 @@ export const ExpenseBreakdown = memo<ExpenseBreakdownProps>(
                                     </div>
                                     <div className="h-3 w-full overflow-hidden rounded bg-secondary">
                                         <div
-                                            className="h-full rounded-r bg-destructive-foreground transition-all duration-500"
+                                            className="h-full rounded-r bg-chart-expense transition-all duration-500"
                                             style={{ width: widthStr }}
                                         />
                                     </div>

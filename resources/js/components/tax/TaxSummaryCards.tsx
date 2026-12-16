@@ -1,7 +1,7 @@
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { formatRupiah } from '@/utils/formatters';
+import { formatCurrency } from '@/utils/formatters';
 import { type LucideIcon } from 'lucide-react';
 
 export interface TaxSummaryItem {
@@ -14,13 +14,19 @@ export interface TaxSummaryItem {
 
 export function TaxSummaryCards({
     items,
-    formatValue = formatRupiah,
+    formatValue = formatCurrency,
 }: Readonly<{
     items: TaxSummaryItem[];
     formatValue?: (value: string | number) => string;
 }>) {
+    const singleItem = items.length === 1;
+
     return (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div
+            className={`grid gap-3 ${
+                singleItem ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'
+            } xl:grid-cols-4`}
+        >
             {items.map((item) => {
                 const formattedValue = formatValue(item.value);
 

@@ -12,13 +12,6 @@ const STATUS_VARIANT: Record<string, BadgeVariant> = {
     cancelled: 'neutral',
 };
 
-const TYPE_VARIANT: Record<string, BadgeVariant> = {
-    sale: 'success',
-    recharge: 'info',
-    loan: 'warning',
-    transfer: 'secondary',
-};
-
 export function IntercompanyStatusBadge({
     status,
 }: Readonly<{ status: string }>) {
@@ -36,7 +29,7 @@ export function IntercompanyStatusBadge({
 
 export function IntercompanyTypeBadge({ type }: Readonly<{ type: string }>) {
     return (
-        <Badge variant={TYPE_VARIANT[type] ?? 'outline'}>
+        <Badge variant="outline">
             <LabelText
                 label={{
                     key: `page.intercompany.type.${type}`,

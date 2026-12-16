@@ -76,7 +76,7 @@ export function CashFlowForecastBucketTable({
     return (
         <Card className="gap-2 overflow-hidden">
             <CardHeader className="pt-4 pb-2">
-                <CardTitle className="text-sm font-medium">
+                <CardTitle className="text-base font-semibold">
                     <TranslatedText
                         k="cash_flow_forecast.table.title"
                         fallback="Projection per period"

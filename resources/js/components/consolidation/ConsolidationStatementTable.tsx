@@ -33,7 +33,7 @@ const NAME_STICKY =
 
 const ROW_CLASS: Record<StatementRow['kind'], string> = {
     section: 'bg-muted/40 font-semibold',
-    account: 'odd:bg-muted/10',
+    account: '',
     subtotal: 'font-semibold border-t',
     total: 'bg-muted/50 font-bold border-t-2',
 };
@@ -151,7 +151,10 @@ export function ConsolidationStatementTable({
                     data-testid="consolidation-tb-totals"
                 >
                     {totals.map(({ key, testId, value }) => (
-                        <div key={key} className="rounded-lg border px-3 py-2">
+                        <div
+                            key={key}
+                            className="rounded-lg bg-muted/40 px-3 py-2"
+                        >
                             <dt className="text-xs text-muted-foreground">
                                 {t(`page.consolidation_reports.tb_${key}`)}
                             </dt>

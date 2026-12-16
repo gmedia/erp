@@ -13,6 +13,7 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
     Select,
@@ -429,38 +430,38 @@ export const ImportBankStatementDialog = memo<ImportBankStatementDialogProps>(
                                     Amount Mode{' '}
                                     <span className="text-destructive">*</span>
                                 </Label>
-                                <div className="flex gap-4">
-                                    <label className="flex cursor-pointer items-center gap-2">
-                                        <input
-                                            type="radio"
-                                            name="amount-mode"
+                                <RadioGroup
+                                    value={amountMode}
+                                    onValueChange={(value) =>
+                                        setAmountMode(value as AmountMode)
+                                    }
+                                    className="flex flex-wrap gap-4"
+                                >
+                                    <div className="flex items-center gap-2">
+                                        <RadioGroupItem
                                             value="single"
-                                            checked={amountMode === 'single'}
-                                            onChange={() =>
-                                                setAmountMode('single')
-                                            }
-                                            className="size-4"
+                                            id="amount-mode-single"
                                         />
-                                        <span className="text-sm">
+                                        <Label
+                                            htmlFor="amount-mode-single"
+                                            className="cursor-pointer font-normal"
+                                        >
                                             Single Amount
-                                        </span>
-                                    </label>
-                                    <label className="flex cursor-pointer items-center gap-2">
-                                        <input
-                                            type="radio"
-                                            name="amount-mode"
+                                        </Label>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <RadioGroupItem
                                             value="separate"
-                                            checked={amountMode === 'separate'}
-                                            onChange={() =>
-                                                setAmountMode('separate')
-                                            }
-                                            className="size-4"
+                                            id="amount-mode-separate"
                                         />
-                                        <span className="text-sm">
+                                        <Label
+                                            htmlFor="amount-mode-separate"
+                                            className="cursor-pointer font-normal"
+                                        >
                                             Separate Debit/Credit
-                                        </span>
-                                    </label>
-                                </div>
+                                        </Label>
+                                    </div>
+                                </RadioGroup>
                             </div>
 
                             {amountMode === 'single' ? (

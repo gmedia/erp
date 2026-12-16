@@ -353,7 +353,7 @@ export function createNumberColumn<T = Record<string, unknown>>(
         locale = 'en-US',
         minimumFractionDigits = 0,
         maximumFractionDigits = 2,
-        className = 'text-right',
+        className = 'text-right tabular-nums',
         mobile,
         mobileLabel,
     } = options;
@@ -821,7 +821,7 @@ export function createRowCurrencyAmountColumn<
     const {
         accessorKey,
         label,
-        className = 'max-md:min-w-[7.5rem] text-right whitespace-nowrap',
+        className = 'max-md:min-w-[7.5rem] text-right font-medium whitespace-nowrap tabular-nums',
         mobile,
         mobileLabel,
     } = options;

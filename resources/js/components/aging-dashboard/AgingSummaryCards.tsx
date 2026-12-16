@@ -20,7 +20,7 @@ export const AgingSummaryCards = memo<AgingSummaryCardsProps>(
 
         if (isLoading || !arSummary || !apSummary) {
             return (
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                     {['card-1', 'card-2', 'card-3', 'card-4'].map((key) => (
                         <Skeleton key={key} className="h-32 w-full" />
                     ))}
@@ -40,7 +40,7 @@ export const AgingSummaryCards = memo<AgingSummaryCardsProps>(
             {
                 title: t('agingDashboard.total_receivables'),
                 icon: Wallet,
-                iconColor: 'text-success',
+                iconColor: 'text-muted-foreground',
                 value: arSummary.total_outstanding,
                 formattedValue: formatCurrency(arSummary.total_outstanding),
                 footer: (
@@ -56,7 +56,7 @@ export const AgingSummaryCards = memo<AgingSummaryCardsProps>(
             {
                 title: t('agingDashboard.ar_overdue'),
                 icon: Clock,
-                iconColor: 'text-warning',
+                iconColor: 'text-muted-foreground',
                 value: arSummary.overdue_amount,
                 formattedValue: formatCurrency(arSummary.overdue_amount),
                 footer: (
@@ -83,7 +83,7 @@ export const AgingSummaryCards = memo<AgingSummaryCardsProps>(
             {
                 title: t('agingDashboard.total_payables'),
                 icon: CreditCard,
-                iconColor: 'text-destructive-foreground',
+                iconColor: 'text-muted-foreground',
                 value: apSummary.total_outstanding,
                 formattedValue: formatCurrency(apSummary.total_outstanding),
                 footer: (
@@ -99,7 +99,7 @@ export const AgingSummaryCards = memo<AgingSummaryCardsProps>(
             {
                 title: t('agingDashboard.ap_overdue'),
                 icon: Clock,
-                iconColor: 'text-warning',
+                iconColor: 'text-muted-foreground',
                 value: apSummary.overdue_amount,
                 formattedValue: formatCurrency(apSummary.overdue_amount),
                 footer: (
@@ -126,7 +126,7 @@ export const AgingSummaryCards = memo<AgingSummaryCardsProps>(
         ];
 
         return (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                 {cards.map((card) => (
                     <KpiCard
                         key={card.title}

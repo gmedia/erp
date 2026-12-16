@@ -79,8 +79,8 @@ export const RecurringJournalViewModal = memo<RecurringJournalViewModalProps>(
                                     <Badge
                                         variant={
                                             item.auto_post
-                                                ? 'default'
-                                                : 'secondary'
+                                                ? 'success'
+                                                : 'outline'
                                         }
                                     >
                                         {item.auto_post ? 'Yes' : 'No'}
@@ -93,8 +93,8 @@ export const RecurringJournalViewModal = memo<RecurringJournalViewModalProps>(
                                     <Badge
                                         variant={
                                             item.is_active
-                                                ? 'default'
-                                                : 'secondary'
+                                                ? 'success'
+                                                : 'neutral'
                                         }
                                     >
                                         {item.is_active ? 'Active' : 'Inactive'}

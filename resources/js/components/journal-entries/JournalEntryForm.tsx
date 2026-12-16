@@ -233,10 +233,10 @@ export const JournalEntryForm = memo<JournalEntryFormProps>(
                                         <TableHead className="w-[30%]">
                                             {fl('column_account', 'Account')}
                                         </TableHead>
-                                        <TableHead className="w-[20%] text-right">
+                                        <TableHead className="w-[20%] text-right tabular-nums">
                                             {fl('column_debit', 'Debit')}
                                         </TableHead>
-                                        <TableHead className="w-[20%] text-right">
+                                        <TableHead className="w-[20%] text-right tabular-nums">
                                             {fl('column_credit', 'Credit')}
                                         </TableHead>
                                         <TableHead className="w-[20%]">
@@ -274,7 +274,7 @@ export const JournalEntryForm = memo<JournalEntryFormProps>(
                                                                 'Selected Account',
                                                             )}
                                                     </TableCell>
-                                                    <TableCell className="text-right">
+                                                    <TableCell className="text-right tabular-nums">
                                                         {formatCurrencyByRegionalSettings(
                                                             Number(
                                                                 currentLine.debit,
@@ -284,7 +284,7 @@ export const JournalEntryForm = memo<JournalEntryFormProps>(
                                                             },
                                                         )}
                                                     </TableCell>
-                                                    <TableCell className="text-right">
+                                                    <TableCell className="text-right tabular-nums">
                                                         {formatCurrencyByRegionalSettings(
                                                             Number(
                                                                 currentLine.credit,
@@ -298,7 +298,7 @@ export const JournalEntryForm = memo<JournalEntryFormProps>(
                                                         {currentLine.memo ||
                                                             '-'}
                                                     </TableCell>
-                                                    <TableCell className="text-right">
+                                                    <TableCell className="text-right tabular-nums">
                                                         <div className="flex justify-end gap-2">
                                                             <Button
                                                                 type="button"
@@ -342,7 +342,7 @@ export const JournalEntryForm = memo<JournalEntryFormProps>(
                                         <TableCell className="font-bold">
                                             {fl('total', 'Total')}
                                         </TableCell>
-                                        <TableCell className="text-right font-bold">
+                                        <TableCell className="text-right font-bold tabular-nums">
                                             {formatCurrencyByRegionalSettings(
                                                 totalDebit,
                                                 {
@@ -350,7 +350,7 @@ export const JournalEntryForm = memo<JournalEntryFormProps>(
                                                 },
                                             )}
                                         </TableCell>
-                                        <TableCell className="text-right font-bold">
+                                        <TableCell className="text-right font-bold tabular-nums">
                                             {formatCurrencyByRegionalSettings(
                                                 totalCredit,
                                                 {
@@ -360,7 +360,7 @@ export const JournalEntryForm = memo<JournalEntryFormProps>(
                                         </TableCell>
                                         <TableCell
                                             colSpan={2}
-                                            className="text-right"
+                                            className="text-right tabular-nums"
                                         >
                                             <span
                                                 className={

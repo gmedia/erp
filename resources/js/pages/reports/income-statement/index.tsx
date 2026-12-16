@@ -9,6 +9,7 @@ import {
 } from '@/components/reports/financial/FinancialReportPageShell';
 import {
     FinancialReportSection,
+    formatChangePercentage,
     getChangeTextClass,
     type ReportAccountNode,
 } from '@/components/reports/financial/FinancialReportSection';
@@ -161,8 +162,6 @@ export default function IncomeStatement() {
                     description={t(
                         'reports.financial.income_statement.description',
                     )}
-                    hideStatusBorder
-                    isPositive={isProfit}
                     status={
                         <FinancialStatusBadge
                             isPositive={isProfit}
@@ -171,7 +170,7 @@ export default function IncomeStatement() {
                         />
                     }
                 >
-                    <div className="grid gap-3 rounded-lg border bg-background p-4">
+                    <div className="grid gap-3 rounded-lg bg-background p-4">
                         <div className="flex items-center justify-between gap-4">
                             <span className="text-sm text-muted-foreground">
                                 {t(
@@ -206,7 +205,7 @@ export default function IncomeStatement() {
                                     'text-sm font-semibold tabular-nums',
                                     isProfit
                                         ? 'text-success'
-                                        : 'text-destructive',
+                                        : 'text-destructive-foreground',
                                 )}
                             >
                                 {formatCurrency(netIncome)}
@@ -239,7 +238,11 @@ export default function IncomeStatement() {
                                         )}
                                     >
                                         {formatCurrency(netIncomeChange)} (
-                                        {netIncomeChangePct.toFixed(1)}%)
+                                        {formatChangePercentage(
+                                            netIncomeChangePct,
+                                            netIncomeComparison,
+                                        )}
+                                        )
                                     </span>
                                 </div>
                             </>

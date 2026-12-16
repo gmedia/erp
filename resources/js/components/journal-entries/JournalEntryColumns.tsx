@@ -81,7 +81,7 @@ export const journalEntryColumns: ColumnDef<JournalEntry>[] = [
         cell: ({ row }) => {
             const amount = Number.parseFloat(row.getValue('total_debit'));
             return (
-                <div className="text-right font-medium">
+                <div className="text-right font-medium tabular-nums">
                     {formatCurrencyByRegionalSettings(amount, {
                         locale: FORMAT_LOCALE,
                     })}

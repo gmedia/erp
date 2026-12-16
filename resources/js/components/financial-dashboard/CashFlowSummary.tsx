@@ -62,12 +62,12 @@ export const CashFlowSummary = memo<CashFlowSummaryProps>(
             {
                 label: t('financialDashboard.cash_outflow'),
                 value: data.outflow,
-                color: 'bg-destructive-foreground',
+                color: 'bg-chart-expense',
             },
             {
                 label: t('financialDashboard.net_cash_flow'),
                 value: data.net,
-                color: data.net >= 0 ? 'bg-info' : 'bg-destructive-foreground',
+                color: data.net >= 0 ? 'bg-success' : 'bg-chart-expense',
             },
         ];
 

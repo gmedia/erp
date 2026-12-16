@@ -49,9 +49,11 @@ function ComputedSectionRow({
                     <span
                         className={cn(
                             'text-sm font-bold tabular-nums',
-                            section.value >= 0
+                            section.value > 0
                                 ? 'text-success'
-                                : 'text-destructive',
+                                : section.value < 0
+                                  ? 'text-destructive-foreground'
+                                  : 'text-muted-foreground',
                         )}
                     >
                         {formatCurrency(section.value)}
@@ -94,10 +96,12 @@ export function ComputedSectionsCard({
     return (
         <Card>
             <CardHeader className="pb-2">
-                <CardTitle className="text-lg">{cardTitle}</CardTitle>
+                <CardTitle className="text-base font-semibold">
+                    {cardTitle}
+                </CardTitle>
             </CardHeader>
             <CardContent>
-                <div className="rounded-lg border bg-background p-4">
+                <div className="rounded-lg bg-background p-4">
                     {sorted.map((section) => (
                         <ComputedSectionRow
                             key={section.code}

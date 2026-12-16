@@ -10,7 +10,7 @@ import { LabelText, TranslatedText } from '@/components/common/TranslatedText';
 import { CoretaxBatchCreateDialog } from '@/components/coretax/CoretaxBatchCreateDialog';
 import { canDownloadCoretaxBatch } from '@/components/coretax/coretaxBatchGate';
 import { U6ApprovalDialog } from '@/components/tax/U6ApprovalDialog';
-import { Badge, type BadgeVariant } from '@/components/ui/badge';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useTranslation } from '@/contexts/i18n-context';
@@ -40,16 +40,9 @@ import { Helmet } from 'react-helmet-async';
 const BATCH_ENDPOINT = '/api/coretax-exports';
 const BATCH_QUERY_KEY = ['coretax-exports'];
 
-const BATCH_STATUS_VARIANTS: Record<string, BadgeVariant> = {
-    queued: 'outline',
-    processing: 'secondary',
-    completed: 'default',
-    failed: 'destructive',
-};
-
 function BatchModeBadge({ isSimulation }: Readonly<{ isSimulation: boolean }>) {
     return (
-        <Badge variant={isSimulation ? 'secondary' : 'default'}>
+        <Badge variant={isSimulation ? 'outline' : 'secondary'}>
             <TranslatedText
                 k={
                     isSimulation
@@ -139,7 +132,6 @@ function BatchesTab() {
                 accessorKey: 'status',
                 label: { key: 'column.status', fallback: 'Status' },
                 mobile: 'badge',
-                variantMap: BATCH_STATUS_VARIANTS,
             }),
             {
                 id: 'checksum_sha256',
@@ -241,8 +233,8 @@ function TemplatesTab() {
                             <Badge
                                 variant={
                                     template.is_u6_approved
-                                        ? 'default'
-                                        : 'outline'
+                                        ? 'success'
+                                        : 'warning'
                                 }
                             >
                                 <TranslatedText

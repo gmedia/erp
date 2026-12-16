@@ -55,7 +55,9 @@ function ActivitySectionsCard({
     return (
         <Card>
             <CardHeader>
-                <CardTitle>{title}</CardTitle>
+                <CardTitle className="text-base font-semibold">
+                    {title}
+                </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
                 {sections.map((section) => {
@@ -126,7 +128,9 @@ function CashFlowSummaryCards({
             {items.map((item) => (
                 <Card key={item.label}>
                     <CardHeader>
-                        <CardTitle>{item.label}</CardTitle>
+                        <CardTitle className="text-base font-semibold">
+                            {item.label}
+                        </CardTitle>
                     </CardHeader>
                     <CardContent
                         className={cn(
@@ -186,17 +190,17 @@ function CashFlowDetailTable({
             items={items}
             amountColumns={[
                 {
-                    header: 'Inflow',
+                    header: t('reports.cashFlowActivities.inflow'),
                     total: totalInflow,
                     value: (item) => item.inflow,
                 },
                 {
-                    header: 'Outflow',
+                    header: t('reports.cashFlowActivities.outflow'),
                     total: totalOutflow,
                     value: (item) => item.outflow,
                 },
             ]}
-            emptyMessage="No data available for the selected fiscal year."
+            emptyMessage={t('reports.cashFlowActivities.empty')}
             scrollAreaClassName="max-h-[calc(100vh-22rem)]"
         />
     );

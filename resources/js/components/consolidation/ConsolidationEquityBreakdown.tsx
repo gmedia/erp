@@ -26,7 +26,7 @@ function Metric({
     value,
 }: Readonly<{ testId: string; label: string; value: string }>) {
     return (
-        <div className="flex min-w-0 items-center justify-between gap-4 rounded-lg border bg-background p-3">
+        <div className="flex min-w-0 items-center justify-between gap-4 rounded-lg bg-background p-3">
             <span className="text-sm text-muted-foreground">{label}</span>
             <span
                 data-testid={testId}

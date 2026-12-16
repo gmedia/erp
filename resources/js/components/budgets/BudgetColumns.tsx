@@ -48,7 +48,7 @@ export const budgetColumns: ColumnDef<Budget>[] = [
             fallback: 'Budget Type',
         }),
         cell: ({ row }) => (
-            <Badge variant="secondary">
+            <Badge variant="outline">
                 {formatStatusLabel(row.getValue('budget_type'))}
             </Badge>
         ),

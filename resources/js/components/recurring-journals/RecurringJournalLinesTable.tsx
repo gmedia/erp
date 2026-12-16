@@ -47,8 +47,12 @@ export const RecurringJournalLinesTable = memo<RecurringJournalLinesTableProps>(
                     <TableHeader>
                         <TableRow>
                             <TableHead>Account</TableHead>
-                            <TableHead className="text-right">Debit</TableHead>
-                            <TableHead className="text-right">Credit</TableHead>
+                            <TableHead className="text-right tabular-nums">
+                                Debit
+                            </TableHead>
+                            <TableHead className="text-right tabular-nums">
+                                Credit
+                            </TableHead>
                             <TableHead>Memo</TableHead>
                             {actions && (
                                 <TableHead className="w-[100px]">
@@ -76,13 +80,13 @@ export const RecurringJournalLinesTable = memo<RecurringJournalLinesTableProps>(
                                             {line.account_name}
                                         </div>
                                     </TableCell>
-                                    <TableCell className="text-right">
+                                    <TableCell className="text-right tabular-nums">
                                         {formatCurrencyByRegionalSettings(
                                             Number(line.debit || 0),
                                             currencyOpts,
                                         )}
                                     </TableCell>
-                                    <TableCell className="text-right">
+                                    <TableCell className="text-right tabular-nums">
                                         {formatCurrencyByRegionalSettings(
                                             Number(line.credit || 0),
                                             currencyOpts,
@@ -101,13 +105,13 @@ export const RecurringJournalLinesTable = memo<RecurringJournalLinesTableProps>(
                             <TableCell className="font-semibold">
                                 Total
                             </TableCell>
-                            <TableCell className="text-right font-semibold">
+                            <TableCell className="text-right font-semibold tabular-nums">
                                 {formatCurrencyByRegionalSettings(
                                     totalDebit,
                                     currencyOpts,
                                 )}
                             </TableCell>
-                            <TableCell className="text-right font-semibold">
+                            <TableCell className="text-right font-semibold tabular-nums">
                                 {formatCurrencyByRegionalSettings(
                                     totalCredit,
                                     currencyOpts,

@@ -145,8 +145,8 @@ export const ReportConfigurationViewModal =
                                         <Badge
                                             variant={
                                                 item.is_active
-                                                    ? 'default'
-                                                    : 'secondary'
+                                                    ? 'success'
+                                                    : 'neutral'
                                             }
                                         >
                                             {item.is_active

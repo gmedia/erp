@@ -7395,7 +7395,10 @@
         "cashFlowActivities": {
             "title": "Arus Kas per Aktivitas",
             "summary": "Penerimaan dan Pengeluaran Kas",
-            "detail": "Rincian Arus Kas per Akun"
+            "detail": "Rincian Arus Kas per Akun",
+            "inflow": "Kas Masuk",
+            "outflow": "Kas Keluar",
+            "empty": "Tidak ada data untuk tahun fiskal yang dipilih."
         },
         "selectFilterTitle": "Pilih filter untuk menampilkan laporan",
         "selectFilterBudget": "Pilih budget pada filter untuk melihat varians anggaran.",
