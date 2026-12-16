@@ -36,11 +36,7 @@ import {
 } from './integrity';
 
 export type QueueStatus =
-    | 'pending'
-    | 'syncing'
-    | 'synced'
-    | 'conflict'
-    | 'failed';
+    'pending' | 'syncing' | 'synced' | 'conflict' | 'failed';
 
 export type QueueMethod = 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 

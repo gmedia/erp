@@ -282,8 +282,7 @@ export default function VehicleLoanRequestPage() {
                 ? await axios.put(`/api/vehicle-loans/${draftId}`, form)
                 : await axios.post('/api/vehicle-loans', form);
             const savedDraft = response.data.data as
-                | VehicleLoanDraft
-                | undefined;
+                VehicleLoanDraft | undefined;
             const ulid =
                 savedDraft?.ulid ?? (response.data.ulid as string | undefined);
 

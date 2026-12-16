@@ -270,8 +270,7 @@ export function useCrudPage<
                 );
                 if (operation) {
                     const documentId = selectedItemRecord[identifierKey] as
-                        | string
-                        | number;
+                        string | number;
                     void offlineOperation
                         .run({
                             operation,
@@ -325,8 +324,7 @@ export function useCrudPage<
                 updateMutation.mutate(
                     {
                         id: selectedItemRecord[identifierKey] as
-                            | string
-                            | number,
+                            string | number,
                         data,
                     },
                     {

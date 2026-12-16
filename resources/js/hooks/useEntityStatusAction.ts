@@ -28,8 +28,7 @@ function getErrorMessage(error: unknown, fallback: string): string {
     if (!axios.isAxiosError(error)) return fallback;
 
     const data = error.response?.data as
-        | { message?: string; errors?: Record<string, string[]> }
-        | undefined;
+        { message?: string; errors?: Record<string, string[]> } | undefined;
 
     return data?.errors?.status?.[0] || data?.message || fallback;
 }
@@ -63,8 +62,7 @@ export function useEntityStatusAction<
         setProcessing(true);
         try {
             const routeValue = (item as Record<string, unknown>)[routeKey] as
-                | number
-                | string;
+                number | string;
             const { method, url, body } = request?.(action, routeValue) ?? {
                 method: 'post' as const,
                 url: `${endpoint}/${routeValue}/${action}`,

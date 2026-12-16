@@ -32,10 +32,7 @@ export interface BankStatementLineMatchedJournalEntryLine {
 }
 
 export type BankStatementLineMatchStatus =
-    | 'unmatched'
-    | 'proposed'
-    | 'matched'
-    | 'ignored';
+    'unmatched' | 'proposed' | 'matched' | 'ignored';
 
 export interface BankStatementLine {
     id: number;

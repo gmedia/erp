@@ -24,11 +24,7 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
 export type AssistantMode = 'off' | 'guide_only' | 'llm';
 
 export type AssistantMessageStatus =
-    | 'queued'
-    | 'running'
-    | 'done'
-    | 'failed'
-    | 'cancelled';
+    'queued' | 'running' | 'done' | 'failed' | 'cancelled';
 
 export type AssistantMessageRole = 'user' | 'assistant';
 

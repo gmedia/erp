@@ -14,9 +14,7 @@ export type SalesQuotationStatus =
 export type SalesQuotationItemType = 'stockable' | 'service' | 'non_stock';
 
 export type SalesQuotationPriceSource =
-    | 'price_list'
-    | 'catalog_default'
-    | 'manual_override';
+    'price_list' | 'catalog_default' | 'manual_override';
 
 export interface SalesQuotationItem {
     id: number;

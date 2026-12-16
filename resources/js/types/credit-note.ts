@@ -1,18 +1,10 @@
 import { BaseEntity, SimpleEntity } from './entity';
 
 export type CreditNoteStatus =
-    | 'draft'
-    | 'confirmed'
-    | 'applied'
-    | 'cancelled'
-    | 'void';
+    'draft' | 'confirmed' | 'applied' | 'cancelled' | 'void';
 
 export type CreditNoteReason =
-    | 'return'
-    | 'discount'
-    | 'correction'
-    | 'bad_debt'
-    | 'other';
+    'return' | 'discount' | 'correction' | 'bad_debt' | 'other';
 
 export interface CreditNoteItem {
     id: number;

@@ -1,9 +1,7 @@
 export type MrpRunStatus = 'completed' | 'recommendations_generated';
 
 export type MrpRecommendedAction =
-    | 'none'
-    | 'purchase_request'
-    | 'production_order';
+    'none' | 'purchase_request' | 'production_order';
 
 export interface MrpNamedRef {
     id: number;

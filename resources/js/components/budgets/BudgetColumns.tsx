@@ -82,8 +82,7 @@ export const budgetColumns: ColumnDef<Budget>[] = [
         size: 56,
         cell: ({ row, table }) => {
             const meta = table.options.meta as
-                | CustomTableMeta<Budget>
-                | undefined;
+                CustomTableMeta<Budget> | undefined;
             return (
                 <BudgetRowActions
                     item={row.original}

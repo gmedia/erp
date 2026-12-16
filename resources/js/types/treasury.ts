@@ -55,10 +55,7 @@ export interface PettyCashFundFormData {
 }
 
 export type PettyCashTransactionType =
-    | 'opening'
-    | 'disbursement'
-    | 'replenishment'
-    | 'return';
+    'opening' | 'disbursement' | 'replenishment' | 'return';
 
 export type PettyCashTransactionStatus = 'draft' | 'posted' | 'cancelled';
 
