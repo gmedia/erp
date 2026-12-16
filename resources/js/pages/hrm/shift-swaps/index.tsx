@@ -10,6 +10,7 @@ import { DataTable } from '@/components/common/DataTableCore';
 import { PageBanner } from '@/components/common/PageBanner';
 import { PageHeader } from '@/components/common/PageHeader';
 import { paginationProps, useListTable } from '@/components/common/list-table';
+import { ShiftActionDialog } from '@/components/shift-scheduling/ShiftActionDialog';
 import {
     type Paginated,
     paginatorMeta,
@@ -18,14 +19,6 @@ import {
 } from '@/components/shift-scheduling/types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import {
     Select,
@@ -40,6 +33,7 @@ import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
 import {
     createActionsColumn,
+    createCustomColumn,
     createDateColumn,
     createTextColumn,
 } from '@/utils/columns';
@@ -58,6 +52,47 @@ const STATUS_VARIANT: Record<
     rejected: 'destructive-soft',
     cancelled: 'outline',
 };
+
+type Translate = ReturnType<typeof useTranslation>['t'];
+
+function createShiftSwapColumns(t: Translate): ColumnDef<ShiftSwapRequest>[] {
+    return [
+        createDateColumn<ShiftSwapRequest>({
+            accessorKey: 'work_date',
+            label: t('shift_scheduling.swaps.column.work_date'),
+            mobile: 'detail',
+        }),
+        createCustomColumn<ShiftSwapRequest>({
+            id: 'requester',
+            label: t('shift_scheduling.swaps.column.requester'),
+            mobile: 'title',
+            cell: (row) =>
+                row.requester?.name ?? `#${row.requester_employee_id}`,
+        }),
+        createCustomColumn<ShiftSwapRequest>({
+            id: 'target',
+            label: t('shift_scheduling.swaps.column.target'),
+            mobile: 'subtitle',
+            cell: (row) => row.target?.name ?? `#${row.target_employee_id}`,
+        }),
+        createTextColumn<ShiftSwapRequest>({
+            accessorKey: 'reason',
+            label: t('shift_scheduling.swaps.column.reason'),
+            mobile: 'detail',
+        }),
+        createCustomColumn<ShiftSwapRequest>({
+            id: 'status',
+            label: t('shift_scheduling.swaps.column.status'),
+            mobile: 'badge',
+            cell: (row) => (
+                <Badge variant={STATUS_VARIANT[row.status]}>
+                    {t(`shift_scheduling.swaps.status.${row.status}`)}
+                </Badge>
+            ),
+        }),
+        createActionsColumn<ShiftSwapRequest>(),
+    ];
+}
 
 export default function ShiftSwapsPage() {
     const { t } = useTranslation();
@@ -124,59 +159,7 @@ export default function ShiftSwapsPage() {
     });
 
     const columns = useMemo<ColumnDef<ShiftSwapRequest>[]>(
-        () => [
-            createDateColumn<ShiftSwapRequest>({
-                accessorKey: 'work_date',
-                label: t('shift_scheduling.swaps.column.work_date'),
-                mobile: 'detail',
-            }),
-            {
-                id: 'requester',
-                header: t('shift_scheduling.swaps.column.requester'),
-                meta: {
-                    headerLabel: t('shift_scheduling.swaps.column.requester'),
-                    mobile: 'title',
-                    mobileLabel: t('shift_scheduling.swaps.column.requester'),
-                },
-                cell: ({ row }) =>
-                    row.original.requester?.name ??
-                    `#${row.original.requester_employee_id}`,
-            },
-            {
-                id: 'target',
-                header: t('shift_scheduling.swaps.column.target'),
-                meta: {
-                    headerLabel: t('shift_scheduling.swaps.column.target'),
-                    mobile: 'subtitle',
-                    mobileLabel: t('shift_scheduling.swaps.column.target'),
-                },
-                cell: ({ row }) =>
-                    row.original.target?.name ??
-                    `#${row.original.target_employee_id}`,
-            },
-            createTextColumn<ShiftSwapRequest>({
-                accessorKey: 'reason',
-                label: t('shift_scheduling.swaps.column.reason'),
-                mobile: 'detail',
-            }),
-            {
-                id: 'status',
-                header: t('shift_scheduling.swaps.column.status'),
-                meta: {
-                    headerLabel: t('shift_scheduling.swaps.column.status'),
-                    mobile: 'badge',
-                    mobileLabel: t('shift_scheduling.swaps.column.status'),
-                },
-                cell: ({ row }) => (
-                    <Badge variant={STATUS_VARIANT[row.original.status]}>
-                        {t(
-                            `shift_scheduling.swaps.status.${row.original.status}`,
-                        )}
-                    </Badge>
-                ),
-            },
-            createActionsColumn<ShiftSwapRequest>(),
-        ],
+        () => createShiftSwapColumns(t),
         [t],
     );
 
@@ -313,55 +296,30 @@ export default function ShiftSwapsPage() {
                     )}
             </div>
 
-            <Dialog
+            <ShiftActionDialog
                 open={deciding !== null}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        setDeciding(null);
+                title={
+                    deciding?.decision === 'approve'
+                        ? t('shift_scheduling.swaps.approve')
+                        : t('shift_scheduling.swaps.reject')
+                }
+                description={t('shift_scheduling.common.sod_note')}
+                confirmLabel={
+                    deciding?.decision === 'approve'
+                        ? t('shift_scheduling.swaps.approve')
+                        : t('shift_scheduling.swaps.reject')
+                }
+                onClose={() => setDeciding(null)}
+                onConfirm={() => {
+                    if (deciding !== null) {
+                        decideMutation.mutate(deciding);
                     }
                 }}
-            >
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>
-                            {deciding?.decision === 'approve'
-                                ? t('shift_scheduling.swaps.approve')
-                                : t('shift_scheduling.swaps.reject')}
-                        </DialogTitle>
-                        <DialogDescription>
-                            {t('shift_scheduling.common.sod_note')}
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    <DialogFooter>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => setDeciding(null)}
-                            disabled={decideMutation.isPending}
-                        >
-                            {t('shift_scheduling.common.cancel')}
-                        </Button>
-                        <Button
-                            type="button"
-                            disabled={
-                                !canDecide ||
-                                decideMutation.isPending ||
-                                deciding === null
-                            }
-                            onClick={() => {
-                                if (deciding !== null) {
-                                    decideMutation.mutate(deciding);
-                                }
-                            }}
-                        >
-                            {deciding?.decision === 'approve'
-                                ? t('shift_scheduling.swaps.approve')
-                                : t('shift_scheduling.swaps.reject')}
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+                cancelDisabled={decideMutation.isPending}
+                confirmDisabled={
+                    !canDecide || decideMutation.isPending || deciding === null
+                }
+            />
         </AppLayout>
     );
 }

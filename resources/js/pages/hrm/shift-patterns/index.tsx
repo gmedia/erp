@@ -5,6 +5,7 @@ import { Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { useListTable } from '@/components/common/list-table';
+import { ShiftFormDialog } from '@/components/shift-scheduling/ShiftFormDialog';
 import { ShiftListShell } from '@/components/shift-scheduling/ShiftListShell';
 import {
     buildDefaultPattern,
@@ -19,14 +20,6 @@ import {
     useWorkShiftOptions,
 } from '@/components/shift-scheduling/useShiftQueries';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -237,117 +230,99 @@ function PatternFormDialog({
     };
 
     return (
-        <Dialog open onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="max-w-3xl">
-                <DialogHeader>
-                    <DialogTitle>
-                        {record
-                            ? t('shift_scheduling.patterns.edit')
-                            : t('shift_scheduling.patterns.add')}
-                    </DialogTitle>
-                    <DialogDescription>
-                        {t('shift_scheduling.patterns.description')}
-                    </DialogDescription>
-                </DialogHeader>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="space-y-2">
-                        <Label htmlFor="pattern-name">
-                            {t('shift_scheduling.patterns.field.name')}
-                        </Label>
-                        <Input
-                            id="pattern-name"
-                            value={form.name}
-                            onChange={(event) =>
-                                setForm({ ...form, name: event.target.value })
-                            }
-                            maxLength={120}
-                            aria-invalid={error === 'name'}
-                        />
-                    </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="pattern-cycle">
-                            {t('shift_scheduling.patterns.field.cycle_days')}
-                        </Label>
-                        <Input
-                            id="pattern-cycle"
-                            type="number"
-                            min={1}
-                            max={MAX_CYCLE_DAYS}
-                            value={form.cycle_days}
-                            onChange={(event) => {
-                                const next = Number(event.target.value);
-
-                                if (Number.isFinite(next)) {
-                                    const cycleDays = Math.min(
-                                        Math.max(Math.trunc(next), 1),
-                                        MAX_CYCLE_DAYS,
-                                    );
-
-                                    setForm({
-                                        ...form,
-                                        cycle_days: cycleDays,
-                                        pattern: resizePattern(
-                                            form.pattern,
-                                            cycleDays,
-                                        ),
-                                    });
-                                }
-                            }}
-                            aria-invalid={error === 'cycle_days'}
-                        />
-                    </div>
-                </div>
-
-                <div className="flex items-center justify-between rounded-md border p-3">
-                    <Label htmlFor="pattern-active">
-                        {t('shift_scheduling.patterns.field.is_active')}
+        <ShiftFormDialog
+            title={
+                record
+                    ? t('shift_scheduling.patterns.edit')
+                    : t('shift_scheduling.patterns.add')
+            }
+            description={t('shift_scheduling.patterns.description')}
+            onClose={onClose}
+            onSave={submit}
+            isSaving={isSaving}
+            contentClassName="max-w-3xl"
+        >
+            <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                    <Label htmlFor="pattern-name">
+                        {t('shift_scheduling.patterns.field.name')}
                     </Label>
-                    <Switch
-                        id="pattern-active"
-                        checked={form.is_active}
-                        onCheckedChange={(checked) =>
-                            setForm({ ...form, is_active: checked })
+                    <Input
+                        id="pattern-name"
+                        value={form.name}
+                        onChange={(event) =>
+                            setForm({ ...form, name: event.target.value })
                         }
+                        maxLength={120}
+                        aria-invalid={error === 'name'}
                     />
                 </div>
-
                 <div className="space-y-2">
-                    <h3 className="text-sm font-semibold">
-                        {t('shift_scheduling.patterns.cycle_editor')}
-                    </h3>
-                    <div className="max-h-[50vh] overflow-y-auto pr-1">
-                        <CycleEditor
-                            pattern={form.pattern}
-                            shifts={shifts}
-                            disabled={isSaving}
-                            onChange={(pattern) =>
-                                setForm({ ...form, pattern })
-                            }
-                        />
-                    </div>
-                    {error === 'shift' && (
-                        <p className="text-sm text-destructive">
-                            {t('shift_scheduling.patterns.select_shift')}
-                        </p>
-                    )}
-                </div>
+                    <Label htmlFor="pattern-cycle">
+                        {t('shift_scheduling.patterns.field.cycle_days')}
+                    </Label>
+                    <Input
+                        id="pattern-cycle"
+                        type="number"
+                        min={1}
+                        max={MAX_CYCLE_DAYS}
+                        value={form.cycle_days}
+                        onChange={(event) => {
+                            const next = Number(event.target.value);
 
-                <DialogFooter>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={onClose}
+                            if (Number.isFinite(next)) {
+                                const cycleDays = Math.min(
+                                    Math.max(Math.trunc(next), 1),
+                                    MAX_CYCLE_DAYS,
+                                );
+
+                                setForm({
+                                    ...form,
+                                    cycle_days: cycleDays,
+                                    pattern: resizePattern(
+                                        form.pattern,
+                                        cycleDays,
+                                    ),
+                                });
+                            }
+                        }}
+                        aria-invalid={error === 'cycle_days'}
+                    />
+                </div>
+            </div>
+
+            <div className="flex items-center justify-between rounded-md border p-3">
+                <Label htmlFor="pattern-active">
+                    {t('shift_scheduling.patterns.field.is_active')}
+                </Label>
+                <Switch
+                    id="pattern-active"
+                    checked={form.is_active}
+                    onCheckedChange={(checked) =>
+                        setForm({ ...form, is_active: checked })
+                    }
+                />
+            </div>
+
+            <div className="space-y-2">
+                <h3 className="text-sm font-semibold">
+                    {t('shift_scheduling.patterns.cycle_editor')}
+                </h3>
+                <div className="max-h-[50vh] overflow-y-auto pr-1">
+                    <CycleEditor
+                        pattern={form.pattern}
+                        shifts={shifts}
                         disabled={isSaving}
-                    >
-                        {t('shift_scheduling.common.cancel')}
-                    </Button>
-                    <Button type="button" onClick={submit} disabled={isSaving}>
-                        {t('shift_scheduling.common.save')}
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+                        onChange={(pattern) => setForm({ ...form, pattern })}
+                    />
+                </div>
+                {error === 'shift' && (
+                    <p className="text-sm text-destructive">
+                        {t('shift_scheduling.patterns.select_shift')}
+                    </p>
+                )}
+            </div>
+        </ShiftFormDialog>
     );
 }
 
