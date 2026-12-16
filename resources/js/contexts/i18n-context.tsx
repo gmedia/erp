@@ -79,6 +79,9 @@ const defaultTranslations: Translations = {
         password: 'Password',
         remember_me: 'Remember me',
         forgot_password: 'Forgot password?',
+        session_check_failed:
+            "We couldn't verify your session. Please try again.",
+        retry: 'Retry',
     },
     employees: {
         title: 'Employees',
@@ -342,11 +345,18 @@ export function AppI18nProvider({ children }: AppI18nProviderProps) {
     // We can fetch availableLocales from an environment variable or globally define it
     const availableLocales = ['en', 'id'];
 
+    const hasTranslations =
+        translations != null && Object.keys(translations).length > 0;
+
     return (
         <I18nProvider
             locale={locale || getStoredLocale()}
             availableLocales={availableLocales}
-            translations={(translations as Translations) || defaultTranslations}
+            translations={
+                hasTranslations
+                    ? (translations as Translations)
+                    : defaultTranslations
+            }
         >
             {children}
         </I18nProvider>

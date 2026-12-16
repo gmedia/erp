@@ -49,6 +49,8 @@ export interface Translations {
         password: string;
         remember_me: string;
         forgot_password: string;
+        session_check_failed: string;
+        retry: string;
     };
     employees: {
         title: string;

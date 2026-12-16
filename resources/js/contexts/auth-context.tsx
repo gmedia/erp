@@ -1,3 +1,4 @@
+import { fetchWithAuthRetry } from '@/lib/auth-refresh';
 import axiosInstance from '@/lib/axios';
 import {
     bindOfflineNamespace,
@@ -34,6 +35,7 @@ import React, {
     useContext,
     useEffect,
     useMemo,
+    useRef,
     useState,
 } from 'react';
 
@@ -93,6 +95,7 @@ interface AuthContextType {
     pendingApprovalsCount: number;
     contextualHelpEnabled: boolean;
     isLoading: boolean;
+    authError: boolean;
     login: (
         token: string,
         userData: { user: User; employee: Employee },
@@ -119,6 +122,7 @@ const AuthContext = createContext<AuthContextType>({
     pendingApprovalsCount: 0,
     contextualHelpEnabled: true,
     isLoading: true,
+    authError: false,
     login: () => {},
     logout: async () => {},
     refreshAuth: async () => {},
@@ -128,6 +132,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     children,
 }) => {
     const [user, setUser] = useState<User | null>(null);
+    const userRef = useRef<User | null>(null);
+    const updateUser = useCallback((nextUser: User | null) => {
+        userRef.current = nextUser;
+        setUser(nextUser);
+    }, []);
     const [employee, setEmployee] = useState<Employee | null>(null);
     const [menus, setMenus] = useState<MenuItem[]>([]);
     const [companyName, setCompanyName] = useState<string>('Laravel');
@@ -146,83 +155,157 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     const [contextualHelpEnabled, setContextualHelpEnabled] =
         useState<boolean>(true);
     const [isLoading, setIsLoading] = useState<boolean>(true);
+    const [authError, setAuthError] = useState<boolean>(false);
+    const refreshInFlightRef = useRef<{
+        token: string | null;
+        promise: Promise<void>;
+    } | null>(null);
+    const refreshRunIdRef = useRef(0);
 
     const refreshAuth = useCallback(async () => {
         await initTokenStorage();
         const token = getToken();
-        if (!token) {
-            try {
-                const { data } = await axiosInstance.get<{
-                    locale: string;
-                    translations: Translations;
-                }>('/api/locale/translations');
+        const existing = refreshInFlightRef.current;
+
+        if (existing && existing.token === token) {
+            return existing.promise;
+        }
+
+        const runId = ++refreshRunIdRef.current;
+        const isCurrent = () => refreshRunIdRef.current === runId;
+
+        const run = (async () => {
+            if (!token) {
+                setAuthError(false);
+
+                try {
+                    const { data } = await axiosInstance.get<{
+                        locale: string;
+                        translations: Translations;
+                    }>('/api/locale/translations');
+                    if (!isCurrent()) return;
+                    setTranslations(data.translations || {});
+                    setLocale(data.locale || 'en');
+                } catch {
+                    if (!isCurrent()) return;
+                    setTranslations({});
+                    setLocale('en');
+                }
+
+                try {
+                    const { data } = await axiosInstance.get<{
+                        companyName?: string;
+                        companyLogoUrl?: string | null;
+                        themePreset?: string;
+                    }>('/api/app-config');
+                    if (!isCurrent()) return;
+                    if (data.companyName) setCompanyName(data.companyName);
+                    setCompanyLogoUrl(data.companyLogoUrl ?? null);
+                    setThemePreset(normalizeThemePreset(data.themePreset));
+                } catch {
+                    if (!isCurrent()) return;
+                    setThemePreset(DEFAULT_THEME_PRESET);
+                }
+
+                if (!isCurrent()) return;
+                setIsLoading(false);
+                return;
+            }
+
+            // Background refresh (e.g. after saving profile/admin settings) must
+            // keep the current page mounted; only show the global loader when no
+            // user is loaded yet.
+            if (userRef.current === null) {
+                setIsLoading(true);
+            }
+            setAuthError(false);
+
+            const outcome = await fetchWithAuthRetry(
+                () =>
+                    axiosInstance
+                        .get<AuthMeResponse>('/api/me')
+                        .then((response) => response.data),
+                {
+                    shouldStop: () => !isCurrent(),
+                    onRetry: ({ attempt, delayMs, error }) => {
+                        console.warn(
+                            `Auth refresh failed (attempt ${attempt}), retrying in ${delayMs}ms`,
+                            error,
+                        );
+                    },
+                },
+            );
+
+            if (!isCurrent()) return;
+
+            if (outcome.status === 'success') {
+                const data = outcome.data;
+                const syncedRegionalNumberSettings =
+                    setRegionalNumberFormatSettings(
+                        data.regionalSettings ?? {},
+                    );
+                const syncedRegionalDateSettings =
+                    setRegionalDateFormatSettings(data.regionalSettings ?? {});
+                const syncedRegionalSettings: RegionalSettings = {
+                    ...syncedRegionalNumberSettings,
+                    ...syncedRegionalDateSettings,
+                };
+
+                updateUser(data.user);
+                bindOfflineNamespace({
+                    company: data.companyName,
+                    userId: data.user.id,
+                });
+                setEmployee(data.employee);
+                setMenus(data.menus || []);
+                setCompanyName(data.companyName);
+                setCompanyLogoUrl(data.companyLogoUrl);
+                setThemePreset(normalizeThemePreset(data.themePreset));
                 setTranslations(data.translations || {});
                 setLocale(data.locale || 'en');
-            } catch {
-                setTranslations({});
-                setLocale('en');
+                setRegionalSettings(syncedRegionalSettings);
+                setPendingApprovalsCount(data.pendingApprovalsCount || 0);
+                setContextualHelpEnabled(data.contextualHelpEnabled ?? true);
+
+                // Make translations available globally if needed by unhandled context cases
+                (
+                    globalThis as typeof globalThis & {
+                        __APP_COMPANY_NAME__?: string;
+                    }
+                ).__APP_COMPANY_NAME__ = data.companyName;
+
+                setAuthError(false);
+                setIsLoading(false);
+                return;
             }
 
-            try {
-                const { data } = await axiosInstance.get<{
-                    companyName?: string;
-                    companyLogoUrl?: string | null;
-                    themePreset?: string;
-                }>('/api/app-config');
-                if (data.companyName) setCompanyName(data.companyName);
-                setCompanyLogoUrl(data.companyLogoUrl ?? null);
-                setThemePreset(normalizeThemePreset(data.themePreset));
-            } catch {
-                setThemePreset(DEFAULT_THEME_PRESET);
+            if (outcome.status === 'unauthorized') {
+                console.error('Failed to fetch auth state', outcome.error);
+                clearToken();
+                updateUser(null);
+                setAuthError(false);
+                void unbindOfflineNamespace().catch(() => undefined);
+                setIsLoading(false);
+                return;
             }
 
+            // 429/5xx/network (after bounded retries) or other non-401 errors:
+            // keep the token and any existing user instead of logging out.
+            console.error('Failed to fetch auth state', outcome.error);
+            setAuthError(true);
             setIsLoading(false);
-            return;
-        }
+        })();
+
+        refreshInFlightRef.current = { token, promise: run };
 
         try {
-            const { data } = await axiosInstance.get<AuthMeResponse>('/api/me');
-            const syncedRegionalNumberSettings =
-                setRegionalNumberFormatSettings(data.regionalSettings ?? {});
-            const syncedRegionalDateSettings = setRegionalDateFormatSettings(
-                data.regionalSettings ?? {},
-            );
-            const syncedRegionalSettings: RegionalSettings = {
-                ...syncedRegionalNumberSettings,
-                ...syncedRegionalDateSettings,
-            };
-
-            setUser(data.user);
-            bindOfflineNamespace({
-                company: data.companyName,
-                userId: data.user.id,
-            });
-            setEmployee(data.employee);
-            setMenus(data.menus || []);
-            setCompanyName(data.companyName);
-            setCompanyLogoUrl(data.companyLogoUrl);
-            setThemePreset(normalizeThemePreset(data.themePreset));
-            setTranslations(data.translations || {});
-            setLocale(data.locale || 'en');
-            setRegionalSettings(syncedRegionalSettings);
-            setPendingApprovalsCount(data.pendingApprovalsCount || 0);
-            setContextualHelpEnabled(data.contextualHelpEnabled ?? true);
-
-            // Make translations available globally if needed by unhandled context cases
-            (
-                globalThis as typeof globalThis & {
-                    __APP_COMPANY_NAME__?: string;
-                }
-            ).__APP_COMPANY_NAME__ = data.companyName;
-        } catch (error) {
-            console.error('Failed to fetch auth state', error);
-            clearToken();
-            setUser(null);
-            void unbindOfflineNamespace().catch(() => undefined);
+            await run;
         } finally {
-            setIsLoading(false);
+            if (refreshInFlightRef.current?.promise === run) {
+                refreshInFlightRef.current = null;
+            }
         }
-    }, []);
+    }, [updateUser]);
 
     useEffect(() => {
         void refreshAuth();
@@ -235,10 +318,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     const login = useCallback(
         (token: string, data: { user: User; employee: Employee }) => {
             setToken(token);
-            if (data.user) setUser(data.user);
+            if (data.user) updateUser(data.user);
             void refreshAuth();
         },
-        [refreshAuth],
+        [refreshAuth, updateUser],
     );
 
     const logout = useCallback(async () => {
@@ -253,9 +336,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             console.error(e);
         }
         clearToken();
-        setUser(null);
+        updateUser(null);
         globalThis.location.href = '/login';
-    }, []);
+    }, [updateUser]);
 
     const authContextValue = useMemo(
         () => ({
@@ -271,6 +354,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             pendingApprovalsCount,
             contextualHelpEnabled,
             isLoading,
+            authError,
             login,
             logout,
             refreshAuth,
@@ -288,6 +372,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             pendingApprovalsCount,
             contextualHelpEnabled,
             isLoading,
+            authError,
             login,
             logout,
             refreshAuth,
