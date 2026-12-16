@@ -602,7 +602,9 @@
         "forgot_password": "Lupa kata sandi?",
         "continue_with_google": "Lanjutkan dengan Google",
         "continue_with_microsoft": "Lanjutkan dengan Microsoft",
-        "or": "atau"
+        "or": "atau",
+        "session_check_failed": "Kami tidak dapat memverifikasi sesi Anda. Silakan coba lagi.",
+        "retry": "Coba lagi"
     },
     "auth.failed": "Kredensial ini tidak cocok dengan data kami.",
     "auth.throttle": "Terlalu banyak percobaan. Coba lagi dalam :seconds detik.",

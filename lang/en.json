@@ -602,7 +602,9 @@
         "forgot_password": "Forgot password?",
         "continue_with_google": "Continue with Google",
         "continue_with_microsoft": "Continue with Microsoft",
-        "or": "or"
+        "or": "or",
+        "session_check_failed": "We couldn't verify your session. Please try again.",
+        "retry": "Retry"
     },
     "auth.failed": "These credentials do not match our records.",
     "auth.throttle": "Too many attempts. Please try again in :seconds seconds.",

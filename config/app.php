@@ -193,4 +193,8 @@ return [
 
     'disable_rate_limiting' => env('DISABLE_RATE_LIMITING', false),
 
+    // Default `throttle:api` budget per user per minute. The SPA loads many
+    // endpoints per page, so 240/min avoids 429s while still bounding abuse.
+    'api_rate_limit_per_minute' => (int) env('API_RATE_LIMIT_PER_MINUTE', 240),
+
 ];

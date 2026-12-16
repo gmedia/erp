@@ -283,7 +283,7 @@ class AppServiceProvider extends ServiceProvider
 
         $this->registerRateLimiter('imports', 10, $isTesting);
         $this->registerRateLimiter('exports', 10, $isTesting);
-        $this->registerRateLimiter('api', 60, $isTesting);
+        $this->registerApiRateLimiter($isTesting);
         $this->registerRateLimiter('assistant', 6, $isTesting);
         $this->registerRateLimiter('assistant-stream', 120, $isTesting);
         $this->registerRateLimiter('pos-auth', 20, $isTesting);
@@ -293,6 +293,19 @@ class AppServiceProvider extends ServiceProvider
         $this->registerOmnichannelWebhookRateLimiter($isTesting);
         $this->registerMarketplaceWebhookRateLimiter($isTesting);
         $this->registerBiometricIngestRateLimiter($isTesting);
+    }
+
+    /**
+     * Default API limiter per user. The SPA loads many endpoints per page, so
+     * 60/min is too low and causes 429s; default to 240/min (env-configurable).
+     */
+    protected function registerApiRateLimiter(bool $isTesting): void
+    {
+        $default = 240;
+        $configured = (int) config('app.api_rate_limit_per_minute', $default);
+        $maxPerMinute = $configured > 0 ? $configured : $default;
+
+        $this->registerRateLimiter('api', $maxPerMinute, $isTesting);
     }
 
     /**
