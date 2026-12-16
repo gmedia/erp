@@ -7,7 +7,7 @@ use App\Http\Controllers\Portal\Concerns\InteractsWithCustomerPortal;
 use App\Models\ArReceipt;
 use App\Models\ArReceiptAllocation;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -61,7 +61,7 @@ class CustomerPortalReceiptController extends Controller
 
         // Alokasi hanya boleh memperlihatkan faktur milik pelanggan/perusahaan portal yang sama.
         $receipt->load([
-            'allocations.customerInvoice' => fn (BelongsTo $query) => $query
+            'allocations.customerInvoice' => fn (Relation $query) => $query
                 ->where('company_id', $companyId)
                 ->where('customer_id', $customerId)
                 ->select(['id', 'ulid', 'invoice_number', 'company_id', 'customer_id']),

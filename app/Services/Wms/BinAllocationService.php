@@ -289,7 +289,7 @@ class BinAllocationService
                 return $leftNull <=> $rightNull;
             }
 
-            if ($leftExpiry !== null && $rightExpiry !== null && ($compare = strcmp($leftExpiry, $rightExpiry)) !== 0) {
+            if ($leftExpiry !== null && ($compare = strcmp($leftExpiry, $rightExpiry)) !== 0) {
                 return $compare;
             }
 
@@ -315,7 +315,7 @@ class BinAllocationService
                 return $leftNull <=> $rightNull;
             }
 
-            if ($leftMovedAt !== null && $rightMovedAt !== null && ($compare = strcmp($leftMovedAt, $rightMovedAt)) !== 0) {
+            if ($leftMovedAt !== null && ($compare = strcmp($leftMovedAt, $rightMovedAt)) !== 0) {
                 return $compare;
             }
 

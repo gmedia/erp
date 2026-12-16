@@ -39,11 +39,7 @@ abstract class SimpleCrudNameRequest extends AuthorizedFormRequest
         $requestClass = static::class;
 
         if (str_starts_with(class_basename($requestClass), 'Mockery_')) {
-            $parentClass = get_parent_class($requestClass);
-
-            if ($parentClass !== false) {
-                $requestClass = $parentClass;
-            }
+            $requestClass = get_parent_class($requestClass) ?: $requestClass;
         }
 
         $modelClass = 'App\\Models\\' . str_replace(

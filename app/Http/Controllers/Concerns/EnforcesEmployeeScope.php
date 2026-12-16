@@ -28,7 +28,9 @@ trait EnforcesEmployeeScope
     /**
      * Batasi query karyawan (atau relasi `employee`) ke perusahaan aktif dan cabang yang diizinkan user.
      *
-     * @param  Builder<Model>  $employees
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $employees
      */
     protected function applyEmployeeTenantScope(Builder $employees, Request $request): void
     {
