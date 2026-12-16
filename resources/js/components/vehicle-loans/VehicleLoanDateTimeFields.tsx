@@ -114,7 +114,7 @@ export function VehicleLoanDateTimeFields({
     }
 
     return (
-        <div className="grid gap-2">
+        <div className="grid min-w-0 gap-1.5">
             <RequiredLabel htmlFor={`${id}_date`} required={required}>
                 {label}
             </RequiredLabel>
@@ -124,11 +124,12 @@ export function VehicleLoanDateTimeFields({
                         <Button
                             id={`${id}_date`}
                             type="button"
-                            variant="outline"
+                            variant="secondary"
                             aria-invalid={Boolean(error)}
                             aria-describedby={error ? `${id}_error` : undefined}
                             className={cn(
-                                'h-11 w-full min-w-0 justify-start rounded-[6px] border border-transparent bg-secondary px-2.5 text-left text-sm font-normal shadow-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-[2px] focus-visible:ring-ring/40 sm:h-8',
+                                'h-11 w-full min-w-0 justify-start gap-1.5 rounded-md px-2.5 text-left text-sm font-normal shadow-none hover:bg-secondary sm:h-8',
+                                'aria-invalid:ring-2 aria-invalid:ring-destructive/40',
                                 !date && 'text-muted-foreground',
                             )}
                         >
@@ -140,7 +141,7 @@ export function VehicleLoanDateTimeFields({
                                           'Pilih tanggal',
                                       )}
                             </span>
-                            <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                            <CalendarIcon className="ml-auto size-3.5 shrink-0 text-muted-foreground" />
                         </Button>
                     </PopoverTrigger>
                     <PopoverContent className="w-auto p-0" align="start">
@@ -163,7 +164,7 @@ export function VehicleLoanDateTimeFields({
                     >
                         <SelectTrigger
                             id={`${id}_hour`}
-                            className="h-11 min-w-0 sm:h-8"
+                            className="h-11 min-w-0 rounded-md sm:h-8"
                             aria-invalid={Boolean(error)}
                             aria-describedby={error ? `${id}_error` : undefined}
                             aria-label={tPage('request.hour_label', 'Jam')}
@@ -191,7 +192,7 @@ export function VehicleLoanDateTimeFields({
                     >
                         <SelectTrigger
                             id={`${id}_minute`}
-                            className="h-11 min-w-0 sm:h-8"
+                            className="h-11 min-w-0 rounded-md sm:h-8"
                             aria-invalid={Boolean(error)}
                             aria-describedby={error ? `${id}_error` : undefined}
                             aria-label={tPage('request.minute_label', 'Menit')}

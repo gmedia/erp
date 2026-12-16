@@ -35,9 +35,9 @@ export function TaxReconciliationAmountCard({
     footer,
 }: Readonly<TaxReconciliationBlockProps>) {
     return (
-        <Card className="gap-2 overflow-hidden">
-            <CardHeader className="pt-4 pb-2">
-                <CardTitle className="text-sm font-medium">
+        <Card className="gap-3 overflow-hidden py-4">
+            <CardHeader className="px-4 pb-0">
+                <CardTitle className="text-base font-semibold">
                     <TranslatedText k={title.key} fallback={title.fallback} />
                 </CardTitle>
             </CardHeader>
@@ -46,20 +46,20 @@ export function TaxReconciliationAmountCard({
                     <TableBody>
                         {rows.map((row) => (
                             <TableRow key={row.key}>
-                                <TableCell>
+                                <TableCell className="px-4 py-2.5 text-muted-foreground">
                                     <TranslatedText
                                         k={row.label.key}
                                         fallback={row.label.fallback}
                                     />
                                 </TableCell>
-                                <TableCell className="text-right tabular-nums">
+                                <TableCell className="px-4 py-2.5 text-right font-medium tabular-nums">
                                     {formatCurrency(row.value)}
                                 </TableCell>
                             </TableRow>
                         ))}
                     </TableBody>
                 </Table>
-                {footer ? <div className="px-4 py-3">{footer}</div> : null}
+                {footer ? <div className="px-4 pt-2 pb-1">{footer}</div> : null}
             </CardContent>
         </Card>
     );
@@ -89,7 +89,11 @@ export function TaxReconciliationStatusCounts({
     return (
         <div className="flex flex-wrap gap-2">
             {entries.map(([status, total]) => (
-                <Badge key={status} variant={statusBadgeVariant(status)}>
+                <Badge
+                    key={status}
+                    variant={statusBadgeVariant(status)}
+                    className="tabular-nums"
+                >
                     <StatusText status={status} />: {formatNumber(total)}
                 </Badge>
             ))}
@@ -143,31 +147,31 @@ export function TaxReconciliationWithholdingTable({
         <Table>
             <TableHeader>
                 <TableRow>
-                    <TableHead>
+                    <TableHead className="h-9 px-4 text-xs font-medium text-muted-foreground">
                         <TranslatedText
                             k="tax_reconciliation.col.direction"
                             fallback="Direction"
                         />
                     </TableHead>
-                    <TableHead>
+                    <TableHead className="h-9 px-4 text-xs font-medium text-muted-foreground">
                         <TranslatedText
                             k="tax_reconciliation.col.tax_type"
                             fallback="Tax type"
                         />
                     </TableHead>
-                    <TableHead className="text-right">
+                    <TableHead className="h-9 px-4 text-right text-xs font-medium text-muted-foreground">
                         <TranslatedText
                             k="tax_reconciliation.col.slip_count"
                             fallback="Slips"
                         />
                     </TableHead>
-                    <TableHead className="text-right">
+                    <TableHead className="h-9 px-4 text-right text-xs font-medium text-muted-foreground">
                         <TranslatedText
                             k="tax_reconciliation.col.dpp"
                             fallback="DPP"
                         />
                     </TableHead>
-                    <TableHead className="text-right">
+                    <TableHead className="h-9 px-4 text-right text-xs font-medium text-muted-foreground">
                         <TranslatedText
                             k="tax_reconciliation.col.withholding"
                             fallback="Withholding"
@@ -180,7 +184,7 @@ export function TaxReconciliationWithholdingTable({
                     <TableRow>
                         <TableCell
                             colSpan={5}
-                            className="text-center text-muted-foreground"
+                            className="px-4 py-8 text-center text-sm text-muted-foreground"
                         >
                             <TranslatedText
                                 k="tax_reconciliation.no_documents"
@@ -191,25 +195,25 @@ export function TaxReconciliationWithholdingTable({
                 ) : (
                     rows.map((row) => (
                         <TableRow key={`${row.direction}-${row.tax_type}`}>
-                            <TableCell>
+                            <TableCell className="px-4 py-2.5">
                                 <TranslatedText
                                     k={`tax_reconciliation.direction.${row.direction}`}
                                     fallback={row.direction}
                                 />
                             </TableCell>
-                            <TableCell>
+                            <TableCell className="px-4 py-2.5">
                                 <TranslatedText
                                     k={`tax_reconciliation.tax_type.${row.tax_type}`}
                                     fallback={row.tax_type}
                                 />
                             </TableCell>
-                            <TableCell className="text-right tabular-nums">
+                            <TableCell className="px-4 py-2.5 text-right tabular-nums">
                                 {formatNumber(row.slip_count)}
                             </TableCell>
-                            <TableCell className="text-right tabular-nums">
+                            <TableCell className="px-4 py-2.5 text-right tabular-nums">
                                 {formatCurrency(row.total_dpp_amount)}
                             </TableCell>
-                            <TableCell className="text-right tabular-nums">
+                            <TableCell className="px-4 py-2.5 text-right tabular-nums">
                                 {formatCurrency(row.total_withholding_idr)}
                             </TableCell>
                         </TableRow>

@@ -21,6 +21,7 @@ import {
     type WithholdingSummaryRow,
 } from '@/components/tax/TaxReconciliationSections';
 import { TaxSummaryCards } from '@/components/tax/TaxSummaryCards';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
     Select,
@@ -35,7 +36,6 @@ import axios from '@/lib/axios';
 import { formatCurrency, formatNumber } from '@/utils/formatters';
 import { translateOr } from '@/utils/i18nFallback';
 import { useQuery } from '@tanstack/react-query';
-import { Banknote, FileText, Receipt, Scale } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 
@@ -115,7 +115,7 @@ export default function TaxReconciliationReportPage() {
         fallback: 'All branches',
     });
 
-    const { data, isLoading, isError } = useQuery({
+    const { data, isLoading, isError, isFetching, refetch } = useQuery({
         queryKey: ['tax-reconciliation-report', year, month, branchId ?? null],
         queryFn: async () => {
             const response = await axios.get<TaxReconciliationResponse>(
@@ -143,7 +143,6 @@ export default function TaxReconciliationReportPage() {
                       'tax_reconciliation.card.output_ppn',
                       'Output VAT (PPN)',
                   ),
-                  icon: Receipt,
                   value: data.vat_output.ppn,
               },
               {
@@ -153,7 +152,6 @@ export default function TaxReconciliationReportPage() {
                       'tax_reconciliation.card.input_ppn',
                       'Input VAT (PPN)',
                   ),
-                  icon: FileText,
                   value: data.vat_input.ppn,
               },
               {
@@ -163,7 +161,6 @@ export default function TaxReconciliationReportPage() {
                       'tax_reconciliation.card.net_ppn',
                       'Net VAT payable',
                   ),
-                  icon: Scale,
                   value: data.vat_summary.net_ppn_payable_idr,
               },
               {
@@ -173,7 +170,6 @@ export default function TaxReconciliationReportPage() {
                       'tax_reconciliation.card.withholding_slips',
                       'Withholding slips',
                   ),
-                  icon: Banknote,
                   value: data.withholding_summary.reduce(
                       (total, row) => total + row.slip_count,
                       0,
@@ -189,117 +185,153 @@ export default function TaxReconciliationReportPage() {
             </Helmet>
             <AppLayout
                 breadcrumbs={[
-                    { title: t('menu.dashboard'), href: '/dashboard' },
+                    {
+                        title: translateOr(
+                            t,
+                            'menu.tax_coretax',
+                            'Tax & Coretax',
+                        ),
+                        href: '#',
+                    },
                     { title: pageTitle, href: '/reports/tax-reconciliation' },
                 ]}
             >
-                <div className="flex w-full flex-col gap-4 p-4">
+                <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 md:p-6">
                     <PageHeader
                         title={pageTitle}
                         description={pageDescription}
+                        actions={
+                            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-end sm:justify-end">
+                                <div className="flex w-full flex-col gap-1 sm:w-[120px] sm:shrink-0">
+                                    <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
+                                        <TranslatedText
+                                            k="column.tax_period_year"
+                                            fallback="Tax year"
+                                        />
+                                    </span>
+                                    <Select
+                                        value={String(year)}
+                                        onValueChange={(value) =>
+                                            setYear(Number(value))
+                                        }
+                                    >
+                                        <SelectTrigger
+                                            aria-label={translateOr(
+                                                t,
+                                                'column.tax_period_year',
+                                                'Tax year',
+                                            )}
+                                        >
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {years.map((option) => (
+                                                <SelectItem
+                                                    key={option}
+                                                    value={String(option)}
+                                                >
+                                                    {option}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="flex w-full flex-col gap-1 sm:w-[150px] sm:shrink-0">
+                                    <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
+                                        <TranslatedText
+                                            k="column.tax_period_month"
+                                            fallback="Tax month"
+                                        />
+                                    </span>
+                                    <Select
+                                        value={String(month)}
+                                        onValueChange={(value) =>
+                                            setMonth(Number(value))
+                                        }
+                                    >
+                                        <SelectTrigger
+                                            aria-label={translateOr(
+                                                t,
+                                                'column.tax_period_month',
+                                                'Tax month',
+                                            )}
+                                        >
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {monthOptions.map((option) => (
+                                                <SelectItem
+                                                    key={option.value}
+                                                    value={option.value}
+                                                >
+                                                    <LabelText
+                                                        label={option.label}
+                                                    />
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="flex w-full flex-col gap-1 sm:w-[200px] sm:shrink-0">
+                                    <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
+                                        <TranslatedText
+                                            k="column.branch"
+                                            fallback="Branch"
+                                        />
+                                    </span>
+                                    <AsyncSelect
+                                        url="/api/branches"
+                                        value={branch}
+                                        onValueChange={setBranch}
+                                        placeholder={branchPlaceholder}
+                                        leadingOption={{
+                                            value: ALL_BRANCHES,
+                                            label: allBranchesLabel,
+                                        }}
+                                        label={translateOr(
+                                            t,
+                                            'column.branch',
+                                            'Branch',
+                                        )}
+                                    />
+                                </div>
+                            </div>
+                        }
                     />
 
-                    <Card>
-                        <CardContent className="grid grid-cols-1 gap-3 pt-4 sm:grid-cols-3">
-                            <div className="flex flex-col gap-1.5">
-                                <span className="text-sm font-medium">
-                                    <TranslatedText
-                                        k="column.tax_period_year"
-                                        fallback="Tax year"
-                                    />
-                                </span>
-                                <Select
-                                    value={String(year)}
-                                    onValueChange={(value) =>
-                                        setYear(Number(value))
-                                    }
-                                >
-                                    <SelectTrigger className="w-full">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {years.map((option) => (
-                                            <SelectItem
-                                                key={option}
-                                                value={String(option)}
-                                            >
-                                                {option}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="flex flex-col gap-1.5">
-                                <span className="text-sm font-medium">
-                                    <TranslatedText
-                                        k="column.tax_period_month"
-                                        fallback="Tax month"
-                                    />
-                                </span>
-                                <Select
-                                    value={String(month)}
-                                    onValueChange={(value) =>
-                                        setMonth(Number(value))
-                                    }
-                                >
-                                    <SelectTrigger className="w-full">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {monthOptions.map((option) => (
-                                            <SelectItem
-                                                key={option.value}
-                                                value={option.value}
-                                            >
-                                                <LabelText
-                                                    label={option.label}
-                                                />
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="flex flex-col gap-1.5">
-                                <span className="text-sm font-medium">
-                                    <TranslatedText
-                                        k="column.branch"
-                                        fallback="Branch"
-                                    />
-                                </span>
-                                <AsyncSelect
-                                    url="/api/branches"
-                                    value={branch}
-                                    onValueChange={setBranch}
-                                    placeholder={branchPlaceholder}
-                                    leadingOption={{
-                                        value: ALL_BRANCHES,
-                                        label: allBranchesLabel,
-                                    }}
-                                />
-                            </div>
-                        </CardContent>
-                    </Card>
-
                     {isLoading ? (
-                        <p className="text-sm text-muted-foreground">
-                            <TranslatedText
-                                k="common.loading"
-                                fallback="Loading..."
-                            />
-                        </p>
+                        <Card>
+                            <CardContent className="py-10 text-center text-sm text-muted-foreground">
+                                <TranslatedText
+                                    k="common.loading"
+                                    fallback="Loading..."
+                                />
+                            </CardContent>
+                        </Card>
                     ) : null}
 
                     {isError ? (
-                        <p className="text-sm text-destructive">
-                            <TranslatedText
-                                k="tax_reconciliation.load_failed"
-                                fallback="Failed to load the report."
-                            />
-                        </p>
+                        <Card>
+                            <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
+                                <p className="text-sm font-medium text-destructive-foreground">
+                                    <TranslatedText
+                                        k="tax_reconciliation.load_failed"
+                                        fallback="Failed to load the report."
+                                    />
+                                </p>
+                                <Button
+                                    variant="secondary"
+                                    onClick={() => void refetch()}
+                                    disabled={isFetching}
+                                >
+                                    {translateOr(t, 'common.retry', 'Retry')}
+                                </Button>
+                            </CardContent>
+                        </Card>
                     ) : null}
 
                     {data ? (
-                        <>
+                        <div className="space-y-4">
                             <TaxSummaryCards
                                 items={summaryItems}
                                 formatValue={(value) =>
@@ -340,37 +372,68 @@ export default function TaxReconciliationReportPage() {
                                 />
                             </div>
 
-                            <Card className="gap-2">
-                                <CardHeader className="pt-4 pb-2">
-                                    <CardTitle className="text-sm font-medium">
-                                        <TranslatedText
-                                            k="tax_reconciliation.section.vat_summary"
-                                            fallback="VAT summary"
+                            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                                <Card className="gap-3 py-4">
+                                    <CardHeader className="px-4 pb-0">
+                                        <CardTitle className="text-base font-semibold">
+                                            <TranslatedText
+                                                k="tax_reconciliation.section.vat_summary"
+                                                fallback="VAT summary"
+                                            />
+                                        </CardTitle>
+                                    </CardHeader>
+                                    <CardContent className="flex flex-wrap items-end justify-between gap-3 px-4">
+                                        <div className="min-w-0 space-y-0.5">
+                                            <p className="text-sm text-muted-foreground">
+                                                <TranslatedText
+                                                    k="tax_reconciliation.row.net_ppn"
+                                                    fallback="Net VAT payable"
+                                                />
+                                            </p>
+                                            <p className="text-2xl font-semibold break-words tabular-nums">
+                                                {formatCurrency(
+                                                    data.vat_summary
+                                                        .net_ppn_payable_idr,
+                                                )}
+                                            </p>
+                                        </div>
+                                        <TaxReconciliationPositionBadge
+                                            position={data.vat_summary.position}
                                         />
-                                    </CardTitle>
-                                </CardHeader>
-                                <CardContent className="flex flex-wrap items-center gap-3">
-                                    <span className="text-sm text-muted-foreground">
-                                        <TranslatedText
-                                            k="tax_reconciliation.row.net_ppn"
-                                            fallback="Net VAT payable"
-                                        />
-                                    </span>
-                                    <span className="font-semibold tabular-nums">
-                                        {formatCurrency(
-                                            data.vat_summary
-                                                .net_ppn_payable_idr,
-                                        )}
-                                    </span>
-                                    <TaxReconciliationPositionBadge
-                                        position={data.vat_summary.position}
-                                    />
-                                </CardContent>
-                            </Card>
+                                    </CardContent>
+                                </Card>
 
-                            <Card className="gap-2 overflow-hidden">
-                                <CardHeader className="pt-4 pb-2">
-                                    <CardTitle className="text-sm font-medium">
+                                <TaxReconciliationAmountCard
+                                    title={{
+                                        key: 'tax_reconciliation.section.gl',
+                                        fallback: 'GL reconciliation variance',
+                                    }}
+                                    rows={[
+                                        {
+                                            key: 'gl-output',
+                                            label: {
+                                                key: 'tax_reconciliation.row.variance_output',
+                                                fallback: 'Output VAT variance',
+                                            },
+                                            value: data.gl_reconciliation
+                                                .variance_ppn_output_idr,
+                                        },
+                                        {
+                                            key: 'gl-input',
+                                            label: {
+                                                key: 'tax_reconciliation.row.variance_input',
+                                                fallback: 'Input VAT variance',
+                                            },
+                                            value: data.gl_reconciliation
+                                                .variance_ppn_input_idr,
+                                        },
+                                    ]}
+                                />
+                            </div>
+
+                            <Card className="gap-3 overflow-hidden py-4">
+                                <CardHeader className="px-4 pb-0">
+                                    <CardTitle className="text-base font-semibold">
                                         <TranslatedText
                                             k="tax_reconciliation.section.withholding"
                                             fallback="Withholding tax slips"
@@ -383,34 +446,7 @@ export default function TaxReconciliationReportPage() {
                                     />
                                 </CardContent>
                             </Card>
-
-                            <TaxReconciliationAmountCard
-                                title={{
-                                    key: 'tax_reconciliation.section.gl',
-                                    fallback: 'GL reconciliation variance',
-                                }}
-                                rows={[
-                                    {
-                                        key: 'gl-output',
-                                        label: {
-                                            key: 'tax_reconciliation.row.variance_output',
-                                            fallback: 'Output VAT variance',
-                                        },
-                                        value: data.gl_reconciliation
-                                            .variance_ppn_output_idr,
-                                    },
-                                    {
-                                        key: 'gl-input',
-                                        label: {
-                                            key: 'tax_reconciliation.row.variance_input',
-                                            fallback: 'Input VAT variance',
-                                        },
-                                        value: data.gl_reconciliation
-                                            .variance_ppn_input_idr,
-                                    },
-                                ]}
-                            />
-                        </>
+                        </div>
                     ) : null}
                 </div>
             </AppLayout>

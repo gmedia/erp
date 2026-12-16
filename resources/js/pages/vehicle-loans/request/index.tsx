@@ -57,7 +57,7 @@ interface AssignmentOptions {
 }
 
 const ASSIGNMENT_TRIGGER_CLASS =
-    'h-11 min-w-0 text-left sm:h-8 [&_[data-slot=select-value]]:block [&_[data-slot=select-value]]:truncate [&_[data-slot=select-value]]:whitespace-nowrap';
+    'h-11 min-w-0 rounded-md text-left sm:h-8 [&_[data-slot=select-value]]:block [&_[data-slot=select-value]]:truncate [&_[data-slot=select-value]]:whitespace-nowrap';
 
 const PUBLIC_ULID_PATTERN = /^[0-9A-HJKMNP-TV-Z]{26}$/i;
 
@@ -125,6 +125,7 @@ export default function VehicleLoanRequestPage() {
     const tToast = useToastTranslator('vehicle_loan_toast');
     const tShell = useToastTranslator('shell');
     const tCrudToast = useToastTranslator('crud_toast');
+    const tCommon = useToastTranslator('common');
     const tPage = useVehicleLoanPageText();
 
     const draftParam = searchParams.get('draft');
@@ -400,6 +401,17 @@ export default function VehicleLoanRequestPage() {
                         'request.description',
                         'Isi jadwal dan tujuan perjalanan, simpan draf, lalu kirim untuk persetujuan.',
                     )}
+                    actions={
+                        <Button
+                            variant="secondary"
+                            asChild
+                            className="min-h-11 sm:min-h-8"
+                        >
+                            <Link to="/vehicle-loans/dashboard">
+                                {tCommon('cancel', 'Cancel')}
+                            </Link>
+                        </Button>
+                    }
                 />
 
                 {showResumeLoading && (
@@ -415,10 +427,10 @@ export default function VehicleLoanRequestPage() {
 
                 {showResumeLoadError && (
                     <Card>
-                        <CardContent className="space-y-3 py-10 text-center">
+                        <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
                             <p className="font-medium">{loadErrorMessage}</p>
                             <Button
-                                variant="outline"
+                                variant="secondary"
                                 onClick={() => void refetchDraft()}
                                 disabled={isDraftFetching}
                             >
@@ -430,7 +442,7 @@ export default function VehicleLoanRequestPage() {
 
                 {showResumeBlocked && (
                     <Card>
-                        <CardContent className="space-y-3 py-10 text-center">
+                        <CardContent className="flex flex-col items-center gap-2 py-10 text-center">
                             <p className="font-medium">
                                 {tPage(
                                     'detail_page.not_found_title',
@@ -443,7 +455,11 @@ export default function VehicleLoanRequestPage() {
                                     'Data mungkin sudah dihapus atau Anda tidak memiliki akses.',
                                 )}
                             </p>
-                            <Button variant="outline" asChild>
+                            <Button
+                                variant="secondary"
+                                asChild
+                                className="mt-1"
+                            >
                                 <Link to="/vehicle-loans/dashboard">
                                     {tPage(
                                         'detail_page.back',
@@ -461,9 +477,9 @@ export default function VehicleLoanRequestPage() {
 
                 {showForm && (
                     <>
-                        <Card>
-                            <CardHeader className="pb-3">
-                                <CardTitle className="text-base">
+                        <Card className="gap-4 py-5">
+                            <CardHeader className="pb-0">
+                                <CardTitle className="text-base font-semibold">
                                     {tPage(
                                         'request.schedule_heading',
                                         'Jadwal',
@@ -507,9 +523,9 @@ export default function VehicleLoanRequestPage() {
                             </CardContent>
                         </Card>
 
-                        <Card>
-                            <CardHeader className="pb-3">
-                                <CardTitle className="text-base">
+                        <Card className="gap-4 py-5">
+                            <CardHeader className="pb-0">
+                                <CardTitle className="text-base font-semibold">
                                     {tPage(
                                         'request.trip_heading',
                                         'Perjalanan',
@@ -540,6 +556,7 @@ export default function VehicleLoanRequestPage() {
                                         update('purpose', e.target.value)
                                     }
                                     rows={3}
+                                    className="min-h-20"
                                 />
                                 {errors.purpose && (
                                     <p
@@ -559,9 +576,9 @@ export default function VehicleLoanRequestPage() {
                             </CardContent>
                         </Card>
 
-                        <Card>
-                            <CardHeader className="pb-3">
-                                <CardTitle className="text-base">
+                        <Card className="gap-4 py-5">
+                            <CardHeader className="pb-0">
+                                <CardTitle className="text-base font-semibold">
                                     {tPage(
                                         'request.assignment_heading',
                                         'Penugasan (opsional)',
@@ -569,7 +586,7 @@ export default function VehicleLoanRequestPage() {
                                 </CardTitle>
                             </CardHeader>
                             <CardContent className="grid gap-4 sm:grid-cols-2">
-                                <div className="grid min-w-0 gap-2">
+                                <div className="grid min-w-0 gap-1.5">
                                     <Label htmlFor="driver_id">
                                         {tPage(
                                             'request.driver_label',
@@ -628,7 +645,7 @@ export default function VehicleLoanRequestPage() {
                                         </SelectContent>
                                     </Select>
                                 </div>
-                                <div className="grid min-w-0 gap-2">
+                                <div className="grid min-w-0 gap-1.5">
                                     <Label htmlFor="vehicle_unit_id">
                                         {tPage(
                                             'request.unit_label',
@@ -702,17 +719,12 @@ export default function VehicleLoanRequestPage() {
                         </Card>
 
                         {canRequest && (
-                            <div
-                                className={[
-                                    'sticky bottom-0 -mx-4 flex gap-2 border-t',
-                                    'bg-background/95 p-4 backdrop-blur md:-mx-6 md:px-6',
-                                ].join(' ')}
-                            >
+                            <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-border bg-background/95 p-4 backdrop-blur md:-mx-6 md:px-6">
                                 <Button
                                     variant="secondary"
                                     onClick={() => void saveDraft()}
                                     disabled={loading}
-                                    className="min-h-11 flex-1"
+                                    className="min-h-11 flex-1 sm:min-h-8"
                                 >
                                     {tPage(
                                         'request.save_draft_button',
@@ -722,7 +734,7 @@ export default function VehicleLoanRequestPage() {
                                 <Button
                                     onClick={() => void submit()}
                                     disabled={loading}
-                                    className="min-h-11 flex-1"
+                                    className="min-h-11 flex-1 sm:min-h-8"
                                 >
                                     {tPage(
                                         'request.submit_button',
