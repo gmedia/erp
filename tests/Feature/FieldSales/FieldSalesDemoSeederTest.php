@@ -92,13 +92,14 @@ it('mengisi kunjungan Field Sales demo yang realistis dan idempoten', function (
     $visitCount = FieldSalesVisit::query()->count();
     $photoCount = FieldSalesVisitPhoto::query()->count();
 
-    expect($visitCount)->toBe(6)
+    expect($visitCount)->toBe(7)
         ->and($photoCount)->toBe(5)
         ->and(FieldSalesVisit::query()->distinct()->orderBy('status')->pluck('status')->all())
         ->toBe([
             FieldSalesVisit::STATUS_CANCELLED,
             FieldSalesVisit::STATUS_CHECKED_IN,
             FieldSalesVisit::STATUS_COMPLETED,
+            FieldSalesVisit::STATUS_PLANNED,
         ]);
 
     $activeVisits = FieldSalesVisit::query()
@@ -138,6 +139,13 @@ it('mengisi kunjungan Field Sales demo yang realistis dan idempoten', function (
             expect($visit->check_out_at)->toBeNull()
                 ->and($visit->check_out_lat)->toBeNull()
                 ->and($visit->check_out_lng)->toBeNull();
+        }
+
+        if ($visit->status === FieldSalesVisit::STATUS_PLANNED) {
+            expect($visit->check_out_at)->toBeNull()
+                ->and($visit->check_out_lat)->toBeNull()
+                ->and($visit->check_out_lng)->toBeNull()
+                ->and($visit->photos)->toHaveCount(0);
         }
 
         if ($visit->customer_id !== null) {

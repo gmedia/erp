@@ -23,8 +23,8 @@ use Illuminate\Support\Carbon;
  *   Tidak ada nama brand, domain, atau tenant (Rule 0).
  * - Nilai realistis: pelanggan/prospek dan pengguna diambil dari data demo yang sudah ada,
  *   koordinat berada di kota-kota Indonesia, serta tujuan/catatan memakai bahasa operasional.
- * - Mencakup status checked_in, completed, dan cancelled. Setiap kunjungan memiliki
- *   `consent_given_at` dan `retention_until` (UU PDP); foto hanya berupa metadata di disk
+ * - Mencakup seluruh status kunjungan: planned, checked_in, completed, dan cancelled. Setiap kunjungan
+ *   memiliki `consent_given_at` dan `retention_until` (UU PDP); foto hanya berupa metadata di disk
  *   privat (tanpa URL publik), mengikuti konvensi data demo modul lain.
  *
  * Dijalankan SETELAH master, pelanggan, pengguna demo, dan `CrmDemoSeeder`.
@@ -196,6 +196,22 @@ class DemoFieldSalesSeeder extends Seeder
             'check_out_lng' => null,
             'purpose' => 'Verifikasi data pelanggan',
             'notes' => 'Dibatalkan karena alamat pelanggan sedang direnovasi.',
+            'photos' => [],
+        ],
+        [
+            'status' => FieldSalesVisit::STATUS_PLANNED,
+            'sales_index' => 2,
+            'customer_index' => 0,
+            'lead_index' => null,
+            'check_in_at' => '2026-12-19 09:30:00',
+            'check_in_lat' => -6.1751000,
+            'check_in_lng' => 106.8650000,
+            'check_in_accuracy_m' => 7.50,
+            'check_out_at' => null,
+            'check_out_lat' => null,
+            'check_out_lng' => null,
+            'purpose' => 'Rencana presentasi solusi pengadaan',
+            'notes' => 'Kunjungan dijadwalkan untuk membahas kebutuhan pengadaan kuartal pertama.',
             'photos' => [],
         ],
     ];

@@ -23,6 +23,7 @@ use App\Models\Position;
 use App\Models\ShiftPattern;
 use App\Models\ShiftRotation;
 use App\Models\ShiftSwapRequest;
+use App\Models\User;
 use App\Models\WorkShift;
 use App\Support\Biometric\BiometricDeviceToken;
 use Illuminate\Database\Seeder;
@@ -48,13 +49,15 @@ class DemoAdvancedHrmSeeder extends Seeder
     /** Karyawan acuan untuk menemukan perusahaan demo aktif. */
     private const COMPANY_ANCHOR_CODE = 'EMP-000001';
 
-    /** @var list<array{0: string, 1: string, 2: string, 3: string, 4: string, 5: int, 6: string, 7: string}> */
+    /** @var list<array{0: string, 1: string, 2: string, 3: string, 4: int, 5: string, 6: string, 7: string}> */
     private const VACANCIES = [
         // [kode, judul, status, tipe, headcount, posisi, departemen, deskripsi]
         ['LOW-2027-001', 'Staf Akuntansi', 'open', 'permanent', 2, 'Koordinator', 'Keuangan', 'Membantu rekonsiliasi bank dan penutupan bulanan.'],
         ['LOW-2027-002', 'Pengemudi Armada', 'open', 'contract', 3, 'Pengemudi', 'Operasional', 'Mengemudikan kendaraan operasional antarcabang.'],
         ['LOW-2027-003', 'Pengembang Backend', 'draft', 'permanent', 1, 'Pengembang Senior', 'Teknik', 'Mengembangkan modul API dan integrasi pihak ketiga.'],
         ['LOW-2027-004', 'Staf Penjualan', 'draft', 'internship', 2, 'Manajer', 'Penjualan', 'Mendukung tim penjualan pada kunjungan klien.'],
+        ['LOW-2027-005', 'Analis Data Penjualan', 'closed', 'permanent', 1, 'Koordinator', 'Penjualan', 'Menyusun laporan analisis penjualan dan proyeksi permintaan bulanan.'],
+        ['LOW-2027-006', 'Teknisi Pemeliharaan Gedung', 'cancelled', 'contract', 1, 'Supervisor', 'Operasional', 'Pemeliharaan rutin instalasi listrik dan tata udara kantor.'],
     ];
 
     /** @var list<array{0: string, 1: string, 2: string, 3: string, 4: string}> [kode lowongan, nama, email, telepon, tahap] */
@@ -76,12 +79,15 @@ class DemoAdvancedHrmSeeder extends Seeder
         ['LOW-2027-001', 'dimas.saputra@example.com', 7500000, 'sent'],
         ['LOW-2027-003', 'putri.anindya@example.com', 12000000, 'draft'],
         ['LOW-2027-004', 'maya.sari@example.com', 5000000, 'accepted'],
+        ['LOW-2027-002', 'hadi.kurniawan@example.com', 6500000, 'declined'],
+        ['LOW-2027-002', 'gilang.ramadhan@example.com', 6500000, 'expired'],
     ];
 
     /** @var list<array{0: string, 1: string, 2: string, 3: string}> [nama, mulai, selesai, status] */
     private const CYCLES = [
         ['Penilaian Semester I 2027', '2027-01-01', '2027-06-30', 'closed'],
         ['Penilaian Semester II 2027', '2027-07-01', '2027-12-31', 'active'],
+        ['Penilaian Semester I 2028', '2028-01-01', '2028-06-30', 'draft'],
     ];
 
     /** @var list<array{0: string, 1: string, 2: string, 3: int}> [kode, nama, bobot, skor maks] */
@@ -107,14 +113,14 @@ class DemoAdvancedHrmSeeder extends Seeder
         ['Penilaian Semester II 2027', 'EMP-000009', 'submitted'],
     ];
 
-    /** @var list<array{0: string, 1: int, 2: array<int, array{day: int, work_shift_id: ?int, is_off: bool}>}> [nama, panjang siklus, pola] */
+    /** @var list<array{0: string, 1: int, 2: array<int, array{day: int, work_shift_id: ?int, is_off: bool}>, 3: bool}> [nama, panjang siklus, pola, aktif] */
     private const SHIFT_PATTERNS = [
         ['Rotasi Pabrik 3 Shift', 4, [
             ['day' => 1, 'work_shift_id' => 2, 'is_off' => false],
             ['day' => 2, 'work_shift_id' => 3, 'is_off' => false],
             ['day' => 3, 'work_shift_id' => 4, 'is_off' => false],
             ['day' => 4, 'work_shift_id' => null, 'is_off' => true],
-        ]],
+        ], true],
         ['Jadwal Kantor Reguler', 6, [
             ['day' => 1, 'work_shift_id' => 1, 'is_off' => false],
             ['day' => 2, 'work_shift_id' => 1, 'is_off' => false],
@@ -122,11 +128,15 @@ class DemoAdvancedHrmSeeder extends Seeder
             ['day' => 4, 'work_shift_id' => 1, 'is_off' => false],
             ['day' => 5, 'work_shift_id' => 1, 'is_off' => false],
             ['day' => 6, 'work_shift_id' => null, 'is_off' => true],
-        ]],
+        ], true],
         ['Jaga Malam Gudang', 2, [
             ['day' => 1, 'work_shift_id' => 4, 'is_off' => false],
             ['day' => 2, 'work_shift_id' => null, 'is_off' => true],
-        ]],
+        ], true],
+        ['Rotasi Lama Dua Shift', 2, [
+            ['day' => 1, 'work_shift_id' => 2, 'is_off' => false],
+            ['day' => 2, 'work_shift_id' => 3, 'is_off' => false],
+        ], false],
     ];
 
     /** @var list<array{0: string, 1: float, 2: float, 3: float, 4: int}> [kode shift, pengali hari kerja, akhir pekan, libur, menit minimum] */
@@ -135,10 +145,11 @@ class DemoAdvancedHrmSeeder extends Seeder
         ['SHF-MAL', 1.75, 2.0, 3.0, 30],
     ];
 
-    /** @var list<array{0: string, 1: string, 2: string, 3: string, 4: string, 5: string}> [nama perangkat, serial, cabang (indeks), status aktif] */
+    /** @var list<array{0: string, 1: string, 2: string, 3: bool}> [nama perangkat, serial, cabang (nama), aktif] */
     private const DEVICES = [
-        ['Mesin Absensi Lobi Utama', 'ZK-DEMO-LOBBY-01', 'Kantor Pusat', 'active'],
-        ['Mesin Absensi Gerbang Gudang', 'ZK-DEMO-GATE-02', 'Jakarta Selatan', 'active'],
+        ['Mesin Absensi Lobi Utama', 'ZK-DEMO-LOBBY-01', 'Kantor Pusat', true],
+        ['Mesin Absensi Gerbang Gudang', 'ZK-DEMO-GATE-02', 'Jakarta Selatan', true],
+        ['Mesin Absensi Ruang Pelatihan', 'ZK-DEMO-TRAIN-03', 'Kantor Pusat', false],
     ];
 
     /**
@@ -209,7 +220,12 @@ class DemoAdvancedHrmSeeder extends Seeder
                     'employment_type' => $type,
                     'headcount' => $headcount,
                     'status' => $status,
-                    'opened_at' => $status === 'open' ? now()->subDays(20) : null,
+                    'opened_at' => in_array($status, ['open', 'closed', 'cancelled'], true)
+                        ? now()->subDays($status === 'closed' ? 60 : 30)
+                        : null,
+                    'closed_at' => in_array($status, ['closed', 'cancelled'], true)
+                        ? now()->subDays($status === 'closed' ? 5 : 10)
+                        : null,
                 ],
             );
             $vacancyIds[$code] = $vacancy->id;
@@ -248,8 +264,12 @@ class DemoAdvancedHrmSeeder extends Seeder
                     'position_id' => JobVacancy::query()->whereKey($vacancyIds[$vacancyCode])->value('position_id'),
                     'salary' => $salary,
                     'status' => $status,
-                    'offered_at' => $status === 'draft' ? null : now()->subDays(5),
-                    'responded_at' => $status === 'accepted' ? now()->subDays(2) : null,
+                    'offered_at' => $status === 'draft'
+                        ? null
+                        : now()->subDays($status === 'expired' ? 30 : 7),
+                    'responded_at' => in_array($status, ['accepted', 'declined'], true)
+                        ? now()->subDays($status === 'accepted' ? 2 : 3)
+                        : null,
                     'notes' => null,
                 ],
             );
@@ -341,28 +361,29 @@ class DemoAdvancedHrmSeeder extends Seeder
         $branch = Branch::query()->where('company_id', $company->id)->orderBy('id')->first();
 
         $patterns = [];
-        foreach (self::SHIFT_PATTERNS as [$name, $cycleDays, $pattern]) {
+        foreach (self::SHIFT_PATTERNS as [$name, $cycleDays, $pattern, $isActive]) {
             $patterns[$name] = ShiftPattern::query()->updateOrCreate(
                 ['company_id' => $company->id, 'name' => $name],
                 [
                     'branch_id' => $branch?->id,
                     'cycle_days' => $cycleDays,
                     'pattern' => $pattern,
-                    'is_active' => true,
+                    'is_active' => $isActive,
                 ],
             );
         }
 
         $rotations = [
-            ['Rotasi Pabrik 3 Shift', 'EMP-000006', '2027-01-04'],
-            ['Rotasi Pabrik 3 Shift', 'EMP-000007', '2027-01-04'],
-            ['Rotasi Pabrik 3 Shift', 'EMP-000008', '2027-01-04'],
-            ['Jadwal Kantor Reguler', 'EMP-000003', '2027-01-01'],
-            ['Jadwal Kantor Reguler', 'EMP-000004', '2027-01-01'],
-            ['Jaga Malam Gudang', 'EMP-000009', '2027-01-01'],
+            ['Rotasi Pabrik 3 Shift', 'EMP-000006', '2027-01-04', null, ShiftRotation::STATUS_ACTIVE],
+            ['Rotasi Pabrik 3 Shift', 'EMP-000007', '2027-01-04', null, ShiftRotation::STATUS_ACTIVE],
+            ['Rotasi Pabrik 3 Shift', 'EMP-000008', '2027-01-04', null, ShiftRotation::STATUS_ACTIVE],
+            ['Jadwal Kantor Reguler', 'EMP-000003', '2027-01-01', null, ShiftRotation::STATUS_ACTIVE],
+            ['Jadwal Kantor Reguler', 'EMP-000004', '2027-01-01', null, ShiftRotation::STATUS_ACTIVE],
+            ['Jadwal Kantor Reguler', 'EMP-000007', '2026-07-01', '2026-12-31', ShiftRotation::STATUS_ENDED],
+            ['Jaga Malam Gudang', 'EMP-000009', '2027-01-01', null, ShiftRotation::STATUS_ACTIVE],
         ];
 
-        foreach ($rotations as [$patternName, $employeeCode, $start]) {
+        foreach ($rotations as [$patternName, $employeeCode, $start, $end, $status]) {
             $employee = $employees[$employeeCode] ?? null;
             $pattern = $patterns[$patternName] ?? null;
 
@@ -372,7 +393,7 @@ class DemoAdvancedHrmSeeder extends Seeder
 
             ShiftRotation::query()->updateOrCreate(
                 ['shift_pattern_id' => $pattern->id, 'employee_id' => $employee->id, 'start_date' => $start],
-                ['company_id' => $company->id, 'end_date' => null, 'status' => 'active'],
+                ['company_id' => $company->id, 'end_date' => $end, 'status' => $status],
             );
         }
 
@@ -381,7 +402,8 @@ class DemoAdvancedHrmSeeder extends Seeder
     }
 
     /**
-     * Pengajuan tukar shift: satu pending dan satu approved, memakai pemohon dan target yang berbeda.
+     * Pengajuan tukar shift di seluruh status (pending, approved, rejected, cancelled),
+     * memakai pemohon dan target yang berbeda.
      *
      * @param  array<string, Employee>  $employees
      */
@@ -390,14 +412,18 @@ class DemoAdvancedHrmSeeder extends Seeder
         $branchId = Branch::query()->where('company_id', $company->id)->value('id');
         $morning = WorkShift::query()->where('code', 'SHF-PAG')->value('id');
         $afternoon = WorkShift::query()->where('code', 'SHF-SIA')->value('id');
+        $deciderId = User::query()->where('email', config('app.admin'))->value('id')
+            ?? User::query()->orderBy('id')->value('id');
 
         $swaps = [
-            // [pemohon, target, tanggal, shift pemohon, shift target, status, alasan]
-            ['EMP-000006', 'EMP-000007', '2027-03-12', $morning, $afternoon, ShiftSwapRequest::STATUS_PENDING, 'Ada keperluan keluarga pada sore hari.'],
-            ['EMP-000007', 'EMP-000008', '2027-03-05', $afternoon, $morning, ShiftSwapRequest::STATUS_APPROVED, 'Menghadiri jadwal kontrol kesehatan.'],
+            // [pemohon, target, tanggal, shift pemohon, shift target, status, alasan, hari keputusan]
+            ['EMP-000006', 'EMP-000007', '2027-03-12', $morning, $afternoon, ShiftSwapRequest::STATUS_PENDING, 'Ada keperluan keluarga pada sore hari.', null],
+            ['EMP-000007', 'EMP-000008', '2027-03-05', $afternoon, $morning, ShiftSwapRequest::STATUS_APPROVED, 'Menghadiri jadwal kontrol kesehatan.', 2],
+            ['EMP-000008', 'EMP-000009', '2027-03-08', $morning, $afternoon, ShiftSwapRequest::STATUS_REJECTED, 'Jadwal pelatihan internal pada hari tersebut.', 1],
+            ['EMP-000009', 'EMP-000006', '2027-03-15', $afternoon, $morning, ShiftSwapRequest::STATUS_CANCELLED, 'Rencana cuti keluarga dibatalkan.', null],
         ];
 
-        foreach ($swaps as [$requester, $target, $date, $requesterShift, $targetShift, $status, $reason]) {
+        foreach ($swaps as [$requester, $target, $date, $requesterShift, $targetShift, $status, $reason, $decidedDaysAgo]) {
             $from = $employees[$requester] ?? null;
             $to = $employees[$target] ?? null;
 
@@ -408,6 +434,8 @@ class DemoAdvancedHrmSeeder extends Seeder
             if ($requesterShift === null || $targetShift === null) {
                 continue;
             }
+
+            $decided = in_array($status, [ShiftSwapRequest::STATUS_APPROVED, ShiftSwapRequest::STATUS_REJECTED], true);
 
             ShiftSwapRequest::query()->updateOrCreate(
                 [
@@ -422,8 +450,10 @@ class DemoAdvancedHrmSeeder extends Seeder
                     'target_shift_id' => $targetShift,
                     'status' => $status,
                     'reason' => $reason,
-                    'decided_by_user_id' => null,
-                    'decided_at' => $status === ShiftSwapRequest::STATUS_APPROVED ? Carbon::parse($date)->subDays(2) : null,
+                    'decided_by_user_id' => $decided ? $deciderId : null,
+                    'decided_at' => $decided && $decidedDaysAgo !== null
+                        ? Carbon::parse($date)->subDays($decidedDaysAgo)
+                        : null,
                 ],
             );
         }
@@ -456,7 +486,7 @@ class DemoAdvancedHrmSeeder extends Seeder
 
         $branchByName = Branch::query()->where('company_id', $company->id)->pluck('id', 'name');
 
-        foreach (self::DEVICES as [$name, $serial, $branchName, $status]) {
+        foreach (self::DEVICES as [$name, $serial, $branchName, $isActive]) {
             BiometricDevice::query()->updateOrCreate(
                 ['company_id' => $company->id, 'serial_number' => $serial],
                 [
@@ -465,8 +495,8 @@ class DemoAdvancedHrmSeeder extends Seeder
                     // `token_hash` unik global: tiap perangkat memakai token demo turunan dari serialnya
                     // (deterministik, sehingga seed ulang menghasilkan hash yang sama).
                     'token_hash' => BiometricDeviceToken::hash(self::demoTokenFor($serial)),
-                    'last_seen_at' => now()->subHours(2),
-                    'is_active' => $status === 'active',
+                    'last_seen_at' => $isActive ? now()->subHours(2) : now()->subDays(30),
+                    'is_active' => $isActive,
                 ],
             );
         }
@@ -481,7 +511,8 @@ class DemoAdvancedHrmSeeder extends Seeder
     }
 
     /**
-     * 12 log punch demo. Sengaja TIDAK memanggil `IngestBiometricPunchAction`: jalur itu meng-upsert
+     * 12 log punch demo untuk karyawan terdaftar ditambah satu punch error dari kode karyawan
+     * yang tidak terdaftar. Sengaja TIDAK memanggil `IngestBiometricPunchAction`: jalur itu meng-upsert
      * `AttendanceRecord` dan melempar 422 bila hari itu terkunci payroll, sehingga bisa mengubah absensi
      * dan payroll demo. Seeder hanya menulis log dengan `dedupe_hash` yang sama dengan produksi
      * (`IngestBiometricPunchAction::dedupeHash`), dan menautkan `attendance_record_id` hanya bila absensi
@@ -539,5 +570,30 @@ class DemoAdvancedHrmSeeder extends Seeder
                 ],
             );
         }
+
+        // Satu punch belum terproses dari kode karyawan yang tidak terdaftar (status error).
+        $unknownCode = 'EMP-009999';
+        $unknownPunchedAt = Carbon::parse('2026-12-15 12:15:00')->utc();
+        $unknownDedupeHash = IngestBiometricPunchAction::dedupeHash(
+            $device->id,
+            $unknownCode,
+            $unknownPunchedAt,
+            BiometricAttendanceLog::DIRECTION_UNKNOWN,
+        );
+
+        BiometricAttendanceLog::query()->updateOrCreate(
+            ['biometric_device_id' => $device->id, 'dedupe_hash' => $unknownDedupeHash],
+            [
+                'company_id' => $company->id,
+                'employee_id' => null,
+                'employee_code' => $unknownCode,
+                'punched_at' => $unknownPunchedAt,
+                'direction' => BiometricAttendanceLog::DIRECTION_UNKNOWN,
+                'raw_payload' => null,
+                'attendance_record_id' => null,
+                'processed_at' => null,
+                'error_code' => BiometricAttendanceLog::ERROR_EMPLOYEE_NOT_FOUND,
+            ],
+        );
     }
 }

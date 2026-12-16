@@ -67,10 +67,11 @@ function t6b9dCounts(): array
         'production_orders' => $orderIds->count(),
         'production_order_items' => ProductionOrderItem::query()->whereIn('production_order_id', $orderIds)->count(),
         'qc_plans' => QcInspectionPlan::query()->whereIn('code', ['QCP-2026-0001', 'QCP-2026-0002'])->count(),
-        'qc_inspections' => QcInspection::query()->whereIn('inspection_number', ['QCI-2026-0001', 'QCI-2026-0002', 'QCI-2026-0003'])->count(),
+        'qc_inspections' => QcInspection::query()->whereIn('inspection_number', ['QCI-2026-0001', 'QCI-2026-0002', 'QCI-2026-0003', 'QCI-2026-0004', 'QCI-2026-0005'])->count(),
         'product_lots' => ProductLot::query()->whereIn('lot_number', ['LOT-FG-2026-0001', 'LOT-FG-2026-0002'])->count(),
         'qc_dispositions' => QcLotDisposition::query()->count(),
         'subcontract_orders' => SubcontractOrder::query()->where('order_number', DemoAdvancedManufacturingSeeder::SUBCONTRACT_ORDER_NUMBER)->count(),
+        'subcontract_orders_total' => SubcontractOrder::query()->whereIn('order_number', ['SCO-2026-0001', 'SCO-2026-0002', 'SCO-2026-0003', 'SCO-2026-0004', 'SCO-2026-0005'])->count(),
         'component_issues' => SubcontractComponentIssue::query()->count(),
         'subcontract_receipts' => GoodsReceipt::query()->whereNotNull('subcontract_order_id')->count(),
         'stock_adjustments' => StockAdjustment::query()->where('adjustment_number', t6b9dStockAdjustmentNumber())->count(),
@@ -93,11 +94,23 @@ it('seeder manufaktur lanjutan idempoten dan menjaga neraca saldo', function () 
         ->and($first['routing_operations'])->toBe(6)
         ->and($first['production_orders'])->toBe(3)
         ->and($first['qc_plans'])->toBe(2)
-        ->and($first['qc_inspections'])->toBe(3)
+        ->and($first['qc_inspections'])->toBe(5)
         ->and($first['qc_dispositions'])->toBe(1)
         ->and($first['component_issues'])->toBe(2)
+        ->and($first['subcontract_orders'])->toBe(1)
+        ->and($first['subcontract_orders_total'])->toBe(5)
         ->and($first['subcontract_receipts'])->toBe(1)
-        ->and($first['journal_entries'])->toBeGreaterThanOrEqual(2);
+        ->and($first['journal_entries'])->toBeGreaterThanOrEqual(2)
+        ->and(QcInspection::query()->pluck('status')->unique()->sort()->values()->all())
+        ->toBe(collect(QcInspection::STATUSES)->sort()->values()->all())
+        ->and(SubcontractOrder::query()->pluck('status')->unique()->sort()->values()->all())
+        ->toBe([
+            SubcontractOrder::STATUS_CANCELLED,
+            SubcontractOrder::STATUS_COMPLETED,
+            SubcontractOrder::STATUS_DRAFT,
+            SubcontractOrder::STATUS_IN_PROGRESS,
+            SubcontractOrder::STATUS_ISSUED,
+        ]);
 
     $unbalanced = JournalEntryLine::query()
         ->selectRaw('journal_entry_id, SUM(debit) as total_debit, SUM(credit) as total_credit')
