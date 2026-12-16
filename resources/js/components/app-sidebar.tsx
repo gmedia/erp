@@ -28,6 +28,14 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import AppLogo from './app-logo';
 
+interface SidebarMenuNode {
+    name: string;
+    display_name: string;
+    icon: string | null;
+    url: string | null;
+    children?: SidebarMenuNode[];
+}
+
 export function AppSidebar() {
     const { t } = useTranslation();
     const { menus } = useAuth();
@@ -62,16 +70,16 @@ export function AppSidebar() {
         return translated === key ? displayName : translated;
     };
 
-    const mainNavItems: NavItem[] = menus.map((menu) => ({
+    const mapMenuToNavItem = (menu: SidebarMenuNode): NavItem => ({
         title: menuTitle(menu.name, menu.display_name),
         href: menu.url ?? '#',
         icon: getIcon(menu.icon),
-        children: menu.children?.map((child) => ({
-            title: menuTitle(child.name, child.display_name),
-            href: child.url ?? '#',
-            icon: getIcon(child.icon),
-        })),
-    }));
+        children: menu.children?.length
+            ? menu.children.map(mapMenuToNavItem)
+            : undefined,
+    });
+
+    const mainNavItems: NavItem[] = menus.map(mapMenuToNavItem);
 
     const footerNavItems: NavItem[] = [];
 

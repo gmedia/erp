@@ -42,15 +42,26 @@ function collectNavHrefs(items: NavItem[]): string[] {
             hrefs.push(item.href);
         }
         if (item.children?.length) {
-            for (const child of item.children) {
-                if (child.href && child.href !== '#') {
-                    hrefs.push(child.href);
-                }
-            }
+            hrefs.push(...collectNavHrefs(item.children));
         }
     }
 
     return hrefs;
+}
+
+function navItemContainsHref(item: NavItem, pathname: string): boolean {
+    if (
+        item.href &&
+        item.href !== '#' &&
+        pathMatchesNavHref(pathname, item.href)
+    ) {
+        return true;
+    }
+
+    return (
+        item.children?.some((child) => navItemContainsHref(child, pathname)) ??
+        false
+    );
 }
 
 function normalizeSearch(value: string): string {
@@ -68,6 +79,165 @@ interface NavSearchResult {
     href: string;
     groupTitle: string;
     icon?: NavItem['icon'];
+}
+
+function collectSearchResults(
+    items: NavItem[],
+    normalizedSearch: string,
+    defaultGroupTitle: string,
+    parentKey = '',
+    parentGroupTitle?: string,
+): NavSearchResult[] {
+    const results: NavSearchResult[] = [];
+
+    items.forEach((item, index) => {
+        const key = `${parentKey}${index}-${item.title}`;
+        const isNavigable = Boolean(item.href && item.href !== '#');
+        const groupTitle = parentGroupTitle ?? defaultGroupTitle;
+
+        if (
+            isNavigable &&
+            normalizeSearch(item.title).includes(normalizedSearch)
+        ) {
+            results.push({
+                key,
+                title: item.title,
+                href: item.href,
+                groupTitle,
+                icon: item.icon,
+            });
+        }
+
+        if (item.children?.length) {
+            results.push(
+                ...collectSearchResults(
+                    item.children,
+                    normalizedSearch,
+                    defaultGroupTitle,
+                    `${key}/`,
+                    parentGroupTitle ?? item.title,
+                ),
+            );
+        }
+    });
+
+    return results;
+}
+
+function NavSubItems({
+    items,
+    pathname,
+    allHrefs,
+    isMobile,
+    pendingCount,
+    onNavigate,
+}: Readonly<{
+    items: NavItem[];
+    pathname: string;
+    allHrefs: string[];
+    isMobile: boolean;
+    pendingCount: number;
+    onNavigate: () => void;
+}>) {
+    const resolvedPathname = resolveNavPathname(pathname);
+
+    return (
+        <>
+            {items.map((item, index) => {
+                const key = `${item.title}-${index}`;
+                const hasChildren = Boolean(item.children?.length);
+
+                if (hasChildren) {
+                    return (
+                        <Collapsible
+                            key={key}
+                            asChild
+                            className="group/collapsible"
+                            defaultOpen={item.children!.some((child) =>
+                                navItemContainsHref(child, resolvedPathname),
+                            )}
+                        >
+                            <SidebarMenuSubItem>
+                                <CollapsibleTrigger asChild>
+                                    <SidebarMenuSubButton asChild size="sm">
+                                        <button type="button">
+                                            {item.icon && <item.icon />}
+                                            <span className="min-w-0 flex-1 md:truncate">
+                                                {item.title}
+                                            </span>
+                                            <ChevronRight
+                                                className={cn(
+                                                    'ml-auto size-4 shrink-0 transition-transform duration-200',
+                                                    'group-data-[state=open]/collapsible:rotate-90',
+                                                )}
+                                            />
+                                        </button>
+                                    </SidebarMenuSubButton>
+                                </CollapsibleTrigger>
+                                <CollapsibleContent>
+                                    <SidebarMenuSub>
+                                        <NavSubItems
+                                            items={item.children!}
+                                            pathname={pathname}
+                                            allHrefs={allHrefs}
+                                            isMobile={isMobile}
+                                            pendingCount={pendingCount}
+                                            onNavigate={onNavigate}
+                                        />
+                                    </SidebarMenuSub>
+                                </CollapsibleContent>
+                            </SidebarMenuSubItem>
+                        </Collapsible>
+                    );
+                }
+
+                const subButton = (
+                    <SidebarMenuSubButton
+                        asChild
+                        size="sm"
+                        isActive={isNavHrefActive(
+                            pathname,
+                            item.href,
+                            allHrefs,
+                        )}
+                    >
+                        <Link to={item.href} onClick={onNavigate}>
+                            {item.icon && <item.icon />}
+                            <span className="min-w-0 flex-1 md:truncate">
+                                {item.title}
+                            </span>
+                            {item.href === '/my-approvals' &&
+                                pendingCount > 0 && (
+                                    <Badge
+                                        variant="destructive-soft"
+                                        className={approvalBadgeClassName}
+                                    >
+                                        {pendingCount}
+                                    </Badge>
+                                )}
+                        </Link>
+                    </SidebarMenuSubButton>
+                );
+
+                return (
+                    <SidebarMenuSubItem key={key}>
+                        {isMobile ? (
+                            subButton
+                        ) : (
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    {subButton}
+                                </TooltipTrigger>
+                                <TooltipContent side="right" align="center">
+                                    {item.title}
+                                </TooltipContent>
+                            </Tooltip>
+                        )}
+                    </SidebarMenuSubItem>
+                );
+            })}
+        </>
+    );
 }
 
 // Item aktif di bawah area fade harus ikut terlihat (W5-12), tanpa tertutup
@@ -122,60 +292,29 @@ export function NavMain({
     const allHrefs = useMemo(() => collectNavHrefs(items), [items]);
     const normalizedSearch = normalizeSearch(searchQuery);
     const isSearching = normalizedSearch.length > 0;
+    const resolvedPathname = useMemo(
+        () => resolveNavPathname(location.pathname),
+        [location.pathname],
+    );
 
     // Pencarian menu ponsel: hanya entri yang benar-benar bernavigasi, sehingga
     // setiap hasil bisa diketuk untuk pindah halaman lalu menutup sheet (#679).
     const searchResults = useMemo<NavSearchResult[]>(() => {
         if (!normalizedSearch) return [];
 
-        const results: NavSearchResult[] = [];
-
-        for (const item of items) {
-            const isNavigable = Boolean(item.href && item.href !== '#');
-            if (
-                isNavigable &&
-                !item.children?.length &&
-                normalizeSearch(item.title).includes(normalizedSearch)
-            ) {
-                results.push({
-                    key: `item-${item.title}`,
-                    title: item.title,
-                    href: item.href,
-                    groupTitle: t('nav.platform'),
-                    icon: item.icon,
-                });
-            }
-
-            for (const child of item.children ?? []) {
-                if (!child.href || child.href === '#') continue;
-                if (!normalizeSearch(child.title).includes(normalizedSearch)) {
-                    continue;
-                }
-
-                results.push({
-                    key: `child-${item.title}-${child.title}`,
-                    title: child.title,
-                    href: child.href,
-                    groupTitle: item.title,
-                    icon: child.icon ?? item.icon,
-                });
-            }
-        }
-
-        return results;
+        return collectSearchResults(items, normalizedSearch, t('nav.platform'));
     }, [items, normalizedSearch, t]);
 
     // Grup yang memuat halaman aktif, dipakai akordeon satu-buka di ponsel.
     const activeGroupTitle = useMemo(() => {
-        const resolved = resolveNavPathname(location.pathname);
         return (
             items.find((item) =>
                 item.children?.some((child) =>
-                    pathMatchesNavHref(resolved, child.href),
+                    navItemContainsHref(child, resolvedPathname),
                 ),
             )?.title ?? null
         );
-    }, [items, location.pathname]);
+    }, [items, resolvedPathname]);
 
     const closeOnNavigate = () => {
         if (isMobile) setOpenMobile(false);
@@ -267,11 +406,9 @@ export function NavMain({
                                   }
                                 : {
                                       defaultOpen: item.children.some((child) =>
-                                          pathMatchesNavHref(
-                                              resolveNavPathname(
-                                                  location.pathname,
-                                              ),
-                                              child.href,
+                                          navItemContainsHref(
+                                              child,
+                                              resolvedPathname,
                                           ),
                                       ),
                                   })}
@@ -296,72 +433,14 @@ export function NavMain({
                                 </CollapsibleTrigger>
                                 <CollapsibleContent>
                                     <SidebarMenuSub>
-                                        {item.children.map((subItem) => {
-                                            const subButton = (
-                                                <SidebarMenuSubButton
-                                                    asChild
-                                                    size="sm"
-                                                    isActive={isNavHrefActive(
-                                                        location.pathname,
-                                                        subItem.href,
-                                                        allHrefs,
-                                                    )}
-                                                >
-                                                    <Link
-                                                        to={subItem.href}
-                                                        onClick={
-                                                            closeOnNavigate
-                                                        }
-                                                    >
-                                                        {subItem.icon && (
-                                                            <subItem.icon />
-                                                        )}
-                                                        <span className="min-w-0 flex-1 md:truncate">
-                                                            {subItem.title}
-                                                        </span>
-                                                        {subItem.href ===
-                                                            '/my-approvals' &&
-                                                            pendingCount >
-                                                                0 && (
-                                                                <Badge
-                                                                    variant="destructive-soft"
-                                                                    className={
-                                                                        approvalBadgeClassName
-                                                                    }
-                                                                >
-                                                                    {
-                                                                        pendingCount
-                                                                    }
-                                                                </Badge>
-                                                            )}
-                                                    </Link>
-                                                </SidebarMenuSubButton>
-                                            );
-
-                                            return (
-                                                <SidebarMenuSubItem
-                                                    key={subItem.title}
-                                                >
-                                                    {isMobile ? (
-                                                        subButton
-                                                    ) : (
-                                                        <Tooltip>
-                                                            <TooltipTrigger
-                                                                asChild
-                                                            >
-                                                                {subButton}
-                                                            </TooltipTrigger>
-                                                            <TooltipContent
-                                                                side="right"
-                                                                align="center"
-                                                            >
-                                                                {subItem.title}
-                                                            </TooltipContent>
-                                                        </Tooltip>
-                                                    )}
-                                                </SidebarMenuSubItem>
-                                            );
-                                        })}
+                                        <NavSubItems
+                                            items={item.children}
+                                            pathname={location.pathname}
+                                            allHrefs={allHrefs}
+                                            isMobile={isMobile}
+                                            pendingCount={pendingCount}
+                                            onNavigate={closeOnNavigate}
+                                        />
                                     </SidebarMenuSub>
                                 </CollapsibleContent>
                             </SidebarMenuItem>

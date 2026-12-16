@@ -1902,6 +1902,7 @@ class MenuSeeder extends Seeder
                     'hr_attendance',
                     'hr_leave',
                     'hr_overtime',
+                    'recruitment',
                     'ess',
                     'hr_payroll',
                 ],
