@@ -1,3 +1,4 @@
+import { PageBanner } from '@/components/common/PageBanner';
 import { ComputedSectionsCard } from '@/components/reports/financial/ComputedSectionsCard';
 import { FinancialReportExportButton } from '@/components/reports/financial/FinancialReportExportButton';
 import {
@@ -19,6 +20,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { useTranslation } from '@/contexts/i18n-context';
 import { useExport } from '@/hooks/useExport';
 import { formatCurrency } from '@/lib/utils';
 
@@ -70,6 +72,7 @@ const TOTAL_CELL_CLASS = [
 ].join(' ');
 
 export default function TrialBalance() {
+    const { t } = useTranslation();
     const {
         fiscalYears,
         selectedYearId,
@@ -117,8 +120,12 @@ export default function TrialBalance() {
                     {report.length > 0 && (
                         <FinancialStatusBadge
                             isPositive={isBalanced}
-                            positiveLabel="Balanced"
-                            negativeLabel={`Unbalanced • ${formatCurrency(difference, 0)}`}
+                            positiveLabel={t(
+                                'reports.financial.balance_sheet.balanced',
+                            )}
+                            negativeLabel={`${t(
+                                'reports.financial.balance_sheet.unbalanced',
+                            )} • ${formatCurrency(difference, 0)}`}
                         />
                     )}
                 </FinancialReportHeaderMeta>
@@ -133,7 +140,7 @@ export default function TrialBalance() {
             }
         >
             <div className="flex flex-col gap-3">
-                <div className="overflow-hidden rounded-md border">
+                <div className="overflow-hidden rounded-xl bg-card">
                     <div className="overflow-x-auto">
                         <Table className="md:min-w-[760px]" edgeFade={false}>
                             <TableHeader className="[&_th]:text-muted-foreground">
@@ -141,19 +148,19 @@ export default function TrialBalance() {
                                     <TableHead
                                         className={`w-[52px] md:w-[120px] ${CELL_PADDING_CLASS}`}
                                     >
-                                        Code
+                                        {t('column.code')}
                                     </TableHead>
                                     <TableHead className={NAME_CELL_CLASS}>
-                                        Account Name
+                                        {t('column.account_name')}
                                     </TableHead>
                                     <TableHead className="hidden w-[120px] md:table-cell">
-                                        Type
+                                        {t('column.type')}
                                     </TableHead>
                                     <TableHead className={AMOUNT_HEAD_CLASS}>
-                                        Debit
+                                        {t('column.debit')}
                                     </TableHead>
                                     <TableHead className={AMOUNT_HEAD_CLASS}>
-                                        Credit
+                                        {t('column.credit')}
                                     </TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -164,8 +171,7 @@ export default function TrialBalance() {
                                             colSpan={5}
                                             className="h-24 text-center text-muted-foreground"
                                         >
-                                            No data available for the selected
-                                            fiscal year.
+                                            {t('table.no_data')}
                                         </TableCell>
                                     </TableRow>
                                 ) : (
@@ -222,15 +228,15 @@ export default function TrialBalance() {
                                             colSpan={3}
                                             className="text-right font-semibold"
                                         >
-                                            Total
+                                            {t('column.total')}
                                         </TableCell>
                                         <TableCell
-                                            className={`${TOTAL_CELL_CLASS} ${isBalanced ? '' : 'text-destructive'}`}
+                                            className={`${TOTAL_CELL_CLASS} ${isBalanced ? '' : 'text-destructive-foreground'}`}
                                         >
                                             {formatCurrency(totalDebit, 0)}
                                         </TableCell>
                                         <TableCell
-                                            className={`${TOTAL_CELL_CLASS} ${isBalanced ? '' : 'text-destructive'}`}
+                                            className={`${TOTAL_CELL_CLASS} ${isBalanced ? '' : 'text-destructive-foreground'}`}
                                         >
                                             {formatCurrency(totalCredit, 0)}
                                         </TableCell>
@@ -241,10 +247,15 @@ export default function TrialBalance() {
                     </div>
                 </div>
                 {!isBalanced && report.length > 0 && (
-                    <div className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-                        Trial balance is not balanced. Difference:{' '}
-                        {formatCurrency(difference, 0)}
-                    </div>
+                    <PageBanner
+                        tone="destructive"
+                        title={t('reports.financial.balance_sheet.unbalanced')}
+                    >
+                        {t('reports.financial.balance_sheet.difference')}:{' '}
+                        <span className="font-medium tabular-nums">
+                            {formatCurrency(difference, 0)}
+                        </span>
+                    </PageBanner>
                 )}
             </div>
 

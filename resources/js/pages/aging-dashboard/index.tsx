@@ -81,6 +81,17 @@ export default function AgingDashboard() {
             description="Monitor outstanding receivables and payables bucketed by overdue age."
             descriptionKey="page.aging_dashboard.description"
             breadcrumbs={breadcrumbs}
+            toolbar={
+                data?.branches ? (
+                    <AgingFilters
+                        asOfDate={asOfDate}
+                        branchId={branchId}
+                        branches={data.branches}
+                        onAsOfDateChange={handleAsOfDateChange}
+                        onBranchChange={handleBranchChange}
+                    />
+                ) : undefined
+            }
             isLoading={isLoading}
             isError={isError}
             error={error}
@@ -88,18 +99,6 @@ export default function AgingDashboard() {
             refetch={refetch}
         >
             <div className="space-y-6">
-                {data?.branches ? (
-                    <div className="flex justify-end">
-                        <AgingFilters
-                            asOfDate={asOfDate}
-                            branchId={branchId}
-                            branches={data.branches}
-                            onAsOfDateChange={handleAsOfDateChange}
-                            onBranchChange={handleBranchChange}
-                        />
-                    </div>
-                ) : null}
-
                 <AgingSummaryCards
                     arSummary={data?.ar_summary}
                     apSummary={data?.ap_summary}

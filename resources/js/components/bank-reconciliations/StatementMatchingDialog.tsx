@@ -36,7 +36,6 @@ import type {
     BankReconciliation,
     BankStatementLine,
     BankStatementLineListMeta,
-    BankStatementLineMatchStatus,
     UnmatchedJournalLine,
 } from '@/types/bank-reconciliation';
 import { formatCurrencyByRegionalSettings } from '@/utils/number-format';
@@ -79,13 +78,6 @@ interface AutoMatchResponse {
 }
 
 const currencyOpts = { locale: FORMAT_LOCALE } as const;
-
-const statusBadgeClass: Record<BankStatementLineMatchStatus, string> = {
-    unmatched: '',
-    proposed: 'bg-warning-soft text-warning hover:bg-warning-soft',
-    matched: 'bg-success-soft text-success hover:bg-success-soft',
-    ignored: '',
-};
 
 export const StatementMatchingDialog = memo<StatementMatchingDialogProps>(
     function StatementMatchingDialog({ bankReconciliation, open, onClose }) {
@@ -389,10 +381,10 @@ export const StatementMatchingDialog = memo<StatementMatchingDialogProps>(
                                                     'bank_reconciliation.reference',
                                                 )}
                                             </TableHead>
-                                            <TableHead className="w-[110px] text-right">
+                                            <TableHead className="w-[110px] text-right tabular-nums">
                                                 {t('bank_reconciliation.debit')}
                                             </TableHead>
-                                            <TableHead className="w-[110px] text-right">
+                                            <TableHead className="w-[110px] text-right tabular-nums">
                                                 {t(
                                                     'bank_reconciliation.credit',
                                                 )}
@@ -440,7 +432,7 @@ export const StatementMatchingDialog = memo<StatementMatchingDialogProps>(
                                                         {line.reference_number ??
                                                             '—'}
                                                     </TableCell>
-                                                    <TableCell className="text-right text-sm">
+                                                    <TableCell className="text-right text-sm tabular-nums">
                                                         {Number(
                                                             line.debit_amount,
                                                         ) > 0
@@ -452,7 +444,7 @@ export const StatementMatchingDialog = memo<StatementMatchingDialogProps>(
                                                               )
                                                             : '—'}
                                                     </TableCell>
-                                                    <TableCell className="text-right text-sm">
+                                                    <TableCell className="text-right text-sm tabular-nums">
                                                         {Number(
                                                             line.credit_amount,
                                                         ) > 0
@@ -469,14 +461,14 @@ export const StatementMatchingDialog = memo<StatementMatchingDialogProps>(
                                                             variant={
                                                                 line.match_status ===
                                                                 'matched'
-                                                                    ? 'default'
-                                                                    : 'secondary'
-                                                            }
-                                                            className={
-                                                                statusBadgeClass[
-                                                                    line
-                                                                        .match_status
-                                                                ]
+                                                                    ? 'success'
+                                                                    : line.match_status ===
+                                                                        'proposed'
+                                                                      ? 'warning'
+                                                                      : line.match_status ===
+                                                                          'unmatched'
+                                                                        ? 'neutral'
+                                                                        : 'outline'
                                                             }
                                                         >
                                                             {t(
@@ -618,10 +610,11 @@ export const StatementMatchingDialog = memo<StatementMatchingDialogProps>(
                                     </p>
                                 ) : (
                                     jeLines.map((journalLine) => (
-                                        <button
+                                        <Button
                                             key={journalLine.id}
                                             type="button"
-                                            className="flex w-full items-center justify-between rounded-md border px-3 py-2 text-left text-sm transition-colors hover:bg-muted"
+                                            variant="ghost"
+                                            className="h-auto w-full justify-between gap-3 rounded-md bg-muted/40 px-3 py-2 text-left text-sm font-normal whitespace-normal hover:bg-muted"
                                             onClick={() =>
                                                 void confirmManualMatch(
                                                     journalLine.id,
@@ -649,7 +642,7 @@ export const StatementMatchingDialog = memo<StatementMatchingDialogProps>(
                                                         '—'}
                                                 </p>
                                             </div>
-                                            <span className="font-medium">
+                                            <span className="font-medium tabular-nums">
                                                 {formatCurrencyByRegionalSettings(
                                                     Number(journalLine.debit) >
                                                         0
@@ -662,7 +655,7 @@ export const StatementMatchingDialog = memo<StatementMatchingDialogProps>(
                                                     currencyOpts,
                                                 )}
                                             </span>
-                                        </button>
+                                        </Button>
                                     ))
                                 )}
                             </div>

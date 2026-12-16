@@ -374,13 +374,19 @@ export function FinancialReportPageShell({
     let content: ReactNode;
     if (isLoading) {
         content = (
-            <div className="flex h-full items-center justify-center p-4">
+            <div
+                role="status"
+                className="flex h-full items-center justify-center p-4 text-muted-foreground"
+            >
                 {t('reports.financial.loading')}
             </div>
         );
     } else if (hasError) {
         content = (
-            <div className="flex h-full items-center justify-center p-4 text-destructive">
+            <div
+                role="alert"
+                className="flex h-full items-center justify-center p-4 text-destructive-foreground"
+            >
                 {t('reports.financial.error')}
             </div>
         );
@@ -400,7 +406,7 @@ export function FinancialReportPageShell({
                     }
                     meta={headerMeta}
                     actions={
-                        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+                        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-end sm:justify-end">
                             <div className="flex w-full flex-col gap-1 sm:w-[220px] sm:shrink-0">
                                 <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
                                     {translateOr(

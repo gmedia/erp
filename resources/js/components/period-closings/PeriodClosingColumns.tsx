@@ -124,12 +124,12 @@ export const periodClosingColumns: ColumnDef<PeriodClosing>[] = [
                 .currency;
 
             if (status === 'draft') {
-                return <div className="text-right">-</div>;
+                return <div className="text-right tabular-nums">-</div>;
             }
 
             return (
                 <div
-                    className={`text-right ${Number(netIncome) < 0 ? 'text-destructive' : ''}`}
+                    className={`text-right tabular-nums ${Number(netIncome) < 0 ? 'text-destructive-foreground' : ''}`}
                 >
                     {formatCurrencyByRegionalSettings(netIncome, {
                         locale: FORMAT_LOCALE,

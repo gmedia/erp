@@ -83,7 +83,7 @@ function ReceiptError({ index }: Readonly<{ index: number }>) {
     }
 
     return (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-sm text-destructive-foreground">
             {t(message)}
         </p>
     );
@@ -125,7 +125,7 @@ export function ExpenseClaimLinesEditor() {
                 <div
                     key={field.id}
                     data-testid="expense-claim-line"
-                    className="grid grid-cols-1 gap-3 rounded-md border p-3 md:grid-cols-2"
+                    className="grid grid-cols-1 gap-3 rounded-md bg-muted/30 p-3 md:grid-cols-2"
                 >
                     <AsyncSelectField<CategoryOption>
                         name={`lines.${index}.expense_category_id`}
@@ -175,7 +175,7 @@ export function ExpenseClaimLinesEditor() {
             ))}
 
             {formState.errors.lines?.message && (
-                <p role="alert" className="text-sm text-destructive">
+                <p role="alert" className="text-sm text-destructive-foreground">
                     {t(formState.errors.lines.message)}
                 </p>
             )}

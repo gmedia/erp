@@ -58,7 +58,7 @@ const itemColumns: ViewModalItemsTableColumn<BankReconciliationItem>[] = [
         key: 'reconciled',
         header: 'Reconciled',
         render: (row) => (
-            <Badge variant={row.is_reconciled ? 'default' : 'secondary'}>
+            <Badge variant={row.is_reconciled ? 'success' : 'outline'}>
                 {row.is_reconciled ? 'Yes' : 'No'}
             </Badge>
         ),

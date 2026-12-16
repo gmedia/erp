@@ -635,10 +635,10 @@ export const BankReconciliationWorkspace =
                                                 <TableHead>
                                                     Description
                                                 </TableHead>
-                                                <TableHead className="w-[110px] text-right">
+                                                <TableHead className="w-[110px] text-right tabular-nums">
                                                     Debit
                                                 </TableHead>
-                                                <TableHead className="w-[110px] text-right">
+                                                <TableHead className="w-[110px] text-right tabular-nums">
                                                     Credit
                                                 </TableHead>
                                                 <TableHead className="w-[80px]">
@@ -688,7 +688,7 @@ export const BankReconciliationWorkspace =
                                                         <TableCell className="max-w-[200px] truncate text-sm">
                                                             {item.description}
                                                         </TableCell>
-                                                        <TableCell className="text-right text-sm">
+                                                        <TableCell className="text-right text-sm tabular-nums">
                                                             {item.debit > 0
                                                                 ? formatCurrencyByRegionalSettings(
                                                                       item.debit,
@@ -696,7 +696,7 @@ export const BankReconciliationWorkspace =
                                                                   )
                                                                 : '—'}
                                                         </TableCell>
-                                                        <TableCell className="text-right text-sm">
+                                                        <TableCell className="text-right text-sm tabular-nums">
                                                             {item.credit > 0
                                                                 ? formatCurrencyByRegionalSettings(
                                                                       item.credit,
@@ -711,13 +711,8 @@ export const BankReconciliationWorkspace =
                                                             <Badge
                                                                 variant={
                                                                     item.is_reconciled
-                                                                        ? 'default'
-                                                                        : 'secondary'
-                                                                }
-                                                                className={
-                                                                    item.is_reconciled
-                                                                        ? 'bg-success-soft text-success hover:bg-success-soft'
-                                                                        : undefined
+                                                                        ? 'success'
+                                                                        : 'outline'
                                                                 }
                                                             >
                                                                 {item.is_reconciled
@@ -749,9 +744,10 @@ export const BankReconciliationWorkspace =
                                                                                 <TooltipTrigger
                                                                                     asChild
                                                                                 >
-                                                                                    <button
+                                                                                    <Button
                                                                                         type="button"
-                                                                                        className="max-w-[130px] truncate text-left text-xs font-medium text-info hover:underline"
+                                                                                        variant="link"
+                                                                                        className="h-auto max-w-[130px] justify-start p-0 text-left text-xs font-medium text-info hover:underline"
                                                                                         onClick={() =>
                                                                                             openAssignDialog(
                                                                                                 item.id!,
@@ -763,7 +759,7 @@ export const BankReconciliationWorkspace =
                                                                                                 .account
                                                                                                 .code
                                                                                         }
-                                                                                    </button>
+                                                                                    </Button>
                                                                                 </TooltipTrigger>
                                                                                 <TooltipContent>
                                                                                     {
@@ -908,10 +904,10 @@ export const BankReconciliationWorkspace =
                                                 <TableHead>
                                                     Description
                                                 </TableHead>
-                                                <TableHead className="w-[110px] text-right">
+                                                <TableHead className="w-[110px] text-right tabular-nums">
                                                     Debit
                                                 </TableHead>
-                                                <TableHead className="w-[110px] text-right">
+                                                <TableHead className="w-[110px] text-right tabular-nums">
                                                     Credit
                                                 </TableHead>
                                                 <TableHead className="w-[80px]" />
@@ -969,7 +965,7 @@ export const BankReconciliationWorkspace =
                                                                     .journal_entry
                                                                     .description}
                                                         </TableCell>
-                                                        <TableCell className="text-right text-sm">
+                                                        <TableCell className="text-right text-sm tabular-nums">
                                                             {line.debit > 0
                                                                 ? formatCurrencyByRegionalSettings(
                                                                       line.debit,
@@ -977,7 +973,7 @@ export const BankReconciliationWorkspace =
                                                                   )
                                                                 : '—'}
                                                         </TableCell>
-                                                        <TableCell className="text-right text-sm">
+                                                        <TableCell className="text-right text-sm tabular-nums">
                                                             {line.credit > 0
                                                                 ? formatCurrencyByRegionalSettings(
                                                                       line.credit,

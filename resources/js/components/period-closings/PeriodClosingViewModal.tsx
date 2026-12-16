@@ -9,6 +9,7 @@ import {
     type PeriodClosingAction,
     usePeriodClosingAction,
 } from '@/hooks/usePeriodClosingAction';
+import { statusBadgeVariant } from '@/lib/status-badge';
 import { PeriodClosing } from '@/types/period-closing';
 import { formatDateByRegionalSettings } from '@/utils/date-format';
 import { FORMAT_LOCALE } from '@/utils/formatters';
@@ -19,10 +20,6 @@ interface PeriodClosingViewModalProps {
     item: PeriodClosing | null;
     open: boolean;
     onClose: () => void;
-}
-
-function getStatusVariant(status: PeriodClosing['status']) {
-    return status === 'closed' ? 'default' : 'secondary';
 }
 
 export function PeriodClosingViewModal({
@@ -121,7 +118,7 @@ export function PeriodClosingViewModal({
                 <ViewField
                     label="Status"
                     value={
-                        <Badge variant={getStatusVariant(view.status)}>
+                        <Badge variant={statusBadgeVariant(view.status)}>
                             <StatusText status={view.status} />
                         </Badge>
                     }

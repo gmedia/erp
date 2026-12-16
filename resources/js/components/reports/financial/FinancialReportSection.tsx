@@ -164,9 +164,14 @@ function AccountRow({
                     hasChildren && 'bg-muted/20 font-semibold',
                 )}
             >
-                <button
+                <Button
                     type="button"
-                    className="flex min-w-[10rem] flex-1 cursor-pointer items-start gap-2 text-left md:items-center"
+                    variant="ghost"
+                    className={cn(
+                        'h-auto min-w-[10rem] flex-1 items-start justify-start gap-2 rounded-md px-0 py-0 text-left text-sm whitespace-normal hover:bg-transparent md:items-center',
+                        hasChildren ? 'font-semibold' : 'font-normal',
+                    )}
+                    aria-expanded={hasChildren ? expanded : undefined}
                     onClick={() => hasChildren && setExpanded(!expanded)}
                     style={{
                         paddingLeft: `${depth * (isMobile && compactIndent ? 0.375 : 1.5)}rem`,
@@ -179,7 +184,7 @@ function AccountRow({
                     <span className="min-w-0 break-normal md:truncate">
                         {node.name}
                     </span>
-                </button>
+                </Button>
                 <div className="flex shrink-0 gap-2 text-right tabular-nums sm:gap-4">
                     <div
                         className={cn(
@@ -283,11 +288,11 @@ export function FinancialReportSection({
     };
 
     return (
-        <Card className="mb-6 min-w-0">
+        <Card className="min-w-0">
             <CardHeader className="pb-2">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex flex-wrap items-center gap-2">
-                        <CardTitle className="flex items-center gap-1.5 text-lg">
+                        <CardTitle className="flex items-center gap-1.5 text-base font-semibold">
                             {sectionTitle}
                             {hintKey ? <HelpHint term={hintKey} /> : null}
                         </CardTitle>
@@ -364,7 +369,7 @@ export function FinancialReportSection({
                         {t('reports.financial.no_accounts')}
                     </div>
                 ) : (
-                    <div className="overflow-hidden rounded-md border">
+                    <div className="overflow-hidden rounded-lg bg-background">
                         <div className="max-h-[60vh] w-full min-w-0 overflow-auto">
                             <div
                                 className={cn(

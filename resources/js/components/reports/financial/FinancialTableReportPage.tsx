@@ -1,4 +1,5 @@
 import { AsyncSelect } from '@/components/common/AsyncSelect';
+import { PageHeader } from '@/components/common/PageHeader';
 import { ReportPageDescription } from '@/components/common/ReportDataTablePage';
 import { LabelText, TranslatedText } from '@/components/common/TranslatedText';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -30,7 +31,10 @@ import { Helmet } from 'react-helmet-async';
 import { useSearchParams } from 'react-router-dom';
 
 import type { ComputedSection } from './ComputedSectionsCard';
-import type { FinancialReportFiscalYear } from './FinancialReportPageShell';
+import {
+    translateOr,
+    type FinancialReportFiscalYear,
+} from './FinancialReportPageShell';
 
 type BreadcrumbItem = {
     title: string;
@@ -263,75 +267,117 @@ export function SingleYearFinancialReportPageShell({
     let content: ReactNode;
     if (isLoading) {
         content = (
-            <div className="flex h-full items-center justify-center p-4">
-                Loading report...
+            <div
+                role="status"
+                className="flex h-full items-center justify-center p-4 text-muted-foreground"
+            >
+                {t('reports.financial.loading')}
             </div>
         );
     } else if (hasError) {
         content = (
-            <div className="flex h-full items-center justify-center p-4 text-destructive">
-                Error loading report.
+            <div
+                role="alert"
+                className="flex h-full items-center justify-center p-4 text-destructive-foreground"
+            >
+                {t('reports.financial.error')}
             </div>
         );
     } else {
         content = (
             <div className="flex w-full flex-col gap-3 p-4">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex flex-col gap-1">
-                        <h1 className="text-2xl font-bold tracking-tight">
-                            {title}
-                        </h1>
-                        {descriptionKey ? (
-                            <p className="text-sm text-muted-foreground md:text-base">
-                                <ReportPageDescription
-                                    descriptionKey={descriptionKey}
-                                />
-                            </p>
-                        ) : description ? (
-                            <p className="text-sm text-muted-foreground md:text-base">
-                                {description}
-                            </p>
-                        ) : null}
-                        {headerMeta}
-                    </div>
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
-                        <div className="w-full sm:w-[240px]">
-                            <Select
-                                value={String(selectedYearId)}
-                                onValueChange={onYearChange}
-                            >
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Select Fiscal Year" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {fiscalYears.map((fiscalYear) => (
-                                        <SelectItem
-                                            key={fiscalYear.id}
-                                            value={String(fiscalYear.id)}
-                                        >
-                                            {fiscalYear.name} ·{' '}
-                                            {formatStatusLabel(
-                                                fiscalYear.status,
+                <PageHeader
+                    title={title}
+                    description={
+                        descriptionKey ? (
+                            <ReportPageDescription
+                                descriptionKey={descriptionKey}
+                            />
+                        ) : (
+                            description
+                        )
+                    }
+                    meta={headerMeta}
+                    actions={
+                        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-end sm:justify-end">
+                            <div className="flex w-full flex-col gap-1 sm:w-[220px] sm:shrink-0">
+                                <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
+                                    <LabelText
+                                        label={{
+                                            key: 'column.fiscal_year',
+                                            fallback: 'Fiscal Year',
+                                        }}
+                                    />
+                                </span>
+                                <Select
+                                    value={String(selectedYearId)}
+                                    onValueChange={onYearChange}
+                                >
+                                    <SelectTrigger
+                                        aria-label={translateOr(
+                                            t,
+                                            'column.fiscal_year',
+                                            'Fiscal Year',
+                                        )}
+                                    >
+                                        <SelectValue
+                                            placeholder={translateOr(
+                                                t,
+                                                'column.fiscal_year',
+                                                'Fiscal Year',
                                             )}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        {onBranchChange && (
-                            <div className="w-full sm:w-[200px]">
-                                <AsyncSelect
-                                    url="/api/branches"
-                                    placeholder="All Branches"
-                                    value={branchId ?? ''}
-                                    onValueChange={onBranchChange}
-                                    label="Branch"
-                                />
+                                        />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {fiscalYears.map((fiscalYear) => (
+                                            <SelectItem
+                                                key={fiscalYear.id}
+                                                value={String(fiscalYear.id)}
+                                            >
+                                                {fiscalYear.name} ·{' '}
+                                                {translateOr(
+                                                    t,
+                                                    `reports.financial.fiscal_status.${fiscalYear.status}`,
+                                                    formatStatusLabel(
+                                                        fiscalYear.status,
+                                                    ),
+                                                )}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
                             </div>
-                        )}
-                        {headerActions}
-                    </div>
-                </div>
+                            {onBranchChange && (
+                                <div className="flex w-full flex-col gap-1 sm:w-[200px] sm:shrink-0">
+                                    <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
+                                        <LabelText
+                                            label={{
+                                                key: 'column.branch',
+                                                fallback: 'Branch',
+                                            }}
+                                        />
+                                    </span>
+                                    <AsyncSelect
+                                        url="/api/branches"
+                                        placeholder={translateOr(
+                                            t,
+                                            'column.all_branches',
+                                            'All Branches',
+                                        )}
+                                        value={branchId ?? ''}
+                                        onValueChange={onBranchChange}
+                                        label={translateOr(
+                                            t,
+                                            'column.branch',
+                                            'Branch',
+                                        )}
+                                    />
+                                </div>
+                            )}
+                            {headerActions}
+                        </div>
+                    }
+                />
 
                 {preContent}
                 {children}
@@ -371,10 +417,12 @@ export function FinancialTableCard<TItem extends FinancialTableRow>({
     return (
         <Card className="flex-1">
             <CardHeader>
-                <CardTitle>{title}</CardTitle>
+                <CardTitle className="text-base font-semibold">
+                    {title}
+                </CardTitle>
             </CardHeader>
             <CardContent>
-                <div className="overflow-hidden rounded-md border">
+                <div className="overflow-hidden rounded-lg bg-background">
                     <div className="overflow-x-auto">
                         <ScrollArea className={scrollAreaClassName}>
                             <Table className="min-w-[640px] md:min-w-[760px]">
@@ -436,7 +484,6 @@ export function FinancialTableCard<TItem extends FinancialTableRow>({
                                                 <TableRow
                                                     key={item.id}
                                                     className={cn(
-                                                        'odd:bg-muted/10',
                                                         hasChildren &&
                                                             'bg-muted/20 font-medium',
                                                     )}

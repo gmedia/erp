@@ -12,6 +12,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useTranslation } from '@/contexts/i18n-context';
+import { statusBadgeVariant } from '@/lib/status-badge';
 import { JournalEntry } from '@/types/journal-entry';
 import { formatDateByRegionalSettings } from '@/utils/date-format';
 import { FORMAT_LOCALE } from '@/utils/formatters';
@@ -21,17 +22,6 @@ interface JournalEntryViewModalProps {
     item: JournalEntry | null;
     open: boolean;
     onClose: () => void;
-}
-
-function getJournalStatusVariant(status: JournalEntry['status']) {
-    if (status === 'posted') {
-        return 'default';
-    }
-    if (status === 'draft') {
-        return 'secondary';
-    }
-
-    return 'destructive';
 }
 
 export function JournalEntryViewModal({
@@ -88,9 +78,7 @@ export function JournalEntryViewModal({
                             <p className="text-sm font-medium text-muted-foreground">
                                 {tr('column.status', 'Status')}
                             </p>
-                            <Badge
-                                variant={getJournalStatusVariant(item.status)}
-                            >
+                            <Badge variant={statusBadgeVariant(item.status)}>
                                 <StatusText status={item.status} />
                             </Badge>
                         </div>
@@ -115,10 +103,10 @@ export function JournalEntryViewModal({
                                     <TableHead>
                                         {tr('column.department', 'Department')}
                                     </TableHead>
-                                    <TableHead className="text-right">
+                                    <TableHead className="text-right tabular-nums">
                                         {tr('column.debit', 'Debit')}
                                     </TableHead>
-                                    <TableHead className="text-right">
+                                    <TableHead className="text-right tabular-nums">
                                         {tr('column.credit', 'Credit')}
                                     </TableHead>
                                     <TableHead>
@@ -141,13 +129,13 @@ export function JournalEntryViewModal({
                                         <TableCell>
                                             {line.department_name || '-'}
                                         </TableCell>
-                                        <TableCell className="text-right">
+                                        <TableCell className="text-right tabular-nums">
                                             {formatCurrencyByRegionalSettings(
                                                 line.debit,
                                                 { locale: FORMAT_LOCALE },
                                             )}
                                         </TableCell>
-                                        <TableCell className="text-right">
+                                        <TableCell className="text-right tabular-nums">
                                             {formatCurrencyByRegionalSettings(
                                                 line.credit,
                                                 { locale: FORMAT_LOCALE },
@@ -163,13 +151,13 @@ export function JournalEntryViewModal({
                                         {tr('column.total', 'Total')}
                                     </TableCell>
                                     <TableCell></TableCell>
-                                    <TableCell className="text-right font-bold">
+                                    <TableCell className="text-right font-bold tabular-nums">
                                         {formatCurrencyByRegionalSettings(
                                             item.total_debit,
                                             { locale: FORMAT_LOCALE },
                                         )}
                                     </TableCell>
-                                    <TableCell className="text-right font-bold">
+                                    <TableCell className="text-right font-bold tabular-nums">
                                         {formatCurrencyByRegionalSettings(
                                             item.total_credit,
                                             { locale: FORMAT_LOCALE },

@@ -508,7 +508,7 @@ export const ReportConfigurationForm = memo<ReportConfigurationFormProps>(
                                                                 remove(index)
                                                             }
                                                         >
-                                                            <Trash className="h-4 w-4 text-destructive" />
+                                                            <Trash className="h-4 w-4 text-destructive-foreground" />
                                                         </Button>
                                                     </TableCell>
                                                 </TableRow>

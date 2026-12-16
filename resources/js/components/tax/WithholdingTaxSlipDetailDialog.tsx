@@ -15,7 +15,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/contexts/i18n-context';
 import { type WithholdingTaxSlip } from '@/types/tax';
-import { formatRupiah } from '@/utils/formatters';
+import { formatCurrency } from '@/utils/formatters';
 
 export interface WithholdingTaxSlipDetailActions {
     canEdit: boolean;
@@ -54,7 +54,7 @@ function WithholdingTaxSlipDetailFooter({
             {actions.canDelete && canDeleteWithholdingTaxSlip(slip) && (
                 <Button
                     type="button"
-                    variant="destructive"
+                    variant="destructive-soft"
                     onClick={() => actions.onDelete(slip)}
                 >
                     <TranslatedText k="common.delete" fallback="Delete" />
@@ -126,11 +126,11 @@ export const WithholdingTaxSlipDetailDialog =
                         />
                         <ViewField
                             label={t('withholding_tax_slips.dpp')}
-                            value={formatRupiah(slip.dpp_amount)}
+                            value={formatCurrency(slip.dpp_amount)}
                         />
                         <ViewField
                             label={t('withholding_tax_slips.withholding')}
-                            value={formatRupiah(slip.withholding_amount_idr)}
+                            value={formatCurrency(slip.withholding_amount_idr)}
                         />
                         <ViewField
                             label={t('withholding_tax_slips.npwp')}

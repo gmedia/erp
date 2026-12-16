@@ -39,7 +39,7 @@ export const AgingFilters = memo<AgingFiltersProps>(function AgingFilters({
     });
 
     return (
-        <div className="flex w-full flex-wrap items-center justify-end gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
             <div className="w-full min-w-0 sm:w-auto sm:shrink-0">
                 <FilterDatePicker
                     label={asOfLabel}
