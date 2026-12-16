@@ -26,6 +26,7 @@ export interface StaleEntity {
     entity_id: number;
     current_state: {
         name: string;
+        code?: string;
         color: string;
     };
     days_in_state: number;

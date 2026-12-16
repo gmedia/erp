@@ -108,22 +108,16 @@ export default function PipelineDashboard() {
                     isLoading={isLoadingData}
                 />
 
-                <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
-                    <div className="min-w-0 lg:col-span-1">
-                        <StateDistributionChart
-                            data={summaryData}
-                            isLoading={isLoadingData}
-                        />
-                    </div>
+                <StateDistributionChart
+                    data={summaryData}
+                    isLoading={isLoadingData}
+                />
 
-                    <div className="min-w-0 lg:col-span-3">
-                        <StaleEntitiesTable
-                            data={staleEntitiesData}
-                            isLoading={isLoadingData}
-                            staleDaysThreshold={filters.stale_days || 7}
-                        />
-                    </div>
-                </div>
+                <StaleEntitiesTable
+                    data={staleEntitiesData}
+                    isLoading={isLoadingData}
+                    staleDaysThreshold={filters.stale_days || 7}
+                />
             </div>
         </DashboardPageShell>
     );
