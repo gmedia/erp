@@ -112,7 +112,7 @@ function MetricValue({
         <div className="text-right tabular-nums">
             {formatNumber(value, { maximumFractionDigits })}
             {utilization !== null && utilization !== '' ? (
-                <span className="text-muted-foreground ml-1 text-xs">
+                <span className="ml-1 text-xs text-muted-foreground">
                     {percent(utilization)}
                 </span>
             ) : null}
@@ -128,12 +128,12 @@ function SummaryCard({
     return (
         <Card className="py-0">
             <CardContent className="space-y-1 p-4">
-                <div className="text-muted-foreground text-sm">{label}</div>
-                <div className="whitespace-nowrap text-2xl font-semibold tabular-nums">
+                <div className="text-sm text-muted-foreground">{label}</div>
+                <div className="text-2xl font-semibold whitespace-nowrap tabular-nums">
                     {value}
                 </div>
                 {hint ? (
-                    <div className="text-muted-foreground text-xs">{hint}</div>
+                    <div className="text-xs text-muted-foreground">{hint}</div>
                 ) : null}
             </CardContent>
         </Card>
@@ -221,10 +221,10 @@ export default function WmsBinOccupancyReportPage() {
                 },
                 cell: ({ row }) => (
                     <div className="min-w-0">
-                        <div className="text-foreground font-medium">
+                        <div className="font-medium text-foreground">
                             {row.original.bin_code}
                         </div>
-                        <div className="text-muted-foreground truncate text-xs">
+                        <div className="truncate text-xs text-muted-foreground">
                             {row.original.warehouse?.code ?? ''}{' '}
                             {row.original.zone?.code ?? ''}{' '}
                             {row.original.rack?.code ?? ''}

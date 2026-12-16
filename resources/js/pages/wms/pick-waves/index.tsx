@@ -208,12 +208,12 @@ export default function WmsPickWavesPage() {
                     );
 
                     return (
-                        <div className="min-w-0 max-w-56">
+                        <div className="max-w-56 min-w-0">
                             <div className="truncate" title={createdAt}>
                                 {createdAt}
                             </div>
                             <div
-                                className="text-muted-foreground truncate text-xs"
+                                className="truncate text-xs text-muted-foreground"
                                 title={releasedAt}
                             >
                                 {t('page.wms_pick_waves.released_at')}:{' '}

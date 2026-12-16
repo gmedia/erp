@@ -194,7 +194,7 @@ export default function SubcontractOrdersPage() {
                     mobileLabel: t('page.subcontract_orders.order_number'),
                 },
                 cell: ({ row }) => (
-                    <div className="text-foreground font-medium">
+                    <div className="font-medium text-foreground">
                         {row.original.order_number}
                     </div>
                 ),
@@ -248,7 +248,7 @@ export default function SubcontractOrdersPage() {
                     mobileLabel: t('page.subcontract_orders.due_date'),
                 },
                 cell: ({ row }) => (
-                    <div className="whitespace-nowrap text-xs">
+                    <div className="text-xs whitespace-nowrap">
                         {formatDate(row.original.due_date, { fallback: '—' })}
                     </div>
                 ),
@@ -549,14 +549,14 @@ export default function SubcontractOrdersPage() {
 
                     {viewing.items.length > 0 ? (
                         <div className="mt-4 space-y-2">
-                            <div className="text-muted-foreground text-xs font-medium">
+                            <div className="text-xs font-medium text-muted-foreground">
                                 {t('page.subcontract_orders.items')}
                             </div>
                             <div className="space-y-1">
                                 {viewing.items.map((item) => (
                                     <div
                                         key={item.id}
-                                        className="bg-secondary/40 flex justify-between gap-2 rounded-md px-3 py-2 text-sm"
+                                        className="flex justify-between gap-2 rounded-md bg-secondary/40 px-3 py-2 text-sm"
                                     >
                                         <span className="min-w-0 truncate">
                                             {item.product.code} —{' '}

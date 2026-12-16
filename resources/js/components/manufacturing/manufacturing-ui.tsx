@@ -77,9 +77,9 @@ export function ManufacturingEmptyState({
 }: Readonly<{ title: string; description?: string }>) {
     return (
         <div className="flex flex-col items-center gap-1 py-6 text-center">
-            <p className="text-foreground text-sm font-medium">{title}</p>
+            <p className="text-sm font-medium text-foreground">{title}</p>
             {description ? (
-                <p className="text-muted-foreground max-w-md text-sm">
+                <p className="max-w-md text-sm text-muted-foreground">
                     {description}
                 </p>
             ) : null}
@@ -268,11 +268,11 @@ export function ManufacturingSection({
         <section className="space-y-3">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h2 className="text-foreground text-sm font-semibold">
+                    <h2 className="text-sm font-semibold text-foreground">
                         {title}
                     </h2>
                     {description ? (
-                        <p className="text-muted-foreground text-xs">
+                        <p className="text-xs text-muted-foreground">
                             {description}
                         </p>
                     ) : null}

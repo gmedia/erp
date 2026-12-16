@@ -98,10 +98,10 @@ export default function CapacityRequirementsPlanningPage() {
                 },
                 cell: ({ row }) => (
                     <div className="min-w-0">
-                        <div className="text-foreground font-medium">
+                        <div className="font-medium text-foreground">
                             {row.original.code}
                         </div>
-                        <div className="text-muted-foreground max-w-56 truncate text-xs">
+                        <div className="max-w-56 truncate text-xs text-muted-foreground">
                             {row.original.name}
                         </div>
                     </div>
@@ -161,7 +161,7 @@ export default function CapacityRequirementsPlanningPage() {
                 },
                 cell: ({ row }) =>
                     row.original.orders.length === 0 ? (
-                        <span className="text-muted-foreground text-xs">
+                        <span className="text-xs text-muted-foreground">
                             {t('page.manufacturing_crp.no_orders')}
                         </span>
                     ) : (

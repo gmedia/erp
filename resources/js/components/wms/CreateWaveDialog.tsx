@@ -251,7 +251,7 @@ export function CreateWaveDialog({
                                     )}
                                     {!binsQuery.isLoading &&
                                         (binsQuery.data ?? []).length === 0 && (
-                                            <p className="text-muted-foreground p-2 text-xs">
+                                            <p className="p-2 text-xs text-muted-foreground">
                                                 {t(
                                                     'page.wms_pick_waves.no_active_bins',
                                                 )}
@@ -271,7 +271,7 @@ export function CreateWaveDialog({
                                 </SelectContent>
                             </Select>
                             {pickingMode === 'batch' && (
-                                <p className="text-muted-foreground text-xs">
+                                <p className="text-xs text-muted-foreground">
                                     {t(
                                         'page.wms_pick_waves.staging_bin_required_hint',
                                     )}
@@ -285,20 +285,20 @@ export function CreateWaveDialog({
                             <Label>
                                 {t('page.wms_pick_waves.delivery_orders')}
                             </Label>
-                            <span className="text-muted-foreground text-xs">
+                            <span className="text-xs text-muted-foreground">
                                 {t('page.wms_pick_waves.selected_count', {
                                     count: String(selectedOrders.length),
                                 })}
                             </span>
                         </div>
 
-                        <ScrollArea className="bg-secondary/40 h-64 rounded-lg p-2">
+                        <ScrollArea className="h-64 rounded-lg bg-secondary/40 p-2">
                             {ordersQuery.isLoading ? (
-                                <p className="text-muted-foreground p-3 text-sm">
+                                <p className="p-3 text-sm text-muted-foreground">
                                     {t('common.loading')}
                                 </p>
                             ) : (ordersQuery.data ?? []).length === 0 ? (
-                                <p className="text-muted-foreground p-3 text-sm">
+                                <p className="p-3 text-sm text-muted-foreground">
                                     {t(
                                         'page.wms_pick_waves.no_eligible_orders',
                                     )}
@@ -308,7 +308,7 @@ export function CreateWaveDialog({
                                     {(ordersQuery.data ?? []).map((order) => (
                                         <label
                                             key={order.id}
-                                            className="hover:bg-accent flex cursor-pointer items-center gap-3 rounded-md p-2"
+                                            className="flex cursor-pointer items-center gap-3 rounded-md p-2 hover:bg-accent"
                                         >
                                             <Checkbox
                                                 checked={selectedOrders.includes(
@@ -322,7 +322,7 @@ export function CreateWaveDialog({
                                                 <span className="block truncate text-sm font-medium">
                                                     {order.delivery_number}
                                                 </span>
-                                                <span className="text-muted-foreground block truncate text-xs">
+                                                <span className="block truncate text-xs text-muted-foreground">
                                                     {order.customer_name ?? '—'}{' '}
                                                     ·{' '}
                                                     {formatDate(

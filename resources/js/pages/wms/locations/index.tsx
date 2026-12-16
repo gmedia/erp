@@ -141,7 +141,7 @@ function locationColumn(
                 <div
                     className={
                         primary
-                            ? 'text-foreground font-medium'
+                            ? 'font-medium text-foreground'
                             : 'max-w-56 truncate'
                     }
                     title={text}

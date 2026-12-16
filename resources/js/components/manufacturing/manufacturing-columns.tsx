@@ -18,7 +18,7 @@ export function manufacturingIdentityColumn<T>(
             mobileLabel: label,
         },
         cell: ({ row }) => (
-            <div className="text-foreground font-medium">
+            <div className="font-medium text-foreground">
                 {String(row.original[accessorKey])}
             </div>
         ),
