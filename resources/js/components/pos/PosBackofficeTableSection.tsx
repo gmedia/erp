@@ -119,6 +119,7 @@ type PosBackofficeTableSectionProps<T> = {
     onDelete?: (item: T) => void;
     onView?: (item: T) => void;
     getExtraActionItems?: (item: T) => ReactNode[];
+    defaultColumnVisibility?: Record<string, boolean>;
 };
 
 /**
@@ -138,12 +139,13 @@ export function PosBackofficeTableSection<T>({
     onDelete,
     onView,
     getExtraActionItems,
+    defaultColumnVisibility,
 }: Readonly<PosBackofficeTableSectionProps<T>>) {
     const { t } = useTranslation();
     const response = list.data;
 
     return (
-        <div className="flex w-full flex-col gap-3 overflow-x-auto p-4 max-md:gap-0.5 max-md:px-2 max-md:py-1">
+        <div className="flex w-full min-w-0 flex-col gap-3 p-4 max-md:gap-0.5 max-md:px-2 max-md:py-1">
             <PageHeader title={title} description={description} />
 
             <DataTable<T>
@@ -169,6 +171,7 @@ export function PosBackofficeTableSection<T>({
                 entityName={entityName}
                 searchPlaceholder={searchPlaceholder}
                 exportEndpoint=""
+                defaultColumnVisibility={defaultColumnVisibility}
                 emptyState={
                     list.isError ? (
                         <div className="flex flex-col items-center gap-2 py-6">

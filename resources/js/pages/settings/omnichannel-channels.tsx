@@ -124,6 +124,45 @@ export default function OmnichannelChannelsSettingsPage() {
 
     const hasRowActions = canEdit || canDelete || canTest;
 
+    const renderActions = (channel: OmnichannelChannel) => (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t('page.omnichannel_channels.actions')}
+                >
+                    <MoreHorizontal className="size-4" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+                <DropdownMenuLabel>
+                    {t('page.omnichannel_channels.actions')}
+                </DropdownMenuLabel>
+                {canEdit && (
+                    <DropdownMenuItem onClick={() => openEdit(channel)}>
+                        {t('page.omnichannel_channels.edit')}
+                    </DropdownMenuItem>
+                )}
+                {canTest && (
+                    <DropdownMenuItem
+                        onClick={() => testConnection.mutate(channel.ulid)}
+                    >
+                        {t('page.omnichannel_channels.test_connection')}
+                    </DropdownMenuItem>
+                )}
+                {canDelete && (
+                    <DropdownMenuItem
+                        className="text-destructive-foreground focus:text-destructive-foreground"
+                        onClick={() => setDeleting(channel)}
+                    >
+                        {t('page.omnichannel_channels.delete')}
+                    </DropdownMenuItem>
+                )}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+
     return (
         <>
             <Helmet>
@@ -187,7 +226,7 @@ export default function OmnichannelChannelsSettingsPage() {
                             )}
                         </div>
 
-                        <div className="rounded-xl bg-card">
+                        <div className="hidden rounded-xl bg-card md:block">
                             <Table>
                                 <TableHeader>
                                     <TableRow>
@@ -315,68 +354,7 @@ export default function OmnichannelChannelsSettingsPage() {
                                                 </TableCell>
                                                 {hasRowActions && (
                                                     <TableCell className="sticky right-0 bg-card text-right">
-                                                        <DropdownMenu>
-                                                            <DropdownMenuTrigger
-                                                                asChild
-                                                            >
-                                                                <Button
-                                                                    variant="ghost"
-                                                                    size="icon"
-                                                                    aria-label={t(
-                                                                        'page.omnichannel_channels.actions',
-                                                                    )}
-                                                                >
-                                                                    <MoreHorizontal className="size-4" />
-                                                                </Button>
-                                                            </DropdownMenuTrigger>
-                                                            <DropdownMenuContent align="end">
-                                                                <DropdownMenuLabel>
-                                                                    {t(
-                                                                        'page.omnichannel_channels.actions',
-                                                                    )}
-                                                                </DropdownMenuLabel>
-                                                                {canEdit && (
-                                                                    <DropdownMenuItem
-                                                                        onClick={() =>
-                                                                            openEdit(
-                                                                                channel,
-                                                                            )
-                                                                        }
-                                                                    >
-                                                                        {t(
-                                                                            'page.omnichannel_channels.edit',
-                                                                        )}
-                                                                    </DropdownMenuItem>
-                                                                )}
-                                                                {canTest && (
-                                                                    <DropdownMenuItem
-                                                                        onClick={() =>
-                                                                            testConnection.mutate(
-                                                                                channel.ulid,
-                                                                            )
-                                                                        }
-                                                                    >
-                                                                        {t(
-                                                                            'page.omnichannel_channels.test_connection',
-                                                                        )}
-                                                                    </DropdownMenuItem>
-                                                                )}
-                                                                {canDelete && (
-                                                                    <DropdownMenuItem
-                                                                        className="text-destructive-foreground focus:text-destructive-foreground"
-                                                                        onClick={() =>
-                                                                            setDeleting(
-                                                                                channel,
-                                                                            )
-                                                                        }
-                                                                    >
-                                                                        {t(
-                                                                            'page.omnichannel_channels.delete',
-                                                                        )}
-                                                                    </DropdownMenuItem>
-                                                                )}
-                                                            </DropdownMenuContent>
-                                                        </DropdownMenu>
+                                                        {renderActions(channel)}
                                                     </TableCell>
                                                 )}
                                             </TableRow>
@@ -384,6 +362,100 @@ export default function OmnichannelChannelsSettingsPage() {
                                     )}
                                 </TableBody>
                             </Table>
+                        </div>
+
+                        <div
+                            className="grid gap-2 md:hidden"
+                            data-testid="omnichannel-channel-cards"
+                        >
+                            {channelsQuery.isLoading ? (
+                                <div className="rounded-xl bg-card p-6 text-center text-sm text-muted-foreground">
+                                    {t('common.loading')}
+                                </div>
+                            ) : channels.length === 0 ? (
+                                <div className="rounded-xl bg-card p-6 text-center text-sm text-muted-foreground">
+                                    {t('page.omnichannel_channels.empty')}
+                                </div>
+                            ) : (
+                                channels.map((channel) => (
+                                    <article
+                                        key={channel.ulid}
+                                        className="min-w-0 rounded-xl bg-card p-4"
+                                    >
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="min-w-0 flex-1 space-y-0.5">
+                                                <p className="truncate font-medium">
+                                                    {channel.name}
+                                                </p>
+                                                <p className="truncate text-xs text-muted-foreground">
+                                                    {channel.branch?.name ??
+                                                        t(
+                                                            'page.omnichannel_channels.not_set',
+                                                        )}
+                                                </p>
+                                            </div>
+                                            {hasRowActions && (
+                                                <div className="shrink-0">
+                                                    {renderActions(channel)}
+                                                </div>
+                                            )}
+                                        </div>
+                                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                            <Badge variant="outline">
+                                                {t(
+                                                    omnichannelChannelTypeKey(
+                                                        channel.channel_type,
+                                                    ),
+                                                )}
+                                            </Badge>
+                                            <Badge
+                                                variant={
+                                                    channel.is_active
+                                                        ? 'success'
+                                                        : 'secondary'
+                                                }
+                                            >
+                                                {channel.is_active
+                                                    ? t(
+                                                          'page.omnichannel_channels.status_active',
+                                                      )
+                                                    : t(
+                                                          'page.omnichannel_channels.status_inactive',
+                                                      )}
+                                            </Badge>
+                                            <Badge
+                                                variant={
+                                                    channel.has_credentials
+                                                        ? 'success'
+                                                        : 'outline'
+                                                }
+                                            >
+                                                {channel.has_credentials
+                                                    ? t(
+                                                          'page.omnichannel_channels.credentials_configured',
+                                                      )
+                                                    : t(
+                                                          'page.omnichannel_channels.credentials_missing',
+                                                      )}
+                                            </Badge>
+                                        </div>
+                                        <dl className="mt-3 flex items-baseline justify-between gap-3 text-xs">
+                                            <dt className="shrink-0 text-muted-foreground">
+                                                {t(
+                                                    'page.omnichannel_channels.column_updated_at',
+                                                )}
+                                            </dt>
+                                            <dd className="min-w-0 truncate text-right text-muted-foreground tabular-nums">
+                                                {channel.updated_at
+                                                    ? formatDateTime(
+                                                          channel.updated_at,
+                                                      )
+                                                    : '-'}
+                                            </dd>
+                                        </dl>
+                                    </article>
+                                ))
+                            )}
                         </div>
 
                         <DataTablePagination

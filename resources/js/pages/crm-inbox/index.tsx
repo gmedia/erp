@@ -27,20 +27,15 @@ export default function CrmInboxPage() {
     const [selectedUlid, setSelectedUlid] = useState<string | null>(null);
     const [linkOpen, setLinkOpen] = useState(false);
 
-    const {
-        filters,
-        pagination,
-        handleFilterChange,
-        handlePageChange,
-        handlePageSizeChange,
-    } = useCrudFilters({
-        initialFilters: {
-            search: '',
-            status: '',
-            channel: '',
-            assigned_user_id: '',
-        },
-    });
+    const { filters, pagination, handleFilterChange, handlePageChange } =
+        useCrudFilters({
+            initialFilters: {
+                search: '',
+                status: '',
+                channel: '',
+                assigned_user_id: '',
+            },
+        });
 
     const conversationParams = useMemo(
         () => ({
@@ -164,7 +159,6 @@ export default function CrmInboxPage() {
                         }
                         onFiltersChange={handleFilterChange}
                         onPageChange={handlePageChange}
-                        onPageSizeChange={handlePageSizeChange}
                         onRetry={() => void conversationsQuery.refetch()}
                     />
                 </section>

@@ -107,7 +107,7 @@ export const SummaryCards = memo<SummaryCardsProps>(function SummaryCards({
 
     if (isLoading || !data) {
         return (
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {[
                     'summary-1',
                     'summary-2',
@@ -237,12 +237,12 @@ export const SummaryCards = memo<SummaryCardsProps>(function SummaryCards({
     ];
 
     return (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-12">
             {cards.map((card, index) => (
                 <div
                     key={card.title}
                     className={cn(
-                        index === cards.length - 1 && 'col-span-2',
+                        index === cards.length - 1 && 'sm:col-span-2',
                         index < 4 ? 'lg:col-span-3' : 'lg:col-span-4',
                     )}
                 >
@@ -252,7 +252,7 @@ export const SummaryCards = memo<SummaryCardsProps>(function SummaryCards({
                         formattedValue={card.formattedValue}
                         iconColor={card.iconColor}
                         valueClassName={cn(
-                            'text-base whitespace-nowrap sm:text-xl',
+                            'text-xl whitespace-nowrap sm:text-2xl',
                             card.valueClassName,
                         )}
                     >
