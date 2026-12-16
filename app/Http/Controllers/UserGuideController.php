@@ -224,7 +224,7 @@ class UserGuideController extends Controller
                 continue;
             }
 
-            if ($inList && $current !== null && preg_match('/^\s{2,}(\S.*)$/', $line, $matches) === 1) {
+            if ($inList && preg_match('/^\s{2,}(\S.*)$/', $line, $matches) === 1) {
                 $current .= ' ' . $matches[1];
 
                 continue;
