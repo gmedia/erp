@@ -28,6 +28,7 @@ import {
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
 import { createActionsColumn } from '@/utils/columns';
+import { formatNumber } from '@/utils/formatters';
 
 export type KpiIndicator = {
     id: number;
@@ -105,7 +106,11 @@ export default function HrmKpiIndicatorsPage() {
             {
                 accessorKey: 'code',
                 header: t('performance.ui.column.code'),
-                meta: { headerLabel: t('performance.ui.column.code') },
+                meta: {
+                    headerLabel: t('performance.ui.column.code'),
+                    mobile: 'title',
+                    mobileLabel: t('performance.ui.column.code'),
+                },
                 cell: ({ row }) => (
                     <span className="font-medium text-foreground">
                         {row.original.code}
@@ -115,22 +120,62 @@ export default function HrmKpiIndicatorsPage() {
             {
                 accessorKey: 'name',
                 header: t('performance.ui.column.name'),
-                meta: { headerLabel: t('performance.ui.column.name') },
+                meta: {
+                    headerLabel: t('performance.ui.column.name'),
+                    mobile: 'subtitle',
+                    mobileLabel: t('performance.ui.column.name'),
+                },
             },
             {
                 accessorKey: 'weight',
-                header: t('performance.ui.column.weight'),
-                meta: { headerLabel: t('performance.ui.column.weight') },
+                header: () => (
+                    <div className="text-right">
+                        {t('performance.ui.column.weight')}
+                    </div>
+                ),
+                meta: {
+                    headerLabel: t('performance.ui.column.weight'),
+                    numeric: true,
+                    mobile: 'detail',
+                    mobileLabel: t('performance.ui.column.weight'),
+                },
+                cell: ({ row }) => (
+                    <div className="text-right whitespace-nowrap tabular-nums">
+                        {formatNumber(row.original.weight, {
+                            maximumFractionDigits: 2,
+                        })}
+                    </div>
+                ),
             },
             {
                 accessorKey: 'max_score',
-                header: t('performance.ui.column.max_score'),
-                meta: { headerLabel: t('performance.ui.column.max_score') },
+                header: () => (
+                    <div className="text-right">
+                        {t('performance.ui.column.max_score')}
+                    </div>
+                ),
+                meta: {
+                    headerLabel: t('performance.ui.column.max_score'),
+                    numeric: true,
+                    mobile: 'detail',
+                    mobileLabel: t('performance.ui.column.max_score'),
+                },
+                cell: ({ row }) => (
+                    <div className="text-right whitespace-nowrap tabular-nums">
+                        {formatNumber(row.original.max_score, {
+                            maximumFractionDigits: 2,
+                        })}
+                    </div>
+                ),
             },
             {
                 id: 'is_active',
                 header: t('performance.ui.column.active'),
-                meta: { headerLabel: t('performance.ui.column.active') },
+                meta: {
+                    headerLabel: t('performance.ui.column.active'),
+                    mobile: 'badge',
+                    mobileLabel: t('performance.ui.column.active'),
+                },
                 cell: ({ row }) => (
                     <Badge
                         variant={row.original.is_active ? 'success' : 'outline'}
@@ -189,11 +234,6 @@ export default function HrmKpiIndicatorsPage() {
                     {...tableProps}
                     searchPlaceholder={t('common.search')}
                     entityName={t('performance.ui.page.indicators_title')}
-                    onAdd={
-                        can('performance.indicator.create')
-                            ? openCreate
-                            : undefined
-                    }
                 />
             </div>
 

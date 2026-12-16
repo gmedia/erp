@@ -98,6 +98,19 @@ export interface JobApplicant {
     converted_employee_id: number | null;
 }
 
+export interface JobOfferApplicant {
+    id: number;
+    ulid: string;
+    name: string;
+    email: string;
+    vacancy: {
+        id: number;
+        ulid: string;
+        code: string;
+        title: string;
+    } | null;
+}
+
 export interface JobOffer {
     id: number;
     ulid: string;
@@ -109,6 +122,7 @@ export interface JobOffer {
     offered_at: string | null;
     responded_at: string | null;
     notes: string | null;
+    applicant?: JobOfferApplicant | null;
 }
 
 export interface ConvertApplicantResponse {

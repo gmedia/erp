@@ -2,8 +2,8 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
-import { CheckCheck, ClipboardCheck, Plus, Send } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { CheckCheck, Plus, Send } from 'lucide-react';
+import { useCallback, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
 
@@ -24,6 +24,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -39,7 +40,9 @@ import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
+import { createActionsColumn } from '@/utils/columns';
 import { parseApiError } from '@/utils/errorHandling';
+import { formatNumber } from '@/utils/formatters';
 
 import type { AppraisalCycle } from '../appraisal-cycles/index';
 import type { KpiIndicator } from '../kpi-indicators/index';
@@ -263,7 +266,7 @@ export default function HrmEmployeeAppraisalsPage() {
     const canFinalize = (appraisal: EmployeeAppraisal): boolean =>
         appraisal.status === 'calibrated' && can('performance.appraisal.edit');
 
-    const openScoring = (appraisal: EmployeeAppraisal) => {
+    const openScoring = useCallback((appraisal: EmployeeAppraisal) => {
         const inputs: ScoreInputs = {};
 
         for (const row of appraisal.scores) {
@@ -272,7 +275,7 @@ export default function HrmEmployeeAppraisalsPage() {
 
         setScoreInputs(inputs);
         setSelected(appraisal);
-    };
+    }, []);
 
     const selectedIndicators = useMemo(
         () => indicators.data ?? [],
@@ -306,7 +309,11 @@ export default function HrmEmployeeAppraisalsPage() {
             {
                 id: 'employee',
                 header: t('performance.ui.column.employee'),
-                meta: { headerLabel: t('performance.ui.column.employee') },
+                meta: {
+                    headerLabel: t('performance.ui.column.employee'),
+                    mobile: 'title',
+                    mobileLabel: t('performance.ui.column.employee'),
+                },
                 cell: ({ row }) => (
                     <span className="font-medium text-foreground">
                         {row.original.employee?.name ??
@@ -317,38 +324,59 @@ export default function HrmEmployeeAppraisalsPage() {
             {
                 id: 'cycle',
                 header: t('performance.ui.column.cycle'),
-                meta: { headerLabel: t('performance.ui.column.cycle') },
+                meta: {
+                    headerLabel: t('performance.ui.column.cycle'),
+                    mobile: 'subtitle',
+                    mobileLabel: t('performance.ui.column.cycle'),
+                },
                 cell: ({ row }) => row.original.cycle?.name ?? '—',
             },
             {
                 id: 'status',
                 header: t('performance.ui.column.status'),
-                meta: { headerLabel: t('performance.ui.column.status') },
+                meta: {
+                    headerLabel: t('performance.ui.column.status'),
+                    mobile: 'badge',
+                    mobileLabel: t('performance.ui.column.status'),
+                },
                 cell: ({ row }) => <StatusBadge status={row.original.status} />,
             },
             {
                 id: 'total',
-                header: t('performance.ui.column.total_score'),
-                meta: { headerLabel: t('performance.ui.column.total_score') },
-                cell: ({ row }) => row.original.total_score ?? '—',
-            },
-            {
-                id: 'actions',
-                header: '',
-                meta: { headerLabel: '' },
+                header: () => (
+                    <div className="text-right">
+                        {t('performance.ui.column.total_score')}
+                    </div>
+                ),
+                meta: {
+                    headerLabel: t('performance.ui.column.total_score'),
+                    numeric: true,
+                    mobile: 'detail',
+                    mobileLabel: t('performance.ui.column.total_score'),
+                },
                 cell: ({ row }) => (
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => openScoring(row.original)}
-                    >
-                        <ClipboardCheck className="size-3.5" />
-                        {t('performance.ui.field.score')}
-                    </Button>
+                    <div className="text-right whitespace-nowrap tabular-nums">
+                        {formatNumber(row.original.total_score, {
+                            maximumFractionDigits: 2,
+                        })}
+                    </div>
                 ),
             },
+            createActionsColumn<EmployeeAppraisal>(),
         ],
         [t],
+    );
+
+    const getExtraActionItems = useCallback(
+        (appraisal: EmployeeAppraisal) => [
+            <DropdownMenuItem
+                key="score"
+                onClick={() => openScoring(appraisal)}
+            >
+                {t('performance.ui.field.score')}
+            </DropdownMenuItem>,
+        ],
+        [openScoring, t],
     );
 
     const meta: ListPaginationMeta | undefined = query.data?.meta;
@@ -472,6 +500,7 @@ export default function HrmEmployeeAppraisalsPage() {
                     isLoading={query.isLoading}
                     searchPlaceholder={t('common.search')}
                     entityName={t('performance.ui.page.appraisals_title')}
+                    getExtraActionItems={getExtraActionItems}
                 />
             </div>
 
@@ -603,9 +632,12 @@ export default function HrmEmployeeAppraisalsPage() {
                             <div className="flex items-center gap-3">
                                 <StatusBadge status={selected.status} />
                                 {selected.total_score !== null && (
-                                    <span className="text-sm text-muted-foreground">
+                                    <span className="text-sm text-muted-foreground tabular-nums">
                                         {t('performance.ui.column.total_score')}
-                                        : {selected.total_score}
+                                        :{' '}
+                                        {formatNumber(selected.total_score, {
+                                            maximumFractionDigits: 2,
+                                        })}
                                     </span>
                                 )}
                             </div>
@@ -633,7 +665,13 @@ export default function HrmEmployeeAppraisalsPage() {
                                                 >
                                                     {indicator.code} —{' '}
                                                     {indicator.name} (
-                                                    {indicator.weight}%)
+                                                    {formatNumber(
+                                                        indicator.weight,
+                                                        {
+                                                            maximumFractionDigits: 2,
+                                                        },
+                                                    )}
+                                                    %)
                                                 </Label>
                                                 <Input
                                                     id={`score-${indicator.id}`}
@@ -658,21 +696,28 @@ export default function HrmEmployeeAppraisalsPage() {
                                                     }
                                                     aria-label={`${t('performance.ui.field.score')} ${indicator.code}`}
                                                 />
-                                                <span className="text-sm text-muted-foreground">
+                                                <span className="text-sm text-muted-foreground tabular-nums">
                                                     {t(
                                                         'performance.ui.preview.weighted',
                                                     )}
                                                     :{' '}
                                                     {weighted === null
                                                         ? '—'
-                                                        : weighted.toFixed(2)}
+                                                        : formatNumber(
+                                                              weighted,
+                                                              {
+                                                                  maximumFractionDigits: 2,
+                                                              },
+                                                          )}
                                                 </span>
                                             </div>
                                         );
                                     })}
-                                    <p className="text-sm font-medium">
+                                    <p className="text-sm font-medium tabular-nums">
                                         {t('performance.ui.preview.total')}:{' '}
-                                        {liveTotal.toFixed(2)}
+                                        {formatNumber(liveTotal, {
+                                            maximumFractionDigits: 2,
+                                        })}
                                     </p>
                                 </div>
                             )}

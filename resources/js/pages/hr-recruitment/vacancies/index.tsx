@@ -22,10 +22,12 @@ import type {
     VacancyStatus,
 } from '@/components/hr-recruitment/types';
 import { Button } from '@/components/ui/button';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import { createActionsColumn } from '@/utils/columns';
 import { parseApiError } from '@/utils/errorHandling';
+import { formatNumber } from '@/utils/formatters';
 
 const ACTION_TARGETS: Record<VacancyStatus, VacancyStatus[]> = {
     draft: ['open', 'cancelled'],
@@ -95,7 +97,11 @@ export default function RecruitmentVacanciesPage() {
             {
                 accessorKey: 'code',
                 header: t('page.recruitment.code'),
-                meta: { headerLabel: t('page.recruitment.code') },
+                meta: {
+                    headerLabel: t('page.recruitment.code'),
+                    mobile: 'title',
+                    mobileLabel: t('page.recruitment.code'),
+                },
                 cell: ({ row }) => (
                     <span className="font-medium">{row.original.code}</span>
                 ),
@@ -103,62 +109,64 @@ export default function RecruitmentVacanciesPage() {
             {
                 accessorKey: 'title',
                 header: t('page.recruitment.title'),
-                meta: { headerLabel: t('page.recruitment.title') },
+                meta: {
+                    headerLabel: t('page.recruitment.title'),
+                    mobile: 'subtitle',
+                    mobileLabel: t('page.recruitment.title'),
+                },
             },
             {
                 accessorKey: 'headcount',
-                header: t('page.recruitment.headcount'),
-                meta: { headerLabel: t('page.recruitment.headcount') },
-                cell: ({ row }) => row.original.headcount ?? '—',
+                header: () => (
+                    <div className="text-right">
+                        {t('page.recruitment.headcount')}
+                    </div>
+                ),
+                meta: {
+                    headerLabel: t('page.recruitment.headcount'),
+                    numeric: true,
+                    mobile: 'detail',
+                    mobileLabel: t('page.recruitment.headcount'),
+                },
+                cell: ({ row }) => (
+                    <div className="text-right whitespace-nowrap tabular-nums">
+                        {row.original.headcount === null ||
+                        row.original.headcount === undefined
+                            ? '—'
+                            : formatNumber(row.original.headcount)}
+                    </div>
+                ),
             },
             {
                 id: 'applicants_count',
-                header: t('page.recruitment.applicants_title'),
-                meta: { headerLabel: t('page.recruitment.applicants_title') },
-                cell: ({ row }) => row.original.applicants_count ?? 0,
+                header: () => (
+                    <div className="text-right">
+                        {t('page.recruitment.applicants_title')}
+                    </div>
+                ),
+                meta: {
+                    headerLabel: t('page.recruitment.applicants_title'),
+                    numeric: true,
+                    mobile: 'detail',
+                    mobileLabel: t('page.recruitment.applicants_title'),
+                },
+                cell: ({ row }) => (
+                    <div className="text-right whitespace-nowrap tabular-nums">
+                        {formatNumber(row.original.applicants_count ?? 0)}
+                    </div>
+                ),
             },
             {
                 id: 'status',
                 header: t('page.recruitment.status'),
-                meta: { headerLabel: t('page.recruitment.status') },
+                meta: {
+                    headerLabel: t('page.recruitment.status'),
+                    mobile: 'badge',
+                    mobileLabel: t('page.recruitment.status'),
+                },
                 cell: ({ row }) => (
                     <VacancyStatusBadge status={row.original.status} />
                 ),
-            },
-            {
-                id: 'lifecycle',
-                header: '',
-                meta: { headerLabel: '' },
-                enableSorting: false,
-                cell: ({ row }) => {
-                    if (!canEdit) {
-                        return null;
-                    }
-
-                    return (
-                        <div className="flex flex-wrap gap-1">
-                            {ACTION_TARGETS[row.original.status].map(
-                                (target) => (
-                                    <Button
-                                        key={target}
-                                        variant="outline"
-                                        size="sm"
-                                        disabled={statusMutation.isPending}
-                                        onClick={() =>
-                                            runStatus(row.original, target)
-                                        }
-                                    >
-                                        {t(
-                                            ACTION_LABEL_KEY[
-                                                target as keyof typeof ACTION_LABEL_KEY
-                                            ],
-                                        )}
-                                    </Button>
-                                ),
-                            )}
-                        </div>
-                    );
-                },
             },
         ];
 
@@ -174,7 +182,30 @@ export default function RecruitmentVacanciesPage() {
         );
 
         return base;
-    }, [t, canEdit, runStatus, statusMutation.isPending]);
+    }, [t, canEdit]);
+
+    const getExtraActionItems = useCallback(
+        (record: JobVacancy) => {
+            if (!canEdit) {
+                return [];
+            }
+
+            return ACTION_TARGETS[record.status].map((target) => (
+                <DropdownMenuItem
+                    key={target}
+                    disabled={statusMutation.isPending}
+                    onClick={() => runStatus(record, target)}
+                >
+                    {t(
+                        ACTION_LABEL_KEY[
+                            target as keyof typeof ACTION_LABEL_KEY
+                        ],
+                    )}
+                </DropdownMenuItem>
+            ));
+        },
+        [canEdit, runStatus, statusMutation.isPending, t],
+    );
 
     const meta = list.data?.meta;
 
@@ -211,6 +242,7 @@ export default function RecruitmentVacanciesPage() {
                     isLoading={list.isLoading}
                     emptyState={t('page.recruitment.empty_vacancies')}
                     entityName={t('page.recruitment.vacancies_title')}
+                    getExtraActionItems={getExtraActionItems}
                 />
             )}
 

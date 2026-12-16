@@ -2,11 +2,12 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
 
 import { DataTable } from '@/components/common/DataTableCore';
+import { PageBanner } from '@/components/common/PageBanner';
 import { PageHeader } from '@/components/common/PageHeader';
 import { paginationProps, useListTable } from '@/components/common/list-table';
 import {
@@ -25,6 +26,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import {
     Select,
     SelectContent,
@@ -36,7 +38,11 @@ import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
-import { createTextColumn } from '@/utils/columns';
+import {
+    createActionsColumn,
+    createDateColumn,
+    createTextColumn,
+} from '@/utils/columns';
 import { parseApiError } from '@/utils/errorHandling';
 
 type Decision = 'approve' | 'reject';
@@ -119,16 +125,18 @@ export default function ShiftSwapsPage() {
 
     const columns = useMemo<ColumnDef<ShiftSwapRequest>[]>(
         () => [
-            createTextColumn<ShiftSwapRequest>({
+            createDateColumn<ShiftSwapRequest>({
                 accessorKey: 'work_date',
                 label: t('shift_scheduling.swaps.column.work_date'),
-                primary: true,
+                mobile: 'detail',
             }),
             {
                 id: 'requester',
                 header: t('shift_scheduling.swaps.column.requester'),
                 meta: {
                     headerLabel: t('shift_scheduling.swaps.column.requester'),
+                    mobile: 'title',
+                    mobileLabel: t('shift_scheduling.swaps.column.requester'),
                 },
                 cell: ({ row }) =>
                     row.original.requester?.name ??
@@ -139,6 +147,8 @@ export default function ShiftSwapsPage() {
                 header: t('shift_scheduling.swaps.column.target'),
                 meta: {
                     headerLabel: t('shift_scheduling.swaps.column.target'),
+                    mobile: 'subtitle',
+                    mobileLabel: t('shift_scheduling.swaps.column.target'),
                 },
                 cell: ({ row }) =>
                     row.original.target?.name ??
@@ -147,12 +157,15 @@ export default function ShiftSwapsPage() {
             createTextColumn<ShiftSwapRequest>({
                 accessorKey: 'reason',
                 label: t('shift_scheduling.swaps.column.reason'),
+                mobile: 'detail',
             }),
             {
                 id: 'status',
                 header: t('shift_scheduling.swaps.column.status'),
                 meta: {
                     headerLabel: t('shift_scheduling.swaps.column.status'),
+                    mobile: 'badge',
+                    mobileLabel: t('shift_scheduling.swaps.column.status'),
                 },
                 cell: ({ row }) => (
                     <Badge variant={STATUS_VARIANT[row.original.status]}>
@@ -162,42 +175,36 @@ export default function ShiftSwapsPage() {
                     </Badge>
                 ),
             },
-            {
-                id: 'actions',
-                header: '',
-                meta: { headerLabel: '' },
-                cell: ({ row }) => {
-                    const swap = row.original;
-
-                    if (swap.status !== 'pending' || !canDecide) {
-                        return null;
-                    }
-
-                    return (
-                        <div className="flex justify-end gap-2">
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() =>
-                                    setDeciding({ swap, decision: 'reject' })
-                                }
-                            >
-                                {t('shift_scheduling.swaps.reject')}
-                            </Button>
-                            <Button
-                                size="sm"
-                                onClick={() =>
-                                    setDeciding({ swap, decision: 'approve' })
-                                }
-                            >
-                                {t('shift_scheduling.swaps.approve')}
-                            </Button>
-                        </div>
-                    );
-                },
-            },
+            createActionsColumn<ShiftSwapRequest>(),
         ],
-        [t, canDecide],
+        [t],
+    );
+
+    const getExtraActionItems = useCallback(
+        (swap: ShiftSwapRequest) => {
+            if (swap.status !== 'pending' || !canDecide) {
+                return [];
+            }
+
+            return (['reject', 'approve'] as const).map((decision) => (
+                <DropdownMenuItem
+                    key={decision}
+                    className={
+                        decision === 'reject'
+                            ? 'text-destructive-foreground focus:text-destructive-foreground'
+                            : undefined
+                    }
+                    onClick={() => setDeciding({ swap, decision })}
+                >
+                    {t(
+                        decision === 'approve'
+                            ? 'shift_scheduling.swaps.approve'
+                            : 'shift_scheduling.swaps.reject',
+                    )}
+                </DropdownMenuItem>
+            ));
+        },
+        [canDecide, t],
     );
 
     if (!canView) {
@@ -261,19 +268,20 @@ export default function ShiftSwapsPage() {
                 </div>
 
                 {listQuery.isError && (
-                    <div
-                        role="alert"
-                        className="flex items-center justify-between rounded-md border border-destructive/30 bg-destructive-soft p-3 text-sm"
-                    >
-                        <span>{t('shift_scheduling.common.error')}</span>
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => void listQuery.refetch()}
-                        >
-                            {t('shift_scheduling.common.retry')}
-                        </Button>
-                    </div>
+                    <PageBanner
+                        tone="destructive"
+                        title={t('shift_scheduling.common.error')}
+                        action={
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => void listQuery.refetch()}
+                            >
+                                {t('shift_scheduling.common.retry')}
+                            </Button>
+                        }
+                    />
                 )}
 
                 <DataTable<ShiftSwapRequest>
@@ -293,6 +301,7 @@ export default function ShiftSwapsPage() {
                     isLoading={listQuery.isLoading}
                     searchPlaceholder={t('shift_scheduling.common.search')}
                     entityName={t('shift_scheduling.swaps.title')}
+                    getExtraActionItems={getExtraActionItems}
                 />
 
                 {!listQuery.isLoading &&

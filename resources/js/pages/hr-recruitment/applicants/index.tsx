@@ -130,7 +130,11 @@ export default function RecruitmentApplicantsPage() {
             {
                 accessorKey: 'name',
                 header: t('page.recruitment.name'),
-                meta: { headerLabel: t('page.recruitment.name') },
+                meta: {
+                    headerLabel: t('page.recruitment.name'),
+                    mobile: 'title',
+                    mobileLabel: t('page.recruitment.name'),
+                },
                 cell: ({ row }) => (
                     <Button
                         type="button"
@@ -145,18 +149,30 @@ export default function RecruitmentApplicantsPage() {
             {
                 accessorKey: 'email',
                 header: t('page.recruitment.email'),
-                meta: { headerLabel: t('page.recruitment.email') },
+                meta: {
+                    headerLabel: t('page.recruitment.email'),
+                    mobile: 'subtitle',
+                    mobileLabel: t('page.recruitment.email'),
+                },
             },
             {
                 id: 'stage',
                 header: t('page.recruitment.stage'),
-                meta: { headerLabel: t('page.recruitment.stage') },
+                meta: {
+                    headerLabel: t('page.recruitment.stage'),
+                    mobile: 'badge',
+                    mobileLabel: t('page.recruitment.stage'),
+                },
                 cell: ({ row }) => <StageBadge stage={row.original.stage} />,
             },
             {
                 id: 'has_resume',
                 header: t('page.recruitment.resume'),
-                meta: { headerLabel: t('page.recruitment.resume') },
+                meta: {
+                    headerLabel: t('page.recruitment.resume'),
+                    mobile: 'detail',
+                    mobileLabel: t('page.recruitment.resume'),
+                },
                 cell: ({ row }) =>
                     row.original.has_resume
                         ? t('page.recruitment.has_resume')

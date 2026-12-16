@@ -40,6 +40,7 @@ import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import axios from '@/lib/axios';
 import { createActionsColumn } from '@/utils/columns';
+import { formatNumber } from '@/utils/formatters';
 
 const MAX_CYCLE_DAYS = 366;
 
@@ -122,28 +123,38 @@ function CycleEditor({
                         key={entry.day}
                         className="flex items-center gap-3 rounded-md border p-2"
                     >
-                        <span className="w-16 shrink-0 text-sm font-medium">
+                        <Label
+                            htmlFor={`pattern-day-${entry.day}`}
+                            className="w-16 shrink-0 text-sm font-medium"
+                        >
                             {t('shift_scheduling.patterns.day_label', {
                                 day: String(entry.day),
                             })}
-                        </span>
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant={entry.is_off ? 'outline' : 'default'}
+                        </Label>
+                        <Switch
+                            id={`pattern-day-${entry.day}`}
+                            checked={!entry.is_off}
                             disabled={disabled}
-                            aria-pressed={!entry.is_off}
-                            onClick={() =>
+                            aria-label={`${t(
+                                'shift_scheduling.patterns.day_label',
+                                { day: String(entry.day) },
+                            )} — ${
+                                entry.is_off
+                                    ? t('shift_scheduling.common.off')
+                                    : t('shift_scheduling.common.work')
+                            }`}
+                            onCheckedChange={(checked) =>
                                 update(entry.day, {
-                                    is_off: !entry.is_off,
+                                    is_off: !checked,
                                     work_shift_id: null,
                                 })
                             }
-                        >
+                        />
+                        <span className="w-12 shrink-0 text-xs text-muted-foreground">
                             {entry.is_off
                                 ? t('shift_scheduling.common.off')
                                 : t('shift_scheduling.common.work')}
-                        </Button>
+                        </span>
                         <Select
                             value={
                                 entry.work_shift_id === null
@@ -400,6 +411,8 @@ export default function ShiftPatternsPage() {
                 header: t('shift_scheduling.patterns.column.name'),
                 meta: {
                     headerLabel: t('shift_scheduling.patterns.column.name'),
+                    mobile: 'title',
+                    mobileLabel: t('shift_scheduling.patterns.column.name'),
                 },
                 cell: ({ row }) => (
                     <span className="font-medium text-foreground">
@@ -409,18 +422,34 @@ export default function ShiftPatternsPage() {
             },
             {
                 accessorKey: 'cycle_days',
-                header: t('shift_scheduling.patterns.column.cycle_days'),
+                header: () => (
+                    <div className="text-right">
+                        {t('shift_scheduling.patterns.column.cycle_days')}
+                    </div>
+                ),
                 meta: {
                     headerLabel: t(
                         'shift_scheduling.patterns.column.cycle_days',
                     ),
+                    numeric: true,
+                    mobile: 'detail',
+                    mobileLabel: t(
+                        'shift_scheduling.patterns.column.cycle_days',
+                    ),
                 },
+                cell: ({ row }) => (
+                    <div className="text-right whitespace-nowrap tabular-nums">
+                        {formatNumber(row.original.cycle_days)}
+                    </div>
+                ),
             },
             {
                 id: 'is_active',
                 header: t('shift_scheduling.patterns.column.status'),
                 meta: {
                     headerLabel: t('shift_scheduling.patterns.column.status'),
+                    mobile: 'badge',
+                    mobileLabel: t('shift_scheduling.patterns.column.status'),
                 },
                 cell: ({ row }) => (
                     <Badge

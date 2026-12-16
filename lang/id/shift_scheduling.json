@@ -61,6 +61,7 @@
     "shift_scheduling.rotations.generate": "Buat rotasi",
     "shift_scheduling.rotations.field.pattern": "Pola",
     "shift_scheduling.rotations.field.employees": "Karyawan (ID, dipisah koma)",
+    "shift_scheduling.rotations.select_employees": "Pilih karyawan",
     "shift_scheduling.rotations.field.start_date": "Tanggal mulai",
     "shift_scheduling.rotations.field.cycles": "Jumlah siklus",
     "shift_scheduling.rotations.field.end_date": "Tanggal selesai",

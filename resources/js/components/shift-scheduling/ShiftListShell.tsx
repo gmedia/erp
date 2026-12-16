@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { Helmet } from 'react-helmet-async';
 
 import { DataTable } from '@/components/common/DataTableCore';
+import { PageBanner } from '@/components/common/PageBanner';
 import { PageHeader } from '@/components/common/PageHeader';
 import { paginationProps } from '@/components/common/list-table';
 import {
@@ -119,19 +120,20 @@ export function ShiftListShell<T>({
                 {toolbar}
 
                 {query.isError && (
-                    <div
-                        role="alert"
-                        className="flex items-center justify-between rounded-md border border-destructive/30 bg-destructive-soft p-3 text-sm"
-                    >
-                        <span>{t('shift_scheduling.common.error')}</span>
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => void query.refetch()}
-                        >
-                            {t('shift_scheduling.common.retry')}
-                        </Button>
-                    </div>
+                    <PageBanner
+                        tone="destructive"
+                        title={t('shift_scheduling.common.error')}
+                        action={
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => void query.refetch()}
+                            >
+                                {t('shift_scheduling.common.retry')}
+                            </Button>
+                        }
+                    />
                 )}
 
                 <DataTable<T>

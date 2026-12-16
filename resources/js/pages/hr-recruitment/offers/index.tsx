@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import { createActionsColumn } from '@/utils/columns';
+import { formatCurrency, formatDateTime } from '@/utils/formatters';
 
 export default function RecruitmentOffersPage() {
     const { t } = useTranslation();
@@ -56,15 +57,67 @@ export default function RecruitmentOffersPage() {
     const columns = useMemo<ColumnDef<JobOffer>[]>(
         () => [
             {
+                id: 'applicant',
+                header: t('page.recruitment.applicant'),
+                meta: {
+                    headerLabel: t('page.recruitment.applicant'),
+                    mobile: 'title',
+                    mobileLabel: t('page.recruitment.applicant'),
+                },
+                enableSorting: false,
+                cell: ({ row }) => {
+                    const applicant = row.original.applicant;
+                    const name =
+                        applicant?.name ?? `#${row.original.job_applicant_id}`;
+                    const vacancyTitle = applicant?.vacancy?.title;
+
+                    return (
+                        <div className="max-w-56 min-w-0">
+                            <div
+                                className="truncate font-medium text-foreground"
+                                title={name}
+                            >
+                                {name}
+                            </div>
+                            {vacancyTitle ? (
+                                <div
+                                    className="truncate text-xs text-muted-foreground"
+                                    title={vacancyTitle}
+                                >
+                                    {vacancyTitle}
+                                </div>
+                            ) : null}
+                        </div>
+                    );
+                },
+            },
+            {
                 accessorKey: 'salary',
-                header: t('page.recruitment.salary'),
-                meta: { headerLabel: t('page.recruitment.salary') },
-                cell: ({ row }) => Number(row.original.salary).toLocaleString(),
+                header: () => (
+                    <div className="text-right">
+                        {t('page.recruitment.salary')}
+                    </div>
+                ),
+                meta: {
+                    headerLabel: t('page.recruitment.salary'),
+                    numeric: true,
+                    mobile: 'amount',
+                    mobileLabel: t('page.recruitment.salary'),
+                },
+                cell: ({ row }) => (
+                    <div className="text-right whitespace-nowrap tabular-nums">
+                        {formatCurrency(row.original.salary)}
+                    </div>
+                ),
             },
             {
                 id: 'status',
                 header: t('page.recruitment.status'),
-                meta: { headerLabel: t('page.recruitment.status') },
+                meta: {
+                    headerLabel: t('page.recruitment.status'),
+                    mobile: 'badge',
+                    mobileLabel: t('page.recruitment.status'),
+                },
                 cell: ({ row }) => (
                     <OfferStatusBadge status={row.original.status} />
                 ),
@@ -72,14 +125,28 @@ export default function RecruitmentOffersPage() {
             {
                 accessorKey: 'offered_at',
                 header: t('page.recruitment.offered_at'),
-                meta: { headerLabel: t('page.recruitment.offered_at') },
-                cell: ({ row }) => row.original.offered_at ?? '—',
+                meta: {
+                    headerLabel: t('page.recruitment.offered_at'),
+                    mobile: 'detail',
+                    mobileLabel: t('page.recruitment.offered_at'),
+                },
+                cell: ({ row }) =>
+                    formatDateTime(row.original.offered_at, {
+                        fallback: '—',
+                    }),
             },
             {
                 accessorKey: 'responded_at',
                 header: t('page.recruitment.responded_at'),
-                meta: { headerLabel: t('page.recruitment.responded_at') },
-                cell: ({ row }) => row.original.responded_at ?? '—',
+                meta: {
+                    headerLabel: t('page.recruitment.responded_at'),
+                    mobile: 'detail',
+                    mobileLabel: t('page.recruitment.responded_at'),
+                },
+                cell: ({ row }) =>
+                    formatDateTime(row.original.responded_at, {
+                        fallback: '—',
+                    }),
             },
             createActionsColumn<JobOffer>({
                 onEdit: (record) => {

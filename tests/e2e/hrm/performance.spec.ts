@@ -171,13 +171,14 @@ test.describe('HRM performance appraisal', () => {
         await page
             .getByRole('row')
             .filter({ hasText: seed.employeeName })
-            .getByRole('button', { name: 'Score', exact: true })
+            .getByRole('button', { name: /^(Aksi|Actions)$/ })
             .first()
             .click();
+        await page.getByRole('menuitem', { name: /^(Skor|Score)$/ }).click();
 
         const scoreInput = page.getByLabel(`Score ${seed.kpiCode}`);
         await scoreInput.fill('100');
-        await expect(page.getByText('Total (live): 100.00')).toBeVisible();
+        await expect(page.getByText('Total (live): 100')).toBeVisible();
 
         await page.getByRole('button', { name: 'Save scores' }).click();
         await expect(page.getByText('Saved.').first()).toBeVisible();

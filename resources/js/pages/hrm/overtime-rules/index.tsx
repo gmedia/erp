@@ -37,6 +37,7 @@ import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import axios from '@/lib/axios';
 import { createActionsColumn } from '@/utils/columns';
+import { formatNumber } from '@/utils/formatters';
 
 const ALL_SHIFTS = 'all';
 const MULTIPLIER_MIN = 1;
@@ -324,6 +325,8 @@ export default function OvertimeRulesPage() {
                 header: t('shift_scheduling.overtime.column.shift'),
                 meta: {
                     headerLabel: t('shift_scheduling.overtime.column.shift'),
+                    mobile: 'title',
+                    mobileLabel: t('shift_scheduling.overtime.column.shift'),
                 },
                 cell: ({ row }) => {
                     const shiftId = row.original.work_shift_id;
@@ -339,39 +342,99 @@ export default function OvertimeRulesPage() {
             },
             {
                 accessorKey: 'weekday_multiplier',
-                header: t('shift_scheduling.overtime.column.weekday'),
+                header: () => (
+                    <div className="text-right">
+                        {t('shift_scheduling.overtime.column.weekday')}
+                    </div>
+                ),
                 meta: {
                     headerLabel: t('shift_scheduling.overtime.column.weekday'),
+                    numeric: true,
+                    mobile: 'detail',
+                    mobileLabel: t('shift_scheduling.overtime.column.weekday'),
                 },
+                cell: ({ row }) => (
+                    <div className="text-right whitespace-nowrap tabular-nums">
+                        {formatNumber(row.original.weekday_multiplier, {
+                            maximumFractionDigits: 2,
+                        })}
+                    </div>
+                ),
             },
             {
                 accessorKey: 'weekend_multiplier',
-                header: t('shift_scheduling.overtime.column.weekend'),
+                header: () => (
+                    <div className="text-right">
+                        {t('shift_scheduling.overtime.column.weekend')}
+                    </div>
+                ),
                 meta: {
                     headerLabel: t('shift_scheduling.overtime.column.weekend'),
+                    numeric: true,
+                    mobile: 'detail',
+                    mobileLabel: t('shift_scheduling.overtime.column.weekend'),
                 },
+                cell: ({ row }) => (
+                    <div className="text-right whitespace-nowrap tabular-nums">
+                        {formatNumber(row.original.weekend_multiplier, {
+                            maximumFractionDigits: 2,
+                        })}
+                    </div>
+                ),
             },
             {
                 accessorKey: 'holiday_multiplier',
-                header: t('shift_scheduling.overtime.column.holiday'),
+                header: () => (
+                    <div className="text-right">
+                        {t('shift_scheduling.overtime.column.holiday')}
+                    </div>
+                ),
                 meta: {
                     headerLabel: t('shift_scheduling.overtime.column.holiday'),
+                    numeric: true,
+                    mobile: 'detail',
+                    mobileLabel: t('shift_scheduling.overtime.column.holiday'),
                 },
+                cell: ({ row }) => (
+                    <div className="text-right whitespace-nowrap tabular-nums">
+                        {formatNumber(row.original.holiday_multiplier, {
+                            maximumFractionDigits: 2,
+                        })}
+                    </div>
+                ),
             },
             {
                 accessorKey: 'min_minutes',
-                header: t('shift_scheduling.overtime.column.min_minutes'),
+                header: () => (
+                    <div className="text-right">
+                        {t('shift_scheduling.overtime.column.min_minutes')}
+                    </div>
+                ),
                 meta: {
                     headerLabel: t(
                         'shift_scheduling.overtime.column.min_minutes',
                     ),
+                    numeric: true,
+                    mobile: 'detail',
+                    mobileLabel: t(
+                        'shift_scheduling.overtime.column.min_minutes',
+                    ),
                 },
+                cell: ({ row }) => (
+                    <div className="text-right whitespace-nowrap tabular-nums">
+                        {formatNumber(row.original.min_minutes, {
+                            maximumFractionDigits: 2,
+                        })}
+                    </div>
+                ),
             },
             {
                 id: 'is_active',
                 header: t('shift_scheduling.overtime.column.status'),
                 meta: {
                     headerLabel: t('shift_scheduling.overtime.column.status'),
+                    mobile: 'badge',
+                    mobileLabel: t('shift_scheduling.overtime.column.status'),
                 },
                 cell: ({ row }) => (
                     <Badge

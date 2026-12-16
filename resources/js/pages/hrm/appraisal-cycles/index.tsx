@@ -2,8 +2,8 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Play, Plus, Square } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Plus } from 'lucide-react';
+import { useCallback, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
 
@@ -21,6 +21,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/contexts/i18n-context';
@@ -33,6 +34,7 @@ import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
 import { createActionsColumn } from '@/utils/columns';
 import { parseApiError } from '@/utils/errorHandling';
+import { formatDate } from '@/utils/formatters';
 
 export type AppraisalCycle = {
     id: number;
@@ -147,7 +149,11 @@ export default function HrmAppraisalCyclesPage() {
             {
                 accessorKey: 'name',
                 header: t('performance.ui.column.name'),
-                meta: { headerLabel: t('performance.ui.column.name') },
+                meta: {
+                    headerLabel: t('performance.ui.column.name'),
+                    mobile: 'title',
+                    mobileLabel: t('performance.ui.column.name'),
+                },
                 cell: ({ row }) => (
                     <span className="font-medium text-foreground">
                         {row.original.name}
@@ -157,59 +163,31 @@ export default function HrmAppraisalCyclesPage() {
             {
                 id: 'period',
                 header: t('performance.ui.column.period'),
-                meta: { headerLabel: t('performance.ui.column.period') },
-                cell: ({ row }) =>
-                    `${row.original.period_start} — ${row.original.period_end}`,
+                meta: {
+                    headerLabel: t('performance.ui.column.period'),
+                    mobile: 'subtitle',
+                    mobileLabel: t('performance.ui.column.period'),
+                },
+                cell: ({ row }) => {
+                    const start = formatDate(row.original.period_start, {
+                        fallback: '—',
+                    });
+                    const end = formatDate(row.original.period_end, {
+                        fallback: '—',
+                    });
+
+                    return `${start} — ${end}`;
+                },
             },
             {
                 id: 'status',
                 header: t('performance.ui.column.status'),
-                meta: { headerLabel: t('performance.ui.column.status') },
-                cell: ({ row }) => <StatusBadge status={row.original.status} />,
-            },
-            {
-                id: 'lifecycle',
-                header: '',
-                meta: { headerLabel: '' },
-                cell: ({ row }) => {
-                    const cycle = row.original;
-
-                    if (!can('performance.cycle.edit')) {
-                        return null;
-                    }
-
-                    if (cycle.status === 'draft') {
-                        return (
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() =>
-                                    setPending({ cycle, action: 'activate' })
-                                }
-                            >
-                                <Play className="size-3.5" />
-                                {t('performance.ui.action.activate')}
-                            </Button>
-                        );
-                    }
-
-                    if (cycle.status === 'active') {
-                        return (
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() =>
-                                    setPending({ cycle, action: 'close' })
-                                }
-                            >
-                                <Square className="size-3.5" />
-                                {t('performance.ui.action.close')}
-                            </Button>
-                        );
-                    }
-
-                    return null;
+                meta: {
+                    headerLabel: t('performance.ui.column.status'),
+                    mobile: 'badge',
+                    mobileLabel: t('performance.ui.column.status'),
                 },
+                cell: ({ row }) => <StatusBadge status={row.original.status} />,
             },
         ];
 
@@ -227,6 +205,41 @@ export default function HrmAppraisalCyclesPage() {
 
         return base;
     }, [t, can]);
+
+    const getExtraActionItems = useCallback(
+        (cycle: AppraisalCycle) => {
+            if (!can('performance.cycle.edit')) {
+                return [];
+            }
+
+            if (cycle.status === 'draft') {
+                return [
+                    <DropdownMenuItem
+                        key="activate"
+                        onClick={() =>
+                            setPending({ cycle, action: 'activate' })
+                        }
+                    >
+                        {t('performance.ui.action.activate')}
+                    </DropdownMenuItem>,
+                ];
+            }
+
+            if (cycle.status === 'active') {
+                return [
+                    <DropdownMenuItem
+                        key="close"
+                        onClick={() => setPending({ cycle, action: 'close' })}
+                    >
+                        {t('performance.ui.action.close')}
+                    </DropdownMenuItem>,
+                ];
+            }
+
+            return [];
+        },
+        [can, t],
+    );
 
     const pendingTitle =
         pending?.action === 'activate'
@@ -265,9 +278,7 @@ export default function HrmAppraisalCyclesPage() {
                     {...tableProps}
                     searchPlaceholder={t('common.search')}
                     entityName={t('performance.ui.page.cycles_title')}
-                    onAdd={
-                        can('performance.cycle.create') ? openCreate : undefined
-                    }
+                    getExtraActionItems={getExtraActionItems}
                 />
             </div>
 
