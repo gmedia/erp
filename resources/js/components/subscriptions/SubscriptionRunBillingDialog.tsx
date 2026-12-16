@@ -1,5 +1,6 @@
 'use client';
 
+import { FilterDatePicker } from '@/components/common/FilterDatePicker';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -20,7 +21,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/contexts/i18n-context';
 import axiosInstance from '@/lib/axios';
@@ -177,20 +177,19 @@ export function SubscriptionRunBillingDialog({
                     </DialogHeader>
 
                     <div className="space-y-3">
-                        <div className="space-y-1.5">
-                            <Label htmlFor="billing-run-date">
-                                {t('page.subscriptions.runs.dialog.as_of_date')}
-                            </Label>
-                            <Input
-                                id="billing-run-date"
-                                type="date"
-                                value={asOfDate}
-                                onChange={(event) => {
-                                    setAsOfDate(event.target.value);
-                                    setPreview(null);
-                                }}
-                            />
-                        </div>
+                        <FilterDatePicker
+                            id="billing-run-date"
+                            label={{
+                                key: 'page.subscriptions.runs.dialog.as_of_date',
+                                fallback: 'Billing date',
+                            }}
+                            value={asOfDate}
+                            onChange={(event) => {
+                                setAsOfDate(event.target.value);
+                                setPreview(null);
+                            }}
+                            align="start"
+                        />
                         <div className="flex items-center gap-2">
                             <Checkbox
                                 id="billing-run-queue"

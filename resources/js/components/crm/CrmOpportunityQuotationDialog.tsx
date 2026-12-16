@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { AsyncSelect } from '@/components/common/AsyncSelect';
+import { FilterDatePicker } from '@/components/common/FilterDatePicker';
 import { LabelText } from '@/components/common/TranslatedText';
 import { Button } from '@/components/ui/button';
 import {
@@ -15,10 +16,10 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/contexts/i18n-context';
 import axios from '@/lib/axios';
+import { parseDateByRegionalSettings } from '@/utils/date-format';
 import { handleApiError } from '@/utils/errorHandling';
 import { formatCurrency } from '@/utils/formatters';
 
@@ -55,6 +56,7 @@ export function CrmOpportunityQuotationDialog({
 
     const needsCustomer = opportunity.customer_id === null;
     const missingCustomer = needsCustomer && !customerId;
+    const quotationDateValue = parseDateByRegionalSettings(quotationDate);
 
     const convertMutation = useMutation({
         mutationFn: async () => {
@@ -149,43 +151,34 @@ export function CrmOpportunityQuotationDialog({
                         </div>
                     )}
                     <div className="grid gap-3 sm:grid-cols-2">
-                        <div className="space-y-2">
-                            <Label htmlFor="crm-quotation-date">
-                                <LabelText
-                                    label={{
-                                        key: 'form_fields.crm_opportunities.quotation_date',
-                                        fallback: 'Quotation Date',
-                                    }}
-                                />
-                            </Label>
-                            <Input
-                                id="crm-quotation-date"
-                                type="date"
-                                value={quotationDate}
-                                onChange={(event) =>
-                                    setQuotationDate(event.target.value)
-                                }
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="crm-valid-until">
-                                <LabelText
-                                    label={{
-                                        key: 'form_fields.crm_opportunities.valid_until',
-                                        fallback: 'Valid Until',
-                                    }}
-                                />
-                            </Label>
-                            <Input
-                                id="crm-valid-until"
-                                type="date"
-                                min={quotationDate}
-                                value={validUntil}
-                                onChange={(event) =>
-                                    setValidUntil(event.target.value)
-                                }
-                            />
-                        </div>
+                        <FilterDatePicker
+                            id="crm-quotation-date"
+                            label={{
+                                key: 'form_fields.crm_opportunities.quotation_date',
+                                fallback: 'Quotation Date',
+                            }}
+                            value={quotationDate}
+                            onChange={(event) =>
+                                setQuotationDate(event.target.value)
+                            }
+                            align="start"
+                        />
+                        <FilterDatePicker
+                            id="crm-valid-until"
+                            label={{
+                                key: 'form_fields.crm_opportunities.valid_until',
+                                fallback: 'Valid Until',
+                            }}
+                            value={validUntil}
+                            onChange={(event) =>
+                                setValidUntil(event.target.value)
+                            }
+                            disabledDate={(candidate) =>
+                                quotationDateValue !== null &&
+                                candidate < quotationDateValue
+                            }
+                            align="start"
+                        />
                     </div>
                 </div>
 
