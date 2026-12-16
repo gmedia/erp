@@ -1,6 +1,5 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -10,13 +9,15 @@ import { ShiftListShell } from '@/components/shift-scheduling/ShiftListShell';
 import {
     buildDefaultPattern,
     resizePattern,
-    type Paginated,
     type PatternDay,
     type ShiftPattern,
     type WorkShiftOption,
 } from '@/components/shift-scheduling/types';
 import { useShiftCrudMutations } from '@/components/shift-scheduling/useShiftCrudMutations';
-import { Badge } from '@/components/ui/badge';
+import {
+    useShiftListQuery,
+    useWorkShiftOptions,
+} from '@/components/shift-scheduling/useShiftQueries';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -38,9 +39,12 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
-import axios from '@/lib/axios';
-import { createActionsColumn } from '@/utils/columns';
-import { formatNumber } from '@/utils/formatters';
+import {
+    createActionsColumn,
+    createBooleanStatusColumn,
+    createNumberColumn,
+    createTextColumn,
+} from '@/utils/columns';
 
 const MAX_CYCLE_DAYS = 366;
 
@@ -358,37 +362,15 @@ export default function ShiftPatternsPage() {
 
     const canView = can('shift_schedule');
 
-    const listQuery = useQuery({
-        queryKey: ['shift-patterns', table.page, table.perPage, table.search],
-        queryFn: async () => {
-            const { data } = await axios.get<Paginated<ShiftPattern>>(
-                '/api/shift-patterns',
-                {
-                    params: {
-                        page: table.page,
-                        per_page: table.perPage,
-                        search: table.search === '' ? undefined : table.search,
-                    },
-                },
-            );
-
-            return data;
-        },
+    const listQuery = useShiftListQuery<ShiftPattern>({
+        queryKey: 'shift-patterns',
+        endpoint: '/api/shift-patterns',
+        table,
         enabled: canView,
+        withSearch: true,
     });
 
-    const shiftsQuery = useQuery({
-        queryKey: ['work-shifts', 'options'],
-        queryFn: async () => {
-            const { data } = await axios.get<Paginated<WorkShiftOption>>(
-                '/api/work-shifts',
-                { params: { per_page: 100 } },
-            );
-
-            return data.data;
-        },
-        enabled: canView,
-    });
+    const shiftsQuery = useWorkShiftOptions(canView);
 
     const { saveMutation, deleteMutation } =
         useShiftCrudMutations<ShiftPattern>({
@@ -406,61 +388,26 @@ export default function ShiftPatternsPage() {
 
     const columns = useMemo<ColumnDef<ShiftPattern>[]>(
         () => [
-            {
+            createTextColumn<ShiftPattern>({
                 accessorKey: 'name',
-                header: t('shift_scheduling.patterns.column.name'),
-                meta: {
-                    headerLabel: t('shift_scheduling.patterns.column.name'),
-                    mobile: 'title',
-                    mobileLabel: t('shift_scheduling.patterns.column.name'),
-                },
-                cell: ({ row }) => (
-                    <span className="font-medium text-foreground">
-                        {row.original.name}
-                    </span>
-                ),
-            },
-            {
+                label: t('shift_scheduling.patterns.column.name'),
+                primary: true,
+                enableSorting: false,
+                mobile: 'title',
+            }),
+            createNumberColumn<ShiftPattern>({
                 accessorKey: 'cycle_days',
-                header: () => (
-                    <div className="text-right">
-                        {t('shift_scheduling.patterns.column.cycle_days')}
-                    </div>
-                ),
-                meta: {
-                    headerLabel: t(
-                        'shift_scheduling.patterns.column.cycle_days',
-                    ),
-                    numeric: true,
-                    mobile: 'detail',
-                    mobileLabel: t(
-                        'shift_scheduling.patterns.column.cycle_days',
-                    ),
-                },
-                cell: ({ row }) => (
-                    <div className="text-right whitespace-nowrap tabular-nums">
-                        {formatNumber(row.original.cycle_days)}
-                    </div>
-                ),
-            },
-            {
-                id: 'is_active',
-                header: t('shift_scheduling.patterns.column.status'),
-                meta: {
-                    headerLabel: t('shift_scheduling.patterns.column.status'),
-                    mobile: 'badge',
-                    mobileLabel: t('shift_scheduling.patterns.column.status'),
-                },
-                cell: ({ row }) => (
-                    <Badge
-                        variant={row.original.is_active ? 'success' : 'outline'}
-                    >
-                        {row.original.is_active
-                            ? t('shift_scheduling.common.active')
-                            : t('shift_scheduling.common.inactive')}
-                    </Badge>
-                ),
-            },
+                label: t('shift_scheduling.patterns.column.cycle_days'),
+                enableSorting: false,
+                mobile: 'detail',
+                className: 'text-right whitespace-nowrap tabular-nums',
+            }),
+            createBooleanStatusColumn<ShiftPattern>({
+                label: t('shift_scheduling.patterns.column.status'),
+                activeLabel: t('shift_scheduling.common.active'),
+                inactiveLabel: t('shift_scheduling.common.inactive'),
+                mobile: 'badge',
+            }),
             createActionsColumn<ShiftPattern>({
                 onEdit: (record) => {
                     setEditing(record);

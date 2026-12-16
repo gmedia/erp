@@ -8,20 +8,11 @@ import { DataTable } from '@/components/common/DataTableCore';
 import { PageBanner } from '@/components/common/PageBanner';
 import { PageHeader } from '@/components/common/PageHeader';
 import { paginationProps } from '@/components/common/list-table';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/contexts/i18n-context';
 import AppLayout from '@/layouts/app-layout';
 
+import { ShiftDeleteDialog } from './ShiftDeleteDialog';
 import { type Paginated, paginatorMeta } from './types';
 
 type ListTable = {
@@ -161,33 +152,11 @@ export function ShiftListShell<T>({
 
             {dialogs}
 
-            <AlertDialog
-                open={deleting !== null}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        onCloseDelete();
-                    }
-                }}
-            >
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            {deleting?.title ?? ''}
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            {deleting?.description ?? ''}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>
-                            {t('shift_scheduling.common.cancel')}
-                        </AlertDialogCancel>
-                        <AlertDialogAction onClick={onConfirmDelete}>
-                            {t('shift_scheduling.common.delete')}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <ShiftDeleteDialog
+                deleting={deleting}
+                onClose={onCloseDelete}
+                onConfirm={onConfirmDelete}
+            />
         </AppLayout>
     );
 }

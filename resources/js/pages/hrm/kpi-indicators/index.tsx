@@ -2,18 +2,17 @@
 
 import type { ColumnDef } from '@tanstack/react-table';
 import { Plus } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 
 import { DataTable } from '@/components/common/DataTableCore';
-import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
 import { PageHeader } from '@/components/common/PageHeader';
-import { Badge } from '@/components/ui/badge';
+import { PerformanceDeleteDialog } from '@/components/hrm/PerformanceDeleteDialog';
+import { PerformanceFormDialogFooter } from '@/components/hrm/PerformanceFormDialogFooter';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
     DialogContent,
-    DialogFooter,
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
@@ -27,8 +26,12 @@ import {
 } from '@/hooks/usePerformanceList';
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
-import { createActionsColumn } from '@/utils/columns';
-import { formatNumber } from '@/utils/formatters';
+import {
+    createActionsColumn,
+    createBooleanStatusColumn,
+    createNumberColumn,
+    createTextColumn,
+} from '@/utils/columns';
 
 export type KpiIndicator = {
     id: number;
@@ -57,6 +60,62 @@ const EMPTY_FORM: IndicatorForm = {
 };
 
 const ENDPOINT = '/api/kpi-indicators';
+
+type Translate = ReturnType<typeof useTranslation>['t'];
+
+function createKpiIndicatorColumns({
+    t,
+    can,
+    onEdit,
+    onDelete,
+}: {
+    t: Translate;
+    can: (permission: string) => boolean;
+    onEdit: (record: KpiIndicator) => void;
+    onDelete: (record: KpiIndicator) => void;
+}): ColumnDef<KpiIndicator>[] {
+    return [
+        createTextColumn<KpiIndicator>({
+            accessorKey: 'code',
+            label: t('performance.ui.column.code'),
+            primary: true,
+            enableSorting: false,
+            mobile: 'title',
+        }),
+        createTextColumn<KpiIndicator>({
+            accessorKey: 'name',
+            label: t('performance.ui.column.name'),
+            enableSorting: false,
+            mobile: 'subtitle',
+        }),
+        createNumberColumn<KpiIndicator>({
+            accessorKey: 'weight',
+            label: t('performance.ui.column.weight'),
+            enableSorting: false,
+            mobile: 'detail',
+            className: 'text-right whitespace-nowrap tabular-nums',
+        }),
+        createNumberColumn<KpiIndicator>({
+            accessorKey: 'max_score',
+            label: t('performance.ui.column.max_score'),
+            enableSorting: false,
+            mobile: 'detail',
+            className: 'text-right whitespace-nowrap tabular-nums',
+        }),
+        createBooleanStatusColumn<KpiIndicator>({
+            label: t('performance.ui.column.active'),
+            activeLabel: t('performance.ui.status.active'),
+            inactiveLabel: t('performance.ui.status.closed'),
+            mobile: 'badge',
+        }),
+        createActionsColumn<KpiIndicator>({
+            onEdit,
+            onDelete,
+            canEdit: () => can('performance.indicator.edit'),
+            canDelete: () => can('performance.indicator.delete'),
+        }),
+    ];
+}
 
 export default function HrmKpiIndicatorsPage() {
     const { t } = useTranslation();
@@ -89,7 +148,7 @@ export default function HrmKpiIndicatorsPage() {
         setDialogOpen(true);
     };
 
-    const openEdit = (record: KpiIndicator) => {
+    const openEdit = useCallback((record: KpiIndicator) => {
         setEditing(record);
         setForm({
             code: record.code,
@@ -99,106 +158,18 @@ export default function HrmKpiIndicatorsPage() {
             is_active: record.is_active,
         });
         setDialogOpen(true);
-    };
+    }, []);
 
-    const columns = useMemo<ColumnDef<KpiIndicator>[]>(() => {
-        const base: ColumnDef<KpiIndicator>[] = [
-            {
-                accessorKey: 'code',
-                header: t('performance.ui.column.code'),
-                meta: {
-                    headerLabel: t('performance.ui.column.code'),
-                    mobile: 'title',
-                    mobileLabel: t('performance.ui.column.code'),
-                },
-                cell: ({ row }) => (
-                    <span className="font-medium text-foreground">
-                        {row.original.code}
-                    </span>
-                ),
-            },
-            {
-                accessorKey: 'name',
-                header: t('performance.ui.column.name'),
-                meta: {
-                    headerLabel: t('performance.ui.column.name'),
-                    mobile: 'subtitle',
-                    mobileLabel: t('performance.ui.column.name'),
-                },
-            },
-            {
-                accessorKey: 'weight',
-                header: () => (
-                    <div className="text-right">
-                        {t('performance.ui.column.weight')}
-                    </div>
-                ),
-                meta: {
-                    headerLabel: t('performance.ui.column.weight'),
-                    numeric: true,
-                    mobile: 'detail',
-                    mobileLabel: t('performance.ui.column.weight'),
-                },
-                cell: ({ row }) => (
-                    <div className="text-right whitespace-nowrap tabular-nums">
-                        {formatNumber(row.original.weight, {
-                            maximumFractionDigits: 2,
-                        })}
-                    </div>
-                ),
-            },
-            {
-                accessorKey: 'max_score',
-                header: () => (
-                    <div className="text-right">
-                        {t('performance.ui.column.max_score')}
-                    </div>
-                ),
-                meta: {
-                    headerLabel: t('performance.ui.column.max_score'),
-                    numeric: true,
-                    mobile: 'detail',
-                    mobileLabel: t('performance.ui.column.max_score'),
-                },
-                cell: ({ row }) => (
-                    <div className="text-right whitespace-nowrap tabular-nums">
-                        {formatNumber(row.original.max_score, {
-                            maximumFractionDigits: 2,
-                        })}
-                    </div>
-                ),
-            },
-            {
-                id: 'is_active',
-                header: t('performance.ui.column.active'),
-                meta: {
-                    headerLabel: t('performance.ui.column.active'),
-                    mobile: 'badge',
-                    mobileLabel: t('performance.ui.column.active'),
-                },
-                cell: ({ row }) => (
-                    <Badge
-                        variant={row.original.is_active ? 'success' : 'outline'}
-                    >
-                        {row.original.is_active
-                            ? t('performance.ui.status.active')
-                            : t('performance.ui.status.closed')}
-                    </Badge>
-                ),
-            },
-        ];
-
-        base.push(
-            createActionsColumn<KpiIndicator>({
-                onEdit: (record) => openEdit(record),
+    const columns = useMemo<ColumnDef<KpiIndicator>[]>(
+        () =>
+            createKpiIndicatorColumns({
+                t,
+                can,
+                onEdit: openEdit,
                 onDelete: (record) => setDeleting(record),
-                canEdit: () => can('performance.indicator.edit'),
-                canDelete: () => can('performance.indicator.delete'),
             }),
-        );
-
-        return base;
-    }, [t, can]);
+        [t, can, openEdit],
+    );
 
     return (
         <AppLayout>
@@ -348,43 +319,19 @@ export default function HrmKpiIndicatorsPage() {
                                 {t('performance.ui.field.is_active')}
                             </Label>
                         </div>
-                        <DialogFooter>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setDialogOpen(false)}
-                            >
-                                {t('common.cancel')}
-                            </Button>
-                            <Button
-                                type="submit"
-                                disabled={saveMutation.isPending}
-                            >
-                                {t('common.save')}
-                            </Button>
-                        </DialogFooter>
+                        <PerformanceFormDialogFooter
+                            isSaving={saveMutation.isPending}
+                            onCancel={() => setDialogOpen(false)}
+                        />
                     </form>
                 </DialogContent>
             </Dialog>
 
-            <DeleteConfirmationDialog<KpiIndicator>
-                open={deleting !== null}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        setDeleting(null);
-                    }
-                }}
+            <PerformanceDeleteDialog
                 item={deleting}
                 isLoading={deleteMutation.isPending}
-                title={t('performance.ui.delete_title')}
-                getDeleteMessage={(item) =>
-                    t('performance.ui.delete_confirm', { name: item.name })
-                }
-                onConfirm={() => {
-                    if (deleting !== null) {
-                        deleteMutation.mutate(deleting);
-                    }
-                }}
+                onClose={() => setDeleting(null)}
+                onConfirm={(record) => deleteMutation.mutate(record)}
             />
         </AppLayout>
     );

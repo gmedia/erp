@@ -8,16 +8,16 @@ import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
 
 import { DataTable } from '@/components/common/DataTableCore';
-import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
 import { FilterDatePicker } from '@/components/common/FilterDatePicker';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatusActionDialog } from '@/components/common/StatusActionDialog';
+import { PerformanceDeleteDialog } from '@/components/hrm/PerformanceDeleteDialog';
+import { PerformanceFormDialogFooter } from '@/components/hrm/PerformanceFormDialogFooter';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
     DialogContent,
-    DialogFooter,
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
@@ -32,7 +32,11 @@ import {
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
-import { createActionsColumn } from '@/utils/columns';
+import {
+    createActionsColumn,
+    createCustomColumn,
+    createTextColumn,
+} from '@/utils/columns';
 import { parseApiError } from '@/utils/errorHandling';
 import { formatDate } from '@/utils/formatters';
 
@@ -70,6 +74,57 @@ function StatusBadge({
     return (
         <Badge variant={variant}>{t(`performance.ui.status.${status}`)}</Badge>
     );
+}
+
+type Translate = ReturnType<typeof useTranslation>['t'];
+
+function createAppraisalCycleColumns({
+    t,
+    can,
+    onEdit,
+    onDelete,
+}: {
+    t: Translate;
+    can: (permission: string) => boolean;
+    onEdit: (record: AppraisalCycle) => void;
+    onDelete: (record: AppraisalCycle) => void;
+}): ColumnDef<AppraisalCycle>[] {
+    return [
+        createTextColumn<AppraisalCycle>({
+            accessorKey: 'name',
+            label: t('performance.ui.column.name'),
+            primary: true,
+            enableSorting: false,
+            mobile: 'title',
+        }),
+        createTextColumn<AppraisalCycle>({
+            accessorKey: 'period_start',
+            id: 'period',
+            label: t('performance.ui.column.period'),
+            enableSorting: false,
+            mobile: 'subtitle',
+            getValue: (row) => {
+                const start = formatDate(row.period_start, { fallback: '—' });
+                const end = formatDate(row.period_end, { fallback: '—' });
+
+                return `${start} — ${end}`;
+            },
+        }),
+        createCustomColumn<AppraisalCycle>({
+            id: 'status',
+            label: t('performance.ui.column.status'),
+            mobile: 'badge',
+            cell: (row) => <StatusBadge status={row.status} />,
+        }),
+        createActionsColumn<AppraisalCycle>({
+            onEdit,
+            onDelete,
+            canEdit: (record) =>
+                can('performance.cycle.edit') && record.status === 'draft',
+            canDelete: (record) =>
+                can('performance.cycle.delete') && record.status === 'draft',
+        }),
+    ];
 }
 
 export default function HrmAppraisalCyclesPage() {
@@ -134,7 +189,7 @@ export default function HrmAppraisalCyclesPage() {
         setDialogOpen(true);
     };
 
-    const openEdit = (record: AppraisalCycle) => {
+    const openEdit = useCallback((record: AppraisalCycle) => {
         setEditing(record);
         setForm({
             name: record.name,
@@ -142,69 +197,18 @@ export default function HrmAppraisalCyclesPage() {
             period_end: record.period_end,
         });
         setDialogOpen(true);
-    };
+    }, []);
 
-    const columns = useMemo<ColumnDef<AppraisalCycle>[]>(() => {
-        const base: ColumnDef<AppraisalCycle>[] = [
-            {
-                accessorKey: 'name',
-                header: t('performance.ui.column.name'),
-                meta: {
-                    headerLabel: t('performance.ui.column.name'),
-                    mobile: 'title',
-                    mobileLabel: t('performance.ui.column.name'),
-                },
-                cell: ({ row }) => (
-                    <span className="font-medium text-foreground">
-                        {row.original.name}
-                    </span>
-                ),
-            },
-            {
-                id: 'period',
-                header: t('performance.ui.column.period'),
-                meta: {
-                    headerLabel: t('performance.ui.column.period'),
-                    mobile: 'subtitle',
-                    mobileLabel: t('performance.ui.column.period'),
-                },
-                cell: ({ row }) => {
-                    const start = formatDate(row.original.period_start, {
-                        fallback: '—',
-                    });
-                    const end = formatDate(row.original.period_end, {
-                        fallback: '—',
-                    });
-
-                    return `${start} — ${end}`;
-                },
-            },
-            {
-                id: 'status',
-                header: t('performance.ui.column.status'),
-                meta: {
-                    headerLabel: t('performance.ui.column.status'),
-                    mobile: 'badge',
-                    mobileLabel: t('performance.ui.column.status'),
-                },
-                cell: ({ row }) => <StatusBadge status={row.original.status} />,
-            },
-        ];
-
-        base.push(
-            createActionsColumn<AppraisalCycle>({
-                onEdit: (record) => openEdit(record),
+    const columns = useMemo<ColumnDef<AppraisalCycle>[]>(
+        () =>
+            createAppraisalCycleColumns({
+                t,
+                can,
+                onEdit: openEdit,
                 onDelete: (record) => setDeleting(record),
-                canEdit: (record) =>
-                    can('performance.cycle.edit') && record.status === 'draft',
-                canDelete: (record) =>
-                    can('performance.cycle.delete') &&
-                    record.status === 'draft',
             }),
-        );
-
-        return base;
-    }, [t, can]);
+        [t, can, openEdit],
+    );
 
     const getExtraActionItems = useCallback(
         (cycle: AppraisalCycle) => {
@@ -354,21 +358,10 @@ export default function HrmAppraisalCyclesPage() {
                                 align="start"
                             />
                         </div>
-                        <DialogFooter>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setDialogOpen(false)}
-                            >
-                                {t('common.cancel')}
-                            </Button>
-                            <Button
-                                type="submit"
-                                disabled={saveMutation.isPending}
-                            >
-                                {t('common.save')}
-                            </Button>
-                        </DialogFooter>
+                        <PerformanceFormDialogFooter
+                            isSaving={saveMutation.isPending}
+                            onCancel={() => setDialogOpen(false)}
+                        />
                     </form>
                 </DialogContent>
             </Dialog>
@@ -398,24 +391,11 @@ export default function HrmAppraisalCyclesPage() {
                 onCancel={() => setPending(null)}
             />
 
-            <DeleteConfirmationDialog<AppraisalCycle>
-                open={deleting !== null}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        setDeleting(null);
-                    }
-                }}
+            <PerformanceDeleteDialog
                 item={deleting}
                 isLoading={deleteMutation.isPending}
-                title={t('performance.ui.delete_title')}
-                getDeleteMessage={(item) =>
-                    t('performance.ui.delete_confirm', { name: item.name })
-                }
-                onConfirm={() => {
-                    if (deleting !== null) {
-                        deleteMutation.mutate(deleting);
-                    }
-                }}
+                onClose={() => setDeleting(null)}
+                onConfirm={(record) => deleteMutation.mutate(record)}
             />
         </AppLayout>
     );

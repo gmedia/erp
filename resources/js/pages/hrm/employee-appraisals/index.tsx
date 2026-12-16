@@ -40,7 +40,12 @@ import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
-import { createActionsColumn } from '@/utils/columns';
+import {
+    createActionsColumn,
+    createCustomColumn,
+    createNumberColumn,
+    createTextColumn,
+} from '@/utils/columns';
 import { parseApiError } from '@/utils/errorHandling';
 import { formatNumber } from '@/utils/formatters';
 
@@ -115,6 +120,45 @@ function StatusBadge({
     return (
         <Badge variant={variant}>{t(`performance.ui.status.${status}`)}</Badge>
     );
+}
+
+type Translate = ReturnType<typeof useTranslation>['t'];
+
+function createEmployeeAppraisalColumns(
+    t: Translate,
+): ColumnDef<EmployeeAppraisal>[] {
+    return [
+        createTextColumn<EmployeeAppraisal>({
+            accessorKey: 'employee',
+            label: t('performance.ui.column.employee'),
+            primary: true,
+            enableSorting: false,
+            mobile: 'title',
+            getValue: (row) => row.employee?.name ?? `#${row.employee_id}`,
+        }),
+        createTextColumn<EmployeeAppraisal>({
+            accessorKey: 'cycle',
+            label: t('performance.ui.column.cycle'),
+            enableSorting: false,
+            mobile: 'subtitle',
+            getValue: (row) => row.cycle?.name ?? '—',
+        }),
+        createCustomColumn<EmployeeAppraisal>({
+            id: 'status',
+            label: t('performance.ui.column.status'),
+            mobile: 'badge',
+            cell: (row) => <StatusBadge status={row.status} />,
+        }),
+        createNumberColumn<EmployeeAppraisal>({
+            accessorKey: 'total_score',
+            id: 'total',
+            label: t('performance.ui.column.total_score'),
+            enableSorting: false,
+            mobile: 'detail',
+            className: 'text-right whitespace-nowrap tabular-nums',
+        }),
+        createActionsColumn<EmployeeAppraisal>(),
+    ];
 }
 
 export default function HrmEmployeeAppraisalsPage() {
@@ -305,65 +349,7 @@ export default function HrmEmployeeAppraisalsPage() {
     }, [selectedIndicators, scoreInputs]);
 
     const columns = useMemo<ColumnDef<EmployeeAppraisal>[]>(
-        () => [
-            {
-                id: 'employee',
-                header: t('performance.ui.column.employee'),
-                meta: {
-                    headerLabel: t('performance.ui.column.employee'),
-                    mobile: 'title',
-                    mobileLabel: t('performance.ui.column.employee'),
-                },
-                cell: ({ row }) => (
-                    <span className="font-medium text-foreground">
-                        {row.original.employee?.name ??
-                            `#${row.original.employee_id}`}
-                    </span>
-                ),
-            },
-            {
-                id: 'cycle',
-                header: t('performance.ui.column.cycle'),
-                meta: {
-                    headerLabel: t('performance.ui.column.cycle'),
-                    mobile: 'subtitle',
-                    mobileLabel: t('performance.ui.column.cycle'),
-                },
-                cell: ({ row }) => row.original.cycle?.name ?? '—',
-            },
-            {
-                id: 'status',
-                header: t('performance.ui.column.status'),
-                meta: {
-                    headerLabel: t('performance.ui.column.status'),
-                    mobile: 'badge',
-                    mobileLabel: t('performance.ui.column.status'),
-                },
-                cell: ({ row }) => <StatusBadge status={row.original.status} />,
-            },
-            {
-                id: 'total',
-                header: () => (
-                    <div className="text-right">
-                        {t('performance.ui.column.total_score')}
-                    </div>
-                ),
-                meta: {
-                    headerLabel: t('performance.ui.column.total_score'),
-                    numeric: true,
-                    mobile: 'detail',
-                    mobileLabel: t('performance.ui.column.total_score'),
-                },
-                cell: ({ row }) => (
-                    <div className="text-right whitespace-nowrap tabular-nums">
-                        {formatNumber(row.original.total_score, {
-                            maximumFractionDigits: 2,
-                        })}
-                    </div>
-                ),
-            },
-            createActionsColumn<EmployeeAppraisal>(),
-        ],
+        () => createEmployeeAppraisalColumns(t),
         [t],
     );
 

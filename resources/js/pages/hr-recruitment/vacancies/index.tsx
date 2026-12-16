@@ -1,15 +1,12 @@
 'use client';
 
 import type { ColumnDef } from '@tanstack/react-table';
-import { Plus } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 import { useListTable } from '@/components/common/list-table';
 import { VacancyStatusBadge } from '@/components/hr-recruitment/RecruitmentBadges';
-import { RecruitmentDataTable } from '@/components/hr-recruitment/RecruitmentDataTable';
-import { RecruitmentPageShell } from '@/components/hr-recruitment/RecruitmentPageShell';
-import { RecruitmentQueryError } from '@/components/hr-recruitment/RecruitmentQueryError';
+import { RecruitmentListPage } from '@/components/hr-recruitment/RecruitmentListPage';
 import { VacancyFormDialog } from '@/components/hr-recruitment/VacancyFormDialog';
 import {
     RECRUITMENT_ENDPOINTS,
@@ -21,13 +18,16 @@ import type {
     JobVacancy,
     VacancyStatus,
 } from '@/components/hr-recruitment/types';
-import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
-import { createActionsColumn } from '@/utils/columns';
+import {
+    createActionsColumn,
+    createCustomColumn,
+    createNumberColumn,
+    createTextColumn,
+} from '@/utils/columns';
 import { parseApiError } from '@/utils/errorHandling';
-import { formatNumber } from '@/utils/formatters';
 
 const ACTION_TARGETS: Record<VacancyStatus, VacancyStatus[]> = {
     draft: ['open', 'cancelled'],
@@ -41,6 +41,61 @@ const ACTION_LABEL_KEY = {
     closed: 'page.recruitment.close_vacancy',
     cancelled: 'page.recruitment.cancel_vacancy',
 } as const satisfies Partial<Record<VacancyStatus, string>>;
+
+type Translate = ReturnType<typeof useTranslation>['t'];
+
+function createVacancyColumns({
+    t,
+    canEdit,
+    onEdit,
+}: {
+    t: Translate;
+    canEdit: boolean;
+    onEdit: (record: JobVacancy) => void;
+}): ColumnDef<JobVacancy>[] {
+    return [
+        createTextColumn<JobVacancy>({
+            accessorKey: 'code',
+            label: t('page.recruitment.code'),
+            primary: true,
+            enableSorting: false,
+            mobile: 'title',
+        }),
+        createTextColumn<JobVacancy>({
+            accessorKey: 'title',
+            label: t('page.recruitment.title'),
+            enableSorting: false,
+            mobile: 'subtitle',
+        }),
+        createNumberColumn<JobVacancy>({
+            accessorKey: 'headcount',
+            label: t('page.recruitment.headcount'),
+            enableSorting: false,
+            mobile: 'detail',
+            className: 'text-right whitespace-nowrap tabular-nums',
+            fallback: '—',
+        }),
+        createNumberColumn<JobVacancy>({
+            accessorKey: 'applicants_count',
+            label: t('page.recruitment.applicants_title'),
+            enableSorting: false,
+            mobile: 'detail',
+            className: 'text-right whitespace-nowrap tabular-nums',
+            getValue: (row) => row.applicants_count ?? 0,
+        }),
+        createCustomColumn<JobVacancy>({
+            id: 'status',
+            label: t('page.recruitment.status'),
+            mobile: 'badge',
+            cell: (row) => <VacancyStatusBadge status={row.status} />,
+        }),
+        createActionsColumn<JobVacancy>({
+            onEdit,
+            canEdit: () => canEdit,
+            canDelete: () => false,
+        }),
+    ];
+}
 
 export default function RecruitmentVacanciesPage() {
     const { t } = useTranslation();
@@ -92,97 +147,18 @@ export default function RecruitmentVacanciesPage() {
     const canCreate = can('recruitment.vacancy.create');
     const canEdit = can('recruitment.vacancy.edit');
 
-    const columns = useMemo<ColumnDef<JobVacancy>[]>(() => {
-        const base: ColumnDef<JobVacancy>[] = [
-            {
-                accessorKey: 'code',
-                header: t('page.recruitment.code'),
-                meta: {
-                    headerLabel: t('page.recruitment.code'),
-                    mobile: 'title',
-                    mobileLabel: t('page.recruitment.code'),
-                },
-                cell: ({ row }) => (
-                    <span className="font-medium">{row.original.code}</span>
-                ),
-            },
-            {
-                accessorKey: 'title',
-                header: t('page.recruitment.title'),
-                meta: {
-                    headerLabel: t('page.recruitment.title'),
-                    mobile: 'subtitle',
-                    mobileLabel: t('page.recruitment.title'),
-                },
-            },
-            {
-                accessorKey: 'headcount',
-                header: () => (
-                    <div className="text-right">
-                        {t('page.recruitment.headcount')}
-                    </div>
-                ),
-                meta: {
-                    headerLabel: t('page.recruitment.headcount'),
-                    numeric: true,
-                    mobile: 'detail',
-                    mobileLabel: t('page.recruitment.headcount'),
-                },
-                cell: ({ row }) => (
-                    <div className="text-right whitespace-nowrap tabular-nums">
-                        {row.original.headcount === null ||
-                        row.original.headcount === undefined
-                            ? '—'
-                            : formatNumber(row.original.headcount)}
-                    </div>
-                ),
-            },
-            {
-                id: 'applicants_count',
-                header: () => (
-                    <div className="text-right">
-                        {t('page.recruitment.applicants_title')}
-                    </div>
-                ),
-                meta: {
-                    headerLabel: t('page.recruitment.applicants_title'),
-                    numeric: true,
-                    mobile: 'detail',
-                    mobileLabel: t('page.recruitment.applicants_title'),
-                },
-                cell: ({ row }) => (
-                    <div className="text-right whitespace-nowrap tabular-nums">
-                        {formatNumber(row.original.applicants_count ?? 0)}
-                    </div>
-                ),
-            },
-            {
-                id: 'status',
-                header: t('page.recruitment.status'),
-                meta: {
-                    headerLabel: t('page.recruitment.status'),
-                    mobile: 'badge',
-                    mobileLabel: t('page.recruitment.status'),
-                },
-                cell: ({ row }) => (
-                    <VacancyStatusBadge status={row.original.status} />
-                ),
-            },
-        ];
-
-        base.push(
-            createActionsColumn<JobVacancy>({
+    const columns = useMemo<ColumnDef<JobVacancy>[]>(
+        () =>
+            createVacancyColumns({
+                t,
+                canEdit,
                 onEdit: (record) => {
                     setEditing(record);
                     setDialogOpen(true);
                 },
-                canEdit: () => canEdit,
-                canDelete: () => false,
             }),
-        );
-
-        return base;
-    }, [t, canEdit]);
+        [t, canEdit],
+    );
 
     const getExtraActionItems = useCallback(
         (record: JobVacancy) => {
@@ -207,45 +183,24 @@ export default function RecruitmentVacanciesPage() {
         [canEdit, runStatus, statusMutation.isPending, t],
     );
 
-    const meta = list.data?.meta;
-
     return (
-        <RecruitmentPageShell
+        <RecruitmentListPage<JobVacancy>
             active="vacancies"
             title={t('page.recruitment.vacancies_title')}
             description={t('page.recruitment.vacancies_description')}
-            action={
-                <Button
-                    onClick={() => {
-                        setEditing(null);
-                        setDialogOpen(true);
-                    }}
-                    disabled={!canCreate}
-                >
-                    <Plus className="size-3.5" />
-                    {t('page.recruitment.add_vacancy')}
-                </Button>
-            }
+            addLabel={t('page.recruitment.add_vacancy')}
+            canCreate={canCreate}
+            onAdd={() => {
+                setEditing(null);
+                setDialogOpen(true);
+            }}
+            list={list}
+            columns={columns}
+            table={table}
+            emptyState={t('page.recruitment.empty_vacancies')}
+            entityName={t('page.recruitment.vacancies_title')}
+            getExtraActionItems={getExtraActionItems}
         >
-            {list.isError ? (
-                <RecruitmentQueryError
-                    error={list.error}
-                    onRetry={() => void list.refetch()}
-                    isRetrying={list.isFetching}
-                />
-            ) : (
-                <RecruitmentDataTable<JobVacancy>
-                    columns={columns}
-                    rows={list.data?.data ?? []}
-                    meta={meta}
-                    table={table}
-                    isLoading={list.isLoading}
-                    emptyState={t('page.recruitment.empty_vacancies')}
-                    entityName={t('page.recruitment.vacancies_title')}
-                    getExtraActionItems={getExtraActionItems}
-                />
-            )}
-
             {dialogOpen && (
                 <VacancyFormDialog
                     record={editing}
@@ -257,6 +212,6 @@ export default function RecruitmentVacanciesPage() {
                     onSubmit={(payload) => saveMutation.mutate(payload)}
                 />
             )}
-        </RecruitmentPageShell>
+        </RecruitmentListPage>
     );
 }
