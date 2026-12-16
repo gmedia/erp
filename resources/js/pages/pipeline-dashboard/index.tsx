@@ -1,16 +1,13 @@
+import DashboardPageShell from '@/components/common/DashboardPageShell';
 import { PipelineFilter } from '@/components/pipeline-dashboard/PipelineFilter';
 import { StaleEntitiesTable } from '@/components/pipeline-dashboard/StaleEntitiesTable';
 import { StateDistributionChart } from '@/components/pipeline-dashboard/StateDistributionChart';
 import { StateSummaryCards } from '@/components/pipeline-dashboard/StateSummaryCards';
 import { useTranslation } from '@/contexts/i18n-context';
 import { usePipelineDashboard } from '@/hooks/usePipelineDashboard';
-import AppLayout from '@/layouts/app-layout';
-import { BreadcrumbItem } from '@/types';
-import { Helmet } from 'react-helmet-async';
-
 import axios from '@/lib/axios';
+import { BreadcrumbItem } from '@/types';
 import { useQuery } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
 
 export default function PipelineDashboard() {
     const { t } = useTranslation();
@@ -20,7 +17,13 @@ export default function PipelineDashboard() {
             href: '/pipeline-dashboard',
         },
     ];
-    const { data: pipelinesResponse, isLoading: pipelinesLoading } = useQuery({
+    const {
+        data: pipelinesResponse,
+        isLoading: pipelinesLoading,
+        isError: pipelinesError,
+        error: pipelinesErrorObject,
+        refetch: refetchPipelines,
+    } = useQuery({
         queryKey: ['pipelines-list'],
         queryFn: async () => {
             const res = await axios.get('/api/pipelines?per_page=100');
@@ -36,28 +39,20 @@ export default function PipelineDashboard() {
     const defaultPipelineId =
         pipelines.length === 1 ? pipelines[0].id : undefined;
 
-    const { data, isLoading, filters, handleFilterChange } =
-        usePipelineDashboard({
-            pipeline_id: defaultPipelineId,
-            stale_days: 7,
-        });
+    const {
+        data,
+        isLoading,
+        isError,
+        error,
+        refetch,
+        filters,
+        handleFilterChange,
+    } = usePipelineDashboard({
+        pipeline_id: defaultPipelineId,
+        stale_days: 7,
+    });
 
-    if (pipelinesLoading) {
-        return (
-            <AppLayout breadcrumbs={breadcrumbs}>
-                <Helmet>
-                    <title>
-                        {t('menu.pipeline_dashboard')} -{' '}
-                        {import.meta.env.VITE_APP_NAME || 'ERP'}
-                    </title>
-                </Helmet>
-                <div className="flex h-full items-center justify-center p-4">
-                    <Loader2 className="mr-2 h-6 w-6 animate-spin text-muted-foreground" />
-                    <span>Loading pipelines...</span>
-                </div>
-            </AppLayout>
-        );
-    }
+    const isLoadingData = pipelinesLoading || isLoading;
 
     const onPipelineChange = (val: string) => {
         handleFilterChange(
@@ -80,24 +75,14 @@ export default function PipelineDashboard() {
         : [];
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
-            <Helmet>
-                <title>
-                    {t('menu.pipeline_dashboard')} -{' '}
-                    {import.meta.env.VITE_APP_NAME || 'ERP'}
-                </title>
-            </Helmet>
-
-            <div className="mx-auto flex h-full w-full max-w-7xl flex-1 flex-col gap-6 p-4 pb-20 md:p-6">
-                <div className="flex flex-col gap-2">
-                    <h1 className="text-2xl font-bold tracking-tight text-foreground">
-                        {t('menu.pipeline_dashboard')}
-                    </h1>
-                    <p className="text-muted-foreground">
-                        {t('page.pipeline_dashboard.description')}
-                    </p>
-                </div>
-
+        <DashboardPageShell
+            title={`${t('menu.pipeline_dashboard')} - ${import.meta.env.VITE_APP_NAME || 'ERP'}`}
+            heading="Pipeline Dashboard"
+            headingKey="menu.pipeline_dashboard"
+            description="Monitor state distributions and identify bottlenecks across your active pipelines."
+            descriptionKey="page.pipeline_dashboard.description"
+            breadcrumbs={breadcrumbs}
+            toolbar={
                 <PipelineFilter
                     pipelines={pipelines}
                     selectedPipelineId={filters.pipeline_id}
@@ -107,26 +92,39 @@ export default function PipelineDashboard() {
                     selectedBranchId={filters.branch_id}
                     onBranchChange={onBranchChange}
                 />
+            }
+            isLoading={isLoadingData}
+            isError={isError || pipelinesError}
+            error={error ?? pipelinesErrorObject}
+            errorMessage={t('common.load_error')}
+            refetch={() => {
+                void refetch();
+                void refetchPipelines();
+            }}
+        >
+            <div className="flex flex-col gap-6">
+                <StateSummaryCards
+                    data={summaryData}
+                    isLoading={isLoadingData}
+                />
 
-                <StateSummaryCards data={summaryData} isLoading={isLoading} />
-
-                <div className="mt-2 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
-                    <div className="col-span-1 lg:col-span-1">
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
+                    <div className="min-w-0 lg:col-span-1">
                         <StateDistributionChart
                             data={summaryData}
-                            isLoading={isLoading}
+                            isLoading={isLoadingData}
                         />
                     </div>
 
-                    <div className="col-span-1 md:col-span-1 lg:col-span-3">
+                    <div className="min-w-0 lg:col-span-3">
                         <StaleEntitiesTable
                             data={staleEntitiesData}
-                            isLoading={isLoading}
+                            isLoading={isLoadingData}
                             staleDaysThreshold={filters.stale_days || 7}
                         />
                     </div>
                 </div>
             </div>
-        </AppLayout>
+        </DashboardPageShell>
     );
 }

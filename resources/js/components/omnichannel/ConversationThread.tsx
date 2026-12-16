@@ -6,6 +6,7 @@ import { AsyncSelect } from '@/components/common/AsyncSelect';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import {
     Select,
     SelectContent,
@@ -13,6 +14,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/contexts/i18n-context';
 import { cn } from '@/lib/utils';
@@ -29,6 +31,7 @@ import {
 } from './omnichannel-helpers';
 
 const UNASSIGNED_VALUE = 'unassigned';
+const MESSAGE_SKELETON_KEYS = ['inbound', 'outbound', 'inbound'] as const;
 
 type UserOption = { id: number; name: string };
 
@@ -36,6 +39,7 @@ type ConversationThreadProps = {
     conversation: OmnichannelConversation;
     messages: OmnichannelMessage[];
     messagesLoading: boolean;
+    messagesError?: boolean;
     canEdit: boolean;
     canReply: boolean;
     canViewUsers: boolean;
@@ -44,12 +48,14 @@ type ConversationThreadProps = {
     onUpdate: (payload: Record<string, unknown>) => void;
     onSend: (body: string) => Promise<boolean>;
     onOpenLink: () => void;
+    onRetryMessages?: () => void;
 };
 
 export function ConversationThread({
     conversation,
     messages,
     messagesLoading,
+    messagesError = false,
     canEdit,
     canReply,
     canViewUsers,
@@ -58,6 +64,7 @@ export function ConversationThread({
     onUpdate,
     onSend,
     onOpenLink,
+    onRetryMessages,
 }: Readonly<ConversationThreadProps>) {
     const { t } = useTranslation();
     const [replyBody, setReplyBody] = useState('');
@@ -113,7 +120,7 @@ export function ConversationThread({
     };
 
     return (
-        <div className="flex min-h-[28rem] min-w-0 flex-col gap-3">
+        <div className="flex min-h-[28rem] min-w-0 flex-1 flex-col gap-3">
             <div className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 space-y-1">
@@ -162,7 +169,7 @@ export function ConversationThread({
                         <div className="grid min-w-[10rem] gap-1">
                             <Label
                                 htmlFor="omnichannel-status"
-                                className="text-xs text-muted-foreground"
+                                className="text-xs font-medium text-muted-foreground"
                             >
                                 {t('page.omnichannel_inbox.status_label')}
                             </Label>
@@ -200,7 +207,7 @@ export function ConversationThread({
 
                     {canEdit && canViewUsers && (
                         <div className="grid min-w-[12rem] gap-1">
-                            <Label className="text-xs text-muted-foreground">
+                            <Label className="text-xs font-medium text-muted-foreground">
                                 {t('page.omnichannel_inbox.assignee_label')}
                             </Label>
                             <AsyncSelect<UserOption>
@@ -250,73 +257,105 @@ export function ConversationThread({
                 )}
             </div>
 
-            <div className="flex-1 overflow-y-auto rounded-lg bg-background p-2">
-                {messagesLoading ? (
-                    <p className="py-8 text-center text-sm text-muted-foreground">
-                        {t('common.loading')}
-                    </p>
-                ) : messages.length === 0 ? (
-                    <p className="py-8 text-center text-sm text-muted-foreground">
-                        {t('page.omnichannel_inbox.no_messages')}
-                    </p>
-                ) : (
-                    <div className="flex flex-col gap-2">
-                        {messages.map((message) => {
-                            const isOutbound = message.direction === 'outbound';
-
-                            return (
-                                <div
-                                    key={message.ulid}
+            <ScrollArea className="min-h-0 flex-1">
+                <div className="p-3">
+                    {messagesLoading ? (
+                        <div
+                            className="flex flex-col gap-3"
+                            aria-label={t('common.loading')}
+                        >
+                            {MESSAGE_SKELETON_KEYS.map((key, index) => (
+                                <Skeleton
+                                    key={`${key}-${index}`}
                                     className={cn(
-                                        'flex',
-                                        isOutbound
-                                            ? 'justify-end'
-                                            : 'justify-start',
+                                        'h-16 w-2/3 rounded-lg',
+                                        key === 'outbound' && 'ml-auto',
                                     )}
+                                />
+                            ))}
+                        </div>
+                    ) : messagesError ? (
+                        <div className="flex flex-col items-center gap-2 py-8 text-center">
+                            <p className="text-sm text-muted-foreground">
+                                {t(
+                                    'page.omnichannel_inbox.messages_load_failed',
+                                )}
+                            </p>
+                            {onRetryMessages && (
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    size="sm"
+                                    onClick={onRetryMessages}
                                 >
+                                    {t('common.retry')}
+                                </Button>
+                            )}
+                        </div>
+                    ) : messages.length === 0 ? (
+                        <p className="py-8 text-center text-sm text-muted-foreground">
+                            {t('page.omnichannel_inbox.no_messages')}
+                        </p>
+                    ) : (
+                        <div className="flex flex-col gap-2">
+                            {messages.map((message) => {
+                                const isOutbound =
+                                    message.direction === 'outbound';
+
+                                return (
                                     <div
+                                        key={message.ulid}
                                         className={cn(
-                                            'max-w-[80%] rounded-lg px-3 py-2 text-sm',
+                                            'flex',
                                             isOutbound
-                                                ? 'bg-primary text-primary-foreground'
-                                                : 'bg-secondary text-secondary-foreground',
+                                                ? 'justify-end'
+                                                : 'justify-start',
                                         )}
                                     >
-                                        <div className="mb-1 flex flex-wrap items-center gap-1 text-xs opacity-80">
-                                            <span className="font-medium">
-                                                {message.sender_name ??
-                                                    t(
-                                                        isOutbound
-                                                            ? 'page.omnichannel_inbox.outbound'
-                                                            : 'page.omnichannel_inbox.inbound',
-                                                    )}
-                                            </span>
-                                            <span>
-                                                ·{' '}
-                                                {message.sent_at
-                                                    ? formatDateTime(
-                                                          message.sent_at,
-                                                      )
-                                                    : '-'}
-                                            </span>
-                                            {message.pii_redacted && (
-                                                <Badge variant="warning">
-                                                    {t(
-                                                        'page.omnichannel_inbox.pii_redacted',
-                                                    )}
-                                                </Badge>
+                                        <div
+                                            className={cn(
+                                                'max-w-[80%] rounded-lg px-3 py-2 text-sm',
+                                                isOutbound
+                                                    ? 'bg-primary text-primary-foreground'
+                                                    : 'bg-secondary text-secondary-foreground',
                                             )}
+                                        >
+                                            <div className="mb-1 flex flex-wrap items-center gap-1 text-xs opacity-80">
+                                                <span className="font-medium">
+                                                    {message.sender_name ??
+                                                        t(
+                                                            isOutbound
+                                                                ? 'page.omnichannel_inbox.outbound'
+                                                                : 'page.omnichannel_inbox.inbound',
+                                                        )}
+                                                </span>
+                                                <span>
+                                                    ·{' '}
+                                                    {message.sent_at
+                                                        ? formatDateTime(
+                                                              message.sent_at,
+                                                          )
+                                                        : '-'}
+                                                </span>
+                                                {message.pii_redacted && (
+                                                    <Badge variant="warning">
+                                                        {t(
+                                                            'page.omnichannel_inbox.pii_redacted',
+                                                        )}
+                                                    </Badge>
+                                                )}
+                                            </div>
+                                            <p className="break-words whitespace-pre-wrap">
+                                                {message.body}
+                                            </p>
                                         </div>
-                                        <p className="break-words whitespace-pre-wrap">
-                                            {message.body}
-                                        </p>
                                     </div>
-                                </div>
-                            );
-                        })}
-                    </div>
-                )}
-            </div>
+                                );
+                            })}
+                        </div>
+                    )}
+                </div>
+            </ScrollArea>
 
             {canReply && (
                 <form
@@ -337,6 +376,7 @@ export function ConversationThread({
                         )}
                         rows={3}
                         disabled={isSending}
+                        className="resize-none"
                     />
                     <div className="flex justify-end">
                         <Button

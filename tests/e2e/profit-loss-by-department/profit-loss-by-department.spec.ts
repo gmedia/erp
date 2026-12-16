@@ -317,6 +317,100 @@ test.describe('Laba Rugi per Departemen (desktop)', () => {
 
         await expect(page.locator('table').first()).toBeVisible();
     });
+
+    test('tabel tanpa zebra dan tanpa shadow kanan permanen', async ({
+        page,
+    }) => {
+        test.setTimeout(60000);
+
+        await login(page, undefined, undefined, { requireDashboard: false });
+        const fiscalYearId = await seedPostedProfitLossMovements(page);
+        await openReport(page, fiscalYearId);
+
+        const initial = await page.evaluate(() =>
+            Array.from(
+                document.querySelectorAll<HTMLElement>(
+                    '[data-slot="table-container"]',
+                ),
+            ).map((container) => {
+                const scroller =
+                    container.querySelector<HTMLElement>(':scope > div');
+                const after = getComputedStyle(container, '::after');
+
+                return {
+                    scrollerBoxShadow: scroller
+                        ? getComputedStyle(scroller).boxShadow
+                        : 'missing',
+                    afterBoxShadow: after.boxShadow,
+                    afterBackgroundImage: after.backgroundImage,
+                    overflowRight: container.hasAttribute(
+                        'data-overflow-right',
+                    ),
+                    zebraRows: Array.from(
+                        container.querySelectorAll('tbody tr'),
+                    ).filter(
+                        (row) =>
+                            getComputedStyle(row).backgroundColor !==
+                            'rgba(0, 0, 0, 0)',
+                    ).length,
+                };
+            }),
+        );
+
+        expect(initial).toHaveLength(2);
+        for (const table of initial) {
+            expect(table.scrollerBoxShadow).toBe('none');
+            expect(table.afterBoxShadow).toBe('none');
+            expect(table.zebraRows).toBe(0);
+            if (!table.overflowRight) {
+                expect(table.afterBackgroundImage).toBe('none');
+            }
+        }
+
+        const scrollers = page.locator(
+            '[data-slot="table-container"] .overflow-x-auto',
+        );
+        const scrollerCount = await scrollers.count();
+        for (let index = 0; index < scrollerCount; index++) {
+            await scrollers.nth(index).evaluate((element) => {
+                element.scrollLeft = element.scrollWidth;
+            });
+        }
+
+        await expect
+            .poll(() =>
+                page
+                    .locator('[data-slot="table-container"]')
+                    .evaluateAll((nodes) =>
+                        nodes.map((node) =>
+                            node.hasAttribute('data-overflow-right'),
+                        ),
+                    ),
+            )
+            .toEqual([false, false]);
+
+        const atEnd = await page.evaluate(() =>
+            Array.from(
+                document.querySelectorAll<HTMLElement>(
+                    '[data-slot="table-container"]',
+                ),
+            ).map((container) => {
+                const after = getComputedStyle(container, '::after');
+
+                return {
+                    content: after.content,
+                    backgroundImage: after.backgroundImage,
+                    boxShadow: after.boxShadow,
+                };
+            }),
+        );
+
+        for (const table of atEnd) {
+            expect(table.content).toBe('none');
+            expect(table.backgroundImage).toBe('none');
+            expect(table.boxShadow).toBe('none');
+        }
+    });
 });
 
 test.describe('Laba Rugi per Departemen (ponsel 390)', () => {

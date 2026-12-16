@@ -7,6 +7,7 @@ import {
     CardTitle,
 } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/contexts/i18n-context';
 import { StateSummary } from '@/hooks/usePipelineDashboard';
 
@@ -50,14 +51,21 @@ export function StateDistributionChart({
 
     if (isLoading) {
         return (
-            <Card className="h-[350px] animate-pulse">
-                <CardHeader>
-                    <CardTitle className="w-48 rounded bg-muted text-transparent">
-                        {loadingChartLabel}
-                    </CardTitle>
+            <Card
+                className="flex h-full min-h-[320px] flex-col"
+                aria-label={loadingChartLabel}
+            >
+                <CardHeader className="pb-2">
+                    <Skeleton className="h-5 w-40" />
+                    <Skeleton className="mt-1 h-4 w-48" />
                 </CardHeader>
-                <CardContent className="flex h-48 items-center justify-center">
-                    <div className="h-32 w-32 animate-spin rounded-full border-8 border-muted border-t-muted-foreground/30" />
+                <CardContent className="flex flex-1 flex-col items-center justify-center gap-6 py-4">
+                    <Skeleton className="size-36 rounded-full" />
+                    <div className="flex w-full flex-col gap-2">
+                        <Skeleton className="h-3 w-full" />
+                        <Skeleton className="h-3 w-4/5" />
+                        <Skeleton className="h-3 w-3/5" />
+                    </div>
                 </CardContent>
             </Card>
         );
@@ -67,13 +75,17 @@ export function StateDistributionChart({
 
     if (total === 0) {
         return (
-            <Card className="h-full">
-                <CardHeader>
-                    <CardTitle>{stateDistributionLabel}</CardTitle>
+            <Card className="flex h-full flex-col">
+                <CardHeader className="pb-2">
+                    <CardTitle className="text-base font-semibold">
+                        {stateDistributionLabel}
+                    </CardTitle>
                     <CardDescription>{entitiesMappedLabel}</CardDescription>
                 </CardHeader>
                 <CardContent className="flex h-[200px] items-center justify-center">
-                    <p className="text-muted-foreground">{noEntitiesLabel}</p>
+                    <p className="text-sm text-muted-foreground">
+                        {noEntitiesLabel}
+                    </p>
                 </CardContent>
             </Card>
         );
@@ -94,29 +106,33 @@ export function StateDistributionChart({
     return (
         <Card className="flex h-full flex-col overflow-hidden">
             <CardHeader className="pb-2">
-                <CardTitle>{stateDistributionLabel}</CardTitle>
+                <CardTitle className="text-base font-semibold">
+                    {stateDistributionLabel}
+                </CardTitle>
                 <CardDescription>{visualBreakdownText(total)}</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-1 flex-col items-center gap-6 py-4">
                 {/* CSS Donut Chart */}
-                <div className="relative h-36 w-36 flex-shrink-0 drop-shadow-md">
+                <div className="relative size-36 shrink-0">
                     <div
-                        className="h-full w-full rounded-full transition-all duration-500 ease-in-out"
+                        className="h-full w-full rounded-full"
                         style={{
                             background: `conic-gradient(${gradientStops})`,
                         }}
                     />
                     {/* Inner circle for donut hole */}
-                    <div className="absolute inset-0 z-10 m-auto flex h-24 w-24 flex-col items-center justify-center rounded-full bg-card shadow-inner">
-                        <span className="text-2xl font-bold">{total}</span>
-                        <span className="text-[10px] tracking-wider text-muted-foreground uppercase">
+                    <div className="absolute inset-0 z-10 m-auto flex size-24 flex-col items-center justify-center rounded-full bg-card">
+                        <span className="text-2xl font-semibold tabular-nums">
+                            {total}
+                        </span>
+                        <span className="text-xs tracking-wide text-muted-foreground uppercase">
                             {totalLabel}
                         </span>
                     </div>
                 </div>
 
                 {/* Legend */}
-                <ScrollArea className="max-h-40 w-full">
+                <ScrollArea className="w-full">
                     <div className="flex flex-col gap-1.5 pr-4">
                         {data
                             .filter((item) => item.count > 0)
@@ -127,7 +143,7 @@ export function StateDistributionChart({
                                 >
                                     <div className="flex min-w-0 items-center gap-2">
                                         <span
-                                            className="h-2.5 w-2.5 flex-shrink-0 rounded-full ring-1 ring-border"
+                                            className="size-2.5 shrink-0 rounded-full ring-1 ring-border"
                                             style={{
                                                 backgroundColor: item.color,
                                             }}
@@ -139,7 +155,7 @@ export function StateDistributionChart({
                                             {item.name}
                                         </span>
                                     </div>
-                                    <span className="ml-3 flex-shrink-0 text-muted-foreground tabular-nums">
+                                    <span className="ml-3 shrink-0 text-muted-foreground tabular-nums">
                                         {Math.round((item.count / total) * 100)}
                                         %
                                     </span>
