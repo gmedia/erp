@@ -163,7 +163,7 @@ export const LandedCostDetailDialog = memo<LandedCostDetailDialogProps>(
                     onClose={onClose}
                     title={trPage('detail_title', 'Landed Cost Details')}
                     description={detail.landed_cost_number}
-                    contentClassName="flex max-h-[90vh] max-w-[95vw] flex-col overflow-hidden sm:max-w-5xl"
+                    contentClassName="sm:max-w-5xl"
                     footer={statusActions.map(({ action, label }) => (
                         <Button
                             key={action}

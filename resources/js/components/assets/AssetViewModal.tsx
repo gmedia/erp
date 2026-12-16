@@ -59,7 +59,7 @@ export function AssetViewModal({
                 </span>
             }
             description="Detailed information about this asset."
-            contentClassName="flex max-h-[90vh] max-w-2xl flex-col overflow-hidden"
+            contentClassName="max-w-2xl"
             hideFooter
         >
             <div className="min-h-0 flex-1 overflow-y-auto sm:pr-4">

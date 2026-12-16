@@ -87,7 +87,7 @@ export const StockTransferViewModal = React.memo(
                     'Stock Transfer Details',
                 )}
                 description={t('common.view_details')}
-                contentClassName="flex max-h-[90vh] max-w-[95vw] flex-col overflow-hidden sm:max-w-7xl"
+                contentClassName="sm:max-w-7xl"
             >
                 <div className="min-h-0 flex-1 overflow-y-auto sm:pr-4">
                     <div className="space-y-6 py-4">

@@ -70,7 +70,7 @@ export const SalesQuotationViewModal = React.memo(
                     'page.sales_quotations.view_description',
                     'View quotation details and items',
                 )}
-                contentClassName="flex max-h-[90vh] max-w-[95vw] flex-col overflow-hidden sm:max-w-7xl"
+                contentClassName="sm:max-w-7xl"
             >
                 <div className="space-y-4 py-4">
                     <div className="grid grid-cols-2 gap-4">
