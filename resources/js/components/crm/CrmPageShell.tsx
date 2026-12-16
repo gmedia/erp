@@ -16,6 +16,7 @@ type CrmPageShellProps = {
     title: TranslatableLabel;
     description?: TranslatableLabel;
     breadcrumbs: BreadcrumbItem[];
+    actions?: ReactNode;
     children: ReactNode;
 };
 
@@ -24,6 +25,7 @@ export function CrmPageShell({
     title,
     description,
     breadcrumbs,
+    actions,
     children,
 }: Readonly<CrmPageShellProps>) {
     return (
@@ -40,6 +42,7 @@ export function CrmPageShell({
                                 <LabelText label={description} />
                             ) : undefined
                         }
+                        actions={actions}
                     />
                     {children}
                 </div>

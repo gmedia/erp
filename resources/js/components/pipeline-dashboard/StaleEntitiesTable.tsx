@@ -1,3 +1,4 @@
+import { EntityTypeLabel } from '@/components/common/EntityTypeLabel';
 import { useTranslatableText } from '@/components/common/TranslatedText';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -7,6 +8,7 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
     Table,
     TableBody,
@@ -19,7 +21,6 @@ import { useTranslation } from '@/contexts/i18n-context';
 import { StaleEntity } from '@/hooks/usePipelineDashboard';
 import { formatNumber } from '@/utils/formatters';
 import { formatDistanceToNow, parseISO } from 'date-fns';
-import { AlertCircle, Clock } from 'lucide-react';
 
 const STALE_ENTITY_SKELETON_ROWS = [1, 2, 3] as const;
 
@@ -90,18 +91,17 @@ export function StaleEntitiesTable({
 
     if (isLoading) {
         return (
-            <Card className="col-span-1 md:col-span-2 lg:col-span-3">
+            <Card className="flex h-full flex-col" aria-label={loadingLabel}>
                 <CardHeader>
-                    <CardTitle className="w-48 animate-pulse rounded bg-muted text-transparent">
-                        {loadingLabel}
-                    </CardTitle>
+                    <Skeleton className="h-5 w-40" />
+                    <Skeleton className="mt-1 h-4 w-64" />
                 </CardHeader>
                 <CardContent>
-                    <div className="space-y-4">
+                    <div className="space-y-3">
                         {STALE_ENTITY_SKELETON_ROWS.map((rowNumber) => (
-                            <div
+                            <Skeleton
                                 key={`stale-entity-skeleton-${rowNumber}`}
-                                className="h-12 animate-pulse rounded bg-muted"
+                                className="h-11 w-full rounded-lg"
                             />
                         ))}
                     </div>
@@ -111,109 +111,105 @@ export function StaleEntitiesTable({
     }
 
     return (
-        <Card className="col-span-1 md:col-span-2 lg:col-span-3">
+        <Card className="flex h-full flex-col">
             <CardHeader>
-                <div className="flex items-center justify-between">
-                    <div>
-                        <CardTitle className="flex items-center gap-2 text-warning">
-                            <AlertCircle className="h-5 w-5" />
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="space-y-1">
+                        <CardTitle className="text-base font-semibold">
                             {staleEntitiesLabel}
                         </CardTitle>
                         <CardDescription>
                             {staleDescriptionText}
                         </CardDescription>
                     </div>
-                    <div>
-                        <Badge
-                            variant="outline"
-                            className="border-warning/30 bg-warning-soft font-mono text-xs text-warning"
-                        >
-                            {data.length} {data.length === 50 ? '+' : ''}{' '}
-                            {detectedLabel}
-                        </Badge>
-                    </div>
+                    <Badge
+                        variant="warning"
+                        className="font-normal tabular-nums"
+                    >
+                        {data.length}
+                        {data.length === 50 ? '+' : ''} {detectedLabel}
+                    </Badge>
                 </div>
             </CardHeader>
             <CardContent>
                 {data.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed bg-muted/50 p-8 text-center text-muted-foreground">
-                        <Clock className="mb-2 h-8 w-8 text-muted-foreground/60" />
-                        <p>{noStaleLabel}</p>
-                        <p className="text-sm">{smoothLabel}</p>
+                    <div className="flex flex-col items-center justify-center p-8 text-center text-muted-foreground">
+                        <p className="font-medium text-foreground">
+                            {noStaleLabel}
+                        </p>
+                        <p className="mt-1 text-sm">{smoothLabel}</p>
                     </div>
                 ) : (
-                    <div className="overflow-x-auto rounded-md border">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>{typeLabel}</TableHead>
-                                    <TableHead>{entityLabel}</TableHead>
-                                    <TableHead>{currentStateLabel}</TableHead>
-                                    <TableHead>{lastTransitionLabel}</TableHead>
-                                    <TableHead className="text-right">
-                                        {daysStaleLabel}
-                                    </TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {data.map((entity) => (
-                                    <TableRow key={entity.id}>
-                                        <TableCell className="text-xs font-medium text-muted-foreground">
-                                            {entity.entity_type}
-                                        </TableCell>
-                                        <TableCell>
-                                            {entity.entity_name}
-                                        </TableCell>
-                                        <TableCell>
-                                            <Badge
-                                                variant="outline"
+                    <Table edgeFade={false} className="min-w-[640px]">
+                        <TableHeader className="[&_th]:text-muted-foreground">
+                            <TableRow>
+                                <TableHead>{typeLabel}</TableHead>
+                                <TableHead>{entityLabel}</TableHead>
+                                <TableHead>{currentStateLabel}</TableHead>
+                                <TableHead>{lastTransitionLabel}</TableHead>
+                                <TableHead className="text-right">
+                                    {daysStaleLabel}
+                                </TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {data.map((entity) => (
+                                <TableRow key={entity.id}>
+                                    <TableCell className="text-xs font-medium text-muted-foreground">
+                                        <EntityTypeLabel
+                                            entityType={entity.entity_type}
+                                        />
+                                    </TableCell>
+                                    <TableCell className="font-medium">
+                                        {entity.entity_name}
+                                    </TableCell>
+                                    <TableCell>
+                                        <Badge
+                                            variant="outline"
+                                            className="gap-1.5 font-normal"
+                                        >
+                                            <span
+                                                className="size-2 rounded-full"
                                                 style={{
-                                                    borderColor:
+                                                    backgroundColor:
                                                         entity.current_state
                                                             .color,
-                                                    color: entity.current_state
-                                                        .color,
                                                 }}
+                                                aria-hidden="true"
+                                            />
+                                            {entity.current_state.name}
+                                        </Badge>
+                                    </TableCell>
+                                    <TableCell>
+                                        <div className="flex flex-col">
+                                            <span
+                                                className="text-sm"
+                                                title={
+                                                    entity.last_transitioned_at
+                                                }
                                             >
-                                                {entity.current_state.name}
-                                            </Badge>
-                                        </TableCell>
-                                        <TableCell>
-                                            <div className="flex flex-col">
-                                                <span
-                                                    className="text-sm"
-                                                    title={
-                                                        entity.last_transitioned_at
-                                                    }
-                                                >
-                                                    {formatDistanceToNow(
-                                                        parseISO(
-                                                            entity.last_transitioned_at,
-                                                        ),
-                                                        { addSuffix: true },
-                                                    )}
-                                                </span>
-                                                <span className="text-xs text-muted-foreground">
-                                                    {byLabel}{' '}
-                                                    {
-                                                        entity.last_transitioned_by
-                                                    }
-                                                </span>
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="text-right font-bold text-warning">
-                                            {formatNumber(
-                                                entity.days_in_state,
-                                                {
-                                                    maximumFractionDigits: 0,
-                                                },
-                                            )}
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </div>
+                                                {formatDistanceToNow(
+                                                    parseISO(
+                                                        entity.last_transitioned_at,
+                                                    ),
+                                                    { addSuffix: true },
+                                                )}
+                                            </span>
+                                            <span className="text-xs text-muted-foreground">
+                                                {byLabel}{' '}
+                                                {entity.last_transitioned_by}
+                                            </span>
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className="text-right font-semibold text-warning tabular-nums">
+                                        {formatNumber(entity.days_in_state, {
+                                            maximumFractionDigits: 0,
+                                        })}
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
                 )}
             </CardContent>
         </Card>

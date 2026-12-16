@@ -1,7 +1,10 @@
 import { useTranslatableText } from '@/components/common/TranslatedText';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/contexts/i18n-context';
 import { StateSummary } from '@/hooks/usePipelineDashboard';
+
+const LOADING_CARD_KEYS = ['state-1', 'state-2', 'state-3', 'state-4'] as const;
 
 interface StateSummaryCardsProps {
     data: StateSummary[];
@@ -33,20 +36,12 @@ export function StateSummaryCards({
 
     if (isLoading) {
         return (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-                {['state-1', 'state-2', 'state-3', 'state-4'].map((key) => (
-                    <Card key={key} className="animate-pulse">
-                        <CardHeader className="flex flex-row items-center justify-between pb-2">
-                            <CardTitle className="rounded bg-muted text-sm font-medium text-transparent">
-                                {loadingStateLabel}
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="h-8 w-12 rounded bg-muted text-2xl font-bold text-transparent">
-                                0
-                            </div>
-                        </CardContent>
-                    </Card>
+            <div
+                className="grid grid-cols-2 gap-4 lg:grid-cols-4"
+                aria-label={loadingStateLabel}
+            >
+                {LOADING_CARD_KEYS.map((key) => (
+                    <Skeleton key={key} className="h-32 w-full rounded-xl" />
                 ))}
             </div>
         );
@@ -54,7 +49,7 @@ export function StateSummaryCards({
 
     if (!data || data.length === 0) {
         return (
-            <div className="w-full rounded-lg border border-dashed p-8 text-center text-muted-foreground">
+            <div className="w-full rounded-xl bg-card p-8 text-center text-muted-foreground">
                 {noStateDataLabel}
             </div>
         );
@@ -63,7 +58,7 @@ export function StateSummaryCards({
     const totalEntities = data.reduce((sum, state) => sum + state.count, 0);
     if (totalEntities === 0) {
         return (
-            <div className="w-full rounded-lg border border-dashed p-8 text-center text-muted-foreground">
+            <div className="w-full rounded-xl bg-card p-8 text-center text-muted-foreground">
                 <p className="font-medium text-foreground">
                     {noEntitiesYetLabel}
                 </p>
@@ -95,7 +90,7 @@ export function StateSummaryCards({
 
     if (visibleGroups.length === 0) {
         return (
-            <div className="w-full rounded-lg border border-dashed p-8 text-center text-muted-foreground">
+            <div className="w-full rounded-xl bg-card p-8 text-center text-muted-foreground">
                 <p className="font-medium text-foreground">
                     {noEntitiesYetLabel}
                 </p>
@@ -109,27 +104,35 @@ export function StateSummaryCards({
             {visibleGroups.map(([key, group]) => (
                 <div key={key} className="flex flex-col gap-2">
                     {showGroupHeading && group.pipelineName ? (
-                        <h2 className="text-sm font-semibold text-foreground">
+                        <h2 className="text-base font-semibold text-foreground">
                             {group.pipelineName}
                         </h2>
                     ) : null}
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                         {group.states.map((state) => (
                             <Card
                                 key={state.state_id}
                                 className="gap-0 overflow-hidden py-0"
                             >
-                                <div
-                                    className="h-1.5 w-full"
-                                    style={{ backgroundColor: state.color }}
-                                />
                                 <CardHeader className="flex flex-row items-center justify-between pt-4 pb-2">
-                                    <CardTitle className="text-sm font-medium text-muted-foreground">
-                                        {state.name}
+                                    <CardTitle className="flex min-w-0 items-center gap-2 text-sm font-medium text-muted-foreground">
+                                        <span
+                                            className="size-2.5 shrink-0 rounded-full ring-1 ring-border"
+                                            style={{
+                                                backgroundColor: state.color,
+                                            }}
+                                            aria-hidden="true"
+                                        />
+                                        <span
+                                            className="line-clamp-2 min-w-0 break-words"
+                                            title={state.name}
+                                        >
+                                            {state.name}
+                                        </span>
                                     </CardTitle>
                                 </CardHeader>
                                 <CardContent className="pb-5">
-                                    <div className="text-3xl font-bold">
+                                    <div className="text-3xl font-semibold tabular-nums">
                                         {state.count}
                                     </div>
                                     <p className="mt-1 text-xs text-muted-foreground">

@@ -1,6 +1,5 @@
 import { AsyncSelect } from '@/components/common/AsyncSelect';
 import { useTranslatableText } from '@/components/common/TranslatedText';
-import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import {
     Select,
@@ -64,83 +63,68 @@ export function PipelineFilter({
     });
 
     return (
-        <Card>
-            <CardContent className="flex flex-col items-end gap-6 p-4 sm:flex-row">
-                <div className="w-full space-y-2 sm:w-64">
-                    <Label
-                        htmlFor="branch-filter"
-                        className="text-sm font-medium text-muted-foreground"
-                    >
-                        {branchLabel}
-                    </Label>
-                    <AsyncSelect
-                        url="/api/branches"
-                        placeholder={allBranchesLabel}
-                        value={
-                            selectedBranchId
-                                ? String(selectedBranchId)
-                                : undefined
-                        }
-                        onValueChange={onBranchChange}
-                    />
-                </div>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end sm:gap-2">
+            <div className="w-full sm:w-[160px] sm:shrink-0">
+                <Label className="sr-only">{branchLabel}</Label>
+                <AsyncSelect
+                    url="/api/branches"
+                    placeholder={allBranchesLabel}
+                    label={branchLabel}
+                    value={
+                        selectedBranchId ? String(selectedBranchId) : undefined
+                    }
+                    onValueChange={onBranchChange}
+                    className="w-full"
+                />
+            </div>
 
-                <div className="w-full space-y-2 sm:w-64">
-                    <Label
-                        htmlFor="pipeline-filter"
-                        className="text-sm font-medium text-muted-foreground"
-                    >
-                        {selectPipelineLabel}
-                    </Label>
-                    <Select
-                        value={selectedPipelineId?.toString() || 'all'}
-                        onValueChange={onChange}
-                    >
-                        <SelectTrigger id="pipeline-filter">
-                            <SelectValue
-                                placeholder={allActivePipelinesLabel}
-                            />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">
-                                {allActivePipelinesLabel}
+            <div className="w-full sm:w-[180px] sm:shrink-0">
+                <Label htmlFor="pipeline-filter" className="sr-only">
+                    {selectPipelineLabel}
+                </Label>
+                <Select
+                    value={selectedPipelineId?.toString() || 'all'}
+                    onValueChange={onChange}
+                >
+                    <SelectTrigger id="pipeline-filter">
+                        <SelectValue placeholder={allActivePipelinesLabel} />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">
+                            {allActivePipelinesLabel}
+                        </SelectItem>
+                        {pipelines.map((pipeline) => (
+                            <SelectItem
+                                key={pipeline.id}
+                                value={pipeline.id.toString()}
+                            >
+                                {pipeline.name}
                             </SelectItem>
-                            {pipelines.map((pipeline) => (
-                                <SelectItem
-                                    key={pipeline.id}
-                                    value={pipeline.id.toString()}
-                                >
-                                    {pipeline.name}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
+                        ))}
+                    </SelectContent>
+                </Select>
+            </div>
 
-                <div className="w-full space-y-2 sm:w-48">
-                    <Label
-                        htmlFor="stale-days"
-                        className="text-sm font-medium text-muted-foreground"
-                    >
-                        {staleThresholdLabel}
-                    </Label>
-                    <Select
-                        value={staleDays.toString()}
-                        onValueChange={onStaleDaysChange}
-                    >
-                        <SelectTrigger id="stale-days">
-                            <SelectValue placeholder={selectDaysLabel} />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {STALE_DAY_OPTIONS.map((days) => (
-                                <SelectItem key={days} value={String(days)}>
-                                    {daysLabel(days)}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-            </CardContent>
-        </Card>
+            <div className="w-full sm:w-[130px] sm:shrink-0">
+                <Label htmlFor="stale-days" className="sr-only">
+                    {staleThresholdLabel}
+                </Label>
+                <Select
+                    value={staleDays.toString()}
+                    onValueChange={onStaleDaysChange}
+                >
+                    <SelectTrigger id="stale-days">
+                        <SelectValue placeholder={selectDaysLabel} />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {STALE_DAY_OPTIONS.map((days) => (
+                            <SelectItem key={days} value={String(days)}>
+                                {daysLabel(days)}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            </div>
+        </div>
     );
 }

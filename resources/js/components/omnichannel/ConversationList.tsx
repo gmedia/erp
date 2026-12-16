@@ -5,8 +5,10 @@ import { useEffect, useState } from 'react';
 import { AsyncSelect } from '@/components/common/AsyncSelect';
 import { DataTablePagination } from '@/components/common/DataTablePagination';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import {
     Select,
     SelectContent,
@@ -14,9 +16,11 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/contexts/i18n-context';
 import { cn } from '@/lib/utils';
 import { formatDateTime } from '@/utils/formatters';
+import { Search } from 'lucide-react';
 
 import {
     conversationDisplayName,
@@ -29,6 +33,7 @@ import {
 } from './omnichannel-helpers';
 
 const ALL_VALUE = 'all';
+const LOADING_SKELETON_ROWS = [1, 2, 3, 4] as const;
 
 export type ConversationFilters = {
     search: string;
@@ -41,6 +46,7 @@ type ConversationListProps = {
     conversations: OmnichannelConversation[];
     meta: OmnichannelPaginatedResponse<OmnichannelConversation>['meta'];
     isLoading: boolean;
+    isError?: boolean;
     selectedUlid: string | null;
     filters: ConversationFilters;
     channels: OmnichannelChannel[];
@@ -49,6 +55,7 @@ type ConversationListProps = {
     onFiltersChange: (filters: Partial<ConversationFilters>) => void;
     onPageChange: (page: number) => void;
     onPageSizeChange: (perPage: number) => void;
+    onRetry?: () => void;
 };
 
 type UserOption = { id: number; name: string };
@@ -57,6 +64,7 @@ export function ConversationList({
     conversations,
     meta,
     isLoading,
+    isError = false,
     selectedUlid,
     filters,
     channels,
@@ -65,6 +73,7 @@ export function ConversationList({
     onFiltersChange,
     onPageChange,
     onPageSizeChange,
+    onRetry,
 }: Readonly<ConversationListProps>) {
     const { t } = useTranslation();
     const [searchValue, setSearchValue] = useState(filters.search);
@@ -84,24 +93,37 @@ export function ConversationList({
     const assignedValue = filters.assigned_user_id || ALL_VALUE;
 
     return (
-        <div className="flex min-h-0 flex-col gap-3">
+        <div className="flex min-h-0 flex-1 flex-col gap-3">
             <div className="grid gap-2">
-                <Input
-                    value={searchValue}
-                    onChange={(event) => setSearchValue(event.target.value)}
-                    onKeyDown={(event) => {
-                        if (event.key === 'Enter') {
-                            event.preventDefault();
-                            submitSearch();
-                        }
-                    }}
-                    placeholder={t('page.omnichannel_inbox.search_placeholder')}
-                    aria-label={t('page.omnichannel_inbox.search_placeholder')}
-                    className="rounded-lg"
-                />
+                <div className="relative">
+                    <Search
+                        className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+                        aria-hidden="true"
+                    />
+                    <Input
+                        value={searchValue}
+                        onChange={(event) => setSearchValue(event.target.value)}
+                        onKeyDown={(event) => {
+                            if (event.key === 'Enter') {
+                                event.preventDefault();
+                                submitSearch();
+                            }
+                        }}
+                        placeholder={t(
+                            'page.omnichannel_inbox.search_placeholder',
+                        )}
+                        aria-label={t(
+                            'page.omnichannel_inbox.search_placeholder',
+                        )}
+                        className="rounded-lg pl-8"
+                    />
+                </div>
                 <div className="grid grid-cols-2 gap-2">
-                    <div className="grid gap-1">
-                        <Label className="text-xs text-muted-foreground">
+                    <div>
+                        <Label
+                            htmlFor="inbox-filter-status"
+                            className="sr-only"
+                        >
                             {t('page.omnichannel_inbox.filter_status')}
                         </Label>
                         <Select
@@ -113,6 +135,7 @@ export function ConversationList({
                             }
                         >
                             <SelectTrigger
+                                id="inbox-filter-status"
                                 aria-label={t(
                                     'page.omnichannel_inbox.filter_status',
                                 )}
@@ -131,8 +154,11 @@ export function ConversationList({
                             </SelectContent>
                         </Select>
                     </div>
-                    <div className="grid gap-1">
-                        <Label className="text-xs text-muted-foreground">
+                    <div>
+                        <Label
+                            htmlFor="inbox-filter-channel"
+                            className="sr-only"
+                        >
                             {t('page.omnichannel_inbox.filter_channel')}
                         </Label>
                         <Select
@@ -144,6 +170,7 @@ export function ConversationList({
                             }
                         >
                             <SelectTrigger
+                                id="inbox-filter-channel"
                                 aria-label={t(
                                     'page.omnichannel_inbox.filter_channel',
                                 )}
@@ -167,8 +194,8 @@ export function ConversationList({
                     </div>
                 </div>
                 {canFilterAssigned && (
-                    <div className="grid gap-1">
-                        <Label className="text-xs text-muted-foreground">
+                    <div>
+                        <Label className="sr-only">
                             {t('page.omnichannel_inbox.filter_assigned')}
                         </Label>
                         <AsyncSelect<UserOption>
@@ -194,17 +221,41 @@ export function ConversationList({
                 )}
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <ScrollArea className="min-h-0 flex-1">
                 {isLoading ? (
-                    <p className="px-2 py-6 text-center text-sm text-muted-foreground">
-                        {t('common.loading')}
-                    </p>
+                    <div
+                        className="flex flex-col gap-2 p-1"
+                        aria-label={t('common.loading')}
+                    >
+                        {LOADING_SKELETON_ROWS.map((row) => (
+                            <Skeleton
+                                key={row}
+                                className="h-16 w-full rounded-lg"
+                            />
+                        ))}
+                    </div>
+                ) : isError ? (
+                    <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
+                        <p className="text-sm text-muted-foreground">
+                            {t('page.omnichannel_inbox.load_failed')}
+                        </p>
+                        {onRetry && (
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                onClick={onRetry}
+                            >
+                                {t('common.retry')}
+                            </Button>
+                        )}
+                    </div>
                 ) : conversations.length === 0 ? (
-                    <p className="px-2 py-6 text-center text-sm text-muted-foreground">
+                    <div className="px-4 py-8 text-center text-sm text-muted-foreground">
                         {t('page.omnichannel_inbox.empty_list')}
-                    </p>
+                    </div>
                 ) : (
-                    <ul className="flex flex-col gap-1">
+                    <ul className="flex flex-col gap-1 p-0.5">
                         {conversations.map((conversation) => {
                             const isSelected =
                                 conversation.ulid === selectedUlid;
@@ -213,24 +264,24 @@ export function ConversationList({
 
                             return (
                                 <li key={conversation.ulid}>
-                                    <button
+                                    <Button
                                         type="button"
+                                        variant="ghost"
                                         onClick={() => onSelect(conversation)}
                                         aria-current={
                                             isSelected ? 'true' : undefined
                                         }
                                         className={cn(
-                                            'w-full rounded-lg px-3 py-2 text-left transition-colors',
-                                            isSelected
-                                                ? 'bg-secondary'
-                                                : 'hover:bg-secondary/60',
+                                            'h-auto w-full flex-col items-stretch justify-start gap-1 rounded-lg px-3 py-2.5 text-left font-normal whitespace-normal hover:bg-secondary/60',
+                                            isSelected &&
+                                                'bg-secondary hover:bg-secondary',
                                         )}
                                     >
-                                        <div className="flex items-start justify-between gap-2">
-                                            <span className="truncate text-sm font-medium text-foreground">
+                                        <div className="flex w-full items-start justify-between gap-2">
+                                            <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
                                                 {displayName}
                                             </span>
-                                            <div className="flex shrink-0 items-center gap-1">
+                                            <div className="flex shrink-0 items-center gap-1.5">
                                                 {conversation.unread_count >
                                                     0 && (
                                                     <Badge
@@ -258,8 +309,8 @@ export function ConversationList({
                                                 </span>
                                             </div>
                                         </div>
-                                        <div className="mt-1 flex items-center justify-between gap-2">
-                                            <span className="truncate text-xs text-muted-foreground">
+                                        <div className="flex w-full items-center justify-between gap-2">
+                                            <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
                                                 {conversation.channel?.name ??
                                                     '-'}{' '}
                                                 · {conversation.contact_handle}
@@ -276,7 +327,7 @@ export function ConversationList({
                                                 )}
                                             </Badge>
                                         </div>
-                                        <p className="mt-1 text-xs text-muted-foreground">
+                                        <p className="w-full text-xs text-muted-foreground">
                                             {t(
                                                 'page.omnichannel_inbox.messages_count',
                                                 {
@@ -286,13 +337,13 @@ export function ConversationList({
                                                 },
                                             )}
                                         </p>
-                                    </button>
+                                    </Button>
                                 </li>
                             );
                         })}
                     </ul>
                 )}
-            </div>
+            </ScrollArea>
 
             <DataTablePagination
                 pagination={{

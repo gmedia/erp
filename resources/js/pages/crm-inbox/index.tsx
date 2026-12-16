@@ -135,21 +135,21 @@ export default function CrmInboxPage() {
                     href: '/crm/inbox',
                 },
             ]}
-        >
-            <div className="flex justify-end">
+            actions={
                 <Button variant="secondary" asChild>
                     <Link to="/settings/omnichannel-channels">
                         {t('page.omnichannel_inbox.channel_settings')}
                     </Link>
                 </Button>
-            </div>
-
-            <div className="grid min-h-[70vh] gap-3 lg:grid-cols-[22rem_minmax(0,1fr)]">
-                <div className="flex min-h-0 flex-col rounded-xl bg-card p-3">
+            }
+        >
+            <div className="grid min-h-[70vh] gap-3 lg:grid-cols-[24rem_minmax(0,1fr)]">
+                <section className="flex min-h-0 min-w-0 flex-col rounded-xl bg-card p-3">
                     <ConversationList
                         conversations={conversations}
                         meta={meta}
                         isLoading={conversationsQuery.isLoading}
+                        isError={conversationsQuery.isError}
                         selectedUlid={selectedUlid}
                         filters={{
                             search: filters.search,
@@ -165,15 +165,17 @@ export default function CrmInboxPage() {
                         onFiltersChange={handleFilterChange}
                         onPageChange={handlePageChange}
                         onPageSizeChange={handlePageSizeChange}
+                        onRetry={() => void conversationsQuery.refetch()}
                     />
-                </div>
+                </section>
 
-                <div className="min-h-0 rounded-xl bg-card p-4">
+                <section className="flex min-h-0 min-w-0 flex-col rounded-xl bg-card p-4">
                     {selectedConversation ? (
                         <ConversationThread
                             conversation={selectedConversation}
                             messages={messagesQuery.data?.data ?? []}
                             messagesLoading={messagesQuery.isLoading}
+                            messagesError={messagesQuery.isError}
                             canEdit={canEdit}
                             canReply={canReply}
                             canViewUsers={canViewUsers}
@@ -182,15 +184,16 @@ export default function CrmInboxPage() {
                             onUpdate={handleUpdate}
                             onSend={handleSend}
                             onOpenLink={() => setLinkOpen(true)}
+                            onRetryMessages={() => void messagesQuery.refetch()}
                         />
                     ) : (
-                        <div className="flex h-full min-h-[20rem] items-center justify-center">
+                        <div className="flex h-full min-h-[20rem] items-center justify-center p-6 text-center">
                             <p className="text-sm text-muted-foreground">
                                 {t('page.omnichannel_inbox.empty_thread')}
                             </p>
                         </div>
                     )}
-                </div>
+                </section>
             </div>
 
             {linkOpen && selectedConversation && (
