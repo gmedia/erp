@@ -184,6 +184,7 @@ it('detects stale entities based on threshold', function () {
 
     expect(count($data['stale_entities']))->toBe(1);
     expect($data['stale_entities'][0]['id'])->toBe($staleEntity->id);
+    expect($data['stale_entities'][0]['current_state']['code'])->toBe('review');
     expect($data['stale_entities'][0]['days_in_state'])->toBeGreaterThanOrEqual(10);
 });
 
