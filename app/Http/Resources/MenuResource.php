@@ -24,7 +24,10 @@ class MenuResource extends JsonResource
             'icon' => $this->icon,
             'url' => $this->url ? "/{$this->url}" : null,
             'children' => $this->relationLoaded('children')
-                ? MenuResource::collection($this->children)->resolve()
+                ? $this->children
+                    ->map(fn (Menu $child): array => (new self($child))->toArray($request))
+                    ->values()
+                    ->all()
                 : [],
         ];
     }

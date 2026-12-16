@@ -15,6 +15,7 @@ use App\Services\SocialAuth\SocialLoginPolicy;
 use App\Support\BrandingStorage;
 use App\Support\I18n\LocaleCatalog;
 use App\Theme\ThemePresets;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -258,25 +259,40 @@ class AuthController extends Controller
         }
 
         try {
-            $permissionIds = $employee->permissions()->pluck('permissions.id')->toArray();
-            $allowedMenus = Menu::with(['children' => function ($query) use ($permissionIds) {
-                $query->where(function ($q) use ($permissionIds) {
-                    $q->whereDoesntHave('permissions')
-                        ->orWhereHas('permissions', function ($subQ) use ($permissionIds) {
-                            $subQ->whereIn('permissions.id', $permissionIds);
-                        });
-                });
-            }])
-                ->whereNull('parent_id')
-                ->where(function ($query) use ($permissionIds) {
-                    $query->whereDoesntHave('permissions')
-                        ->orWhereHas('permissions', function ($q) use ($permissionIds) {
-                            $q->whereIn('permissions.id', $permissionIds);
-                        });
-                })
-                ->get();
+            $permissionIds = $employee->permissions()
+                ->pluck('permissions.id')
+                ->map(fn ($id): int => (int) $id)
+                ->all();
+            $allowedPermissions = array_fill_keys($permissionIds, true);
 
-            return MenuResource::collection($allowedMenus)->resolve();
+            // Load the complete menu catalog once (menus + permissions) and build
+            // the tree in memory so arbitrary nesting never causes N+1 queries.
+            $menusByParent = [];
+            foreach (Menu::with('permissions')->orderBy('id')->get() as $menu) {
+                $menusByParent[$menu->parent_id ?? 0][] = $menu;
+            }
+
+            $buildTree = function (?int $parentId) use (&$buildTree, $menusByParent, $allowedPermissions): array {
+                $visible = [];
+
+                foreach ($menusByParent[$parentId ?? 0] ?? [] as $menu) {
+                    $isAllowed = $menu->permissions->isEmpty()
+                        || $menu->permissions->contains(
+                            fn ($permission): bool => isset($allowedPermissions[(int) $permission->id])
+                        );
+
+                    if (! $isAllowed) {
+                        continue;
+                    }
+
+                    $menu->setRelation('children', new Collection($buildTree($menu->id)));
+                    $visible[] = $menu;
+                }
+
+                return $visible;
+            };
+
+            return MenuResource::collection($buildTree(null))->resolve();
         } catch (Throwable $e) {
             report($e);
 
