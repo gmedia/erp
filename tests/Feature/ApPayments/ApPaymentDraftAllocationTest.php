@@ -55,6 +55,9 @@ beforeEach(function () {
 
 /**
  * Bill 1.000.000 (confirmed) dengan sisa 1.000.000.
+ *
+ * Jatuh tempo dipatok di masa depan: factory mengacak due_date sehingga bisa jatuh sebelum hari ini,
+ * dan pembatalan/void pembayaran pada bill lewat jatuh tempo kembali ke overdue (#1585), bukan confirmed.
  */
 function apDraftBill(Supplier $supplier, float $grandTotal = 1000000): SupplierBill
 {
@@ -64,6 +67,7 @@ function apDraftBill(Supplier $supplier, float $grandTotal = 1000000): SupplierB
         'amount_paid' => 0,
         'amount_due' => $grandTotal,
         'status' => 'confirmed',
+        'due_date' => now()->addDays(30)->toDateString(),
     ]);
 }
 

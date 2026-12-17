@@ -53,6 +53,9 @@ beforeEach(function () {
 
 /**
  * Invoice 1.000.000 (sent) dengan sisa 1.000.000.
+ *
+ * Jatuh tempo dipatok di masa depan: factory mengacak due_date sehingga bisa jatuh sebelum hari ini,
+ * dan pembatalan receipt pada invoice lewat jatuh tempo kembali ke overdue (#1585), bukan sent.
  */
 function arDraftInvoice(Customer $customer, float $grandTotal = 1000000): CustomerInvoice
 {
@@ -63,6 +66,7 @@ function arDraftInvoice(Customer $customer, float $grandTotal = 1000000): Custom
         'amount_due' => $grandTotal,
         'credit_note_amount' => 0,
         'status' => 'sent',
+        'due_date' => now()->addDays(30)->toDateString(),
     ]);
 }
 
