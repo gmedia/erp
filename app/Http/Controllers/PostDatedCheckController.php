@@ -140,29 +140,31 @@ class PostDatedCheckController extends Controller
     }
 
     /**
+     * Cabang penyimpanan: scope user, lalu cabang permintaan, lalu cabang kepegawaian saat ini.
+     * Cabang kepegawaian baru dibaca (lazy) bila dua sumber pertama kosong.
+     *
      * @param  array<string, mixed>  $validated
      */
     private function resolveStoreBranchId(Request $request, array $validated): int
     {
         $requestedBranchId = StrictPositiveInt::coerce($validated['branch_id'] ?? null);
-        $branchId = $this->resolveBranchScope($requestedBranchId);
 
-        if ($branchId === null) {
-            $branchId = $requestedBranchId;
-        }
-
-        if ($branchId === null) {
-            $user = $request->user();
-            $employmentBranchId = $user instanceof User
-                ? $user->employee?->currentEmployment?->branch_id
-                : null;
-            $branchId = $employmentBranchId !== null ? (int) $employmentBranchId : null;
-        }
+        $branchId = $this->resolveBranchScope($requestedBranchId)
+            ?? $requestedBranchId
+            ?? $this->employmentBranchId($request);
 
         if ($branchId === null) {
             throw ApiErrorException::translated(422, 'post_dated_check.branch_required', 'post_dated_check.branch_required');
         }
 
         return $branchId;
+    }
+
+    private function employmentBranchId(Request $request): ?int
+    {
+        $user = $request->user();
+        $branchId = $user instanceof User ? $user->employee?->currentEmployment?->branch_id : null;
+
+        return $branchId !== null ? (int) $branchId : null;
     }
 }

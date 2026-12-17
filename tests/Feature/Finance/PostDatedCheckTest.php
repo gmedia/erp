@@ -822,6 +822,39 @@ test('service-level validation errors resolve to module translations in en and i
         ->not->toBe(__('post_dated_check.customer_required', [], 'en'));
 });
 
+test('store resolves the branch from user scope, request, then employment, and rejects when unresolvable', function () {
+    $world = pdcWorld();
+    $bandung = Branch::factory()->create([
+        'company_id' => $world['company']->id,
+        'name' => 'Cabang Bandung',
+    ]);
+
+    $store = static fn (?int $branchId) => postJson('/api/post-dated-checks', pdcPayload($world['branch'], [
+        'branch_id' => $branchId,
+        'direction' => 'receivable',
+        'customer_id' => $world['customer']->id,
+        'allocations' => [
+            ['customer_invoice_id' => pdcInvoice($world['branch'], $world['customer'])->id, 'allocated_amount' => '1000000.00'],
+        ],
+    ]));
+    $branchOf = static fn (string $ulid): int => (int) PostDatedCheck::query()->where('ulid', $ulid)->value('branch_id');
+
+    // Scope: user terikat satu cabang dipaksa ke cabangnya meski payload kosong.
+    Sanctum::actingAs(pdcUser($world['branch']));
+    expect($branchOf($store(null)->assertCreated()->json('data.ulid')))->toBe($world['branch']->id);
+
+    // Fallback kepegawaian: view_all_branches tanpa branch_id memakai cabang employment saat ini.
+    Sanctum::actingAs(pdcUser($bandung, ['view_all_branches']));
+    expect($branchOf($store(null)->assertCreated()->json('data.ulid')))->toBe($bandung->id);
+
+    // Cabang permintaan dihormati untuk view_all_branches (mengalahkan cabang employment).
+    expect($branchOf($store($world['branch']->id)->assertCreated()->json('data.ulid')))->toBe($world['branch']->id);
+
+    // Tanpa scope, permintaan, maupun cabang employment: 422 domain error.
+    Sanctum::actingAs(CreatesBranchScopedUser::make(null, ['post_dated_check'], ['post_dated_check.create']));
+    $store(null)->assertStatus(422)->assertJsonPath('error_code', 'post_dated_check.branch_required');
+});
+
 test('uncleared AR giro consumes credit limit, blocks over-limit SalesOrder, frees after clearing, and bounce restores without double counting', function () {
     $world = pdcWorld();
     $customer = $world['customer']->fresh();
