@@ -43,24 +43,45 @@ export async function submitVehicleLoanRequest(
     await pickVehicleLoanTime(page, 'end_at', '11:00');
     await page.locator('#purpose').fill(purpose);
 
-    const responsePromise = page.waitForResponse(
+    const createResponsePromise = page.waitForResponse(
         (response) =>
-            response.url().includes('/api/vehicle-loans') &&
+            /\/api\/vehicle-loans(?:\?|$)/.test(response.url()) &&
             response.request().method() === 'POST',
+    );
+    const submitResponsePromise = page.waitForResponse(
+        (response) =>
+            /\/api\/vehicle-loans\/[^/]+\/submit(?:\?|$)/.test(
+                response.url(),
+            ) && response.request().method() === 'POST',
     );
 
     await page
         .getByRole('button', { name: enPage.request.submit_button })
         .click();
-    const response = await responsePromise;
-    await expectResponseOk(response);
-    const body = (await response.json()) as {
+
+    const createResponse = await createResponsePromise;
+    await expectResponseOk(createResponse);
+    const submitResponse = await submitResponsePromise;
+    await expectResponseOk(submitResponse);
+
+    const createBody = (await createResponse.json()) as {
         data?: { id?: number; ulid?: string };
         id?: number;
         ulid?: string;
     };
-    const ulid = body.data?.ulid ?? body.ulid;
+    let ulid = createBody.data?.ulid ?? createBody.ulid;
+    if (!ulid) {
+        const submitBody = (await submitResponse.json()) as {
+            data?: { id?: number; ulid?: string };
+            id?: number;
+            ulid?: string;
+        };
+        ulid = submitBody.data?.ulid ?? submitBody.ulid;
+    }
     if (!ulid) throw new Error('Vehicle loan POST returned no ulid');
+
+    await page.waitForURL(/\/vehicle-loans\/my/);
+
     return ulid;
 }
 

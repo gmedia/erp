@@ -307,16 +307,18 @@ export const ReportConfigurationForm = memo<ReportConfigurationFormProps>(
                             </div>
 
                             <div className="min-w-0 overflow-x-auto rounded-md border">
+                                {/* Column widths sum to min-w-[1204px]; keep Name/Formula wide enough
+                                    for their inputs to stay usable under Chromium content-box clientWidth. */}
                                 <Table className="w-full min-w-[1204px] table-fixed">
                                     <TableHeader>
                                         <TableRow>
                                             <TableHead className="w-[60px] text-xs leading-tight whitespace-normal">
                                                 {fl('column_order', 'Order')}
                                             </TableHead>
-                                            <TableHead className="w-[232px] text-xs leading-tight whitespace-normal">
+                                            <TableHead className="w-[216px] text-xs leading-tight whitespace-normal">
                                                 {fl('column_code', 'Code')}
                                             </TableHead>
-                                            <TableHead className="w-[176px] text-xs leading-tight whitespace-normal">
+                                            <TableHead className="w-[200px] text-xs leading-tight whitespace-normal">
                                                 {fl('column_name', 'Name')}
                                             </TableHead>
                                             <TableHead className="w-[100px] text-xs leading-tight whitespace-normal">
@@ -325,13 +327,13 @@ export const ReportConfigurationForm = memo<ReportConfigurationFormProps>(
                                                     <HelpHint term="report_config.section_type" />
                                                 </span>
                                             </TableHead>
-                                            <TableHead className="w-[92px] text-xs leading-tight whitespace-normal">
+                                            <TableHead className="w-[86px] text-xs leading-tight whitespace-normal">
                                                 {fl(
                                                     'column_account_type',
                                                     'Account Type',
                                                 )}
                                             </TableHead>
-                                            <TableHead className="w-[100px] text-xs leading-tight whitespace-normal">
+                                            <TableHead className="w-[92px] text-xs leading-tight whitespace-normal">
                                                 {fl(
                                                     'column_sub_type',
                                                     'Sub Type',
@@ -343,7 +345,7 @@ export const ReportConfigurationForm = memo<ReportConfigurationFormProps>(
                                                     <HelpHint term="report_config.sign" />
                                                 </span>
                                             </TableHead>
-                                            <TableHead className="w-[208px] text-xs leading-tight whitespace-normal">
+                                            <TableHead className="w-[228px] text-xs leading-tight whitespace-normal">
                                                 <span className="inline-flex items-center gap-1">
                                                     {fl(
                                                         'column_formula',
@@ -352,7 +354,7 @@ export const ReportConfigurationForm = memo<ReportConfigurationFormProps>(
                                                     <HelpHint term="report_config.formula" />
                                                 </span>
                                             </TableHead>
-                                            <TableHead className="w-[100px] text-xs leading-tight whitespace-normal">
+                                            <TableHead className="w-[86px] text-xs leading-tight whitespace-normal">
                                                 <span className="inline-flex items-center gap-1">
                                                     {fl(
                                                         'column_parent_code',
