@@ -706,7 +706,8 @@ describe('payload non-PII', function () {
             }
         }
 
-        expect(array_keys(WebhookPayloadSerializer::ALLOWED_FIELDS))->toEqualCanonicalizing(WebhookEvents::ALLOWED);
+        expect(array_keys(WebhookPayloadSerializer::ALLOWED_FIELDS))
+            ->toEqualCanonicalizing([...WebhookEvents::ALLOWED, ...WebhookEvents::DOMAIN_EVENTS]);
     });
 
     it('envelope memuat event, delivery_id, timestamp, company_id, data dan badan JSON kanonik', function () {
