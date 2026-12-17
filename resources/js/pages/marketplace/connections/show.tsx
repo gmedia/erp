@@ -1,6 +1,5 @@
 'use client';
 
-import { MoreHorizontal } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -10,8 +9,10 @@ import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmation
 import { PageHeader } from '@/components/common/PageHeader';
 import {
     MarketplaceConnectionFormDialog,
+    MarketplaceRowActionsMenu,
     toMarketplaceConnectionPayload,
     type MarketplaceConnectionFormValues,
+    type MarketplaceRowAction,
 } from '@/components/marketplace/MarketplaceConnectionFormDialog';
 import {
     MarketplaceProductMappingFormDialog,
@@ -21,6 +22,7 @@ import {
 import {
     directionLabelKey,
     entityTypeLabelKey,
+    formatSafetyBufferQty,
     MARKETPLACE_DIRECTIONS,
     MARKETPLACE_ENTITY_TYPES,
     MARKETPLACE_SYNC_STATUSES,
@@ -32,13 +34,6 @@ import {
 } from '@/components/marketplace/marketplace-helpers';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuLabel,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import {
     Select,
@@ -232,6 +227,12 @@ export default function MarketplaceConnectionDetailPage() {
     };
     const mappingHasActions = canEdit || canDelete;
     const pageTitle = connection.name;
+    const inheritedBufferLabel = t(
+        'page.marketplace_connections.safety_buffer_inherited',
+        {
+            value: formatSafetyBufferQty(connection.safety_buffer_qty),
+        },
+    );
 
     const syncKinds: Array<{ kind: MarketplaceSyncKind; label: string }> = [
         {
@@ -270,6 +271,46 @@ export default function MarketplaceConnectionDetailPage() {
         setMappingPage(1);
         setMappingSearch(mappingSearchInput.trim());
     };
+
+    const renderMappingActions = (mapping: MarketplaceProductMapping) => {
+        const actions: MarketplaceRowAction[] = [];
+
+        if (canEdit) {
+            actions.push({
+                key: 'edit',
+                label: t('page.marketplace_connections.edit'),
+                onClick: () => {
+                    setEditingMapping(mapping);
+                    setMappingFormOpen(true);
+                },
+            });
+        }
+
+        if (canDelete) {
+            actions.push({
+                key: 'delete',
+                label: t('page.marketplace_connections.delete'),
+                onClick: () => setDeletingMapping(mapping),
+                destructive: true,
+            });
+        }
+
+        return (
+            <MarketplaceRowActionsMenu
+                actions={actions}
+                actionsLabel={t('page.marketplace_connections.actions')}
+            />
+        );
+    };
+
+    const renderMappingBuffer = (mapping: MarketplaceProductMapping) =>
+        mapping.safety_buffer_qty === null ? (
+            <span className="text-muted-foreground">
+                {inheritedBufferLabel}
+            </span>
+        ) : (
+            formatSafetyBufferQty(mapping.safety_buffer_qty)
+        );
 
     return (
         <>
@@ -345,6 +386,20 @@ export default function MarketplaceConnectionDetailPage() {
                                               'page.marketplace_connections.webhook_secret_missing',
                                           )}
                                 </Badge>
+                                <span className="text-xs text-muted-foreground">
+                                    {t(
+                                        'page.marketplace_connections.safety_buffer_label',
+                                    )}
+                                    :{' '}
+                                    <span
+                                        className="font-medium text-foreground tabular-nums"
+                                        data-testid="connection-detail-safety-buffer"
+                                    >
+                                        {formatSafetyBufferQty(
+                                            connection.safety_buffer_qty,
+                                        )}
+                                    </span>
+                                </span>
                                 <span className="text-xs text-muted-foreground">
                                     {t(
                                         'page.marketplace_connections.last_synced_label',
@@ -474,7 +529,7 @@ export default function MarketplaceConnectionDetailPage() {
                                     )}
                                 </div>
 
-                                <div className="rounded-xl bg-card">
+                                <div className="hidden rounded-xl bg-card md:block">
                                     <Table>
                                         <TableHeader>
                                             <TableRow>
@@ -491,6 +546,11 @@ export default function MarketplaceConnectionDetailPage() {
                                                 <TableHead>
                                                     {t(
                                                         'page.marketplace_connections.mapping_column_external_sku',
+                                                    )}
+                                                </TableHead>
+                                                <TableHead className="text-right">
+                                                    {t(
+                                                        'page.marketplace_connections.mapping_column_safety_buffer',
                                                     )}
                                                 </TableHead>
                                                 <TableHead>
@@ -513,8 +573,8 @@ export default function MarketplaceConnectionDetailPage() {
                                                     <TableCell
                                                         colSpan={
                                                             mappingHasActions
-                                                                ? 5
-                                                                : 4
+                                                                ? 6
+                                                                : 5
                                                         }
                                                         className="py-8 text-center text-sm text-muted-foreground"
                                                     >
@@ -526,8 +586,8 @@ export default function MarketplaceConnectionDetailPage() {
                                                     <TableCell
                                                         colSpan={
                                                             mappingHasActions
-                                                                ? 5
-                                                                : 4
+                                                                ? 6
+                                                                : 5
                                                         }
                                                         className="py-8 text-center text-sm text-muted-foreground"
                                                     >
@@ -568,6 +628,14 @@ export default function MarketplaceConnectionDetailPage() {
                                                             {mapping.external_sku ??
                                                                 '-'}
                                                         </TableCell>
+                                                        <TableCell
+                                                            className="text-right tabular-nums"
+                                                            data-testid="mapping-safety-buffer"
+                                                        >
+                                                            {renderMappingBuffer(
+                                                                mapping,
+                                                            )}
+                                                        </TableCell>
                                                         <TableCell>
                                                             <Badge
                                                                 variant={
@@ -587,58 +655,9 @@ export default function MarketplaceConnectionDetailPage() {
                                                         </TableCell>
                                                         {mappingHasActions && (
                                                             <TableCell className="sticky right-0 bg-card text-right">
-                                                                <DropdownMenu>
-                                                                    <DropdownMenuTrigger
-                                                                        asChild
-                                                                    >
-                                                                        <Button
-                                                                            variant="ghost"
-                                                                            size="icon"
-                                                                            aria-label={t(
-                                                                                'page.marketplace_connections.actions',
-                                                                            )}
-                                                                        >
-                                                                            <MoreHorizontal className="size-4" />
-                                                                        </Button>
-                                                                    </DropdownMenuTrigger>
-                                                                    <DropdownMenuContent align="end">
-                                                                        <DropdownMenuLabel>
-                                                                            {t(
-                                                                                'page.marketplace_connections.actions',
-                                                                            )}
-                                                                        </DropdownMenuLabel>
-                                                                        {canEdit && (
-                                                                            <DropdownMenuItem
-                                                                                onClick={() => {
-                                                                                    setEditingMapping(
-                                                                                        mapping,
-                                                                                    );
-                                                                                    setMappingFormOpen(
-                                                                                        true,
-                                                                                    );
-                                                                                }}
-                                                                            >
-                                                                                {t(
-                                                                                    'page.marketplace_connections.edit',
-                                                                                )}
-                                                                            </DropdownMenuItem>
-                                                                        )}
-                                                                        {canDelete && (
-                                                                            <DropdownMenuItem
-                                                                                className="text-destructive-foreground focus:text-destructive-foreground"
-                                                                                onClick={() =>
-                                                                                    setDeletingMapping(
-                                                                                        mapping,
-                                                                                    )
-                                                                                }
-                                                                            >
-                                                                                {t(
-                                                                                    'page.marketplace_connections.delete',
-                                                                                )}
-                                                                            </DropdownMenuItem>
-                                                                        )}
-                                                                    </DropdownMenuContent>
-                                                                </DropdownMenu>
+                                                                {renderMappingActions(
+                                                                    mapping,
+                                                                )}
                                                             </TableCell>
                                                         )}
                                                     </TableRow>
@@ -646,6 +665,110 @@ export default function MarketplaceConnectionDetailPage() {
                                             )}
                                         </TableBody>
                                     </Table>
+                                </div>
+
+                                <div
+                                    className="grid gap-2 md:hidden"
+                                    data-testid="marketplace-mapping-cards"
+                                >
+                                    {mappingsQuery.isLoading ? (
+                                        <div className="rounded-xl bg-card p-6 text-center text-sm text-muted-foreground">
+                                            {t('common.loading')}
+                                        </div>
+                                    ) : mappings.length === 0 ? (
+                                        <div className="rounded-xl bg-card p-6 text-center text-sm text-muted-foreground">
+                                            {t(
+                                                'page.marketplace_connections.mapping_empty',
+                                            )}
+                                        </div>
+                                    ) : (
+                                        mappings.map((mapping) => (
+                                            <article
+                                                key={mapping.ulid}
+                                                className="min-w-0 rounded-xl bg-card p-4"
+                                            >
+                                                <div className="flex items-start justify-between gap-2">
+                                                    <div className="min-w-0 flex-1 space-y-0.5">
+                                                        <p className="truncate font-medium">
+                                                            {mapping.product
+                                                                ?.name ??
+                                                                t(
+                                                                    'page.marketplace_connections.not_set',
+                                                                )}
+                                                        </p>
+                                                        <p className="truncate text-xs text-muted-foreground">
+                                                            {mapping.product
+                                                                ?.code ?? '-'}
+                                                        </p>
+                                                    </div>
+                                                    {mappingHasActions && (
+                                                        <div className="shrink-0">
+                                                            {renderMappingActions(
+                                                                mapping,
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                                    <Badge
+                                                        variant={
+                                                            mapping.is_active
+                                                                ? 'success'
+                                                                : 'secondary'
+                                                        }
+                                                    >
+                                                        {mapping.is_active
+                                                            ? t(
+                                                                  'page.marketplace_connections.status_active',
+                                                              )
+                                                            : t(
+                                                                  'page.marketplace_connections.status_inactive',
+                                                              )}
+                                                    </Badge>
+                                                </div>
+                                                <div className="mt-3 space-y-1 text-xs">
+                                                    <dl className="flex min-w-0 items-baseline justify-between gap-3">
+                                                        <dt className="shrink-0 text-muted-foreground">
+                                                            {t(
+                                                                'page.marketplace_connections.mapping_column_external_product_id',
+                                                            )}
+                                                        </dt>
+                                                        <dd className="min-w-0 truncate text-right">
+                                                            {
+                                                                mapping.external_product_id
+                                                            }
+                                                        </dd>
+                                                    </dl>
+                                                    <dl className="flex min-w-0 items-baseline justify-between gap-3">
+                                                        <dt className="shrink-0 text-muted-foreground">
+                                                            {t(
+                                                                'page.marketplace_connections.mapping_column_external_sku',
+                                                            )}
+                                                        </dt>
+                                                        <dd className="min-w-0 truncate text-right">
+                                                            {mapping.external_sku ??
+                                                                '-'}
+                                                        </dd>
+                                                    </dl>
+                                                    <dl className="flex min-w-0 items-baseline justify-between gap-3">
+                                                        <dt className="shrink-0 text-muted-foreground">
+                                                            {t(
+                                                                'page.marketplace_connections.mapping_column_safety_buffer',
+                                                            )}
+                                                        </dt>
+                                                        <dd
+                                                            className="min-w-0 truncate text-right tabular-nums"
+                                                            data-testid="mapping-safety-buffer-mobile"
+                                                        >
+                                                            {renderMappingBuffer(
+                                                                mapping,
+                                                            )}
+                                                        </dd>
+                                                    </dl>
+                                                </div>
+                                            </article>
+                                        ))
+                                    )}
                                 </div>
 
                                 <DataTablePagination

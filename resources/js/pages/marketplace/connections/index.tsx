@@ -1,6 +1,5 @@
 'use client';
 
-import { MoreHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { Link } from 'react-router-dom';
@@ -10,23 +9,19 @@ import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmation
 import { PageHeader } from '@/components/common/PageHeader';
 import {
     MarketplaceConnectionFormDialog,
+    MarketplaceRowActionsMenu,
     toMarketplaceConnectionPayload,
     type MarketplaceConnectionFormValues,
+    type MarketplaceRowAction,
 } from '@/components/marketplace/MarketplaceConnectionFormDialog';
 import {
+    formatSafetyBufferQty,
     MARKETPLACE_PROVIDERS,
     providerLabelKey,
     type MarketplaceConnection,
 } from '@/components/marketplace/marketplace-helpers';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuLabel,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import {
     Select,
@@ -53,14 +48,6 @@ import {
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
 import { formatDateTime } from '@/utils/formatters';
-
-type ConnectionRowAction = {
-    key: string;
-    label: string;
-    to?: string;
-    onClick?: () => void;
-    destructive?: boolean;
-};
 
 export default function MarketplaceConnectionsPage() {
     const { t } = useTranslation();
@@ -149,8 +136,8 @@ export default function MarketplaceConnectionsPage() {
 
     const buildRowActions = (
         connection: MarketplaceConnection,
-    ): ConnectionRowAction[] => {
-        const actions: ConnectionRowAction[] = [
+    ): MarketplaceRowAction[] => {
+        const actions: MarketplaceRowAction[] = [
             {
                 key: 'detail',
                 label: t('page.marketplace_connections.detail'),
@@ -187,41 +174,10 @@ export default function MarketplaceConnectionsPage() {
     };
 
     const renderActions = (connection: MarketplaceConnection) => (
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t('page.marketplace_connections.actions')}
-                >
-                    <MoreHorizontal className="size-4" />
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-                <DropdownMenuLabel>
-                    {t('page.marketplace_connections.actions')}
-                </DropdownMenuLabel>
-                {buildRowActions(connection).map((action) =>
-                    action.to ? (
-                        <DropdownMenuItem key={action.key} asChild>
-                            <Link to={action.to}>{action.label}</Link>
-                        </DropdownMenuItem>
-                    ) : (
-                        <DropdownMenuItem
-                            key={action.key}
-                            className={
-                                action.destructive
-                                    ? 'text-destructive-foreground focus:text-destructive-foreground'
-                                    : undefined
-                            }
-                            onClick={action.onClick}
-                        >
-                            {action.label}
-                        </DropdownMenuItem>
-                    ),
-                )}
-            </DropdownMenuContent>
-        </DropdownMenu>
+        <MarketplaceRowActionsMenu
+            actions={buildRowActions(connection)}
+            actionsLabel={t('page.marketplace_connections.actions')}
+        />
     );
 
     const handleSubmit = (values: MarketplaceConnectionFormValues) => {
@@ -386,6 +342,11 @@ export default function MarketplaceConnectionsPage() {
                                             'page.marketplace_connections.column_status',
                                         )}
                                     </TableHead>
+                                    <TableHead className="text-right">
+                                        {t(
+                                            'page.marketplace_connections.column_safety_buffer',
+                                        )}
+                                    </TableHead>
                                     <TableHead>
                                         {t(
                                             'page.marketplace_connections.column_last_synced',
@@ -404,7 +365,7 @@ export default function MarketplaceConnectionsPage() {
                                 {tableStateMessage !== null ? (
                                     <TableRow>
                                         <TableCell
-                                            colSpan={hasRowActions ? 5 : 4}
+                                            colSpan={hasRowActions ? 6 : 5}
                                             className="py-8 text-center text-sm text-muted-foreground"
                                         >
                                             {tableStateMessage}
@@ -457,6 +418,14 @@ export default function MarketplaceConnectionsPage() {
                                                               'page.marketplace_connections.status_inactive',
                                                           )}
                                                 </Badge>
+                                            </TableCell>
+                                            <TableCell
+                                                className="text-right tabular-nums"
+                                                data-testid="connection-safety-buffer"
+                                            >
+                                                {formatSafetyBufferQty(
+                                                    connection.safety_buffer_qty,
+                                                )}
                                             </TableCell>
                                             <TableCell className="text-muted-foreground tabular-nums">
                                                 {connection.last_synced_at
@@ -539,22 +508,39 @@ export default function MarketplaceConnectionsPage() {
                                                   )}
                                         </Badge>
                                     </div>
-                                    <dl className="mt-3 flex items-baseline justify-between gap-3 text-xs">
-                                        <dt className="shrink-0 text-muted-foreground">
-                                            {t(
-                                                'page.marketplace_connections.last_synced_label',
-                                            )}
-                                        </dt>
-                                        <dd className="min-w-0 truncate text-right text-muted-foreground tabular-nums">
-                                            {connection.last_synced_at
-                                                ? formatDateTime(
-                                                      connection.last_synced_at,
-                                                  )
-                                                : t(
-                                                      'page.marketplace_connections.never_synced',
-                                                  )}
-                                        </dd>
-                                    </dl>
+                                    <div className="mt-3 space-y-1">
+                                        <dl className="flex items-baseline justify-between gap-3 text-xs">
+                                            <dt className="shrink-0 text-muted-foreground">
+                                                {t(
+                                                    'page.marketplace_connections.safety_buffer_label',
+                                                )}
+                                            </dt>
+                                            <dd
+                                                className="min-w-0 truncate text-right tabular-nums"
+                                                data-testid="connection-safety-buffer-mobile"
+                                            >
+                                                {formatSafetyBufferQty(
+                                                    connection.safety_buffer_qty,
+                                                )}
+                                            </dd>
+                                        </dl>
+                                        <dl className="flex items-baseline justify-between gap-3 text-xs">
+                                            <dt className="shrink-0 text-muted-foreground">
+                                                {t(
+                                                    'page.marketplace_connections.last_synced_label',
+                                                )}
+                                            </dt>
+                                            <dd className="min-w-0 truncate text-right text-muted-foreground tabular-nums">
+                                                {connection.last_synced_at
+                                                    ? formatDateTime(
+                                                          connection.last_synced_at,
+                                                      )
+                                                    : t(
+                                                          'page.marketplace_connections.never_synced',
+                                                      )}
+                                            </dd>
+                                        </dl>
+                                    </div>
                                 </article>
                             ))
                         )}

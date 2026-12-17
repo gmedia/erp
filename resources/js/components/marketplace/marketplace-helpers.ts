@@ -38,6 +38,7 @@ export type MarketplaceConnection = {
     has_credentials: boolean;
     has_webhook_secret: boolean;
     is_active: boolean;
+    safety_buffer_qty: string;
     last_synced_at: string | null;
     product_mappings_count?: number | null;
     sync_logs_count?: number | null;
@@ -54,6 +55,7 @@ export type MarketplaceProductMapping = {
     product_id: number;
     external_product_id: string;
     external_sku: string | null;
+    safety_buffer_qty: string | null;
     is_active: boolean;
     product?: {
         id: number;
@@ -179,4 +181,20 @@ export function credentialFieldsForProvider(provider: string): string[] {
         MARKETPLACE_CREDENTIAL_FIELDS[provider as MarketplaceProvider] ??
         MARKETPLACE_CREDENTIAL_FIELDS.other
     );
+}
+
+export function formatSafetyBufferQty(
+    value: string | number | null | undefined,
+): string {
+    if (value === null || value === undefined || value === '') {
+        return '';
+    }
+
+    const raw = String(value).trim();
+
+    if (!/^-?\d+(\.\d+)?$/.test(raw)) {
+        return raw;
+    }
+
+    return raw.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '') || '0';
 }

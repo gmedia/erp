@@ -126,5 +126,16 @@
     "page.marketplace_connections.never_synced": "Never",
     "page.marketplace_connections.company": "Company",
     "page.marketplace_connections.branch": "Branch",
-    "page.marketplace_connections.not_set": "Not set"
+    "page.marketplace_connections.not_set": "Not set",
+    "page.marketplace_connections.column_safety_buffer": "Safety Buffer",
+    "page.marketplace_connections.form_safety_buffer": "Safety Buffer Qty",
+    "page.marketplace_connections.form_safety_buffer_placeholder": "0",
+    "page.marketplace_connections.form_safety_buffer_hint": "Stock kept back from marketplace sync (ATP minus this buffer).",
+    "page.marketplace_connections.mapping_column_safety_buffer": "Safety Buffer",
+    "page.marketplace_connections.mapping_form_safety_buffer": "Safety Buffer Qty (Optional)",
+    "page.marketplace_connections.mapping_form_safety_buffer_placeholder": "Inherit connection buffer",
+    "page.marketplace_connections.mapping_form_safety_buffer_hint": "Leave blank to inherit the connection buffer. Enter 0 to override with no buffer.",
+    "page.marketplace_connections.safety_buffer_label": "Safety buffer",
+    "page.marketplace_connections.safety_buffer_inherited": "Inherit ({value})",
+    "validation.marketplace.safety_buffer_invalid": "Safety buffer must be a non-negative number with up to 4 decimals."
 }
