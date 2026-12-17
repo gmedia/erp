@@ -986,6 +986,8 @@ test('rejects closed reconciliation, mismatched account, and foreign reconciliat
         'account_id' => $this->account->id,
         'branch_id' => $this->otherBranch->id,
         'fiscal_year_id' => $this->fiscalYear->id,
+        'period_start' => '2026-07-01',
+        'period_end' => '2026-07-31',
         'status' => 'in_progress',
         'journal_entry_id' => null,
     ]);
@@ -1002,6 +1004,8 @@ test('rejects closed reconciliation, mismatched account, and foreign reconciliat
         'account_id' => $this->account->id,
         'branch_id' => $otherCompanyBranch->id,
         'fiscal_year_id' => $this->fiscalYear->id,
+        'period_start' => '2026-08-01',
+        'period_end' => '2026-08-31',
         'status' => 'in_progress',
         'journal_entry_id' => null,
     ]);
@@ -1034,6 +1038,8 @@ test('pull action rejects a reconciliation with journal entry and cross-company 
         'account_id' => $this->account->id,
         'branch_id' => $otherBranch->id,
         'fiscal_year_id' => $this->fiscalYear->id,
+        'period_start' => '2026-09-01',
+        'period_end' => '2026-09-30',
         'status' => 'in_progress',
         'journal_entry_id' => null,
     ]);

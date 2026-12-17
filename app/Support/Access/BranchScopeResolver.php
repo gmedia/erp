@@ -6,6 +6,7 @@ use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
 use App\Models\Branch;
 use App\Models\Employee;
+use App\Models\Employment;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -30,6 +31,19 @@ use Illuminate\Database\Eloquent\Model;
  */
 class BranchScopeResolver
 {
+    /**
+     * Status employment yang menandakan hubungan kerja sudah berakhir.
+     *
+     * @var list<string>
+     */
+    private const TERMINATED_EMPLOYMENT_STATUSES = [
+        'terminated',
+        'resigned',
+        'inactive',
+        'dismissed',
+        'retired',
+    ];
+
     /**
      * @return int|null null = unscoped (semua cabang); int = cabang yang dipaksa/diizinkan
      *
@@ -60,6 +74,17 @@ class BranchScopeResolver
             return [];
         }
 
+        $employee = $user->employee;
+
+        // Karyawan yang punya riwayat employment tanpa employment aktif (is_current) tidak boleh
+        // jatuh ke "semua cabang perusahaan". Employee tanpa baris employment sama sekali tetap
+        // memakai mode legacy "tanpa cabang". Baris currentEmployment yang sudah diterminasi
+        // tetap dihormati di jalur legacy (lihat hasTerminatedEmployment) agar anti-oracle 404
+        // pada controller tetap memakai cabang sendiri; jalur strict tetap memeriksa terminasi.
+        if ($employee !== null && $this->hasTerminatedEmployment($employee)) {
+            return [];
+        }
+
         $query = Branch::query();
         $this->whereBranchInCompany($query, $companyId);
 
@@ -69,6 +94,55 @@ class BranchScopeResolver
             if ($ownBranchId !== null) {
                 $query->whereKey($ownBranchId);
             }
+        }
+
+        return $query->orderBy('id')->pluck('id')->map(fn ($id): int => (int) $id)->all();
+    }
+
+    /**
+     * Cabang yang boleh diakses user untuk proses baru yang wajib fail-closed (Scheduled Pivot BI).
+     *
+     * Berbeda dari {@see allowedBranchIds()}: wajib ada employment aktif (is_current, belum
+     * diterminasi) di perusahaan aktif, dan user tanpa view_all_branches yang tidak terikat cabang
+     * mendapat himpunan kosong (bukan semua cabang perusahaan).
+     *
+     * @return list<int>
+     */
+    public function strictAllowedBranchIds(?User $user, int $companyId): array
+    {
+        if ($user === null || ! $this->userMayAccessCompany($user, $companyId)) {
+            return [];
+        }
+
+        $employee = $user->employee;
+
+        if ($employee === null) {
+            return [];
+        }
+
+        $employment = $employee->currentEmployment;
+
+        if ($employment === null || ! $employment->is_current || $this->isTerminatedEmployment($employment)) {
+            return [];
+        }
+
+        $employmentCompanyId = $employment->company_id ?? $employment->branch?->company_id;
+
+        if ($employmentCompanyId === null || (int) $employmentCompanyId !== $companyId) {
+            return [];
+        }
+
+        $query = Branch::query();
+        $this->whereBranchInCompany($query, $companyId);
+
+        if (! $this->userCanViewAllBranches($user)) {
+            $ownBranchId = $employment->branch_id;
+
+            if ($ownBranchId === null) {
+                return [];
+            }
+
+            $query->whereKey($ownBranchId);
         }
 
         return $query->orderBy('id')->pluck('id')->map(fn ($id): int => (int) $id)->all();
@@ -159,6 +233,25 @@ class BranchScopeResolver
         }
 
         return ($companies->userCompanyId($user) ?? $companies->defaultCompanyId()) === $companyId;
+    }
+
+    private function hasTerminatedEmployment(Employee $employee): bool
+    {
+        // Tanpa employment aktif tetapi punya riwayat employment = karyawan sudah berhenti.
+        // Tanpa baris employment sama sekali = mode legacy "tanpa cabang" (perilaku lama).
+        // Baris currentEmployment yang ada (walau diterminasi) tidak dianggap berhenti di jalur
+        // legacy: user tetap dibatasi ke cabang miliknya, bukan [] / semua cabang. Jalur strict
+        // tetap menolak terminasi lewat isTerminatedEmployment().
+        return $employee->currentEmployment === null && $employee->employments()->exists();
+    }
+
+    private function isTerminatedEmployment(Employment $employment): bool
+    {
+        if ($employment->termination_date !== null && ! $employment->termination_date->isFuture()) {
+            return true;
+        }
+
+        return in_array(strtolower((string) ($employment->employment_status ?? '')), self::TERMINATED_EMPLOYMENT_STATUSES, true);
     }
 
     /**

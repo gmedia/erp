@@ -436,12 +436,12 @@ it('menolak membuat definisi tanpa izin pivot_report.create', function () {
 });
 
 it('mendaftarkan izin pivot_report ke katalog setelah migrasi', function () {
-    foreach (['pivot_report', 'pivot_report.create', 'pivot_report.edit', 'pivot_report.delete', 'pivot_report.run'] as $name) {
+    foreach (['pivot_report', 'pivot_report.create', 'pivot_report.edit', 'pivot_report.delete', 'pivot_report.run', 'pivot_report.schedule'] as $name) {
         expect(Permission::query()->where('name', $name)->exists())->toBeTrue("izin {$name} tidak ada");
     }
 
     $parent = Permission::query()->where('name', 'pivot_report')->firstOrFail();
-    expect(Permission::query()->where('parent_id', $parent->id)->count())->toBe(4);
+    expect(Permission::query()->where('parent_id', $parent->id)->count())->toBe(5);
 });
 
 // --- Ekspor Excel (T6A-PR9, #1421) ------------------------------------------------------------

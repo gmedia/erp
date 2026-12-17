@@ -51,5 +51,12 @@
     "pivot_bi.definition_saved": "Definition saved.",
     "pivot_bi.definition_save_failed": "Could not save the definition.",
     "pivot_bi.definition_deleted": "Definition deleted.",
-    "pivot_bi.definition_delete_failed": "Could not delete the definition."
+    "pivot_bi.definition_delete_failed": "Could not delete the definition.",
+    "pivot_bi.schedule_definition_not_found": "The selected pivot definition was not found in this company.",
+    "pivot_bi.schedule_branch_not_found": "The selected branch was not found in this company.",
+    "pivot_bi.schedule_recipient_unauthorized": "One or more recipients are not authorized for this company and definition.",
+    "pivot_bi.schedule_branch_scope_empty": "One or more recipients have no shared branch scope for this schedule.",
+    "pivot_bi.schedule_invalid_date_window": "The selected date window is not supported.",
+    "pivot_bi.schedule_delivery_title": "Pivot report :name is ready",
+    "pivot_bi.schedule_delivery_body": "Scheduled pivot report :name (:dataset) has been generated. Download it from the link below."
 }

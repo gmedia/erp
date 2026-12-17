@@ -51,5 +51,12 @@
     "pivot_bi.definition_saved": "Definisi disimpan.",
     "pivot_bi.definition_save_failed": "Definisi tidak dapat disimpan.",
     "pivot_bi.definition_deleted": "Definisi dihapus.",
-    "pivot_bi.definition_delete_failed": "Definisi tidak dapat dihapus."
+    "pivot_bi.definition_delete_failed": "Definisi tidak dapat dihapus.",
+    "pivot_bi.schedule_definition_not_found": "Definisi pivot yang dipilih tidak ditemukan di perusahaan ini.",
+    "pivot_bi.schedule_branch_not_found": "Cabang yang dipilih tidak ditemukan di perusahaan ini.",
+    "pivot_bi.schedule_recipient_unauthorized": "Satu atau lebih penerima tidak berwenang untuk perusahaan dan definisi ini.",
+    "pivot_bi.schedule_branch_scope_empty": "Satu atau lebih penerima tidak memiliki irisan scope cabang untuk jadwal ini.",
+    "pivot_bi.schedule_invalid_date_window": "Jendela tanggal yang dipilih tidak didukung.",
+    "pivot_bi.schedule_delivery_title": "Laporan pivot :name siap diunduh",
+    "pivot_bi.schedule_delivery_body": "Laporan pivot terjadwal :name (:dataset) telah dibuat. Unduh melalui tautan di bawah ini."
 }
