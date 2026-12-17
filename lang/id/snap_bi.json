@@ -1,0 +1,12 @@
+{
+    "snap_bi.invalid_private_key": "Kunci privat RSA SNAP BI harus berupa kunci RSA yang valid dengan minimal 2048 bit.",
+    "snap_bi.invalid_timestamp": "Timestamp SNAP BI harus berformat ISO-8601 dengan zona waktu eksplisit dan dalam 300 detik dari waktu server.",
+    "snap_bi.invalid_external_id": "External ID SNAP BI harus terdiri dari 1 hingga 36 digit angka.",
+    "snap_bi.connection_inactive": "Koneksi SNAP BI tidak aktif.",
+    "snap_bi.account_mismatch": "Rekonsiliasi bank tidak termasuk dalam koneksi SNAP BI ini.",
+    "snap_bi.reconciliation_closed": "Rekonsiliasi bank sudah ditutup dan tidak dapat diperbarui.",
+    "snap_bi.connection_in_use": "Koneksi SNAP BI masih memiliki event webhook dan tidak dapat dihapus.",
+    "snap_bi.upstream_error": "Permintaan SNAP BI gagal dengan HTTP :status.",
+    "snap_bi.invalid_response": "SNAP BI mengembalikan respons yang tidak valid.",
+    "snap_bi.transport_error": "Permintaan SNAP BI tidak dapat diselesaikan."
+}

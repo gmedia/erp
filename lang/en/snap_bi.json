@@ -1,0 +1,12 @@
+{
+    "snap_bi.invalid_private_key": "The SNAP BI RSA private key must be a valid RSA key with at least 2048 bits.",
+    "snap_bi.invalid_timestamp": "The SNAP BI timestamp must be ISO-8601 with an explicit timezone and within 300 seconds of server time.",
+    "snap_bi.invalid_external_id": "The SNAP BI external ID must contain 1 to 36 digits.",
+    "snap_bi.connection_inactive": "The SNAP BI connection is inactive.",
+    "snap_bi.account_mismatch": "The bank reconciliation does not belong to this SNAP BI connection.",
+    "snap_bi.reconciliation_closed": "The bank reconciliation is already closed and cannot be updated.",
+    "snap_bi.connection_in_use": "The SNAP BI connection still has webhook events and cannot be deleted.",
+    "snap_bi.upstream_error": "SNAP BI request failed with HTTP :status.",
+    "snap_bi.invalid_response": "SNAP BI returned an invalid response.",
+    "snap_bi.transport_error": "SNAP BI request could not be completed."
+}
