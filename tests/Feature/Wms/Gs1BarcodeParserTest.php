@@ -72,29 +72,20 @@ test('PHP and TypeScript GS1-128 parsers are isomorphic against the shared corpu
     $directory = storage_path('framework/testing/gs1-ts-' . bin2hex(random_bytes(4)));
     File::ensureDirectoryExists($directory);
 
+    // The TypeScript source is imported directly through Node's native type stripping
+    // (`--experimental-strip-types`), so the test needs neither esbuild nor node_modules:
+    // CI Pest shards skip `npm ci` whenever `public/build` is restored from the Vite cache.
     $script = $directory . '/run-corpus.mjs';
     File::put($script, <<<'JS'
-import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const root = process.argv[2];
-const outDir = process.argv[3];
 
-await build({
-    absWorkingDir: root,
-    entryPoints: { gs1: 'resources/js/components/wms/gs1-128.ts' },
-    outdir: outDir,
-    bundle: true,
-    format: 'esm',
-    platform: 'node',
-    target: 'node20',
-    tsconfig: join(root, 'tsconfig.json'),
-    logLevel: 'silent',
-});
-
-const mod = await import(pathToFileURL(join(outDir, 'gs1.js')).href);
+const mod = await import(
+    pathToFileURL(join(root, 'resources/js/components/wms/gs1-128.ts')).href
+);
 const corpus = JSON.parse(
     readFileSync(join(root, 'tests/Fixtures/wms/gs1-128-corpus.json'), 'utf8'),
 );
@@ -107,7 +98,7 @@ process.stdout.write(JSON.stringify(output));
 JS);
 
     try {
-        $process = new Process([$node, $script, base_path(), $directory], base_path());
+        $process = new Process([$node, '--experimental-strip-types', $script, base_path()], base_path());
         $process->setTimeout(60)->run();
 
         expect($process->isSuccessful())
