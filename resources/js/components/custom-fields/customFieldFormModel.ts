@@ -1,20 +1,23 @@
 import {
-    CUSTOM_FIELD_VALIDATION_KEYS,
     CUSTOM_FIELD_VISIBILITY_OPERATORS,
     type CustomFieldDefinition,
     type CustomFieldDefinitionPayload,
     type CustomFieldEntity,
     type CustomFieldOptions,
     type CustomFieldType,
-    type CustomFieldValidation,
     type CustomFieldVisibilityOperator,
     type CustomFieldVisibilityRule,
 } from '@/types/custom-field';
+import { buildCustomFieldValidation } from '@/utils/custom-field-form';
+import {
+    CUSTOM_FIELD_CODE_PATTERN,
+    customFieldFormSchema,
+} from '@/utils/custom-field-schemas';
 import { z } from 'zod';
 
 const MSG = 'validation.custom_fields';
 
-export const CUSTOM_FIELD_V2_CODE_PATTERN = /^[a-z][a-z0-9_]{1,59}$/;
+export const CUSTOM_FIELD_V2_CODE_PATTERN = CUSTOM_FIELD_CODE_PATTERN;
 
 /**
  * Atribut target `lookup` yang diizinkan per entity. Cermin dari
@@ -41,14 +44,6 @@ export const CUSTOM_FIELD_LOOKUP_ATTRIBUTES: Record<
     crm_leads: ['lead_number', 'company_name', 'status', 'source', 'currency'],
     journal_entries: ['entry_number', 'status', 'journal_type'],
 };
-
-const NUMERIC_FIELDS = [
-    'min_length',
-    'max_length',
-    'min',
-    'max',
-    'decimal_places',
-] as const;
 
 function nonEmptyOptions(values: string[]): string[] {
     return values.map((value) => value.trim()).filter((value) => value !== '');
@@ -82,28 +77,12 @@ function parseVisibilityValue(
     return raw;
 }
 
-export const customFieldV2FormSchema = z
-    .object({
-        entity: z.string().min(1, { message: `${MSG}.entity_required` }),
-        code: z.string().regex(CUSTOM_FIELD_V2_CODE_PATTERN, {
-            message: `${MSG}.code_invalid`,
-        }),
-        label: z
-            .string()
-            .trim()
-            .min(1, { message: `${MSG}.label_required` })
-            .max(150, { message: `${MSG}.label_too_long` }),
-        type: z.string().min(1, { message: `${MSG}.type_required` }),
-        options: z.array(z.string()),
-        required: z.boolean(),
-        is_active: z.boolean(),
-        sort_order: z
-            .string()
-            .regex(/^\d{1,5}$/, { message: `${MSG}.sort_order_invalid` })
-            .refine((value) => Number(value) <= 65535, {
-                message: `${MSG}.sort_order_invalid`,
-            }),
-        relation_entity: z.string(),
+function addIssue(ctx: z.RefinementCtx, path: string[], message: string): void {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path, message });
+}
+
+export const customFieldV2FormSchema = customFieldFormSchema
+    .extend({
         source_field_code: z.string(),
         target_attribute: z.string(),
         formula: z.string(),
@@ -112,131 +91,67 @@ export const customFieldV2FormSchema = z
         visibility_field_code: z.string(),
         visibility_operator: z.enum(CUSTOM_FIELD_VISIBILITY_OPERATORS),
         visibility_value: z.string(),
-        min_length: z.string(),
-        max_length: z.string(),
-        min: z.string(),
-        max: z.string(),
-        decimal_places: z.string(),
-        min_date: z.string(),
-        max_date: z.string(),
     })
     .superRefine((data, ctx) => {
-        if (data.type === 'select' || data.type === 'multi_select') {
+        if (data.type === 'multi_select') {
             const values = nonEmptyOptions(data.options);
             if (values.length === 0) {
-                ctx.addIssue({
-                    code: z.ZodIssueCode.custom,
-                    path: ['options'],
-                    message:
-                        data.type === 'multi_select'
-                            ? `${MSG}.options_required_multi_select`
-                            : `${MSG}.options_required`,
-                });
+                addIssue(
+                    ctx,
+                    ['options'],
+                    `${MSG}.options_required_multi_select`,
+                );
             }
             if (values.some((value) => value.length > 150)) {
-                ctx.addIssue({
-                    code: z.ZodIssueCode.custom,
-                    path: ['options'],
-                    message: `${MSG}.option_too_long`,
-                });
+                addIssue(ctx, ['options'], `${MSG}.option_too_long`);
             }
-        }
-
-        if (data.type === 'relation' && data.relation_entity === '') {
-            ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                path: ['relation_entity'],
-                message: `${MSG}.relation_entity_required`,
-            });
         }
 
         if (data.type === 'lookup') {
             if (data.source_field_code.trim() === '') {
-                ctx.addIssue({
-                    code: z.ZodIssueCode.custom,
-                    path: ['source_field_code'],
-                    message: `${MSG}.lookup_source_required`,
-                });
+                addIssue(
+                    ctx,
+                    ['source_field_code'],
+                    `${MSG}.lookup_source_required`,
+                );
             }
             if (data.target_attribute.trim() === '') {
-                ctx.addIssue({
-                    code: z.ZodIssueCode.custom,
-                    path: ['target_attribute'],
-                    message: `${MSG}.lookup_attribute_required`,
-                });
+                addIssue(
+                    ctx,
+                    ['target_attribute'],
+                    `${MSG}.lookup_attribute_required`,
+                );
             }
         }
 
         if (data.type === 'calculated') {
             if (data.formula.trim() === '') {
-                ctx.addIssue({
-                    code: z.ZodIssueCode.custom,
-                    path: ['formula'],
-                    message: `${MSG}.formula_required`,
-                });
+                addIssue(ctx, ['formula'], `${MSG}.formula_required`);
             }
             if (!/^\d$/.test(data.scale) || Number(data.scale) > 6) {
-                ctx.addIssue({
-                    code: z.ZodIssueCode.custom,
-                    path: ['scale'],
-                    message: `${MSG}.formula_scale_invalid`,
-                });
+                addIssue(ctx, ['scale'], `${MSG}.formula_scale_invalid`);
             }
         }
 
         if (data.has_visibility) {
             if (data.visibility_field_code.trim() === '') {
-                ctx.addIssue({
-                    code: z.ZodIssueCode.custom,
-                    path: ['visibility_field_code'],
-                    message: `${MSG}.visibility_field_required`,
-                });
+                addIssue(
+                    ctx,
+                    ['visibility_field_code'],
+                    `${MSG}.visibility_field_required`,
+                );
             }
             const needsValue =
                 data.visibility_operator === 'eq' ||
                 data.visibility_operator === 'neq' ||
                 data.visibility_operator === 'in';
             if (needsValue && data.visibility_value.trim() === '') {
-                ctx.addIssue({
-                    code: z.ZodIssueCode.custom,
-                    path: ['visibility_value'],
-                    message: `${MSG}.visibility_value_required`,
-                });
+                addIssue(
+                    ctx,
+                    ['visibility_value'],
+                    `${MSG}.visibility_value_required`,
+                );
             }
-        }
-
-        for (const field of NUMERIC_FIELDS) {
-            const raw = data[field];
-            if (raw !== '' && !/^-?\d+(\.\d+)?$/.test(raw)) {
-                ctx.addIssue({
-                    code: z.ZodIssueCode.custom,
-                    path: [field],
-                    message: `${MSG}.number_invalid`,
-                });
-            }
-        }
-
-        if (
-            data.min !== '' &&
-            data.max !== '' &&
-            Number(data.min) > Number(data.max)
-        ) {
-            ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                path: ['max'],
-                message: `${MSG}.range_invalid`,
-            });
-        }
-        if (
-            data.min_length !== '' &&
-            data.max_length !== '' &&
-            Number(data.min_length) > Number(data.max_length)
-        ) {
-            ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                path: ['max_length'],
-                message: `${MSG}.range_invalid`,
-            });
         }
     });
 
@@ -308,35 +223,6 @@ function buildOptions(
     }
 }
 
-function buildValidation(
-    values: CustomFieldV2FormValues,
-): CustomFieldValidation | null {
-    const allowed =
-        CUSTOM_FIELD_VALIDATION_KEYS[values.type as CustomFieldType] ?? [];
-    const candidates: Record<string, string> = {
-        min_length: values.min_length,
-        max_length: values.max_length,
-        min: values.min,
-        max: values.max,
-        decimal_places: values.decimal_places,
-        min_date: values.min_date,
-        max_date: values.max_date,
-    };
-
-    const result: Record<string, number | string> = {};
-    for (const key of allowed) {
-        const raw = candidates[key] ?? '';
-        if (raw === '') {
-            continue;
-        }
-        result[key] = key.endsWith('_date') ? raw : Number(raw);
-    }
-
-    return Object.keys(result).length > 0
-        ? (result as CustomFieldValidation)
-        : null;
-}
-
 function buildVisibilityRule(
     values: CustomFieldV2FormValues,
 ): CustomFieldVisibilityRule | null {
@@ -368,7 +254,7 @@ export function buildCustomFieldV2Payload(
         label: values.label.trim(),
         type: values.type as CustomFieldType,
         options: buildOptions(values),
-        validation: buildValidation(values),
+        validation: buildCustomFieldValidation(values),
         visibility_rule: buildVisibilityRule(values),
         required: values.required,
         is_active: values.is_active,
