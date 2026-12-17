@@ -45,6 +45,21 @@ class WebhookPayloadSerializer
         WebhookEvents::INTERCOMPANY_POSTED => [
             'entry_number', 'entry_date', 'status', 'journal_type', 'branch_id', 'transaction_number', 'transaction_type', 'amount',
         ],
+        WebhookEvents::SUPPLIER_BILL_CONFIRMED => [
+            'ulid', 'bill_number', 'status', 'bill_date', 'due_date', 'currency', 'grand_total', 'amount_due', 'supplier_id', 'branch_id', 'purchase_order_id', 'journal_entry_id', 'confirmed_at', 'supplier_bill_id', 'supplier_bill_ulid',
+        ],
+        WebhookEvents::PURCHASE_ORDER_APPROVED => [
+            'ulid', 'po_number', 'status', 'order_date', 'expected_delivery_date', 'currency', 'grand_total', 'supplier_id', 'warehouse_id', 'approved_by', 'approved_at', 'purchase_order_id', 'purchase_order_ulid',
+        ],
+        WebhookEvents::STOCK_BELOW_REORDER => [
+            'product_id', 'warehouse_id', 'branch_id', 'balance_after', 'on_hand_qty', 'available_qty', 'min_qty', 'reorder_level', 'reorder_point_id', 'reorder_qty', 'max_qty', 'movement_type', 'quantity_in', 'quantity_out', 'moved_at',
+        ],
+        WebhookEvents::SUPPLIER_BILL_MATCH_EXCEPTION => [
+            'ulid', 'supplier_bill_id', 'supplier_bill_ulid', 'bill_id', 'bill_ulid', 'supplier_id', 'purchase_order_id', 'purchase_order_ulid', 'goods_receipt_id', 'goods_receipt_ulid', 'bill_number', 'po_number', 'match_status', 'status', 'exception_type', 'exception_id', 'match_exception_id', 'reason_code', 'variance_amount', 'variance_quantity', 'variance_currency', 'currency', 'matched_amount', 'price_variance', 'quantity_variance', 'tax_variance', 'supplier_bill_item_id', 'item_id', 'branch_id', 'company_id', 'detected_at', 'subject_type', 'subject_id', 'subject_ulid',
+        ],
+        WebhookEvents::FINANCIAL_ANOMALY_DETECTED => [
+            'anomaly_type', 'anomaly_code', 'code', 'category', 'severity', 'risk_score', 'metric', 'value', 'threshold', 'entity_type', 'entity_id', 'entity_ulid', 'entity_ref', 'status', 'amount', 'currency', 'window_start', 'window_end', 'period', 'source', 'message', 'detected_at', 'subject_type', 'subject_id', 'subject_ulid', 'company_id', 'branch_id',
+        ],
         WebhookEvents::WEBHOOK_PING => ['message'],
     ];
 

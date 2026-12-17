@@ -8,25 +8,36 @@ use App\Models\IntercompanyTransaction;
 use App\Models\ProductionOrder;
 use App\Models\Project;
 use App\Models\ProjectMilestone;
+use App\Models\PurchaseOrder;
 use App\Models\SalesOrder;
+use App\Models\StockMovement;
 use App\Models\SubscriptionBillingRecord;
+use App\Models\SupplierBill;
+use App\Models\WarehouseReorderPoint;
+use App\Support\DomainEvents\ErpDomainEvent;
 use App\Support\Webhooks\WebhookEvents;
+use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Throwable;
 
 /**
- * Jembatan event domain -> webhook (T4E-PR3, #1122) untuk 8 event bisnis.
+ * Jembatan event domain -> webhook (T4E-PR3, #1122) dan bus ErpDomainEvent (T8B-BPA1, #1636).
  *
- * - Hanya memanggil {@see WebhookDispatcher}: membuat baris `webhook_deliveries` + antre job `afterCommit`.
- *   TIDAK ADA HTTP sinkron di dalam transaksi DB.
+ * - Memanggil {@see WebhookDispatcher} dan memancarkan {@see ErpDomainEvent} HANYA di dalam
+ *   `DB::afterCommit`: transaksi yang di-rollback tidak pernah menghasilkan event domain.
  * - Endpoint ditentukan oleh `company_id` RECORD SUMBER (event Perusahaan A tak pernah menjangkau endpoint B).
  * - Payload hanya field daftar-putih {@see WebhookPayloadSerializer::ALLOWED_FIELDS}; tidak ada `toArray()`.
  * - Kegagalan bridge dilaporkan (`report()`) dan TIDAK PERNAH menggagalkan transaksi bisnis.
  */
 class DomainEventWebhookPublisher
 {
-    public function __construct(private readonly WebhookDispatcher $dispatcher) {}
+    public function __construct(
+        private readonly WebhookDispatcher $dispatcher,
+        private readonly ?WebhookPayloadSerializer $serializer = null,
+    ) {}
 
     public function salesOrderConfirmed(SalesOrder $order): void
     {
@@ -115,23 +126,196 @@ class DomainEventWebhookPublisher
         }
     }
 
+    public function supplierBillConfirmed(SupplierBill $bill): void
+    {
+        $this->publish(
+            WebhookEvents::SUPPLIER_BILL_CONFIRMED,
+            $bill->company_id,
+            $bill->branch_id,
+            $bill,
+            'supplier_bill.confirmed:' . $bill->ulid,
+        );
+    }
+
+    public function purchaseOrderApproved(PurchaseOrder $order): void
+    {
+        $branchId = $order->getAttribute('branch_id') ?? $order->warehouse->branch_id;
+
+        $this->publish(
+            WebhookEvents::PURCHASE_ORDER_APPROVED,
+            $order->company_id,
+            $branchId,
+            $order,
+            'purchase_order.approved:' . $order->ulid,
+        );
+    }
+
+    public function stockBelowReorder(StockMovement $movement, WarehouseReorderPoint $point, string $idempotencyKey): void
+    {
+        $companyId = $point->company_id
+            ?? $movement->company_id
+            ?? StockMovement::companyIdFromWarehouse((int) $movement->warehouse_id);
+
+        if ($companyId === null) {
+            return;
+        }
+
+        $branchId = $point->branch_id ?? $movement->warehouse->branch_id;
+
+        $this->publish(
+            WebhookEvents::STOCK_BELOW_REORDER,
+            $companyId,
+            $branchId,
+            [
+                'product_id' => $movement->product_id,
+                'warehouse_id' => $movement->warehouse_id,
+                'branch_id' => $branchId,
+                'balance_after' => $movement->balance_after,
+                'on_hand_qty' => $movement->balance_after,
+                'min_qty' => $point->min_qty,
+                'reorder_level' => $point->min_qty,
+                'movement_type' => $movement->movement_type,
+                'quantity_in' => $movement->quantity_in,
+                'quantity_out' => $movement->quantity_out,
+                'moved_at' => $movement->moved_at,
+            ],
+            $idempotencyKey,
+            StockMovement::class,
+            $movement->id,
+        );
+    }
+
+    /**
+     * Titik masuk listener `erp.domain_event`: menerima amplop objek atau kontrak array
+     * `[eventName, companyId, branchId, payload, idempotencyKey]` dari modul lain.
+     */
+    public function handleDomainEvent(ErpDomainEvent|string $event, mixed ...$args): void
+    {
+        if ($event instanceof ErpDomainEvent) {
+            DB::afterCommit(fn () => $this->safely(fn () => $this->dispatcher->dispatchEvent(
+                $event->eventName,
+                $event->companyId,
+                $event->branchId,
+                $event->payload,
+                $event->idempotencyKey,
+            )));
+
+            return;
+        }
+
+        if (! WebhookEvents::isAllowed($event)) {
+            return;
+        }
+
+        $companyId = $args[0] ?? null;
+        $branchId = $args[1] ?? null;
+        $payload = $args[2] ?? [];
+        $idempotencyKey = $args[3] ?? null;
+
+        if (! is_int($companyId) && ! is_string($companyId)) {
+            return;
+        }
+
+        $this->publish(
+            $event,
+            $companyId,
+            is_int($branchId) || is_string($branchId) ? $branchId : null,
+            is_array($payload) ? $payload : [],
+            is_string($idempotencyKey) && $idempotencyKey !== '' ? $idempotencyKey : $event . ':' . uniqid('', true),
+        );
+    }
+
     /**
      * @param  Model|array<string, mixed>  $subject
      */
-    private function publish(string $event, int|string|null $companyId, int|string|null $branchId, Model|array $subject, string $idempotencyKey): void
+    private function publish(string $event, int|string|null $companyId, int|string|null $branchId, Model|array $subject, string $idempotencyKey, ?string $subjectType = null, int|string|null $subjectId = null, ?string $subjectUlid = null): void
     {
         // Tanpa perusahaan sumber tidak ada lingkup tenant yang sah: jangan kirim ke siapa pun.
         if ($companyId === null) {
             return;
         }
 
-        $this->safely(fn () => $this->dispatcher->dispatchEvent(
-            $event,
-            (int) $companyId,
-            $branchId !== null ? (int) $branchId : null,
-            $subject,
-            $idempotencyKey,
-        ));
+        $companyId = (int) $companyId;
+        $branchId = $branchId !== null ? (int) $branchId : null;
+        $occurredAt = CarbonImmutable::now();
+
+        DB::afterCommit(function () use ($event, $companyId, $branchId, $subject, $idempotencyKey, $occurredAt, $subjectType, $subjectId, $subjectUlid): void {
+            $this->safely(fn () => $this->dispatcher->dispatchEvent(
+                $event,
+                $companyId,
+                $branchId,
+                $subject,
+                $idempotencyKey,
+            ));
+
+            $this->safely(fn () => Event::dispatch($this->envelope(
+                $event,
+                $companyId,
+                $branchId,
+                $subject,
+                $idempotencyKey,
+                $occurredAt,
+                $subjectType,
+                $subjectId,
+                $subjectUlid,
+            )));
+        });
+    }
+
+    /**
+     * @param  Model|array<string, mixed>  $subject
+     */
+    private function envelope(
+        string $event,
+        int $companyId,
+        ?int $branchId,
+        Model|array $subject,
+        string $idempotencyKey,
+        CarbonImmutable $occurredAt,
+        ?string $subjectType,
+        int|string|null $subjectId,
+        ?string $subjectUlid,
+    ): ErpDomainEvent {
+        if ($subject instanceof Model) {
+            $subjectType ??= $subject->getMorphClass();
+
+            if ($subjectId === null) {
+                $key = $subject->getKey();
+                $subjectId = is_int($key) || is_string($key) ? $key : null;
+            }
+
+            if ($subjectUlid === null) {
+                $ulid = $subject->getAttribute('ulid');
+                $subjectUlid = is_string($ulid) ? $ulid : null;
+            }
+        } elseif (is_array($subject)) {
+            $subjectType ??= is_string($subject['subject_type'] ?? null) ? $subject['subject_type'] : null;
+
+            if ($subjectId === null) {
+                $id = $subject['subject_id'] ?? null;
+                $subjectId = is_int($id) || is_string($id) ? $id : null;
+            }
+
+            $subjectUlid ??= is_string($subject['subject_ulid'] ?? null) ? $subject['subject_ulid'] : null;
+        }
+
+        return new ErpDomainEvent(
+            eventName: $event,
+            companyId: $companyId,
+            branchId: $branchId,
+            subjectType: $subjectType,
+            subjectId: $subjectId,
+            subjectUlid: $subjectUlid,
+            payload: $this->serializer()->data($event, $subject),
+            idempotencyKey: $idempotencyKey,
+            hopDepth: 0,
+            occurredAt: $occurredAt,
+        );
+    }
+
+    private function serializer(): WebhookPayloadSerializer
+    {
+        return $this->serializer ?? app(WebhookPayloadSerializer::class);
     }
 
     private function safely(Closure $callback): void

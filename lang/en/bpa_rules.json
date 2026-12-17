@@ -1,0 +1,6 @@
+{
+    "bpa.quota_exceeded": "The BPA rule quota for this company has been exceeded.",
+    "bpa.invalid_condition_ast": "The BPA rule condition is invalid.",
+    "bpa.invalid_action_config": "The BPA rule action configuration is invalid.",
+    "bpa.unknown_event": "The BPA rule event is not supported."
+}

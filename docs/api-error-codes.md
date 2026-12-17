@@ -651,6 +651,17 @@ Kunci pesan ada di `lang/{en,id}/shift_scheduling.json`.
 
 Catatan: rotasi/pola/pengajuan milik perusahaan lain disembunyikan 404 (`hidesForeignCompanyRecords`); tidak ada 403 lintas perusahaan pada rute ber-ULID.
 
+## Visual BPA Rules (T8B-BPA1, #1636)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `bpa.quota_exceeded` | 422 | `POST /api/bpa-rules`, `PUT /api/bpa-rules/{bpa_rule}` | The BPA rule quota for this company has been exceeded. |
+| `bpa.invalid_condition_ast` | 422 | `POST /api/bpa-rules`, `PUT /api/bpa-rules/{bpa_rule}` | The BPA rule condition is invalid. |
+| `bpa.invalid_action_config` | 422 | `POST /api/bpa-rules`, `PUT /api/bpa-rules/{bpa_rule}` | The BPA rule action configuration is invalid. |
+| `bpa.unknown_event` | 422 | `POST /api/bpa-rules`, `PUT /api/bpa-rules/{bpa_rule}` | The BPA rule event is not supported. |
+
+Kunci pesan ada di `lang/{en,id}/bpa_rules.json`.
+
 ## Omnichannel (T6C-CRM-PR3, #1454)
 
 | error_code | HTTP | Endpoint | Pesan (en) |

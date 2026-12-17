@@ -1,0 +1,6 @@
+{
+    "bpa.quota_exceeded": "Kuota aturan BPA untuk perusahaan ini telah terlampaui.",
+    "bpa.invalid_condition_ast": "Kondisi aturan BPA tidak valid.",
+    "bpa.invalid_action_config": "Konfigurasi aksi aturan BPA tidak valid.",
+    "bpa.unknown_event": "Event aturan BPA tidak didukung."
+}
