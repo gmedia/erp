@@ -153,6 +153,7 @@
         "tests/e2e/journal-entries/date-field.spec.ts": 6.346,
         "tests/e2e/journal-entries/journal-entry.spec.ts": 9.154,
         "tests/e2e/journal-entries/mobile-description.spec.ts": 1.783,
+        "tests/e2e/kontrabon-giro/kontrabon-giro.spec.ts": 9.154,
         "tests/e2e/landed-costs/landed-costs.spec.ts": 22.986,
         "tests/e2e/lot-serial/lot-serial.spec.ts": 12.303,
         "tests/e2e/maintenance-cost-reports/index.spec.ts": 6.067,
