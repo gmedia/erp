@@ -729,7 +729,7 @@ jobs:
               exit 1
             fi
           fi
-          php -d memory_limit=2G "$MERGE_SCRIPT" coverage.xml coverage-shard-*.cov
+          php -d memory_limit=-1 "$MERGE_SCRIPT" coverage.xml coverage-shard-*.cov
           test -s coverage.xml || { echo "::error::coverage.xml tidak terbentuk atau kosong"; exit 1; }
           ls -la coverage.xml
 

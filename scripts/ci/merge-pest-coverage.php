@@ -40,6 +40,8 @@ foreach ($inputs as $file) {
     }
 
     $merged->merge($coverage);
+    unset($coverage);
+    gc_collect_cycles();
 }
 
 if ($merged === null) {
