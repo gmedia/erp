@@ -21,8 +21,20 @@ class StageMigrationBatchRequest extends AuthorizedFormRequest
         return [
             'column_mapping' => ['sometimes', 'nullable', 'array'],
             'column_mapping.*' => ['nullable', 'string', 'max:255'],
-            'source_system' => ['sometimes', 'nullable', 'string', 'max:40', Rule::in(MigrationPresetRegistry::SOURCE_SYSTEMS)],
-            'entity_type' => ['sometimes', 'nullable', 'string', 'max:60', Rule::in(MigrationPresetRegistry::ENTITY_TYPES)],
+            'source_system' => [
+                'sometimes',
+                'nullable',
+                'string',
+                'max:40',
+                Rule::in(MigrationPresetRegistry::SOURCE_SYSTEMS),
+            ],
+            'entity_type' => [
+                'sometimes',
+                'nullable',
+                'string',
+                'max:60',
+                Rule::in(MigrationPresetRegistry::ENTITY_TYPES),
+            ],
         ];
     }
 }

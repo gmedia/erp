@@ -53,7 +53,9 @@ final class StageMigrationBatchAction
                 ]);
             }
 
-            $resolvedSourceSystem = $sourceSystem ?? $locked->source_system ?? MigrationPresetRegistry::SOURCE_EXCEL_STANDARD;
+            $resolvedSourceSystem = $sourceSystem
+                ?? $locked->source_system
+                ?? MigrationPresetRegistry::SOURCE_EXCEL_STANDARD;
 
             if (! in_array($resolvedEntityType, MigrationPresetRegistry::ENTITY_TYPES, true)) {
                 throw ValidationException::withMessages([
@@ -61,7 +63,12 @@ final class StageMigrationBatchAction
                 ]);
             }
 
-            $inputMapping = $this->resolveInputMapping($locked, $columnMapping, $resolvedSourceSystem, $resolvedEntityType);
+            $inputMapping = $this->resolveInputMapping(
+                $locked,
+                $columnMapping,
+                $resolvedSourceSystem,
+                $resolvedEntityType,
+            );
             $mapping = $this->registry->normalizeMapping($inputMapping, $resolvedEntityType);
             $disk = $locked->promoted_disk ?: $this->fileStorage->diskName();
             $sourcePath = (string) $locked->source_path;
@@ -73,7 +80,13 @@ final class StageMigrationBatchAction
                 ]);
             }
 
-            $batch = $this->fileStorage->withLocalCopy($disk, $sourcePath, function (string $localPath) use ($locked, $mapping, $resolvedEntityType, $resolvedSourceSystem, $filename): MigrationBatch {
+            $batch = $this->fileStorage->withLocalCopy($disk, $sourcePath, function (string $localPath) use (
+                $locked,
+                $mapping,
+                $resolvedEntityType,
+                $resolvedSourceSystem,
+                $filename,
+            ): MigrationBatch {
                 $this->guard->assertSafeArchive($localPath, $filename);
                 $headers = $this->reader->readHeaders($localPath, $filename);
                 $columnIndexByField = $this->resolveColumnIndexes($headers, $mapping, $resolvedEntityType);
@@ -89,7 +102,9 @@ final class StageMigrationBatchAction
                 $validRows = 0;
                 $invalidRows = 0;
 
-                foreach ($this->reader->streamRows($localPath, $filename, SpreadsheetStreamReader::CHUNK_SIZE) as $row) {
+                $streamedRows = $this->reader->streamRows($localPath, $filename, SpreadsheetStreamReader::CHUNK_SIZE);
+
+                foreach ($streamedRows as $row) {
                     $cells = $row['cells'];
                     $rawValues = [];
 
@@ -111,7 +126,10 @@ final class StageMigrationBatchAction
                         'entity_type' => $resolvedEntityType,
                         'status' => $status,
                         'payload' => json_encode($normalized['payload'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
-                        'normalized_payload' => json_encode($normalized['normalized'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                        'normalized_payload' => json_encode(
+                            $normalized['normalized'],
+                            JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE,
+                        ),
                         'errors' => json_encode($errors, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
                         'validation_errors' => json_encode($errors, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
                         'validated_at' => $nowString,

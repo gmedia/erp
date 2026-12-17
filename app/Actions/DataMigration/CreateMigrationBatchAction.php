@@ -42,7 +42,15 @@ final class CreateMigrationBatchAction
             ? $this->registry->normalizeMapping($data['column_mapping'], $entityType)
             : null;
 
-        return DB::transaction(function () use ($companyId, $userId, $uploadId, $sourceSystem, $entityType, $providedName, $providedMapping): MigrationBatch {
+        return DB::transaction(function () use (
+            $companyId,
+            $userId,
+            $uploadId,
+            $sourceSystem,
+            $entityType,
+            $providedName,
+            $providedMapping,
+        ): MigrationBatch {
             $upload = ChunkedUpload::query()->lockForUpdate()->findOrFail($uploadId);
             $promotedPath = $this->promote->execute($uploadId, MigrationFileStorage::PURPOSE);
             $disk = $this->fileStorage->diskName();
@@ -52,7 +60,13 @@ final class CreateMigrationBatchAction
             $headers = [];
             $autoMap = [];
 
-            $this->fileStorage->withLocalCopy($disk, $promotedPath, function (string $localPath) use (&$headers, &$autoMap, $filename, $sourceSystem, $entityType): void {
+            $this->fileStorage->withLocalCopy($disk, $promotedPath, function (string $localPath) use (
+                &$headers,
+                &$autoMap,
+                $filename,
+                $sourceSystem,
+                $entityType,
+            ): void {
                 $this->guard->assertSafeArchive($localPath, $filename);
                 $headers = $this->reader->readHeaders($localPath, $filename);
                 $autoMap = $this->registry->autoMapHeaders($headers, $sourceSystem, $entityType);
