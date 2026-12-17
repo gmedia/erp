@@ -118,6 +118,9 @@ class CoaSeeder extends Seeder
         // Akun POS native: kas laci (11140), kliring selisih stok (21160), selisih lebih (41850) dan kurang (52220) kas (T6C-POS-PR1, #1244).
         $this->ensurePosAccounts($coaVersion2026->id);
 
+        // Akun kliring saldo awal cutover migrasi data (T7A-PR1, #1577).
+        $this->ensureMigrationOpeningClearingAccount($coaVersion2026->id);
+
         // Fetch account maps from database for reliability
         $accountMap2025 = Account::where('coa_version_id', $coaVersion2025->id)
             ->pluck('id', 'code')
@@ -492,6 +495,28 @@ class CoaSeeder extends Seeder
             ['key' => 'pos_shift_variance_approval_threshold'],
             ['group' => 'accounting', 'value' => '50000.00', 'type' => 'string'],
         );
+    }
+
+    /**
+     * Akun kliring saldo awal cutover migrasi data (T7A-PR1, #1577): leaf equity 39900
+     * (*Opening Balance Clearing*) di bawah grup Equity (30000), bukan di bawah akun leaf
+     * 31000/32000. Idempoten; setting `migration_opening_clearing_account_id` hanya diisi
+     * bila masih kosong agar konfigurasi admin tidak tertimpa.
+     */
+    private function ensureMigrationOpeningClearingAccount(int $coaVersionId): void
+    {
+        $accounts = [
+            'migration_opening_clearing_account_id' => ['30000', [
+                'code' => '39900',
+                'name' => 'Opening Balance Clearing',
+                'type' => 'equity',
+                'normal_balance' => 'credit',
+                'level' => 2,
+                'is_cash_flow' => false,
+            ]],
+        ];
+
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
     }
 
     /**
