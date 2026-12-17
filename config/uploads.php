@@ -330,6 +330,16 @@ return [
             ],
             'max_kb' => 10240,
         ],
+
+        // PDF sumber e-Meterai (T7B2-PR4, #1623). Dokumen legal yang akan dimeteraikan
+        // penyedia (Peruri/generic HTTPS) disimpan di disk privat tanpa URL publik. Batas 10 MB.
+        'emeterai_source_pdf' => [
+            'folder' => 'emeterai/sources',
+            'disk' => 'export_private',
+            'extensions' => ['pdf'],
+            'mimes' => ['application/pdf'],
+            'max_kb' => 10240,
+        ],
     ],
 
 ];

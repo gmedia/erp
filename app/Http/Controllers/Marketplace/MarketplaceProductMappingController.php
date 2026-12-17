@@ -81,6 +81,7 @@ class MarketplaceProductMappingController extends Controller
             'product_id' => (int) $validated['product_id'],
             'external_product_id' => (string) $validated['external_product_id'],
             'external_sku' => is_string($validated['external_sku'] ?? null) ? $validated['external_sku'] : null,
+            'safety_buffer_qty' => $validated['safety_buffer_qty'] ?? null,
             'is_active' => (bool) ($validated['is_active'] ?? true),
         ]);
 
@@ -97,6 +98,10 @@ class MarketplaceProductMappingController extends Controller
 
         if (array_key_exists('product_id', $validated)) {
             $validated['product_id'] = (int) $validated['product_id'];
+        }
+
+        if (array_key_exists('safety_buffer_qty', $validated) && $validated['safety_buffer_qty'] !== null) {
+            $validated['safety_buffer_qty'] = (string) $validated['safety_buffer_qty'];
         }
 
         $mapping->update($validated);

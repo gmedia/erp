@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
  * @property int $product_id
  * @property string $external_product_id
  * @property string|null $external_sku
+ * @property string|null $safety_buffer_qty
  * @property bool $is_active
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -41,6 +42,7 @@ class MarketplaceProductMapping extends Model
         'product_id',
         'external_product_id',
         'external_sku',
+        'safety_buffer_qty',
         'is_active',
     ];
 
@@ -50,6 +52,7 @@ class MarketplaceProductMapping extends Model
     protected $casts = [
         'marketplace_connection_id' => 'integer',
         'product_id' => 'integer',
+        'safety_buffer_qty' => 'decimal:4',
         'is_active' => 'boolean',
     ];
 

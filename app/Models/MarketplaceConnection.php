@@ -26,6 +26,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $webhook_secret
  * @property array<string, mixed>|null $config
  * @property bool $is_active
+ * @property string $safety_buffer_qty
  * @property Carbon|null $last_synced_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -77,6 +78,7 @@ class MarketplaceConnection extends Model
         'webhook_secret',
         'config',
         'is_active',
+        'safety_buffer_qty',
         'last_synced_at',
     ];
 
@@ -100,6 +102,7 @@ class MarketplaceConnection extends Model
         'webhook_secret' => 'encrypted',
         'config' => 'array',
         'is_active' => 'boolean',
+        'safety_buffer_qty' => 'decimal:4',
         'last_synced_at' => 'datetime',
     ];
 

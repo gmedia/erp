@@ -65,6 +65,30 @@ class AvailableToPromiseCalculator
         array $productIds,
         array $safetyBuffers = [],
     ): array {
+        $decimalMap = $this->availableToPromiseDecimalMap($companyId, $warehouseId, $productIds, $safetyBuffers);
+
+        $result = [];
+
+        foreach ($decimalMap as $productId => $available) {
+            $result[$productId] = (float) $available;
+        }
+
+        return $result;
+    }
+
+    /**
+     * ATP batch dalam string desimal skala 4 (tanpa cast float), lantai nol.
+     *
+     * @param  list<int>  $productIds
+     * @param  array<int, int|float|string>  $safetyBuffers  product_id => safety buffer
+     * @return array<int, string> product_id => ATP ('0.0000' atau positif skala 4)
+     */
+    public function availableToPromiseDecimalMap(
+        int $companyId,
+        int $warehouseId,
+        array $productIds,
+        array $safetyBuffers = [],
+    ): array {
         $normalizedIds = [];
 
         foreach ($productIds as $productId) {
@@ -111,8 +135,8 @@ class AvailableToPromiseCalculator
             );
 
             $result[$productId] = bccomp($available, self::ZERO, self::SCALE) > 0
-                ? (float) $available
-                : 0.0;
+                ? $available
+                : self::ZERO;
         }
 
         return $result;
