@@ -10,6 +10,8 @@ use App\Http\Resources\Wms\ProductSerialResource;
 use App\Models\Product;
 use App\Models\ProductLot;
 use App\Models\ProductSerial;
+use App\Models\WarehouseBin;
+use App\Services\Wms\Gs1BarcodeParser;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
@@ -18,10 +20,15 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Pencarian barcode untuk aplikasi mobile gudang (T2B-PR3, #1014).
+ * Pencarian barcode untuk aplikasi mobile gudang (T2B-PR3, #1014; GS1-128 T7C-PR3 #1583).
  *
- * Urutan resolusi: serial -> lot -> produk. Semua hasil dibatasi cabang user (404/tidak ditemukan
- * untuk cabang lain). Akses membutuhkan salah satu permission WMS/inventori.
+ * Urutan resolusi: serial -> lot -> produk -> bin. Semua hasil dibatasi cabang user (404/tidak
+ * ditemukan untuk cabang lain). Akses membutuhkan salah satu permission WMS/inventori.
+ *
+ * Barcode GS1-128 (`]C1`, FNC1, atau HRI ber-tanda kurung) diparse lebih dulu; metadata hasil
+ * parse dikembalikan di `data.gs1` dan dipakai untuk mencocokkan produk berdasarkan GTIN-14 /
+ * EAN-13 serta lot/serial berdasarkan `(10)`/`(21)`. Barcode biasa (SKU/lot/bin) tetap berjalan
+ * dengan perilaku lama.
  */
 class WmsBarcodeLookupController extends Controller
 {
@@ -47,7 +54,7 @@ class WmsBarcodeLookupController extends Controller
         $companyId = $this->activeCompanyId($request);
 
         $validator = Validator::make($request->all(), [
-            'code' => ['required', 'string', 'max:120'],
+            'code' => ['required', 'string', 'max:255'],
             'warehouse_id' => ['bail', 'nullable', $this->positiveIntRule(), 'exists:warehouses,id'],
         ]);
 
@@ -64,47 +71,119 @@ class WmsBarcodeLookupController extends Controller
         $code = $this->stringParam($request, 'code');
         $warehouseId = $this->parsePositiveId($request->input('warehouse_id'));
         $scopedBranchId = $this->resolveBranchScope(null);
+        $gs1 = Gs1BarcodeParser::tryParse($code);
+
+        if ($gs1 !== null) {
+            $gs1Product = $this->findProductByGs1($gs1, $scopedBranchId, $companyId);
+            $gs1ProductId = $gs1Product?->id;
+
+            if (is_string($gs1['serial_number'] ?? null)) {
+                $serial = $this->findSerial($gs1['serial_number'], $scopedBranchId, $warehouseId, $companyId, $gs1ProductId);
+
+                if ($serial !== null) {
+                    return $this->serialResponse($request, $code, $serial, $gs1);
+                }
+            }
+
+            if (is_string($gs1['lot_number'] ?? null)) {
+                $lots = $this->findLots($gs1['lot_number'], $scopedBranchId, $warehouseId, $companyId, $gs1ProductId);
+
+                if ($lots->isNotEmpty()) {
+                    return $this->lotResponse($request, $code, $lots, $gs1);
+                }
+            }
+
+            if ($gs1Product !== null) {
+                return $this->productResponse($request, $code, $gs1Product, $scopedBranchId, $warehouseId, $companyId, $gs1);
+            }
+        }
 
         if (($serial = $this->findSerial($code, $scopedBranchId, $warehouseId, $companyId)) !== null) {
-            return response()->json(['data' => [
-                'match_type' => 'serial',
-                'code' => $code,
-                'serial' => (new ProductSerialResource($serial))->toArray($request),
-                'product' => $this->productPayload($serial->product),
-                'lot' => $serial->lot === null ? null : [
-                    'id' => $serial->lot->id,
-                    'ulid' => $serial->lot->ulid,
-                    'lot_number' => $serial->lot->lot_number,
-                    'expiry_date' => $serial->lot->expiry_date?->toDateString(),
-                ],
-            ]]);
+            return $this->serialResponse($request, $code, $serial, null);
         }
 
         $lots = $this->findLots($code, $scopedBranchId, $warehouseId, $companyId);
 
         if ($lots->isNotEmpty()) {
-            return response()->json(['data' => [
-                'match_type' => 'lot',
-                'code' => $code,
-                'lots' => ProductLotResource::collection($lots)->toArray($request),
-                'product' => $this->productPayload($lots->first()->product),
-            ]]);
+            return $this->lotResponse($request, $code, $lots, null);
         }
 
         $product = $this->findProduct($code, $scopedBranchId, $companyId);
 
         if ($product !== null) {
+            return $this->productResponse($request, $code, $product, $scopedBranchId, $warehouseId, $companyId, null);
+        }
+
+        $bin = $this->findBin($code, $scopedBranchId, $warehouseId, $companyId);
+
+        if ($bin !== null) {
             return response()->json(['data' => [
-                'match_type' => 'product',
+                'match_type' => 'bin',
                 'code' => $code,
-                'product' => $this->productPayload($product),
-                'available_lots' => ProductLotResource::collection(
-                    $this->availableLotsFor($product, $scopedBranchId, $warehouseId, $companyId),
-                )->toArray($request),
+                'bin' => $this->binPayload($bin),
+                'gs1' => null,
             ]]);
         }
 
         throw ApiErrorException::translated(404, 'wms.barcode_not_found', 'wms.barcode_not_found', ['code' => $code]);
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $gs1
+     */
+    private function serialResponse(Request $request, string $code, ProductSerial $serial, ?array $gs1): JsonResponse
+    {
+        return response()->json(['data' => [
+            'match_type' => 'serial',
+            'code' => $code,
+            'serial' => (new ProductSerialResource($serial))->toArray($request),
+            'product' => $this->productPayload($serial->product),
+            'lot' => $serial->lot === null ? null : [
+                'id' => $serial->lot->id,
+                'ulid' => $serial->lot->ulid,
+                'lot_number' => $serial->lot->lot_number,
+                'expiry_date' => $serial->lot->expiry_date?->toDateString(),
+            ],
+            'gs1' => $gs1,
+        ]]);
+    }
+
+    /**
+     * @param  Collection<int, ProductLot>  $lots
+     * @param  array<string, mixed>|null  $gs1
+     */
+    private function lotResponse(Request $request, string $code, Collection $lots, ?array $gs1): JsonResponse
+    {
+        return response()->json(['data' => [
+            'match_type' => 'lot',
+            'code' => $code,
+            'lots' => ProductLotResource::collection($lots)->toArray($request),
+            'product' => $this->productPayload($lots->first()->product),
+            'gs1' => $gs1,
+        ]]);
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $gs1
+     */
+    private function productResponse(
+        Request $request,
+        string $code,
+        Product $product,
+        ?int $scopedBranchId,
+        ?int $warehouseId,
+        int $companyId,
+        ?array $gs1,
+    ): JsonResponse {
+        return response()->json(['data' => [
+            'match_type' => 'product',
+            'code' => $code,
+            'product' => $this->productPayload($product),
+            'available_lots' => ProductLotResource::collection(
+                $this->availableLotsFor($product, $scopedBranchId, $warehouseId, $companyId),
+            )->toArray($request),
+            'gs1' => $gs1,
+        ]]);
     }
 
     /**
@@ -123,12 +202,18 @@ class WmsBarcodeLookupController extends Controller
         throw ApiErrorException::translated(403, 'permission.denied', 'You do not have permission to perform this action.');
     }
 
-    private function findSerial(string $code, ?int $branchId, ?int $warehouseId, ?int $companyId): ?ProductSerial
-    {
+    private function findSerial(
+        string $code,
+        ?int $branchId,
+        ?int $warehouseId,
+        ?int $companyId,
+        ?int $productId = null,
+    ): ?ProductSerial {
         return ProductSerial::query()
             ->tap(fn ($q) => CompanyQueryScope::apply($q, $companyId))
             ->with(['branch:id,name', 'product:id,code,name,tracking_mode,picking_strategy,shelf_life_days', 'warehouse:id,code,name', 'lot:id,ulid,lot_number,expiry_date'])
             ->where('serial_number', $code)
+            ->when($productId !== null, fn ($q) => $q->where('product_id', $productId))
             ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
             ->when($warehouseId !== null, fn ($q) => $q->where('warehouse_id', $warehouseId))
             ->orderBy('id')
@@ -138,13 +223,19 @@ class WmsBarcodeLookupController extends Controller
     /**
      * @return Collection<int, ProductLot>
      */
-    private function findLots(string $code, ?int $branchId, ?int $warehouseId, ?int $companyId): Collection
-    {
+    private function findLots(
+        string $code,
+        ?int $branchId,
+        ?int $warehouseId,
+        ?int $companyId,
+        ?int $productId = null,
+    ): Collection {
         return ProductLot::query()
             ->tap(fn ($q) => CompanyQueryScope::apply($q, $companyId))
             ->with(['branch:id,name', 'product:id,code,name,tracking_mode,picking_strategy,shelf_life_days', 'warehouse:id,code,name'])
             ->withCount('serials')
             ->where('lot_number', $code)
+            ->when($productId !== null, fn ($q) => $q->where('product_id', $productId))
             ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
             ->when($warehouseId !== null, fn ($q) => $q->where('warehouse_id', $warehouseId))
             ->orderBy('expiry_date')
@@ -165,6 +256,79 @@ class WmsBarcodeLookupController extends Controller
                 ->whereNull('branch_id')
                 ->orWhere('branch_id', $branchId)))
             ->first();
+    }
+
+    /**
+     * Cocokkan produk berdasarkan GTIN-14 hasil parse atau EAN-13 (GTIN-14 berawalan 0).
+     *
+     * @param  array<string, mixed>  $gs1
+     */
+    private function findProductByGs1(array $gs1, ?int $branchId, ?int $companyId): ?Product
+    {
+        $candidates = array_values(array_unique(array_filter(
+            [$gs1['gtin'] ?? null, $gs1['gtin_13'] ?? null],
+            fn (mixed $value): bool => is_string($value) && $value !== '',
+        )));
+
+        if ($candidates === []) {
+            return null;
+        }
+
+        return Product::query()
+            ->tap(fn ($q) => CompanyQueryScope::apply($q, $companyId))
+            ->whereIn('code', $candidates)
+            ->when($branchId !== null, fn ($q) => $q->where(fn ($sub) => $sub
+                ->whereNull('branch_id')
+                ->orWhere('branch_id', $branchId)))
+            ->first();
+    }
+
+    /**
+     * Bin gudang berdasarkan barcode atau kode (aditif; produk tetap diprioritaskan di atas bin).
+     */
+    private function findBin(string $code, ?int $branchId, ?int $warehouseId, ?int $companyId): ?WarehouseBin
+    {
+        return WarehouseBin::query()
+            ->tap(fn ($q) => CompanyQueryScope::apply($q, $companyId))
+            ->with(['warehouse:id,ulid,code,name,branch_id', 'zone:id,ulid,code,name'])
+            ->where(fn ($q) => $q->where('barcode', $code)->orWhere('code', $code))
+            ->when($branchId !== null, fn ($q) => $q->whereHas('warehouse', fn ($w) => $w->where('branch_id', $branchId)))
+            ->when($warehouseId !== null, fn ($q) => $q->where('warehouse_id', $warehouseId))
+            ->orderBy('id')
+            ->first();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function binPayload(WarehouseBin $bin): array
+    {
+        return [
+            'id' => $bin->id,
+            'ulid' => $bin->ulid,
+            'code' => $bin->code,
+            'barcode' => $bin->barcode,
+            'warehouse_id' => $bin->warehouse_id,
+            'warehouse_zone_id' => $bin->warehouse_zone_id,
+            'warehouse_rack_id' => $bin->warehouse_rack_id,
+            'bin_type' => $bin->bin_type,
+            'is_pickable' => $bin->is_pickable,
+            'is_putaway_allowed' => $bin->is_putaway_allowed,
+            'is_active' => $bin->is_active,
+            'warehouse' => [
+                'id' => $bin->warehouse->id,
+                'ulid' => $bin->warehouse->ulid,
+                'code' => $bin->warehouse->code,
+                'name' => $bin->warehouse->name,
+                'branch_id' => $bin->warehouse->branch_id,
+            ],
+            'zone' => [
+                'id' => $bin->zone->id,
+                'ulid' => $bin->zone->ulid,
+                'code' => $bin->zone->code,
+                'name' => $bin->zone->name,
+            ],
+        ];
     }
 
     /**
