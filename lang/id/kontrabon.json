@@ -1,0 +1,11 @@
+{
+    "kontrabon.not_draft": "Hanya kontrabon berstatus draft yang dapat diubah atau dihapus.",
+    "kontrabon.invalid_status": "Aksi ini tidak diizinkan untuk status kontrabon saat ini.",
+    "kontrabon.not_cancellable": "Kontrabon ini sudah tidak dapat dibatalkan.",
+    "kontrabon.no_documents": "Kontrabon wajib memuat minimal satu dokumen.",
+    "kontrabon.document_ineligible": "Satu atau lebih dokumen tidak memenuhi syarat kontrabon (harus sudah diposting, belum lunas, serta berasal dari perusahaan, cabang, dan pihak yang sama).",
+    "kontrabon.document_locked": "Satu atau lebih dokumen sudah terkunci oleh kontrabon aktif lain.",
+    "kontrabon.document_settled": "Kontrabon ini tidak dapat dibatalkan karena dokumen terkait sudah diselesaikan.",
+    "kontrabon.branch_required": "Cabang wajib diisi untuk kontrabon.",
+    "kontrabon.item_document_required": "Setiap baris harus merujuk tepat satu faktur atau tagihan yang sesuai dengan tipe kontrabon."
+}
