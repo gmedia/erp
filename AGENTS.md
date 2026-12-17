@@ -52,8 +52,8 @@ History: earlier unbounded fan-out killed OpenCode mid-T5; it is now mitigated a
 - Pre-flight wajib sebelum push: CI **menemukan direktori E2E secara otomatis** — lihat step `Run Playwright E2E` di `.github/workflows/tests.yml` (perintah `find tests/e2e … | grep -vxF -f .github/ci/e2e-excluded.txt`) dan daftar pengecualian di `.github/ci/e2e-excluded.txt`. Jangan menulis angka direktori/test tetap di dokumen.
   - Hitung sendiri bila perlu: `find tests/e2e -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | grep -vxF -f .github/ci/e2e-excluded.txt | wc -l` (direktori) dan `npx playwright test --list <dir…>` (jumlah test).
   - `npx playwright test --list` tanpa argumen menghitung semua spec termasuk yang dikecualikan — bukan angka yang dipakai CI.
-- CI memecah E2E menjadi **6 shard** (`--shard=n/6`, matrix job). Saat menambah/menghapus test/direktori E2E, pastikan tiap shard tetap terisi (tidak perlu memperbarui angka tetap di dokumen).
-- CI memakai **1 worker Playwright per shard**. `PLAYWRIGHT_WORKERS>1` adalah **jalan buntu**: flaky di bawah beban, dan menaikkan `PHP_CLI_SERVER_WORKERS` ke 8 **tetap gagal** (E2E hang >50m, `waitForResponse` timeout massal — lihat #219). Jangan ulangi eksperimen ini; konfigurasi stabil 6 shard × 1 worker.
+- CI memecah E2E menjadi **10 shard time-balanced** (`scripts/ci/e2e-select.sh` + `tests/.e2e/shards.json`, LPT; matrix job; #1573) dan Pest menjadi **12 shard** (`tests/.pest/shards.json`). Saat menambah/menghapus test/direktori E2E, pastikan tiap shard tetap terisi (tidak perlu memperbarui angka tetap di dokumen).
+- CI memakai **1 worker Playwright per shard**. `PLAYWRIGHT_WORKERS>1` adalah **jalan buntu**: flaky di bawah beban, dan menaikkan `PHP_CLI_SERVER_WORKERS` ke 8 **tetap gagal** (E2E hang >50m, `waitForResponse` timeout massal — lihat #219). Jangan ulangi eksperimen ini; konfigurasi stabil 10 shard time-balanced × 1 worker.
 - **`sail test --parallel` ditolak** di repo ini. Tanpa `RefreshDatabase` di base `tests/TestCase.php`, worker paralel bertabrakan di DB `testing` (`Table 'testing.*' doesn't exist`). Menambahkan `RefreshDatabase` global pun tidak menolong: uji lokal → 41 failed / 2129 passed, **483s (lebih lambat dari serial ~314s)** karena state eksternal (cache/storage) dibagi antar worker. Pertahankan Pest serial (lihat #162/#183).
 - **Pest satu proses & ber-timeout**: jangan menjalankan dua proses Pest bersamaan (DB `testing` saling mengunci) — cek `pgrep -af 'artisan test|vendor/bin/pest'` dulu; bungkus dengan `timeout` dan alihkan log ke `/tmp/opencode/`. Test yang butuh data seed memanggil seeder spesifik di test (`$this->seed(CoaSeeder::class)`). Untuk test baca-saja yang butuh seluruh data demo, gunakan trait `Tests\Concerns\RefreshDatabaseSeededOnce`: trait men-seed `DatabaseSeeder` sekali per proses (bukan per test) lalu membungkus tiap test dengan transaksi rollback.
 - **E2E lokal ramping**: jalankan hanya spec yang diubah/ditambah (+ maksimal satu spec modul yang langsung terdampak), sekali; `--last-failed` sekali bila perlu. Folder modul penuh dan suite besar diserahkan ke CI.
@@ -270,8 +270,8 @@ ERP ini dipasang di banyak perusahaan berbeda (on premise). Kode, UI, dan dokume
 
 # PROJECT KNOWLEDGE BASE
 
-**Generated:** 2026-12-08 (refreshed for baseline `v2.0.0`, 2026-12-14)
-**Commit:** `main @ eb030176` (counts: see `docs/database/IMPLEMENTATION_STATUS.md`)
+**Generated:** 2026-12-08 (refreshed for baseline `v2.2.0`, 2026-12-17)
+**Commit:** `main @ 7d2b9caf` (counts: see `docs/database/IMPLEMENTATION_STATUS.md`)
 **Branch:** main
 
 ## OVERVIEW
@@ -284,10 +284,10 @@ ERP system — Laravel 12 JSON API backend + React 19 full SPA frontend. Manages
 erp/
 ├── app/                # Backend: Actions, Domain, DTOs, Exports, Http, Models, Services
 ├── resources/js/       # Frontend SPA: React + TypeScript + Shadcn UI + TanStack Query
-├── routes/api/         # 134 modular route files (explicitly require'd in routes/api.php)
-├── database/           # Migrations (328), Factories (168), Seeders (90)
+├── routes/api/         # 139 modular route files (auto-loaded by sorted glob in routes/api.php; public/special files explicitly required)
+├── database/           # Migrations (334), Factories (177), Seeders (93)
 ├── tests/              # Pest (Feature/Unit) + Playwright E2E (CI auto-discovers dirs; see .github/ci/e2e-excluded.txt)
-├── docs/               # Design docs, module registry, 74 user guides
+├── docs/               # Design docs, module registry, 84 user guides
 ├── .claude/            # Agent skills, commands, subagents (OpenCode + Claude CLI)
 ├── .github/            # CI workflows, issue templates
 ├── .gitlab/            # GitLab CI deploy include (.gitlab-ci.yml)
@@ -303,7 +303,7 @@ erp/
 | Add new module (backend) | `app/Actions/{Module}/`, `app/Http/Controllers/`, `routes/api/` | Follow `docs/development-patterns.md` |
 | Add new module (frontend) | `resources/js/pages/{slug}/`, `resources/js/components/{slug}/` | Use `createEntityCrudPage` pattern; ikuti `docs/ui-design-rules.md` |
 | Register route (frontend) | `resources/js/app-routes.tsx` | Lazy-loaded `<Route>` |
-| Register route (backend) | `routes/api/{module-slug}.php` | Explicitly require in routes/api.php |
+| Register route (backend) | `routes/api/{module-slug}.php` | Auto-loaded by sorted glob in `routes/api.php` (only public/special files need explicit require) |
 | Add export | `app/Exports/` | Declarative `columns()` pattern |
 | Add report | `app/Actions/Reports/`, `resources/js/pages/reports/` | `ReportDataTablePage` shell |
 | Shared UI components | `resources/js/components/common/`, `resources/js/components/ui/` | Shadcn + custom |
@@ -312,13 +312,13 @@ erp/
 | Form schemas | `resources/js/utils/schemas.ts` (or per-module) | Zod validation |
 | Type definitions | `resources/js/types/` | Shared & per-module TypeScript types |
 | Hooks | `resources/js/hooks/` | `useEntityForm`, `useCrudQuery`, `useCrudMutations`, … |
-| User guide content | `docs/user-guide-*.md` | 74 guides served via `/api/user-guide` |
+| User guide content | `docs/user-guide-*.md` | 84 guides served via `/api/user-guide` |
 | User guide page | `resources/js/pages/user-guide/index.tsx` | Renders markdown from API |
 | Module metadata | `docs/module-registry.md` | Full E2E + Pest registry |
 | Dev patterns | `docs/development-patterns.md` | Canonical implementation guide |
 | UI design rules | `docs/ui-design-rules.md` | Aturan pembuatan + review/koreksi UI konsisten antar modul |
-| Migrations/factories/seeders | `database/` | 328 / 168 / 90 — see `database/AGENTS.md` |
-| Backend route files | `routes/api/` | 134 files — see `routes/AGENTS.md` |
+| Migrations/factories/seeders | `database/` | 334 / 177 / 93 — see `database/AGENTS.md` |
+| Backend route files | `routes/api/` | 139 files — see `routes/AGENTS.md` |
 | CI pipelines | `.github/workflows/`, `.gitlab/ci/` | Pest + Playwright + deploy |
 | Mobile build & APK | `docs/mobile-multi-company-build.md` | Build per perusahaan, distribusi APK privat |
 | Session handoff | `gmedia/erp/issues` | Active claim + checkpoint (`task.md` deprecated) |
@@ -359,7 +359,7 @@ Reference counts = files referencing the symbol (rg; no LSP server installed). H
 - **Form prop** — always `entity` (never module-specific name).
 - **Test groups** — `->group('{module-slug}')` kebab-case, single group only.
 - **react-helmet-async** — aliased to local shim (`resources/js/lib/`), never re-add upstream dep.
-- **Routing** — backend: new file `routes/api/{module-slug}.php` (add `require __DIR__ . '/api/{module-slug}.php';` in `routes/api.php`); frontend: lazy `<Route path="/{module}" element={<P><Component /></P>} />` in `resources/js/app-routes.tsx`.
+- **Routing** — backend: new file `routes/api/{module-slug}.php` (auto-loaded by sorted glob in `routes/api.php`; only public/special files require explicit `require`); frontend: lazy `<Route path="/{module}" element={<P><Component /></P>} />` in `resources/js/app-routes.tsx`.
 - **UI consistency** — read `docs/ui-design-rules.md` before creating/reviewing UI (page shell, toolbar, table, status colors, form, modal).
 - **Sidebar icons** — every menu in `database/seeders/MenuSeeder.php` uses a Lucide icon registered in `resources/js/lib/icon-map.ts`; `npm run check:menu-icons` must report `0 missing` (fallback `CircleHelp` is not a substitute).
 - **Theme colors** — no raw Tailwind palette classes (`text-red-500`, `bg-emerald-100`) in `resources/js`; use tokens (`text-success`, `bg-warning-soft`, `text-destructive-foreground`). `npm run check:raw-colors` runs in CI; exceptions only via its allowlist.
@@ -417,9 +417,9 @@ sail artisan ide-helper:models -RW    # Model PHPDoc
 
 ## NOTES
 
-- **Large codebase** — lihat `docs/database/IMPLEMENTATION_STATUS.md` untuk baseline `v2.0.0` (`main @ eb030176`).
-- **134 API route files** (`sail artisan route:list --path=api`) — explicitly require'd in `routes/api.php`.
-- **253 models**, **328 migrations**, **168 factories**, **90 seeders**, **188 menu entries** (`MenuSeeder.php`, termasuk child), **24 AI tools**.
+- **Large codebase** — lihat `docs/database/IMPLEMENTATION_STATUS.md` untuk baseline `v2.2.0` (`main @ 7d2b9caf`).
+- **139 API route files** (`routes/api/*.php`, auto-loaded via sorted glob in `routes/api.php` kecuali berkas publik/khusus) — `sail artisan route:list --path=api`.
+- **262 models** (`251` tingkat atas), **334 migrations**, **177 factories**, **93 seeders**, **193 menu entries** (`MenuSeeder.php`, termasuk child), **25 AI tools**, **1.091 Pest tests** (`12` shard), **317 E2E specs** (`151` direktori aktif CI dari `152`, `10` shard time-balanced), **198 React pages**, **84 user guides**.
 - **Backend** terstruktur per modul: `app/Actions/{Module}/`, filter domain di `app/Domain/`, dan DTO di `app/DTOs/`.
 - **Frontend** terstruktur per modul: `resources/js/pages/{slug}/` dan `resources/js/components/{slug}/`.
 - **Pest** (Feature/Unit) memakai `->group('{module-slug}')`; **Playwright E2E** ditemukan otomatis oleh CI per direktori `tests/e2e/*`, dengan pengecualian di `.github/ci/e2e-excluded.txt` (tanpa angka direktori/spec tetap).
