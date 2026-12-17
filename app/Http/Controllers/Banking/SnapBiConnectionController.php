@@ -111,6 +111,30 @@ class SnapBiConnectionController extends Controller
         return response()->json(['data' => $this->connectionPayload($connection)]);
     }
 
+    public function webhookEvents(Request $request, SnapBiConnection $connection): JsonResponse
+    {
+        $this->ensureRecordInAllowedBranch($connection->branch_id, $this->resolveBranchScope(null));
+
+        $perPage = min(max($request->integer('per_page', 25), 1), 100);
+
+        $events = SnapBiWebhookEvent::query()
+            ->where('snap_bi_connection_id', $connection->id)
+            ->orderByDesc('id')
+            ->paginate($perPage);
+
+        return response()->json([
+            'data' => $events->getCollection()
+                ->map(fn (SnapBiWebhookEvent $event): array => $this->webhookEventPayload($event))
+                ->all(),
+            'meta' => [
+                'current_page' => $events->currentPage(),
+                'per_page' => $events->perPage(),
+                'total' => $events->total(),
+                'last_page' => $events->lastPage(),
+            ],
+        ]);
+    }
+
     public function update(SaveSnapBiConnectionRequest $request, SnapBiConnection $connection): JsonResponse
     {
         $this->ensureRecordInAllowedBranch($connection->branch_id, $this->resolveBranchScope(null));
@@ -252,6 +276,30 @@ class SnapBiConnectionController extends Controller
             'last_sync_summary' => $connection->last_sync_summary,
             'created_at' => $connection->created_at?->toIso8601String(),
             'updated_at' => $connection->updated_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function webhookEventPayload(SnapBiWebhookEvent $event): array
+    {
+        return [
+            'id' => $event->id,
+            'ulid' => $event->ulid,
+            'snap_bi_connection_id' => $event->snap_bi_connection_id,
+            'external_id' => $event->external_id,
+            'event_date_wib' => $event->event_date_wib->toDateString(),
+            'virtual_account_no' => $event->virtual_account_no,
+            'payment_request_id' => $event->payment_request_id,
+            'signature_mode' => $event->signature_mode,
+            'status' => $event->status,
+            'response_code' => $event->response_code,
+            'error_message' => $event->error_message,
+            'payment_intent_id' => $event->payment_intent_id,
+            'payload' => $event->payload,
+            'processed_at' => $event->processed_at?->toIso8601String(),
+            'created_at' => $event->created_at?->toIso8601String(),
         ];
     }
 }

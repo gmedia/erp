@@ -75,6 +75,16 @@ Route::prefix('webhooks/marketplace')
         require __DIR__ . '/api/marketplace-webhooks.php';
     });
 
+// === WEBHOOK SNAP BI VA PAYMENT (publik, T7B2-PR3 #1622) ===
+// Tanpa sesi/auth: koneksi ber-ULID menentukan perusahaan; tanda tangan RSA/HMAC diverifikasi per koneksi.
+// Dibatasi limiter `snap-bi-webhooks`, bukan `throttle:api`; tanpa ResolveCompanyContext.
+Route::prefix('webhooks/snap-bi')
+    ->withoutMiddleware([ThrottleRequests::class . ':api', ResolveCompanyContext::class])
+    ->middleware('throttle:snap-bi-webhooks')
+    ->group(function () {
+        require __DIR__ . '/api/snap-bi-webhooks.php';
+    });
+
 // === PROTECTED ===
 Route::middleware(['auth:sanctum', RejectRestrictedTokenOnGeneralApi::class])->group(function () {
     Route::post('logout', [AuthController::class, 'logout']);
@@ -93,6 +103,7 @@ Route::middleware(['auth:sanctum', RejectRestrictedTokenOnGeneralApi::class])->g
         'external-v1.php',
         'omnichannel-webhooks.php',
         'marketplace-webhooks.php',
+        'snap-bi-webhooks.php',
     ];
 
     $moduleRouteFiles = glob(__DIR__ . '/api/*.php') ?: [];

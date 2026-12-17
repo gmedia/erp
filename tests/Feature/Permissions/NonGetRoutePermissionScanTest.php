@@ -51,6 +51,8 @@ function nonGetPermissionExemptions(): array
             . 'diautentikasi kriptografis per kanal oleh adapter (hash_equals) dan dibatasi limiter omnichannel-webhooks.',
         'POST api/webhooks/marketplace/{connection}' => 'Webhook marketplace tanpa sesi; '
             . 'diautentikasi kriptografis per koneksi oleh adapter (hash_equals) dan dibatasi limiter marketplace-webhooks.',
+        'POST api/webhooks/snap-bi/{connection}/va-payment' => 'Webhook VA SNAP BI tanpa sesi; '
+            . 'diautentikasi kriptografis per koneksi (RSA/HMAC) dan dibatasi limiter snap-bi-webhooks.',
         'POST api/uploads' => $ownUpload,
         'POST api/uploads/{upload}/complete' => $ownUpload,
         'PUT api/uploads/{upload}/chunks/{index}' => $ownUpload,

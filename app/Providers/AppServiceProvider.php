@@ -298,6 +298,7 @@ class AppServiceProvider extends ServiceProvider
         $this->registerPaymentWebhookRateLimiter($isTesting);
         $this->registerOmnichannelWebhookRateLimiter($isTesting);
         $this->registerMarketplaceWebhookRateLimiter($isTesting);
+        $this->registerSnapBiWebhookRateLimiter($isTesting);
         $this->registerBiometricIngestRateLimiter($isTesting);
     }
 
@@ -371,6 +372,26 @@ class AppServiceProvider extends ServiceProvider
             }
 
             return Limit::perMinute(120)->by($request->ip() . '|' . strtolower((string) $request->route('connection')));
+        });
+    }
+
+    /**
+     * Webhook SNAP BI (T7B2-PR3, #1622): 120/menit per kombinasi IP + ULID koneksi, terpisah dari
+     * `throttle:api` agar badai retry bank tidak menghabiskan kuota pengguna internal.
+     */
+    protected function registerSnapBiWebhookRateLimiter(bool $isTesting): void
+    {
+        RateLimiter::for('snap-bi-webhooks', function (Request $request) use ($isTesting) {
+            if ($isTesting) {
+                return Limit::none();
+            }
+
+            $connection = $request->route('connection');
+            $identifier = is_scalar($connection)
+                ? (string) $connection
+                : (is_object($connection) && method_exists($connection, 'getRouteKey') ? (string) $connection->getRouteKey() : '');
+
+            return Limit::perMinute(120)->by($request->ip() . '|' . $identifier);
         });
     }
 

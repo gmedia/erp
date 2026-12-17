@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth:sanctum', 'permission:snap_bi,true'])->group(function () {
     Route::get('snap-bi/connections', [SnapBiConnectionController::class, 'index']);
     Route::get('snap-bi/connections/{connection}', [SnapBiConnectionController::class, 'show']);
+    Route::get('snap-bi/connections/{connection}/webhook-events', [SnapBiConnectionController::class, 'webhookEvents']);
 
     Route::middleware('permission:snap_bi.manage,true')->group(function () {
         Route::post('snap-bi/connections', [SnapBiConnectionController::class, 'store']);
