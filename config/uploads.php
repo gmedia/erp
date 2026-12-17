@@ -340,6 +340,17 @@ return [
             'mimes' => ['application/pdf'],
             'max_kb' => 10240,
         ],
+
+        // Dokumen sumber AP OCR (T8A-PR3b, #1650). Tagihan pemasok yang akan diekstrak
+        // disimpan di disk privat tanpa URL publik. Batas 10 MB; `application/octet-stream`
+        // sengaja tidak diizinkan agar biner tak dikenal ditolak.
+        'supplier_bill_ocr_document' => [
+            'folder' => 'ap-ocr/documents',
+            'disk' => 'export_private',
+            'extensions' => ['pdf', 'png', 'jpg', 'jpeg', 'webp'],
+            'mimes' => ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'],
+            'max_kb' => 10240,
+        ],
     ],
 
 ];

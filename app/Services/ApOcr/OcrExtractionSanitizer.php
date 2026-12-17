@@ -39,6 +39,8 @@ final class OcrExtractionSanitizer
      *     subtotal: string|null,
      *     tax_amount: string|null,
      *     total: string|null,
+     *     po_number?: string|null,
+     *     supplier_code?: string|null,
      *     line_items: list<array{
      *         description: string|null,
      *         quantity: string|null,
@@ -54,7 +56,7 @@ final class OcrExtractionSanitizer
             throw $this->invalidPayload();
         }
 
-        return [
+        $result = [
             'vendor_name' => $this->sanitizeText($payload['vendor_name'] ?? null, self::MAX_TEXT_LENGTH),
             'npwp_hint' => $this->sanitizeText($payload['npwp_hint'] ?? null, 64),
             'supplier_invoice_number' => $this->sanitizeText($payload['supplier_invoice_number'] ?? null, 120),
@@ -66,6 +68,18 @@ final class OcrExtractionSanitizer
             'total' => $this->sanitizeDecimal($payload['total'] ?? null),
             'line_items' => $this->sanitizeLineItems($payload['line_items'] ?? null),
         ];
+
+        // `po_number` hanya dipertahankan bila dikirim driver; klien lama tanpa kunci ini
+        // mempertahankan bentuk payload lama (tanpa kunci tambahan).
+        if (array_key_exists('po_number', $payload)) {
+            $result['po_number'] = $this->sanitizeText($payload['po_number'], 80);
+        }
+
+        if (array_key_exists('supplier_code', $payload)) {
+            $result['supplier_code'] = $this->sanitizeText($payload['supplier_code'], 80);
+        }
+
+        return $result;
     }
 
     private function sanitizeText(mixed $value, int $maxLength): ?string

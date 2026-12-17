@@ -837,18 +837,26 @@ Endpoint: `GET`/`PUT /api/three-way-match/policy`, `GET /api/supplier-bills/{sup
 
 Kunci pesan ada di `lang/{en,id}/three_way_match.json`.
 
-## AP OCR (T8A-PR3a, #1646)
+## AP OCR (T8A-PR3a, #1646; API & guard T8A-PR3b, #1650)
 
-Endpoint: layanan `ApOcrManager` (endpoint API dan unggah berkas diperkenalkan di T8A-PR3b).
+Endpoint: `GET`/`POST /api/supplier-bill-ocr-jobs`, `GET /api/supplier-bill-ocr-jobs/{supplierBillOcrJob}`, `POST /api/supplier-bill-ocr-jobs/{supplierBillOcrJob}/create-draft-bill`; layanan `ApOcrManager` dan job `ProcessSupplierBillOcrJob`.
 
 | error_code | HTTP | Endpoint | Pesan (en) |
 |---|---|---|---|
-| `ap_ocr.driver_disabled` | 422 | `ApOcrManager::extract` | AP OCR extraction driver is disabled. |
-| `ap_ocr.driver_unsupported` | 422 | `ApOcrManager::driver` | AP OCR extraction driver is not supported. |
+| `ap_ocr.driver_disabled` | 422 | `ApOcrManager::extract`, `POST /api/supplier-bill-ocr-jobs` | AP OCR extraction driver is disabled. |
+| `ap_ocr.driver_unsupported` | 422 | `ApOcrManager::driver`, `POST /api/supplier-bill-ocr-jobs` | AP OCR extraction driver is not supported. |
 | `ap_ocr.driver_misconfigured` | 422 | `ApOcrManager::extract` | AP OCR extraction driver is not configured correctly. |
 | `ap_ocr.endpoint_not_allowed` | 422 | `OnPremiseEndpointUrlGuard::validate` | AP OCR endpoint is not allowed by the on-premise network policy. |
-| `ap_ocr.invalid_payload` | 422 | `OcrExtractionSanitizer::sanitize`, `ApOcrManager::extract` | The AP OCR extraction payload is invalid. |
-| `ap_ocr.unsafe_pdf_content` | 422 | `ApOcrManager::extract` | The PDF document failed AP OCR security validation. |
+| `ap_ocr.invalid_payload` | 422 | `OcrExtractionSanitizer::sanitize`, `ApOcrManager::extract`, `ApOcrDocumentBombGuard` | The AP OCR extraction payload is invalid. |
+| `ap_ocr.unsafe_pdf_content` | 422 | `ApOcrManager::extract`, `ApOcrDocumentBombGuard` | The PDF document failed AP OCR security validation. |
+| `ap_ocr.document_too_large` | 422 | `ApOcrDocumentBombGuard`, `ProcessSupplierBillOcrJob` | The AP OCR document exceeds the maximum allowed size. |
+| `ap_ocr.pdf_page_limit_exceeded` | 422 | `ApOcrDocumentBombGuard`, `ProcessSupplierBillOcrJob` | The PDF document exceeds the maximum allowed page count. |
+| `ap_ocr.pdf_text_limit_exceeded` | 422 | `ApOcrDocumentBombGuard`, `ProcessSupplierBillOcrJob` | The PDF document text exceeds the maximum allowed extraction size. |
+| `ap_ocr.image_dimensions_exceeded` | 422 | `ApOcrDocumentBombGuard`, `ProcessSupplierBillOcrJob` | The image dimensions exceed the AP OCR safety limits. |
+| `ap_ocr.job_not_completed` | 422 | `POST /api/supplier-bill-ocr-jobs/{supplierBillOcrJob}/create-draft-bill` | The AP OCR job has not completed successfully. |
+| `ap_ocr.already_applied` | 422 | `POST /api/supplier-bill-ocr-jobs/{supplierBillOcrJob}/create-draft-bill` | This AP OCR job has already been applied to a supplier bill. |
+| `ap_ocr.supplier_required` | 422 | `POST /api/supplier-bill-ocr-jobs/{supplierBillOcrJob}/create-draft-bill` | A supplier is required to create a draft supplier bill from this AP OCR job. |
+| `ap_ocr.processing_failed` | 422 | `ProcessSupplierBillOcrJob` | The AP OCR job failed during processing. |
 | `ap_ocr.upstream_error` | 502 | `ApOcrManager::extract` | The AP OCR upstream request failed. |
 
 Kunci pesan ada di `lang/{en,id}/ap_ocr.json`.
