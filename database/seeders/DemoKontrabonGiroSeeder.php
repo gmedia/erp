@@ -25,6 +25,7 @@ use App\Models\User;
 use App\Services\Finance\Kontrabon\KontrabonService;
 use App\Services\Finance\PostDatedCheck\PostDatedCheckService;
 use App\Support\Demo\DemoCalendar;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
@@ -53,11 +54,7 @@ class DemoKontrabonGiroSeeder extends Seeder
             return;
         }
 
-        $customers = Customer::query()
-            ->where('status', 'active')
-            ->orderBy('id')
-            ->take(2)
-            ->get();
+        $customers = $this->selectDemoCustomers();
         $suppliers = Supplier::query()
             ->where('status', 'active')
             ->orderBy('id')
@@ -174,7 +171,7 @@ class DemoKontrabonGiroSeeder extends Seeder
             );
             $invoiceBounced = $this->ensureInvoice(
                 "INV-{$year}-2004",
-                $customerB,
+                $customerA,
                 $branch,
                 $fiscalYear,
                 $adminId,
@@ -609,6 +606,33 @@ class DemoKontrabonGiroSeeder extends Seeder
         $invoice->updatePaymentStatus();
 
         app(PostArReceiptJournalAction::class)->execute($receipt->refresh());
+    }
+
+    /**
+     * Pilih pelanggan demo untuk skenario Kontrabon/Giro. Pelanggan dengan piutang
+     * terbuka terbanyak didahulukan (mengikuti preferensi laporan customer statement),
+     * sehingga faktur Kontrabon/Giro baru tidak memindahkan pelanggan default ke pihak
+     * yang tidak memiliki status partially_paid/overdue di halaman pertama laporan.
+     *
+     * @return Collection<int, Customer>
+     */
+    private function selectDemoCustomers(): Collection
+    {
+        return Customer::query()
+            ->where('status', 'active')
+            ->select('customers.*')
+            ->selectSub(
+                CustomerInvoice::query()
+                    ->selectRaw('COUNT(*)')
+                    ->whereColumn('customer_invoices.customer_id', 'customers.id')
+                    ->whereIn('status', ['sent', 'partially_paid', 'overdue'])
+                    ->where('amount_due', '>', 0),
+                'open_invoice_count',
+            )
+            ->orderByDesc('open_invoice_count')
+            ->orderBy('customers.id')
+            ->take(2)
+            ->get();
     }
 
     private function ensureInvoice(
