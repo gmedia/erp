@@ -14,7 +14,7 @@ Index for agents and developers. Prefer these paths over inventing new status do
 | [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Implementation status SSOT (baseline `v2.2.0`, `main @ 7d2b9caf`: `139` route API, `193` menu, `571` izin, `84` panduan, `262` model, `334` migrasi, `93` seeder, `1.091` test, `317` spec E2E) |
 | [refactor-sonar-progress.md](./refactor-sonar-progress.md) | **FROZEN** Sonar batch A–G history |
 | [prompt-recommendations.md](./prompt-recommendations.md) | Template prompt untuk agent (create/refactor/test) |
-| `user-guide-*.md` | End-user guides served via `/api/user-guide` — indeks lengkap `84` panduan per domain di bagian [Panduan pengguna](#panduan-pengguna-user-guide-md) |
+| `user-guide-*.md` | End-user guides served via `/api/user-guide` — indeks lengkap `85` panduan per domain di bagian [Panduan pengguna](#panduan-pengguna-user-guide-md) |
 
 ## Roadmap & Analisis Kompetitif
 
@@ -33,7 +33,7 @@ Index for agents and developers. Prefer these paths over inventing new status do
 
 ## Panduan pengguna (`user-guide-*.md`)
 
-Seluruh `84` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna) dan dikelompokkan menurut domain berikut.
+Seluruh `85` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna) dan dikelompokkan menurut domain berikut.
 
 ### Umum, Dasbor & Master Data
 
@@ -129,6 +129,7 @@ Seluruh `84` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna
 | [user-guide-stock-transfers.md](./user-guide-stock-transfers.md) | Transfer Stok |
 | [user-guide-inventory-stocktakes.md](./user-guide-inventory-stocktakes.md) | Stock Opname Persediaan |
 | [user-guide-wms-advanced.md](./user-guide-wms-advanced.md) | WMS Lanjutan (Lot, Titik Pemesanan Ulang, Biaya Tambahan) |
+| [user-guide-wms-rf-offline.md](./user-guide-wms-rf-offline.md) | Pemindai RF WMS dan Outbox Offline |
 | [user-guide-inventory-purchase-asset-reports.md](./user-guide-inventory-purchase-asset-reports.md) | Laporan Persediaan, Pembelian & Aset |
 | [user-guide-manufacturing-mrp.md](./user-guide-manufacturing-mrp.md) | Manufaktur, Perintah Produksi, dan Perencana MRP |
 
