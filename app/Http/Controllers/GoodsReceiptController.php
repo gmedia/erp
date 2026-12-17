@@ -13,6 +13,7 @@ use App\Actions\GoodsReceipts\ListGoodsReceiptItemOptionsAction;
 use App\Actions\GoodsReceipts\PostGoodsReceiptMovementsAction;
 use App\Actions\GoodsReceipts\SyncGoodsReceiptItemsAction;
 use App\DTOs\GoodsReceipts\UpdateGoodsReceiptData;
+use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\CancelsPostedDocuments;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
@@ -25,8 +26,11 @@ use App\Http\Requests\GoodsReceipts\UpdateGoodsReceiptRequest;
 use App\Http\Resources\GoodsReceipts\GoodsReceiptCollection;
 use App\Http\Resources\GoodsReceipts\GoodsReceiptResource;
 use App\Models\GoodsReceipt;
+use App\Models\GoodsReceiptItem;
 use App\Models\SupplierBill;
+use App\Models\SupplierBillItem;
 use App\Models\SupplierReturn;
+use App\Models\SupplierReturnItem;
 use App\Services\PurchaseOrderReceiptService;
 use App\Services\StockPostingService;
 use App\Support\Concurrency\StaleRecordGuard;
@@ -170,6 +174,20 @@ class GoodsReceiptController extends Controller
                             ->exists(),
                         __('Goods receipt still has active supplier bills. Cancel them before cancelling.'),
                     ],
+                    [
+                        function (GoodsReceipt $receipt): bool {
+                            if ($this->goodsReceiptReferencedBySupplierBillLines($receipt)) {
+                                throw ApiErrorException::translated(
+                                    422,
+                                    'three_way_match.gr_referenced_by_bill',
+                                    'three_way_match.gr_referenced_by_bill',
+                                );
+                            }
+
+                            return false;
+                        },
+                        __('three_way_match.gr_referenced_by_bill'),
+                    ],
                 ],
                 reference: (string) $goodsReceipt->gr_number,
                 label: 'Goods Receipt',
@@ -298,5 +316,99 @@ class GoodsReceiptController extends Controller
             'items.product',
             'items.unit',
         ];
+    }
+
+    private function goodsReceiptReferencedBySupplierBillLines(GoodsReceipt $receipt): bool
+    {
+        $items = $receipt->items()->get(['id', 'purchase_order_item_id']);
+        $grItemIds = $items->pluck('id')->map(static fn ($id): int => (int) $id)->all();
+
+        if ($grItemIds !== [] && SupplierBillItem::query()
+            ->whereIn('goods_receipt_item_id', $grItemIds)
+            ->whereHas('supplierBill', fn ($query) => $query->whereNotIn('status', ['cancelled', 'void']))
+            ->exists()) {
+            return true;
+        }
+
+        $poItemIds = $items->pluck('purchase_order_item_id')
+            ->filter(static fn ($id): bool => $id !== null)
+            ->map(static fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        foreach ($poItemIds as $poItemId) {
+            $remaining = $this->remainingConfirmedNetReceivedQty($poItemId, (int) $receipt->id);
+            $billed = $this->postedBilledQty($poItemId);
+
+            if (bccomp($billed, $remaining, 4) > 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function remainingConfirmedNetReceivedQty(int $poItemId, int $excludeGoodsReceiptId): string
+    {
+        $rows = GoodsReceiptItem::query()
+            ->select(['goods_receipt_items.id as id', 'goods_receipt_items.quantity_accepted as quantity_accepted'])
+            ->join('goods_receipts', 'goods_receipts.id', '=', 'goods_receipt_items.goods_receipt_id')
+            ->where('goods_receipts.status', 'confirmed')
+            ->where('goods_receipts.id', '!=', $excludeGoodsReceiptId)
+            ->where('goods_receipt_items.purchase_order_item_id', $poItemId)
+            ->get();
+
+        $accepted = '0.0000';
+        $grItemIds = [];
+
+        foreach ($rows as $row) {
+            $accepted = bcadd($accepted, $this->decQty($row->quantity_accepted), 4);
+            $grItemIds[] = (int) $row->id;
+        }
+
+        $returned = '0.0000';
+
+        if ($grItemIds !== []) {
+            $returnRows = SupplierReturnItem::query()
+                ->join('supplier_returns', 'supplier_returns.id', '=', 'supplier_return_items.supplier_return_id')
+                ->where('supplier_returns.status', 'confirmed')
+                ->whereIn('supplier_return_items.goods_receipt_item_id', $grItemIds)
+                ->pluck('supplier_return_items.quantity_returned');
+
+            foreach ($returnRows as $quantity) {
+                $returned = bcadd($returned, $this->decQty($quantity), 4);
+            }
+        }
+
+        $net = bcsub($accepted, $returned, 4);
+
+        return bccomp($net, '0', 4) < 0 ? '0.0000' : $net;
+    }
+
+    private function postedBilledQty(int $poItemId): string
+    {
+        $rows = SupplierBillItem::query()
+            ->join('supplier_bills', 'supplier_bills.id', '=', 'supplier_bill_items.supplier_bill_id')
+            ->where('supplier_bill_items.purchase_order_item_id', $poItemId)
+            ->whereIn('supplier_bills.status', ['confirmed', 'partially_paid', 'overdue', 'paid'])
+            ->pluck('supplier_bill_items.quantity');
+
+        $total = '0.0000';
+
+        foreach ($rows as $quantity) {
+            $total = bcadd($total, $this->decQty($quantity), 4);
+        }
+
+        return $total;
+    }
+
+    private function decQty(mixed $value): string
+    {
+        if ($value === null || $value === '') {
+            return '0.0000';
+        }
+
+        return bcadd((string) $value, '0', 4);
     }
 }

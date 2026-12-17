@@ -14,5 +14,15 @@
     "three_way_match.policy.qty_tolerance_percent": "Quantity tolerance (%)",
     "three_way_match.policy.price_tolerance_percent": "Price tolerance (%)",
     "three_way_match.policy.amount_tolerance_base": "Amount tolerance (base currency)",
-    "three_way_match.policy.require_gr_for_stockable_items": "Require goods receipt for stockable items"
+    "three_way_match.policy.require_gr_for_stockable_items": "Require goods receipt for stockable items",
+    "three_way_match.policy.action_on_variance": "Action on variance",
+    "three_way_match.policy.is_active": "Policy active",
+    "three_way_match.status.pending_match_approval": "Pending match approval",
+    "three_way_match.action.hard_block": "Hard block",
+    "three_way_match.variance_blocked": "Supplier bill has unapproved three-way match variances and the company policy blocks confirmation.",
+    "three_way_match.sod_violation": "The bill creator cannot approve their own three-way match variance override.",
+    "three_way_match.not_pending_approval": "Supplier bill is not waiting for three-way match approval.",
+    "three_way_match.gr_referenced_by_bill": "Goods receipt is referenced by a supplier bill or posted billed quantity would exceed remaining confirmed receipt quantity.",
+    "three_way_match.bill_not_payable": "Supplier bill is not payable while waiting for three-way match approval.",
+    "three_way_match.override_reason_invalid": "Override reason must be between 10 and 1000 characters."
 }

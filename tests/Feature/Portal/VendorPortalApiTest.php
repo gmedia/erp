@@ -11,6 +11,8 @@ use App\Models\Company;
 use App\Models\Customer;
 use App\Models\Employment;
 use App\Models\FiscalYear;
+use App\Models\GoodsReceipt;
+use App\Models\GoodsReceiptItem;
 use App\Models\JournalEntry;
 use App\Models\PortalAccount;
 use App\Models\Product;
@@ -757,6 +759,27 @@ test('staf AP yang menyunting dan mengonfirmasi tagihan vendor mempertahankan ta
 
     $bill = SupplierBill::query()->where('ulid', $response->json('data.ulid'))->firstOrFail();
     $billItem = $bill->items()->firstOrFail();
+
+    // Tagihan PO berstok wajib punya GR confirmed agar lolos 3-way match saat dikonfirmasi.
+    $goodsReceipt = GoodsReceipt::factory()->create([
+        'purchase_order_id' => $purchaseOrder->id,
+        'warehouse_id' => $world['warehouse']->id,
+        'gr_number' => 'GR-VPORTAL-' . uniqid(),
+        'receipt_date' => now()->toDateString(),
+        'status' => 'confirmed',
+        'confirmed_by' => null,
+        'confirmed_at' => now(),
+    ]);
+    GoodsReceiptItem::factory()->create([
+        'goods_receipt_id' => $goodsReceipt->id,
+        'purchase_order_item_id' => $purchaseOrderItem->id,
+        'product_id' => $purchaseOrderItem->product_id,
+        'unit_id' => $purchaseOrderItem->unit_id,
+        'quantity_received' => '10',
+        'quantity_accepted' => '10',
+        'quantity_rejected' => 0,
+        'unit_price' => '1000',
+    ]);
 
     // Akun kontrol AP untuk posting jurnal saat konfirmasi.
     Account::query()->create([
