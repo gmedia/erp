@@ -107,11 +107,13 @@
         "tests/e2e/customer-statement-report/customer-statement-report.spec.ts": 10.727,
         "tests/e2e/customers/customer.spec.ts": 9.154,
         "tests/e2e/dashboards/dashboard-totals.spec.ts": 7.498,
+        "tests/e2e/data-migration/data-migration.spec.ts": 9.154,
         "tests/e2e/date-picker/date-picker-year-dropdown.spec.ts": 16.059,
         "tests/e2e/delivery-orders/delivery-orders-sales-order-items.spec.ts": 2.007,
         "tests/e2e/delivery-orders/delivery-orders.spec.ts": 5.104,
         "tests/e2e/departments/action-permissions.spec.ts": 5.778,
         "tests/e2e/departments/department.spec.ts": 9.154,
+        "tests/e2e/emeterai/emeterai.spec.ts": 9.154,
         "tests/e2e/employees/control-style.spec.ts": 1.716,
         "tests/e2e/employees/date-field.spec.ts": 5.854,
         "tests/e2e/employees/employee.spec.ts": 9.154,
@@ -164,6 +166,7 @@
         "tests/e2e/marketplace/connections.spec.ts": 14.572,
         "tests/e2e/marketplace/mappings.spec.ts": 5.964,
         "tests/e2e/marketplace/permission-gating.spec.ts": 7.847,
+        "tests/e2e/marketplace/safety-buffer.spec.ts": 9.154,
         "tests/e2e/marketplace/sync.spec.ts": 18.852,
         "tests/e2e/misc/button-tabs-style.spec.ts": 11.081,
         "tests/e2e/misc/filter-labels-i18n-id.spec.ts": 13.22,
@@ -257,6 +260,7 @@
         "tests/e2e/sales-quotations/sales-quotations.spec.ts": 10.457,
         "tests/e2e/sales-returns/sales-return.spec.ts": 30.363,
         "tests/e2e/security-logs/security-logs.spec.ts": 10.285,
+        "tests/e2e/snap-bi/snap-bi.spec.ts": 9.154,
         "tests/e2e/social-login/social-login.spec.ts": 4.61,
         "tests/e2e/stock-adjustment-report/stock-adjustment-report.spec.ts": 5.26,
         "tests/e2e/stock-adjustments/date-field.spec.ts": 5.421,
@@ -316,6 +320,7 @@
         "tests/e2e/visual-363/visual-363.spec.ts": 6.626,
         "tests/e2e/visual-440/visual-440.spec.ts": 29.346,
         "tests/e2e/warehouses/warehouse.spec.ts": 9.154,
-        "tests/e2e/wms/wms-locations-waves.spec.ts": 8.173
+        "tests/e2e/wms/wms-locations-waves.spec.ts": 8.173,
+        "tests/e2e/wms/wms-offline-rf.spec.ts": 9.154
     }
 }
