@@ -1,0 +1,9 @@
+{
+    "ap_ocr.driver_disabled": "Driver ekstraksi AP OCR nonaktif.",
+    "ap_ocr.driver_unsupported": "Driver ekstraksi AP OCR tidak didukung.",
+    "ap_ocr.driver_misconfigured": "Driver ekstraksi AP OCR belum dikonfigurasi dengan benar.",
+    "ap_ocr.endpoint_not_allowed": "Endpoint AP OCR tidak diizinkan oleh kebijakan jaringan on-premise.",
+    "ap_ocr.invalid_payload": "Payload ekstraksi AP OCR tidak valid.",
+    "ap_ocr.unsafe_pdf_content": "Dokumen PDF gagal validasi keamanan AP OCR.",
+    "ap_ocr.upstream_error": "Permintaan ke layanan AP OCR gagal."
+}
