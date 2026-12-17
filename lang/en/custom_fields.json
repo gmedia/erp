@@ -31,5 +31,16 @@
     "custom_fields.import_entity_unsupported": "The entity column is unknown or does not support custom fields.",
     "custom_fields.import_entity_id_invalid": "The entity_id column must be a positive number.",
     "custom_fields.import_code_required": "The code column is required.",
-    "custom_fields.import_record_not_found": "The entity record was not found or is not accessible."
+    "custom_fields.import_record_not_found": "The entity record was not found or is not accessible.",
+    "custom_fields.options_required_for_multi_select": "A multi-select field requires at least one option value.",
+    "custom_fields.lookup_source_invalid": "The lookup source field must reference an existing relation field for this entity.",
+    "custom_fields.lookup_attribute_invalid": "The lookup target attribute is invalid.",
+    "custom_fields.formula_scale_invalid": "The formula scale must be an integer between 0 and 6.",
+    "custom_fields.visibility_rule_invalid": "The visibility rule is invalid.",
+    "custom_fields.value_multi_select_invalid": "The value must be an array of non-empty option strings.",
+    "custom_fields.value_multi_select_duplicate": "Each selected option may appear only once.",
+    "custom_fields.circular_dependency": "Circular field dependency detected.",
+    "custom_fields.invalid_formula": "The calculated field formula is invalid.",
+    "custom_fields.disallowed_lookup_attribute": "The lookup attribute is not allowed for this entity.",
+    "custom_fields.read_only_derived_field": "Derived custom fields cannot be written directly."
 }

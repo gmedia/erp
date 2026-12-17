@@ -31,5 +31,16 @@
     "custom_fields.import_entity_unsupported": "Kolom entity tidak dikenal atau tidak mendukung field kustom.",
     "custom_fields.import_entity_id_invalid": "Kolom entity_id harus berupa angka positif.",
     "custom_fields.import_code_required": "Kolom code wajib diisi.",
-    "custom_fields.import_record_not_found": "Data entitas tidak ditemukan atau tidak dapat diakses."
+    "custom_fields.import_record_not_found": "Data entitas tidak ditemukan atau tidak dapat diakses.",
+    "custom_fields.options_required_for_multi_select": "Field pilihan ganda membutuhkan minimal satu nilai opsi.",
+    "custom_fields.lookup_source_invalid": "Field sumber lookup harus merujuk field relasi yang ada untuk entitas ini.",
+    "custom_fields.lookup_attribute_invalid": "Atribut target lookup tidak valid.",
+    "custom_fields.formula_scale_invalid": "Skala formula harus bilangan bulat antara 0 dan 6.",
+    "custom_fields.visibility_rule_invalid": "Aturan visibilitas tidak valid.",
+    "custom_fields.value_multi_select_invalid": "Nilai harus berupa daftar teks opsi yang tidak kosong.",
+    "custom_fields.value_multi_select_duplicate": "Setiap opsi yang dipilih hanya boleh muncul sekali.",
+    "custom_fields.circular_dependency": "Terdeteksi ketergantungan field melingkar.",
+    "custom_fields.invalid_formula": "Formula field terhitung tidak valid.",
+    "custom_fields.disallowed_lookup_attribute": "Atribut lookup ini tidak diizinkan untuk entitas tersebut.",
+    "custom_fields.read_only_derived_field": "Field turunan tidak dapat ditulis langsung."
 }
