@@ -1033,40 +1033,17 @@ final class CutoverDryRunReconciliationService
                 continue;
             }
 
-            $branchResult = $this->resolveBranch($payload, $branches);
+            $resolved = $this->resolveOpenDocument($state, $rowNumber, $payload, $branches);
 
-            if (! $branchResult['ok']) {
-                $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'branch_code', (string) $branchResult['error']);
-
+            if ($resolved === null) {
                 continue;
             }
 
-            /** @var Branch $branch */
-            $branch = $branchResult['branch'];
-            $branchId = (int) $branch->id;
-            $branchCode = (string) $branchResult['code'];
-
-            $amount = $this->resolveOpenDocumentAmount($payload);
-
-            if ($amount === null) {
-                $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'outstanding_amount', 'invalid_amount');
-
-                continue;
-            }
-
-            $rate = $this->resolveExchangeRate($payload);
-
-            if ($rate === null) {
-                $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'exchange_rate', 'invalid_exchange_rate');
-
-                continue;
-            }
-
-            $baseAmount = $this->money(bcmul($amount, $rate, 6));
-            $reference = 'CUTOVER-OB-' . $batch->ulid;
+            $branchId = $resolved['branch_id'];
+            $baseAmount = $resolved['base_amount'];
             $invoiceNumber = $this->stringValue($payload['invoice_number'] ?? null) ?? (string) $rowNumber;
 
-            $this->ensureBranchContribution($state['branch_contributions'], $branch, $branchCode);
+            $this->ensureBranchContribution($state['branch_contributions'], $resolved['branch'], $resolved['branch_code']);
             $this->addContribution($state['branch_contributions'], $branchId, 'subledger_ar_credit', $baseAmount);
             $this->addContribution($state['branch_contributions'], $branchId, 'open_ar_total', $baseAmount);
 
@@ -1075,18 +1052,7 @@ final class CutoverDryRunReconciliationService
                 'document_number' => $invoiceNumber,
                 'customer_code' => $this->stringValue($payload['customer_code'] ?? null),
                 'invoice_date' => $this->stringValue($payload['invoice_date'] ?? null),
-                'due_date' => $this->stringValue($payload['due_date'] ?? null),
-                'currency_code' => $this->stringValue($payload['currency_code'] ?? null) ?? 'IDR',
-                'amount' => $this->money($amount),
-                'exchange_rate' => $rate,
-                'base_amount' => $baseAmount,
-                'branch_id' => $branchId,
-                'branch_code' => $branchCode,
-                'is_opening_balance' => true,
-                'journal_type' => 'opening',
-                'reference' => $reference,
-                'tax_document_lines' => [],
-                'tax_document_line_count' => 0,
+                ...$this->openDocumentFields($payload, $resolved, $batch),
             ];
 
             if (bccomp($baseAmount, '0.00', 2) === 0) {
@@ -1155,40 +1121,17 @@ final class CutoverDryRunReconciliationService
                 continue;
             }
 
-            $branchResult = $this->resolveBranch($payload, $branches);
+            $resolved = $this->resolveOpenDocument($state, $rowNumber, $payload, $branches);
 
-            if (! $branchResult['ok']) {
-                $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'branch_code', (string) $branchResult['error']);
-
+            if ($resolved === null) {
                 continue;
             }
 
-            /** @var Branch $branch */
-            $branch = $branchResult['branch'];
-            $branchId = (int) $branch->id;
-            $branchCode = (string) $branchResult['code'];
-
-            $amount = $this->resolveOpenDocumentAmount($payload);
-
-            if ($amount === null) {
-                $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'outstanding_amount', 'invalid_amount');
-
-                continue;
-            }
-
-            $rate = $this->resolveExchangeRate($payload);
-
-            if ($rate === null) {
-                $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'exchange_rate', 'invalid_exchange_rate');
-
-                continue;
-            }
-
-            $baseAmount = $this->money(bcmul($amount, $rate, 6));
-            $reference = 'CUTOVER-OB-' . $batch->ulid;
+            $branchId = $resolved['branch_id'];
+            $baseAmount = $resolved['base_amount'];
             $billNumber = $this->stringValue($payload['bill_number'] ?? null) ?? (string) $rowNumber;
 
-            $this->ensureBranchContribution($state['branch_contributions'], $branch, $branchCode);
+            $this->ensureBranchContribution($state['branch_contributions'], $resolved['branch'], $resolved['branch_code']);
             $this->addContribution($state['branch_contributions'], $branchId, 'subledger_ap_debit', $baseAmount);
             $this->addContribution($state['branch_contributions'], $branchId, 'open_ap_total', $baseAmount);
 
@@ -1197,18 +1140,7 @@ final class CutoverDryRunReconciliationService
                 'document_number' => $billNumber,
                 'supplier_code' => $this->stringValue($payload['supplier_code'] ?? null),
                 'bill_date' => $this->stringValue($payload['bill_date'] ?? null),
-                'due_date' => $this->stringValue($payload['due_date'] ?? null),
-                'currency_code' => $this->stringValue($payload['currency_code'] ?? null) ?? 'IDR',
-                'amount' => $this->money($amount),
-                'exchange_rate' => $rate,
-                'base_amount' => $baseAmount,
-                'branch_id' => $branchId,
-                'branch_code' => $branchCode,
-                'is_opening_balance' => true,
-                'journal_type' => 'opening',
-                'reference' => $reference,
-                'tax_document_lines' => [],
-                'tax_document_line_count' => 0,
+                ...$this->openDocumentFields($payload, $resolved, $batch),
             ];
 
             if (bccomp($baseAmount, '0.00', 2) === 0) {
@@ -1229,6 +1161,79 @@ final class CutoverDryRunReconciliationService
         );
 
         return $state;
+    }
+
+    /**
+     * Resolusi bersama baris dokumen terbuka (AR/AP): cabang, nominal sisa, dan kurs.
+     * Mencatat error baris lalu mengembalikan null bila salah satunya tidak valid.
+     *
+     * @param  array<string, mixed>  $state
+     * @param  array<string, mixed>  $payload
+     * @param  array<int, Branch>  $branches
+     * @return array{branch: Branch, branch_id: int, branch_code: string, amount: string, rate: string, base_amount: string}|null
+     */
+    private function resolveOpenDocument(array &$state, int $rowNumber, array $payload, array $branches): ?array
+    {
+        $branchResult = $this->resolveBranch($payload, $branches);
+
+        if (! $branchResult['ok']) {
+            $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'branch_code', (string) $branchResult['error']);
+
+            return null;
+        }
+
+        $amount = $this->resolveOpenDocumentAmount($payload);
+
+        if ($amount === null) {
+            $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'outstanding_amount', 'invalid_amount');
+
+            return null;
+        }
+
+        $rate = $this->resolveExchangeRate($payload);
+
+        if ($rate === null) {
+            $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'exchange_rate', 'invalid_exchange_rate');
+
+            return null;
+        }
+
+        /** @var Branch $branch */
+        $branch = $branchResult['branch'];
+
+        return [
+            'branch' => $branch,
+            'branch_id' => (int) $branch->id,
+            'branch_code' => (string) $branchResult['code'],
+            'amount' => $amount,
+            'rate' => $rate,
+            'base_amount' => $this->money(bcmul($amount, $rate, 6)),
+        ];
+    }
+
+    /**
+     * Kolom dokumen terbuka (AR/AP) yang identik; ditaruh setelah kolom khusus AR/AP.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  array{branch: Branch, branch_id: int, branch_code: string, amount: string, rate: string, base_amount: string}  $resolved
+     * @return array<string, mixed>
+     */
+    private function openDocumentFields(array $payload, array $resolved, MigrationBatch $batch): array
+    {
+        return [
+            'due_date' => $this->stringValue($payload['due_date'] ?? null),
+            'currency_code' => $this->stringValue($payload['currency_code'] ?? null) ?? 'IDR',
+            'amount' => $this->money($resolved['amount']),
+            'exchange_rate' => $resolved['rate'],
+            'base_amount' => $resolved['base_amount'],
+            'branch_id' => $resolved['branch_id'],
+            'branch_code' => $resolved['branch_code'],
+            'is_opening_balance' => true,
+            'journal_type' => 'opening',
+            'reference' => 'CUTOVER-OB-' . $batch->ulid,
+            'tax_document_lines' => [],
+            'tax_document_line_count' => 0,
+        ];
     }
 
     /**
