@@ -636,12 +636,12 @@ it('observer: faktur sent -> overdue menandai catatan overdue dan langganan past
 
     expect($record->fresh()->status)->toBe('paid')->and($subscription->fresh()->status)->toBe('active');
 
-    // Jatuh tempo sudah lewat (query update tidak memicu observer), lalu pembayaran dibatalkan: paid -> sent.
+    // Jatuh tempo sudah lewat (query update tidak memicu observer), lalu pembayaran dibatalkan: paid -> overdue (#1585).
     CustomerInvoice::query()->whereKey($invoice->id)->update(['due_date' => now()->subDays(3)->toDateString()]);
     $invoice->refresh()->forceFill(['amount_received' => '0.00'])->save();
     $invoice->refresh()->updatePaymentStatus();
 
-    expect($invoice->fresh()->status)->toBe('sent')
+    expect($invoice->fresh()->status)->toBe('overdue')
         ->and($record->fresh()->status)->toBe('overdue')
         ->and($record->fresh()->paid_at)->toBeNull()
         ->and($subscription->fresh()->status)->toBe('past_due');
