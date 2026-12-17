@@ -4172,6 +4172,8 @@
         "exchange_rate": "Kurs & Mata Uang",
         "fx_revaluation": "Revaluasi Kurs",
         "intercompany_transactions": "Antar Perusahaan",
+        "kontrabon": "Kontrabon",
+        "post_dated_checks": "Giro Mundur",
         "hr_payroll": "SDM & Penggajian",
         "hr_overtime": "Lembur",
         "hr_leaves": "Manajemen Cuti",

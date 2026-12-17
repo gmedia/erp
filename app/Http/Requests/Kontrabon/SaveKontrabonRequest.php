@@ -33,6 +33,7 @@ class SaveKontrabonRequest extends AuthorizedFormRequest
             'items.*' => ['array'],
             'items.*.customer_invoice_id' => ['nullable', 'bail', StrictPositiveInt::rule(), 'distinct', 'exists:customer_invoices,id'],
             'items.*.supplier_bill_id' => ['nullable', 'bail', StrictPositiveInt::rule(), 'distinct', 'exists:supplier_bills,id'],
+            'agreed_due_date' => ['sometimes', 'nullable', 'date'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'status' => ['sometimes', 'string', Rule::in([Kontrabon::STATUS_DRAFT, Kontrabon::STATUS_SUBMITTED])],
         ];

@@ -55,6 +55,20 @@ class PostDatedCheckController extends Controller
             }
         }
 
+        $maturityDate = $request->input('maturity_date');
+
+        if (is_string($maturityDate) && trim($maturityDate) !== '') {
+            $query->whereDate('maturity_date', trim($maturityDate));
+        }
+
+        foreach (['maturity_from' => '>=', 'maturity_to' => '<='] as $param => $operator) {
+            $value = $request->input($param);
+
+            if (is_string($value) && trim($value) !== '') {
+                $query->whereDate('maturity_date', $operator, trim($value));
+            }
+        }
+
         if (is_numeric($request->input('customer_id'))) {
             $query->where('customer_id', (int) $request->input('customer_id'));
         }

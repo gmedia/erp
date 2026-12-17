@@ -9,6 +9,7 @@ use App\Models\PosOrder;
 use App\Models\PosRefund;
 use App\Models\PosShift;
 use App\Models\PosStockVariance;
+use App\Models\PostDatedCheckJournal;
 use App\Models\ProjectRevenueRecognition;
 use App\Models\ProjectTimesheet;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -55,6 +56,8 @@ beforeEach(function () {
     PosRefund::query()->whereIn('journal_entry_id', $demoEntryIds)->update(['journal_entry_id' => null]);
     PosShift::query()->whereIn('closing_journal_entry_id', $demoEntryIds)->update(['closing_journal_entry_id' => null]);
     PosStockVariance::query()->whereIn('resolution_journal_entry_id', $demoEntryIds)->update(['resolution_journal_entry_id' => null]);
+    // Lepaskan FK RESTRICT tautan jurnal giro mundur agar jurnal bisa dihapus.
+    PostDatedCheckJournal::query()->delete();
     JournalEntryLine::whereIn('journal_entry_id', $demoEntryIds)->delete();
     JournalEntry::query()->delete();
 });

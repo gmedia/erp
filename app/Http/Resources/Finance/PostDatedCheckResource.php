@@ -57,6 +57,9 @@ class PostDatedCheckResource extends JsonResource
                     'stage' => $journal->stage,
                     'book_code' => $journal->book_code,
                     'journal_entry_id' => $journal->journal_entry_id,
+                    'entry_number' => $journal->journalEntry->entry_number,
+                    'entry_date' => $journal->journalEntry->entry_date->toDateString(),
+                    'entry_status' => $journal->journalEntry->status,
                 ])
                 ->values()
                 ->all();

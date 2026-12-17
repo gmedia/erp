@@ -19,6 +19,8 @@ Route::middleware(['auth:sanctum', 'permission:kontrabon,true'])->group(function
 
     Route::post('kontrabons/{kontrabon}/acknowledge', [KontrabonController::class, 'acknowledge'])
         ->middleware('permission:kontrabon.acknowledge,true');
+    Route::post('kontrabons/{kontrabon}/complete', [KontrabonController::class, 'complete'])
+        ->middleware('permission:kontrabon.edit,true');
     Route::post('kontrabons/{kontrabon}/cancel', [KontrabonController::class, 'cancel'])
         ->middleware('permission:kontrabon.edit,true');
 });

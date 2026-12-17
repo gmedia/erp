@@ -43,6 +43,8 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
         'subscriptions#penagihan-langganan-billing-runs',
     '/accounting/intercompany':
         'multi-entity-consolidation#transaksi-antar-perusahaan-jurnal-cermin',
+    '/finance/kontrabon': 'kontrabon-giro#kontrabon-tukar-faktur',
+    '/finance/post-dated-checks': 'kontrabon-giro#giro-mundur-post-dated-check',
     '/admin-settings': 'admin-settings',
     '/settings/custom-fields': 'admin-settings',
     '/system-health': 'system-health',

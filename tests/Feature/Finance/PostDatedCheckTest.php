@@ -1062,3 +1062,40 @@ test('cross-company, cross-branch, ULID binding, and permissions are enforced', 
         'bank_account_id' => $worldA['bank']->id,
     ])->assertOk()->assertJsonPath('data.status', 'deposited');
 });
+
+test('index filters giro by exact maturity date and by maturity range', function () {
+    $world = pdcWorld();
+    Sanctum::actingAs(pdcUser($world['branch']));
+
+    $receive = static function (string $checkNumber, string $maturityDate) use ($world): string {
+        $invoice = pdcInvoice($world['branch'], $world['customer']);
+
+        return postJson('/api/post-dated-checks', pdcPayload($world['branch'], [
+            'direction' => 'receivable',
+            'customer_id' => $world['customer']->id,
+            'check_number' => $checkNumber,
+            'maturity_date' => $maturityDate,
+            'allocations' => [
+                ['customer_invoice_id' => $invoice->id, 'allocated_amount' => '1000000.00'],
+            ],
+        ]))->assertCreated()->json('data.ulid');
+    };
+
+    $june = $receive('CHK-JUN-001', '2026-06-20');
+    $july = $receive('CHK-JUL-001', '2026-07-01');
+    $august = $receive('CHK-AUG-001', '2026-08-15');
+
+    $ulidsFor = static fn (array $query): array => collect(
+        getJson('/api/post-dated-checks?' . http_build_query($query))->assertOk()->json('data'),
+    )->pluck('ulid')->all();
+
+    // Urutan terbaru lebih dulu (id menurun); batas rentang bersifat inklusif.
+    expect($ulidsFor([]))->toBe([$august, $july, $june])
+        ->and($ulidsFor(['maturity_date' => '2026-07-01']))->toBe([$july])
+        ->and($ulidsFor(['maturity_from' => '2026-07-01']))->toBe([$august, $july])
+        ->and($ulidsFor(['maturity_to' => '2026-07-01']))->toBe([$july, $june])
+        ->and($ulidsFor(['maturity_from' => '2026-06-25', 'maturity_to' => '2026-07-31']))->toBe([$july])
+        ->and($ulidsFor(['maturity_date' => '2026-07-01', 'maturity_from' => '2026-07-02']))->toBe([])
+        ->and($ulidsFor(['maturity_date' => '   ', 'maturity_from' => '', 'maturity_to' => '']))
+        ->toBe([$august, $july, $june]);
+});

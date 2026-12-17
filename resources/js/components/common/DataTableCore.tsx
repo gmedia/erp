@@ -303,6 +303,8 @@ export interface DataTableProps<T> {
     searchPlaceholder?: string;
     /** Sembunyikan kotak pencarian toolbar (tabel referensi tanpa pencarian server). */
     hideSearch?: boolean;
+    /** Sembunyikan seluruh toolbar bawaan (dipakai halaman dengan toolbar filter sendiri). */
+    hideToolbar?: boolean;
     /** Ganti pesan kosong default (mis. prompt instruktif filter wajib). */
     emptyState?: React.ReactNode;
     /** Kolom yang disembunyikan secara default (dapat diaktifkan via Columns). */
@@ -366,6 +368,7 @@ export function DataTable<T>({
     entityName,
     searchPlaceholder,
     hideSearch,
+    hideToolbar = false,
     emptyState,
     defaultColumnVisibility,
     defaultSorting,
@@ -737,45 +740,50 @@ export function DataTable<T>({
 
     return (
         <div className="w-full space-y-2 text-foreground max-md:space-y-1">
-            <DataTableToolbar
-                searchValue={searchValue}
-                onSearchChange={setSearchValue}
-                onSearchSubmit={onSearchChange}
-                hideSearch={hideSearch}
-                searchPlaceholder={
-                    searchPlaceholder ??
-                    (defaultFilterFields && defaultFilterFields.length > 0
-                        ? getPlaceholderFromFilterFields(defaultFilterFields, t)
-                        : 'Search...')
-                }
-                filterFields={defaultFilterFields}
-                tempFilters={tempFilters}
-                onTempFiltersChange={setTempFilters}
-                onApplyFilters={handleApplyFilters}
-                onResetFilters={() => {
-                    const cleaned = Object.fromEntries(
-                        Object.entries(filters)
-                            .filter(([, v]) => v !== undefined && v !== '')
-                            .map(([key, value]) => [key, String(value)]),
-                    ) as Record<string, string>;
-                    setTempFilters(cleaned);
-                }}
-                onClearAllFilters={() => {
-                    onResetFilters();
-                    setTempFilters({});
-                    setIsFilterModalOpen(false);
-                }}
-                isFilterModalOpen={isFilterModalOpen}
-                setIsFilterModalOpen={setIsFilterModalOpen}
-                onAdd={onAdd}
-                extraActions={extraToolbarActions}
-                onExport={handleExport}
-                exporting={exporting}
-                exportDisabled={controlsDisabled}
-                hideExport={!exportEndpoint}
-                table={table}
-                mobileSort={useMobileCards}
-            />
+            {!hideToolbar && (
+                <DataTableToolbar
+                    searchValue={searchValue}
+                    onSearchChange={setSearchValue}
+                    onSearchSubmit={onSearchChange}
+                    hideSearch={hideSearch}
+                    searchPlaceholder={
+                        searchPlaceholder ??
+                        (defaultFilterFields && defaultFilterFields.length > 0
+                            ? getPlaceholderFromFilterFields(
+                                  defaultFilterFields,
+                                  t,
+                              )
+                            : 'Search...')
+                    }
+                    filterFields={defaultFilterFields}
+                    tempFilters={tempFilters}
+                    onTempFiltersChange={setTempFilters}
+                    onApplyFilters={handleApplyFilters}
+                    onResetFilters={() => {
+                        const cleaned = Object.fromEntries(
+                            Object.entries(filters)
+                                .filter(([, v]) => v !== undefined && v !== '')
+                                .map(([key, value]) => [key, String(value)]),
+                        ) as Record<string, string>;
+                        setTempFilters(cleaned);
+                    }}
+                    onClearAllFilters={() => {
+                        onResetFilters();
+                        setTempFilters({});
+                        setIsFilterModalOpen(false);
+                    }}
+                    isFilterModalOpen={isFilterModalOpen}
+                    setIsFilterModalOpen={setIsFilterModalOpen}
+                    onAdd={onAdd}
+                    extraActions={extraToolbarActions}
+                    onExport={handleExport}
+                    exporting={exporting}
+                    exportDisabled={controlsDisabled}
+                    hideExport={!exportEndpoint}
+                    table={table}
+                    mobileSort={useMobileCards}
+                />
+            )}
 
             {Object.keys(rowSelection).length > 0 && (
                 <div

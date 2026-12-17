@@ -4172,6 +4172,8 @@
         "exchange_rate": "Exchange Rates",
         "fx_revaluation": "FX Revaluations",
         "intercompany_transactions": "Intercompany",
+        "kontrabon": "Kontrabon",
+        "post_dated_checks": "Post-Dated Checks",
         "hr_payroll": "HR & Payroll",
         "hr_overtime": "Overtime",
         "hr_leaves": "Leave Management",
