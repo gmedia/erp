@@ -12,12 +12,16 @@ use App\Models\MigrationStagingRow;
 use App\Models\Supplier;
 use App\Models\SupplierBill;
 use Database\Seeders\DemoCutoverMigrationSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\RefreshDatabaseSeededOnce;
 
 uses(RefreshDatabaseSeededOnce::class)->group('data-migration');
+
+// Seed is shared across this file's tests; reset migration state so the next file re-migrates.
+afterAll(fn () => RefreshDatabaseState::$migrated = false);
 
 beforeEach(function (): void {
     Storage::fake(PromoteChunkedUploadAction::diskFor('migration_cutover_spreadsheet'));
