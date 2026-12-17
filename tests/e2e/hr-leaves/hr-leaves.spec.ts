@@ -61,12 +61,25 @@ async function firstEmployeeId(
     api: APIRequestContext,
     headers: Record<string, string>,
 ): Promise<number> {
-    const response = await api.get('/api/employees?per_page=1', { headers });
+    const response = await api.get('/api/employees?per_page=25', { headers });
     expect(response.ok()).toBeTruthy();
 
-    const body = (await response.json()) as { data: Array<{ id: number }> };
-    const employee = body.data[0];
+    const body = (await response.json()) as {
+        data: Array<{
+            id: number;
+            current_employment?: { branch_id?: number | null } | null;
+        }>;
+    };
+    const employee =
+        body.data.find(
+            (item) =>
+                item.current_employment?.branch_id !== null &&
+                item.current_employment?.branch_id !== undefined,
+        ) ?? body.data[0];
     expect(employee).toBeDefined();
+    if (!employee) {
+        throw new Error('Tidak ada karyawan dengan cabang aktif');
+    }
 
     return employee.id;
 }

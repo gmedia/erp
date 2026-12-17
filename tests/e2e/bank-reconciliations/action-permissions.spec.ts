@@ -43,6 +43,29 @@ function ensureBankReconciliationFixtures(): void {
     );
 }
 
+function removeBankReconciliationFixtures(): void {
+    const php = [
+        `$emails = ${JSON.stringify([VIEWER_EMAIL, FULL_EMAIL])};`,
+        `$users = \\App\\Models\\User::whereIn('email', $emails)->get();`,
+        `$userIds = $users->pluck('id')->all();`,
+        `$employeeIds = \\App\\Models\\Employee::whereIn('email', $emails)`,
+        `    ->orWhereIn('user_id', $userIds)->pluck('id')->all();`,
+        `\\Illuminate\\Support\\Facades\\DB::table('employee_permission')`,
+        `    ->whereIn('employee_id', $employeeIds)->delete();`,
+        `\\App\\Models\\Employee::whereIn('id', $employeeIds)->delete();`,
+        `foreach ($users as $user) { $user->tokens()->delete(); }`,
+        `\\App\\Models\\User::whereIn('id', $userIds)->delete();`,
+    ].join('\n');
+
+    execFileSync(
+        './vendor/bin/sail',
+        ['artisan', 'tinker', `--execute=${php}`],
+        {
+            stdio: 'inherit',
+        },
+    );
+}
+
 async function openBankReconciliations(page: Page): Promise<void> {
     const listResponse = page.waitForResponse(
         (r) =>
@@ -56,6 +79,10 @@ async function openBankReconciliations(page: Page): Promise<void> {
 test.describe('Bank reconciliation action permissions', () => {
     test.beforeAll(() => {
         ensureBankReconciliationFixtures();
+    });
+
+    test.afterAll(() => {
+        removeBankReconciliationFixtures();
     });
 
     test('pengguna lihat-saja tidak melihat tombol Add, Edit, Delete', async ({
