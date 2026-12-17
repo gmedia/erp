@@ -1,0 +1,148 @@
+<?php
+
+namespace App\Http\Controllers\DataMigration;
+
+use App\Actions\DataMigration\CreateMigrationBatchAction;
+use App\Actions\DataMigration\StageMigrationBatchAction;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\DataMigration\StageMigrationBatchRequest;
+use App\Http\Requests\DataMigration\StoreMigrationBatchRequest;
+use App\Http\Resources\DataMigration\MigrationBatchResource;
+use App\Http\Resources\DataMigration\MigrationStagingRowResource;
+use App\Models\MigrationBatch;
+use App\Models\MigrationStagingRow;
+use App\Services\DataMigration\MigrationPresetRegistry;
+use App\Support\Company\CompanyQueryScope;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+/**
+ * API guided cutover migrasi data (T7A-PR2, #1588).
+ *
+ * URL publik batch memakai ULID (`{migrationBatch}` -> route key `ulid`).
+ * Semua query dibatasi perusahaan aktif; record perusahaan lain ditolak
+ * `403 company.scope_forbidden` oleh middleware {@see ResolvesCompanyScope}.
+ */
+class MigrationBatchController extends Controller
+{
+    use ResolvesCompanyScope;
+
+    /**
+     * @var list<string>
+     */
+    private const BATCH_RELATIONS = ['company:id,name', 'creator:id,name'];
+
+    public function presets(MigrationPresetRegistry $registry): JsonResponse
+    {
+        return response()->json(['data' => $registry->catalog()]);
+    }
+
+    public function index(Request $request): JsonResponse
+    {
+        $companyId = $this->activeCompanyId($request);
+        $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
+        $search = $this->stringParam($request, 'q');
+
+        if ($search === '') {
+            $search = $this->stringParam($request, 'search');
+        }
+
+        $term = '%' . addcslashes($search, '%_\\') . '%';
+
+        $batches = MigrationBatch::query()
+            ->with(self::BATCH_RELATIONS)
+            ->withCount('stagingRows')
+            ->tap(fn (Builder $query) => CompanyQueryScope::apply($query, $companyId))
+            ->when(
+                $this->stringParam($request, 'status') !== '',
+                fn (Builder $query) => $query->where('status', $this->stringParam($request, 'status')),
+            )
+            ->when(
+                $this->stringParam($request, 'source_system') !== '',
+                fn (Builder $query) => $query->where('source_system', $this->stringParam($request, 'source_system')),
+            )
+            ->when(
+                $this->stringParam($request, 'entity_type') !== '',
+                fn (Builder $query) => $query->where('entity_type', $this->stringParam($request, 'entity_type')),
+            )
+            ->when($search !== '', fn (Builder $query) => $query->where('name', 'like', $term))
+            ->orderByDesc('id')
+            ->paginate($perPage);
+
+        return MigrationBatchResource::collection($batches)->response();
+    }
+
+    public function store(StoreMigrationBatchRequest $request, CreateMigrationBatchAction $action): JsonResponse
+    {
+        $companyId = $this->activeCompanyId($request);
+        $batch = $action->execute($companyId, $request->user()?->id, $request->validated());
+
+        return $this->present($batch, 201);
+    }
+
+    public function show(MigrationBatch $migrationBatch): JsonResponse
+    {
+        return $this->present($migrationBatch);
+    }
+
+    public function stage(
+        StageMigrationBatchRequest $request,
+        MigrationBatch $migrationBatch,
+        StageMigrationBatchAction $action,
+    ): JsonResponse {
+        $validated = $request->validated();
+        $mapping = array_key_exists('column_mapping', $validated)
+            ? (is_array($validated['column_mapping']) ? $validated['column_mapping'] : [])
+            : null;
+        $entityType = isset($validated['entity_type']) && is_string($validated['entity_type'])
+            ? $validated['entity_type']
+            : null;
+        $sourceSystem = isset($validated['source_system']) && is_string($validated['source_system'])
+            ? $validated['source_system']
+            : null;
+
+        $batch = $action->execute($migrationBatch, $mapping, $entityType, $sourceSystem);
+
+        return $this->present($batch);
+    }
+
+    public function rows(Request $request, MigrationBatch $migrationBatch): JsonResponse
+    {
+        $companyId = $this->activeCompanyId($request);
+        $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
+        $status = $this->stringParam($request, 'status');
+
+        if ($status === '') {
+            $status = $this->stringParam($request, 'validation_status');
+        }
+
+        $rows = MigrationStagingRow::query()
+            ->where('migration_batch_id', $migrationBatch->id)
+            ->tap(fn (Builder $query) => CompanyQueryScope::apply($query, $companyId))
+            ->when(
+                in_array($status, MigrationStagingRow::STATUSES, true),
+                fn (Builder $query) => $query->where('status', $status),
+            )
+            ->orderBy('row_number')
+            ->orderBy('id')
+            ->paginate($perPage);
+
+        return MigrationStagingRowResource::collection($rows)->response();
+    }
+
+    private function present(MigrationBatch $batch, int $status = 200): JsonResponse
+    {
+        $batch->load(self::BATCH_RELATIONS)->loadCount('stagingRows');
+
+        return (new MigrationBatchResource($batch))->response()->setStatusCode($status);
+    }
+
+    private function stringParam(Request $request, string $key): string
+    {
+        $value = $request->input($key);
+
+        return is_string($value) ? trim($value) : '';
+    }
+}

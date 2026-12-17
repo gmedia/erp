@@ -1,0 +1,12 @@
+{
+    "data_migration.batch_locked": "Batch migrasi ini tidak dapat di-stage ulang pada status saat ini.",
+    "data_migration.source_file_missing": "Berkas spreadsheet sumber tidak ditemukan.",
+    "data_migration.invalid_spreadsheet": "Spreadsheet tidak dapat dibaca dengan aman.",
+    "data_migration.entity_type_required": "Tipe entitas wajib diisi sebelum staging.",
+    "data_migration.validation.required": "Kolom :field wajib diisi.",
+    "data_migration.validation.invalid_decimal": "Kolom :field harus berupa angka yang valid.",
+    "data_migration.validation.invalid_date": "Kolom :field harus berupa tanggal yang valid.",
+    "data_migration.validation.invalid_currency": "Kolom :field harus berupa kode mata uang 3 huruf yang valid.",
+    "data_migration.validation.invalid_boolean": "Kolom :field harus berupa nilai boolean yang valid.",
+    "data_migration.validation.source_column_missing": "Kolom sumber yang dipetakan untuk :field tidak ditemukan di spreadsheet."
+}
