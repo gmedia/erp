@@ -16,6 +16,7 @@ use App\Console\Commands\RunSubscriptionBillingCommand;
 use App\Console\Commands\RunSystemHealthChecks;
 use App\Models\PosAuthSession;
 use App\Models\RecurringJournal;
+use App\Services\Pivot\DeliverScheduledPivotReportService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Log;
@@ -263,3 +264,23 @@ Schedule::command('backup:run')
 Schedule::command('backup:clean')
     ->dailyAt('02:30')
     ->name('backup-clean');
+
+// Scheduled Pivot BI (T8B-BI1, #1648): kirim laporan pivot terjadwal tiap 15 menit.
+Artisan::command('pivot-bi:dispatch-scheduled', function () {
+    $summary = app(DeliverScheduledPivotReportService::class)->dispatchDue();
+
+    $this->info(sprintf(
+        'Scheduled pivot reports: %d schedule(s), %d delivered, %d skipped, %d failed.',
+        $summary['schedules'],
+        $summary['delivered'],
+        $summary['skipped'],
+        $summary['failed'],
+    ));
+
+    return Command::SUCCESS;
+})->purpose('Deliver due scheduled pivot reports');
+
+Schedule::command('pivot-bi:dispatch-scheduled')
+    ->everyFifteenMinutes()
+    ->withoutOverlapping()
+    ->name('pivot-bi-dispatch-scheduled');

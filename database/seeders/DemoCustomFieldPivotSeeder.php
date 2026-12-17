@@ -3,15 +3,21 @@
 namespace Database\Seeders;
 
 use App\Models\Asset;
+use App\Models\Branch;
 use App\Models\Company;
 use App\Models\Customer;
 use App\Models\CustomFieldDefinition;
 use App\Models\Employee;
 use App\Models\PivotReportDefinition;
+use App\Models\PivotReportDelivery;
+use App\Models\PivotReportSchedule;
 use App\Models\User;
 use App\Services\CustomFields\CustomFieldValueService;
+use App\Support\ExportStorage;
 use App\Support\Pivot\PivotDatasetRegistry;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Data demo Track 6A (T6A-PR10, #1422): field kustom lintas entity dan definisi laporan pivot.
@@ -110,6 +116,42 @@ class DemoCustomFieldPivotSeeder extends Seeder
         ],
     ];
 
+    /**
+     * Jadwal Scheduled Pivot BI demo. [nama, nama definisi, frequency, run_hour_wib,
+     * day_of_week, day_of_month, date_window, export_format, delivery_channels, is_active].
+     *
+     * @var list<array{name: string, definition_name: string, frequency: string, run_hour_wib: int, day_of_week: int|null, day_of_month: int|null, date_window: string, export_format: string, delivery_channels: list<string>, is_active: bool}>
+     */
+    private const PIVOT_SCHEDULES = [
+        [
+            'name' => 'Ringkasan Penjualan Harian',
+            'definition_name' => 'Penjualan per Status dan Bulan',
+            'frequency' => PivotReportSchedule::FREQUENCY_DAILY,
+            'run_hour_wib' => 7,
+            'day_of_week' => null,
+            'day_of_month' => null,
+            'date_window' => PivotReportSchedule::WINDOW_YESTERDAY,
+            'export_format' => PivotReportSchedule::FORMAT_CSV,
+            'delivery_channels' => [
+                PivotReportSchedule::CHANNEL_IN_APP,
+                PivotReportSchedule::CHANNEL_EMAIL,
+            ],
+            'is_active' => true,
+        ],
+        [
+            'name' => 'Evaluasi Jurnal Bulanan',
+            'definition_name' => 'Jurnal per Cabang',
+            'frequency' => PivotReportSchedule::FREQUENCY_MONTHLY,
+            'run_hour_wib' => 8,
+            'day_of_week' => null,
+            'day_of_month' => 1,
+            'date_window' => PivotReportSchedule::WINDOW_PREVIOUS_MONTH,
+            'export_format' => PivotReportSchedule::FORMAT_XLSX,
+            'delivery_channels' => [PivotReportSchedule::CHANNEL_IN_APP],
+            'is_active' => true,
+        ],
+    ];
+
     public function run(): void
     {
         $company = $this->resolveCompany();
@@ -121,6 +163,7 @@ class DemoCustomFieldPivotSeeder extends Seeder
         $this->seedDefinitions($company);
         $this->seedValues($company);
         $this->seedPivotDefinitions($company);
+        $this->seedPivotSchedules($company);
     }
 
     private function resolveCompany(): ?Company
@@ -203,6 +246,168 @@ class DemoCustomFieldPivotSeeder extends Seeder
                 ],
             );
         }
+    }
+
+    /**
+     * Jadwal laporan pivot terjadwal dan riwayat pengiriman demo (idempoten per perusahaan+nama
+     * jadwal dan per jadwal+penerima+status).
+     */
+    private function seedPivotSchedules(Company $company): void
+    {
+        $owner = $this->actorFor($company);
+
+        if ($owner === null) {
+            return;
+        }
+
+        $branchId = $this->branchIdFor($company);
+        $secondaryRecipient = $this->secondaryActorFor($company, $owner) ?? $owner;
+        $now = CarbonImmutable::now('UTC');
+
+        foreach (self::PIVOT_SCHEDULES as $index => $scheduleData) {
+            $definition = PivotReportDefinition::query()
+                ->where('company_id', $company->id)
+                ->where('name', $scheduleData['definition_name'])
+                ->first();
+
+            if ($definition === null) {
+                continue;
+            }
+
+            $isPrimary = $index === 0;
+            $recipient = $isPrimary ? $owner : $secondaryRecipient;
+
+            $schedule = PivotReportSchedule::query()->updateOrCreate(
+                ['company_id' => $company->id, 'name' => $scheduleData['name']],
+                [
+                    'pivot_report_definition_id' => $definition->id,
+                    'owner_user_id' => $owner->id,
+                    'branch_id' => $isPrimary ? $branchId : null,
+                    'frequency' => $scheduleData['frequency'],
+                    'run_hour_wib' => $scheduleData['run_hour_wib'],
+                    'day_of_week' => $scheduleData['day_of_week'],
+                    'day_of_month' => $scheduleData['day_of_month'],
+                    'date_window' => $scheduleData['date_window'],
+                    'export_format' => $scheduleData['export_format'],
+                    'delivery_channels' => $scheduleData['delivery_channels'],
+                    'recipient_user_ids' => [$recipient->id],
+                    'is_active' => $scheduleData['is_active'],
+                    'next_run_at' => $this->nextRunAt($scheduleData),
+                    'last_run_at' => $isPrimary ? $now->subHour() : null,
+                ],
+            );
+
+            if ($isPrimary) {
+                $this->seedDeliveredDemo($schedule, $owner, $branchId, $now);
+            } else {
+                PivotReportDelivery::query()->updateOrCreate(
+                    [
+                        'pivot_report_schedule_id' => $schedule->id,
+                        'recipient_user_id' => $recipient->id,
+                        'status' => PivotReportDelivery::STATUS_SKIPPED_UNAUTHORIZED,
+                    ],
+                    [
+                        'company_id' => $company->id,
+                        'effective_branch_ids_json' => [],
+                        'storage_disk' => null,
+                        'storage_path' => null,
+                        'row_count' => 0,
+                        'reason_code' => 'recipient_unauthorized',
+                        'delivered_at' => null,
+                    ],
+                );
+            }
+        }
+    }
+
+    private function seedDeliveredDemo(
+        PivotReportSchedule $schedule,
+        User $recipient,
+        ?int $branchId,
+        CarbonImmutable $now,
+    ): void {
+        $path = sprintf('pivot-schedules/%d/ringkasan-penjualan-harian.csv', $schedule->company_id);
+        $content = "Status,Jumlah Pesanan,Grand Total\n"
+            . "confirmed,24,185000000.00\n"
+            . "draft,3,12750000.00\n"
+            . "cancelled,1,4500000.00\n";
+        $diskName = ExportStorage::privateDiskName();
+        Storage::disk($diskName)->put($path, $content);
+
+        PivotReportDelivery::query()->updateOrCreate(
+            [
+                'pivot_report_schedule_id' => $schedule->id,
+                'recipient_user_id' => $recipient->id,
+                'status' => PivotReportDelivery::STATUS_DELIVERED,
+            ],
+            [
+                'company_id' => $schedule->company_id,
+                'effective_branch_ids_json' => $branchId !== null ? [$branchId] : [],
+                'storage_disk' => $diskName,
+                'storage_path' => $path,
+                'row_count' => 3,
+                'reason_code' => null,
+                'delivered_at' => $now->subHour(),
+            ],
+        );
+    }
+
+    private function branchIdFor(Company $company): ?int
+    {
+        $anchor = Employee::query()
+            ->where('employee_id', self::COMPANY_ANCHOR_CODE)
+            ->with('currentEmployment')
+            ->first();
+        $anchorBranchId = $anchor?->currentEmployment?->branch_id;
+
+        if ($anchorBranchId !== null) {
+            return (int) $anchorBranchId;
+        }
+
+        $branchId = Branch::query()->where('company_id', $company->id)->orderBy('id')->value('id');
+
+        return $branchId !== null ? (int) $branchId : null;
+    }
+
+    private function secondaryActorFor(Company $company, User $owner): ?User
+    {
+        $employee = Employee::query()
+            ->whereNotNull('user_id')
+            ->where('user_id', '!=', $owner->id)
+            ->whereHas('currentEmployment', fn ($query) => $query->where('company_id', $company->id))
+            ->orderBy('id')
+            ->first();
+
+        return $employee?->user_id ? User::query()->find($employee->user_id) : null;
+    }
+
+    /**
+     * @param  array{frequency: string, run_hour_wib: int, day_of_week: int|null, day_of_month: int|null}  $scheduleData
+     */
+    private function nextRunAt(array $scheduleData): CarbonImmutable
+    {
+        $local = CarbonImmutable::now('Asia/Jakarta');
+        $hour = (int) $scheduleData['run_hour_wib'];
+
+        if ($scheduleData['frequency'] === PivotReportSchedule::FREQUENCY_MONTHLY) {
+            $day = max(1, min(28, (int) $scheduleData['day_of_month']));
+            $candidate = $local->startOfMonth()->setDate($local->year, $local->month, $day)->setTime($hour, 0, 0);
+
+            if ($candidate->lte($local)) {
+                $nextMonth = $local->startOfMonth()->addMonthNoOverflow();
+                $candidate = $nextMonth->setDate($nextMonth->year, $nextMonth->month, $day)->setTime($hour, 0, 0);
+            }
+
+            return $candidate->setTimezone('UTC');
+        }
+
+        $candidate = $local->setTime($hour, 0, 0);
+
+        if ($candidate->lte($local)) {
+            $candidate = $candidate->addDay();
+        }
+
+        return $candidate->setTimezone('UTC');
     }
 
     /**
