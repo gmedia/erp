@@ -7,12 +7,16 @@ import {
 } from '@/components/api-keys/ApiKeyColumns';
 import { ApiKeyForm } from '@/components/api-keys/ApiKeyForm';
 import { ApiKeyUsageDrawer } from '@/components/api-keys/ApiKeyUsageDrawer';
+import { OpenApiContractPanel } from '@/components/api-keys/OpenApiContractPanel';
 import {
     StatusActionDialog,
     type StatusActionConfig,
 } from '@/components/common/StatusActionDialog';
 import { TreasuryCrudDeleteDialog } from '@/components/treasury/TreasuryCrudDeleteDialog';
-import { AdminCrudPage } from '@/components/webhooks-api/AdminCrudPage';
+import {
+    AdminCrudPage,
+    type AdminCrudExtraTab,
+} from '@/components/webhooks-api/AdminCrudPage';
 import { ResourceSecretRevealDialog } from '@/components/webhooks-api/ResourceSecretRevealDialog';
 import { useCompanyNames } from '@/components/webhooks-api/useCompanyNames';
 import {
@@ -105,6 +109,18 @@ export default function ApiKeysPage() {
         [can],
     );
 
+    const extraTabs = useMemo<AdminCrudExtraTab[]>(
+        () => [
+            {
+                value: 'openapi',
+                label: t('page.api_keys.tab_openapi'),
+                content: <OpenApiContractPanel />,
+                testId: 'api-keys-tab-openapi',
+            },
+        ],
+        [t],
+    );
+
     const dialogConfig: StatusActionConfig<KeyAction> | undefined = pending
         ? {
               action: pending.action,
@@ -137,6 +153,8 @@ export default function ApiKeysPage() {
                 getExtraActionItems={(item) =>
                     apiKeyExtraActions(item, extraHandlers, t)
                 }
+                extraTabs={extraTabs}
+                listTabLabel={t('page.api_keys.tab_keys')}
             />
 
             <ApiKeyForm
