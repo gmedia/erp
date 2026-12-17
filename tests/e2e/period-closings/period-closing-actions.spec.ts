@@ -41,6 +41,58 @@ const FIXTURE_PHP = [
     `);`,
 ].join('\n');
 
+const CLEANUP_PHP = [
+    `$annualFyIds = \\Illuminate\\Support\\Facades\\DB::table('fiscal_years')`,
+    `    ->where('name', 'FY ${ANNUAL_YEAR}')->pluck('id')->all();`,
+    `\\Illuminate\\Support\\Facades\\DB::table('period_closings')`,
+    `    ->where(fn ($q) => $q->whereIn('period_year', [${FIXTURE_YEAR}, ${ANNUAL_YEAR}])`,
+    `        ->orWhereIn('fiscal_year_id', $annualFyIds))`,
+    `    ->update(['closing_journal_entry_id' => null]);`,
+    `\\Illuminate\\Support\\Facades\\DB::table('period_closings')`,
+    `    ->where(fn ($q) => $q->whereIn('period_year', [${FIXTURE_YEAR}, ${ANNUAL_YEAR}])`,
+    `        ->orWhereIn('fiscal_year_id', $annualFyIds))`,
+    `    ->delete();`,
+    `$entryIds = \\Illuminate\\Support\\Facades\\DB::table('journal_entries')`,
+    `    ->whereIn('fiscal_year_id', $annualFyIds)->pluck('id')->all();`,
+    `\\Illuminate\\Support\\Facades\\DB::table('journal_entry_lines')`,
+    `    ->whereIn('journal_entry_id', $entryIds)->delete();`,
+    `\\Illuminate\\Support\\Facades\\DB::table('journal_entries')`,
+    `    ->whereIn('fiscal_year_id', $annualFyIds)->delete();`,
+    `\\Illuminate\\Support\\Facades\\DB::table('account_balances')`,
+    `    ->where(fn ($q) => $q->whereIn('period_year', [${FIXTURE_YEAR}, ${ANNUAL_YEAR}])`,
+    `        ->orWhereIn('fiscal_year_id', $annualFyIds))`,
+    `    ->delete();`,
+    `\\Illuminate\\Support\\Facades\\DB::table('fiscal_years')`,
+    `    ->whereIn('id', $annualFyIds)->delete();`,
+    `$emails = ['${EDITOR_EMAIL}', '${VIEWER_EMAIL}'];`,
+    `$userIds = \\Illuminate\\Support\\Facades\\DB::table('users')`,
+    `    ->whereIn('email', $emails)->pluck('id')->all();`,
+    `$employeeIds = \\Illuminate\\Support\\Facades\\DB::table('employees')`,
+    `    ->where(fn ($q) => $q->whereIn('email', $emails)->orWhereIn('user_id', $userIds))`,
+    `    ->pluck('id')->all();`,
+    `\\Illuminate\\Support\\Facades\\DB::table('employee_permission')`,
+    `    ->whereIn('employee_id', $employeeIds)->delete();`,
+    `\\Illuminate\\Support\\Facades\\DB::table('employees')`,
+    `    ->whereIn('id', $employeeIds)->delete();`,
+    `\\Illuminate\\Support\\Facades\\DB::table('journal_entries')`,
+    `    ->whereIn('created_by', $userIds)->update(['created_by' => null]);`,
+    `\\Illuminate\\Support\\Facades\\DB::table('journal_entries')`,
+    `    ->whereIn('posted_by', $userIds)->update(['posted_by' => null]);`,
+    `\\Illuminate\\Support\\Facades\\DB::table('period_closings')`,
+    `    ->whereIn('created_by', $userIds)->update(['created_by' => null]);`,
+    `\\Illuminate\\Support\\Facades\\DB::table('period_closings')`,
+    `    ->whereIn('closed_by', $userIds)->update(['closed_by' => null]);`,
+    `\\Illuminate\\Support\\Facades\\DB::table('period_closings')`,
+    `    ->whereIn('reopened_by', $userIds)->update(['reopened_by' => null]);`,
+    `\\Illuminate\\Support\\Facades\\DB::table('personal_access_tokens')`,
+    `    ->where('tokenable_type', \\App\\Models\\User::class)`,
+    `    ->whereIn('tokenable_id', $userIds)->delete();`,
+    `\\Illuminate\\Support\\Facades\\DB::table('security_logs')`,
+    `    ->whereIn('user_id', $userIds)->update(['user_id' => null]);`,
+    `\\Illuminate\\Support\\Facades\\DB::table('users')`,
+    `    ->whereIn('id', $userIds)->delete();`,
+].join('\n');
+
 function runTinker(php: string): string {
     return execFileSync(
         './vendor/bin/sail',
@@ -72,6 +124,10 @@ async function openFixtureRow(page: import('@playwright/test').Page) {
 test.describe('Period closing actions (close/reopen)', () => {
     test.beforeAll(() => {
         runTinker(FIXTURE_PHP);
+    });
+
+    test.afterAll(() => {
+        runTinker(CLEANUP_PHP);
     });
 
     test.beforeEach(() => {
