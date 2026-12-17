@@ -1,8 +1,10 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { MoreHorizontal } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
+import { Link } from 'react-router-dom';
 import * as z from 'zod';
 
 import AsyncSelectField from '@/components/common/AsyncSelectField';
@@ -17,6 +19,13 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Form } from '@/components/ui/form';
 import { useTranslation } from '@/contexts/i18n-context';
 
@@ -24,6 +33,7 @@ import {
     configBool,
     credentialFieldsForProvider,
     credentialLabelKey,
+    formatSafetyBufferQty,
     MARKETPLACE_PROVIDERS,
     namedOptionLabel,
     namedOptionValue,
@@ -37,6 +47,15 @@ const connectionFormSchema = z.object({
     provider: z.enum(MARKETPLACE_PROVIDERS),
     branch_id: z.string().optional(),
     is_active: z.boolean(),
+    safety_buffer_qty: z
+        .string()
+        .trim()
+        .regex(/^\d+(\.\d{1,4})?$/, {
+            message: 'validation.marketplace.safety_buffer_invalid',
+        })
+        .refine((value) => Number(value) <= 999999999, {
+            message: 'validation.marketplace.safety_buffer_invalid',
+        }),
     sync_stock: z.boolean(),
     sync_price: z.boolean(),
     sync_orders: z.boolean(),
@@ -69,6 +88,8 @@ function getDefaults(
         provider,
         branch_id: entity?.branch_id ? String(entity.branch_id) : '',
         is_active: entity?.is_active ?? true,
+        safety_buffer_qty:
+            formatSafetyBufferQty(entity?.safety_buffer_qty) || '0',
         sync_stock: configBool(config, 'sync_stock', true),
         sync_price: configBool(config, 'sync_price', true),
         sync_orders: configBool(config, 'sync_orders', true),
@@ -119,6 +140,7 @@ export function toMarketplaceConnectionPayload(
             sync_orders: values.sync_orders,
         },
         is_active: values.is_active,
+        safety_buffer_qty: values.safety_buffer_qty.trim(),
     };
 
     if (isCreate || Object.keys(credentials).length > 0) {
@@ -132,6 +154,56 @@ export function toMarketplaceConnectionPayload(
     }
 
     return payload;
+}
+
+export type MarketplaceRowAction = {
+    key: string;
+    label: string;
+    to?: string;
+    onClick?: () => void;
+    destructive?: boolean;
+};
+
+type MarketplaceRowActionsMenuProps = {
+    actions: MarketplaceRowAction[];
+    actionsLabel: string;
+};
+
+export function MarketplaceRowActionsMenu({
+    actions,
+    actionsLabel,
+}: Readonly<MarketplaceRowActionsMenuProps>) {
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label={actionsLabel}>
+                    <MoreHorizontal className="size-4" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+                <DropdownMenuLabel>{actionsLabel}</DropdownMenuLabel>
+                {actions.map((action) =>
+                    action.to ? (
+                        <DropdownMenuItem key={action.key} asChild>
+                            <Link to={action.to}>{action.label}</Link>
+                        </DropdownMenuItem>
+                    ) : (
+                        <DropdownMenuItem
+                            key={action.key}
+                            className={
+                                action.destructive
+                                    ? 'text-destructive-foreground focus:text-destructive-foreground'
+                                    : undefined
+                            }
+                            onClick={action.onClick}
+                        >
+                            {action.label}
+                        </DropdownMenuItem>
+                    ),
+                )}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
 }
 
 const SWITCH_CLASS =
@@ -355,6 +427,26 @@ export function MarketplaceConnectionFormDialog({
                                 'page.marketplace_connections.form_config_section',
                             )}
                         </h3>
+                        <InputField
+                            name="safety_buffer_qty"
+                            type="number"
+                            min={0}
+                            step="any"
+                            className="sm:col-span-2"
+                            label={{
+                                key: 'page.marketplace_connections.form_safety_buffer',
+                                fallback: 'Safety Buffer Qty',
+                            }}
+                            placeholder={{
+                                key: 'page.marketplace_connections.form_safety_buffer_placeholder',
+                                fallback: '0',
+                            }}
+                        />
+                        <p className="-mt-1 text-xs text-muted-foreground sm:col-span-2">
+                            {t(
+                                'page.marketplace_connections.form_safety_buffer_hint',
+                            )}
+                        </p>
                         {SYNC_SWITCH_FIELDS.map((field) => (
                             <ConnectionSwitchField
                                 key={field.name}

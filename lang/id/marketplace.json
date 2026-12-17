@@ -126,5 +126,16 @@
     "page.marketplace_connections.never_synced": "Belum pernah",
     "page.marketplace_connections.company": "Perusahaan",
     "page.marketplace_connections.branch": "Cabang",
-    "page.marketplace_connections.not_set": "Belum diisi"
+    "page.marketplace_connections.not_set": "Belum diisi",
+    "page.marketplace_connections.column_safety_buffer": "Buffer Pengaman",
+    "page.marketplace_connections.form_safety_buffer": "Jumlah Buffer Pengaman",
+    "page.marketplace_connections.form_safety_buffer_placeholder": "0",
+    "page.marketplace_connections.form_safety_buffer_hint": "Stok yang ditahan dari sinkronisasi marketplace (ATP dikurangi buffer ini).",
+    "page.marketplace_connections.mapping_column_safety_buffer": "Buffer Pengaman",
+    "page.marketplace_connections.mapping_form_safety_buffer": "Jumlah Buffer Pengaman (Opsional)",
+    "page.marketplace_connections.mapping_form_safety_buffer_placeholder": "Ikuti buffer koneksi",
+    "page.marketplace_connections.mapping_form_safety_buffer_hint": "Kosongkan untuk mengikuti buffer koneksi. Isi 0 untuk override tanpa buffer.",
+    "page.marketplace_connections.safety_buffer_label": "Buffer pengaman",
+    "page.marketplace_connections.safety_buffer_inherited": "Ikuti ({value})",
+    "validation.marketplace.safety_buffer_invalid": "Buffer pengaman harus berupa angka non-negatif dengan maksimal 4 desimal."
 }

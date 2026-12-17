@@ -20,6 +20,7 @@ import { Form } from '@/components/ui/form';
 import { useTranslation } from '@/contexts/i18n-context';
 
 import {
+    formatSafetyBufferQty,
     namedOptionValue,
     productOptionLabel,
     type MarketplaceProductMapping,
@@ -29,6 +30,15 @@ const mappingFormSchema = z.object({
     product_id: z.string().min(1),
     external_product_id: z.string().trim().min(1).max(255),
     external_sku: z.string().max(255),
+    safety_buffer_qty: z
+        .string()
+        .trim()
+        .refine(
+            (value) =>
+                value === '' ||
+                (/^\d+(\.\d{1,4})?$/.test(value) && Number(value) <= 999999999),
+            { message: 'validation.marketplace.safety_buffer_invalid' },
+        ),
     is_active: z.boolean(),
 });
 
@@ -43,6 +53,10 @@ function getDefaults(
         product_id: entity?.product_id ? String(entity.product_id) : '',
         external_product_id: entity?.external_product_id ?? '',
         external_sku: entity?.external_sku ?? '',
+        safety_buffer_qty:
+            entity?.safety_buffer_qty != null
+                ? formatSafetyBufferQty(entity.safety_buffer_qty)
+                : '',
         is_active: entity?.is_active ?? true,
     };
 }
@@ -50,10 +64,13 @@ function getDefaults(
 export function toMarketplaceProductMappingPayload(
     values: MarketplaceProductMappingFormValues,
 ): Record<string, unknown> {
+    const safetyBufferQty = values.safety_buffer_qty.trim();
+
     return {
         product_id: Number(values.product_id),
         external_product_id: values.external_product_id.trim(),
         external_sku: values.external_sku.trim() || null,
+        safety_buffer_qty: safetyBufferQty === '' ? null : safetyBufferQty,
         is_active: values.is_active,
     };
 }
@@ -140,6 +157,26 @@ export function MarketplaceProductMappingFormDialog({
                                 fallback: 'External SKU',
                             }}
                         />
+                        <InputField
+                            name="safety_buffer_qty"
+                            type="number"
+                            min={0}
+                            step="any"
+                            className="sm:col-span-2"
+                            label={{
+                                key: 'page.marketplace_connections.mapping_form_safety_buffer',
+                                fallback: 'Safety Buffer Qty (Optional)',
+                            }}
+                            placeholder={{
+                                key: 'page.marketplace_connections.mapping_form_safety_buffer_placeholder',
+                                fallback: 'Inherit connection buffer',
+                            }}
+                        />
+                        <p className="-mt-1 text-xs text-muted-foreground sm:col-span-2">
+                            {t(
+                                'page.marketplace_connections.mapping_form_safety_buffer_hint',
+                            )}
+                        </p>
                         <SwitchField
                             name="is_active"
                             className="flex items-center justify-between gap-3 rounded-md border p-3 sm:col-span-2"
