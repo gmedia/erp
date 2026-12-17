@@ -14,6 +14,7 @@ use App\Models\StockMovement;
 use App\Models\SubscriptionBillingRecord;
 use App\Models\SupplierBill;
 use App\Models\WarehouseReorderPoint;
+use App\Services\Bpa\BpaExecutionContext;
 use App\Support\DomainEvents\ErpDomainEvent;
 use App\Support\Webhooks\WebhookEvents;
 use Carbon\CarbonImmutable;
@@ -238,8 +239,9 @@ class DomainEventWebhookPublisher
         $companyId = (int) $companyId;
         $branchId = $branchId !== null ? (int) $branchId : null;
         $occurredAt = CarbonImmutable::now();
+        $hopDepth = app(BpaExecutionContext::class)->currentDepth();
 
-        DB::afterCommit(function () use ($event, $companyId, $branchId, $subject, $idempotencyKey, $occurredAt, $subjectType, $subjectId, $subjectUlid): void {
+        DB::afterCommit(function () use ($event, $companyId, $branchId, $subject, $idempotencyKey, $occurredAt, $hopDepth, $subjectType, $subjectId, $subjectUlid): void {
             $this->safely(fn () => $this->dispatcher->dispatchEvent(
                 $event,
                 $companyId,
@@ -255,6 +257,7 @@ class DomainEventWebhookPublisher
                 $subject,
                 $idempotencyKey,
                 $occurredAt,
+                $hopDepth,
                 $subjectType,
                 $subjectId,
                 $subjectUlid,
@@ -272,6 +275,7 @@ class DomainEventWebhookPublisher
         Model|array $subject,
         string $idempotencyKey,
         CarbonImmutable $occurredAt,
+        int $hopDepth,
         ?string $subjectType,
         int|string|null $subjectId,
         ?string $subjectUlid,
@@ -308,7 +312,7 @@ class DomainEventWebhookPublisher
             subjectUlid: $subjectUlid,
             payload: $this->serializer()->data($event, $subject),
             idempotencyKey: $idempotencyKey,
-            hopDepth: 0,
+            hopDepth: $hopDepth,
             occurredAt: $occurredAt,
         );
     }
