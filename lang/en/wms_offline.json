@@ -1,0 +1,7 @@
+{
+    "wms_offline.alternate_required": "Choose an alternate bin or lot to resolve the stock conflict.",
+    "wms_offline.destination_bin_required": "A destination bin is required for a bin transfer.",
+    "wms_offline.offline_stock_conflict": "Insufficient stock for this offline scan: requested :requested, available :available.",
+    "wms_offline.scope_mismatch": "The selected :field does not belong to the active company, warehouse, or branch.",
+    "wms_offline.superseded_not_found": "The superseded offline operation could not be found."
+}

@@ -709,6 +709,15 @@ Kunci pesan ada di `lang/{en,id}/marketplace.json`.
 
 Kunci pesan ada di `lang/{en,id}/kontrabon.json`.
 
+## Offline RF WMS scan (T7C-PR2, #1587)
+
+Kunci pesan ada di `lang/{en,id}/wms_offline.json`.
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `wms.offline_stock_conflict` | 409 | `POST /api/wms/offline-scans`, `POST /api/wms/offline-scans/batch` | Insufficient stock for this offline scan: requested :requested, available :available. |
+| `wms.offline_scan_scope_mismatch` | 422 | `POST /api/wms/offline-scans`, `POST /api/wms/offline-scans/batch` | The selected :field does not belong to the active company, warehouse, or branch. |
+
 ## Menambah kode baru
 
 1. Pakai `ApiErrorException::translated($status, '<modul>.<alasan>', '<modul>_api.<key>')`.

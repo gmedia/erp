@@ -1,0 +1,7 @@
+{
+    "wms_offline.alternate_required": "Pilih bin atau lot alternatif untuk menyelesaikan konflik stok.",
+    "wms_offline.destination_bin_required": "Bin tujuan wajib diisi untuk transfer bin.",
+    "wms_offline.offline_stock_conflict": "Stok tidak cukup untuk pemindaian offline ini: diminta :requested, tersedia :available.",
+    "wms_offline.scope_mismatch": ":field yang dipilih bukan milik perusahaan, gudang, atau cabang aktif.",
+    "wms_offline.superseded_not_found": "Operasi offline yang digantikan tidak ditemukan."
+}
