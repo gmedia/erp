@@ -104,39 +104,46 @@ class WmsPickReservationService
                 return null;
             }
 
-            if (! $reservation->isActive()) {
-                return $reservation;
+            return $this->applyConsume($reservation, $pickedQty);
+        }, 'concurrency.conflict');
+    }
+
+    /**
+     * Mengonsumsi reservasi yang sudah ditentukan (dipakai pemindaian RF offline, #1587).
+     * Idempoten untuk reservasi yang sudah tidak aktif.
+     */
+    public function consumeReservation(WmsPickReservation $reservation, float|int|string $pickedQty): WmsPickReservation
+    {
+        return TransactionRetrier::run(function () use ($reservation, $pickedQty): WmsPickReservation {
+            /** @var WmsPickReservation $locked */
+            $locked = WmsPickReservation::query()
+                ->whereKey($reservation->id)
+                ->where('company_id', $reservation->company_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            return $this->applyConsume($locked, $pickedQty);
+        }, 'concurrency.conflict');
+    }
+
+    /**
+     * Melepas reservasi aktif tanpa mengonsumsi kuantitas (mis. pick dialihkan ke bin lain).
+     */
+    public function releaseReservation(WmsPickReservation $reservation): WmsPickReservation
+    {
+        return TransactionRetrier::run(function () use ($reservation): WmsPickReservation {
+            /** @var WmsPickReservation $locked */
+            $locked = WmsPickReservation::query()
+                ->whereKey($reservation->id)
+                ->where('company_id', $reservation->company_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($locked->isActive()) {
+                $locked->forceFill(['status' => WmsPickReservation::STATUS_RELEASED])->save();
             }
 
-            $reserved = $this->decimal($reservation->reserved_qty);
-            $fulfilled = $this->decimal($reservation->fulfilled_qty);
-            $remaining = bcsub($reserved, $fulfilled, self::SCALE);
-
-            if (bccomp($remaining, self::ZERO, self::SCALE) < 0) {
-                $remaining = self::ZERO;
-            }
-
-            $picked = $this->decimal($pickedQty);
-
-            if (bccomp($picked, self::ZERO, self::SCALE) < 0) {
-                $picked = self::ZERO;
-            }
-
-            if (bccomp($picked, $remaining, self::SCALE) > 0) {
-                $picked = $remaining;
-            }
-
-            $newFulfilled = bcadd($fulfilled, $picked, self::SCALE);
-            $leftover = bcsub($reserved, $newFulfilled, self::SCALE);
-
-            $reservation->forceFill([
-                'fulfilled_qty' => $newFulfilled,
-                'status' => bccomp($leftover, self::ZERO, self::SCALE) <= 0
-                    ? WmsPickReservation::STATUS_FULFILLED
-                    : WmsPickReservation::STATUS_RELEASED,
-            ])->save();
-
-            return $reservation->refresh();
+            return $locked->refresh();
         }, 'concurrency.conflict');
     }
 
@@ -166,6 +173,43 @@ class WmsPickReservationService
 
             return $released;
         }, 'concurrency.conflict');
+    }
+
+    private function applyConsume(WmsPickReservation $reservation, float|int|string $pickedQty): WmsPickReservation
+    {
+        if (! $reservation->isActive()) {
+            return $reservation;
+        }
+
+        $reserved = $this->decimal($reservation->reserved_qty);
+        $fulfilled = $this->decimal($reservation->fulfilled_qty);
+        $remaining = bcsub($reserved, $fulfilled, self::SCALE);
+
+        if (bccomp($remaining, self::ZERO, self::SCALE) < 0) {
+            $remaining = self::ZERO;
+        }
+
+        $picked = $this->decimal($pickedQty);
+
+        if (bccomp($picked, self::ZERO, self::SCALE) < 0) {
+            $picked = self::ZERO;
+        }
+
+        if (bccomp($picked, $remaining, self::SCALE) > 0) {
+            $picked = $remaining;
+        }
+
+        $newFulfilled = bcadd($fulfilled, $picked, self::SCALE);
+        $leftover = bcsub($reserved, $newFulfilled, self::SCALE);
+
+        $reservation->forceFill([
+            'fulfilled_qty' => $newFulfilled,
+            'status' => bccomp($leftover, self::ZERO, self::SCALE) <= 0
+                ? WmsPickReservation::STATUS_FULFILLED
+                : WmsPickReservation::STATUS_RELEASED,
+        ])->save();
+
+        return $reservation->refresh();
     }
 
     private function decimal(mixed $raw): string

@@ -102,6 +102,8 @@ function createTestUserWithPermissions(array $permissionNames = []): User
 // Helper akuntansi bersama (COA + periode untuk jurnal GR, Issue #416).
 require_once __DIR__ . '/Support/AccountingFixtures.php';
 require_once __DIR__ . '/Support/WmsPickFixtures.php';
+// Fixture sinkronisasi pemindaian RF WMS offline (Track 7C PR2, #1587); bergantung pada WmsPickFixtures.
+require_once __DIR__ . '/Support/WmsOfflineScanFixtures.php';
 require_once __DIR__ . '/Support/BhcFixtures.php';
 require_once __DIR__ . '/Support/Translations.php';
 // Fixture penilaian kinerja (T6D-PR3, #1393).

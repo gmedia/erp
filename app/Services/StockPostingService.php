@@ -1499,6 +1499,20 @@ class StockPostingService
     }
 
     /**
+     * Post a stock movement originating from an offline RF WMS scan (Track 7C PR2, #1587).
+     *
+     * The caller supplies server-derived quantities and valuation attributes; unit cost/COGS
+     * from the client payload is never accepted. `record()` keeps the period guard and
+     * idempotent reference upsert semantics used by all other documents.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public function postWmsOfflineMovement(array $attributes, ?Product $product = null): StockMovement
+    {
+        return $this->record($attributes, $product);
+    }
+
+    /**
      * Validasi `returned_lot_allocations` terhadap StockMovementLot `sales` asli (dikurangi lot/serial
      * yang sudah pernah diretur) lalu simpan sebagai DocumentLotAllocation `pos_refund_items` agar
      * nomor lot/serial yang benar-benar dikembalikan pelanggan yang dipulihkan.

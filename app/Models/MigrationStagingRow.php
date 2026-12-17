@@ -19,7 +19,9 @@ use Illuminate\Support\Carbon;
  * @property string|null $entity_type
  * @property string $status
  * @property array<string, mixed>|null $payload
+ * @property array<string, mixed>|null $normalized_payload
  * @property array<string, mixed>|null $errors
+ * @property array<string, mixed>|null $validation_errors
  * @property Carbon|null $validated_at
  * @property Carbon|null $committed_at
  * @property Carbon|null $created_at
@@ -72,7 +74,9 @@ class MigrationStagingRow extends Model
         'entity_type',
         'status',
         'payload',
+        'normalized_payload',
         'errors',
+        'validation_errors',
         'validated_at',
         'committed_at',
     ];
@@ -85,7 +89,9 @@ class MigrationStagingRow extends Model
         'company_id' => 'integer',
         'row_number' => 'integer',
         'payload' => 'array',
+        'normalized_payload' => 'array',
         'errors' => 'array',
+        'validation_errors' => 'array',
         'validated_at' => 'datetime',
         'committed_at' => 'datetime',
     ];
