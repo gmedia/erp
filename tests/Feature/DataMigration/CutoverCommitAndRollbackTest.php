@@ -45,6 +45,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
@@ -733,12 +734,20 @@ describe('queued execution on a real queue connection', function () {
 
     function ccrbRunWorker(): void
     {
+        $worker = app('queue.worker');
+        $worker->shouldQuit = false;
+        $worker->paused = false;
+
         Artisan::call('queue:work', [
             '--stop-when-empty' => true,
             '--sleep' => 0,
             '--tries' => 1,
             '--queue' => 'default',
+            '--memory' => 4096,
+            '--force' => true,
         ]);
+
+        expect(DB::table('jobs')->count())->toBe(0);
     }
 
     it('holds the company lock until the batch finishes and commits chunk jobs run by a worker', function () {
