@@ -4203,6 +4203,7 @@
         "subscription_billing_runs": "Penagihan Langganan",
         "api_keys": "Kunci API",
         "webhooks": "Webhook",
+        "bpa_rules": "Aturan Otomasi BPA",
         "payment_gateways": "Gerbang Pembayaran",
         "portal_accounts": "Akun Portal",
         "pos_retail": "POS Ritel",
