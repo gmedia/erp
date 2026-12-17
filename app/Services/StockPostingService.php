@@ -382,6 +382,52 @@ class StockPostingService
     }
 
     /**
+     * Saldo awal persediaan hasil cutover (T7A-PR4, #1600): satu movement masuk `adjustment_in` per baris
+     * staging, bertanggal tanggal cutover (periode/tahun fiskal tetap dijaga `record()`), dengan alokasi
+     * lot/serial eksplisit dari dokumen `$lotDocumentType` / `$sourceLineId`. Idempoten per
+     * (referensi, baris sumber, gudang, produk) karena `record()` meng-upsert.
+     *
+     * Pembalik memakai `reverseDocument($referenceType, $referenceId, 'adjustment', ...)`.
+     */
+    public function postOpeningBalance(
+        Product $product,
+        int $warehouseId,
+        ?int $warehouseBinId,
+        string $quantity,
+        string $unitCost,
+        CarbonInterface $movedAt,
+        string $referenceType,
+        int $referenceId,
+        string $referenceNumber,
+        int $sourceLineId,
+        string $lotDocumentType,
+        ?int $createdBy = null,
+        ?string $notes = null,
+    ): StockMovement {
+        $movement = $this->record([
+            'movement_type' => 'adjustment_in',
+            'reference_type' => $referenceType,
+            'reference_id' => $referenceId,
+            'reference_number' => $referenceNumber,
+            'source_line_id' => $sourceLineId,
+            'warehouse_id' => $warehouseId,
+            'warehouse_bin_id' => $warehouseBinId,
+            'product_id' => (int) $product->id,
+            'quantity_in' => BcMath::round($this->decimalString($quantity), 2),
+            'quantity_out' => 0,
+            'unit_cost' => BcMath::round($this->decimalString($unitCost), 2),
+            'notes' => $notes,
+            'moved_at' => $movedAt->copy()->startOfDay(),
+            'created_by' => $createdBy ?? Auth::id(),
+        ], $product);
+
+        $this->allocateLots($movement, 'inbound', $lotDocumentType, $sourceLineId);
+        $this->rebuildBalances([[(int) $product->id, $warehouseId]]);
+
+        return $movement->refresh();
+    }
+
+    /**
      * Dispatch moves stock out of the source warehouse. Posted once the
      * transfer is in transit (or already received).
      */

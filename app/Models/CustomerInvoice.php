@@ -48,6 +48,7 @@ use Illuminate\Support\Facades\DB;
  * @property numeric $credit_note_amount
  * @property numeric $amount_due
  * @property string $status
+ * @property bool $is_opening_balance
  * @property string|null $notes
  * @property int|null $journal_entry_id
  * @property int|null $created_by
@@ -145,6 +146,7 @@ class CustomerInvoice extends Model
         'withholding_tax_amount',
         'amount_due',
         'status',
+        'is_opening_balance',
         'notes',
         'journal_entry_id',
         'created_by',
@@ -315,6 +317,7 @@ class CustomerInvoice extends Model
             'sales_order_id' => 'integer',
             'sales_order_milestone_id' => 'integer',
             'delivery_order_id' => 'integer',
+            'is_opening_balance' => 'boolean',
             ...$this->dateCasts([
                 'invoice_date',
                 'due_date',

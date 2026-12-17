@@ -732,6 +732,29 @@ Kunci pesan ada di `lang/{en,id}/wms_offline.json`.
 | `wms.offline_stock_conflict` | 409 | `POST /api/wms/offline-scans`, `POST /api/wms/offline-scans/batch` | Insufficient stock for this offline scan: requested :requested, available :available. |
 | `wms.offline_scan_scope_mismatch` | 422 | `POST /api/wms/offline-scans`, `POST /api/wms/offline-scans/batch` | The selected :field does not belong to the active company, warehouse, or branch. |
 
+## Commit & rollback cutover migrasi data (T7A-PR4, #1600)
+
+Endpoint: `POST /api/data-migration/commit`, `POST /api/data-migration/batches/{migrationBatch}/commit`, `POST /api/data-migration/rollback`, `POST /api/data-migration/batches/{migrationBatch}/rollback`.
+Respons penolakan operasi cutover (`not_commit_ready`, `commit_duplicate_documents`, `rollback_*`) menambahkan kunci `data` berisi rincian alasan (mis. cabang dengan 39900 tidak nol, dokumen dengan aktivitas hilir).
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `data_migration.not_commit_ready` | 422 | `POST /api/data-migration/commit`, `POST /api/data-migration/batches/{migrationBatch}/commit` | The cutover is not commit-ready: it has row errors, a closed fiscal period, an unbalanced journal, or a non-zero 39900 clearing balance. |
+| `data_migration.commit_duplicate_documents` | 422 | `POST /api/data-migration/commit` | :count document number(s) already exist or are duplicated in this cutover. |
+| `data_migration.commit_requires_group` | 422 | `POST /api/data-migration/batches/{migrationBatch}/commit` | Financial cutover batches must be committed together through the cutover commit endpoint so the 39900 clearing gate can validate the whole set. |
+| `data_migration.commit_invalid_status` | 422 | `POST /api/data-migration/commit`, `POST /api/data-migration/batches/{migrationBatch}/commit` | This migration batch cannot be committed in status :status. |
+| `data_migration.commit_nothing_to_commit` | 422 | `POST /api/data-migration/commit` | There are no committable staged rows in the selected batches. |
+| `data_migration.commit_account_missing` | 422 | `POST /api/data-migration/commit` (job commit) | The 39900 clearing or control account is not configured / no fiscal year covers the cutover date. |
+| `data_migration.commit_invalid_row` | 422 | `POST /api/data-migration/commit` (job commit) | Row :row cannot be committed: :reason |
+| `data_migration.commit_unsupported_entity` | 422 | `POST /api/data-migration/commit` (job commit) | Unsupported cutover entity type: :type. |
+| `data_migration.commit_failed` | 500 | `POST /api/data-migration/commit` (antrean sync) | The cutover commit failed and was rolled back. Review the batch metadata and retry with a new batch. |
+| `data_migration.cutover_in_progress` | 409 | commit & rollback cutover | Another cutover commit or rollback is already running for this company. Try again when it has finished. |
+| `data_migration.rollback_not_committed` | 422 | `POST /api/data-migration/rollback`, `POST /api/data-migration/batches/{migrationBatch}/rollback` | Only committed migration batches can be rolled back (current status: :status). |
+| `data_migration.rollback_period_closed` | 422 | rollback cutover | The cutover cannot be rolled back because a fiscal period containing its opening journals is now closed. |
+| `data_migration.rollback_downstream_activity` | 422 | rollback cutover | The cutover cannot be rolled back because :count record(s) created by it already have downstream activity. |
+
+Kunci pesan ada di `lang/{en,id}/data_migration.json`.
+
 ## Menambah kode baru
 
 1. Pakai `ApiErrorException::translated($status, '<modul>.<alasan>', '<modul>_api.<key>')`.
