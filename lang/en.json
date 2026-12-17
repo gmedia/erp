@@ -4206,6 +4206,7 @@
         "pos_variances": "POS Stock Variances",
         "wms_locations": "WMS Locations",
         "wms_pick_waves": "Pick Waves",
+        "wms_rf_scanner": "RF Scanner",
         "wms_bin_occupancy": "Bin Occupancy",
         "hr_recruitment": "Recruitment",
         "hr_recruitment_vacancies": "Job Vacancies",
