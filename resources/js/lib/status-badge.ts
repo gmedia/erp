@@ -83,6 +83,7 @@ export function statusBadgeVariant(
         case 'confirmed':
             return CONFIRMED;
         case 'pending_approval':
+        case 'pending_match_approval':
             return AWAITING;
         case 'partially_received':
             return PARTIAL;
@@ -330,6 +331,10 @@ export function statusTranslationKey(
     }
 
     const key = status.toLowerCase().replace(/\s+/g, '_');
+
+    if (key === 'pending_match_approval') {
+        return 'three_way_match.status.pending_match_approval';
+    }
 
     return STATUS_TRANSLATION_KEYS.has(key) ? `status.${key}` : null;
 }

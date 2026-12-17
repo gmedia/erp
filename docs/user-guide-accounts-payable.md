@@ -10,6 +10,10 @@ Modul Utang Usaha mengelola **siklus utang lengkap** — dari pencatatan tagihan
 - **`supplier_bill.create`** — membuat tagihan baru.
 - **`supplier_bill.edit`** — mengubah tagihan, termasuk mengonfirmasi dan membatalkan.
 - **`supplier_bill.delete`** — menghapus tagihan berstatus Draf.
+- **`supplier_bill.ocr`** — mengunggah dokumen OCR dan membuat draft tagihan dari hasil ekstraksi.
+- **`supplier_bill.approve_match_variance`** — menyetujui penimpaan selisih 3-way match (dengan SoD).
+- **`three_way_match_policy`** — melihat kebijakan pencocokan tiga arah PO–GR–Tagihan.
+- **`three_way_match_policy.manage`** — mengubah toleransi dan tindakan kebijakan 3-way match.
 - **`ap_payment`** — membuka dan mengekspor daftar Pembayaran Utang.
 - **`ap_payment.create`** — membuat pembayaran baru.
 - **`ap_payment.edit`** — mengubah pembayaran, termasuk mengonfirmasi dan membatalkan.
@@ -75,6 +79,7 @@ Cancelled              Overdue (jika melewati due date)
 | **Jatuh Tempo** | Melewati jatuh tempo dan belum lunas |
 | **Dibatalkan** | Dibatalkan sebelum dikonfirmasi |
 | **Batal** | Dibatalkan setelah dikonfirmasi |
+| **Menunggu Persetujuan Pencocokan** | Tagihan berselisih 3-way match yang ditahan dan belum dapat dibayar |
 
 > **Catatan**: Status `Partially Paid` dan `Paid` diperbarui **otomatis** saat pembayaran dialokasikan.
 
@@ -108,6 +113,44 @@ Tombol **Ekspor** mengunduh data sesuai filter aktif dalam format Excel (`.xlsx`
 yang diekspor: ID, Bill Number, Supplier, Branch, Department, Bill Date, Due Date, Supplier Invoice
 #, Payment Terms, Currency, Status, Subtotal, Tax Amount, Discount Amount, Grand Total, Amount Paid,
 Amount Due, Notes, dan Created At.
+
+### OCR Dokumen Tagihan (On-Premise)
+
+Tombol **Unggah & Praisi OCR** di header daftar Tagihan Pemasok (izin `supplier_bill.ocr`) membuka
+dialog unggah dokumen dan pratinjau hasil ekstraksi.
+
+1. Pilih **Cabang**, lalu pilih dokumen faktur (PDF/JPG/PNG/WEBP maksimum 10 MB).
+2. Berkas diunggah per potongan (chunk) ke penyimpanan privat; form hanya mengirim token `upload_id`.
+3. Klik **Mulai Ekstraksi OCR** — job berjalan asinkron dan muncul di daftar **Job OCR Terbaru**
+   dengan status Antre, Diproses, Selesai, atau Gagal.
+4. Tinjau field hasil ekstraksi (pemasok, nomor faktur, tanggal tagihan, jatuh tempo, mata uang,
+   total, dan item baris). Bila pemasok belum cocok otomatis, pilih pemasok lewat **Pilih pemasok
+   manual**.
+5. Klik **Buat Draft Tagihan** — sistem membuat tagihan berstatus **Draf** (tanpa jurnal dan tanpa
+   sisa utang) lalu menyorot baris tagihan baru di daftar.
+
+Driver OCR bawaan nonaktif (`AP_OCR_DRIVER=disabled`) agar instalasi on-premise tetap fail-closed.
+Aktifkan driver yang didukung (`deterministic_pdf_text` atau `openai_compatible_vision` dengan
+endpoint yang lolos kebijakan jaringan) melalui konfigurasi server.
+
+### Pencocokan Tiga Arah PO–GR–Tagihan
+
+Kebijakan **Pencocokan Tiga Arah** (`/api/three-way-match/policy`) mengatur toleransi kuantitas (%),
+toleransi harga (%), toleransi nominal (mata uang dasar), kewajiban penerimaan barang untuk item
+berstok, serta tindakan atas selisih: **Tahan untuk persetujuan** atau **Blokir keras**.
+
+- Saat konfirmasi tagihan yang tertaut PO/GR, sistem membandingkan kuantitas dan harga terhadap PO
+  serta penerimaan barang terkonfirmasi.
+- Bila selisih melewati toleransi dan kebijakan bertindak **Tahan untuk persetujuan**, tagihan
+  berpindah ke status **Menunggu Persetujuan Pencocokan** (`pending_match_approval`) dengan
+  `amount_due = 0` dan tanpa jurnal; tagihan belum dapat dibayar.
+- Bila kebijakan bertindak **Blokir keras**, konfirmasi ditolak (422) sampai selisih dibereskan.
+- Melalui aksi baris **Selisih Pencocokan**, peninjau melihat daftar selisih PO/GR/tagihan. Pengguna
+  dengan izin `supplier_bill.approve_match_variance` dapat mengisi **Alasan penimpaan** (minimal 10
+  karakter) lalu klik **Setujui Selisih** untuk mengonfirmasi tagihan dan memposting jurnal.
+- **Pemisahan tugas (SoD):** pembuat tagihan tidak boleh menyetujui penimpaan selisihnya sendiri.
+  Percobaan tersebut ditolak dengan pesan lokal `three_way_match.sod_violation`; minta pengguna
+  berwenang lain untuk menyetujui.
 
 ---
 

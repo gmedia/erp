@@ -233,6 +233,8 @@ class DatabaseSeeder extends Seeder
             DemoKontrabonGiroSeeder::class,
             // Jejak e-Meterai di semua tahap dan konfigurasi konektor nonaktif (T7B2-PR5, #1624).
             DemoEmeteraiSeeder::class,
+            // Job AP OCR selesai dan kebijakan 3-way match nonaktif; draft bill tetap draft tanpa jurnal (#1659).
+            DemoApOcrThreeWayMatchSeeder::class,
             // Normalisasi depresiasi aset (semua aset, termasuk kendaraan, sudah
             // ada) sebelum rekonsiliasi GL (W7-05). Harus sebelum GlExtendedSampleDataSeeder,
             // karena periode bulan yang diposting di sini ditutup di seeder tersebut (#423).
