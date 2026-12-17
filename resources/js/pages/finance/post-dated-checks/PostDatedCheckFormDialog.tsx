@@ -1,15 +1,17 @@
 'use client';
 
-import { AsyncSelect } from '@/components/common/AsyncSelect';
 import { FilterDatePicker } from '@/components/common/FilterDatePicker';
+import { FinanceEligibleDocuments } from '@/components/finance/FinanceEligibleDocuments';
 import {
     FinanceField,
     FinanceFormDialog,
+    FinanceFormError,
+    FinanceTextareaField,
+    type FinanceDialogProps,
 } from '@/components/finance/FinanceFormDialog';
-import {
-    useEligibleDocuments,
-    type FinanceDirection,
-} from '@/components/finance/useEligibleDocuments';
+import { FinancePartyFields } from '@/components/finance/FinancePartyFields';
+import { useEligibleDocuments } from '@/components/finance/useEligibleDocuments';
+import { useFinanceParty } from '@/components/finance/useFinanceParty';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import {
@@ -19,7 +21,6 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/contexts/i18n-context';
 import { toDateInputValue } from '@/utils/date-format';
 import { FORMAT_LOCALE, formatDate } from '@/utils/formatters';
@@ -28,11 +29,6 @@ import {
     getRegionalNumberFormatSettings,
 } from '@/utils/number-format';
 import { useState } from 'react';
-
-type NamedOption = {
-    id: number;
-    name: string;
-};
 
 function defaultMaturityDate(): string {
     const date = new Date();
@@ -45,15 +41,9 @@ export function PostDatedCheckFormDialog({
     isSaving,
     onClose,
     onSubmit,
-}: Readonly<{
-    isSaving: boolean;
-    onClose: () => void;
-    onSubmit: (payload: Record<string, unknown>) => void;
-}>) {
+}: Readonly<FinanceDialogProps>) {
     const { t } = useTranslation();
-    const [direction, setDirection] = useState<FinanceDirection>('receivable');
-    const [customerId, setCustomerId] = useState('');
-    const [supplierId, setSupplierId] = useState('');
+    const party = useFinanceParty();
     const [checkNumber, setCheckNumber] = useState('');
     const [issuerBank, setIssuerBank] = useState('');
     const [issueDate, setIssueDate] = useState(toDateInputValue(new Date()));
@@ -67,7 +57,7 @@ export function PostDatedCheckFormDialog({
     const [allocations, setAllocations] = useState<Record<number, string>>({});
     const [error, setError] = useState<string | null>(null);
 
-    const counterpartyId = direction === 'receivable' ? customerId : supplierId;
+    const { direction, counterpartyId } = party;
     const eligible = useEligibleDocuments(
         direction,
         counterpartyId,
@@ -119,13 +109,13 @@ export function PostDatedCheckFormDialog({
     };
 
     const handleSubmit = () => {
-        if (direction === 'receivable' && customerId === '') {
+        if (direction === 'receivable' && party.customerId === '') {
             setError(t('page.post_dated_checks.form.customer_required'));
 
             return;
         }
 
-        if (direction === 'payable' && supplierId === '') {
+        if (direction === 'payable' && party.supplierId === '') {
             setError(t('page.post_dated_checks.form.supplier_required'));
 
             return;
@@ -181,8 +171,8 @@ export function PostDatedCheckFormDialog({
         onSubmit({
             direction,
             ...(direction === 'receivable'
-                ? { customer_id: Number(customerId) }
-                : { supplier_id: Number(supplierId) }),
+                ? { customer_id: Number(party.customerId) }
+                : { supplier_id: Number(party.supplierId) }),
             check_number: checkNumber.trim(),
             issuer_bank_name: issuerBank.trim(),
             issue_date: issueDate,
@@ -219,74 +209,12 @@ export function PostDatedCheckFormDialog({
             submitLabel={t('page.post_dated_checks.form.submit')}
         >
             <div className="grid gap-4 sm:grid-cols-2">
-                <FinanceField
-                    label={t('page.post_dated_checks.direction')}
-                    htmlFor="pdc-direction"
-                >
-                    <Select
-                        value={direction}
-                        onValueChange={(value) => {
-                            setDirection(value as FinanceDirection);
-                            setCustomerId('');
-                            setSupplierId('');
-                            resetAllocations();
-                        }}
-                    >
-                        <SelectTrigger id="pdc-direction">
-                            <SelectValue
-                                placeholder={t(
-                                    'page.post_dated_checks.form.direction_placeholder',
-                                )}
-                            />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="receivable">
-                                {t(
-                                    'page.post_dated_checks.direction.receivable',
-                                )}
-                            </SelectItem>
-                            <SelectItem value="payable">
-                                {t('page.post_dated_checks.direction.payable')}
-                            </SelectItem>
-                        </SelectContent>
-                    </Select>
-                </FinanceField>
-
-                <FinanceField
-                    label={
-                        direction === 'receivable'
-                            ? t('page.post_dated_checks.form.customer')
-                            : t('page.post_dated_checks.form.supplier')
-                    }
-                >
-                    <AsyncSelect<NamedOption>
-                        key={direction}
-                        value={counterpartyId}
-                        onValueChange={(value) => {
-                            if (direction === 'receivable') {
-                                setCustomerId(value);
-                            } else {
-                                setSupplierId(value);
-                            }
-                            resetAllocations();
-                        }}
-                        url={
-                            direction === 'receivable'
-                                ? '/api/customers'
-                                : '/api/suppliers'
-                        }
-                        labelFn={(option) => option.name}
-                        placeholder={
-                            direction === 'receivable'
-                                ? t(
-                                      'page.post_dated_checks.form.select_customer',
-                                  )
-                                : t(
-                                      'page.post_dated_checks.form.select_supplier',
-                                  )
-                        }
-                    />
-                </FinanceField>
+                <FinancePartyFields
+                    i18nPrefix="page.post_dated_checks"
+                    directionId="pdc-direction"
+                    party={party}
+                    onChange={resetAllocations}
+                />
 
                 <FinanceField
                     label={t('page.post_dated_checks.form.check_number')}
@@ -393,113 +321,96 @@ export function PostDatedCheckFormDialog({
                 </FinanceField>
             </div>
 
-            <div className="space-y-2">
-                <div className="text-sm font-medium">
-                    {t('page.post_dated_checks.form.allocations')}
-                </div>
-                {counterpartyId === '' ? (
-                    <p className="rounded-xl bg-secondary/40 px-3 py-4 text-sm text-muted-foreground">
-                        {t('page.post_dated_checks.form.allocations_empty')}
-                    </p>
-                ) : eligible.isLoading ? (
-                    <p className="rounded-xl bg-secondary/40 px-3 py-4 text-sm text-muted-foreground">
-                        {t('page.post_dated_checks.form.allocations_loading')}
-                    </p>
-                ) : documents.length === 0 ? (
-                    <p className="rounded-xl bg-secondary/40 px-3 py-4 text-sm text-muted-foreground">
-                        {t('page.post_dated_checks.form.allocations_none')}
-                    </p>
-                ) : (
-                    <div className="max-h-64 space-y-1 overflow-y-auto">
-                        {documents.map((document) => {
-                            const checked = document.id in allocations;
+            <FinanceEligibleDocuments
+                title={t('page.post_dated_checks.form.allocations')}
+                counterpartyId={counterpartyId}
+                isLoading={eligible.isLoading}
+                documents={documents}
+                messages={{
+                    empty: t('page.post_dated_checks.form.allocations_empty'),
+                    loading: t(
+                        'page.post_dated_checks.form.allocations_loading',
+                    ),
+                    none: t('page.post_dated_checks.form.allocations_none'),
+                }}
+                renderDocument={(document) => {
+                    const checked = document.id in allocations;
 
-                            return (
-                                <div
-                                    key={document.id}
-                                    className="flex flex-wrap items-center gap-2 rounded-md bg-secondary/40 px-3 py-2 text-sm"
-                                >
-                                    <Checkbox
-                                        checked={checked}
-                                        onCheckedChange={(value) =>
-                                            toggleDocument(
-                                                document.id,
-                                                value === true,
-                                            )
-                                        }
-                                    />
-                                    <div className="min-w-0 flex-1">
-                                        <div className="truncate font-medium">
-                                            {document.number}
-                                        </div>
-                                        <div className="text-xs text-muted-foreground">
-                                            {t(
-                                                'page.post_dated_checks.form.document_due',
-                                                {
-                                                    date: formatDate(
-                                                        document.due_date,
-                                                        { fallback: '—' },
-                                                    ),
-                                                },
-                                            )}{' '}
-                                            · {formatMoney(document.amount_due)}
-                                        </div>
-                                    </div>
-                                    <Input
-                                        aria-label={t(
-                                            'page.post_dated_checks.form.allocated_amount',
-                                        )}
-                                        inputMode="decimal"
-                                        value={allocations[document.id] ?? ''}
-                                        disabled={!checked}
-                                        onChange={(event) =>
-                                            setAllocatedAmount(
-                                                document.id,
-                                                event.target.value,
-                                            )
-                                        }
-                                        className="w-32 text-right tabular-nums"
-                                    />
+                    return (
+                        <div
+                            key={document.id}
+                            className="flex flex-wrap items-center gap-2 rounded-md bg-secondary/40 px-3 py-2 text-sm"
+                        >
+                            <Checkbox
+                                checked={checked}
+                                onCheckedChange={(value) =>
+                                    toggleDocument(document.id, value === true)
+                                }
+                            />
+                            <div className="min-w-0 flex-1">
+                                <div className="truncate font-medium">
+                                    {document.number}
                                 </div>
-                            );
-                        })}
+                                <div className="text-xs text-muted-foreground">
+                                    {t(
+                                        'page.post_dated_checks.form.document_due',
+                                        {
+                                            date: formatDate(
+                                                document.due_date,
+                                                {
+                                                    fallback: '—',
+                                                },
+                                            ),
+                                        },
+                                    )}{' '}
+                                    · {formatMoney(document.amount_due)}
+                                </div>
+                            </div>
+                            <Input
+                                aria-label={t(
+                                    'page.post_dated_checks.form.allocated_amount',
+                                )}
+                                inputMode="decimal"
+                                value={allocations[document.id] ?? ''}
+                                disabled={!checked}
+                                onChange={(event) =>
+                                    setAllocatedAmount(
+                                        document.id,
+                                        event.target.value,
+                                    )
+                                }
+                                className="w-32 text-right tabular-nums"
+                            />
+                        </div>
+                    );
+                }}
+                footer={
+                    <div className="flex flex-wrap items-center justify-end gap-4 text-xs text-muted-foreground">
+                        <span>
+                            {t('page.post_dated_checks.form.allocated_total')}:{' '}
+                            <span className="font-medium text-foreground tabular-nums">
+                                {formatMoney(totalAllocated)}
+                            </span>
+                        </span>
+                        <span>
+                            {t('page.post_dated_checks.form.remaining')}:{' '}
+                            <span className="font-medium text-foreground tabular-nums">
+                                {formatMoney(remaining)}
+                            </span>
+                        </span>
                     </div>
-                )}
-                <div className="flex flex-wrap items-center justify-end gap-4 text-xs text-muted-foreground">
-                    <span>
-                        {t('page.post_dated_checks.form.allocated_total')}:{' '}
-                        <span className="font-medium text-foreground tabular-nums">
-                            {formatMoney(totalAllocated)}
-                        </span>
-                    </span>
-                    <span>
-                        {t('page.post_dated_checks.form.remaining')}:{' '}
-                        <span className="font-medium text-foreground tabular-nums">
-                            {formatMoney(remaining)}
-                        </span>
-                    </span>
-                </div>
-            </div>
+                }
+            />
 
-            <FinanceField
+            <FinanceTextareaField
                 label={t('page.post_dated_checks.form.notes')}
-                htmlFor="pdc-notes"
-            >
-                <Textarea
-                    id="pdc-notes"
-                    value={notes}
-                    onChange={(event) => setNotes(event.target.value)}
-                    placeholder={t(
-                        'page.post_dated_checks.form.notes_placeholder',
-                    )}
-                />
-            </FinanceField>
+                id="pdc-notes"
+                value={notes}
+                onChange={setNotes}
+                placeholder={t('page.post_dated_checks.form.notes_placeholder')}
+            />
 
-            {error ? (
-                <p role="alert" className="text-sm text-destructive">
-                    {error}
-                </p>
-            ) : null}
+            <FinanceFormError message={error} />
         </FinanceFormDialog>
     );
 }

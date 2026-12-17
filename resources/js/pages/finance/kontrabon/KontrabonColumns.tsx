@@ -1,10 +1,14 @@
 'use client';
 
 import {
-    LabelText,
-    type TranslatableLabel,
-} from '@/components/common/TranslatedText';
-import { formatCurrency, formatDate } from '@/utils/formatters';
+    FinanceAmountCell,
+    FinanceCounterpartyCell,
+    FinanceDateCell,
+    financeActionsColumn,
+    financeColumn,
+    financeColumnLabel,
+} from '@/components/finance/finance-columns';
+import { formatCurrency } from '@/utils/formatters';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
     KontrabonDirectionBadge,
@@ -17,197 +21,101 @@ import {
     type Kontrabon,
 } from './kontrabon-helpers';
 
-const label = (key: string, fallback: string): TranslatableLabel => ({
-    key,
-    fallback,
-});
+const label = (key: string, fallback: string) =>
+    financeColumnLabel('page.kontrabon', key, fallback);
+
+const itemCount = (item: Kontrabon) => item.items_count ?? item.items.length;
 
 export function createKontrabonColumns(): ColumnDef<Kontrabon>[] {
-    const documentNumberLabel = label(
-        'page.kontrabon.column.document_number',
-        'Document No.',
-    );
-    const counterpartyLabel = label(
-        'page.kontrabon.column.counterparty',
-        'Counterparty',
-    );
-    const directionLabel = label(
-        'page.kontrabon.column.direction',
-        'Direction',
-    );
-    const documentDateLabel = label(
-        'page.kontrabon.column.document_date',
-        'Document Date',
-    );
-    const agreedDueDateLabel = label(
-        'page.kontrabon.column.agreed_due_date',
-        'Agreed Due Date',
-    );
-    const itemCountLabel = label(
-        'page.kontrabon.column.item_count',
-        'Invoices / Bills',
-    );
-    const totalAmountLabel = label(
-        'page.kontrabon.column.total_amount',
-        'Total Amount',
-    );
-    const statusLabel = label('page.kontrabon.column.status', 'Status');
-
     return [
-        {
+        financeColumn<Kontrabon>({
             id: 'document_number',
+            label: label('document_number', 'Document No.'),
             accessorKey: 'kontrabon_number',
-            header: () => <LabelText label={documentNumberLabel} />,
-            meta: {
-                headerLabel: documentNumberLabel,
-                mobileLabel: documentNumberLabel,
-                mobile: 'title',
-                identity: true,
-            },
-            cell: ({ row }) => (
+            mobile: 'title',
+            identity: true,
+            cell: (item) => (
                 <div className="max-w-56 min-w-0">
                     <div
                         className="truncate font-medium text-foreground"
-                        title={row.original.kontrabon_number}
+                        title={item.kontrabon_number}
                     >
-                        {row.original.kontrabon_number}
+                        {item.kontrabon_number}
                     </div>
-                    {row.original.reference_number ? (
+                    {item.reference_number ? (
                         <div className="truncate text-xs text-muted-foreground">
-                            {row.original.reference_number}
+                            {item.reference_number}
                         </div>
                     ) : null}
                 </div>
             ),
-        },
-        {
+        }),
+        financeColumn<Kontrabon>({
             id: 'counterparty',
-            accessorFn: (row) => kontrabonCounterparty(row),
-            header: () => <LabelText label={counterpartyLabel} />,
-            meta: {
-                headerLabel: counterpartyLabel,
-                mobileLabel: counterpartyLabel,
-                mobile: 'subtitle',
-            },
-            cell: ({ row }) => (
-                <span className="flex max-w-56 min-w-0 flex-col max-md:max-w-none">
-                    <span className="truncate">
-                        {kontrabonCounterparty(row.original)}
-                    </span>
-                    {row.original.branch?.name ? (
-                        <span className="truncate text-xs text-muted-foreground">
-                            {row.original.branch.name}
-                        </span>
-                    ) : null}
-                </span>
+            label: label('counterparty', 'Counterparty'),
+            accessorFn: kontrabonCounterparty,
+            mobile: 'subtitle',
+            cell: (item) => (
+                <FinanceCounterpartyCell
+                    name={kontrabonCounterparty(item)}
+                    branchName={item.branch?.name}
+                />
             ),
-        },
-        {
+        }),
+        financeColumn<Kontrabon>({
             id: 'direction',
+            label: label('direction', 'Direction'),
             accessorKey: 'type',
-            header: () => <LabelText label={directionLabel} />,
-            meta: {
-                headerLabel: directionLabel,
-                mobileLabel: directionLabel,
-                mobile: 'badge',
-            },
-            cell: ({ row }) => (
-                <KontrabonDirectionBadge direction={row.original.type} />
-            ),
-        },
-        {
+            mobile: 'badge',
+            cell: (item) => <KontrabonDirectionBadge direction={item.type} />,
+        }),
+        financeColumn<Kontrabon>({
             id: 'document_date',
-            accessorFn: (row) => kontrabonDocumentDate(row),
-            header: () => <LabelText label={documentDateLabel} />,
-            meta: {
-                headerLabel: documentDateLabel,
-                mobileLabel: documentDateLabel,
-                mobile: 'detail',
-            },
-            cell: ({ row }) => (
-                <span className="text-xs whitespace-nowrap">
-                    {formatDate(kontrabonDocumentDate(row.original), {
-                        fallback: '—',
-                    })}
-                </span>
+            label: label('document_date', 'Document Date'),
+            accessorFn: kontrabonDocumentDate,
+            mobile: 'detail',
+            cell: (item) => (
+                <FinanceDateCell value={kontrabonDocumentDate(item)} />
             ),
-        },
-        {
+        }),
+        financeColumn<Kontrabon>({
             id: 'agreed_due_date',
+            label: label('agreed_due_date', 'Agreed Due Date'),
             accessorKey: 'agreed_due_date',
-            header: () => <LabelText label={agreedDueDateLabel} />,
-            meta: {
-                headerLabel: agreedDueDateLabel,
-                mobileLabel: agreedDueDateLabel,
-                mobile: 'detail',
-            },
-            cell: ({ row }) => (
-                <span className="text-xs whitespace-nowrap">
-                    {formatDate(row.original.agreed_due_date, {
-                        fallback: '—',
-                    })}
-                </span>
-            ),
-        },
-        {
+            mobile: 'detail',
+            cell: (item) => <FinanceDateCell value={item.agreed_due_date} />,
+        }),
+        financeColumn<Kontrabon>({
             id: 'item_count',
-            accessorFn: (row) => row.items_count ?? row.items.length,
-            header: () => (
-                <div className="text-right">
-                    <LabelText label={itemCountLabel} />
-                </div>
-            ),
-            meta: {
-                headerLabel: itemCountLabel,
-                mobileLabel: itemCountLabel,
-                mobile: 'detail',
-                numeric: true,
-                align: 'right',
-            },
-            cell: ({ row }) => (
+            label: label('item_count', 'Invoices / Bills'),
+            accessorFn: itemCount,
+            mobile: 'detail',
+            numeric: true,
+            cell: (item) => (
                 <div className="text-right text-sm tabular-nums">
-                    {row.original.items_count ?? row.original.items.length}
+                    {itemCount(item)}
                 </div>
             ),
-        },
-        {
+        }),
+        financeColumn<Kontrabon>({
             id: 'total_amount',
-            accessorFn: (row) => kontrabonTotalAmount(row),
-            header: () => (
-                <div className="text-right">
-                    <LabelText label={totalAmountLabel} />
-                </div>
+            label: label('total_amount', 'Total Amount'),
+            accessorFn: kontrabonTotalAmount,
+            mobile: 'amount',
+            numeric: true,
+            cell: (item) => (
+                <FinanceAmountCell>
+                    {formatCurrency(kontrabonTotalAmount(item))}
+                </FinanceAmountCell>
             ),
-            meta: {
-                headerLabel: totalAmountLabel,
-                mobileLabel: totalAmountLabel,
-                mobile: 'amount',
-                numeric: true,
-                align: 'right',
-            },
-            cell: ({ row }) => (
-                <div className="text-right font-medium whitespace-nowrap tabular-nums">
-                    {formatCurrency(kontrabonTotalAmount(row.original))}
-                </div>
-            ),
-        },
-        {
+        }),
+        financeColumn<Kontrabon>({
             id: 'status',
+            label: label('status', 'Status'),
             accessorKey: 'status',
-            header: () => <LabelText label={statusLabel} />,
-            meta: {
-                headerLabel: statusLabel,
-                mobileLabel: statusLabel,
-                mobile: 'badge',
-            },
-            cell: ({ row }) => (
-                <KontrabonStatusBadge status={row.original.status} />
-            ),
-        },
-        {
-            id: 'actions',
-            enableHiding: false,
-            size: 56,
-        },
+            mobile: 'badge',
+            cell: (item) => <KontrabonStatusBadge status={item.status} />,
+        }),
+        financeActionsColumn<Kontrabon>(),
     ];
 }

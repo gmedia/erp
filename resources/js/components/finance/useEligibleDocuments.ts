@@ -3,6 +3,11 @@ import { useQuery } from '@tanstack/react-query';
 
 export type FinanceDirection = 'receivable' | 'payable';
 
+export const FINANCE_DIRECTIONS: readonly FinanceDirection[] = [
+    'receivable',
+    'payable',
+];
+
 export interface EligibleDocument {
     id: number;
     number: string;

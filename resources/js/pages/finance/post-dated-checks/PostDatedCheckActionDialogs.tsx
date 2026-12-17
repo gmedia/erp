@@ -5,8 +5,10 @@ import { FilterDatePicker } from '@/components/common/FilterDatePicker';
 import {
     FinanceField,
     FinanceFormDialog,
+    FinanceFormError,
+    FinanceTextareaField,
+    type FinanceDialogProps,
 } from '@/components/finance/FinanceFormDialog';
-import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/contexts/i18n-context';
 import { toDateInputValue } from '@/utils/date-format';
 import { useState } from 'react';
@@ -18,7 +20,20 @@ type BankAccountOption = {
     name: string;
 };
 
+type BankDateAction = 'deposit' | 'clear';
+
+type BankDateDialogProps = Readonly<
+    FinanceDialogProps & { check: PostDatedCheck }
+>;
+
 const BANK_ACCOUNT_URL = '/api/accounts?is_active=1&has_children=0';
+
+// Setor dan cairkan sama-sama meminta tanggal + akun bank; hanya nama kolom
+// payload dan id input tanggal yang berbeda.
+const BANK_DATE_ACTIONS = {
+    deposit: { dateField: 'deposited_at', dateInputId: 'pdc-deposited-at' },
+    clear: { dateField: 'cleared_date', dateInputId: 'pdc-cleared-date' },
+} as const;
 
 function bankAccountLabel(account: BankAccountOption): string {
     return `${account.code} — ${account.name}`;
@@ -28,64 +43,58 @@ function defaultBankAccountId(check: PostDatedCheck): string {
     return check.bank_account ? String(check.bank_account.id) : '';
 }
 
-export function PostDatedCheckDepositDialog({
+function PostDatedCheckBankDateDialog({
+    action,
     check,
     isSaving,
     onClose,
     onSubmit,
-}: Readonly<{
-    check: PostDatedCheck;
-    isSaving: boolean;
-    onClose: () => void;
-    onSubmit: (payload: Record<string, unknown>) => void;
-}>) {
+}: BankDateDialogProps & Readonly<{ action: BankDateAction }>) {
     const { t } = useTranslation();
-    const [depositedAt, setDepositedAt] = useState(
-        toDateInputValue(new Date()),
-    );
+    const { dateField, dateInputId } = BANK_DATE_ACTIONS[action];
+    const prefix = `page.post_dated_checks.${action}`;
+    const [date, setDate] = useState(toDateInputValue(new Date()));
     const [bankAccountId, setBankAccountId] = useState(
         defaultBankAccountId(check),
     );
     const [error, setError] = useState<string | null>(null);
 
     const handleSubmit = () => {
-        if (depositedAt === '' || bankAccountId === '') {
-            setError(t('page.post_dated_checks.deposit.required'));
+        if (date === '' || bankAccountId === '') {
+            setError(t(`${prefix}.required`));
 
             return;
         }
 
         setError(null);
         onSubmit({
-            deposited_at: depositedAt,
+            [dateField]: date,
             bank_account_id: Number(bankAccountId),
         });
     };
 
     return (
         <FinanceFormDialog
-            title={t('page.post_dated_checks.deposit.title')}
-            description={t('page.post_dated_checks.deposit.description')}
+            title={t(`${prefix}.title`)}
+            description={t(`${prefix}.description`)}
             isSaving={isSaving}
             onClose={onClose}
             onSubmit={handleSubmit}
             size="md"
-            submitLabel={t('page.post_dated_checks.deposit.submit')}
+            submitLabel={t(`${prefix}.submit`)}
         >
             <div className="grid gap-4 sm:grid-cols-2">
                 <FinanceField
-                    label={t('page.post_dated_checks.deposit.deposited_at')}
-                    htmlFor="pdc-deposited-at"
+                    label={t(`${prefix}.${dateField}`)}
+                    htmlFor={dateInputId}
                 >
                     <FilterDatePicker
-                        id="pdc-deposited-at"
-                        value={depositedAt}
-                        onChange={(event) => setDepositedAt(event.target.value)}
+                        id={dateInputId}
+                        value={date}
+                        onChange={(event) => setDate(event.target.value)}
                     />
                 </FinanceField>
-                <FinanceField
-                    label={t('page.post_dated_checks.deposit.bank_account')}
-                >
+                <FinanceField label={t(`${prefix}.bank_account`)}>
                     <AsyncSelect<BankAccountOption>
                         value={bankAccountId}
                         onValueChange={(value) => {
@@ -94,131 +103,34 @@ export function PostDatedCheckDepositDialog({
                         }}
                         url={BANK_ACCOUNT_URL}
                         labelFn={bankAccountLabel}
-                        placeholder={t(
-                            'page.post_dated_checks.deposit.select_bank_account',
-                        )}
+                        placeholder={t(`${prefix}.select_bank_account`)}
                         initialLabel={
                             check.bank_account
-                                ? bankAccountLabel({
-                                      id: check.bank_account.id,
-                                      code: check.bank_account.code,
-                                      name: check.bank_account.name,
-                                  })
+                                ? bankAccountLabel(check.bank_account)
                                 : undefined
                         }
                     />
                 </FinanceField>
             </div>
 
-            {error ? (
-                <p role="alert" className="text-sm text-destructive">
-                    {error}
-                </p>
-            ) : null}
+            <FinanceFormError message={error} />
         </FinanceFormDialog>
     );
 }
 
-export function PostDatedCheckClearDialog({
-    check,
-    isSaving,
-    onClose,
-    onSubmit,
-}: Readonly<{
-    check: PostDatedCheck;
-    isSaving: boolean;
-    onClose: () => void;
-    onSubmit: (payload: Record<string, unknown>) => void;
-}>) {
-    const { t } = useTranslation();
-    const [clearedDate, setClearedDate] = useState(
-        toDateInputValue(new Date()),
-    );
-    const [bankAccountId, setBankAccountId] = useState(
-        defaultBankAccountId(check),
-    );
-    const [error, setError] = useState<string | null>(null);
+export function PostDatedCheckDepositDialog(props: BankDateDialogProps) {
+    return <PostDatedCheckBankDateDialog action="deposit" {...props} />;
+}
 
-    const handleSubmit = () => {
-        if (clearedDate === '' || bankAccountId === '') {
-            setError(t('page.post_dated_checks.clear.required'));
-
-            return;
-        }
-
-        setError(null);
-        onSubmit({
-            cleared_date: clearedDate,
-            bank_account_id: Number(bankAccountId),
-        });
-    };
-
-    return (
-        <FinanceFormDialog
-            title={t('page.post_dated_checks.clear.title')}
-            description={t('page.post_dated_checks.clear.description')}
-            isSaving={isSaving}
-            onClose={onClose}
-            onSubmit={handleSubmit}
-            size="md"
-            submitLabel={t('page.post_dated_checks.clear.submit')}
-        >
-            <div className="grid gap-4 sm:grid-cols-2">
-                <FinanceField
-                    label={t('page.post_dated_checks.clear.cleared_date')}
-                    htmlFor="pdc-cleared-date"
-                >
-                    <FilterDatePicker
-                        id="pdc-cleared-date"
-                        value={clearedDate}
-                        onChange={(event) => setClearedDate(event.target.value)}
-                    />
-                </FinanceField>
-                <FinanceField
-                    label={t('page.post_dated_checks.clear.bank_account')}
-                >
-                    <AsyncSelect<BankAccountOption>
-                        value={bankAccountId}
-                        onValueChange={(value) => {
-                            setBankAccountId(value);
-                            setError(null);
-                        }}
-                        url={BANK_ACCOUNT_URL}
-                        labelFn={bankAccountLabel}
-                        placeholder={t(
-                            'page.post_dated_checks.clear.select_bank_account',
-                        )}
-                        initialLabel={
-                            check.bank_account
-                                ? bankAccountLabel({
-                                      id: check.bank_account.id,
-                                      code: check.bank_account.code,
-                                      name: check.bank_account.name,
-                                  })
-                                : undefined
-                        }
-                    />
-                </FinanceField>
-            </div>
-
-            {error ? (
-                <p role="alert" className="text-sm text-destructive">
-                    {error}
-                </p>
-            ) : null}
-        </FinanceFormDialog>
-    );
+export function PostDatedCheckClearDialog(props: BankDateDialogProps) {
+    return <PostDatedCheckBankDateDialog action="clear" {...props} />;
 }
 
 export function PostDatedCheckBounceDialog({
     isSaving,
     onClose,
     onSubmit,
-}: Readonly<{
-    isSaving: boolean;
-    onClose: () => void;
-    onSubmit: (payload: Record<string, unknown>) => void;
-}>) {
+}: Readonly<FinanceDialogProps>) {
     const { t } = useTranslation();
     const [bouncedDate, setBouncedDate] = useState(
         toDateInputValue(new Date()),
@@ -260,25 +172,17 @@ export function PostDatedCheckBounceDialog({
                     onChange={(event) => setBouncedDate(event.target.value)}
                 />
             </FinanceField>
-            <FinanceField
+            <FinanceTextareaField
                 label={t('page.post_dated_checks.bounce.bounce_reason')}
-                htmlFor="pdc-bounce-reason"
-            >
-                <Textarea
-                    id="pdc-bounce-reason"
-                    value={reason}
-                    onChange={(event) => setReason(event.target.value)}
-                    placeholder={t(
-                        'page.post_dated_checks.bounce.bounce_reason_placeholder',
-                    )}
-                />
-            </FinanceField>
+                id="pdc-bounce-reason"
+                value={reason}
+                onChange={setReason}
+                placeholder={t(
+                    'page.post_dated_checks.bounce.bounce_reason_placeholder',
+                )}
+            />
 
-            {error ? (
-                <p role="alert" className="text-sm text-destructive">
-                    {error}
-                </p>
-            ) : null}
+            <FinanceFormError message={error} />
         </FinanceFormDialog>
     );
 }

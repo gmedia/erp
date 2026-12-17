@@ -4,9 +4,11 @@ import { FilterDatePicker } from '@/components/common/FilterDatePicker';
 import {
     FinanceField,
     FinanceFormDialog,
+    FinanceFormError,
+    FinanceTextareaField,
+    type FinanceDialogProps,
 } from '@/components/finance/FinanceFormDialog';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/contexts/i18n-context';
 import { toDateInputValue } from '@/utils/date-format';
 import { useState } from 'react';
@@ -28,12 +30,7 @@ export function KontrabonAcknowledgeDialog({
     isSaving,
     onClose,
     onSubmit,
-}: Readonly<{
-    kontrabon: Kontrabon;
-    isSaving: boolean;
-    onClose: () => void;
-    onSubmit: (payload: Record<string, unknown>) => void;
-}>) {
+}: Readonly<FinanceDialogProps & { kontrabon: Kontrabon }>) {
     const { t } = useTranslation();
     const [receiptDate, setReceiptDate] = useState(
         toDateInputValue(new Date()),
@@ -137,23 +134,15 @@ export function KontrabonAcknowledgeDialog({
                 </FinanceField>
             </div>
 
-            <FinanceField
+            <FinanceTextareaField
                 label={t('page.kontrabon.ack.notes')}
-                htmlFor="kontrabon-ack-notes"
-            >
-                <Textarea
-                    id="kontrabon-ack-notes"
-                    value={notes}
-                    onChange={(event) => setNotes(event.target.value)}
-                    placeholder={t('page.kontrabon.ack.notes_placeholder')}
-                />
-            </FinanceField>
+                id="kontrabon-ack-notes"
+                value={notes}
+                onChange={setNotes}
+                placeholder={t('page.kontrabon.ack.notes_placeholder')}
+            />
 
-            {error ? (
-                <p role="alert" className="text-sm text-destructive">
-                    {error}
-                </p>
-            ) : null}
+            <FinanceFormError message={error} />
         </FinanceFormDialog>
     );
 }
