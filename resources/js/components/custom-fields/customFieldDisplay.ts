@@ -14,6 +14,12 @@ export function formatCustomFieldValue(
         return value ? yesLabel : noLabel;
     }
 
+    if (definition.type === 'multi_select') {
+        return Array.isArray(value) && value.length > 0
+            ? value.map(String).join(', ')
+            : '-';
+    }
+
     if (definition.type === 'decimal' || definition.type === 'number') {
         const numeric = Number(value);
 
@@ -22,6 +28,10 @@ export function formatCustomFieldValue(
                   maximumFractionDigits: definition.type === 'decimal' ? 6 : 0,
               })
             : String(value);
+    }
+
+    if (definition.type === 'calculated') {
+        return String(value);
     }
 
     if (definition.type === 'date') {

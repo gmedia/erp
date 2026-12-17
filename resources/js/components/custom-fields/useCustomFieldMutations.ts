@@ -1,5 +1,6 @@
 'use client';
 
+import { ENTITY_CUSTOM_FIELD_DEFINITIONS_KEY } from '@/components/custom-fields/useEntityCustomFieldDefinitions';
 import { useOptionalTranslation } from '@/contexts/i18n-context';
 import axios from '@/lib/axios';
 import type {
@@ -34,6 +35,9 @@ export function useCustomFieldMutations(onSaved: () => void) {
         onSuccess: (_data, vars) => {
             void queryClient.invalidateQueries({
                 queryKey: CUSTOM_FIELD_QUERY_KEY,
+            });
+            void queryClient.invalidateQueries({
+                queryKey: [ENTITY_CUSTOM_FIELD_DEFINITIONS_KEY],
             });
             toast.success(
                 translateOr(
