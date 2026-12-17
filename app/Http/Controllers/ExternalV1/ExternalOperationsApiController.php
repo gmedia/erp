@@ -4,11 +4,15 @@ namespace App\Http\Controllers\ExternalV1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\ExternalV1\Concerns\ReadsExternalApiRequests;
+use App\Http\Requests\ExternalV1\ExternalListRequest;
 use App\Models\ApiKey;
 use App\Models\CustomerSubscription;
 use App\Models\ProductionOrder;
 use App\Models\Project;
+use App\Support\ApiKeys\ExternalOpenApiSchema;
 use App\Support\ApiKeys\FieldAllowlistFilter;
+use Dedoc\Scramble\Attributes\IgnoreParam;
+use Dedoc\Scramble\Attributes\Response as OpenApiResponse;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,7 +29,10 @@ class ExternalOperationsApiController extends Controller
 {
     use ReadsExternalApiRequests;
 
-    public function subscriptions(Request $request): JsonResponse
+    #[OpenApiResponse(status: 200, description: 'Daftar langganan pelanggan yang dapat dilihat API key.', type: ExternalOpenApiSchema::SUBSCRIPTIONS_LIST)]
+    #[IgnoreParam('product_code')]
+    #[IgnoreParam('warehouse_code')]
+    public function subscriptions(ExternalListRequest $request): JsonResponse
     {
         $apiKey = $this->apiKey($request);
 
@@ -39,6 +46,7 @@ class ExternalOperationsApiController extends Controller
         return $this->respond($paginator, fn (CustomerSubscription $s): array => $this->subscriptionRow($apiKey, $s));
     }
 
+    #[OpenApiResponse(status: 200, description: 'Detail langganan pelanggan berdasarkan ULID.', type: ExternalOpenApiSchema::SUBSCRIPTIONS_DETAIL)]
     public function subscription(Request $request, string $ulid): JsonResponse
     {
         $apiKey = $this->apiKey($request);
@@ -47,7 +55,10 @@ class ExternalOperationsApiController extends Controller
         return response()->json(['data' => $this->subscriptionRow($apiKey, $subscription ?? throw new NotFoundHttpException)]);
     }
 
-    public function productionOrders(Request $request): JsonResponse
+    #[OpenApiResponse(status: 200, description: 'Daftar perintah produksi yang dapat dilihat API key.', type: ExternalOpenApiSchema::PRODUCTION_ORDERS_LIST)]
+    #[IgnoreParam('product_code')]
+    #[IgnoreParam('warehouse_code')]
+    public function productionOrders(ExternalListRequest $request): JsonResponse
     {
         $apiKey = $this->apiKey($request);
 
@@ -60,6 +71,7 @@ class ExternalOperationsApiController extends Controller
         return $this->respond($paginator, fn (ProductionOrder $o): array => $this->productionOrderRow($apiKey, $o));
     }
 
+    #[OpenApiResponse(status: 200, description: 'Detail perintah produksi berdasarkan ULID.', type: ExternalOpenApiSchema::PRODUCTION_ORDERS_DETAIL)]
     public function productionOrder(Request $request, string $ulid): JsonResponse
     {
         $apiKey = $this->apiKey($request);
@@ -68,7 +80,10 @@ class ExternalOperationsApiController extends Controller
         return response()->json(['data' => $this->productionOrderRow($apiKey, $order ?? throw new NotFoundHttpException)]);
     }
 
-    public function projects(Request $request): JsonResponse
+    #[OpenApiResponse(status: 200, description: 'Daftar proyek yang dapat dilihat API key.', type: ExternalOpenApiSchema::PROJECTS_LIST)]
+    #[IgnoreParam('product_code')]
+    #[IgnoreParam('warehouse_code')]
+    public function projects(ExternalListRequest $request): JsonResponse
     {
         $apiKey = $this->apiKey($request);
 
@@ -83,6 +98,7 @@ class ExternalOperationsApiController extends Controller
         return $this->respond($paginator, fn (Project $p): array => $this->projectRow($apiKey, $p));
     }
 
+    #[OpenApiResponse(status: 200, description: 'Detail proyek berdasarkan ULID.', type: ExternalOpenApiSchema::PROJECTS_DETAIL)]
     public function project(Request $request, string $ulid): JsonResponse
     {
         $apiKey = $this->apiKey($request);

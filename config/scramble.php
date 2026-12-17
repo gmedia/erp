@@ -1,13 +1,15 @@
 <?php
 
 use Dedoc\Scramble\Http\Middleware\RestrictedDocsAccess;
+use Dedoc\Scramble\OpenApiVersion;
 
 return [
     /*
-     * Your API path. By default, all routes starting with this path will be added to the docs.
-     * If you need to change this behavior, you can add your custom routes resolver using `Scramble::routes()`.
+     * Dokumentasi OpenAPI dikunci ke API eksternal v1 (T7B1-PR1, #1579). Resolver rute eksplisit
+     * didaftarkan di AppServiceProvider dan rute docs bawaan Scramble dimatikan; jangan perluas
+     * api_path ini ke seluruh `/api` agar route SPA internal tidak pernah bocor ke spesifikasi.
      */
-    'api_path' => 'api',
+    'api_path' => 'api/external/v1',
 
     /*
      * Your API domain. By default, app domain is used. This is also a part of the default API routes
@@ -20,6 +22,8 @@ return [
      */
     'export_path' => 'api.json',
 
+    'openapi_version' => OpenApiVersion::V3_1,
+
     'info' => [
         /*
          * API version.
@@ -29,7 +33,7 @@ return [
         /*
          * Description rendered on the home page of the API documentation (`/docs/api`).
          */
-        'description' => '',
+        'description' => 'Scoped external API v1 for third-party integrations.',
     ],
 
     /*
@@ -87,8 +91,8 @@ return [
      *
      * ```php
      * 'servers' => [
-     *     'Live' => 'api',
-     *     'Prod' => 'https://scramble.dedoc.co/api',
+     *     'Live' => 'api/external/v1',
+     *     'Prod' => 'https://erp.example.com/api/external/v1',
      * ],
      * ```
      */

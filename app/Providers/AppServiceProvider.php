@@ -20,11 +20,15 @@ use App\Services\Webhooks\WebhookDnsResolver;
 use App\Support\BrandingStorage;
 use App\Support\DocumentNumberResolver;
 use App\Support\I18n\ModularFileLoader;
+use Dedoc\Scramble\Scramble;
+use Dedoc\Scramble\Support\Generator\OpenApi;
+use Dedoc\Scramble\Support\Generator\SecurityScheme;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Translation\Loader;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -65,6 +69,8 @@ class AppServiceProvider extends ServiceProvider
                 default => $app->make(LogPushSender::class),
             };
         });
+
+        $this->registerExternalOpenApi();
     }
 
     /**
@@ -422,5 +428,47 @@ class AppServiceProvider extends ServiceProvider
             'mail_from_address' => 'mail.from.address',
             'mail_from_name' => 'mail.from.name',
         ];
+    }
+
+    /**
+     * Kunci dokumentasi Scramble ke `/api/external/v1` saja (T7B1-PR1, #1579).
+     *
+     * Didaftarkan di register() agar `Scramble::ignoreDefaultRoutes()` sudah terbaca saat
+     * ScrambleServiceProvider::bootingPackage() mendaftarkan route `/docs/api` bawaannya.
+     * Endpoint spesifikasi yang sah adalah `GET /api/api-keys/openapi.json` (izin `api_key`).
+     */
+    private function registerExternalOpenApi(): void
+    {
+        Scramble::ignoreDefaultRoutes();
+        Scramble::routes(fn (Route $route): bool => str_starts_with($route->uri(), 'api/external/v1/'));
+
+        Scramble::afterOpenApiGenerated(function (OpenApi $openApi): void {
+            $openApi->info->title = $this->externalOpenApiCompanyName();
+
+            $openApi->secure(
+                SecurityScheme::http('bearer', 'Scoped API Key')
+                    ->as('bearerAuth')
+                    ->setDescription('Scoped API key sent as `Authorization: Bearer erp_live_...`.'),
+            );
+
+            $openApi->secure(
+                SecurityScheme::apiKey('header', 'X-API-Key')
+                    ->as('apiKeyHeader')
+                    ->setDescription('Scoped API key sent through the `X-API-Key` header.'),
+            );
+        });
+    }
+
+    private function externalOpenApiCompanyName(): string
+    {
+        try {
+            $name = Setting::get('company_name');
+        } catch (Throwable) {
+            $name = null;
+        }
+
+        return is_string($name) && trim($name) !== ''
+            ? $name
+            : (string) config('app.name');
     }
 }

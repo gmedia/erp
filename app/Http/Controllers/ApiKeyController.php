@@ -14,6 +14,8 @@ use App\Support\Access\BranchScopeResolver;
 use App\Support\ApiKeys\ApiKeyAccess;
 use App\Support\ApiKeys\FieldAllowlistFilter;
 use Closure;
+use Dedoc\Scramble\Generator;
+use Dedoc\Scramble\Scramble;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -125,6 +127,22 @@ class ApiKeyController extends Controller
         $this->ensureInScope($request, $apiKey);
 
         return $this->destroyModel($apiKey);
+    }
+
+    /**
+     * Spesifikasi OpenAPI 3.1 API eksternal v1 (T7B1-PR1, #1579).
+     *
+     * Hanya route `/api/external/v1/*` yang didokumentasikan; route SPA internal tidak pernah ikut.
+     * Endpoint ini berada di balik `permission:api_key,true` (route `routes/api/api-keys.php`).
+     */
+    public function openApiSpec(Generator $generator): JsonResponse
+    {
+        $config = Scramble::configure();
+
+        return response()->json(
+            $generator->generate($config)->spec($config->openApiVersion()),
+            options: JSON_PRETTY_PRINT,
+        );
     }
 
     /**
