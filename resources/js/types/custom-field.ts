@@ -1,4 +1,4 @@
-/** Sumber kebenaran: App\Models\CustomFieldDefinition (T6A-PR1, #1413). */
+/** Sumber kebenaran: App\Models\CustomFieldDefinition (T6A-PR1, #1413; v2 #1637). */
 export const CUSTOM_FIELD_TYPES = [
     'text',
     'number',
@@ -7,6 +7,9 @@ export const CUSTOM_FIELD_TYPES = [
     'boolean',
     'select',
     'relation',
+    'multi_select',
+    'lookup',
+    'calculated',
 ] as const;
 
 export type CustomFieldType = (typeof CUSTOM_FIELD_TYPES)[number];
@@ -21,6 +24,12 @@ export const CUSTOM_FIELD_ENTITIES = [
     'delivery_orders',
     'purchase_orders',
     'sales_orders',
+    'customer_invoices',
+    'supplier_bills',
+    'projects',
+    'production_orders',
+    'crm_leads',
+    'journal_entries',
 ] as const;
 
 export type CustomFieldEntity = (typeof CUSTOM_FIELD_ENTITIES)[number];
@@ -34,9 +43,24 @@ export const CUSTOM_FIELD_VALIDATION_KEYS: Partial<
     date: ['min_date', 'max_date'],
 };
 
+export const CUSTOM_FIELD_VISIBILITY_OPERATORS = [
+    'eq',
+    'neq',
+    'in',
+    'truthy',
+    'falsy',
+] as const;
+
+export type CustomFieldVisibilityOperator =
+    (typeof CUSTOM_FIELD_VISIBILITY_OPERATORS)[number];
+
 export interface CustomFieldOptions {
     values?: string[];
     entity?: CustomFieldEntity;
+    source_field_code?: string;
+    target_attribute?: string;
+    formula?: string;
+    scale?: number;
 }
 
 export interface CustomFieldValidation {
@@ -49,6 +73,12 @@ export interface CustomFieldValidation {
     max_date?: string;
 }
 
+export interface CustomFieldVisibilityRule {
+    field_code: string;
+    operator: CustomFieldVisibilityOperator;
+    value?: string | number | boolean | string[] | null;
+}
+
 export interface CustomFieldDefinition {
     id: number;
     ulid: string;
@@ -59,6 +89,7 @@ export interface CustomFieldDefinition {
     type: CustomFieldType;
     options: CustomFieldOptions | null;
     validation: CustomFieldValidation | null;
+    visibility_rule: CustomFieldVisibilityRule | null;
     required: boolean;
     is_active: boolean;
     sort_order: number;
@@ -73,6 +104,7 @@ export interface CustomFieldDefinitionPayload {
     type: CustomFieldType;
     options?: CustomFieldOptions | null;
     validation?: CustomFieldValidation | null;
+    visibility_rule?: CustomFieldVisibilityRule | null;
     required: boolean;
     is_active: boolean;
     sort_order: number;

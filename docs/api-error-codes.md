@@ -664,6 +664,10 @@ Catatan: rotasi/pola/pengajuan milik perusahaan lain disembunyikan 404 (`hidesFo
 | `custom_field.in_use` | 422 | `DELETE /api/custom-field-definitions/{custom_field}` | This custom field still has values and cannot be deleted. Remove the values first. |
 | `custom_field.entity_unsupported` | 422 | `GET/PUT /api/custom-field-values/{entity}/{entityId}` | This entity does not support custom fields. |
 | `custom_field.import_too_many_rows` | 422 | `POST /api/custom-field-definitions/import`, `POST /api/custom-field-values/import` | The file exceeds the import row limit. Split it into several files. |
+| `custom_fields.circular_dependency` | 422 | `POST /api/custom-field-definitions`, `PUT /api/custom-field-definitions/{custom_field}`, `POST /api/custom-field-definitions/import` | Circular field dependency detected. |
+| `custom_fields.invalid_formula` | 422 | `POST /api/custom-field-definitions`, `PUT /api/custom-field-definitions/{custom_field}` | The calculated field formula is invalid. |
+| `custom_fields.disallowed_lookup_attribute` | 422 | `POST /api/custom-field-definitions`, `PUT /api/custom-field-definitions/{custom_field}` | The lookup attribute is not allowed for this entity. |
+| `custom_fields.read_only_derived_field` | 422 | `PUT /api/custom-field-values/{entity}/{entityId}` | Derived custom fields cannot be written directly. |
 
 ## Field Sales Visit (T6C-FS-PR2, #1457)
 
