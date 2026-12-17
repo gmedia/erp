@@ -231,6 +231,8 @@ class DatabaseSeeder extends Seeder
             DemoAgingSeeder::class,
             // Kontrabon (zero-GL) dan Giro Mundur 3 tahap dengan jurnal statutori (T7B1-PR5, #1591).
             DemoKontrabonGiroSeeder::class,
+            // Jejak e-Meterai di semua tahap dan konfigurasi konektor nonaktif (T7B2-PR5, #1624).
+            DemoEmeteraiSeeder::class,
             // Normalisasi depresiasi aset (semua aset, termasuk kendaraan, sudah
             // ada) sebelum rekonsiliasi GL (W7-05). Harus sebelum GlExtendedSampleDataSeeder,
             // karena periode bulan yang diposting di sini ditutup di seeder tersebut (#423).
