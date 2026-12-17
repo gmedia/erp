@@ -45,7 +45,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@d59004228537ca90c8dca680592a08a675bf52b6 # v2
+        uses: shivammathur/setup-php@c6d6f3cc320db7bdc86b3152463562076219e17c # v2
         with:
           php-version: 8.4
           coverage: none
@@ -144,7 +144,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@d59004228537ca90c8dca680592a08a675bf52b6 # v2
+        uses: shivammathur/setup-php@c6d6f3cc320db7bdc86b3152463562076219e17c # v2
         with:
           php-version: 8.4
           tools: composer:v2
@@ -185,7 +185,7 @@ jobs:
         run: bash scripts/check-date-schemas.sh
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@d59004228537ca90c8dca680592a08a675bf52b6 # v2
+        uses: shivammathur/setup-php@c6d6f3cc320db7bdc86b3152463562076219e17c # v2
         with:
           php-version: 8.4
           tools: composer:v2
@@ -405,7 +405,7 @@ jobs:
 
       - name: Setup PHP
         if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
-        uses: shivammathur/setup-php@d59004228537ca90c8dca680592a08a675bf52b6 # v2
+        uses: shivammathur/setup-php@c6d6f3cc320db7bdc86b3152463562076219e17c # v2
         with:
           php-version: 8.4
           tools: composer:v2
@@ -653,7 +653,7 @@ jobs:
 
       - name: Setup PHP
         if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
-        uses: shivammathur/setup-php@d59004228537ca90c8dca680592a08a675bf52b6 # v2
+        uses: shivammathur/setup-php@c6d6f3cc320db7bdc86b3152463562076219e17c # v2
         with:
           php-version: 8.4
           tools: composer:v2
@@ -794,7 +794,7 @@ jobs:
           ref: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref_name }}
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@d59004228537ca90c8dca680592a08a675bf52b6 # v2
+        uses: shivammathur/setup-php@c6d6f3cc320db7bdc86b3152463562076219e17c # v2
         with:
           php-version: 8.4
           tools: composer:v2
@@ -1000,7 +1000,7 @@ jobs:
 
       - name: Setup PHP
         if: steps.select.outputs.count != '0'
-        uses: shivammathur/setup-php@d59004228537ca90c8dca680592a08a675bf52b6 # v2
+        uses: shivammathur/setup-php@c6d6f3cc320db7bdc86b3152463562076219e17c # v2
         with:
           php-version: 8.4
           tools: composer:v2
