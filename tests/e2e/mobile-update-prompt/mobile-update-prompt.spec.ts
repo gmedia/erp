@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import { login } from '../helpers';
 
 const DOWNLOAD_PAGE_URL = 'https://example.com/mobile-app';
@@ -9,6 +9,13 @@ interface MobileReleaseFixture {
     min_supported_version_code: number;
     download_page_url: string;
 }
+
+const OPTIONAL_UPDATE_RELEASE: MobileReleaseFixture = {
+    version_name: '2.0.0',
+    version_code: 101,
+    min_supported_version_code: 1,
+    download_page_url: DOWNLOAD_PAGE_URL,
+};
 
 interface NativeTestWindow extends Window {
     __ERP_MOBILE_UPDATE_E2E__?: { forceNative: boolean; versionCode: number };
@@ -45,6 +52,17 @@ async function prepareNativeApp(
     );
 }
 
+async function fulfillRelease(
+    route: Route,
+    release: MobileReleaseFixture,
+): Promise<void> {
+    await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: release }),
+    });
+}
+
 async function mockLatestRelease(
     page: Page,
     release: MobileReleaseFixture,
@@ -54,11 +72,7 @@ async function mockLatestRelease(
     await page.route('**/api/mobile-app/latest', async (route) => {
         requestCount += 1;
 
-        await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({ data: release }),
-        });
+        await fulfillRelease(route, release);
     });
 
     return { calls: () => requestCount };
@@ -187,5 +201,72 @@ test.describe('Mobile update prompt', () => {
             )
             .toEqual([{ url: DOWNLOAD_PAGE_URL, target: '_system' }]);
         await expect(dialog).toBeVisible();
+    });
+
+    test('native app retries the release check after an aborted request', async ({
+        page,
+    }) => {
+        // Log in as a web build first so only the dashboard loads below run the check.
+        await login(page);
+        await prepareNativeApp(page, 100);
+
+        let requestCount = 0;
+
+        await page.route('**/api/mobile-app/latest', async (route) => {
+            requestCount += 1;
+
+            if (requestCount === 1) {
+                // Same outcome as a navigation cancelling the in-flight request.
+                await route.abort('aborted');
+
+                return;
+            }
+
+            await fulfillRelease(route, OPTIONAL_UPDATE_RELEASE);
+        });
+
+        await page.goto('/dashboard');
+        await expect.poll(() => requestCount).toBe(1);
+
+        await page.reload();
+
+        await expect(page.getByTestId('mobile-update-banner')).toBeVisible();
+        expect(requestCount).toBe(2);
+    });
+
+    test('native app sends a single release request while a check is pending', async ({
+        page,
+    }) => {
+        await login(page);
+        await prepareNativeApp(page, 100);
+
+        let requestCount = 0;
+        let respond: () => void = () => undefined;
+        const responseGate = new Promise<void>((resolve) => {
+            respond = resolve;
+        });
+
+        await page.route('**/api/mobile-app/latest', async (route) => {
+            requestCount += 1;
+
+            await responseGate;
+            await fulfillRelease(route, OPTIONAL_UPDATE_RELEASE);
+        });
+
+        await page.goto('/dashboard');
+        await expect.poll(() => requestCount).toBe(1);
+
+        // The app returns to the foreground while the first check is pending.
+        await page.evaluate(async () => {
+            for (let index = 0; index < 3; index += 1) {
+                document.dispatchEvent(new Event('visibilitychange'));
+            }
+
+            await new Promise((resolve) => setTimeout(resolve, 100));
+        });
+        respond();
+
+        await expect(page.getByTestId('mobile-update-banner')).toBeVisible();
+        expect(requestCount).toBe(1);
     });
 });

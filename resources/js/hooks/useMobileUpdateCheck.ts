@@ -1,6 +1,6 @@
 import axios from '@/lib/axios';
 import { Capacitor } from '@capacitor/core';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 const LAST_CHECK_KEY = 'mobile_update_last_checked_at';
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -97,9 +97,10 @@ export function useMobileUpdateCheck() {
         mandatory: null,
     });
     const [optionalDismissed, setOptionalDismissed] = useState(false);
+    const inFlightRef = useRef(false);
 
     const checkForUpdate = useCallback(async (): Promise<void> => {
-        if (!isNativeMobileApp()) {
+        if (!isNativeMobileApp() || inFlightRef.current) {
             return;
         }
 
@@ -109,10 +110,17 @@ export function useMobileUpdateCheck() {
             return;
         }
 
-        markCheckedNow();
+        inFlightRef.current = true;
 
         try {
-            const response = await axios.get('/api/mobile-app/latest');
+            // Any HTTP answer (e.g. 404 while no release is active) completes the
+            // check; only a request that never got one must stay unrecorded.
+            const response = await axios.get('/api/mobile-app/latest', {
+                validateStatus: () => true,
+            });
+
+            markCheckedNow();
+
             const release = response.data?.data as
                 LatestMobileRelease | null | undefined;
 
@@ -142,7 +150,11 @@ export function useMobileUpdateCheck() {
                 mandatory: mandatory ? update : null,
             });
         } catch {
-            // Network failures and missing releases stay silent by design.
+            // Network failures stay silent by design. Nothing was recorded, so a
+            // request cut off by a navigation or a dropped connection is retried
+            // on the next trigger instead of waiting out the throttle window.
+        } finally {
+            inFlightRef.current = false;
         }
     }, []);
 
