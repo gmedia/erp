@@ -246,6 +246,7 @@ class DatabaseSeeder extends Seeder
             // Anggaran disusun setelah seluruh realisasi terposting agar variance
             // within/warning/over terisi (#603 butir 2).
             BudgetSampleDataSeeder::class,
+            DemoFinancialAnomalyAlertsSeeder::class,
             SecurityLogSampleDataSeeder::class,
             AuditLogSampleDataSeeder::class,
             // Halaman Unduh Aplikasi pada demo (#653); dilewati saat APP_ENV=production.
