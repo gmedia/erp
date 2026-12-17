@@ -1,9 +1,5 @@
 export type ProductionOrderStatus =
-    | 'draft'
-    | 'released'
-    | 'in_progress'
-    | 'completed'
-    | 'cancelled';
+    'draft' | 'released' | 'in_progress' | 'completed' | 'cancelled';
 
 export interface ProductionOrderNamedRef {
     id: number;

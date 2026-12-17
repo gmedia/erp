@@ -1,10 +1,7 @@
 export type PayrollComponentType = 'earning' | 'deduction' | 'benefit_in_kind';
 
 export type PayrollCalculationType =
-    | 'fixed'
-    | 'overtime'
-    | 'prorated'
-    | 'manual';
+    'fixed' | 'overtime' | 'prorated' | 'manual';
 
 export interface PayrollComponent {
     id: number;

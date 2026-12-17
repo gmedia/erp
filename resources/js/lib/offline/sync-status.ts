@@ -8,12 +8,7 @@
 import type { QueueStatus } from './queue';
 
 export type AggregateSyncState =
-    | 'offline'
-    | 'syncing'
-    | 'pending'
-    | 'conflict'
-    | 'failed'
-    | 'idle';
+    'offline' | 'syncing' | 'pending' | 'conflict' | 'failed' | 'idle';
 
 export interface SyncSummary {
     state: AggregateSyncState;
@@ -88,10 +83,7 @@ export function hasBlockingConflict(
 }
 
 export type SyncEntity =
-    | 'stocktake'
-    | 'goodsReceipt'
-    | 'fieldSales'
-    | 'unknown';
+    'stocktake' | 'goodsReceipt' | 'fieldSales' | 'unknown';
 
 const ENTITY_BY_PREFIX: ReadonlyArray<[string, SyncEntity]> = [
     ['/api/inventory-stocktakes/', 'stocktake'],

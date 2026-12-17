@@ -17,11 +17,7 @@ export interface LeaveType extends HrLeaveTypeRef {
 }
 
 export type LeaveRequestStatus =
-    | 'draft'
-    | 'pending_approval'
-    | 'approved'
-    | 'rejected'
-    | 'cancelled';
+    'draft' | 'pending_approval' | 'approved' | 'rejected' | 'cancelled';
 
 export interface LeaveRequest {
     id: number;

@@ -1,8 +1,5 @@
 export type WebhookDeliveryStatus =
-    | 'pending'
-    | 'delivered'
-    | 'failed'
-    | 'dead_letter';
+    'pending' | 'delivered' | 'failed' | 'dead_letter';
 
 export interface WebhookEndpoint {
     id: number;

@@ -23,9 +23,9 @@ function percent(value: string | null): string {
 
 type MoneyKey = Exclude<
     {
-        [K in keyof ProjectProfitabilityRow]: ProjectProfitabilityRow[K] extends string
-            ? K
-            : never;
+        [
+            K in keyof ProjectProfitabilityRow
+        ]: ProjectProfitabilityRow[K] extends string ? K : never;
     }[keyof ProjectProfitabilityRow],
     'ulid' | 'project_number' | 'name' | 'status' | 'billing_type'
 >;

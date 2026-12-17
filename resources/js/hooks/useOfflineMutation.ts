@@ -41,8 +41,7 @@ export interface OfflineMutationInput {
 }
 
 export type OfflineMutationResult<T> =
-    | { queued: false; data: T }
-    | { queued: true; clientMutationId: string };
+    { queued: false; data: T } | { queued: true; clientMutationId: string };
 
 export interface OfflineQueueStatus {
     pending: number;

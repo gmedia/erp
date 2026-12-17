@@ -162,8 +162,7 @@ export const periodClosingColumns: ColumnDef<PeriodClosing>[] = [
         size: 56,
         cell: ({ row, table }) => {
             const meta = table.options.meta as
-                | CustomTableMeta<PeriodClosing>
-                | undefined;
+                CustomTableMeta<PeriodClosing> | undefined;
             return (
                 <PeriodClosingRowActions
                     item={row.original}

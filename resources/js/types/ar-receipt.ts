@@ -1,19 +1,10 @@
 import { BaseEntity, SimpleEntity } from './entity';
 
 export type ArReceiptStatus =
-    | 'draft'
-    | 'confirmed'
-    | 'reconciled'
-    | 'cancelled'
-    | 'void';
+    'draft' | 'confirmed' | 'reconciled' | 'cancelled' | 'void';
 
 export type ArReceiptPaymentMethod =
-    | 'bank_transfer'
-    | 'cash'
-    | 'check'
-    | 'giro'
-    | 'credit_card'
-    | 'other';
+    'bank_transfer' | 'cash' | 'check' | 'giro' | 'credit_card' | 'other';
 
 export interface ArReceiptAllocation {
     id: number;

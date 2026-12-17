@@ -4,10 +4,7 @@ import { type TreasuryActionDefinition } from '@/components/treasury/useTreasury
 import { type CashAdvance } from '@/types/treasury';
 
 export type CashAdvanceAction =
-    | 'submit'
-    | 'disburse'
-    | 'return-excess'
-    | 'cancel';
+    'submit' | 'disburse' | 'return-excess' | 'cancel';
 
 export const CASH_ADVANCE_ENDPOINT = '/api/cash-advances';
 export const CASH_ADVANCE_ESS_ENDPOINT = '/api/ess/cash-advances';

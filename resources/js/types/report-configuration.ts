@@ -6,11 +6,7 @@ export type ReportType =
     | 'custom';
 
 export type SectionType =
-    | 'header'
-    | 'detail'
-    | 'subtotal'
-    | 'total'
-    | 'separator';
+    'header' | 'detail' | 'subtotal' | 'total' | 'separator';
 
 export type SignConvention = 'normal' | 'reversed';
 
