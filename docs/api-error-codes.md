@@ -694,6 +694,21 @@ Kunci pesan ada di `lang/{en,id}/field_sales.json`.
 
 Kunci pesan ada di `lang/{en,id}/marketplace.json`.
 
+## Kontrabon (T7B1-PR3, #1582)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `kontrabon.not_draft` | 422 | `PUT`/`PATCH`/`DELETE /api/kontrabons/{kontrabon}` | Only draft kontrabons can be changed or deleted. |
+| `kontrabon.invalid_status` | 422 | `POST /api/kontrabons/{kontrabon}/acknowledge` | This action is not allowed for the current kontrabon status. |
+| `kontrabon.not_cancellable` | 422 | `POST /api/kontrabons/{kontrabon}/cancel` | This kontrabon can no longer be cancelled. |
+| `kontrabon.no_documents` | 422 | `POST /api/kontrabons`, `PUT /api/kontrabons/{kontrabon}`, `POST .../acknowledge` | A kontrabon must contain at least one document. |
+| `kontrabon.document_ineligible` | 422 | `POST /api/kontrabons`, `PUT /api/kontrabons/{kontrabon}`, `POST .../acknowledge` | One or more documents are not eligible for this kontrabon (must be posted, unpaid, and share the same company, branch, and party). |
+| `kontrabon.document_locked` | 422 | `POST /api/kontrabons`, `PUT /api/kontrabons/{kontrabon}`, `POST .../acknowledge` | One or more documents are already locked by another active kontrabon. |
+| `kontrabon.document_settled` | 422 | `POST /api/kontrabons/{kontrabon}/cancel` | This kontrabon cannot be cancelled because a linked document has already been settled. |
+| `kontrabon.branch_required` | 422 | `POST /api/kontrabons` | A branch is required for the kontrabon. |
+
+Kunci pesan ada di `lang/{en,id}/kontrabon.json`.
+
 ## Menambah kode baru
 
 1. Pakai `ApiErrorException::translated($status, '<modul>.<alasan>', '<modul>_api.<key>')`.
