@@ -722,15 +722,24 @@ jobs:
           test -s coverage.xml || { echo "::error::coverage.xml tidak terbentuk atau kosong"; exit 1; }
           ls -la coverage.xml
 
+      - name: Skip SonarQube Cloud scan (Dependabot PR)
+        if: ${{ success() && github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' }}
+        run: |
+          echo "::notice::Skipping SonarQube Cloud scan on Dependabot PR (GitHub Actions withholds repository Actions secrets such as SONAR_TOKEN from Dependabot pull_request workflows). SonarCloud still runs on main after merge."
+          {
+            echo "### SonarQube Cloud scan skipped"
+            echo "Dependabot PRs do not receive repository Actions secrets (\`SONAR_TOKEN\`). Quality, Dependency Audit, Pest, Playwright E2E, and Android checks still ran."
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Setup Java for Sonar scanner
-        if: ${{ success() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        if: ${{ success() && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) }}
         uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Run SonarQube Cloud scan
-        if: ${{ success() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        if: ${{ success() && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) }}
         uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
