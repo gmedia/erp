@@ -145,11 +145,13 @@ test('deleting payment reverts supplier bill amounts', function () {
     $branch = Branch::factory()->create();
     $fiscalYear = FiscalYear::factory()->create();
     $bankAccount = Account::factory()->create(['type' => 'asset']);
+    // Jatuh tempo di masa depan agar bill kembali ke confirmed (bukan overdue, #1585) tanpa bergantung acak factory.
     $supplierBill = SupplierBill::factory()->confirmed()->create([
         'grand_total' => 1000000,
         'amount_paid' => 500000,
         'amount_due' => 500000,
         'status' => 'partially_paid',
+        'due_date' => now()->addDays(30)->toDateString(),
     ]);
 
     $apPayment = ApPayment::factory()->create([

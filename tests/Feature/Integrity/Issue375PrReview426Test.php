@@ -64,6 +64,7 @@ test('invoice paid yang settlement-nya dihapus kembali ke sent', function () {
         'grand_total' => 100000,
         'amount_received' => 0,
         'credit_note_amount' => 0,
+        'due_date' => now()->addDays(30)->toDateString(),
     ]);
 
     $invoice->updatePaymentStatus();
@@ -89,6 +90,7 @@ test('bill paid yang pembayarannya dihapus kembali ke confirmed', function () {
         'status' => 'paid',
         'grand_total' => 100000,
         'amount_paid' => 0,
+        'due_date' => now()->addDays(30)->toDateString(),
     ]);
 
     $bill->updatePaymentStatus();

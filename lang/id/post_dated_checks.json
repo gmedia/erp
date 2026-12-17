@@ -1,0 +1,15 @@
+{
+    "post_dated_check.branch_required": "Cabang wajib diisi untuk giro mundur.",
+    "post_dated_check.invalid_dates": "Tanggal jatuh tempo harus sama dengan atau setelah tanggal terbit.",
+    "post_dated_check.document_ineligible": "Satu atau lebih dokumen tidak memenuhi syarat giro mundur (harus terbuka, belum lunas, serta berasal dari perusahaan, mata uang, dan pihak yang sama; alokasi tidak boleh melebihi sisa tagihan dan totalnya harus sama dengan nominal giro).",
+    "post_dated_check.invalid_status": "Aksi ini tidak diizinkan untuk status giro mundur saat ini.",
+    "post_dated_check.bank_account_required": "Akun bank wajib diisi untuk aksi giro mundur ini.",
+    "post_dated_check.bank_account_invalid": "Akun bank yang dipilih bukan akun daun aktif pada bagan akun yang berlaku.",
+    "post_dated_check.journal_missing": "Jurnal posting awal untuk giro mundur ini tidak ditemukan.",
+    "post_dated_check.customer_required": "Pelanggan wajib diisi untuk giro mundur piutang.",
+    "post_dated_check.supplier_required": "Pemasok wajib diisi untuk giro mundur utang.",
+    "post_dated_check.amount_invalid": "Nominal harus lebih besar dari nol.",
+    "post_dated_check.allocation_amount_invalid": "Setiap nominal alokasi harus lebih besar dari nol.",
+    "post_dated_check.direction_invalid": "Arah giro harus piutang atau utang.",
+    "post_dated_check.field_numeric": ":attribute harus berupa angka."
+}

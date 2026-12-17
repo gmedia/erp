@@ -78,6 +78,7 @@ function issue437Invoice(float $grand = 100000): CustomerInvoice
 {
     return CustomerInvoice::factory()->sent()->create([
         'invoice_date' => '2026-03-01',
+        'due_date' => now()->addDays(30)->toDateString(),
         'grand_total' => $grand,
         'amount_received' => 0,
         'credit_note_amount' => 0,
@@ -90,6 +91,7 @@ function issue437Bill(float $grand = 100000): SupplierBill
     return SupplierBill::factory()->create([
         'status' => 'confirmed',
         'bill_date' => '2026-03-01',
+        'due_date' => now()->addDays(30)->toDateString(),
         'grand_total' => $grand,
         'amount_paid' => 0,
         'amount_due' => $grand,

@@ -290,7 +290,9 @@ class CustomerInvoice extends Model
         } elseif ($totalSettled > 0 && $totalSettled < $total) {
             $this->update(['status' => 'partially_paid']);
         } elseif ($totalSettled <= 0 && in_array($this->status, ['partially_paid', 'paid'], true)) {
-            $this->update(['status' => 'sent']);
+            // Giro mundur ditolak (#1585): invoice yang kembali belum terbayar menjadi overdue
+            // bila sudah melewati jatuh tempo, selain itu kembali ke sent.
+            $this->update(['status' => $this->isPastDue() ? 'overdue' : 'sent']);
         }
     }
 
@@ -335,5 +337,20 @@ class CustomerInvoice extends Model
                 'amount_due',
             ]),
         ];
+    }
+
+    private function isPastDue(): bool
+    {
+        $dueDate = $this->getAttribute('due_date');
+
+        if ($dueDate instanceof Carbon) {
+            return $dueDate->copy()->startOfDay()->lt(now()->startOfDay());
+        }
+
+        if (is_string($dueDate) && $dueDate !== '') {
+            return Carbon::parse($dueDate)->startOfDay()->lt(now()->startOfDay());
+        }
+
+        return false;
     }
 }

@@ -70,6 +70,7 @@ function issue437E2eInvoice(float $grand): CustomerInvoice
 {
     return CustomerInvoice::factory()->sent()->create([
         'invoice_date' => '2026-03-01',
+        'due_date' => now()->addDays(30)->toDateString(),
         'grand_total' => $grand,
         'amount_received' => 0,
         'credit_note_amount' => 0,

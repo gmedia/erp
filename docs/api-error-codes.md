@@ -709,6 +709,20 @@ Kunci pesan ada di `lang/{en,id}/marketplace.json`.
 
 Kunci pesan ada di `lang/{en,id}/kontrabon.json`.
 
+## Giro Mundur / Post-Dated Check (T7B1-PR4, #1585)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `post_dated_check.branch_required` | 422 | `POST /api/post-dated-checks` | A branch is required for the post-dated check. |
+| `post_dated_check.invalid_dates` | 422 | `POST /api/post-dated-checks` | The maturity date must be on or after the issue date. |
+| `post_dated_check.document_ineligible` | 422 | `POST /api/post-dated-checks` | One or more documents are not eligible for this post-dated check (must be open, unpaid, and share the same company, currency, and party; allocations must not exceed the amount due and must total the check amount). |
+| `post_dated_check.invalid_status` | 422 | `POST /api/post-dated-checks/{postDatedCheck}/deposit`, `.../clear`, `.../bounce` | This action is not allowed for the current post-dated check status. |
+| `post_dated_check.bank_account_required` | 422 | `POST /api/post-dated-checks/{postDatedCheck}/deposit`, `.../clear` | A bank account is required for this post-dated check action. |
+| `post_dated_check.bank_account_invalid` | 422 | `POST /api/post-dated-checks/{postDatedCheck}/deposit`, `.../clear` | The selected bank account is not an active leaf account in the applicable chart of accounts. |
+| `post_dated_check.journal_missing` | 422 | `POST /api/post-dated-checks/{postDatedCheck}/bounce` | The original posting journal for this post-dated check was not found. |
+
+Kunci pesan ada di `lang/{en,id}/post_dated_checks.json`.
+
 ## Offline RF WMS scan (T7C-PR2, #1587)
 
 Kunci pesan ada di `lang/{en,id}/wms_offline.json`.
