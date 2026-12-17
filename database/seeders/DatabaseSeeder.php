@@ -229,6 +229,8 @@ class DatabaseSeeder extends Seeder
             ArMonthlyDemoSeeder::class,
             // Dokumen AR/AP terbuka yang tersebar di lima bucket aging (#571 C8).
             DemoAgingSeeder::class,
+            // Kontrabon (zero-GL) dan Giro Mundur 3 tahap dengan jurnal statutori (T7B1-PR5, #1591).
+            DemoKontrabonGiroSeeder::class,
             // Normalisasi depresiasi aset (semua aset, termasuk kendaraan, sudah
             // ada) sebelum rekonsiliasi GL (W7-05). Harus sebelum GlExtendedSampleDataSeeder,
             // karena periode bulan yang diposting di sini ditutup di seeder tersebut (#423).

@@ -62,6 +62,7 @@ class KontrabonService
                 'customer_id' => $customerId,
                 'supplier_id' => $supplierId,
                 'status' => Kontrabon::STATUS_DRAFT,
+                'agreed_due_date' => $this->nullableDate($data['agreed_due_date'] ?? null),
                 'notes' => $data['notes'] ?? null,
                 'created_by' => $actorId,
             ]);
@@ -127,6 +128,9 @@ class KontrabonService
                 'type' => $type,
                 'customer_id' => $customerId,
                 'supplier_id' => $supplierId,
+                'agreed_due_date' => array_key_exists('agreed_due_date', $data)
+                    ? $this->nullableDate($data['agreed_due_date'])
+                    : $locked->agreed_due_date,
                 'notes' => array_key_exists('notes', $data) ? $data['notes'] : $locked->notes,
             ];
 
@@ -279,6 +283,30 @@ class KontrabonService
             ]);
 
             return $this->loadForResponse($locked->fresh());
+        });
+    }
+
+    public function complete(Kontrabon $kontrabon): Kontrabon
+    {
+        return DB::transaction(function () use ($kontrabon): Kontrabon {
+            $locked = Kontrabon::query()->whereKey($kontrabon->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->status === Kontrabon::STATUS_COMPLETED) {
+                return $this->loadForResponse($locked);
+            }
+
+            if ($locked->status !== Kontrabon::STATUS_ACKNOWLEDGED) {
+                throw ApiErrorException::translated(422, 'kontrabon.invalid_status', 'kontrabon.invalid_status');
+            }
+
+            $this->completeIfSettled($locked);
+            $locked->refresh();
+
+            if ($locked->status !== Kontrabon::STATUS_COMPLETED) {
+                throw ApiErrorException::translated(422, 'kontrabon.documents_outstanding', 'kontrabon.documents_outstanding');
+            }
+
+            return $this->loadForResponse($locked);
         });
     }
 
@@ -590,6 +618,15 @@ class KontrabonService
         }
 
         return is_scalar($value) ? (int) $value : null;
+    }
+
+    private function nullableDate(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        return is_scalar($value) ? Carbon::parse((string) $value)->toDateString() : null;
     }
 
     private function loadForResponse(Kontrabon $kontrabon): Kontrabon

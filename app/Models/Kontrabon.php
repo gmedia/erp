@@ -103,8 +103,8 @@ class Kontrabon extends Model
         'branch:id,name',
         'customer:id,name',
         'supplier:id,name',
-        'items.customerInvoice:id,ulid,invoice_number,invoice_date,due_date,original_due_date,status,amount_due,currency,exchange_rate',
-        'items.supplierBill:id,ulid,bill_number,bill_date,due_date,original_due_date,status,amount_due,currency,exchange_rate',
+        'items.customerInvoice:id,ulid,invoice_number,invoice_date,due_date,original_due_date,status,amount_due,grand_total,currency,exchange_rate',
+        'items.supplierBill:id,ulid,bill_number,bill_date,due_date,original_due_date,status,amount_due,grand_total,currency,exchange_rate',
     ];
 
     /**

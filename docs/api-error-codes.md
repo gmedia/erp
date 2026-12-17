@@ -705,6 +705,7 @@ Kunci pesan ada di `lang/{en,id}/marketplace.json`.
 | `kontrabon.document_ineligible` | 422 | `POST /api/kontrabons`, `PUT /api/kontrabons/{kontrabon}`, `POST .../acknowledge` | One or more documents are not eligible for this kontrabon (must be posted, unpaid, and share the same company, branch, and party). |
 | `kontrabon.document_locked` | 422 | `POST /api/kontrabons`, `PUT /api/kontrabons/{kontrabon}`, `POST .../acknowledge` | One or more documents are already locked by another active kontrabon. |
 | `kontrabon.document_settled` | 422 | `POST /api/kontrabons/{kontrabon}/cancel` | This kontrabon cannot be cancelled because a linked document has already been settled. |
+| `kontrabon.documents_outstanding` | 422 | `POST /api/kontrabons/{kontrabon}/complete` | This kontrabon cannot be completed until every linked invoice or bill is fully settled. |
 | `kontrabon.branch_required` | 422 | `POST /api/kontrabons` | A branch is required for the kontrabon. |
 
 Kunci pesan ada di `lang/{en,id}/kontrabon.json`.

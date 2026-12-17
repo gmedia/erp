@@ -54,6 +54,23 @@ class KontrabonController extends Controller
             $query->where('status', $request->input('status'));
         }
 
+        foreach (['date_from' => '>=', 'date_to' => '<='] as $param => $operator) {
+            $value = $request->input($param);
+
+            if (! is_string($value) || trim($value) === '') {
+                continue;
+            }
+
+            $date = trim($value);
+            $query->where(function (Builder $inner) use ($date, $operator): void {
+                $inner->whereDate('receipt_date', $operator, $date)
+                    ->orWhere(function (Builder $fallback) use ($date, $operator): void {
+                        $fallback->whereNull('receipt_date')
+                            ->whereDate('created_at', $operator, $date);
+                    });
+            });
+        }
+
         if (is_numeric($request->input('customer_id'))) {
             $query->where('customer_id', (int) $request->input('customer_id'));
         }
@@ -140,6 +157,15 @@ class KontrabonController extends Controller
         $this->ensureRecordInAllowedBranch($kontrabon->branch_id, $this->resolveBranchScope(null));
 
         $kontrabon = $service->acknowledge($kontrabon, $request->validated(), $request->user()?->id);
+
+        return (new KontrabonResource($kontrabon))->response();
+    }
+
+    public function complete(Kontrabon $kontrabon, KontrabonService $service): JsonResponse
+    {
+        $this->ensureRecordInAllowedBranch($kontrabon->branch_id, $this->resolveBranchScope(null));
+
+        $kontrabon = $service->complete($kontrabon);
 
         return (new KontrabonResource($kontrabon))->response();
     }

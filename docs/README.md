@@ -98,6 +98,7 @@ Seluruh `85` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna
 | [user-guide-financial-dashboard.md](./user-guide-financial-dashboard.md) | Dasbor Keuangan |
 | [user-guide-accounts-payable.md](./user-guide-accounts-payable.md) | Utang Usaha |
 | [user-guide-accounts-receivable.md](./user-guide-accounts-receivable.md) | Piutang Usaha |
+| [user-guide-kontrabon-giro.md](./user-guide-kontrabon-giro.md) | Kontrabon (Tukar Faktur) & Giro Mundur (Post-Dated Check) |
 | [user-guide-ap-ar-reports.md](./user-guide-ap-ar-reports.md) | Laporan Utang & Piutang |
 | [user-guide-aging-dashboard.md](./user-guide-aging-dashboard.md) | Dasbor Umur Piutang & Utang |
 | [user-guide-multi-currency.md](./user-guide-multi-currency.md) | Multi-Mata Uang & Kurs |

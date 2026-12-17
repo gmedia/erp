@@ -202,13 +202,18 @@ invariant('W7-02 receipt, credit note and payment allocations match settled amou
         $allocated = (float) DB::table('ar_receipt_allocations')
             ->where('customer_invoice_id', $invoice->id)
             ->sum('allocated_amount');
+        $postDatedAllocated = (float) DB::table('post_dated_check_allocations')
+            ->join('post_dated_checks', 'post_dated_checks.id', '=', 'post_dated_check_allocations.post_dated_check_id')
+            ->where('post_dated_check_allocations.customer_invoice_id', $invoice->id)
+            ->whereNotIn('post_dated_checks.status', ['bounced', 'cancelled'])
+            ->sum('allocated_amount');
         $credited = (float) DB::table('credit_notes')
             ->where('customer_invoice_id', $invoice->id)
             ->where('status', 'applied')
             ->sum('grand_total');
 
-        expect($allocated)
-            ->toBe((float) $invoice->amount_received, "Allocations for {$invoice->invoice_number} must equal amount received");
+        expect(round($allocated + $postDatedAllocated, 2))
+            ->toBe(round((float) $invoice->amount_received, 2), "Allocations for {$invoice->invoice_number} must equal amount received");
         expect($credited)
             ->toBe((float) $invoice->credit_note_amount, "Applied credit notes for {$invoice->invoice_number} must equal credit note amount");
     }
@@ -217,9 +222,14 @@ invariant('W7-02 receipt, credit note and payment allocations match settled amou
         $allocated = (float) DB::table('ap_payment_allocations')
             ->where('supplier_bill_id', $bill->id)
             ->sum('allocated_amount');
+        $postDatedAllocated = (float) DB::table('post_dated_check_allocations')
+            ->join('post_dated_checks', 'post_dated_checks.id', '=', 'post_dated_check_allocations.post_dated_check_id')
+            ->where('post_dated_check_allocations.supplier_bill_id', $bill->id)
+            ->whereNotIn('post_dated_checks.status', ['bounced', 'cancelled'])
+            ->sum('allocated_amount');
 
-        expect($allocated)
-            ->toBe((float) $bill->amount_paid, "Payment allocations for {$bill->bill_number} must equal amount paid");
+        expect(round($allocated + $postDatedAllocated, 2))
+            ->toBe(round((float) $bill->amount_paid, 2), "Payment allocations for {$bill->bill_number} must equal amount paid");
     }
 });
 

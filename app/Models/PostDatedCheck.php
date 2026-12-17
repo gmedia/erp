@@ -110,6 +110,7 @@ class PostDatedCheck extends Model
         'allocations.customerInvoice:id,ulid,invoice_number,invoice_date,due_date,status,amount_due,currency,exchange_rate',
         'allocations.supplierBill:id,ulid,bill_number,bill_date,due_date,status,amount_due,currency,exchange_rate',
         'journals:id,post_dated_check_id,stage,book_code,journal_entry_id,created_at',
+        'journals.journalEntry:id,entry_number,entry_date,status',
     ];
 
     /**

@@ -43,6 +43,7 @@ class KontrabonResource extends JsonResource
                         'original_due_date' => $document?->original_due_date?->toDateString(),
                         'status' => $document?->status,
                         'amount_due' => $document !== null ? (string) $document->amount_due : null,
+                        'grand_total' => $document !== null ? (string) $document->grand_total : null,
                         'currency' => $document?->currency,
                         'exchange_rate' => $document !== null ? (string) $document->exchange_rate : null,
                     ];
