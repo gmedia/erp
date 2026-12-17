@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Account;
+use App\Models\AccountMapping;
 use App\Models\Branch;
 use App\Models\CoaVersion;
 use App\Models\Company;
@@ -15,13 +16,17 @@ use App\Models\PeriodClosing;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\Setting;
+use App\Models\Supplier;
 use App\Models\SupplierBill;
 use App\Models\TaxDocumentLine;
 use App\Models\Unit;
 use App\Models\Warehouse;
+use App\Services\DataMigration\CutoverDryRunReconciliationService;
 use App\Services\DataMigration\MigrationPresetRegistry;
 use App\Services\FinancialReportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 use Tests\Traits\CreatesBranchScopedUser;
 
@@ -895,5 +900,861 @@ describe('FinancialReportService opening cash-flow guard', function () {
             ->and($activities2027['financing'])->toBe(0.0)
             ->and(round($activities2027['operating'] + $activities2027['investing'] + $activities2027['financing'], 2))->toBe($netChange2027)
             ->and(round($opening2027 + $netChange2027, 2))->toBe(1450000.0);
+    });
+});
+
+/**
+ * Payload staging valid per entitas; tiap kasus negatif hanya mengubah satu field.
+ * Cabang diacu lewat nama agar kasus tidak bergantung pada id dinamis.
+ *
+ * @param  array<string, mixed>  $overrides
+ * @param  list<string>  $remove
+ * @return array<string, mixed>
+ */
+function cdryValidPayload(string $entityType, array $overrides = [], array $remove = []): array
+{
+    $payload = match ($entityType) {
+        MigrationPresetRegistry::ENTITY_GL_OPENING_BALANCES => [
+            'account_code' => '11110',
+            'debit' => '100.00',
+            'credit' => '0.00',
+            'branch_code' => 'Cabang Utama',
+        ],
+        MigrationPresetRegistry::ENTITY_OPEN_AR_INVOICES => [
+            'invoice_number' => 'INV-100',
+            'customer_code' => 'CUST-100',
+            'invoice_date' => '2025-12-15',
+            'due_date' => '2026-01-15',
+            'total_amount' => '100.00',
+            'branch_code' => 'Cabang Utama',
+        ],
+        MigrationPresetRegistry::ENTITY_OPEN_AP_BILLS => [
+            'bill_number' => 'BILL-100',
+            'supplier_code' => 'SUP-100',
+            'bill_date' => '2025-12-15',
+            'due_date' => '2026-01-15',
+            'total_amount' => '100.00',
+            'branch_code' => 'Cabang Utama',
+        ],
+        MigrationPresetRegistry::ENTITY_OPENING_INVENTORY => [
+            'product_code' => 'PRD-001',
+            'warehouse_code' => 'WH-A',
+            'quantity' => '2',
+            'unit_cost' => '50',
+            'branch_code' => 'Cabang Utama',
+        ],
+        MigrationPresetRegistry::ENTITY_FIXED_ASSETS => [
+            'asset_code' => 'FA-100',
+            'name' => 'Forklift Gudang',
+            'acquisition_date' => '2025-06-01',
+            'acquisition_cost' => '1000.00',
+            'accumulated_depreciation' => '100.00',
+            'branch_code' => 'Cabang Utama',
+        ],
+        MigrationPresetRegistry::ENTITY_CUSTOMERS => ['customer_code' => 'CUST-100', 'name' => 'PT Pelanggan Satu'],
+        MigrationPresetRegistry::ENTITY_SUPPLIERS => ['supplier_code' => 'SUP-100', 'name' => 'CV Pemasok Satu'],
+        default => ['product_code' => 'PRD-100', 'name' => 'Bahan Baku Baru'],
+    };
+
+    $payload = array_merge($payload, $overrides);
+
+    foreach ($remove as $field) {
+        unset($payload[$field]);
+    }
+
+    return $payload;
+}
+
+/**
+ * Satu batch berisi satu baris per kasus; tiap baris wajib menghasilkan tepat satu error berkode.
+ *
+ * @param  array<string, mixed>  $world
+ * @param  list<array{0: array<string, mixed>, 1: list<string>, 2: string, 3: string}>  $cases  [override, hapus, kode, field]
+ * @return array<string, mixed>
+ */
+function cdryAssertRowErrors(array $world, string $entityType, array $cases): array
+{
+    $rows = array_map(
+        static fn (array $case): array => cdryValidPayload($entityType, $case[0], $case[1]),
+        $cases,
+    );
+    $batch = cdryBatch($world, $entityType, $rows, ['cutover_date' => '2026-01-01']);
+    Sanctum::actingAs($world['user']);
+
+    $data = postJson("/api/data-migration/batches/{$batch->ulid}/dry-run", ['cutover_date' => '2026-01-01'])
+        ->assertOk()
+        ->json('data');
+
+    $expected = [];
+
+    foreach ($cases as $index => $case) {
+        $expected[$index + 2] = [$case[2] . ':' . $case[3]];
+    }
+
+    $errors = collect($data['batches'][0]['errors']);
+    $actual = $errors
+        ->groupBy('row_number')
+        ->map(fn ($group) => $group->map(fn (array $error): string => $error['code'] . ':' . $error['field'])->values()->all())
+        ->all();
+
+    expect($actual)->toEqual($expected)
+        ->and($errors->contains(fn (array $error): bool => str_starts_with((string) $error['message'], 'data_migration.')))->toBeFalse()
+        ->and($data['batches'][0]['error_rows'])->toBe(count($cases))
+        ->and($data['commit_ready'])->toBeFalse()
+        ->and($batch->fresh()->status)->toBe(MigrationBatch::STATUS_DRY_RUN_FAILED);
+
+    return $data;
+}
+
+/**
+ * @param  array<string, array{0: string, 1: string, 2: string|null, 3: string}>  $definitions  kode => [nama, tipe, sub tipe, saldo normal]
+ * @return array<string, Account>
+ */
+function cdryLegacyAccounts(array $definitions, string $versionName = 'COA Legacy 2025', string $status = 'archived'): array
+{
+    $version = CoaVersion::query()->create(['name' => $versionName, 'fiscal_year_id' => null, 'status' => $status]);
+    $accounts = [];
+
+    foreach ($definitions as $code => [$name, $type, $subType, $normalBalance]) {
+        $accounts[$code] = Account::query()->create([
+            'coa_version_id' => $version->id,
+            'code' => $code,
+            'name' => $name,
+            'type' => $type,
+            'sub_type' => $subType,
+            'normal_balance' => $normalBalance,
+            'level' => 1,
+            'is_active' => true,
+            'is_cash_flow' => false,
+        ]);
+    }
+
+    return $accounts;
+}
+
+function cdrySetting(string $key, string $value, string $type = 'string'): void
+{
+    Setting::query()->updateOrCreate(['key' => $key], ['group' => 'accounting', 'value' => $value, 'type' => $type]);
+}
+
+describe('dry-run row validation per entity', function () {
+    it('reports one coded error for every invalid general ledger row', function () {
+        cdryAssertRowErrors(cdryWorld(), MigrationPresetRegistry::ENTITY_GL_OPENING_BALANCES, [
+            [[], ['account_code'], 'required_field', 'account_code'],
+            [['account_code' => '99999'], [], 'unknown_account', 'account_code'],
+            [['debit' => 'abc'], [], 'invalid_amount', 'debit'],
+            [['credit' => '-5'], [], 'invalid_amount', 'debit'],
+            [['credit' => '10.00'], [], 'invalid_amount', 'debit'],
+            [[], ['branch_code'], 'branch_required', 'branch_code'],
+            [['branch_code' => 'Cabang Hantu'], [], 'invalid_branch', 'branch_code'],
+            [['branch_id' => '999999'], [], 'invalid_branch', 'branch_code'],
+            [['branch_id' => 'abc'], [], 'invalid_branch', 'branch_code'],
+        ]);
+    });
+
+    it('reports one coded error for every invalid open AR row', function () {
+        cdryAssertRowErrors(cdryWorld(), MigrationPresetRegistry::ENTITY_OPEN_AR_INVOICES, [
+            [[], ['customer_code'], 'required_field', 'customer_code'],
+            [[], ['total_amount'], 'required_field', 'total_amount'],
+            [['branch_code' => 'Cabang Hantu'], [], 'invalid_branch', 'branch_code'],
+            [['total_amount' => 'abc'], [], 'invalid_amount', 'outstanding_amount'],
+            [['total_amount' => '-10'], [], 'invalid_amount', 'outstanding_amount'],
+            [['total_amount' => '=1+1'], [], 'invalid_amount', 'outstanding_amount'],
+            [['total_amount' => 'Rp'], [], 'invalid_amount', 'outstanding_amount'],
+            [['total_amount' => '5,'], [], 'invalid_amount', 'outstanding_amount'],
+            [['total_amount' => '12abc'], [], 'invalid_amount', 'outstanding_amount'],
+            [['outstanding_amount' => 'abc'], [], 'invalid_amount', 'outstanding_amount'],
+            [['outstanding_amount' => '-1'], [], 'invalid_amount', 'outstanding_amount'],
+            [['paid_amount' => 'abc'], [], 'invalid_amount', 'outstanding_amount'],
+            [['paid_amount' => '150.00'], [], 'invalid_amount', 'outstanding_amount'],
+            [['exchange_rate' => '0'], [], 'invalid_exchange_rate', 'exchange_rate'],
+            [['exchange_rate' => 'kurs'], [], 'invalid_exchange_rate', 'exchange_rate'],
+            [['exchange_rate' => true], [], 'invalid_exchange_rate', 'exchange_rate'],
+        ]);
+    });
+
+    it('reports one coded error for every invalid open AP row', function () {
+        cdryAssertRowErrors(cdryWorld(), MigrationPresetRegistry::ENTITY_OPEN_AP_BILLS, [
+            [[], ['supplier_code'], 'required_field', 'supplier_code'],
+            [['branch_code' => 'Cabang Hantu'], [], 'invalid_branch', 'branch_code'],
+            [['total_amount' => 'abc'], [], 'invalid_amount', 'outstanding_amount'],
+            [['paid_amount' => '150.00'], [], 'invalid_amount', 'outstanding_amount'],
+            [['exchange_rate' => '0'], [], 'invalid_exchange_rate', 'exchange_rate'],
+        ]);
+    });
+
+    it('reports one coded error for every invalid opening inventory row', function () {
+        cdryAssertRowErrors(cdryWorld(), MigrationPresetRegistry::ENTITY_OPENING_INVENTORY, [
+            [[], ['product_code'], 'required_field', 'product_code'],
+            [['branch_code' => 'Cabang Hantu'], [], 'invalid_branch', 'branch_code'],
+            [['product_code' => 'PRD-404'], [], 'invalid_product_reference', 'product_code'],
+            [['warehouse_code' => 'WH-404'], [], 'invalid_warehouse_reference', 'warehouse_code'],
+            [['bin_code' => 'BIN-404'], [], 'invalid_bin_reference', 'bin_code'],
+            [['lot_number' => 'LOT-404'], [], 'invalid_lot_reference', 'lot_number'],
+            [['serial_number' => 'SN-404'], [], 'invalid_serial_reference', 'serial_number'],
+            [['quantity' => '0'], [], 'invalid_quantity', 'quantity'],
+            [['quantity' => 'abc'], [], 'invalid_quantity', 'quantity'],
+            [['unit_cost' => '-1'], [], 'invalid_unit_cost', 'unit_cost'],
+            [['unit_cost' => 'abc'], [], 'invalid_unit_cost', 'unit_cost'],
+        ]);
+    });
+
+    it('reports one coded error for every invalid fixed asset row', function () {
+        cdryAssertRowErrors(cdryWorld(), MigrationPresetRegistry::ENTITY_FIXED_ASSETS, [
+            [[], ['name'], 'required_field', 'name'],
+            [['branch_code' => 'Cabang Hantu'], [], 'invalid_branch', 'branch_code'],
+            [['acquisition_cost' => '-1'], [], 'invalid_acquisition_cost', 'acquisition_cost'],
+            [['acquisition_cost' => 'abc'], [], 'invalid_acquisition_cost', 'acquisition_cost'],
+            [['accumulated_depreciation' => 'abc'], [], 'invalid_accumulated_depreciation', 'accumulated_depreciation'],
+            [['accumulated_depreciation' => '-5'], [], 'invalid_accumulated_depreciation', 'accumulated_depreciation'],
+            [['accumulated_depreciation' => '2000.00'], [], 'negative_net_book_value', 'accumulated_depreciation'],
+        ]);
+    });
+
+    it('validates customer rows for names, branches, duplicate codes and duplicate emails', function () {
+        $world = cdryWorld();
+        Customer::factory()->create(['email' => 'sudah.ada@example.com']);
+
+        $batch = cdryBatch($world, MigrationPresetRegistry::ENTITY_CUSTOMERS, [
+            ['customer_code' => 'CUST-201'],
+            ['customer_code' => 'CUST-202', 'name' => 'PT Dua', 'branch_code' => 'Cabang Hantu'],
+            ['customer_code' => 'CUST-203', 'name' => 'PT Tiga', 'email' => 'tiga@example.com'],
+            ['customer_code' => 'CUST-204', 'name' => 'PT Empat', 'email' => 'TIGA@example.com'],
+            ['customer_code' => 'CUST-205', 'name' => 'PT Lima', 'email' => 'sudah.ada@example.com'],
+            ['customer_code' => 'cust-203', 'name' => 'Kode Ganda'],
+            ['customer_code' => 'CUST-206', 'name' => 'PT Enam', 'branch_code' => 'Cabang Bandung'],
+        ], ['cutover_date' => '2026-01-01']);
+        Sanctum::actingAs($world['user']);
+
+        $preview = postJson("/api/data-migration/batches/{$batch->ulid}/dry-run", ['cutover_date' => '2026-01-01'])
+            ->assertOk()
+            ->json('data.batches.0');
+
+        $actual = collect($preview['errors'])
+            ->mapWithKeys(fn (array $error): array => [$error['row_number'] => $error['code'] . ':' . $error['field']])
+            ->all();
+
+        expect($actual)->toBe([
+            2 => 'required_field:name',
+            3 => 'invalid_branch:branch_code',
+            5 => 'duplicate_email:email',
+            6 => 'duplicate_email:email',
+            7 => 'duplicate_code:customer_code',
+        ])
+            ->and($preview['master_readiness']['ready'])->toBeFalse()
+            ->and($preview['master_readiness']['valid_rows'])->toBe(2)
+            ->and($preview['master_readiness']['duplicate_codes'])->toBe(['cust-203'])
+            ->and($preview['gl_impact'])->toBeFalse();
+    });
+
+    it('validates supplier and product rows against existing master data', function () {
+        $world = cdryWorld();
+        Supplier::factory()->create(['email' => 'pemasok.ada@example.com']);
+
+        $suppliers = cdryBatch($world, MigrationPresetRegistry::ENTITY_SUPPLIERS, [
+            ['name' => 'CV Tanpa Kode'],
+            ['supplier_code' => 'SUP-301', 'name' => 'CV Satu', 'email' => 'pemasok.ada@example.com'],
+            ['supplier_code' => 'SUP-302', 'name' => 'CV Dua', 'email' => 'dua@example.com'],
+        ], ['cutover_date' => '2026-01-01']);
+        $products = cdryBatch($world, MigrationPresetRegistry::ENTITY_PRODUCTS, [
+            ['product_code' => 'PRD-001', 'name' => 'Sama dengan produk yang sudah ada'],
+            ['product_code' => 'PRD-401', 'name' => 'Item A', 'category_name' => 'Kategori Hantu'],
+            ['product_code' => 'PRD-402', 'name' => 'Item B', 'unit_name' => 'Satuan Hantu'],
+            ['product_code' => 'PRD-403', 'name' => 'Item C', 'category_name' => $world['category']->name, 'unit_name' => $world['unit']->name],
+            ['name' => 'Item Tanpa Kode'],
+        ], ['cutover_date' => '2026-01-01']);
+        Sanctum::actingAs($world['user']);
+
+        $data = postJson('/api/data-migration/reconcile-dry-run', [
+            'batch_ulids' => [$suppliers->ulid, $products->ulid],
+        ])->assertOk()->json('data');
+
+        $summarize = static fn (array $preview): array => collect($preview['errors'])
+            ->mapWithKeys(fn (array $error): array => [$error['row_number'] => $error['code'] . ':' . $error['field']])
+            ->all();
+
+        expect($summarize($data['batches'][0]))->toBe([
+            2 => 'required_field:supplier_code',
+            3 => 'duplicate_email:email',
+        ])
+            ->and($summarize($data['batches'][1]))->toBe([
+                2 => 'duplicate_code:product_code',
+                3 => 'invalid_category_reference:category_name',
+                4 => 'invalid_unit_reference:unit_name',
+                6 => 'required_field:product_code',
+            ])
+            ->and($data['batches'][1]['master_readiness']['duplicate_codes'])->toBe(['PRD-001'])
+            ->and($data['commit_ready'])->toBeFalse();
+    });
+
+    it('surfaces staged validation errors and defaults the message for rows flagged invalid', function (string $entityType) {
+        $world = cdryWorld();
+        $batch = cdryBatch($world, $entityType, [], ['cutover_date' => '2026-01-01']);
+        cdryAddRow($batch, 2, [], MigrationStagingRow::STATUS_INVALID, ['name' => ['Nama wajib diisi'], 'kode' => 'Kode tidak dikenal']);
+        cdryAddRow($batch, 3, [], MigrationStagingRow::STATUS_INVALID);
+        Sanctum::actingAs($world['user']);
+
+        $data = postJson("/api/data-migration/batches/{$batch->ulid}/dry-run", ['cutover_date' => '2026-01-01'])
+            ->assertOk()
+            ->json('data');
+        $preview = $data['batches'][0];
+        $errors = collect($preview['errors']);
+
+        expect($errors->where('row_number', 2)->map(fn (array $error): string => $error['field'] . '=' . $error['message'])->values()->all())
+            ->toBe(['name=Nama wajib diisi', 'kode=Kode tidak dikenal'])
+            ->and($errors->where('row_number', 3)->pluck('code')->all())->toBe(['staging_invalid'])
+            ->and($errors->where('row_number', 3)->first()['field'])->toBeNull()
+            ->and($errors->pluck('code')->unique()->values()->all())->toBe(['staging_invalid'])
+            ->and($preview['error_rows'])->toBe(2)
+            ->and($preview['valid_rows'])->toBe(0)
+            ->and($data['commit_ready'])->toBeFalse();
+    })->with([
+        MigrationPresetRegistry::ENTITY_GL_OPENING_BALANCES,
+        MigrationPresetRegistry::ENTITY_OPEN_AR_INVOICES,
+        MigrationPresetRegistry::ENTITY_OPEN_AP_BILLS,
+        MigrationPresetRegistry::ENTITY_OPENING_INVENTORY,
+        MigrationPresetRegistry::ENTITY_FIXED_ASSETS,
+        MigrationPresetRegistry::ENTITY_CUSTOMERS,
+        MigrationPresetRegistry::ENTITY_SUPPLIERS,
+        MigrationPresetRegistry::ENTITY_PRODUCTS,
+    ]);
+});
+
+describe('dry-run input normalisation', function () {
+    it('resolves branches by id, code, name and ULID and keeps the trial balance per branch', function () {
+        $world = cdryWorld();
+        $branchId = (string) $world['branchA']->id;
+        $equityCredit = ['account_code' => '31000', 'debit' => '0.00'];
+
+        $batch = cdryBatch($world, MigrationPresetRegistry::ENTITY_GL_OPENING_BALANCES, [
+            ['account_code' => '11110', 'debit' => '100.00', 'credit' => '0.00', 'branch_id' => $branchId],
+            [...$equityCredit, 'credit' => '40.00', 'branch_code' => $branchId],
+            [...$equityCredit, 'credit' => '30.00', 'branch_code' => '  cabang utama  '],
+            [...$equityCredit, 'credit' => '30.00', 'branch_code' => $world['branchA']->ulid],
+            ['account_code' => '11110', 'debit' => '0', 'credit' => '', 'branch_code' => 'Cabang Utama'],
+        ], ['cutover_date' => '2026-01-01']);
+        Sanctum::actingAs($world['user']);
+
+        $data = postJson("/api/data-migration/batches/{$batch->ulid}/dry-run", ['cutover_date' => '2026-01-01'])
+            ->assertOk()
+            ->json('data');
+        $preview = $data['batches'][0];
+
+        expect($preview['error_rows'])->toBe(0)
+            ->and($preview['trial_balance'])->toHaveCount(1)
+            ->and($preview['trial_balance'][0])->toMatchArray([
+                'branch_id' => $world['branchA']->id,
+                'branch_name' => 'Cabang Utama',
+                'debit' => '100.00',
+                'credit' => '100.00',
+                'is_balanced' => true,
+            ])
+            ->and($preview['simulated_journal_entries'][0]['lines'])->toHaveCount(4)
+            ->and($data['commit_ready'])->toBeTrue()
+            ->and($batch->fresh()->status)->toBe(MigrationBatch::STATUS_VALIDATED);
+    });
+
+    it('normalises localized and typed amounts on open AR rows', function () {
+        $world = cdryWorld();
+        $cases = [
+            [['total_amount' => 'Rp 1.500.000,50'], '1500000.50'],
+            [['total_amount' => '1,234.56'], '1234.56'],
+            [['total_amount' => '1.234'], '1234.00'],
+            [['total_amount' => '12,5'], '12.50'],
+            [['total_amount' => 3000], '3000.00'],
+            [['total_amount' => 12.5], '12.50'],
+            [['total_amount' => '+75'], '75.00'],
+            [['total_amount' => '1.234.567'], '1234567.00'],
+            [['total_amount' => 'US$ 20'], '20.00'],
+            [['total_amount' => '0'], '0.00'],
+            [['total_amount' => '100.00', 'paid_amount' => '40.00'], '60.00'],
+            [['total_amount' => '100.00', 'paid_amount' => '100.00'], '0.00'],
+        ];
+
+        $batch = cdryBatch(
+            $world,
+            MigrationPresetRegistry::ENTITY_OPEN_AR_INVOICES,
+            array_map(static fn (array $case): array => cdryValidPayload(MigrationPresetRegistry::ENTITY_OPEN_AR_INVOICES, $case[0]), $cases),
+            ['cutover_date' => '2026-01-01'],
+        );
+        Sanctum::actingAs($world['user']);
+
+        $data = postJson("/api/data-migration/batches/{$batch->ulid}/dry-run", ['cutover_date' => '2026-01-01'])
+            ->assertOk()
+            ->json('data');
+        $preview = $data['batches'][0];
+
+        $expected = [];
+
+        foreach ($cases as $index => $case) {
+            $expected[$index + 2] = $case[1];
+        }
+
+        expect($preview['error_rows'])->toBe(0)
+            ->and(collect($preview['documents'])->pluck('amount', 'row_number')->all())->toBe($expected)
+            ->and($data['clearing_39900_summary'][0]['subledger_ar_credit'])->toBe('2740216.06')
+            ->and($preview['simulated_journal_entries'][0]['lines'])->toHaveCount(20);
+    });
+
+    it('defaults missing or blank accumulated depreciation to zero for fixed assets', function () {
+        $world = cdryWorld();
+        $entityType = MigrationPresetRegistry::ENTITY_FIXED_ASSETS;
+
+        $batch = cdryBatch($world, $entityType, [
+            cdryValidPayload($entityType),
+            cdryValidPayload($entityType, ['asset_code' => 'FA-101'], ['accumulated_depreciation']),
+            cdryValidPayload($entityType, ['asset_code' => 'FA-102', 'accumulated_depreciation' => '']),
+        ], ['cutover_date' => '2026-01-01']);
+        Sanctum::actingAs($world['user']);
+
+        $preview = postJson("/api/data-migration/batches/{$batch->ulid}/dry-run", ['cutover_date' => '2026-01-01'])
+            ->assertOk()
+            ->json('data.batches.0');
+        $documents = collect($preview['documents']);
+
+        expect($preview['error_rows'])->toBe(0)
+            ->and($documents->pluck('accumulated_depreciation')->all())->toBe(['100.00', '0.00', '0.00'])
+            ->and($documents->pluck('net_book_value')->all())->toBe(['900.00', '1000.00', '1000.00']);
+    });
+
+    it('keeps zero-value open AP bills and zero-cost opening inventory out of the simulated journal', function () {
+        $world = cdryWorld();
+        $apType = MigrationPresetRegistry::ENTITY_OPEN_AP_BILLS;
+        $inventoryType = MigrationPresetRegistry::ENTITY_OPENING_INVENTORY;
+        $apBatch = cdryBatch($world, $apType, [cdryValidPayload($apType, ['total_amount' => '0'])], ['cutover_date' => '2026-01-01']);
+        $inventoryBatch = cdryBatch($world, $inventoryType, [cdryValidPayload($inventoryType, ['unit_cost' => '0'])], ['cutover_date' => '2026-01-01']);
+        Sanctum::actingAs($world['user']);
+
+        $data = postJson('/api/data-migration/reconcile-dry-run', [
+            'batch_ulids' => [$apBatch->ulid, $inventoryBatch->ulid],
+        ])->assertOk()->json('data');
+
+        foreach ($data['batches'] as $preview) {
+            expect($preview['error_rows'])->toBe(0)
+                ->and($preview['documents'])->toHaveCount(1)
+                ->and($preview['simulated_journal_entries'])->toBe([]);
+        }
+
+        expect($data['batches'][0]['documents'][0]['base_amount'])->toBe('0.00')
+            ->and($data['batches'][1]['documents'][0]['total_cost'])->toBe('0.00')
+            ->and($data['commit_ready'])->toBeTrue();
+    });
+});
+
+describe('dry-run account prerequisites', function () {
+    it('reports missing control accounts for every subledger preview', function () {
+        $world = cdryWorld();
+        Account::query()->whereIn('code', ['11200', '21100', '11300', '12100', '12200'])->delete();
+
+        $batches = array_map(
+            static fn (string $entityType): MigrationBatch => cdryBatch($world, $entityType, [cdryValidPayload($entityType)], ['cutover_date' => '2026-01-01']),
+            [
+                MigrationPresetRegistry::ENTITY_OPEN_AR_INVOICES,
+                MigrationPresetRegistry::ENTITY_OPEN_AP_BILLS,
+                MigrationPresetRegistry::ENTITY_OPENING_INVENTORY,
+                MigrationPresetRegistry::ENTITY_FIXED_ASSETS,
+            ],
+        );
+        Sanctum::actingAs($world['user']);
+
+        $data = postJson('/api/data-migration/reconcile-dry-run', [
+            'batch_ulids' => array_map(static fn (MigrationBatch $batch): string => $batch->ulid, $batches),
+        ])->assertOk()->json('data');
+
+        expect($data['control_accounts'])->toBe([
+            'ar' => null,
+            'ap' => null,
+            'inventory' => null,
+            'fixed_asset_cost' => null,
+            'accumulated_depreciation' => null,
+        ])
+            ->and($data['clearing_account']['code'])->toBe('39900')
+            ->and(collect($data['batches'])->map(fn (array $preview): array => collect($preview['errors'])->pluck('code')->unique()->values()->all())->all())
+            ->toBe(array_fill(0, 4, ['control_account_missing']))
+            ->and(collect($data['batches'])->pluck('error_rows')->all())->toBe([1, 1, 1, 2])
+            ->and($data['blocking_reason_codes'])->toContain('control_account_missing', 'batch_validation_failed')
+            ->and($data['commit_ready'])->toBeFalse();
+    });
+
+    it('reports a missing 39900 clearing account for GL rows and every subledger preview', function () {
+        $world = cdryWorld();
+        Setting::query()->where('key', 'migration_opening_clearing_account_id')->delete();
+        Account::query()->where('code', '39900')->delete();
+
+        $glBatch = cdryBatch($world, MigrationPresetRegistry::ENTITY_GL_OPENING_BALANCES, [
+            cdryValidPayload(MigrationPresetRegistry::ENTITY_GL_OPENING_BALANCES, ['account_code' => '11200']),
+        ], ['cutover_date' => '2026-01-01']);
+        $subledgerBatches = array_map(
+            static fn (string $entityType): MigrationBatch => cdryBatch($world, $entityType, [cdryValidPayload($entityType)], ['cutover_date' => '2026-01-01']),
+            [
+                MigrationPresetRegistry::ENTITY_OPEN_AR_INVOICES,
+                MigrationPresetRegistry::ENTITY_OPEN_AP_BILLS,
+                MigrationPresetRegistry::ENTITY_OPENING_INVENTORY,
+                MigrationPresetRegistry::ENTITY_FIXED_ASSETS,
+            ],
+        );
+        Sanctum::actingAs($world['user']);
+
+        $data = postJson('/api/data-migration/reconcile-dry-run', [
+            'batch_ulids' => array_map(static fn (MigrationBatch $batch): string => $batch->ulid, [$glBatch, ...$subledgerBatches]),
+        ])->assertOk()->json('data');
+
+        $errorCodes = collect($data['batches'])
+            ->map(fn (array $preview): array => collect($preview['errors'])->map(fn (array $error): string => $error['code'] . ':' . ($error['field'] ?? '-'))->all())
+            ->all();
+
+        expect($data['clearing_account'])->toBeNull()
+            ->and($errorCodes)->toBe([
+                ['clearing_account_missing:account_code'],
+                ['clearing_account_missing:-'],
+                ['clearing_account_missing:-'],
+                ['clearing_account_missing:-'],
+                ['clearing_account_missing:-'],
+            ])
+            ->and($data['blocking_reason_codes'])->toContain('clearing_account_missing')
+            ->and($data['commit_ready'])->toBeFalse();
+    });
+
+    it('maps configured clearing and control accounts from a legacy COA to the active one', function () {
+        $world = cdryWorld();
+        $legacy = cdryLegacyAccounts([
+            '39900' => ['Opening Balance Clearing', 'equity', null, 'credit'],
+            '11200' => ['Accounts Receivable', 'asset', 'current_asset', 'debit'],
+            'INV-OLD' => ['Inventory Legacy', 'asset', 'current_asset', 'debit'],
+        ]);
+        AccountMapping::query()->create([
+            'source_account_id' => $legacy['INV-OLD']->id,
+            'target_account_id' => $world['accounts']['11300']->id,
+            'type' => 'rename',
+        ]);
+        cdrySetting('migration_opening_clearing_account_id', (string) $legacy['39900']->id);
+        cdrySetting('ar_control_account_id', (string) $legacy['11200']->id, 'integer');
+        cdrySetting('ap_control_account_id', '999999999');
+        cdrySetting('inventory_account_id', (string) $legacy['INV-OLD']->id);
+        cdrySetting('fixed_asset_account_id', 'bukan-angka');
+
+        $batch = cdryBatch($world, MigrationPresetRegistry::ENTITY_GL_OPENING_BALANCES, [cdryValidPayload(MigrationPresetRegistry::ENTITY_GL_OPENING_BALANCES)], ['cutover_date' => '2026-01-01']);
+        Sanctum::actingAs($world['user']);
+
+        $data = postJson("/api/data-migration/batches/{$batch->ulid}/dry-run", ['cutover_date' => '2026-01-01'])
+            ->assertOk()
+            ->json('data');
+
+        expect($data['clearing_account']['id'])->toBe($world['accounts']['39900']->id)
+            ->and($data['control_accounts']['ar']['id'])->toBe($world['accounts']['11200']->id)
+            ->and($data['control_accounts']['ap']['id'])->toBe($world['accounts']['21100']->id)
+            ->and($data['control_accounts']['inventory']['id'])->toBe($world['accounts']['11300']->id)
+            ->and($data['control_accounts']['fixed_asset_cost']['id'])->toBe($world['accounts']['12100']->id);
+    });
+
+    it('resolves GL account codes through account mappings and rejects ambiguous or unmapped ones', function () {
+        $world = cdryWorld();
+        $legacy = cdryLegacyAccounts([
+            'OLD-CASH' => ['Kas Lama', 'asset', 'current_asset', 'debit'],
+            'OLD-EQUITY' => ['Modal Lama', 'equity', null, 'credit'],
+            'OLD-AMBIGUOUS' => ['Akun Ganda', 'asset', 'current_asset', 'debit'],
+            'OLD-UNMAPPED' => ['Akun Tanpa Pemetaan', 'asset', 'current_asset', 'debit'],
+        ]);
+        $secondCash = Account::query()->create([
+            'coa_version_id' => $world['coaVersion']->id,
+            'code' => '11120',
+            'name' => 'Cash on Hand',
+            'type' => 'asset',
+            'sub_type' => 'current_asset',
+            'normal_balance' => 'debit',
+            'level' => 1,
+            'is_active' => true,
+            'is_cash_flow' => true,
+        ]);
+
+        foreach ([
+            [$legacy['OLD-CASH']->id, $world['accounts']['11110']->id],
+            [$world['accounts']['31000']->id, $legacy['OLD-EQUITY']->id],
+            [$legacy['OLD-AMBIGUOUS']->id, $world['accounts']['11110']->id],
+            [$legacy['OLD-AMBIGUOUS']->id, $secondCash->id],
+        ] as [$sourceId, $targetId]) {
+            AccountMapping::query()->create(['source_account_id' => $sourceId, 'target_account_id' => $targetId, 'type' => 'rename']);
+        }
+
+        $entityType = MigrationPresetRegistry::ENTITY_GL_OPENING_BALANCES;
+        $batch = cdryBatch($world, $entityType, [
+            cdryValidPayload($entityType, ['account_code' => 'OLD-CASH']),
+            cdryValidPayload($entityType, ['account_code' => 'OLD-EQUITY', 'debit' => '0.00', 'credit' => '100.00']),
+            cdryValidPayload($entityType, ['account_code' => 'OLD-AMBIGUOUS']),
+            cdryValidPayload($entityType, ['account_code' => 'OLD-UNMAPPED']),
+            cdryValidPayload($entityType, ['account_code' => 'NOWHERE-0000']),
+        ], ['cutover_date' => '2026-01-01']);
+        Sanctum::actingAs($world['user']);
+
+        $preview = postJson("/api/data-migration/batches/{$batch->ulid}/dry-run", ['cutover_date' => '2026-01-01'])
+            ->assertOk()
+            ->json('data.batches.0');
+
+        expect(collect($preview['errors'])->map(fn (array $error): string => $error['row_number'] . ':' . $error['code'])->all())
+            ->toBe(['4:unknown_account', '5:unknown_account', '6:unknown_account'])
+            ->and(collect($preview['simulated_journal_entries'][0]['lines'])->pluck('account_code')->all())->toBe(['11110', '31000']);
+    });
+
+    it('falls back to the 39900 account by code, then to any COA version, when no clearing setting exists', function () {
+        $world = cdryWorld();
+        Setting::query()->where('key', 'migration_opening_clearing_account_id')->delete();
+        $batch = cdryBatch($world, MigrationPresetRegistry::ENTITY_GL_OPENING_BALANCES, [cdryValidPayload(MigrationPresetRegistry::ENTITY_GL_OPENING_BALANCES)], ['cutover_date' => '2026-01-01']);
+        Sanctum::actingAs($world['user']);
+
+        $byCode = postJson("/api/data-migration/batches/{$batch->ulid}/dry-run", ['cutover_date' => '2026-01-01'])
+            ->assertOk()
+            ->json('data.clearing_account');
+
+        $legacy = cdryLegacyAccounts(['39900' => ['Opening Balance Clearing', 'equity', null, 'credit']]);
+        Account::query()->whereKey($world['accounts']['39900']->id)->delete();
+
+        $anyVersion = postJson("/api/data-migration/batches/{$batch->ulid}/dry-run", ['cutover_date' => '2026-01-01'])
+            ->assertOk()
+            ->json('data.clearing_account');
+
+        expect($byCode['id'])->toBe($world['accounts']['39900']->id)
+            ->and($anyVersion['id'])->toBe($legacy['39900']->id);
+    });
+
+    it('reports unknown accounts and null control accounts when no COA version exists', function () {
+        $world = cdryWorld();
+        CoaVersion::query()->delete();
+        $batch = cdryBatch($world, MigrationPresetRegistry::ENTITY_GL_OPENING_BALANCES, [cdryValidPayload(MigrationPresetRegistry::ENTITY_GL_OPENING_BALANCES)], ['cutover_date' => '2026-01-01']);
+        Sanctum::actingAs($world['user']);
+
+        $data = postJson("/api/data-migration/batches/{$batch->ulid}/dry-run", ['cutover_date' => '2026-01-01'])
+            ->assertOk()
+            ->json('data');
+
+        expect($data['coa_version_id'])->toBeNull()
+            ->and($data['clearing_account'])->toBeNull()
+            ->and($data['control_accounts'])->each->toBeNull()
+            ->and(collect($data['batches'][0]['errors'])->pluck('code')->all())->toBe(['unknown_account'])
+            ->and($data['commit_ready'])->toBeFalse();
+    });
+});
+
+describe('dry-run batch selection and cutover date', function () {
+    it('requires batch ULIDs or a cutover date', function () {
+        $world = cdryWorld();
+        Sanctum::actingAs($world['user']);
+
+        postJson('/api/data-migration/reconcile-dry-run', [])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('cutover_date');
+
+        expect(fn () => app(CutoverDryRunReconciliationService::class)->reconcile($world['company']->id))
+            ->toThrow(ValidationException::class);
+    });
+
+    it('rejects unknown, locked and foreign-company batches without touching them', function () {
+        $world = cdryWorld();
+        $entityType = MigrationPresetRegistry::ENTITY_GL_OPENING_BALANCES;
+        $locked = cdryBatch($world, $entityType, [cdryValidPayload($entityType)], ['status' => MigrationBatch::STATUS_COMMITTED]);
+        $foreign = MigrationBatch::query()->create([
+            'company_id' => Company::factory()->create()->id,
+            'created_by' => $world['user']->id,
+            'name' => 'Cutover perusahaan lain',
+            'status' => MigrationBatch::STATUS_STAGED,
+            'source_system' => 'excel_standard',
+            'entity_type' => $entityType,
+            'total_rows' => 0,
+            'valid_rows' => 0,
+            'invalid_rows' => 0,
+            'metadata' => [],
+        ]);
+        Sanctum::actingAs($world['user']);
+
+        postJson('/api/data-migration/reconcile-dry-run', ['batch_ulids' => ['01ARZ3NDEKTSV4RRFFQ69G5FAV']])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('batch_ulids');
+        postJson("/api/data-migration/batches/{$locked->ulid}/dry-run")
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('status');
+        postJson('/api/data-migration/reconcile-dry-run', ['batch_ulids' => [$locked->ulid]])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('status');
+        postJson('/api/data-migration/reconcile-dry-run', ['batch_ulids' => [$foreign->ulid]])->assertForbidden();
+        postJson("/api/data-migration/batches/{$foreign->ulid}/dry-run")->assertForbidden();
+
+        expect($locked->fresh()->dry_run_report)->toBeNull()
+            ->and($locked->fresh()->status)->toBe(MigrationBatch::STATUS_COMMITTED)
+            ->and($foreign->fresh()->dry_run_report)->toBeNull()
+            ->and($foreign->fresh()->status)->toBe(MigrationBatch::STATUS_STAGED);
+    });
+
+    it('discovers staged financial batches for a cutover date by metadata, row date or no date', function () {
+        $world = cdryWorld();
+        $gl = MigrationPresetRegistry::ENTITY_GL_OPENING_BALANCES;
+        $ar = MigrationPresetRegistry::ENTITY_OPEN_AR_INVOICES;
+
+        $included = [
+            cdryBatch($world, $gl, [
+                cdryValidPayload($gl),
+                cdryValidPayload($gl, ['account_code' => '31000', 'debit' => '0.00', 'credit' => '100.00']),
+            ], ['cutover_date' => '2026-01-01', 'name' => 'GL metadata']),
+            cdryBatch($world, MigrationPresetRegistry::ENTITY_OPEN_AP_BILLS, [
+                cdryValidPayload(MigrationPresetRegistry::ENTITY_OPEN_AP_BILLS, ['opening_date' => '2026-01-01']),
+            ], ['name' => 'AP row date']),
+            cdryBatch($world, MigrationPresetRegistry::ENTITY_FIXED_ASSETS, [cdryValidPayload(MigrationPresetRegistry::ENTITY_FIXED_ASSETS)], ['name' => 'FA no date']),
+        ];
+        $excluded = [
+            'metadata mismatch' => cdryBatch($world, $ar, [cdryValidPayload($ar)], ['cutover_date' => '2026-02-01']),
+            'row date mismatch' => cdryBatch($world, MigrationPresetRegistry::ENTITY_OPENING_INVENTORY, [
+                cdryValidPayload(MigrationPresetRegistry::ENTITY_OPENING_INVENTORY, ['opening_date' => '2026-03-01']),
+            ]),
+            'empty' => cdryBatch($world, $ar, [], ['cutover_date' => '2026-01-01']),
+            'committed' => cdryBatch($world, $gl, [cdryValidPayload($gl)], ['cutover_date' => '2026-01-01', 'status' => MigrationBatch::STATUS_COMMITTED]),
+            'master' => cdryBatch($world, MigrationPresetRegistry::ENTITY_CUSTOMERS, [cdryValidPayload(MigrationPresetRegistry::ENTITY_CUSTOMERS)], ['cutover_date' => '2026-01-01']),
+        ];
+        Sanctum::actingAs($world['user']);
+
+        $data = postJson('/api/data-migration/reconcile-dry-run', ['cutover_date' => '2026-01-01'])
+            ->assertOk()
+            ->json('data');
+
+        expect(collect($data['batches'])->pluck('batch_ulid')->all())
+            ->toBe(array_map(static fn (MigrationBatch $batch): string => $batch->ulid, $included))
+            ->and(collect($included)->map(fn (MigrationBatch $batch): string => $batch->fresh()->status)->unique()->values()->all())
+            ->toBe([MigrationBatch::STATUS_DRY_RUN_FAILED])
+            ->and(collect($excluded)->map(fn (MigrationBatch $batch): string => $batch->fresh()->status)->all())
+            ->toBe([
+                'metadata mismatch' => MigrationBatch::STATUS_STAGED,
+                'row date mismatch' => MigrationBatch::STATUS_STAGED,
+                'empty' => MigrationBatch::STATUS_STAGED,
+                'committed' => MigrationBatch::STATUS_COMMITTED,
+                'master' => MigrationBatch::STATUS_STAGED,
+            ]);
+    });
+
+    it('blocks a reconcile run when no staged financial batch matches the cutover date', function () {
+        $world = cdryWorld();
+        $entityType = MigrationPresetRegistry::ENTITY_GL_OPENING_BALANCES;
+        cdryBatch($world, $entityType, [cdryValidPayload($entityType)], ['cutover_date' => '2026-02-01']);
+        Sanctum::actingAs($world['user']);
+
+        $data = postJson('/api/data-migration/reconcile-dry-run', ['cutover_date' => '2026-01-01'])
+            ->assertOk()
+            ->json('data');
+
+        expect($data['batches'])->toBe([])
+            ->and($data['clearing_39900_summary'])->toBe([])
+            ->and($data['blocking_reason_codes'])->toBe(['no_staged_batches'])
+            ->and($data['commit_ready'])->toBeFalse();
+    });
+
+    it('resolves the cutover date from input, batch metadata, row opening dates, then today', function () {
+        Carbon::setTestNow('2026-02-15 09:00:00');
+        $world = cdryWorld();
+        $entityType = MigrationPresetRegistry::ENTITY_GL_OPENING_BALANCES;
+        Sanctum::actingAs($world['user']);
+
+        $cases = [
+            'explicit input wins over metadata' => [['cutover_date' => '2026-01-01'], [], ['cutover_date' => '2026-06-30'], '2026-06-30'],
+            'batch metadata' => [['cutover_date' => '2026-03-31'], [], [], '2026-03-31'],
+            'row opening date' => [[], ['opening_date' => '2026-04-30'], [], '2026-04-30'],
+            'unparseable metadata falls through to the row date' => [['metadata' => ['cutover_date' => 'bukan-tanggal']], ['opening_date' => '2026-05-31'], [], '2026-05-31'],
+            'blank metadata and no row date fall back to today' => [['metadata' => ['cutover_date' => '']], [], [], '2026-02-15'],
+            'no date at all falls back to today' => [[], [], [], '2026-02-15'],
+        ];
+
+        $actual = [];
+        $expected = [];
+
+        foreach ($cases as $label => [$options, $rowExtra, $body, $expectedDate]) {
+            $batch = cdryBatch($world, $entityType, [cdryValidPayload($entityType, $rowExtra)], $options);
+            $actual[$label] = postJson("/api/data-migration/batches/{$batch->ulid}/dry-run", $body)
+                ->assertOk()
+                ->json('data.cutover_date');
+            $expected[$label] = $expectedDate;
+        }
+
+        expect($actual)->toBe($expected);
+    });
+
+    it('blocks a cutover date outside every fiscal year and falls back to the latest COA version', function () {
+        $world = cdryWorld();
+        $entityType = MigrationPresetRegistry::ENTITY_GL_OPENING_BALANCES;
+        $batch = cdryBatch($world, $entityType, [cdryValidPayload($entityType)], ['cutover_date' => '2030-06-30']);
+        $draft = CoaVersion::query()->create(['name' => 'COA Draft 2030', 'fiscal_year_id' => null, 'status' => 'draft']);
+        Sanctum::actingAs($world['user']);
+
+        $withActive = postJson('/api/data-migration/reconcile-dry-run', ['batch_ulids' => [$batch->ulid]])
+            ->assertOk()
+            ->json('data');
+
+        $world['coaVersion']->update(['status' => 'archived']);
+
+        $withoutActive = postJson('/api/data-migration/reconcile-dry-run', ['batch_ulids' => [$batch->ulid]])
+            ->assertOk()
+            ->json('data');
+
+        expect($withActive['cutover_date'])->toBe('2030-06-30')
+            ->and($withActive['coa_version_id'])->toBe($world['coaVersion']->id)
+            ->and($withActive['period_check']['code'])->toBe('fiscal_year_missing')
+            ->and($withActive['period_check']['ok'])->toBeFalse()
+            ->and($withActive['blocking_reason_codes'])->toContain('fiscal_year_missing')
+            ->and($withActive['commit_ready'])->toBeFalse()
+            ->and($withoutActive['coa_version_id'])->toBe($draft->id);
+    });
+
+    it('flags unsupported entity types and empty batches as structural errors', function () {
+        $world = cdryWorld();
+        $unsupported = cdryBatch($world, 'employees', [['employee_code' => 'EMP-001', 'name' => 'Budi Santoso']], ['cutover_date' => '2026-01-01']);
+        $empty = cdryBatch($world, MigrationPresetRegistry::ENTITY_OPEN_AR_INVOICES, [], ['cutover_date' => '2026-01-01']);
+        Sanctum::actingAs($world['user']);
+
+        $data = postJson('/api/data-migration/reconcile-dry-run', ['batch_ulids' => [$unsupported->ulid, $empty->ulid]])
+            ->assertOk()
+            ->json('data');
+        [$unsupportedPreview, $emptyPreview] = $data['batches'];
+
+        expect(collect($unsupportedPreview['errors'])->pluck('code')->all())->toBe(['unsupported_entity_type'])
+            ->and($unsupportedPreview['errors'][0]['row_number'])->toBeNull()
+            ->and($unsupportedPreview['error_rows'])->toBe(1)
+            ->and(collect($emptyPreview['errors'])->pluck('code')->all())->toBe(['empty_batch'])
+            ->and($emptyPreview['error_rows'])->toBe(1)
+            ->and($data['blocking_reason_codes'])->toContain('unsupported_entity_type', 'empty_batch', 'batch_validation_failed')
+            ->and($data['commit_ready'])->toBeFalse();
+    });
+
+    it('skips the fiscal period requirement for a master-only dry-run without a cutover date', function () {
+        $world = cdryWorld();
+        $batch = cdryBatch($world, MigrationPresetRegistry::ENTITY_CUSTOMERS, [cdryValidPayload(MigrationPresetRegistry::ENTITY_CUSTOMERS)]);
+        Sanctum::actingAs($world['user']);
+
+        $data = postJson("/api/data-migration/batches/{$batch->ulid}/dry-run", [])
+            ->assertOk()
+            ->json('data');
+
+        expect($data['period_check']['required'])->toBeFalse()
+            ->and($data['period_check']['ok'])->toBeTrue()
+            ->and($data['commit_ready'])->toBeTrue()
+            ->and($batch->fresh()->status)->toBe(MigrationBatch::STATUS_VALIDATED);
+    });
+
+    it('blocks an unbalanced general ledger batch per branch and overall', function () {
+        $world = cdryWorld();
+        $entityType = MigrationPresetRegistry::ENTITY_GL_OPENING_BALANCES;
+        $batch = cdryBatch($world, $entityType, [
+            cdryValidPayload($entityType),
+            cdryValidPayload($entityType, ['account_code' => '31000', 'debit' => '0.00', 'credit' => '60.00']),
+        ], ['cutover_date' => '2026-01-01']);
+        Sanctum::actingAs($world['user']);
+
+        $data = postJson("/api/data-migration/batches/{$batch->ulid}/dry-run", ['cutover_date' => '2026-01-01'])
+            ->assertOk()
+            ->json('data');
+        $preview = $data['batches'][0];
+
+        expect($data['is_balanced'])->toBeFalse()
+            ->and($data['total_debit'])->toBe('100.00')
+            ->and($data['total_credit'])->toBe('60.00')
+            ->and($data['blocking_reason_codes'])->toContain('unbalanced', 'unbalanced_branch')
+            ->and($preview['trial_balance'][0]['is_balanced'])->toBeFalse()
+            ->and(collect($preview['errors'])->pluck('code')->all())->toBe(['unbalanced_branch'])
+            ->and($preview['errors'][0]['row_number'])->toBeNull()
+            ->and($preview['error_rows'])->toBe(1)
+            ->and($data['commit_ready'])->toBeFalse();
     });
 });
