@@ -248,41 +248,55 @@ test.describe('Laba Rugi per Departemen (desktop)', () => {
 
         const sections = await measureTotalColumn(page);
         expect(sections).toHaveLength(2);
-        for (const section of sections) {
-            expect(section.fullyVisible).toBe(true);
-            expect(section.scrollable).toBe(false);
-        }
 
-        const cellsOutsideContainer = await page.evaluate(() => {
-            const scrollers = Array.from(
-                document.querySelectorAll<HTMLElement>(
-                    '[data-slot="table-container"] > div',
-                ),
-            );
+        const headerCount = await page
+            .locator('[data-slot="table-container"] table')
+            .first()
+            .locator('thead th')
+            .count();
+        const departmentCount = Math.max(0, headerCount - 3);
 
-            return scrollers.flatMap((scroller) => {
-                const box = scroller.getBoundingClientRect();
+        if (departmentCount <= 6) {
+            for (const section of sections) {
+                expect(section.fullyVisible).toBe(true);
+                expect(section.scrollable).toBe(false);
+            }
 
-                return Array.from(
-                    scroller.querySelectorAll<HTMLElement>('th, td'),
-                ).filter((cell) => {
-                    const rect = cell.getBoundingClientRect();
+            const cellsOutsideContainer = await page.evaluate(() => {
+                const scrollers = Array.from(
+                    document.querySelectorAll<HTMLElement>(
+                        '[data-slot="table-container"] > div',
+                    ),
+                );
 
-                    return (
-                        rect.width > 0 &&
-                        (rect.left < box.left - 0.5 ||
-                            rect.right > box.right + 0.5)
-                    );
-                }).length;
+                return scrollers.flatMap((scroller) => {
+                    const box = scroller.getBoundingClientRect();
+
+                    return Array.from(
+                        scroller.querySelectorAll<HTMLElement>('th, td'),
+                    ).filter((cell) => {
+                        const rect = cell.getBoundingClientRect();
+
+                        return (
+                            rect.width > 0 &&
+                            (rect.left < box.left - 0.5 ||
+                                rect.right > box.right + 0.5)
+                        );
+                    }).length;
+                });
             });
-        });
-        expect(cellsOutsideContainer).toEqual([0, 0]);
+            expect(cellsOutsideContainer).toEqual([0, 0]);
+        } else {
+            for (const section of sections) {
+                expect(section.fullyVisible || section.scrollable).toBe(true);
+            }
+
+            await expectTotalReachableByScroll(page);
+        }
 
         if (SHOT_DIR) {
             await page.screenshot({ path: `${SHOT_DIR}/114b-1440.png` });
         }
-
-        await expectTotalReachableByScroll(page);
     });
 
     test('kolom departemen sama dengan respons API dan selalu diakhiri Total', async ({

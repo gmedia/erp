@@ -40,12 +40,16 @@ foreach ($inputs as $file) {
     }
 
     $merged->merge($coverage);
+    unset($coverage);
+    gc_collect_cycles();
 }
 
 if ($merged === null) {
     fwrite(STDERR, "no coverage input\n");
     exit(1);
 }
+
+$merged->cacheStaticAnalysis(sys_get_temp_dir() . '/pest-coverage-cache');
 
 (new Clover)->process($merged, $output);
 
