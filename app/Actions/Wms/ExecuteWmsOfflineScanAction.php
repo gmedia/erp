@@ -433,7 +433,7 @@ class ExecuteWmsOfflineScanAction
                     : $this->reservations->consumeReservation($reservation, $appliedQty);
             }
 
-            if ($task !== null && $lockedWave !== null) {
+            if ($task !== null) {
                 $taskRequested = $this->decimal($task->requested_qty);
                 $isFull = bccomp($appliedQty, $taskRequested, self::SCALE) >= 0;
 
