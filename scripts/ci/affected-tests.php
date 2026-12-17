@@ -46,8 +46,14 @@ const FULL_BOTH = [
     '#^Dockerfile$#',
     '#^\.env\.example$#',
     '#^app/Actions/(Concerns|Reports|AccountingPosting|EntityStates|Approvals|ApprovalFlows|ApprovalDelegations|ApprovalMonitoring)/#',
-    '#^app/(Http/Controllers|Exports|Domain)/Concerns/#',
-    '#^app/(Services|Console|DTOs|Imports|Support|Traits|Policies|Jobs|Events|Listeners|Notifications)/#',
+    '#^app/(Http/Controllers|Http/Resources|Exports|Domain)/Concerns/#',
+    '#^app/(Console|DTOs|Imports|Support|Traits|Policies|Jobs|Events|Listeners|Notifications)/#',
+    // Top-level shared services and cross-cutting service folders stay full.
+    // Domain service folders (app/Services/<Module>/) map through MODULE_PATTERNS.
+    '#^app/Services/[^/]+\.php$#',
+    '#^app/Services/(Assistant|Consolidation|Currency|MobileApp|Push|SocialAuth|Webhooks)/#',
+    // Multi-module tax engine is used across sales, POS, HR, reports and security.
+    '#^app/Services/Tax/#',
     '#^routes/(web|console)\.php$#',
     // Other seeders stay full. PermissionSeeder/MenuSeeder have dedicated, narrower rules below.
     '#^database/seeders/(?!PermissionSeeder\.php$|MenuSeeder\.php$)#',
@@ -58,6 +64,7 @@ const FULL_PEST = [
     '#^phpunit\.xml$#',
     '#^database/factories/#',
     '#^database/migrations/#',
+    // Global export tests scan every class under app/Exports, so export changes stay full Pest.
     '#^app/Exports/#',
 ];
 
@@ -98,9 +105,12 @@ const FRONTEND_MODULE_PATH = '#^resources/js/(pages|components)/[a-z0-9-]+/#';
 const MODULE_PATTERNS = [
     '#^app/Actions/([A-Za-z0-9]+)/#',
     '#^app/Domain/([A-Za-z0-9]+)/#',
+    '#^app/Services/([A-Za-z0-9]+)/#',
     '#^app/Http/Controllers/(?:[A-Za-z]+/)?([A-Za-z0-9]+)Controller\.php$#',
     '#^app/Http/Requests/([A-Za-z0-9]+)/#',
+    '#^app/Http/Resources/([A-Za-z0-9]+)/#',
     '#^app/Http/Resources/([A-Za-z0-9]+?)(Resource|Collection)?\.php$#',
+    '#^app/Exports/([A-Za-z0-9]+)/#',
     '#^app/Exports/([A-Za-z0-9]+?)(Export|Collection|IndexExport)?\.php$#',
     '#^routes/api/([a-z0-9-]+)\.php$#',
     '#^resources/js/pages/([a-z0-9-]+)/#',
@@ -128,12 +138,38 @@ function kebab(string $value): string
     return strtolower(str_replace('_', '-', $value));
 }
 
-function slugAlias(string $slug): string
+function slugAliases(string $slug): array
 {
-    // dashboards -> dashboard; recruitment-ui (lang/en/recruitment-ui.json) -> recruitment (same module).
-    $aliases = ['dashboards' => 'dashboard', 'recruitment-ui' => 'recruitment'];
+    // Aliases map a source slug to existing Pest groups and/or E2E dirs.
+    // Keep entries conservative: only verified groups/E2E dirs belong here.
+    $aliases = [
+        // dashboards -> dashboard; recruitment-ui (lang/en/recruitment-ui.json) -> recruitment (same module).
+        'dashboards' => ['dashboard'],
+        'recruitment-ui' => ['recruitment'],
+        // Banking touches bank reconciliation imports and AP disbursement hardening.
+        'banking' => ['bank-reconciliations', 'portal-banking-hardening'],
+        // Cash flow forecast resource/controller belongs to Treasury.
+        'cash-flow-forecast' => ['treasury'],
+        // HR service folder feeds payroll/attendance modules (Pest group `hr`, E2E `hr-*`/`hrm`).
+        'hr' => ['hrm', 'hr-attendance', 'hr-ess', 'hr-leaves', 'hr-overtime', 'hr-payroll'],
+        // Omnichannel lives under the CRM module.
+        'omnichannel' => ['crm'],
+        // Payment gateway is consumed by payment-gateways, portal, and POS flows.
+        'payment-gateway' => ['payment-gateways', 'portal', 'pos'],
+        // PJAP submission is part of Coretax export.
+        'pjap' => ['coretax-export', 'coretax-exports', 'portal-banking-hardening'],
+        // Customer invoice numbering is shared by sales orders, projects, subscriptions, invoices.
+        'sales' => ['sales-orders', 'projects', 'subscriptions', 'customer-invoices'],
+        // Treasury service/resources span cash flow forecast, petty cash, advances/claims.
+        'treasury' => ['cash-flow-forecast', 'petty-cash', 'treasury-advances-claims'],
+        // WMS services (lot/bin allocation, pick waves) are also used by stock flows and POS/manufacturing.
+        'wms' => [
+            'wms', 'manufacturing', 'goods-receipts', 'delivery-orders', 'pos',
+            'stock-movements', 'stock-transfers', 'stock-adjustments', 'sales-returns', 'supplier-returns',
+        ],
+    ];
 
-    return $aliases[$slug] ?? $slug;
+    return $aliases[$slug] ?? [];
 }
 
 function scanGroups(string $root): array
@@ -235,12 +271,15 @@ function fileGroups(string $root, string $path): array
 
 function candidates(string $slug): array
 {
-    $variants = [$slug, slugAlias($slug)];
-    if (str_ends_with($slug, 'y')) {
-        $variants[] = substr($slug, 0, -1) . 'ies';
+    $variants = [];
+    foreach (array_merge([$slug], slugAliases($slug)) as $base) {
+        $variants[] = $base;
+        if (str_ends_with($base, 'y')) {
+            $variants[] = substr($base, 0, -1) . 'ies';
+        }
+        $variants[] = $base . 's';
+        $variants[] = $base . 'es';
     }
-    $variants[] = $slug . 's';
-    $variants[] = $slug . 'es';
 
     return array_values(array_unique(array_filter($variants)));
 }
@@ -522,6 +561,23 @@ function runSelfTest(string $root): int
         ['app/Http/Controllers/Concerns/StoresItemsInTransaction.php', ['full_pest' => true, 'full_e2e' => true]],
         ['app/Models/Account.php', ['full_pest' => true, 'full_e2e' => true]],
         ['app/Services/FormulaEvaluatorService.php', ['full_pest' => true, 'full_e2e' => true]],
+        // Top-level shared and cross-cutting service folders stay full.
+        ['app/Services/Currency/CurrencyGuard.php', ['full_pest' => true, 'full_e2e' => true, 'tier' => 'core', 'e2e_mode' => 'full']],
+        ['app/Services/Webhooks/WebhookSigner.php', ['full_pest' => true, 'full_e2e' => true, 'tier' => 'core']],
+        ['app/Services/Tax/TaxCalculatorService.php', ['full_pest' => true, 'full_e2e' => true, 'tier' => 'core']],
+        // Unknown service folder escalates via default-deny to full/core.
+        ['app/Services/UnknownCore/Foo.php', ['full_pest' => true, 'full_e2e' => true, 'tier' => 'core', 'e2e_mode' => 'full']],
+        // Domain service folders map to their module's Pest group and E2E dir.
+        ['app/Services/Wms/PlanWarehousePickTasksService.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'wms', 'e2e_has' => 'wms']],
+        ['app/Services/Manufacturing/BomExploderService.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'manufacturing', 'e2e_has' => 'manufacturing']],
+        ['app/Services/Hr/Pph21TerCalculator.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'hr', 'e2e_has' => 'hr-payroll']],
+        ['app/Services/Omnichannel/OmnichannelAdapterManager.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'crm', 'e2e_has' => 'crm']],
+        ['app/Services/PaymentGateway/PaymentGatewayManager.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'payment-gateways', 'e2e_has' => 'payment-gateways']],
+        // Nested Resources/Exports map by module folder; nested Exports keep FULL_PEST.
+        ['app/Http/Resources/Accounts/AccountResource.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'accounts', 'e2e_has' => 'accounts']],
+        ['app/Http/Resources/CashFlowForecast/CashFlowForecastResource.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'treasury', 'e2e_has' => 'cash-flow-forecast']],
+        ['app/Http/Resources/Concerns/ExposesCustomFields.php', ['full_pest' => true, 'full_e2e' => true, 'tier' => 'core']],
+        ['app/Exports/CustomFields/CustomFieldDefinitionExport.php', ['full_pest' => true, 'full_e2e' => false, 'tier' => 'core', 'e2e_mode' => 'full', 'pest_has' => 'custom-fields', 'e2e_has' => 'custom-fields']],
         ['database/migrations/2026_01_01_000000_x.php', ['full_pest' => true, 'full_e2e' => true]],
         ['database/seeders/DatabaseSeeder.php', ['full_pest' => true, 'full_e2e' => true]],
         ['resources/js/components/ui/button.tsx', ['full_pest' => false, 'full_e2e' => true]],
