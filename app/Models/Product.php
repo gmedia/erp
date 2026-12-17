@@ -190,6 +190,15 @@ class Product extends Model
         return $this->usesLotTracking() || $this->usesSerialTracking();
     }
 
+    /**
+     * Produk jasa tidak dikelola stoknya sehingga tidak wajib memiliki penerimaan barang (GR)
+     * pada 3-way match.
+     */
+    public function isStockable(): bool
+    {
+        return $this->type !== 'service';
+    }
+
     public function scopeActive($query)
     {
         return $query->where('status', 'active');

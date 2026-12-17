@@ -2,15 +2,19 @@
 
 namespace App\Actions\AccountingPosting;
 
+use App\Actions\AccountingPosting\Concerns\ConvertsJournalLinesToBaseCurrency;
 use App\Actions\JournalEntries\CreateJournalEntryAction;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptItem;
 use App\Models\JournalEntry;
+use App\Support\Accounting\BcMath;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class PostGoodsReceiptJournalAction
 {
+    use ConvertsJournalLinesToBaseCurrency;
+
     public const INVENTORY_ACCOUNT_CODE = '11300';
 
     public const AP_CONTROL_ACCOUNT_CODE = '21100';
@@ -52,34 +56,47 @@ class PostGoodsReceiptJournalAction
             $inventoryAccount = $this->resolveControlAccount->execute(self::INVENTORY_ACCOUNT_CODE, $entryDate);
             $grirAccount = $this->resolveControlAccount->execute(self::GRIR_CONTROL_ACCOUNT_CODE, $entryDate);
 
-            $total = 0.0;
+            $total = '0.0000';
 
             foreach ($goodsReceipt->items as $item) {
                 /** @var GoodsReceiptItem $item */
-                $total += (float) $item->quantity_accepted * (float) $item->unit_price;
+                $total = bcadd(
+                    $total,
+                    bcmul((string) $item->quantity_accepted, (string) $item->unit_price, 4),
+                    4,
+                );
             }
 
-            $total = round($total, 2);
+            $total = BcMath::round($total, 2);
 
-            if ($total <= 0) {
+            if (bccomp($total, '0', 2) <= 0) {
                 throw ValidationException::withMessages([
                     'items' => 'Cannot post a goods receipt with zero or negative total value.',
                 ]);
             }
+
+            // T2A-PR4 (#1020) / T8A-PR1 (#1635): dokumen valas dikonversi ke mata uang dasar
+            // memakai kurs GR sendiri; IDR murni tidak berubah (baseConverterFor = null).
+            $toBase = $this->baseConverterFor(
+                $goodsReceipt->currency,
+                (string) $goodsReceipt->exchange_rate,
+                $entryDate,
+            );
+            $baseTotal = $toBase !== null ? $toBase($total) : $total;
 
             $memo = "GR {$goodsReceipt->gr_number}";
 
             $lines = [
                 [
                     'account_id' => $inventoryAccount->id,
-                    'debit' => $total,
+                    'debit' => $baseTotal,
                     'credit' => 0,
                     'memo' => $memo,
                 ],
                 [
                     'account_id' => $grirAccount->id,
                     'debit' => 0,
-                    'credit' => $total,
+                    'credit' => $baseTotal,
                     'memo' => $memo,
                 ],
             ];
@@ -98,6 +115,7 @@ class PostGoodsReceiptJournalAction
 
             $goodsReceipt->forceFill([
                 'journal_entry_id' => $journalEntry->id,
+                'base_total_cost' => $baseTotal,
             ])->save();
 
             return $journalEntry;

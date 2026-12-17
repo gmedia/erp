@@ -1,0 +1,18 @@
+{
+    "three_way_match.status.not_required": "Not required",
+    "three_way_match.status.matched": "Matched",
+    "three_way_match.status.within_tolerance": "Within tolerance",
+    "three_way_match.status.exception_missing_gr": "Missing goods receipt",
+    "three_way_match.status.exception_qty": "Quantity variance",
+    "three_way_match.status.exception_price": "Price variance",
+    "three_way_match.status.exception_missing_po_link": "Missing purchase order link",
+    "three_way_match.action.hold_for_approval": "Hold for approval",
+    "three_way_match.exception.missing_po_link": "Stockable bill line on a purchase order bill must reference a purchase order line.",
+    "three_way_match.exception.missing_gr": "Stockable bill line has no confirmed goods receipt.",
+    "three_way_match.exception.qty": "Billed quantity exceeds ordered or net received quantity beyond tolerance.",
+    "three_way_match.exception.price": "Commercial price variance exceeds the configured tolerance.",
+    "three_way_match.policy.qty_tolerance_percent": "Quantity tolerance (%)",
+    "three_way_match.policy.price_tolerance_percent": "Price tolerance (%)",
+    "three_way_match.policy.amount_tolerance_base": "Amount tolerance (base currency)",
+    "three_way_match.policy.require_gr_for_stockable_items": "Require goods receipt for stockable items"
+}

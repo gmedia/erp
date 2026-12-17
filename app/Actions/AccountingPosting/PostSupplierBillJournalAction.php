@@ -13,6 +13,7 @@ use App\Models\JournalEntryLine;
 use App\Models\SupplierBill;
 use App\Models\SupplierBillItem;
 use App\Models\TaxDocumentLine;
+use App\Support\Accounting\BcMath;
 use App\Support\Accounting\DepartmentPostingRule;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
@@ -119,6 +120,7 @@ class PostSupplierBillJournalAction
         ?callable $toBase,
     ): array {
         $varianceAmount = 0.0;
+        $consumedGrQty = [];
         $accountTypes = DepartmentPostingRule::accountTypesById($supplierBill->items->pluck('account_id'));
         $groups = [];
 
@@ -134,7 +136,7 @@ class PostSupplierBillJournalAction
                 : null;
 
             if ($grCreditAccountId !== null) {
-                $grValue = $this->grValueForBillItem($item, $entryDate);
+                $grValue = $this->grValueForBillItem($item, $entryDate, $consumedGrQty);
                 // Baris GR/IR bukan akun beban: selalu tanpa departemen.
                 $this->addToAccountGroup($groups, $grCreditAccountId, null, $grValue);
                 // Selisih dibandingkan pada basis base_amount bersih; PPN non-creditable item GR
@@ -201,8 +203,14 @@ class PostSupplierBillJournalAction
     /**
      * Nilai penerimaan GR untuk qty bill ini: qty x harga GR. Qty yang sudah ditagih
      * bill lain (yang sudah diposting) untuk item GR yang sama tidak dihitung lagi.
+     *
+     * Bila satu baris bill melebihi sisa satu baris GR (mis. bill mencakup beberapa GR
+     * parsial), sisa qty dipenuhi FIFO dari baris GR confirmed lain milik baris PO yang sama
+     * agar jurnal GR/IR (21150) tetap bersih, bukan jatuh ke beban/persediaan ganda.
+     *
+     * @param  array<int, string>  $consumedGrQty
      */
-    private function grValueForBillItem(SupplierBillItem $item, string $entryDate): float
+    private function grValueForBillItem(SupplierBillItem $item, string $entryDate, array &$consumedGrQty): float
     {
         $grItem = GoodsReceiptItem::query()->with('goodsReceipt')->find($item->goods_receipt_item_id);
 
@@ -210,29 +218,135 @@ class PostSupplierBillJournalAction
             return 0.0;
         }
 
-        $alreadyBilled = (float) SupplierBillItem::query()
-            ->join('supplier_bills', 'supplier_bills.id', '=', 'supplier_bill_items.supplier_bill_id')
-            ->where('supplier_bill_items.goods_receipt_item_id', $grItem->id)
-            ->where('supplier_bill_items.supplier_bill_id', '!=', $item->supplier_bill_id)
-            ->whereIn('supplier_bills.status', self::POSTABLE_STATUSES)
-            ->sum('supplier_bill_items.quantity');
+        $qty = $this->bcDecimal($item->quantity);
+        $linkedRemaining = $this->remainingGrQty($grItem, (int) $item->supplier_bill_id, $consumedGrQty);
 
-        $remainingQty = round((float) $grItem->quantity_accepted - $alreadyBilled, 2);
-        $qty = (float) $item->quantity;
+        if (bccomp($qty, $linkedRemaining, 4) <= 0) {
+            $this->recordConsumedGrQty($consumedGrQty, (int) $grItem->id, $qty);
 
-        if ($qty > $remainingQty) {
-            throw ValidationException::withMessages([
-                'items' => "Qty bill melebihi sisa qty GR {$grItem->id} (sisa {$remainingQty}).",
-            ]);
+            return floatval($this->grBaseValue($grItem, $qty, $entryDate));
         }
 
-        $value = round($qty * (float) $grItem->unit_price, 2);
+        $poItemId = $item->purchase_order_item_id !== null
+            ? (int) $item->purchase_order_item_id
+            : ($grItem->purchase_order_item_id !== null ? (int) $grItem->purchase_order_item_id : null);
+
+        if ($poItemId === null) {
+            throw $this->overBilledGrException($grItem->id, $linkedRemaining);
+        }
+
+        $remaining = $qty;
+        $totalBase = '0.00';
+        $candidates = [$grItem];
+
+        foreach ($this->confirmedGrItemsForPoItem($poItemId) as $candidate) {
+            if ((int) $candidate->id !== (int) $grItem->id) {
+                $candidates[] = $candidate;
+            }
+        }
+
+        foreach ($candidates as $candidate) {
+            if (bccomp($remaining, '0', 4) <= 0) {
+                break;
+            }
+
+            $available = $this->remainingGrQty($candidate, (int) $item->supplier_bill_id, $consumedGrQty);
+
+            if (bccomp($available, '0', 4) <= 0) {
+                continue;
+            }
+
+            $take = bccomp($remaining, $available, 4) <= 0 ? $remaining : $available;
+            $this->recordConsumedGrQty($consumedGrQty, (int) $candidate->id, $take);
+            $remaining = bcsub($remaining, $take, 4);
+            $totalBase = bcadd($totalBase, $this->grBaseValue($candidate, $take, $entryDate), 2);
+        }
+
+        if (bccomp($remaining, '0', 4) > 0) {
+            throw $this->overBilledGrException($grItem->id, $linkedRemaining);
+        }
+
+        return floatval($totalBase);
+    }
+
+    private function overBilledGrException(int $grItemId, string $remainingQty): ValidationException
+    {
+        return ValidationException::withMessages([
+            'items' => "Qty bill melebihi sisa qty GR {$grItemId} (sisa {$remainingQty}).",
+        ]);
+    }
+
+    /**
+     * @param  array<int, string>  $consumedGrQty
+     */
+    private function recordConsumedGrQty(array &$consumedGrQty, int $grItemId, string $qty): void
+    {
+        $consumedGrQty[$grItemId] = bcadd($consumedGrQty[$grItemId] ?? '0.0000', $qty, 4);
+    }
+
+    /**
+     * Sisa qty GR yang belum ditagih bill lain dan belum dipakai baris bill ini.
+     *
+     * @param  array<int, string>  $consumedGrQty
+     */
+    private function remainingGrQty(GoodsReceiptItem $grItem, int $supplierBillId, array $consumedGrQty): string
+    {
+        $billedRows = SupplierBillItem::query()
+            ->join('supplier_bills', 'supplier_bills.id', '=', 'supplier_bill_items.supplier_bill_id')
+            ->where('supplier_bill_items.goods_receipt_item_id', $grItem->id)
+            ->where('supplier_bill_items.supplier_bill_id', '!=', $supplierBillId)
+            ->whereIn('supplier_bills.status', self::POSTABLE_STATUSES)
+            ->pluck('supplier_bill_items.quantity');
+
+        $billed = '0.0000';
+
+        foreach ($billedRows as $billedQty) {
+            $billed = bcadd($billed, $this->bcDecimal($billedQty), 4);
+        }
+
+        $remaining = bcsub(
+            bcsub($this->bcDecimal($grItem->quantity_accepted), $billed, 4),
+            $consumedGrQty[$grItem->id] ?? '0.0000',
+            4,
+        );
+
+        return bccomp($remaining, '0', 4) < 0 ? '0.0000' : $remaining;
+    }
+
+    /**
+     * @return EloquentCollection<int, GoodsReceiptItem>
+     */
+    private function confirmedGrItemsForPoItem(int $poItemId): EloquentCollection
+    {
+        return GoodsReceiptItem::query()
+            ->with('goodsReceipt')
+            ->select('goods_receipt_items.*')
+            ->join('goods_receipts', 'goods_receipts.id', '=', 'goods_receipt_items.goods_receipt_id')
+            ->where('goods_receipts.status', 'confirmed')
+            ->where('goods_receipt_items.purchase_order_item_id', $poItemId)
+            ->orderBy('goods_receipts.receipt_date')
+            ->orderBy('goods_receipt_items.id')
+            ->get();
+    }
+
+    private function grBaseValue(GoodsReceiptItem $grItem, string $qty, string $entryDate): string
+    {
+        $value = BcMath::round(bcmul($qty, $this->bcDecimal($grItem->unit_price), 8), 2);
         $goodsReceipt = $grItem->goodsReceipt;
 
         // Nilai GR valas dikonversi dengan kurs GR-nya sendiri; IDR tidak berubah (baseConverterFor = null).
         $toBase = $this->baseConverterFor($goodsReceipt->currency, (string) $goodsReceipt->exchange_rate, $entryDate);
 
-        return $toBase !== null ? $toBase($value) : $value;
+        return $toBase !== null ? number_format($toBase($value), 2, '.', '') : $value;
+    }
+
+    private function bcDecimal(mixed $value): string
+    {
+        if ($value === null || $value === '') {
+            return '0.0000';
+        }
+
+        return bcadd((string) $value, '0', 4);
     }
 
     /**

@@ -1,0 +1,18 @@
+{
+    "three_way_match.status.not_required": "Tidak diperlukan",
+    "three_way_match.status.matched": "Cocok",
+    "three_way_match.status.within_tolerance": "Dalam toleransi",
+    "three_way_match.status.exception_missing_gr": "Penerimaan barang belum ada",
+    "three_way_match.status.exception_qty": "Selisih kuantitas",
+    "three_way_match.status.exception_price": "Selisih harga",
+    "three_way_match.status.exception_missing_po_link": "Tautan pesanan pembelian belum ada",
+    "three_way_match.action.hold_for_approval": "Tahan untuk persetujuan",
+    "three_way_match.exception.missing_po_link": "Baris tagihan berstok pada tagihan pesanan pembelian wajib merujuk baris pesanan pembelian.",
+    "three_way_match.exception.missing_gr": "Baris tagihan berstok belum memiliki penerimaan barang yang dikonfirmasi.",
+    "three_way_match.exception.qty": "Kuantitas ditagih melebihi kuantitas dipesan atau neto diterima di luar toleransi.",
+    "three_way_match.exception.price": "Selisih harga komersial melebihi toleransi yang dikonfigurasi.",
+    "three_way_match.policy.qty_tolerance_percent": "Toleransi kuantitas (%)",
+    "three_way_match.policy.price_tolerance_percent": "Toleransi harga (%)",
+    "three_way_match.policy.amount_tolerance_base": "Toleransi nominal (mata uang dasar)",
+    "three_way_match.policy.require_gr_for_stockable_items": "Wajibkan penerimaan barang untuk item berstok"
+}
