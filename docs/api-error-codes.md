@@ -724,6 +724,23 @@ Kunci pesan ada di `lang/{en,id}/kontrabon.json`.
 
 Kunci pesan ada di `lang/{en,id}/post_dated_checks.json`.
 
+## SNAP BI Bank Connector (T7B2-PR2, #1621)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `snap_bi.invalid_private_key` | 422 | `POST /api/snap-bi/connections`, `PUT /api/snap-bi/connections/{connection}` | The SNAP BI RSA private key must be a valid RSA key with at least 2048 bits. |
+| `snap_bi.invalid_timestamp` | 422 | SNAP BI client / inbound webhook | The SNAP BI timestamp must be ISO-8601 with an explicit timezone and within 300 seconds of server time. |
+| `snap_bi.invalid_external_id` | 422 | SNAP BI client / inbound webhook | The SNAP BI external ID must contain 1 to 36 digits. |
+| `snap_bi.connection_inactive` | 422 | `POST /api/snap-bi/connections/{connection}/balance-inquiry`, `.../pull-statement` | The SNAP BI connection is inactive. |
+| `snap_bi.account_mismatch` | 422 | `POST /api/snap-bi/connections/{connection}/pull-statement` | The bank reconciliation does not belong to this SNAP BI connection. |
+| `snap_bi.reconciliation_closed` | 422 | `POST /api/snap-bi/connections/{connection}/pull-statement` | The bank reconciliation is already closed and cannot be updated. |
+| `snap_bi.connection_in_use` | 422 | `DELETE /api/snap-bi/connections/{connection}` | The SNAP BI connection still has webhook events and cannot be deleted. |
+| `snap_bi.upstream_error` | 502 | SNAP BI client | SNAP BI request failed with HTTP :status. |
+| `snap_bi.invalid_response` | 502 | SNAP BI client | SNAP BI returned an invalid response. |
+| `snap_bi.transport_error` | 502 | SNAP BI client | SNAP BI request could not be completed. |
+
+Kunci pesan ada di `lang/{en,id}/snap_bi.json`.
+
 ## Offline RF WMS scan (T7C-PR2, #1587)
 
 Kunci pesan ada di `lang/{en,id}/wms_offline.json`.
