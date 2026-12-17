@@ -5,6 +5,9 @@ namespace App\Http\Requests\GoodsReceipts;
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Http\Requests\Concerns\HasRouteIgnoredUniqueRule;
 use App\Http\Requests\Concerns\HasSometimesArrayRules;
+use App\Http\Requests\Concerns\HasSupportedCurrencyRules;
+use App\Http\Requests\Concerns\ValidatesDocumentExchangeRate;
+use App\Models\GoodsReceipt;
 use App\Models\PurchaseOrderItem;
 use Illuminate\Validation\Rules\Unique;
 use Illuminate\Validation\Validator;
@@ -13,19 +16,29 @@ abstract class AbstractGoodsReceiptRequest extends AuthorizedFormRequest
 {
     use HasRouteIgnoredUniqueRule;
     use HasSometimesArrayRules;
+    use HasSupportedCurrencyRules;
+    use ValidatesDocumentExchangeRate;
 
     public function after(): array
     {
         return [
             function (Validator $validator): void {
+                $existing = $this->route('goodsReceipt');
+                $this->validateDocumentExchangeRate(
+                    $validator,
+                    $existing instanceof GoodsReceipt ? $existing->currency : null,
+                );
+
                 $items = $this->input('items');
 
                 if (! is_array($items)) {
                     return;
                 }
 
-                $existing = $this->route('goodsReceipt');
-                $purchaseOrderId = $this->input('purchase_order_id', $existing?->purchase_order_id);
+                $purchaseOrderId = $this->input(
+                    'purchase_order_id',
+                    $existing instanceof GoodsReceipt ? $existing->purchase_order_id : null,
+                );
 
                 if (! $purchaseOrderId) {
                     return;
@@ -69,6 +82,8 @@ abstract class AbstractGoodsReceiptRequest extends AuthorizedFormRequest
             'warehouse_id' => $this->withSometimes(['required', 'integer', 'exists:warehouses,id']),
             'receipt_date' => $this->withSometimes(['required', 'date']),
             'supplier_delivery_note' => $this->withSometimes(['nullable', 'string', 'max:255']),
+            'currency' => $this->withSometimes(['nullable', ...$this->supportedCurrencyRules()]),
+            ...$this->documentExchangeRateRules(),
             'status' => $this->withSometimes(['required', 'string', 'in:draft,confirmed,cancelled']),
             'notes' => $this->withSometimes(['nullable', 'string']),
             'received_by' => $this->withSometimes(['nullable', 'integer', 'exists:employees,id']),

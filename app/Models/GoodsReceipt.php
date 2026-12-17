@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Models\Concerns\AssignsCompanyId;
 use App\Models\Concerns\HasPublicUlid;
+use App\Services\Currency\DocumentFxCalculator;
+use App\Services\Currency\DocumentFxSnapshotService;
 use Database\Factories\GoodsReceiptFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -109,6 +111,13 @@ class GoodsReceipt extends Model
         'subcontract_conversion_cost' => 'decimal:2',
     ];
 
+    protected static function booted(): void
+    {
+        static::saving(function (GoodsReceipt $goodsReceipt): void {
+            $goodsReceipt->snapshotCurrencyAndExchangeRate();
+        });
+    }
+
     public function purchaseOrder(): BelongsTo
     {
         return $this->belongsTo(PurchaseOrder::class);
@@ -147,5 +156,86 @@ class GoodsReceipt extends Model
     public function items(): HasMany
     {
         return $this->hasMany(GoodsReceiptItem::class);
+    }
+
+    /**
+     * Mewarisi mata uang PO (atau mata uang fungsional perusahaan bila GR standalone) dan
+     * men-snapshot kurs: 1.000000 untuk mata uang dasar, atau kurs eksplisit/PO/resolusi PSAK 10
+     * untuk mata uang asing. Nilai eksplisit yang dikirim request selalu dihormati.
+     */
+    private function snapshotCurrencyAndExchangeRate(): void
+    {
+        $purchaseOrder = $this->purchase_order_id !== null
+            ? PurchaseOrder::query()->find($this->purchase_order_id)
+            : null;
+        $companyId = $this->company_id !== null ? (int) $this->company_id : self::resolveCompanyIdFor($this);
+        $functionalCurrency = DocumentFxCalculator::functionalCurrencyFor($companyId);
+
+        $currency = strtoupper(trim((string) ($this->currency ?? '')));
+
+        if ($currency === '' && $purchaseOrder !== null) {
+            $currency = strtoupper(trim((string) $purchaseOrder->currency));
+        }
+
+        if ($currency === '') {
+            $currency = $functionalCurrency;
+        }
+
+        $this->currency = $currency;
+
+        if ($currency === $functionalCurrency) {
+            $this->exchange_rate = '1.000000';
+
+            return;
+        }
+
+        $attributes = $this->getAttributes();
+        $hasExplicitRate = $this->exists
+            ? $this->isDirty('exchange_rate')
+            : array_key_exists('exchange_rate', $attributes)
+                && $attributes['exchange_rate'] !== null
+                && $attributes['exchange_rate'] !== '';
+
+        if (! $this->exists || $this->isDirty('currency') || $hasExplicitRate) {
+            $explicitRate = $hasExplicitRate ? trim((string) $attributes['exchange_rate']) : '';
+
+            if ($explicitRate !== '' && bccomp($explicitRate, '0', 6) > 0) {
+                $this->exchange_rate = bcadd($explicitRate, '0', 6);
+
+                return;
+            }
+        } elseif (! $this->isDirty('currency')) {
+            $storedRate = trim((string) ($this->exchange_rate ?? ''));
+
+            if ($storedRate !== '' && bccomp($storedRate, '0', 6) > 0 && bccomp($storedRate, '1', 6) !== 0) {
+                $this->exchange_rate = bcadd($storedRate, '0', 6);
+
+                return;
+            }
+        }
+
+        if ($purchaseOrder !== null && strtoupper(trim((string) $purchaseOrder->currency)) === $currency) {
+            $poRate = trim((string) $purchaseOrder->exchange_rate);
+
+            if ($poRate !== '' && bccomp($poRate, '0', 6) > 0 && bccomp($poRate, '1', 6) !== 0) {
+                $this->exchange_rate = bcadd($poRate, '0', 6);
+
+                return;
+            }
+        }
+
+        $receiptDate = $this->getAttribute('receipt_date');
+        $date = $receiptDate instanceof Carbon
+            ? $receiptDate->toDateString()
+            : (is_string($receiptDate) && $receiptDate !== '' ? $receiptDate : now()->toDateString());
+        $branchId = Warehouse::query()->whereKey($this->warehouse_id)->value('branch_id');
+
+        $this->exchange_rate = app(DocumentFxSnapshotService::class)->resolveRate(
+            $currency,
+            $date,
+            $branchId !== null ? (int) $branchId : null,
+            $companyId,
+            null,
+        );
     }
 }
