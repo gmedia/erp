@@ -7,5 +7,8 @@
     "kontrabon.document_locked": "One or more documents are already locked by another active kontrabon.",
     "kontrabon.document_settled": "This kontrabon cannot be cancelled because a linked document has already been settled.",
     "kontrabon.branch_required": "A branch is required for the kontrabon.",
+    "kontrabon.customer_required": "A customer is required for receivable kontrabons.",
+    "kontrabon.supplier_required": "A supplier is required for payable kontrabons.",
+    "kontrabon.type_invalid": "The kontrabon type is invalid.",
     "kontrabon.item_document_required": "Each item must reference exactly one eligible invoice or bill matching the kontrabon type."
 }

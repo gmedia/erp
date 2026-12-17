@@ -554,7 +554,7 @@ class KontrabonService
     {
         if (! in_array($type, Kontrabon::TYPES, true)) {
             throw ValidationException::withMessages([
-                'type' => __('validation.in', ['attribute' => 'type']),
+                'type' => __('kontrabon.type_invalid'),
             ]);
         }
     }
@@ -563,13 +563,13 @@ class KontrabonService
     {
         if ($type === Kontrabon::TYPE_RECEIVABLE && $customerId === null) {
             throw ValidationException::withMessages([
-                'customer_id' => __('validation.required', ['attribute' => 'customer_id']),
+                'customer_id' => __('kontrabon.customer_required'),
             ]);
         }
 
         if ($type === Kontrabon::TYPE_PAYABLE && $supplierId === null) {
             throw ValidationException::withMessages([
-                'supplier_id' => __('validation.required', ['attribute' => 'supplier_id']),
+                'supplier_id' => __('kontrabon.supplier_required'),
             ]);
         }
     }

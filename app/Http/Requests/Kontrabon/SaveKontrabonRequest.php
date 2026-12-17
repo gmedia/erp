@@ -53,7 +53,7 @@ class SaveKontrabonRequest extends AuthorizedFormRequest
                 $customerId = $this->input('customer_id', $existing?->customer_id);
 
                 if ($customerId === null || $customerId === '') {
-                    $validator->errors()->add('customer_id', __('validation.required', ['attribute' => 'customer_id']));
+                    $validator->errors()->add('customer_id', __('kontrabon.customer_required'));
                 }
 
                 if ($this->input('supplier_id') !== null) {
@@ -65,7 +65,7 @@ class SaveKontrabonRequest extends AuthorizedFormRequest
                 $supplierId = $this->input('supplier_id', $existing?->supplier_id);
 
                 if ($supplierId === null || $supplierId === '') {
-                    $validator->errors()->add('supplier_id', __('validation.required', ['attribute' => 'supplier_id']));
+                    $validator->errors()->add('supplier_id', __('kontrabon.supplier_required'));
                 }
 
                 if ($this->input('customer_id') !== null) {
