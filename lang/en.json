@@ -4203,6 +4203,7 @@
         "subscription_billing_runs": "Subscription Billing Runs",
         "api_keys": "API Keys",
         "webhooks": "Webhooks",
+        "bpa_rules": "BPA Rules",
         "payment_gateways": "Payment Gateways",
         "portal_accounts": "Portal Accounts",
         "pos_retail": "POS Retail",

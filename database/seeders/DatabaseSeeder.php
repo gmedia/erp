@@ -267,6 +267,8 @@ class DatabaseSeeder extends Seeder
             DemoAdvancedManufacturingSeeder::class,
             // API key terlingkup, endpoint webhook, dan riwayat pengiriman (#1163, T4E).
             WebhooksApiDemoSeeder::class,
+            // Aturan Visual BPA, katalog aman, dan riwayat eksekusi pada perusahaan utama (T8B-BPA3, #1644).
+            DemoBpaRulesSeeder::class,
             // Konfigurasi payment gateway nonaktif bawaan dan riwayat instruksi pembayaran (T5B-PG-PR7, #1223).
             DemoPaymentGatewaySeeder::class,
             // Portal pelanggan/pemasok, aturan & impor mutasi bank, batch H2H AP, dan konfigurasi PJAP
