@@ -103,8 +103,7 @@ export const JournalEntryAuditHistory = memo(function JournalEntryAuditHistory({
                             ).map(([field, oldValue]) => {
                                 const newValue = (
                                     entry.attribute_changes?.attributes as
-                                        | Record<string, unknown>
-                                        | undefined
+                                        Record<string, unknown> | undefined
                                 )?.[field];
                                 return (
                                     <div key={field} className="break-all">

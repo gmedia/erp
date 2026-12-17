@@ -99,13 +99,10 @@ export function hasValidShape(value: unknown): value is QueueRecord {
 }
 
 export type IntegrityFailureReason =
-    | 'malformed'
-    | 'checksum_mismatch'
-    | 'missing_checksum';
+    'malformed' | 'checksum_mismatch' | 'missing_checksum';
 
 export type IntegrityVerdict =
-    | { ok: true }
-    | { ok: false; reason: IntegrityFailureReason };
+    { ok: true } | { ok: false; reason: IntegrityFailureReason };
 
 /** Verifikasi satu record tersimpan. Tidak pernah melempar; hasilnya selalu verdict. */
 export async function verifyStoredRecord(

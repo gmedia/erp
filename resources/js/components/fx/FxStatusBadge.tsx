@@ -4,11 +4,7 @@ import { LabelText } from '@/components/common/TranslatedText';
 import { Badge } from '@/components/ui/badge';
 
 export type FxBadgeVariant =
-    | 'success'
-    | 'warning'
-    | 'info'
-    | 'neutral'
-    | 'outline';
+    'success' | 'warning' | 'info' | 'neutral' | 'outline';
 
 const REVALUATION_STATUS_VARIANT: Record<string, FxBadgeVariant> = {
     draft: 'warning',

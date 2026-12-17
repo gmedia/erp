@@ -10,10 +10,7 @@ import type {
  */
 
 export type PortalBadgeVariant =
-    | 'success'
-    | 'warning'
-    | 'destructive-soft'
-    | 'neutral';
+    'success' | 'warning' | 'destructive-soft' | 'neutral';
 
 const SUCCESS_STATUSES = new Set([
     'paid',

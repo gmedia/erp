@@ -58,8 +58,7 @@ function resolveColumnHeaderLabel<TData>(
             (item as { accessorKey?: string }).accessorKey === columnId,
     );
     const meta = column?.meta as
-        | { headerLabel?: TranslatableLabel }
-        | undefined;
+        { headerLabel?: TranslatableLabel } | undefined;
 
     return meta?.headerLabel;
 }

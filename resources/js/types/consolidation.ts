@@ -3,16 +3,10 @@
 export type ConsolidationRunStatus = 'draft' | 'completed' | 'locked';
 
 export type ConsolidationStatementKey =
-    | 'trial_balance'
-    | 'income_statement'
-    | 'balance_sheet';
+    'trial_balance' | 'income_statement' | 'balance_sheet';
 
 export type ConsolidationAccountType =
-    | 'asset'
-    | 'liability'
-    | 'equity'
-    | 'revenue'
-    | 'expense';
+    'asset' | 'liability' | 'equity' | 'revenue' | 'expense';
 
 export type ConsolidationEliminationType =
     | 'auto_ic_balance'

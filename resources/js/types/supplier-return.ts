@@ -1,11 +1,7 @@
 import { BaseEntity, SimpleEntity } from './entity';
 
 export type SupplierReturnReason =
-    | 'defective'
-    | 'wrong_item'
-    | 'excess_quantity'
-    | 'damaged'
-    | 'other';
+    'defective' | 'wrong_item' | 'excess_quantity' | 'damaged' | 'other';
 
 export type SupplierReturnStatus = 'draft' | 'confirmed' | 'cancelled';
 

@@ -5,12 +5,7 @@
  * kolom `title` tetap memakai tabel seperti sebelumnya.
  */
 export type MobileColumnRole =
-    | 'title'
-    | 'subtitle'
-    | 'badge'
-    | 'amount'
-    | 'detail'
-    | 'hidden';
+    'title' | 'subtitle' | 'badge' | 'amount' | 'detail' | 'hidden';
 
 export type MobileColumnLabel =
     | string

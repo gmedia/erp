@@ -3,17 +3,10 @@ import { BaseEntity } from './entity';
 export type TaxCategory = 'vat' | 'withholding' | 'composite';
 
 export type TaxType =
-    | 'ppn_output'
-    | 'ppn_input'
-    | 'pph_23'
-    | 'pph_4_2'
-    | 'pph_22'
-    | 'ppnbm';
+    'ppn_output' | 'ppn_input' | 'pph_23' | 'pph_4_2' | 'pph_22' | 'ppnbm';
 
 export type TaxDppBasisType =
-    | 'full_price'
-    | 'dpp_nilai_lain'
-    | 'custom_formula';
+    'full_price' | 'dpp_nilai_lain' | 'custom_formula';
 
 export interface TaxGroup extends BaseEntity {
     ulid: string;
@@ -100,9 +93,7 @@ export interface ApproveTaxRuleU6FormData {
 export type TaxDirection = 'output' | 'input';
 
 export type TaxInvoiceDocumentKind =
-    | 'faktur_pajak'
-    | 'faktur_pengganti'
-    | 'nota_retur';
+    'faktur_pajak' | 'faktur_pengganti' | 'nota_retur';
 
 export type TaxInvoiceStatus =
     | 'draft'
@@ -183,11 +174,7 @@ export interface NotaReturFormData {
 export type WithholdingTaxDirection = 'receivable_credit' | 'payable_withheld';
 
 export type WithholdingTaxSlipStatus =
-    | 'draft'
-    | 'issued'
-    | 'allocated'
-    | 'exported'
-    | 'void';
+    'draft' | 'issued' | 'allocated' | 'exported' | 'void';
 
 export interface WithholdingTaxSlip extends BaseEntity {
     ulid: string;
@@ -254,10 +241,7 @@ export const CORETAX_EXPORT_TYPES = [
 export type CoretaxExportType = (typeof CORETAX_EXPORT_TYPES)[number];
 
 export type CoretaxExportBatchStatus =
-    | 'queued'
-    | 'processing'
-    | 'completed'
-    | 'failed';
+    'queued' | 'processing' | 'completed' | 'failed';
 
 export interface CoretaxExportBatch extends BaseEntity {
     ulid: string;

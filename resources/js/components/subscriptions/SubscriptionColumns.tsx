@@ -15,10 +15,7 @@ import {
 } from './subscription-helpers';
 
 export type SubscriptionLifecycleAction =
-    | 'activate'
-    | 'pause'
-    | 'resume'
-    | 'cancel';
+    'activate' | 'pause' | 'resume' | 'cancel';
 
 export type SubscriptionColumnActions = SubscriptionPermissions & {
     onEdit: (item: CustomerSubscription) => void;

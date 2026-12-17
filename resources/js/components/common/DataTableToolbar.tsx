@@ -76,8 +76,7 @@ interface DataTableToolbarProps<T> {
 
 function getMobileSortLabel<T>(column: Column<T, unknown>): MobileColumnLabel {
     const meta = column.columnDef.meta as
-        | { mobileLabel?: MobileColumnLabel }
-        | undefined;
+        { mobileLabel?: MobileColumnLabel } | undefined;
     return meta?.mobileLabel ?? column.id;
 }
 

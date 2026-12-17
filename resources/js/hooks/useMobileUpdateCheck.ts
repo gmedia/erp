@@ -114,9 +114,7 @@ export function useMobileUpdateCheck() {
         try {
             const response = await axios.get('/api/mobile-app/latest');
             const release = response.data?.data as
-                | LatestMobileRelease
-                | null
-                | undefined;
+                LatestMobileRelease | null | undefined;
 
             if (!release) {
                 return;

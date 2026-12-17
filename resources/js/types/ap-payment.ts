@@ -9,11 +9,7 @@ export type ApPaymentStatus =
     | 'void';
 
 export type ApPaymentMethod =
-    | 'bank_transfer'
-    | 'cash'
-    | 'check'
-    | 'giro'
-    | 'other';
+    'bank_transfer' | 'cash' | 'check' | 'giro' | 'other';
 
 export interface ApPaymentAllocation {
     id: number;

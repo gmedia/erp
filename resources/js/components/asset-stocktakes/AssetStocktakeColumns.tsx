@@ -66,8 +66,7 @@ export const assetStocktakeColumns: ColumnDef<AssetStocktake>[] = [
         cell: ({ row, table }) => {
             const item = row.original;
             const meta = table.options.meta as
-                | CustomTableMeta<AssetStocktake>
-                | undefined;
+                CustomTableMeta<AssetStocktake> | undefined;
             return (
                 <GenericActions
                     item={item}

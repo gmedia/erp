@@ -326,8 +326,7 @@ export default function MyApprovalsPage() {
         step: ApprovalRequestStep,
     ) => {
         const approvable = step.request.approvable as
-            | { driver_id?: number; vehicle_unit_id?: number }
-            | undefined;
+            { driver_id?: number; vehicle_unit_id?: number } | undefined;
         // Rejection must never touch vehicle/driver assignment, so only an
         // approval prefills (and later submits) the assignment review.
         const isApprove = type === 'approve';

@@ -1,16 +1,10 @@
 import { BaseEntity } from './entity';
 
 export type InventoryStocktakeStatus =
-    | 'draft'
-    | 'in_progress'
-    | 'completed'
-    | 'cancelled';
+    'draft' | 'in_progress' | 'completed' | 'cancelled';
 
 export type InventoryStocktakeItemResult =
-    | 'match'
-    | 'surplus'
-    | 'deficit'
-    | 'uncounted';
+    'match' | 'surplus' | 'deficit' | 'uncounted';
 
 export interface InventoryStocktakeItem {
     id: number;
