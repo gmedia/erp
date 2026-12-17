@@ -3,7 +3,9 @@
 namespace App\Services\ApOcr;
 
 use App\Exceptions\ApiErrorException;
+use App\Services\Webhooks\SystemWebhookDnsResolver;
 use Closure;
+use Symfony\Component\HttpFoundation\IpUtils;
 
 /**
  * Guard URL endpoint AP OCR on-premise/cloud (T8A-PR3a, #1646).
@@ -97,33 +99,9 @@ final class OnPremiseEndpointUrlGuard
 
     public function __construct(?Closure $dnsResolver = null)
     {
-        $this->dnsResolver = $dnsResolver ?? static fn (string $host): array => self::systemResolve($host);
-    }
+        $systemResolver = new SystemWebhookDnsResolver;
 
-    /**
-     * @return list<string>
-     */
-    private static function systemResolve(string $host): array
-    {
-        $addresses = [];
-        $records = @dns_get_record($host, DNS_A | DNS_AAAA);
-
-        if (is_array($records)) {
-            foreach ($records as $record) {
-                if (isset($record['ip']) && is_string($record['ip'])) {
-                    $addresses[] = $record['ip'];
-                } elseif (isset($record['ipv6']) && is_string($record['ipv6'])) {
-                    $addresses[] = $record['ipv6'];
-                }
-            }
-        }
-
-        if ($addresses === []) {
-            $fallback = @gethostbynamel($host);
-            $addresses = is_array($fallback) ? $fallback : [];
-        }
-
-        return array_values(array_unique($addresses));
+        $this->dnsResolver = $dnsResolver ?? static fn (string $host): array => $systemResolver->resolve($host);
     }
 
     /**
@@ -308,64 +286,66 @@ final class OnPremiseEndpointUrlGuard
         }
 
         if (strlen($binary) === 16) {
-            $embedded = $this->embeddedIpv4($binary);
+            $embedded = $this->embeddedIpv4($address);
 
             if ($embedded !== null) {
-                $packed = @inet_pton($embedded);
+                $address = $embedded;
+                $binary = @inet_pton($embedded);
 
-                return $packed !== false && $this->isAllowedBinary($packed, $allowCloud);
+                if ($binary === false) {
+                    return false;
+                }
             }
         }
 
-        return $this->isAllowedBinary($binary, $allowCloud);
-    }
-
-    private function isAllowedBinary(string $binary, bool $allowCloud): bool
-    {
         if (strlen($binary) === 4) {
-            if ($this->matchesAny($binary, self::ALWAYS_BLOCKED_V4)) {
+            if (IpUtils::checkIp($address, self::ALWAYS_BLOCKED_V4)) {
                 return false;
             }
 
             if ($allowCloud) {
-                return ! $this->matchesAny($binary, self::CLOUD_DENIED_V4);
+                return ! IpUtils::checkIp($address, self::CLOUD_DENIED_V4);
             }
 
-            return $this->matchesAny($binary, self::ON_PREM_ALLOWED_V4);
+            return IpUtils::checkIp($address, self::ON_PREM_ALLOWED_V4);
         }
 
         if (strlen($binary) !== 16) {
             return false;
         }
 
-        if ($this->matchesAny($binary, self::ALWAYS_BLOCKED_V6)) {
+        if (IpUtils::checkIp($address, self::ALWAYS_BLOCKED_V6)) {
             return false;
         }
 
         if ($allowCloud) {
-            return ! $this->matchesAny($binary, self::CLOUD_DENIED_V6);
+            return ! IpUtils::checkIp($address, self::CLOUD_DENIED_V6);
         }
 
-        return $this->matchesAny($binary, self::ON_PREM_ALLOWED_V6);
+        return IpUtils::checkIp($address, self::ON_PREM_ALLOWED_V6);
     }
 
-    private function embeddedIpv4(string $binary): ?string
+    private function embeddedIpv4(string $address): ?string
     {
-        if ($this->cidrMatch($binary, '::ffff:0:0', 96) || $this->cidrMatch($binary, '64:ff9b::', 96)) {
-            $packed = substr($binary, 12, 4);
-            $ip = inet_ntop($packed);
+        $binary = @inet_pton($address);
+
+        if ($binary === false || strlen($binary) !== 16) {
+            return null;
+        }
+
+        if (IpUtils::checkIp($address, ['::ffff:0:0/96', '64:ff9b::/96'])) {
+            $ip = inet_ntop(substr($binary, 12, 4));
 
             return is_string($ip) ? $ip : null;
         }
 
-        if ($this->cidrMatch($binary, '2002::', 16)) {
-            $packed = substr($binary, 2, 4);
-            $ip = inet_ntop($packed);
+        if (IpUtils::checkIp($address, '2002::/16')) {
+            $ip = inet_ntop(substr($binary, 2, 4));
 
             return is_string($ip) ? $ip : null;
         }
 
-        if ($this->cidrMatch($binary, '::', 96)) {
+        if (IpUtils::checkIp($address, '::/96')) {
             $packed = substr($binary, 12, 4);
 
             if ($packed === "\0\0\0\0" || $packed === "\0\0\0\1") {
@@ -378,47 +358,6 @@ final class OnPremiseEndpointUrlGuard
         }
 
         return null;
-    }
-
-    /**
-     * @param  list<string>  $cidrs
-     */
-    private function matchesAny(string $binary, array $cidrs): bool
-    {
-        foreach ($cidrs as $cidr) {
-            [$base, $bits] = explode('/', $cidr, 2);
-
-            if ($this->cidrMatch($binary, $base, (int) $bits)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private function cidrMatch(string $binary, string $base, int $bits): bool
-    {
-        $baseBinary = inet_pton($base);
-
-        if ($baseBinary === false || strlen($baseBinary) !== strlen($binary)) {
-            return false;
-        }
-
-        $fullBytes = intdiv($bits, 8);
-
-        if ($fullBytes > 0 && substr($binary, 0, $fullBytes) !== substr($baseBinary, 0, $fullBytes)) {
-            return false;
-        }
-
-        $remainder = $bits % 8;
-
-        if ($remainder === 0) {
-            return true;
-        }
-
-        $mask = (0xFF << (8 - $remainder)) & 0xFF;
-
-        return (ord($binary[$fullBytes]) & $mask) === (ord($baseBinary[$fullBytes]) & $mask);
     }
 
     private function reject(): ApiErrorException
