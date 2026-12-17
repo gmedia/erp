@@ -1,0 +1,16 @@
+{
+    "anomaly_alert.already_closed": "This financial anomaly alert is already resolved or dismissed.",
+    "anomaly_alert.rule.DUPLICATE_SUPPLIER_BILL": "Duplicate supplier bill",
+    "anomaly_alert.rule.OFF_HOURS_MANUAL_JOURNAL": "Off-hours manual journal",
+    "anomaly_alert.rule.UNIT_PRICE_SPIKE": "Unit price spike",
+    "anomaly_alert.rule.SPLIT_PAYMENT_THRESHOLD": "Split payment threshold",
+    "anomaly_alert.severity.low": "Low",
+    "anomaly_alert.severity.medium": "Medium",
+    "anomaly_alert.severity.high": "High",
+    "anomaly_alert.severity.critical": "Critical",
+    "anomaly_alert.status.open": "Open",
+    "anomaly_alert.status.acknowledged": "Acknowledged",
+    "anomaly_alert.status.resolved": "Resolved",
+    "anomaly_alert.status.dismissed": "Dismissed",
+    "anomaly_alert.scan_completed": "Financial anomaly scan completed."
+}

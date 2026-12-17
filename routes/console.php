@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\AnomalyGuard\ScanFinancialAnomaliesAction;
 use App\Actions\Approvals\RepairMissingApprovalStepsAction;
 use App\Actions\AuditLog\PruneAuditLogAction;
 use App\Actions\PaymentGateway\PrunePaymentWebhookEventsAction;
@@ -132,6 +133,26 @@ Schedule::command('journals:detect-cross-branch', ['--posted-only'])
     ->weekly()
     ->mondays()
     ->at('06:00');
+
+Artisan::command('anomaly-guard:scan {--days=30}', function () {
+    $days = max(1, min(90, (int) $this->option('days')));
+    $result = app(ScanFinancialAnomaliesAction::class)->executeForActiveCompanies($days);
+
+    $this->info(sprintf(
+        'Anomaly guard scan complete. Companies: %d. Rules: %d. Created: %d. Open: %d.',
+        $result['companies'],
+        $result['scanned_rules'],
+        $result['created_count'],
+        $result['open_count'],
+    ));
+
+    return Command::SUCCESS;
+})->purpose('Scan statutory journals, bills, and payments for financial anomalies');
+
+Schedule::command('anomaly-guard:scan')
+    ->dailyAt('05:30')
+    ->withoutOverlapping()
+    ->name('proactive-financial-anomaly-scan');
 
 Artisan::command('vehicle-loans:cleanup {--dry-run : Audit only without deleting data}', function () {
     $stats = app(CleanupVehicleLoansAction::class)->execute((bool) $this->option('dry-run'));

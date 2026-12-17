@@ -1,0 +1,16 @@
+{
+    "anomaly_alert.already_closed": "Peringatan anomali keuangan ini sudah diselesaikan atau diabaikan.",
+    "anomaly_alert.rule.DUPLICATE_SUPPLIER_BILL": "Tagihan pemasok ganda",
+    "anomaly_alert.rule.OFF_HOURS_MANUAL_JOURNAL": "Jurnal manual di luar jam kerja",
+    "anomaly_alert.rule.UNIT_PRICE_SPIKE": "Lonjakan harga satuan",
+    "anomaly_alert.rule.SPLIT_PAYMENT_THRESHOLD": "Ambang pembayaran terpecah",
+    "anomaly_alert.severity.low": "Rendah",
+    "anomaly_alert.severity.medium": "Sedang",
+    "anomaly_alert.severity.high": "Tinggi",
+    "anomaly_alert.severity.critical": "Kritis",
+    "anomaly_alert.status.open": "Terbuka",
+    "anomaly_alert.status.acknowledged": "Diketahui",
+    "anomaly_alert.status.resolved": "Diselesaikan",
+    "anomaly_alert.status.dismissed": "Diabaikan",
+    "anomaly_alert.scan_completed": "Pemindaian anomali keuangan selesai."
+}
