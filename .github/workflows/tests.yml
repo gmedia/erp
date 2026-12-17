@@ -889,7 +889,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: public/build
-          key: ${{ runner.os }}-vite-e2e-${{ hashFiles('package-lock.json', 'vite.config.*', 'tsconfig*.json', 'components.json', 'resources/js/**', 'resources/css/**', 'lang/**') }}
+          key: ${{ runner.os }}-vite-e2e-${{ hashFiles('package.json', 'package-lock.json', 'vite.config.*', 'tsconfig*.json', 'components.json', 'resources/js/**', 'resources/css/**', 'lang/**') }}
 
       # Seam test (window.__erpOffline) hanya dipasang bila VITE_E2E=1; build produksi tidak memuatnya.
       - name: Build E2E assets (VITE_E2E=1)
@@ -919,6 +919,11 @@ jobs:
           echo "specs_file=/tmp/e2e-specs.txt" >> "$GITHUB_OUTPUT"
 
       - name: Run Playwright E2E
+        env:
+          # Assets sudah dibangun/di-cache dengan VITE_E2E=1 di atas; jangan biarkan
+          # global-setup membangun ulang lewat Sail tanpa VITE_E2E (cache restore
+          # mengembalikan mtime manifest lebih tua dari checkout).
+          PLAYWRIGHT_SKIP_BUILD: '1'
         run: |
           mapfile -t SPECS < /tmp/e2e-specs.txt
           echo "E2E specs (${#SPECS[@]})"
