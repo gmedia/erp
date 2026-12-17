@@ -4,24 +4,24 @@
 
 Dua halaman di grup **Admin** menghubungkan ERP dengan sistem lain tanpa membagikan akun pengguna:
 
-- **Kunci API** (`/admin/api-keys`): kunci baca-saja untuk sistem eksternal (toko daring, BI, aplikasi mitra) yang mengambil data lewat `/api/external/v1/*`.
+- **Kunci API** (`/admin/api-keys`): kunci baca-saja untuk sistem eksternal (toko daring, BI, aplikasi mitra) yang mengambil data lewat `/api/external/v1/*`. Halaman ini juga memiliki tab **Kontrak OpenAPI 3.1** untuk menjelajahi dan mengunduh kontrak API eksternal.
 - **Webhook** (`/admin/webhooks`): ERP mengirim pemberitahuan bertanda tangan ke alamat HTTPS milik Anda setiap kali peristiwa bisnis terjadi (mis. pesanan penjualan dikonfirmasi).
 
 Panduan ini memakai contoh netral (perusahaan **perusahaan.contoh**, alamat `https://integrasi.perusahaan.contoh/webhook`). Sesuaikan dengan domain dan data perusahaan Anda.
 
 ## Akses & Izin
 
-| Izin                                   | Kegunaan                                       |
-| -------------------------------------- | ---------------------------------------------- |
-| `api_key`                              | Melihat daftar kunci API dan log pemakaiannya  |
-| `api_key.create` / `.edit` / `.delete` | Membuat, mengubah, dan menghapus kunci         |
-| `api_key.rotate`                       | Merotasi (mengganti) secret kunci              |
-| `api_key.revoke`                       | Mencabut kunci secara permanen                 |
-| `webhook`                              | Melihat endpoint webhook dan log pengirimannya |
-| `webhook.create` / `.edit` / `.delete` | Membuat, mengubah, dan menghapus endpoint      |
-| `webhook.rotate`                       | Merotasi signing secret                        |
-| `webhook.test`                         | Mengirim ping uji                              |
-| `webhook.replay`                       | Mengirim ulang pengiriman yang gagal           |
+| Izin                                   | Kegunaan                                                            |
+| -------------------------------------- | ------------------------------------------------------------------- |
+| `api_key`                              | Melihat daftar kunci API, log pemakaiannya, dan kontrak OpenAPI 3.1 |
+| `api_key.create` / `.edit` / `.delete` | Membuat, mengubah, dan menghapus kunci                              |
+| `api_key.rotate`                       | Merotasi (mengganti) secret kunci                                   |
+| `api_key.revoke`                       | Mencabut kunci secara permanen                                      |
+| `webhook`                              | Melihat endpoint webhook dan log pengirimannya                      |
+| `webhook.create` / `.edit` / `.delete` | Membuat, mengubah, dan menghapus endpoint                           |
+| `webhook.rotate`                       | Merotasi signing secret                                             |
+| `webhook.test`                         | Mengirim ping uji                                                   |
+| `webhook.replay`                       | Mengirim ulang pengiriman yang gagal                                |
 
 Menu **Kunci API** dan **Webhook** tampil di grup **Admin** bila Anda memiliki izin dasarnya. Data selalu terbatas pada **perusahaan aktif** dan, bila akun Anda terikat satu cabang, pada cabang tersebut. Data di luar cakupan tidak ditampilkan.
 
@@ -104,6 +104,39 @@ Semua endpoint bersifat baca-saja. Daftar berhalaman (`per_page` maksimal 100) m
 | `429` | Batas laju per menit terlampaui; tunggu sebanyak header `Retry-After` (detik)   |
 
 Header `X-RateLimit-Limit` dan `X-RateLimit-Remaining` menunjukkan sisa jatah pada menit berjalan.
+
+## Kontrak OpenAPI 3.1 API Eksternal
+
+Halaman **Admin > Kunci API** memiliki tab **Kontrak OpenAPI 3.1** (pada antarmuka berbahasa Inggris: _OpenAPI 3.1 contract_). Tab ini menampilkan kontrak resmi API eksternal v1 dalam format OpenAPI 3.1 yang dapat dijelajahi, diunduh, dan dibagikan kepada tim integrasi atau mitra. Berkas hasil unduhan dapat diimpor ke Postman, Insomnia, atau pembuat klien otomatis (mis. OpenAPI Generator).
+
+Kontrak dibangkitkan otomatis dari kode API dan **hanya memuat endpoint `/api/external/v1/*`**; rute internal ERP tidak pernah ikut. Setiap respons hanya mencantumkan **field aman**, yaitu daftar yang sama dengan pilihan **Field yang diizinkan** pada kunci API, sehingga data pribadi (NIK, NPWP, telepon, email, alamat, rekening bank, gaji) tidak muncul. **Judul kontrak** memakai nama perusahaan dari pengaturan perusahaan Anda. Tab ini tersedia bagi pengguna dengan izin `api_key`, izin yang sama dengan halaman Kunci API.
+
+### Menjelajahi kontrak
+
+1. Buka **Admin > Kunci API**, lalu pilih tab **Kontrak OpenAPI 3.1**. Kontrak baru dimuat saat tab dibuka; selama memuat, tampil kerangka abu-abu.
+2. Bagian atas menampilkan **judul kontrak**, **versi OpenAPI** (mis. `OpenAPI 3.1.2`), **jumlah endpoint**, dan **URL dasar** API.
+3. Ketik di kolom pencarian untuk menyaring endpoint berdasarkan **path**, **ringkasan**, atau **nama field respons**. Contoh: `outstanding_amount` menemukan endpoint faktur pelanggan. Selama pencarian aktif, jumlah endpoint tampil sebagai `cocok / total`.
+4. Tekan baris endpoint untuk membuka atau menutup rinciannya:
+    - **Parameter**: tabel `Nama`, `Lokasi` (`path` atau `query`), `Tipe`, dan `Deskripsi`. Parameter yang wajib diberi tanda **wajib**; parameter `path` selalu wajib.
+    - **Field respons** `200`: tabel `Field`, `Tipe`, dan `Boleh null` yang mencantumkan seluruh field aman yang dikembalikan endpoint itu. Endpoint daftar membungkus baris dalam `data` dan paginasi dalam `meta`.
+    - **Contoh permintaan**: perintah `curl` siap salin dengan header `Authorization: Bearer <api_key>`.
+
+### Mengunduh dan menyalin kontrak
+
+| Tombol                     | Fungsi                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------- |
+| **Unduh openapi.json**     | Mengunduh seluruh kontrak sebagai berkas `openapi.json`                         |
+| **Salin JSON spesifikasi** | Menyalin seluruh isi kontrak (JSON) ke papan klip (clipboard)                   |
+| **Salin contoh curl**      | Menyalin contoh perintah `curl` dengan header `Authorization: Bearer <api_key>` |
+
+Ganti `<api_key>` dengan kunci milik integrasi. Kontrak dan contoh `curl` **tidak pernah memuat kunci asli**: kunci lengkap hanya tampil sekali saat dibuat atau dirotasi (lihat **Menyalin kunci (hanya sekali)**). Ikon salin di samping judul **Contoh permintaan** pada setiap endpoint menyalin perintah `curl` khusus endpoint itu.
+
+### Bila tampilan tidak sesuai harapan
+
+| Tampilan                                            | Penyebab & tindakan                                                                                          |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Pesan **Gagal memuat kontrak OpenAPI**              | Tekan **Coba lagi**. Bila tetap gagal, pastikan akun Anda memiliki izin `api_key` lalu hubungi admin sistem. |
+| **Tidak ada endpoint yang cocok dengan pencarian.** | Ubah kata kunci atau tekan **Kosongkan pencarian**.                                                          |
 
 ## Webhook Keluar
 
@@ -198,6 +231,7 @@ Pemeriksaan diulang **tepat sebelum setiap percobaan kirim** dan IP yang lolos d
 ## Praktik Baik
 
 - Beri satu kunci per integrasi dan pilih lingkup serta field sekecil mungkin.
+- Bagikan berkas `openapi.json` dari tab **Kontrak OpenAPI 3.1** kepada mitra integrasi sebagai acuan pengembangan; berkas itu tidak memuat kunci atau secret.
 - Isi daftar **IP / CIDR** untuk integrasi server-ke-server dan atur tanggal kedaluwarsa untuk kunci sementara.
 - Rotasi kunci dan secret berkala, atau segera saat ada dugaan kebocoran; cabut kunci yang tidak lagi dipakai.
 - Simpan kunci dan secret di pengelola rahasia, bukan di repositori atau chat.

@@ -2,6 +2,7 @@
 
 import { PageHeader } from '@/components/common/PageHeader';
 import type { TranslatableLabel } from '@/components/common/TranslatedText';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AdminCrudTable } from '@/components/webhooks-api/AdminCrudTable';
 import { useTranslation } from '@/contexts/i18n-context';
 import type { FilterState } from '@/hooks/useCrudFilters';
@@ -11,6 +12,16 @@ import AppLayout from '@/layouts/app-layout';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { ReactNode } from 'react';
 import { Helmet } from 'react-helmet-async';
+
+const LIST_TAB = 'list';
+
+/** Tab tambahan di samping tab daftar; `content` baru ter-mount saat tab dibuka. */
+export interface AdminCrudExtraTab {
+    value: string;
+    label: ReactNode;
+    content: ReactNode;
+    testId?: string;
+}
 
 interface AdminCrudPageProps<T extends object, F = unknown> {
     crud: CrudPageState<T, F, FilterState>;
@@ -24,6 +35,10 @@ interface AdminCrudPageProps<T extends object, F = unknown> {
     permissions: { create: string; edit: string; delete: string };
     getExtraActionItems: (item: T) => ReactNode[];
     headerActions?: ReactNode;
+    /** Tab tambahan setelah tab daftar. Kosong = halaman tanpa tab (perilaku bawaan). */
+    extraTabs?: AdminCrudExtraTab[];
+    /** Label tab daftar saat `extraTabs` dipakai; bawaan: judul halaman. */
+    listTabLabel?: ReactNode;
 }
 
 /**
@@ -40,9 +55,26 @@ export function AdminCrudPage<T extends object, F = unknown>({
     permissions,
     getExtraActionItems,
     headerActions,
+    extraTabs,
+    listTabLabel,
 }: Readonly<AdminCrudPageProps<T, F>>) {
     const { t } = useTranslation();
     const { can } = usePermissions();
+
+    const table = (
+        <AdminCrudTable<T, F>
+            crud={crud}
+            columns={columns}
+            entityName={pageTitle}
+            searchPlaceholder={searchPlaceholder}
+            onAdd={can(permissions.create) ? crud.handleAdd : undefined}
+            onEdit={crud.handleEdit}
+            onDelete={crud.handleDelete}
+            canEdit={() => can(permissions.edit)}
+            canDelete={() => can(permissions.delete)}
+            getExtraActionItems={getExtraActionItems}
+        />
+    );
 
     return (
         <>
@@ -62,20 +94,38 @@ export function AdminCrudPage<T extends object, F = unknown>({
                         description={description}
                         actions={headerActions}
                     />
-                    <AdminCrudTable<T, F>
-                        crud={crud}
-                        columns={columns}
-                        entityName={pageTitle}
-                        searchPlaceholder={searchPlaceholder}
-                        onAdd={
-                            can(permissions.create) ? crud.handleAdd : undefined
-                        }
-                        onEdit={crud.handleEdit}
-                        onDelete={crud.handleDelete}
-                        canEdit={() => can(permissions.edit)}
-                        canDelete={() => can(permissions.delete)}
-                        getExtraActionItems={getExtraActionItems}
-                    />
+                    {extraTabs && extraTabs.length > 0 ? (
+                        <Tabs defaultValue={LIST_TAB}>
+                            <TabsList>
+                                <TabsTrigger value={LIST_TAB}>
+                                    {listTabLabel ?? pageTitle}
+                                </TabsTrigger>
+                                {extraTabs.map((tab) => (
+                                    <TabsTrigger
+                                        key={tab.value}
+                                        value={tab.value}
+                                        data-testid={tab.testId}
+                                    >
+                                        {tab.label}
+                                    </TabsTrigger>
+                                ))}
+                            </TabsList>
+                            <TabsContent value={LIST_TAB} className="mt-1">
+                                {table}
+                            </TabsContent>
+                            {extraTabs.map((tab) => (
+                                <TabsContent
+                                    key={tab.value}
+                                    value={tab.value}
+                                    className="mt-1"
+                                >
+                                    {tab.content}
+                                </TabsContent>
+                            ))}
+                        </Tabs>
+                    ) : (
+                        table
+                    )}
                 </div>
             </AppLayout>
         </>

@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { apiGet, authHeaders, sendJson } from '../business-flows/helpers';
 import { expectResponseOk, login } from '../helpers';
 import { resolveArtisanRunner } from '../php-runner';
@@ -14,12 +15,21 @@ import { resolveArtisanRunner } from '../php-runner';
 
 const ULID = /^[0-9a-hjkmnp-tv-z]{26}$/i;
 const API_KEY_PATTERN = /^erp_live_[0-9a-f]{8}_[0-9a-f]{64}$/;
+const API_KEY_ANYWHERE = /erp_live_[0-9a-f]{8}_[0-9a-f]{64}/;
 const WEBHOOK_SECRET_PATTERN = /^whsec_[0-9a-f]{64}$/;
 
 interface Created {
     id: number;
     ulid: string;
 }
+
+interface OpenApiSpec {
+    openapi: string;
+    info: { title: string };
+    paths: Record<string, unknown>;
+}
+
+const OPENAPI_SPEC_PATH = '/api/api-keys/openapi.json';
 
 /** ULID record yang dibuat per test (seed API maupun UI); dihapus di `afterEach`. */
 const createdKeyUlids = new Set<string>();
@@ -398,6 +408,128 @@ test.describe('Kunci API', () => {
         await expect(page.locator('tbody tr', { hasText: name })).toHaveCount(
             0,
         );
+    });
+
+    test('menjelajahi kontrak OpenAPI 3.1 lalu mengunduh dan menyalin tanpa kunci asli', async ({
+        page,
+    }) => {
+        const specRequests: string[] = [];
+        page.on('request', (request) => {
+            if (new URL(request.url()).pathname === OPENAPI_SPEC_PATH) {
+                specRequests.push(request.url());
+            }
+        });
+
+        await openId(page, '/admin/api-keys');
+        const spec = await apiGet<OpenApiSpec>(page, OPENAPI_SPEC_PATH);
+        const paths = Object.keys(spec.paths);
+
+        // Kontrak baru diminta saat tab dibuka, bukan saat halaman dimuat.
+        expect(specRequests).toHaveLength(0);
+        await page.getByRole('tab', { name: 'Kontrak OpenAPI 3.1' }).click();
+
+        const panel = page.getByTestId('openapi-contract-panel');
+        await expect(panel).toBeVisible();
+        expect(specRequests).toHaveLength(1);
+        await expect(panel.getByTestId('openapi-title')).toHaveText(
+            spec.info.title,
+        );
+        await expect(panel.getByTestId('openapi-version')).toHaveText(
+            `OpenAPI ${spec.openapi}`,
+        );
+        await expect(panel.getByTestId('openapi-endpoint-count')).toHaveText(
+            String(paths.length),
+        );
+        await expect(panel.getByTestId('openapi-endpoint')).toHaveCount(
+            paths.length,
+        );
+
+        // Endpoint pertama terbuka: parameter, field respons, dan contoh curl tanpa kunci asli.
+        const first = panel.locator(`[data-endpoint="get:${paths[0]}"]`);
+        await expect(first.getByTestId('openapi-fields-table')).toBeVisible();
+        await expect(first.getByTestId('openapi-endpoint-curl')).toContainText(
+            'Authorization: Bearer <api_key>',
+        );
+
+        await panel.getByTestId('openapi-search').fill('outstanding_amount');
+        await expect(
+            panel.getByTestId('openapi-endpoint-path').first(),
+        ).toContainText('/customer-invoices');
+        const matched = await panel.getByTestId('openapi-endpoint').count();
+        expect(matched).toBeGreaterThan(0);
+        await expect(panel.getByTestId('openapi-endpoint-count')).toHaveText(
+            `${matched} / ${paths.length}`,
+        );
+
+        await panel.getByTestId('openapi-search').fill('zzz-tidak-ada');
+        await expect(panel.getByTestId('openapi-empty')).toContainText(
+            'Tidak ada endpoint yang cocok dengan pencarian.',
+        );
+        await panel
+            .getByTestId('openapi-empty')
+            .getByRole('button', { name: 'Kosongkan pencarian' })
+            .click();
+        await expect(panel.getByTestId('openapi-endpoint')).toHaveCount(
+            paths.length,
+        );
+
+        const downloading = page.waitForEvent('download');
+        await panel.getByTestId('openapi-download').click();
+        const download = await downloading;
+        expect(download.suggestedFilename()).toBe('openapi.json');
+        const downloaded = JSON.parse(
+            readFileSync(await download.path(), 'utf8'),
+        ) as OpenApiSpec;
+        expect(downloaded.openapi).toBe(spec.openapi);
+        expect(downloaded.info.title).toBe(spec.info.title);
+        expect(Object.keys(downloaded.paths)).toEqual(paths);
+        expect(JSON.stringify(downloaded)).not.toMatch(API_KEY_ANYWHERE);
+
+        await page
+            .context()
+            .grantPermissions(['clipboard-read', 'clipboard-write']);
+        await panel.getByTestId('openapi-copy-curl').click();
+        await expect(
+            page.getByText('Tersalin ke papan klip.').first(),
+        ).toBeVisible();
+        const copied = await page.evaluate(() =>
+            navigator.clipboard.readText(),
+        );
+        expect(copied).toContain('Authorization: Bearer <api_key>');
+        expect(copied).toContain('/api/external/v1/');
+        expect(copied).not.toMatch(API_KEY_ANYWHERE);
+
+        await page.getByRole('tab', { name: 'Kunci API' }).click();
+        await expect(page.getByTestId('search-input')).toBeVisible();
+    });
+
+    test('menampilkan kesalahan saat kontrak OpenAPI gagal dimuat lalu pulih lewat Coba lagi', async ({
+        page,
+    }) => {
+        let attempts = 0;
+        await page.route(`**${OPENAPI_SPEC_PATH}`, async (route) => {
+            attempts += 1;
+            if (attempts === 1) {
+                await route.fulfill({
+                    status: 500,
+                    contentType: 'application/json',
+                    body: JSON.stringify({ message: 'Server error' }),
+                });
+
+                return;
+            }
+            await route.continue();
+        });
+
+        await openId(page, '/admin/api-keys');
+        await page.getByRole('tab', { name: 'Kontrak OpenAPI 3.1' }).click();
+
+        const failure = page.getByTestId('openapi-error');
+        await expect(failure).toContainText('Gagal memuat kontrak OpenAPI.');
+        await failure.getByRole('button', { name: 'Coba lagi' }).click();
+
+        await expect(page.getByTestId('openapi-contract-panel')).toBeVisible();
+        expect(attempts).toBe(2);
     });
 });
 
