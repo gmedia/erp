@@ -19,6 +19,7 @@
     "data_migration.dry_run.clearing_account_missing": "Akun kliring saldo awal 39900 belum dikonfigurasi.",
     "data_migration.dry_run.clearing_39900_nonzero": "Akun kliring saldo awal 39900 untuk :branch belum nol (:amount).",
     "data_migration.dry_run.control_account_missing": "Akun kontrol untuk :role (:code) belum dikonfigurasi.",
+    "data_migration.dry_run.cutover_date_required": "Tanggal cutover wajib diisi bila tidak ada batch migrasi yang dipilih.",
     "data_migration.dry_run.duplicate_code": "Kode duplikat :code.",
     "data_migration.dry_run.duplicate_email": "Email duplikat :email.",
     "data_migration.dry_run.empty_batch": "Batch migrasi tidak memiliki baris staging.",

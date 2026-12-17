@@ -124,7 +124,7 @@ final class CutoverDryRunReconciliationService
             $batches = $this->findStagedFinancialBatches($companyId, $cutoverDate);
         } else {
             throw ValidationException::withMessages([
-                'cutover_date' => [__('validation.required', ['attribute' => 'cutover_date'])],
+                'cutover_date' => [__('data_migration.dry_run.cutover_date_required')],
             ]);
         }
 

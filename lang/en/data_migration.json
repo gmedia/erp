@@ -19,6 +19,7 @@
     "data_migration.dry_run.clearing_account_missing": "The 39900 opening balance clearing account is not configured.",
     "data_migration.dry_run.clearing_39900_nonzero": "Opening balance clearing 39900 for :branch is not zero (:amount).",
     "data_migration.dry_run.control_account_missing": "Control account for :role (:code) is not configured.",
+    "data_migration.dry_run.cutover_date_required": "The cutover date is required when no migration batch is selected.",
     "data_migration.dry_run.duplicate_code": "Duplicate code :code.",
     "data_migration.dry_run.duplicate_email": "Duplicate email :email.",
     "data_migration.dry_run.empty_batch": "The migration batch has no staged rows.",
