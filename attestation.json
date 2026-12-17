@@ -1,0 +1,60 @@
+{
+    "schema_version": 1,
+    "repository": "gmedia/erp",
+    "base_ref": "refs/heads/main",
+    "merge_base_sha": "c255d3345a8732a35a80d2c1a10cdeac40a426de",
+    "head_sha": "7702124e3747d2dfafad410493aa0078e1c20d55",
+    "tree_sha": "20f9296775b56da0c34f80d2a0916d5f9e223655",
+    "generated_at_utc": "2026-12-17T22:27:39Z",
+    "tier": "module",
+    "e2e_mode": "selective",
+    "pest_groups": [
+        "architecture",
+        "departments",
+        "locale",
+        "permissions"
+    ],
+    "e2e_dirs": [
+        "departments"
+    ],
+    "coverage_xml_sha256": "585ba8e68e379bb7930e7a644240e0dc587ba8e3758043d2617c3b4d2a6859b2",
+    "coverage_gz_sha256": "bbb66e0b4afd36d448a41272682ca7ad7a6055e6b1a0018b2c7fbb041312f0ee",
+    "gates": {
+        "quality": {
+            "duster_lint": "pass",
+            "date_schemas": "pass",
+            "composer_validate": "pass",
+            "blade_formatter": "pass",
+            "format_check": "pass",
+            "lint": "pass",
+            "phpstan": "pass",
+            "types": "pass",
+            "check_menu_icons": "pass",
+            "check_raw_colors": "pass",
+            "check_formatters": "pass",
+            "check_backend_lang_keys": "pass",
+            "check_filter_labels": "pass",
+            "check_duplication": "pass",
+            "npm_build": "pass"
+        },
+        "pest": {
+            "groups_executed": [
+                "architecture",
+                "departments",
+                "locale",
+                "permissions"
+            ],
+            "tests_passed": 366,
+            "coverage_statements_total": 95017
+        },
+        "e2e": {
+            "specs_executed": [
+                "tests/e2e/departments/action-permissions.spec.ts",
+                "tests/e2e/departments/department.spec.ts"
+            ],
+            "tests_passed": 11,
+            "tests_failed": 0,
+            "tests_flaky": 0
+        }
+    }
+}
