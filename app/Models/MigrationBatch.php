@@ -33,6 +33,8 @@ use Illuminate\Support\Carbon;
  * @property-read int $error_rows
  * @property Carbon|null $committed_at
  * @property Carbon|null $rolled_back_at
+ * @property array<string, mixed>|null $dry_run_report
+ * @property Carbon|null $dry_run_at
  * @property array<string, mixed>|null $metadata
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -55,6 +57,8 @@ class MigrationBatch extends Model
 
     public const STATUS_VALIDATED = 'validated';
 
+    public const STATUS_DRY_RUN_FAILED = 'dry_run_failed';
+
     public const STATUS_COMMITTING = 'committing';
 
     public const STATUS_COMMITTED = 'committed';
@@ -71,6 +75,7 @@ class MigrationBatch extends Model
         self::STATUS_UPLOADED,
         self::STATUS_STAGED,
         self::STATUS_VALIDATED,
+        self::STATUS_DRY_RUN_FAILED,
         self::STATUS_COMMITTING,
         self::STATUS_COMMITTED,
         self::STATUS_ROLLED_BACK,
@@ -87,6 +92,7 @@ class MigrationBatch extends Model
         self::STATUS_UPLOADED,
         self::STATUS_STAGED,
         self::STATUS_VALIDATED,
+        self::STATUS_DRY_RUN_FAILED,
     ];
 
     /**
@@ -131,6 +137,8 @@ class MigrationBatch extends Model
         'invalid_rows',
         'committed_at',
         'rolled_back_at',
+        'dry_run_report',
+        'dry_run_at',
         'metadata',
     ];
 
@@ -150,6 +158,8 @@ class MigrationBatch extends Model
         'invalid_rows' => 'integer',
         'committed_at' => 'datetime',
         'rolled_back_at' => 'datetime',
+        'dry_run_report' => 'array',
+        'dry_run_at' => 'datetime',
         'metadata' => 'array',
     ];
 

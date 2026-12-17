@@ -15,4 +15,8 @@ Route::middleware('permission:data_migration,true')->group(function () {
         ->middleware('permission:data_migration.create,true');
     Route::post('data-migration/batches/{migrationBatch}/stage', [MigrationBatchController::class, 'stage'])
         ->middleware('permission:data_migration.create,true');
+    Route::post('data-migration/batches/{migrationBatch}/dry-run', [MigrationBatchController::class, 'dryRun'])
+        ->middleware('permission:data_migration.create,true');
+    Route::post('data-migration/reconcile-dry-run', [MigrationBatchController::class, 'reconcileDryRun'])
+        ->middleware('permission:data_migration.create,true');
 });

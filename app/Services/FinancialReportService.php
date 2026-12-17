@@ -148,7 +148,9 @@ class FinancialReportService
 
     /**
      * Saldo kas awal periode: jumlah mutasi kas posted sebelum tanggal mulai
-     * tahun fiskal. Tanpa kolom saldo awal baru, sehingga tidak perlu migrasi.
+     * tahun fiskal, ditambah kas cutover yang bertanggal di dalam tahun fiskal
+     * berjalan (jurnal opening/CUTOVER-OB-*). Tanpa kolom saldo awal baru,
+     * sehingga tidak perlu migrasi.
      */
     public function getOpeningCashBalance(int $fiscalYearId, ?int $branchId = null, ?int $companyId = null): float
     {
@@ -161,7 +163,23 @@ class FinancialReportService
             ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
             ->join('accounts as line_accounts', 'line_accounts.id', '=', 'journal_entry_lines.account_id')
             ->where('journal_entries.status', 'posted')
-            ->where('journal_entries.entry_date', '<', $fiscalYear->start_date->toDateString())
+            ->where(function ($query) use ($fiscalYear, $fiscalYearId): void {
+                $query->where('journal_entries.entry_date', '<', $fiscalYear->start_date->toDateString())
+                    ->orWhere(function ($currentYear) use ($fiscalYearId): void {
+                        // Kas cutover yang terjadi pada/atau setelah tanggal mulai FY berjalan
+                        // adalah saldo awal, bukan arus kas periode. OPENING-FY-% tidak ikut di
+                        // sini karena saldo tahun lalu sudah ditangkap oleh entry_date < start.
+                        $currentYear->where('journal_entries.fiscal_year_id', $fiscalYearId)
+                            ->where(function ($opening): void {
+                                $opening->where('journal_entries.journal_type', 'opening')
+                                    ->orWhere('journal_entries.reference', 'like', 'CUTOVER-OB-%');
+                            })
+                            ->where(function ($rollover): void {
+                                $rollover->whereNull('journal_entries.reference')
+                                    ->orWhere('journal_entries.reference', 'not like', 'OPENING-FY-%');
+                            });
+                    });
+            })
             ->where('line_accounts.is_cash_flow', true)
             ->when($branchId !== null, fn ($q) => $q->where('journal_entry_lines.branch_id', $branchId))
             ->tap(fn ($q) => CompanyQueryScope::applyColumn($q, 'journal_entries.company_id', $companyId))
@@ -1302,16 +1320,25 @@ class FinancialReportService
     }
 
     /**
-     * Jurnal saldo awal (referensi OPENING-FY-*) memindahkan saldo tahun lalu ke COA
-     * aktif, sehingga bukan arus kas tahun berjalan. Kas awal dilaporkan terpisah
+     * Jurnal saldo awal (referensi OPENING-FY-* dan jurnal cutover opening /
+     * CUTOVER-OB-*) memindahkan saldo tahun lalu / saldo cutover ke COA aktif,
+     * sehingga bukan arus kas tahun berjalan. Kas awal dilaporkan terpisah
      * lewat getOpeningCashBalance() agar saldo kas tetap utuh.
      */
     private function excludeOpeningBalanceEntries(QueryBuilder|Builder $query): QueryBuilder|Builder
     {
-        return $query->where(function ($nested): void {
-            $nested->whereNull('journal_entries.reference')
-                ->orWhere('journal_entries.reference', 'not like', 'OPENING-FY-%');
-        });
+        return $query
+            ->where(function ($nested): void {
+                $nested->whereNull('journal_entries.journal_type')
+                    ->orWhere('journal_entries.journal_type', '<>', 'opening');
+            })
+            ->where(function ($nested): void {
+                $nested->whereNull('journal_entries.reference')
+                    ->orWhere(function ($ref): void {
+                        $ref->where('journal_entries.reference', 'not like', 'OPENING-FY-%')
+                            ->where('journal_entries.reference', 'not like', 'CUTOVER-OB-%');
+                    });
+            });
     }
 
     /**
