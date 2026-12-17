@@ -49,6 +49,8 @@ if ($merged === null) {
     exit(1);
 }
 
+$merged->cacheStaticAnalysis(sys_get_temp_dir() . '/pest-coverage-cache');
+
 (new Clover)->process($merged, $output);
 
 echo 'merged ' . count($inputs) . " shard(s) into {$output}\n";

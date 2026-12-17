@@ -731,8 +731,11 @@ jobs:
           fi
           # Sail coverage shards record /var/www/html/* paths; point /var/www/html to the runner checkout.
           sudo mkdir -p /var/www
-          sudo ln -sfn "$PWD" /var/www/html
+          sudo rm -rf /var/www/html
+          sudo ln -sfnT "$PWD" /var/www/html
+          test -L /var/www/html
           php -d memory_limit=-1 "$MERGE_SCRIPT" coverage.xml coverage-shard-*.cov
+          sed -i 's|name="/var/www/html/|name="|g' coverage.xml
           test -s coverage.xml || { echo "::error::coverage.xml tidak terbentuk atau kosong"; exit 1; }
           ls -la coverage.xml
 
