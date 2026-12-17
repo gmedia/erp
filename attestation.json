@@ -1,0 +1,62 @@
+{
+    "schema_version": 1,
+    "repository": "gmedia/erp",
+    "base_ref": "refs/heads/main",
+    "merge_base_sha": "b8557a00cce5d9e6fef5b227ac0fb482727fa509",
+    "head_sha": "912c9fe5e5b2329fbe74ca2e1532459075603f5d",
+    "tree_sha": "008c6d766316678bd768aff39cfb57a0564c2d2d",
+    "generated_at_utc": "2026-12-17T20:56:47Z",
+    "tier": "module",
+    "e2e_mode": "selective",
+    "pest_groups": [
+        "architecture",
+        "custom-fields",
+        "locale",
+        "permissions"
+    ],
+    "e2e_dirs": [
+        "custom-fields"
+    ],
+    "coverage_xml_sha256": "ba868daed444d1ed3380934c4994d9f7a2fe1381f0d92e01879339400c1290e9",
+    "coverage_gz_sha256": "619adac2bc0c235bac83c6ca2e9d8f91dc908924f56942f9937215442a85d1b9",
+    "gates": {
+        "quality": {
+            "duster_lint": "pass",
+            "date_schemas": "pass",
+            "composer_validate": "pass",
+            "blade_formatter": "pass",
+            "format_check": "pass",
+            "lint": "pass",
+            "phpstan": "pass",
+            "types": "pass",
+            "check_menu_icons": "pass",
+            "check_raw_colors": "pass",
+            "check_formatters": "pass",
+            "check_backend_lang_keys": "pass",
+            "check_filter_labels": "pass",
+            "check_duplication": "pass",
+            "npm_build": "pass"
+        },
+        "pest": {
+            "groups_executed": [
+                "architecture",
+                "custom-fields",
+                "locale",
+                "permissions"
+            ],
+            "tests_passed": 480,
+            "coverage_statements_total": 93833
+        },
+        "e2e": {
+            "specs_executed": [
+                "tests/e2e/custom-fields/custom-fields-v2.spec.ts",
+                "tests/e2e/custom-fields/custom-fields.spec.ts",
+                "tests/e2e/custom-fields/entity-custom-fields.spec.ts",
+                "tests/e2e/custom-fields/export-import.spec.ts"
+            ],
+            "tests_passed": 15,
+            "tests_failed": 0,
+            "tests_flaky": 0
+        }
+    }
+}
