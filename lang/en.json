@@ -4136,6 +4136,7 @@
         "stocktake_variance_report": "Stocktake Variance",
         "supplier": "Supplier",
         "supplier_bill": "Supplier Bills",
+        "anomaly_alerts": "Financial Anomaly Alerts",
         "supplier_category": "Supplier Category",
         "supplier_return": "Supplier Returns",
         "trial_balance_detailed_report": "Trial Balance Detailed",
