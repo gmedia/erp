@@ -842,7 +842,7 @@ export default function WmsRfScannerPage() {
                     </PageBanner>
                 ) : null}
 
-                <div className="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
+                <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
                     <div className="space-y-6">
                         <Card>
                             <CardHeader>
