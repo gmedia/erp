@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Events\ApprovalRequestApproved;
 use App\Events\ApprovalRequestCreated;
 use App\Events\ApprovalRequestRejected;
+use App\Jobs\Bpa\EvaluateBpaRulesJob;
 use App\Listeners\DispatchGenericNotification;
 use App\Listeners\MirrorCashAdvanceApprovalStatus;
 use App\Listeners\MirrorExpenseClaimApprovalStatus;
@@ -29,10 +30,13 @@ use App\Models\StockMovement;
 use App\Models\SubscriptionBillingRecord;
 use App\Models\SupplierBill;
 use App\Observers\DomainWebhookBridgeObserver;
+use App\Services\Bpa\BpaExecutionContext;
 use App\Services\Webhooks\DomainEventWebhookPublisher;
+use App\Support\DomainEvents\ErpDomainEvent;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Listeners\SendEmailVerificationNotification;
 use Illuminate\Foundation\Support\Providers\EventServiceProvider as ServiceProvider;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 
 class EventServiceProvider extends ServiceProvider
@@ -97,10 +101,30 @@ class EventServiceProvider extends ServiceProvider
         StockMovement::class => DomainWebhookBridgeObserver::class,
     ];
 
+    public function register(): void
+    {
+        parent::register();
+
+        // Request/job-scoped agar hopDepth tidak bocor antar request Octane; runAtDepth juga
+        // memulihkan nilai sebelumnya lewat finally saat terjadi exception.
+        $this->app->scoped(BpaExecutionContext::class, fn (): BpaExecutionContext => new BpaExecutionContext);
+    }
+
     public function boot(): void
     {
         Event::listen('erp.domain_event', function (mixed ...$args): void {
             app(DomainEventWebhookPublisher::class)->handleDomainEvent(...$args);
+        });
+
+        // Evaluasi BPA asinkron setelah commit; event dengan hopDepth >= 1 di-drop sebelum enqueue.
+        Event::listen(ErpDomainEvent::class, function (ErpDomainEvent $event): void {
+            if ($event->hopDepth >= 1) {
+                return;
+            }
+
+            DB::afterCommit(function () use ($event): void {
+                EvaluateBpaRulesJob::dispatch($event);
+            });
         });
     }
 }
