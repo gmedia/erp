@@ -761,3 +761,23 @@ Kunci pesan ada di `lang/{en,id}/data_migration.json`.
 1. Pakai `ApiErrorException::translated($status, '<modul>.<alasan>', '<modul>_api.<key>')`.
 2. Tambah baris ke tabel di atas.
 3. Test `tests/Feature/Architecture/ZeroReworkGuardsTest.php` memastikan setiap kode literal di `app/` terdaftar di tabel ini dan terjemahannya ada di `lang/en.json` + `lang/id.json`.
+
+## e-Meterai (T7B2-PR4, #1623)
+
+Endpoint: `GET`/`PUT /api/emeterai/config`, `GET /api/emeterai/eligible-documents`, `GET`/`POST /api/emeterai/stamps`, `GET /api/emeterai/stamps/{documentStamp}`, `GET /api/emeterai/stamps/{documentStamp}/pdf`, `POST /api/emeterai/stamps/{documentStamp}/void`.
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `emeterai.connector_disabled` | 422 | `POST /api/emeterai/stamps` | The e-Meterai connector is disabled or not configured for this company. |
+| `emeterai.unsafe_pdf_content` | 422 | `POST /api/emeterai/stamps` | The PDF file failed security validation. |
+| `emeterai.document_ineligible` | 422 | `GET /api/emeterai/eligible-documents`, `POST /api/emeterai/stamps` | The selected document is not eligible for e-Meterai stamping. |
+| `emeterai.branch_required` | 422 | `POST /api/emeterai/stamps` | A branch is required for e-Meterai stamping. |
+| `emeterai.invalid_status` | 422 | `POST /api/emeterai/stamps/{documentStamp}/void` | This action is not allowed for the current e-Meterai stamp status. |
+| `emeterai.account_not_configured` | 422 | `POST /api/emeterai/stamps` | Both prepaid and expense accounts must be active leaf accounts before e-Meterai stamping can post a journal. |
+| `emeterai.period_closed` | 422 | `POST /api/emeterai/stamps` | The fiscal period for the document date is closed; the e-Meterai stamp was not requested. |
+| `emeterai.endpoint_missing` | 422 | `PUT /api/emeterai/config`, `POST /api/emeterai/stamps` | The e-Meterai endpoint URL is not configured. |
+| `emeterai.gateway_error` | 502 | `POST /api/emeterai/stamps` | The e-Meterai gateway request failed. |
+| `emeterai.stamped_pdf_missing` | 404 | `GET /api/emeterai/stamps/{documentStamp}/pdf` | The stamped PDF file was not found. |
+| `emeterai.idempotency_conflict` | 422 | `POST /api/emeterai/stamps` | The idempotency key is already used by another company. |
+
+Kunci pesan ada di `lang/{en,id}/emeterai.json`.

@@ -1,0 +1,13 @@
+{
+    "emeterai.connector_disabled": "Konektor e-Meterai nonaktif atau belum dikonfigurasi untuk perusahaan ini.",
+    "emeterai.unsafe_pdf_content": "Berkas PDF gagal validasi keamanan.",
+    "emeterai.document_ineligible": "Dokumen yang dipilih tidak memenuhi syarat untuk pemeteraian e-Meterai.",
+    "emeterai.branch_required": "Cabang wajib diisi untuk pemeteraian e-Meterai.",
+    "emeterai.invalid_status": "Aksi ini tidak diizinkan untuk status meterai e-Meterai saat ini.",
+    "emeterai.account_not_configured": "Akun prabayar dan beban harus berupa akun daun aktif sebelum pemeteraian e-Meterai dapat memposting jurnal.",
+    "emeterai.period_closed": "Periode fiskal untuk tanggal dokumen sudah ditutup; meterai e-Meterai tidak diminta.",
+    "emeterai.endpoint_missing": "URL endpoint e-Meterai belum dikonfigurasi.",
+    "emeterai.gateway_error": "Permintaan ke gateway e-Meterai gagal.",
+    "emeterai.stamped_pdf_missing": "Berkas PDF hasil meterai tidak ditemukan.",
+    "emeterai.idempotency_conflict": "Kunci idempotensi sudah dipakai oleh perusahaan lain."
+}

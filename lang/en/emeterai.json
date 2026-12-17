@@ -1,0 +1,13 @@
+{
+    "emeterai.connector_disabled": "The e-Meterai connector is disabled or not configured for this company.",
+    "emeterai.unsafe_pdf_content": "The PDF file failed security validation.",
+    "emeterai.document_ineligible": "The selected document is not eligible for e-Meterai stamping.",
+    "emeterai.branch_required": "A branch is required for e-Meterai stamping.",
+    "emeterai.invalid_status": "This action is not allowed for the current e-Meterai stamp status.",
+    "emeterai.account_not_configured": "Both prepaid and expense accounts must be active leaf accounts before e-Meterai stamping can post a journal.",
+    "emeterai.period_closed": "The fiscal period for the document date is closed; the e-Meterai stamp was not requested.",
+    "emeterai.endpoint_missing": "The e-Meterai endpoint URL is not configured.",
+    "emeterai.gateway_error": "The e-Meterai gateway request failed.",
+    "emeterai.stamped_pdf_missing": "The stamped PDF file was not found.",
+    "emeterai.idempotency_conflict": "The idempotency key is already used by another company."
+}
