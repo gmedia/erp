@@ -20,6 +20,7 @@ use App\Models\Setting;
 use App\Models\Supplier;
 use App\Models\SupplierBill;
 use App\Models\User;
+use App\Services\Finance\PostDatedCheck\PostDatedCheckService;
 use App\Services\FinancialReportService;
 use Database\Seeders\CoaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -769,6 +770,56 @@ test('create rejects ineligible documents, mismatched allocations, and invalid d
     postJson("/api/post-dated-checks/{$ulid}/bounce", [
         'bounced_date' => '2026-06-10',
     ])->assertStatus(422);
+});
+
+test('service-level validation errors resolve to module translations in en and id', function () {
+    $world = pdcWorld();
+    $invoice = pdcInvoice($world['branch'], $world['customer']);
+    $service = app(PostDatedCheckService::class);
+    $base = [
+        'direction' => 'receivable',
+        'customer_id' => $world['customer']->id,
+        'check_number' => 'CHK-000321',
+        'issuer_bank_name' => 'Bank Nusantara',
+        'issue_date' => '2026-06-01',
+        'maturity_date' => '2026-07-01',
+        'amount' => '1000000.00',
+        'allocations' => [
+            ['customer_invoice_id' => $invoice->id, 'allocated_amount' => '1000000.00'],
+        ],
+    ];
+
+    // [field pada error, override payload, kunci terjemahan, replacement]
+    $cases = [
+        ['customer_id', ['customer_id' => null], 'post_dated_check.customer_required', []],
+        ['supplier_id', ['direction' => 'payable', 'customer_id' => null, 'supplier_id' => null], 'post_dated_check.supplier_required', []],
+        ['amount', ['amount' => '0'], 'post_dated_check.amount_invalid', []],
+        ['amount', ['amount' => 'abc'], 'post_dated_check.field_numeric', ['attribute' => 'amount']],
+        ['allocations', ['allocations' => [['customer_invoice_id' => $invoice->id, 'allocated_amount' => '0']]], 'post_dated_check.allocation_amount_invalid', []],
+        ['direction', ['direction' => 'sideways'], 'post_dated_check.direction_invalid', []],
+    ];
+
+    foreach (['en', 'id'] as $locale) {
+        app()->setLocale($locale);
+
+        foreach ($cases as [$field, $overrides, $key, $replace]) {
+            $errors = [];
+
+            try {
+                $service->create(array_merge($base, $overrides), $world['company']->id, $world['branch']->id);
+            } catch (ValidationException $exception) {
+                $errors = $exception->errors();
+            }
+
+            expect($errors)->toHaveKey($field)
+                ->and($errors[$field][0])->toBe(__($key, $replace, $locale))
+                ->and($errors[$field][0])->not->toBe($key);
+        }
+    }
+
+    // Katalog id terdaftar: salinan Indonesia berbeda dari Inggris (bukan fallback locale).
+    expect(__('post_dated_check.customer_required', [], 'id'))
+        ->not->toBe(__('post_dated_check.customer_required', [], 'en'));
 });
 
 test('uncleared AR giro consumes credit limit, blocks over-limit SalesOrder, frees after clearing, and bounce restores without double counting', function () {

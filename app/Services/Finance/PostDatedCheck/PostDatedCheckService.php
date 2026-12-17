@@ -76,13 +76,13 @@ class PostDatedCheckService
 
             if ($direction === PostDatedCheck::DIRECTION_RECEIVABLE && $customerId === null) {
                 throw ValidationException::withMessages([
-                    'customer_id' => __('validation.required', ['attribute' => 'customer_id']),
+                    'customer_id' => __('post_dated_check.customer_required'),
                 ]);
             }
 
             if ($direction === PostDatedCheck::DIRECTION_PAYABLE && $supplierId === null) {
                 throw ValidationException::withMessages([
-                    'supplier_id' => __('validation.required', ['attribute' => 'supplier_id']),
+                    'supplier_id' => __('post_dated_check.supplier_required'),
                 ]);
             }
 
@@ -97,7 +97,7 @@ class PostDatedCheckService
 
             if (bccomp($amount, '0', 2) <= 0) {
                 throw ValidationException::withMessages([
-                    'amount' => __('validation.gt.numeric', ['attribute' => 'amount', 'value' => 0]),
+                    'amount' => __('post_dated_check.amount_invalid'),
                 ]);
             }
 
@@ -557,7 +557,7 @@ class PostDatedCheckService
 
             if (bccomp($allocatedAmount, '0', 2) <= 0) {
                 throw ValidationException::withMessages([
-                    'allocations' => __('validation.gt.numeric', ['attribute' => 'allocated_amount', 'value' => 0]),
+                    'allocations' => __('post_dated_check.allocation_amount_invalid'),
                 ]);
             }
 
@@ -711,7 +711,7 @@ class PostDatedCheckService
     {
         if (! in_array($direction, PostDatedCheck::DIRECTIONS, true)) {
             throw ValidationException::withMessages([
-                'direction' => __('validation.in', ['attribute' => 'direction']),
+                'direction' => __('post_dated_check.direction_invalid'),
             ]);
         }
     }
@@ -729,7 +729,7 @@ class PostDatedCheckService
     {
         if (! is_numeric($value)) {
             throw ValidationException::withMessages([
-                $field => __('validation.numeric', ['attribute' => $field]),
+                $field => __('post_dated_check.field_numeric', ['attribute' => $field]),
             ]);
         }
 

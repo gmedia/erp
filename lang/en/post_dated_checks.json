@@ -5,5 +5,11 @@
     "post_dated_check.invalid_status": "This action is not allowed for the current post-dated check status.",
     "post_dated_check.bank_account_required": "A bank account is required for this post-dated check action.",
     "post_dated_check.bank_account_invalid": "The selected bank account is not an active leaf account in the applicable chart of accounts.",
-    "post_dated_check.journal_missing": "The original posting journal for this post-dated check was not found."
+    "post_dated_check.journal_missing": "The original posting journal for this post-dated check was not found.",
+    "post_dated_check.customer_required": "A customer is required for receivable post-dated checks.",
+    "post_dated_check.supplier_required": "A supplier is required for payable post-dated checks.",
+    "post_dated_check.amount_invalid": "The amount must be greater than zero.",
+    "post_dated_check.allocation_amount_invalid": "Each allocated amount must be greater than zero.",
+    "post_dated_check.direction_invalid": "The direction must be either receivable or payable.",
+    "post_dated_check.field_numeric": "The :attribute must be a number."
 }
