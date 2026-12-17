@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+// phpcs:disable PSR1.Files.SideEffects
+
 /**
  * Affected-tests mapper for CI (see .omo/plans/affected-tests-ci.md).
  *
@@ -40,14 +42,25 @@ const FULL_BOTH = [
     '#^composer\.(json|lock)$#',
     '#^package(-lock)?\.json$#',
     '#^\.github/workflows/#',
-    '#^scripts/ci/#',
+    '#^scripts/#',
+    '#^\.sonarcloud\.properties$#',
+    '#^phpstan#',
+    '#^pint#',
+    '#^duster#',
+    '#^tsconfig#',
+    '#^\.?eslint#',
+    '#^vite\.(?:.*\.)?config#',
+    '#^capacitor\.config#',
     '#^docker/#',
     '#^docker-compose.*\.ya?ml$#',
     '#^Dockerfile$#',
     '#^\.env\.example$#',
     '#^app/Actions/(Concerns|Reports|AccountingPosting|EntityStates|Approvals|ApprovalFlows|ApprovalDelegations|ApprovalMonitoring)/#',
     '#^app/(Http/Controllers|Http/Resources|Exports|Domain)/Concerns/#',
-    '#^app/(Console|DTOs|Imports|Support|Traits|Policies|Jobs|Events|Listeners|Notifications)/#',
+    '#^app/(Console|Imports|Support|Traits|Policies|Jobs|Events|Listeners|Notifications)/#',
+    // Top-level DTO files and shared DTO concerns stay full; module DTO folders map below.
+    '#^app/DTOs/[^/]+\.php$#',
+    '#^app/DTOs/Concerns/#',
     // Top-level shared services and cross-cutting service folders stay full.
     // Domain service folders (app/Services/<Module>/) map through MODULE_PATTERNS.
     '#^app/Services/[^/]+\.php$#',
@@ -75,7 +88,9 @@ const FULL_E2E = [
     '#^tests/e2e/(helpers|shared-test-factories|global-setup)\.ts$#',
     '#^playwright\.config\.ts$#',
     // lib/ holds the shared registries too; those are handled by the post-pass (SHARED_FRONTEND_REGISTRY).
-    '#^resources/js/(components/(common|ui)|hooks|utils|layouts|contexts|types)/#',
+    '#^resources/js/(components/(common|ui)|hooks|layouts|contexts|types)/#',
+    // entity-configs/<module>.ts maps to its module below; other utils stay full E2E.
+    '#^resources/js/utils/(?!entity-configs/[a-z0-9-]+\.ts$)#',
     '#^resources/js/lib/(?!page-help-map\.ts$|icon-map\.ts$)#',
     '#^resources/js/(app|main)\.tsx$#',
     '#^resources/js/route-modules/(?!modules/[a-z0-9-]+\.tsx$)#',
@@ -128,6 +143,8 @@ const MODULE_PATTERNS = [
     MODULAR_ROUTE_MODULE,
     '#^resources/js/pages/([a-z0-9-]+)/#',
     '#^resources/js/components/([a-z0-9-]+)/#',
+    '#^resources/js/utils/entity-configs/([a-z0-9-]+)\.ts$#',
+    '#^app/DTOs/(?!Concerns/)([A-Za-z0-9]+)/#',
     '#^tests/Feature/([A-Za-z0-9]+)/#',
     '#^tests/e2e/([a-z0-9-]+)/#',
 ];
@@ -443,8 +460,7 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs): ar
             $pest['locale'] = true;
         }
 
-        $isCodeRoot = (bool) preg_match('#^(app/|routes/|resources/js/|resources/views/|database/|tests/)#', $path);
-        if (! $resolved && $isCodeRoot) {
+        if (! $resolved) {
             $fullPest = true;
             $fullE2e = true;
             $reasons[] = "unmapped: {$path}";
@@ -500,14 +516,14 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs): ar
     sort($pestGroups);
     sort($e2eDirsSelected);
 
-    $tier = tierOf($fullPest, $fullE2e, $pestGroups, $e2eDirsSelected);
+    $tier = tierOf($fullPest, $fullE2e, $pestGroups, $e2eDirsSelected, $mobileBuildTouched, $moduleScoped);
     $mobileNeeded = $tier !== 'docs' && ($considered === 0 || $mobileBuildTouched);
 
     return [
         'full_pest' => $fullPest,
         'full_e2e' => $fullE2e,
         'tier' => $tier,
-        'e2e_mode' => e2eModeOf($tier),
+        'e2e_mode' => e2eModeOf($tier, $e2eDirsSelected),
         'mobile_needed' => $mobileNeeded,
         'pest_groups' => $pestGroups,
         'e2e_dirs' => $e2eDirsSelected,
@@ -523,7 +539,7 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs): ar
  *  - docs:   nothing resolves to a Pest group or E2E dir (docs, excluded dirs, non-code files)
  *  - module: only affected Pest groups and E2E dirs
  */
-function tierOf(bool $fullPest, bool $fullE2e, array $pestGroups, array $e2eDirs): string
+function tierOf(bool $fullPest, bool $fullE2e, array $pestGroups, array $e2eDirs, bool $mobileBuildTouched = false, bool $moduleScoped = false): string
 {
     if ($fullPest || $fullE2e) {
         return 'core';
@@ -532,18 +548,23 @@ function tierOf(bool $fullPest, bool $fullE2e, array $pestGroups, array $e2eDirs
         return 'docs';
     }
     if ($e2eDirs === []) {
+        // Pure backend module diffs stay on the fast path (e2e_mode=none).
+        if (! $mobileBuildTouched && $moduleScoped && $pestGroups !== []) {
+            return 'module';
+        }
+
         return 'core';
     }
 
     return 'module';
 }
 
-/** E2E blocking mode per tier: none (docs), full (core), selective (module dirs only). */
-function e2eModeOf(string $tier): string
+/** E2E blocking mode per tier: none (docs/module without dirs), full (core), selective (module dirs). */
+function e2eModeOf(string $tier, array $e2eDirs = []): string
 {
     return match ($tier) {
         'docs' => 'none',
-        'module' => 'selective',
+        'module' => $e2eDirs === [] ? 'none' : 'selective',
         default => 'full',
     };
 }
@@ -627,6 +648,30 @@ function runSelfTest(string $root): int
         ['app/Support/Foo.php', ['tier' => 'core', 'e2e_mode' => 'full']],
         // Code change that resolves to no E2E dir escalates to core (conservative).
         ['app/Models/Unknown.php', ['tier' => 'core', 'e2e_mode' => 'full']],
+        // Root build/analysis configs and scripts are always full (no root-config bypass).
+        ['.sonarcloud.properties', ['full_pest' => true, 'full_e2e' => true, 'tier' => 'core']],
+        ['phpstan.neon', ['full_pest' => true, 'full_e2e' => true, 'tier' => 'core']],
+        ['pint.json', ['full_pest' => true, 'full_e2e' => true]],
+        ['duster.json', ['full_pest' => true, 'full_e2e' => true]],
+        ['tsconfig.json', ['full_pest' => true, 'full_e2e' => true]],
+        ['eslint.config.js', ['full_pest' => true, 'full_e2e' => true]],
+        ['vite.config.ts', ['full_pest' => true, 'full_e2e' => true]],
+        ['capacitor.config.ts', ['full_pest' => true, 'full_e2e' => true]],
+        ['scripts/check-date-schemas.sh', ['full_pest' => true, 'full_e2e' => true]],
+        // Any other non-ignored root file is default-deny too.
+        ['Makefile', ['full_pest' => true, 'full_e2e' => true, 'tier' => 'core']],
+        // DTO top-level files and concerns stay full; module folders map to their module.
+        ['app/DTOs/TopLevelDto.php', ['full_pest' => true, 'full_e2e' => true, 'tier' => 'core']],
+        ['app/DTOs/Concerns/HasFoo.php', ['full_pest' => true, 'full_e2e' => true, 'tier' => 'core']],
+        ['app/DTOs/ApPayments/UpdateApPaymentData.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'ap-payments', 'e2e_has' => 'ap-payments']],
+        ['app/DTOs/BusinessHealthCheck/BhcDto.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'e2e_mode' => 'none', 'pest_has' => 'business-health-check', 'e2e_dirs_empty' => true]],
+        // entity-configs/<module>.ts maps to its module instead of the utils/ full E2E blanket.
+        ['resources/js/utils/entity-configs/account-mapping.ts', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'account-mappings', 'e2e_has' => 'account-mappings', 'mobile_needed' => true]],
+        ['resources/js/utils/entity-configs/unknown-module.ts', ['full_pest' => true, 'full_e2e' => true, 'tier' => 'core']],
+        // Pure backend module diff without E2E dirs keeps the module fast path.
+        ['app/Actions/BusinessHealthCheck/GenerateBusinessHealthCheckAction.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'e2e_mode' => 'none', 'pest_has' => 'business-health-check', 'e2e_dirs_empty' => true, 'mobile_needed' => false]],
+        // Frontend module change without E2E dirs still escalates conservatively to core/full.
+        ['resources/js/pages/business-health-check/index.tsx', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'core', 'e2e_mode' => 'full', 'e2e_dirs_empty' => true, 'mobile_needed' => true]],
     ];
 
     // Multi-file cases: [files[], expectations]. Exercises the post-pass and module lang mapping.
@@ -710,6 +755,7 @@ function runSelfTest(string $root): int
                 $key === 'e2e_has' => in_array($value, $result['e2e_dirs'], true),
                 $key === 'ignored_has' => in_array($value, $result['ignored'], true),
                 $key === 'pest_groups_empty' => ($result['pest_groups'] === []) === $value,
+                $key === 'e2e_dirs_empty' => ($result['e2e_dirs'] === []) === $value,
                 default => $result[$key] === $value,
             };
             if (! $ok) {

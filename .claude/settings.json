@@ -33,7 +33,9 @@
     "deny": [
       "Read(./.env.production)",
       "Read(./.env.staging)",
-      "Read(./.env.testing)"
+      "Read(./.env.testing)",
+      "Read(~/.config/erp-ci/**)",
+      "Read(/home/*/.config/erp-ci/**)"
     ]
   }
 }
