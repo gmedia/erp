@@ -617,6 +617,12 @@ Issue #1364: root `lang/{en,id}.json` tidak lagi menampung key modul.
 - Tes yang butuh seluruh peta: `translationsAll($locale)` (`tests/Support/Translations.php`). Jangan `json_decode` root saja.
 - Guard: `tests/Feature/Locale/ModularTranslationFilesTest.php` dan `node scripts/check-backend-lang-keys.mjs`.
 
+## Seeder modular (drop-in)
+
+- `database/seeders/menus/*.php` dan `database/seeders/permissions/*.php` berisi daftar definisi yang digabung oleh `MenuSeeder`/`PermissionSeeder` lewat trait `LoadsModularDefinitions` (urut nama berkas, nama unik).
+- `database/seeders/demo/<slug>.php` berisi drop-in demo seeder: berkas mengembalikan instance anonim `Illuminate\Database\Seeder` (`return new class extends Seeder { public function run(): void { ... } };`). `DatabaseSeeder` menjalankannya setelah seeder demo inti, sebelum perapian timestamp/penutupan periode, terurut berdasarkan nama berkas.
+- Nama berkas `<slug>` wajib cocok `[a-z0-9][a-z0-9-]*\.php`; berkas tersembunyi dan subdirektori diabaikan. Seeder drop-in wajib idempoten (`updateOrCreate`/`firstOrCreate`) dan memakai placeholder/data netral perusahaan tanpa hardcode brand, domain, logo, atau tenant (ambil dari `Setting`/`config`/`.env`, lihat Rule 0).
+
 ## Checklist: Membuat Module Baru
 
 
