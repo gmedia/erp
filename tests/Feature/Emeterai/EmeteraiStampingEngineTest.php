@@ -487,9 +487,10 @@ test('eligible documents endpoint lists unstamped documents with threshold flag 
 
     emeteraiStampRequest($user, 'customer_invoice', $invoice->id)->assertCreated();
 
-    $afterStamp = collect(getJson('/api/emeterai/eligible-documents')->assertOk()->json('data'));
+    $afterStamp = collect(getJson('/api/emeterai/eligible-documents')->assertOk()->json('data'))
+        ->keyBy(fn (array $item): string => $item['stampable_type'] . ':' . $item['stampable_id']);
     expect($afterStamp)->toHaveCount(3)
-        ->and($afterStamp->pluck('stampable_id'))->not->toContain($invoice->id);
+        ->and($afterStamp->all())->not->toHaveKey($key(CustomerInvoice::class, $invoice->id));
 });
 
 test('auto post journal false creates no gl entries', function () {
