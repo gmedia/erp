@@ -32,6 +32,8 @@ const IGNORE_PATTERNS = [
     '#^\.gitignore$#',
     '#^\.claude/#',
     '#^\.githooks/#',
+    // Local node:test suites are not part of Pest/E2E and have no module group mapping.
+    '#^tests/frontend-unit/#',
     '#^LICENSE#',
     '#^CHANGELOG#',
     '#\.(png|jpg|jpeg|svg|gif|webp|ico)$#',
@@ -146,6 +148,7 @@ const MODULE_PATTERNS = [
     '#^resources/js/utils/entity-configs/([a-z0-9-]+)\.ts$#',
     '#^app/DTOs/(?!Concerns/)([A-Za-z0-9]+)/#',
     '#^tests/Feature/([A-Za-z0-9]+)/#',
+    '#^tests/Fixtures/([A-Za-z0-9]+)/#',
     '#^tests/e2e/([a-z0-9-]+)/#',
 ];
 
@@ -197,6 +200,10 @@ function slugAliases(string $slug): array
             'wms', 'manufacturing', 'goods-receipts', 'delivery-orders', 'pos',
             'stock-movements', 'stock-transfers', 'stock-adjustments', 'sales-returns', 'supplier-returns',
         ],
+        // WMS barcode/label controllers and route file belong to the shared WMS module.
+        'wms-barcode' => ['wms'],
+        'wms-barcode-lookup' => ['wms'],
+        'wms-label' => ['wms'],
     ];
 
     return $aliases[$slug] ?? [];
@@ -615,6 +622,13 @@ function runSelfTest(string $root): int
         ['app/Services/UnknownCore/Foo.php', ['full_pest' => true, 'full_e2e' => true, 'tier' => 'core', 'e2e_mode' => 'full']],
         // Domain service folders map to their module's Pest group and E2E dir.
         ['app/Services/Wms/PlanWarehousePickTasksService.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'wms', 'e2e_has' => 'wms']],
+        // WMS barcode/label controllers, route file, and shared fixture map to WMS.
+        ['app/Http/Controllers/Wms/WmsBarcodeLookupController.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'pest_has' => 'wms', 'e2e_has' => 'wms']],
+        ['app/Http/Controllers/Wms/WmsLabelController.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'pest_has' => 'wms', 'e2e_has' => 'wms']],
+        ['routes/api/wms-barcode.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'pest_has' => 'wms', 'e2e_has' => 'wms']],
+        ['tests/Fixtures/wms/gs1-128-corpus.json', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'pest_has' => 'wms', 'e2e_has' => 'wms']],
+        // Local frontend unit tests are ignored (not executed by CI; no Pest/E2E group mapping).
+        ['tests/frontend-unit/gs1-128.test.mjs', ['full_pest' => false, 'full_e2e' => false, 'ignored_has' => 'tests/frontend-unit/gs1-128.test.mjs']],
         ['app/Services/Manufacturing/BomExploderService.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'manufacturing', 'e2e_has' => 'manufacturing']],
         ['app/Services/Hr/Pph21TerCalculator.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'hr', 'e2e_has' => 'hr-payroll']],
         ['app/Services/Omnichannel/OmnichannelAdapterManager.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'crm', 'e2e_has' => 'crm']],
