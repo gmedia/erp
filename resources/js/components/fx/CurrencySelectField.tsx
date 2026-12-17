@@ -53,8 +53,7 @@ export function CurrencySelectField<TFieldValues extends FieldValues>({
     });
 
     const selected = useWatch({ control, name: currencyName }) as
-        | string
-        | undefined;
+        string | undefined;
     const { field: rateField } = useController({ control, name: rateName });
     const { onChange: onRateChange, value: rateValue } = rateField;
 

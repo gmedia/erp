@@ -35,11 +35,7 @@ export type OfflineOperationKey =
     | 'fieldSales.attachPhoto';
 
 export type OfflineOperationStatus =
-    | 'pending'
-    | 'syncing'
-    | 'synced'
-    | 'conflict'
-    | 'failed';
+    'pending' | 'syncing' | 'synced' | 'conflict' | 'failed';
 
 export interface OfflineOperationDescriptor {
     key: OfflineOperationKey;

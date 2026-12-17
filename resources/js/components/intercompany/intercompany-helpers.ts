@@ -125,10 +125,7 @@ export interface ReconciliationResult {
 }
 
 export type IntercompanyWorkflowAction =
-    | 'submit'
-    | 'approve'
-    | 'post'
-    | 'cancel';
+    'submit' | 'approve' | 'post' | 'cancel';
 
 /** Izin `intercompany_transaction.*` pemakai yang membatasi aksi mutasi di UI. */
 export interface IntercompanyPermissions {

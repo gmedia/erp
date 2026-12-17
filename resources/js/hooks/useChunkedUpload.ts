@@ -11,11 +11,7 @@ import { useCallback, useRef, useState } from 'react';
  */
 
 export type ChunkedUploadStatus =
-    | 'idle'
-    | 'uploading'
-    | 'completed'
-    | 'error'
-    | 'cancelled';
+    'idle' | 'uploading' | 'completed' | 'error' | 'cancelled';
 
 export interface ChunkedUploadResult {
     uploadId: string;

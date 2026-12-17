@@ -11,10 +11,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { type SalesOrder } from '@/types/sales-order';
 
 type SalesOrderAction =
-    | 'confirm'
-    | 'confirm_override'
-    | 'bill_services'
-    | 'cancel';
+    'confirm' | 'confirm_override' | 'bill_services' | 'cancel';
 
 const CONFIRMABLE_STATUSES = new Set<string>(['draft', 'pending_approval']);
 

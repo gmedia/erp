@@ -1,10 +1,7 @@
 import { BaseEntity, SimpleEntity } from './entity';
 
 export type DeliveryOrderStatus =
-    | 'draft'
-    | 'dispatched'
-    | 'delivered'
-    | 'cancelled';
+    'draft' | 'dispatched' | 'delivered' | 'cancelled';
 
 export interface DeliveryOrderItem {
     id: number;

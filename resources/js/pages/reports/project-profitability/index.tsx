@@ -50,8 +50,7 @@ export default function ProjectProfitabilityReport() {
                     isLoading={isLoading}
                     totals={
                         summary?.totals as
-                            | ProjectProfitabilityTotals
-                            | undefined
+                            ProjectProfitabilityTotals | undefined
                     }
                 />
             )}

@@ -3,11 +3,7 @@ export type LandedCostStatus = 'draft' | 'posted' | 'cancelled';
 export type LandedCostAllocationMethod = 'value' | 'quantity' | 'equal';
 
 export type LandedCostType =
-    | 'freight'
-    | 'customs'
-    | 'insurance'
-    | 'handling'
-    | 'other';
+    'freight' | 'customs' | 'insurance' | 'handling' | 'other';
 
 export interface LandedCostLine {
     id: number;

@@ -566,8 +566,7 @@ export function DataTable<T>({
         identityColumnId = explicitIdentityColumn.id;
     } else if (firstDataColumn) {
         const meta = firstDataColumn.columnDef.meta as
-            | { stickyLeft?: boolean }
-            | undefined;
+            { stickyLeft?: boolean } | undefined;
         identityColumnId =
             meta?.stickyLeft === false ? undefined : firstDataColumn.id;
     }

@@ -1,10 +1,7 @@
 import { BaseEntity } from './entity';
 
 export type StockAdjustmentStatus =
-    | 'draft'
-    | 'pending_approval'
-    | 'approved'
-    | 'cancelled';
+    'draft' | 'pending_approval' | 'approved' | 'cancelled';
 
 export type StockAdjustmentType =
     | 'damage'

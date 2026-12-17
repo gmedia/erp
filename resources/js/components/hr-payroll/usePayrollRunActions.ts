@@ -14,12 +14,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { type PayrollRun } from '@/types/hr-payroll';
 
 export type PayrollRunAction =
-    | 'calculate'
-    | 'submit'
-    | 'cancel'
-    | 'post'
-    | 'pay'
-    | 'reverse';
+    'calculate' | 'submit' | 'cancel' | 'post' | 'pay' | 'reverse';
 
 /** Aksi yang meminta masukan (tanggal, akun, alasan) lewat dialog form, bukan konfirmasi ya/tidak. */
 export const PAYROLL_INPUT_ACTIONS: readonly PayrollRunAction[] = [

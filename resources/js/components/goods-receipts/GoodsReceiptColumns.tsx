@@ -78,8 +78,7 @@ export const goodsReceiptColumns: ColumnDef<GoodsReceipt>[] = [
         size: 56,
         cell: ({ row, table }) => {
             const meta = table.options.meta as
-                | CustomTableMeta<GoodsReceipt>
-                | undefined;
+                CustomTableMeta<GoodsReceipt> | undefined;
             return (
                 <div className="flex items-center gap-2">
                     <OfflineSyncBadge

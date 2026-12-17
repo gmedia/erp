@@ -17,10 +17,7 @@ export interface EssAttendanceRecord {
 }
 
 export type EssOvertimeDayType =
-    | 'workday'
-    | 'weekend_5day'
-    | 'weekend_6day'
-    | 'holiday';
+    'workday' | 'weekend_5day' | 'weekend_6day' | 'holiday';
 
 /** Pengajuan lembur pribadi dari `/api/ess/overtime-requests`. */
 export interface EssOvertimeRequest {
