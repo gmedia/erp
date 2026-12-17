@@ -729,6 +729,9 @@ jobs:
               exit 1
             fi
           fi
+          # Sail coverage shards record /var/www/html/* paths; point /var/www/html to the runner checkout.
+          sudo mkdir -p /var/www
+          sudo ln -sfn "$PWD" /var/www/html
           php -d memory_limit=-1 "$MERGE_SCRIPT" coverage.xml coverage-shard-*.cov
           test -s coverage.xml || { echo "::error::coverage.xml tidak terbentuk atau kosong"; exit 1; }
           ls -la coverage.xml
