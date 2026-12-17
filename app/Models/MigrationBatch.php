@@ -19,12 +19,18 @@ use Illuminate\Support\Carbon;
  * @property int|null $created_by
  * @property string|null $name
  * @property string $status
+ * @property string|null $source_system
+ * @property string|null $entity_type
  * @property string|null $source_filename
  * @property string|null $source_path
  * @property string|null $source_hash
+ * @property string|null $promoted_disk
+ * @property array<string, string>|null $column_mapping
+ * @property list<string>|null $detected_headers
  * @property int $total_rows
  * @property int $valid_rows
  * @property int $invalid_rows
+ * @property-read int $error_rows
  * @property Carbon|null $committed_at
  * @property Carbon|null $rolled_back_at
  * @property array<string, mixed>|null $metadata
@@ -43,7 +49,13 @@ class MigrationBatch extends Model
 
     public const STATUS_DRAFT = 'draft';
 
+    public const STATUS_UPLOADED = 'uploaded';
+
     public const STATUS_STAGED = 'staged';
+
+    public const STATUS_VALIDATED = 'validated';
+
+    public const STATUS_COMMITTING = 'committing';
 
     public const STATUS_COMMITTED = 'committed';
 
@@ -56,10 +68,36 @@ class MigrationBatch extends Model
      */
     public const STATUSES = [
         self::STATUS_DRAFT,
+        self::STATUS_UPLOADED,
         self::STATUS_STAGED,
+        self::STATUS_VALIDATED,
+        self::STATUS_COMMITTING,
         self::STATUS_COMMITTED,
         self::STATUS_ROLLED_BACK,
         self::STATUS_FAILED,
+    ];
+
+    /**
+     * Status yang masih boleh di-stage ulang / diubah mapping-nya (T7A-PR2, #1588).
+     *
+     * @var list<string>
+     */
+    public const PRE_COMMIT_STATUSES = [
+        self::STATUS_DRAFT,
+        self::STATUS_UPLOADED,
+        self::STATUS_STAGED,
+        self::STATUS_VALIDATED,
+    ];
+
+    /**
+     * Status yang mengunci batch dari staging ulang.
+     *
+     * @var list<string>
+     */
+    public const LOCKED_STATUSES = [
+        self::STATUS_COMMITTING,
+        self::STATUS_COMMITTED,
+        self::STATUS_ROLLED_BACK,
     ];
 
     /**
@@ -80,9 +118,14 @@ class MigrationBatch extends Model
         'created_by',
         'name',
         'status',
+        'source_system',
+        'entity_type',
         'source_filename',
         'source_path',
         'source_hash',
+        'promoted_disk',
+        'column_mapping',
+        'detected_headers',
         'total_rows',
         'valid_rows',
         'invalid_rows',
@@ -97,6 +140,11 @@ class MigrationBatch extends Model
     protected $casts = [
         'company_id' => 'integer',
         'created_by' => 'integer',
+        'source_system' => 'string',
+        'entity_type' => 'string',
+        'promoted_disk' => 'string',
+        'column_mapping' => 'array',
+        'detected_headers' => 'array',
         'total_rows' => 'integer',
         'valid_rows' => 'integer',
         'invalid_rows' => 'integer',
@@ -104,6 +152,19 @@ class MigrationBatch extends Model
         'rolled_back_at' => 'datetime',
         'metadata' => 'array',
     ];
+
+    /**
+     * Alias kompatibilitas istilah `error_rows` untuk kolom `invalid_rows` (#1588).
+     */
+    public function getErrorRowsAttribute(): int
+    {
+        return (int) ($this->attributes['invalid_rows'] ?? 0);
+    }
+
+    public function isPreCommit(): bool
+    {
+        return in_array($this->status, self::PRE_COMMIT_STATUSES, true);
+    }
 
     /**
      * @return BelongsTo<Company, $this>
@@ -143,5 +204,13 @@ class MigrationBatch extends Model
     public function records(): HasMany
     {
         return $this->hasMany(MigrationBatchRecord::class);
+    }
+
+    /**
+     * Batch cutover baru (#1588) hanya menerima ULID di URL publik.
+     */
+    protected function allowsNumericRouteFallback(): bool
+    {
+        return false;
     }
 }

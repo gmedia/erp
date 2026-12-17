@@ -1,0 +1,13 @@
+{
+    "data_migration.batch_locked": "This migration batch can no longer be staged in its current status.",
+    "data_migration.source_file_missing": "The source spreadsheet file is missing.",
+    "data_migration.invalid_spreadsheet": "The spreadsheet could not be read safely.",
+    "data_migration.entity_type_required": "The entity type is required before staging.",
+    "data_migration.entity_type_invalid": "The selected entity type is invalid.",
+    "data_migration.validation.required": "The :field field is required.",
+    "data_migration.validation.invalid_decimal": "The :field field must be a valid number.",
+    "data_migration.validation.invalid_date": "The :field field must be a valid date.",
+    "data_migration.validation.invalid_currency": "The :field field must be a valid 3-letter currency code.",
+    "data_migration.validation.invalid_boolean": "The :field field must be a valid boolean value.",
+    "data_migration.validation.source_column_missing": "The mapped source column for :field was not found in the spreadsheet."
+}
