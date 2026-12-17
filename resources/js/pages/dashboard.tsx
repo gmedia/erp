@@ -161,7 +161,7 @@ export default function Dashboard() {
                     ? (['c1', 'c2', 'c3', 'c4'] as const).map((key) => (
                           <div
                               key={key}
-                              className="animate-pulse rounded-lg border bg-card p-6 shadow-sm"
+                              className="animate-pulse rounded-xl bg-card p-6"
                           >
                               <div className="mb-2 h-4 w-28 rounded bg-muted" />
                               <div className="h-8 w-20 rounded bg-muted" />

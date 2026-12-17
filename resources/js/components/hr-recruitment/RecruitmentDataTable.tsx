@@ -1,4 +1,5 @@
 import type { ColumnDef } from '@tanstack/react-table';
+import type { ReactNode } from 'react';
 
 import { DataTable } from '@/components/common/DataTableCore';
 import { paginationProps } from '@/components/common/list-table';
@@ -20,6 +21,7 @@ type RecruitmentDataTableProps<T> = {
     isLoading: boolean;
     emptyState: string;
     entityName: string;
+    getExtraActionItems?: (item: T) => ReactNode[];
 };
 
 /**
@@ -34,6 +36,7 @@ export function RecruitmentDataTable<T>({
     isLoading,
     emptyState,
     entityName,
+    getExtraActionItems,
 }: RecruitmentDataTableProps<T>) {
     const { t } = useTranslation();
 
@@ -53,6 +56,7 @@ export function RecruitmentDataTable<T>({
             searchPlaceholder={t('page.recruitment.search_placeholder')}
             emptyState={emptyState}
             entityName={entityName}
+            getExtraActionItems={getExtraActionItems}
         />
     );
 }

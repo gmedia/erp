@@ -39,6 +39,7 @@
     "page.omnichannel_inbox.channel_settings": "Channel Settings",
     "page.omnichannel_inbox.unread_badge": "{count} unread",
     "page.omnichannel_inbox.messages_count": "{count} messages",
+    "page.omnichannel_inbox.conversations_count": "{count} conversations",
     "page.omnichannel_inbox.last_message": "Last message",
     "page.omnichannel_inbox.conversation_updated": "Conversation updated.",
     "page.omnichannel_inbox.conversation_update_failed": "Failed to update the conversation.",

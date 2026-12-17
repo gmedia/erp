@@ -4,6 +4,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/contexts/i18n-context';
 import { StateSummary } from '@/hooks/usePipelineDashboard';
 
+import { PipelineStateLabel } from './PipelineStateLabel';
+
 const LOADING_CARD_KEYS = ['state-1', 'state-2', 'state-3', 'state-4'] as const;
 
 interface StateSummaryCardsProps {
@@ -127,7 +129,10 @@ export function StateSummaryCards({
                                             className="line-clamp-2 min-w-0 break-words"
                                             title={state.name}
                                         >
-                                            {state.name}
+                                            <PipelineStateLabel
+                                                name={state.name}
+                                                code={state.code}
+                                            />
                                         </span>
                                     </CardTitle>
                                 </CardHeader>

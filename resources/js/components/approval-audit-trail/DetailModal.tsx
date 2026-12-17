@@ -42,7 +42,7 @@ export function DetailModal({
             onClose={() => onOpenChange(false)}
             title="Audit Trail Detail"
             description="View complete details and metadata for this approval action."
-            contentClassName="flex max-h-[90vh] max-w-2xl flex-col"
+            contentClassName="max-w-2xl"
             hideFooter
         >
             <ScrollArea className="flex-1 pr-4">

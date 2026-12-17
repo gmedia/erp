@@ -117,7 +117,7 @@ export const PurchaseRequestViewModal = React.memo(
                     'page.purchase_requests.view_description',
                     'View details and requested items',
                 )}
-                contentClassName="flex max-h-[90vh] max-w-[95vw] flex-col overflow-hidden sm:max-w-7xl"
+                contentClassName="sm:max-w-7xl"
                 footer={
                     <EntityStateActions
                         entityType="purchase_request"

@@ -79,7 +79,7 @@ export const PurchaseOrderViewModal = React.memo(
                     'page.purchase_orders.view_description',
                     'View PO summary and ordered items',
                 )}
-                contentClassName="flex max-h-[90vh] max-w-[95vw] flex-col overflow-hidden sm:max-w-7xl"
+                contentClassName="sm:max-w-7xl"
                 footer={
                     <EntityStateActions
                         entityType="purchase_order"

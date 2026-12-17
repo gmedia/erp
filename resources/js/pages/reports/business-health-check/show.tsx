@@ -24,6 +24,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
 import { cn } from '@/lib/utils';
+import { formatDate, formatDateTime, formatNumber } from '@/utils/formatters';
 import { useQuery } from '@tanstack/react-query';
 import {
     AlertTriangle,
@@ -42,6 +43,7 @@ import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import {
+    downloadBusinessHealthCheckPdf,
     formatPercent,
     formatScore,
     GradeBadge,
@@ -95,7 +97,12 @@ function DeltaIndicator({ item }: Readonly<{ item: BhcDetail }>) {
                 positive
                     ? 'business_health_check.detail.delta_up'
                     : 'business_health_check.detail.delta_down',
-                { delta: Math.abs(delta).toFixed(1) },
+                {
+                    delta: formatNumber(Math.abs(delta), {
+                        minimumFractionDigits: 1,
+                        maximumFractionDigits: 1,
+                    }),
+                },
             )}
         </span>
     );
@@ -168,75 +175,63 @@ function DimensionCard({
                         {dimension.profile_note}
                     </p>
                 )}
-                <div className="overflow-x-auto rounded-md border">
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>
-                                    {t('business_health_check.indicators.code')}
-                                </TableHead>
-                                <TableHead>
-                                    {t(
-                                        'business_health_check.indicators.label',
-                                    )}
-                                </TableHead>
-                                <TableHead className="text-right">
-                                    {t(
-                                        'business_health_check.indicators.value',
-                                    )}
-                                </TableHead>
-                                <TableHead>
-                                    {t(
-                                        'business_health_check.indicators.status',
-                                    )}
-                                </TableHead>
-                                <TableHead className="text-right">
-                                    {t(
-                                        'business_health_check.indicators.score',
-                                    )}
-                                </TableHead>
-                                <TableHead>
-                                    {t(
-                                        'business_health_check.indicators.target',
-                                    )}
-                                </TableHead>
+                <Table edgeFade={false} className="min-w-[720px]">
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>
+                                {t('business_health_check.indicators.code')}
+                            </TableHead>
+                            <TableHead>
+                                {t('business_health_check.indicators.label')}
+                            </TableHead>
+                            <TableHead className="text-right">
+                                {t('business_health_check.indicators.value')}
+                            </TableHead>
+                            <TableHead>
+                                {t('business_health_check.indicators.status')}
+                            </TableHead>
+                            <TableHead className="text-right">
+                                {t('business_health_check.indicators.score')}
+                            </TableHead>
+                            <TableHead>
+                                {t('business_health_check.indicators.target')}
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {dimension.indicators.map((indicator) => (
+                            <TableRow
+                                key={indicator.code}
+                                data-testid="bhc-indicator-row"
+                            >
+                                <TableCell className="font-mono text-xs whitespace-nowrap">
+                                    {indicator.code}
+                                </TableCell>
+                                <TableCell className="min-w-[160px]">
+                                    {indicator.label}
+                                </TableCell>
+                                <TableCell className="text-right whitespace-nowrap tabular-nums">
+                                    {indicator.value_label}
+                                </TableCell>
+                                <TableCell>
+                                    <StatusBadge
+                                        status={indicator.status}
+                                        label={
+                                            indicator.status_label ||
+                                            indicator.status
+                                        }
+                                    />
+                                </TableCell>
+                                <TableCell className="text-right tabular-nums">
+                                    {formatScore(indicator.score)}
+                                </TableCell>
+                                <TableCell className="min-w-[180px] text-xs text-muted-foreground">
+                                    {indicator.target_benchmark}
+                                </TableCell>
                             </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {dimension.indicators.map((indicator) => (
-                                <TableRow
-                                    key={indicator.code}
-                                    data-testid="bhc-indicator-row"
-                                >
-                                    <TableCell className="font-mono text-xs whitespace-nowrap">
-                                        {indicator.code}
-                                    </TableCell>
-                                    <TableCell className="min-w-[160px]">
-                                        {indicator.label}
-                                    </TableCell>
-                                    <TableCell className="text-right whitespace-nowrap tabular-nums">
-                                        {indicator.value_label}
-                                    </TableCell>
-                                    <TableCell>
-                                        <StatusBadge
-                                            status={indicator.status}
-                                            label={
-                                                indicator.status_label ||
-                                                indicator.status
-                                            }
-                                        />
-                                    </TableCell>
-                                    <TableCell className="text-right tabular-nums">
-                                        {formatScore(indicator.score)}
-                                    </TableCell>
-                                    <TableCell className="min-w-[180px] text-xs text-muted-foreground">
-                                        {indicator.target_benchmark}
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </div>
+                        ))}
+                    </TableBody>
+                </Table>
             </CardContent>
         </Card>
     );
@@ -274,20 +269,7 @@ export default function BusinessHealthCheckShowPage() {
 
         setDownloading(true);
         try {
-            const response = await axios.get(
-                `/api/business-health-checks/${detail.ulid}/pdf`,
-                { responseType: 'blob', params: { locale } },
-            );
-            const url = URL.createObjectURL(
-                new Blob([response.data], { type: 'application/pdf' }),
-            );
-            const anchor = document.createElement('a');
-            anchor.href = url;
-            anchor.download = `business-health-check-${detail.ulid}.pdf`;
-            document.body.appendChild(anchor);
-            anchor.click();
-            anchor.remove();
-            URL.revokeObjectURL(url);
+            await downloadBusinessHealthCheckPdf(detail.ulid, locale);
         } catch {
             toast.error(t('business_health_check.pdf.download_failed'));
         } finally {
@@ -315,7 +297,7 @@ export default function BusinessHealthCheckShowPage() {
                     title={title}
                     description={
                         detail
-                            ? `${detail.period_start} – ${detail.period_end} · ${scopeLabel(t, detail.branch)}`
+                            ? `${formatDate(detail.period_start)} – ${formatDate(detail.period_end)} · ${scopeLabel(t, detail.branch)}`
                             : t(
                                   'business_health_check.detail.loading_description',
                               )
@@ -491,7 +473,7 @@ export default function BusinessHealthCheckShowPage() {
                                             <dd className="text-right font-medium tabular-nums">
                                                 {detail.comparison_start &&
                                                 detail.comparison_end
-                                                    ? `${detail.comparison_start} – ${detail.comparison_end}`
+                                                    ? `${formatDate(detail.comparison_start)} – ${formatDate(detail.comparison_end)}`
                                                     : '—'}
                                             </dd>
                                         </div>
@@ -502,9 +484,9 @@ export default function BusinessHealthCheckShowPage() {
                                                 )}
                                             </dt>
                                             <dd className="text-right font-medium tabular-nums">
-                                                {new Date(
+                                                {formatDateTime(
                                                     detail.generated_at,
-                                                ).toLocaleString(locale)}
+                                                )}
                                             </dd>
                                         </div>
                                     </dl>
@@ -639,7 +621,7 @@ export default function BusinessHealthCheckShowPage() {
                                             (recommendation, index) => (
                                                 <li
                                                     key={`${recommendation.indicator_code}-${recommendation.priority_level}-${index}`}
-                                                    className="rounded-md border p-3"
+                                                    className="rounded-lg bg-background p-3"
                                                     data-testid="bhc-recommendation"
                                                 >
                                                     <div className="flex flex-wrap items-center gap-2">

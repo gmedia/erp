@@ -1,5 +1,6 @@
 import {
     Breadcrumb,
+    BreadcrumbEllipsis,
     BreadcrumbItem,
     BreadcrumbLink,
     BreadcrumbList,
@@ -9,6 +10,7 @@ import {
 import { useAuth } from '@/contexts/auth-context';
 import { useTranslation, useTranslations } from '@/contexts/i18n-context';
 import { resolveBreadcrumbs } from '@/lib/breadcrumb-trail';
+import { cn } from '@/lib/utils';
 import { type BreadcrumbItem as BreadcrumbItemType } from '@/types';
 import { Fragment } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -55,14 +57,32 @@ export function Breadcrumbs({
         return null;
     }
 
+    const collapseLeadingOnMobile = items.length > 2;
+
     return (
-        <Breadcrumb>
+        <Breadcrumb className="min-w-0 flex-1 overflow-hidden">
             <BreadcrumbList>
+                {collapseLeadingOnMobile && (
+                    <>
+                        <BreadcrumbItem className="shrink-0 sm:hidden">
+                            <BreadcrumbEllipsis className="size-4 shrink-0" />
+                        </BreadcrumbItem>
+                        <BreadcrumbSeparator className="shrink-0 sm:hidden" />
+                    </>
+                )}
                 {items.map((item, index) => {
                     const isLast = index === items.length - 1;
+                    const hideOnMobile =
+                        collapseLeadingOnMobile && index < items.length - 2;
                     return (
                         <Fragment key={`${item.href}-${item.title}`}>
-                            <BreadcrumbItem>
+                            <BreadcrumbItem
+                                className={cn(
+                                    'min-w-0',
+                                    hideOnMobile && 'hidden sm:inline-flex',
+                                    !isLast && 'shrink-[2]',
+                                )}
+                            >
                                 {isLast ? (
                                     <BreadcrumbPage>
                                         {item.title}
@@ -73,7 +93,14 @@ export function Breadcrumbs({
                                     </BreadcrumbLink>
                                 )}
                             </BreadcrumbItem>
-                            {!isLast && <BreadcrumbSeparator />}
+                            {!isLast && (
+                                <BreadcrumbSeparator
+                                    className={cn(
+                                        'shrink-0',
+                                        hideOnMobile && 'hidden sm:block',
+                                    )}
+                                />
+                            )}
                         </Fragment>
                     );
                 })}

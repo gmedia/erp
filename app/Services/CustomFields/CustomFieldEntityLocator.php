@@ -5,7 +5,6 @@ namespace App\Services\CustomFields;
 use App\Domain\Company\CompanyScopeResolver;
 use App\Models\Asset;
 use App\Models\Customer;
-use App\Models\CustomFieldDefinition;
 use App\Models\DeliveryOrder;
 use App\Models\Employee;
 use App\Models\GoodsReceipt;
@@ -57,7 +56,7 @@ final class CustomFieldEntityLocator
      */
     public function isSupported(string $entity): bool
     {
-        return isset(self::MODELS[$entity]) && in_array($entity, CustomFieldDefinition::ENTITIES, true);
+        return isset(self::MODELS[$entity]);
     }
 
     /**

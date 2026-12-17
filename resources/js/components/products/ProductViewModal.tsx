@@ -25,7 +25,7 @@ export const ProductViewModal = memo<ProductViewModalProps>(
                 onClose={onClose}
                 title="View Product/Service"
                 description={t('common.view_details')}
-                contentClassName="flex max-h-[90vh] flex-col overflow-hidden p-0 sm:max-w-[600px]"
+                contentClassName="p-0 sm:max-w-[600px]"
                 headerClassName="shrink-0 p-6 pb-2"
                 footerClassName="shrink-0 p-6 pt-2"
             >

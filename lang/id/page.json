@@ -369,6 +369,7 @@
     "page.intercompany.type.recharge": "Pembebanan Ulang",
     "page.intercompany.type.sale": "Penjualan",
     "page.intercompany.type.transfer": "Transfer",
+    "page.manufacturing_crp.order_hours": "{hours} jam",
     "page.mrp.action.buy": "Beli",
     "page.mrp.action.generate": "Buat Draf",
     "page.mrp.action.make": "Produksi",
@@ -418,6 +419,10 @@
     "page.mrp.title": "Perencana MRP",
     "page.mrp.toast.generate_success": "Dokumen draf berhasil dibuat",
     "page.mrp.toast.run_success": "MRP berhasil dihitung",
+    "page.production_cost_variance.labor": "Tenaga Kerja",
+    "page.production_cost_variance.material": "Bahan",
+    "page.production_cost_variance.overhead": "Overhead",
+    "page.production_cost_variance.total": "Total",
     "page.production_orders.action.cancel": "Batalkan Order",
     "page.production_orders.action.complete": "Catat Hasil",
     "page.production_orders.action.issue": "Keluarkan Bahan",
@@ -996,5 +1001,6 @@
     "page.tax_reconciliation.title": "Rekonsiliasi Pajak",
     "page.withholding_tax_slips.description": "Kelola Bukti Potong PPh yang diterbitkan dan dibatalkan.",
     "page.withholding_tax_slips.search_placeholder": "Cari Bukti Potong PPh...",
-    "page.withholding_tax_slips.title": "Bukti Potong PPh"
+    "page.withholding_tax_slips.title": "Bukti Potong PPh",
+    "page.wms_pick_waves.released_at": "Dirilis pada"
 }

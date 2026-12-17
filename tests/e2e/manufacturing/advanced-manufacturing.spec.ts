@@ -537,6 +537,7 @@ test.describe('Manufacturing — Advanced Manufacturing', () => {
     test('production cost variance report renders seeded demo data', async ({
         page,
     }) => {
+        await page.setViewportSize({ width: 1440, height: 900 });
         await adminToken(page, '/reports/production-cost-variance');
 
         await page.goto('/reports/production-cost-variance');
@@ -562,5 +563,25 @@ test.describe('Manufacturing — Advanced Manufacturing', () => {
         await expect(
             page.getByText('Tidak menguntungkan', { exact: true }).first(),
         ).toBeVisible();
+
+        const clipping = await page.evaluate(() => {
+            const scroller = document.querySelector<HTMLElement>(
+                '[data-slot="table-container"] > div',
+            );
+            if (!scroller) return -1;
+            const box = scroller.getBoundingClientRect();
+            const cellsOutside = Array.from(
+                scroller.querySelectorAll<HTMLElement>('th, td'),
+            ).filter((cell) => {
+                const rect = cell.getBoundingClientRect();
+                return (
+                    rect.width > 0 &&
+                    (rect.left < box.left - 0.5 || rect.right > box.right + 0.5)
+                );
+            }).length;
+
+            return scroller.scrollWidth - scroller.clientWidth + cellsOutside;
+        });
+        expect(clipping).toBe(0);
     });
 });

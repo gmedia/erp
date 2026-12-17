@@ -46,7 +46,7 @@ export function ViewModalShell({
             <DialogContent
                 mobileFullscreen
                 className={cn(
-                    'max-h-dvh gap-3 p-4 sm:max-w-lg',
+                    'flex max-h-dvh flex-col gap-3 overflow-hidden p-4 sm:max-h-[90vh] sm:max-w-lg',
                     'max-sm:pb-[calc(var(--safe-area-bottom)+1rem)]',
                     contentClassName,
                 )}

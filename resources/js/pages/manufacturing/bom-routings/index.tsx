@@ -27,7 +27,7 @@ import type {
 } from '@/types/manufacturing-advanced';
 import type { BomItem } from '@/types/manufacturing-bom';
 import { createActionsColumn } from '@/utils/columns';
-import { formatNumberByRegionalSettings } from '@/utils/number-format';
+import { formatCurrency } from '@/utils/formatters';
 import { useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
@@ -80,7 +80,11 @@ export default function BomRoutingsPage() {
             {
                 id: 'bom_line',
                 header: t('page.bom_routings.bom_line'),
-                meta: { headerLabel: t('page.bom_routings.bom_line') },
+                meta: {
+                    headerLabel: t('page.bom_routings.bom_line'),
+                    mobile: 'detail',
+                    mobileLabel: t('page.bom_routings.bom_line'),
+                },
                 cell: ({ row }) => {
                     const label = lineLabels.get(
                         row.original.bill_of_material_id,
@@ -104,15 +108,16 @@ export default function BomRoutingsPage() {
             manufacturingNumericColumn<BomRouting>(
                 'standard_cost_per_unit',
                 t('page.bom_routings.standard_cost_per_unit'),
-                (record) =>
-                    formatNumberByRegionalSettings(
-                        record.standard_cost_per_unit,
-                    ),
+                (record) => formatCurrency(record.standard_cost_per_unit),
             ),
             {
                 id: 'is_default',
                 header: t('page.bom_routings.is_default'),
-                meta: { headerLabel: t('page.bom_routings.is_default') },
+                meta: {
+                    headerLabel: t('page.bom_routings.is_default'),
+                    mobile: 'badge',
+                    mobileLabel: t('page.bom_routings.is_default'),
+                },
                 cell: ({ row }) =>
                     row.original.is_default ? (
                         <Badge variant="info">
@@ -179,6 +184,7 @@ export default function BomRoutingsPage() {
                 errorTitle={t('page.bom_routings.load_error')}
                 searchPlaceholder={t('page.bom_routings.search_placeholder')}
                 permissionPrefix="bom_routing"
+                hideAdd
                 onResetFilters={() => {
                     table.resetSearch();
                     setActiveFilter('');

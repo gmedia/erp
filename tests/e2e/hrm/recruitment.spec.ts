@@ -112,8 +112,9 @@ test.describe('Recruitment (T6D-PR2)', () => {
         await expect(row).toBeVisible();
         await expect(row.getByText('Draf', { exact: true })).toBeVisible();
 
-        await row
-            .getByRole('button', { name: 'Buka lowongan', exact: true })
+        await row.getByRole('button', { name: 'Aksi', exact: true }).click();
+        await page
+            .getByRole('menuitem', { name: 'Buka lowongan', exact: true })
             .click();
 
         await expect(

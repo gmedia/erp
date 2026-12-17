@@ -11,6 +11,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/contexts/i18n-context';
 import { StateSummary } from '@/hooks/usePipelineDashboard';
 
+import { PipelineStateLabel } from './PipelineStateLabel';
+
 interface StateDistributionChartProps {
     readonly data: StateSummary[];
     readonly isLoading: boolean;
@@ -152,7 +154,10 @@ export function StateDistributionChart({
                                             className="truncate font-medium"
                                             title={item.name}
                                         >
-                                            {item.name}
+                                            <PipelineStateLabel
+                                                name={item.name}
+                                                code={item.code}
+                                            />
                                         </span>
                                     </div>
                                     <span className="ml-3 shrink-0 text-muted-foreground tabular-nums">

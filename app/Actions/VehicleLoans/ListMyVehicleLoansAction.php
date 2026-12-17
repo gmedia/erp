@@ -14,6 +14,9 @@ use Illuminate\Pagination\LengthAwarePaginator;
  */
 class ListMyVehicleLoansAction
 {
+    /**
+     * @return LengthAwarePaginator<int, VehicleLoan>
+     */
     public function execute(User $user, int $perPage = 15, ?string $status = null): LengthAwarePaginator
     {
         return VehicleLoan::where('requester_id', $user->id)

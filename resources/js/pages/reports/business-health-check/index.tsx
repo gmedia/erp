@@ -16,6 +16,13 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Form } from '@/components/ui/form';
 import {
     Select,
@@ -43,18 +50,22 @@ import {
     handleApiError,
     mapFirstValidationErrors,
 } from '@/utils/errorHandling';
+import { formatDate } from '@/utils/formatters';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Loader2, Plus, RotateCcw } from 'lucide-react';
+import { Loader2, MoreHorizontal, Plus, RotateCcw } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import * as z from 'zod';
 
 import {
+    downloadBusinessHealthCheckPdf,
     formatPercent,
     formatScore,
+    formatSignedDelta,
     GradeBadge,
     gradeLabel,
     profileLabel,
@@ -97,6 +108,57 @@ const bhcFormSchema = z.object({
 
 type BhcFormValues = z.infer<typeof bhcFormSchema>;
 
+function BhcActionsMenu({
+    item,
+    canExport,
+    locale,
+}: Readonly<{
+    item: BhcListItem;
+    canExport: boolean;
+    locale: string;
+}>) {
+    const { t } = useTranslation();
+
+    const handleDownload = async () => {
+        try {
+            await downloadBusinessHealthCheckPdf(item.ulid, locale);
+        } catch {
+            toast.error(t('business_health_check.pdf.download_failed'));
+        }
+    };
+
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-8 text-muted-foreground hover:text-foreground max-md:size-11"
+                    aria-label={t('common.actions')}
+                >
+                    <MoreHorizontal className="size-4" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+                <DropdownMenuLabel>{t('common.actions')}</DropdownMenuLabel>
+                <DropdownMenuItem asChild>
+                    <Link
+                        to={`/reports/business-health-check/${item.ulid}`}
+                        className="w-full"
+                    >
+                        {t('common.view')}
+                    </Link>
+                </DropdownMenuItem>
+                {canExport && (
+                    <DropdownMenuItem onClick={() => void handleDownload()}>
+                        {t('business_health_check.pdf.download')}
+                    </DropdownMenuItem>
+                )}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
 export default function BusinessHealthCheckIndexPage() {
     const { t, locale } = useTranslation();
     const { can } = usePermissions();
@@ -106,6 +168,7 @@ export default function BusinessHealthCheckIndexPage() {
 
     const canView = can('business_health_check.view');
     const canCreate = can('business_health_check.create');
+    const canExport = can('business_health_check.export');
     const canViewAllBranches = can('view_all_branches');
     const userBranchId =
         employee?.current_employment?.branch_id ?? employee?.branch_id ?? null;
@@ -341,8 +404,21 @@ export default function BusinessHealthCheckIndexPage() {
                             </p>
                         </div>
 
-                        <div className="overflow-x-auto rounded-md border">
-                            <Table data-testid="bhc-table">
+                        <div className="hidden md:block">
+                            <Table
+                                data-testid="bhc-table"
+                                edgeFade={false}
+                                className="min-w-[920px] table-fixed"
+                            >
+                                <colgroup>
+                                    <col />
+                                    <col className="w-[190px]" />
+                                    <col className="w-[76px]" />
+                                    <col className="w-[128px]" />
+                                    <col className="w-[96px]" />
+                                    <col className="w-[116px]" />
+                                    <col className="w-[56px]" />
+                                </colgroup>
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>
@@ -353,16 +429,6 @@ export default function BusinessHealthCheckIndexPage() {
                                         <TableHead>
                                             {t(
                                                 'business_health_check.columns.period',
-                                            )}
-                                        </TableHead>
-                                        <TableHead>
-                                            {t(
-                                                'business_health_check.columns.scope',
-                                            )}
-                                        </TableHead>
-                                        <TableHead>
-                                            {t(
-                                                'business_health_check.columns.profile',
                                             )}
                                         </TableHead>
                                         <TableHead className="text-right">
@@ -385,13 +451,18 @@ export default function BusinessHealthCheckIndexPage() {
                                                 'business_health_check.columns.completeness',
                                             )}
                                         </TableHead>
+                                        <TableHead className="sticky right-0 z-20 w-[56px] bg-card text-right">
+                                            <span className="sr-only">
+                                                {t('common.actions')}
+                                            </span>
+                                        </TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {listQuery.isLoading ? (
                                         <TableRow>
                                             <TableCell
-                                                colSpan={8}
+                                                colSpan={7}
                                                 className="py-10 text-center text-muted-foreground"
                                             >
                                                 <Loader2 className="mx-auto h-5 w-5 animate-spin" />
@@ -400,7 +471,7 @@ export default function BusinessHealthCheckIndexPage() {
                                     ) : listQuery.data.length === 0 ? (
                                         <TableRow>
                                             <TableCell
-                                                colSpan={8}
+                                                colSpan={7}
                                                 className="py-10 text-center text-muted-foreground"
                                                 data-testid="bhc-empty"
                                             >
@@ -418,28 +489,32 @@ export default function BusinessHealthCheckIndexPage() {
                                                     key={item.ulid}
                                                     data-testid="bhc-row"
                                                 >
-                                                    <TableCell className="max-w-[280px] font-medium">
+                                                    <TableCell className="font-medium break-words whitespace-normal">
                                                         <Link
                                                             to={`/reports/business-health-check/${item.ulid}`}
-                                                            className="underline-offset-2 hover:underline"
+                                                            className="break-words underline-offset-2 hover:underline"
                                                         >
                                                             {item.title}
                                                         </Link>
+                                                        <p className="mt-0.5 text-xs font-normal break-words text-muted-foreground">
+                                                            {scopeLabel(
+                                                                t,
+                                                                item.branch,
+                                                            )}
+                                                            {' · '}
+                                                            {profileLabel(
+                                                                t,
+                                                                item.industry_benchmark_profile,
+                                                            )}
+                                                        </p>
                                                     </TableCell>
                                                     <TableCell className="whitespace-nowrap tabular-nums">
-                                                        {item.period_start} –{' '}
-                                                        {item.period_end}
-                                                    </TableCell>
-                                                    <TableCell className="whitespace-nowrap">
-                                                        {scopeLabel(
-                                                            t,
-                                                            item.branch,
-                                                        )}
-                                                    </TableCell>
-                                                    <TableCell className="whitespace-nowrap">
-                                                        {profileLabel(
-                                                            t,
-                                                            item.industry_benchmark_profile,
+                                                        {formatDate(
+                                                            item.period_start,
+                                                        )}{' '}
+                                                        –{' '}
+                                                        {formatDate(
+                                                            item.period_end,
                                                         )}
                                                     </TableCell>
                                                     <TableCell
@@ -464,12 +539,23 @@ export default function BusinessHealthCheckIndexPage() {
                                                     <TableCell className="text-right tabular-nums">
                                                         {delta === null
                                                             ? '—'
-                                                            : `${delta > 0 ? '+' : ''}${delta.toFixed(1)}`}
+                                                            : formatSignedDelta(
+                                                                  delta,
+                                                              )}
                                                     </TableCell>
                                                     <TableCell className="text-right tabular-nums">
                                                         {formatPercent(
                                                             item.data_completeness_pct,
                                                         )}
+                                                    </TableCell>
+                                                    <TableCell className="sticky right-0 z-10 w-[56px] bg-card text-right">
+                                                        <BhcActionsMenu
+                                                            item={item}
+                                                            canExport={
+                                                                canExport
+                                                            }
+                                                            locale={locale}
+                                                        />
                                                     </TableCell>
                                                 </TableRow>
                                             );
@@ -477,6 +563,115 @@ export default function BusinessHealthCheckIndexPage() {
                                     )}
                                 </TableBody>
                             </Table>
+                        </div>
+
+                        <div className="flex flex-col gap-3 md:hidden">
+                            {listQuery.isLoading ? (
+                                <div className="flex items-center justify-center py-10 text-muted-foreground">
+                                    <Loader2 className="h-5 w-5 animate-spin" />
+                                </div>
+                            ) : listQuery.data.length === 0 ? (
+                                <p
+                                    className="py-10 text-center text-sm text-muted-foreground"
+                                    data-testid="bhc-empty"
+                                >
+                                    {t('business_health_check.list.empty')}
+                                </p>
+                            ) : (
+                                listQuery.data.map((item) => {
+                                    const delta = scoreDelta(item);
+
+                                    return (
+                                        <article
+                                            key={item.ulid}
+                                            className="flex flex-col gap-2 rounded-lg bg-background p-3"
+                                            data-testid="bhc-card"
+                                        >
+                                            <div className="flex items-start justify-between gap-2">
+                                                <div className="min-w-0 flex-1">
+                                                    <Link
+                                                        to={`/reports/business-health-check/${item.ulid}`}
+                                                        className="font-medium break-words underline-offset-2 hover:underline"
+                                                    >
+                                                        {item.title}
+                                                    </Link>
+                                                    <p className="mt-0.5 text-xs break-words text-muted-foreground">
+                                                        {scopeLabel(
+                                                            t,
+                                                            item.branch,
+                                                        )}
+                                                        {' · '}
+                                                        {profileLabel(
+                                                            t,
+                                                            item.industry_benchmark_profile,
+                                                        )}
+                                                    </p>
+                                                </div>
+                                                <BhcActionsMenu
+                                                    item={item}
+                                                    canExport={canExport}
+                                                    locale={locale}
+                                                />
+                                            </div>
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <span className="text-xs text-muted-foreground tabular-nums">
+                                                    {formatDate(
+                                                        item.period_start,
+                                                    )}{' '}
+                                                    –{' '}
+                                                    {formatDate(
+                                                        item.period_end,
+                                                    )}
+                                                </span>
+                                                <span className="flex items-center gap-2">
+                                                    <span className="text-base font-semibold tabular-nums">
+                                                        {formatScore(
+                                                            item.overall_score,
+                                                        )}
+                                                    </span>
+                                                    <GradeBadge
+                                                        grade={
+                                                            item.health_grade
+                                                        }
+                                                        label={gradeLabel(
+                                                            t,
+                                                            item.health_grade,
+                                                        )}
+                                                    />
+                                                </span>
+                                            </div>
+                                            <dl className="grid grid-cols-2 gap-2 text-xs">
+                                                <div>
+                                                    <dt className="text-muted-foreground">
+                                                        {t(
+                                                            'business_health_check.columns.delta',
+                                                        )}
+                                                    </dt>
+                                                    <dd className="font-medium tabular-nums">
+                                                        {delta === null
+                                                            ? '—'
+                                                            : formatSignedDelta(
+                                                                  delta,
+                                                              )}
+                                                    </dd>
+                                                </div>
+                                                <div className="text-right">
+                                                    <dt className="text-muted-foreground">
+                                                        {t(
+                                                            'business_health_check.columns.completeness',
+                                                        )}
+                                                    </dt>
+                                                    <dd className="font-medium tabular-nums">
+                                                        {formatPercent(
+                                                            item.data_completeness_pct,
+                                                        )}
+                                                    </dd>
+                                                </div>
+                                            </dl>
+                                        </article>
+                                    );
+                                })
+                            )}
                         </div>
 
                         <DataTablePagination

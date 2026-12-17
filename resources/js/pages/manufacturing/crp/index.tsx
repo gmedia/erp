@@ -22,6 +22,7 @@ import type {
     CrpResult,
     CrpWorkCenterRow,
 } from '@/types/manufacturing-advanced';
+import { formatDate, formatPercent } from '@/utils/formatters';
 import { formatNumberByRegionalSettings } from '@/utils/number-format';
 import { useQuery } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -92,6 +93,8 @@ export default function CapacityRequirementsPlanningPage() {
                 meta: {
                     headerLabel: t('page.manufacturing_crp.work_center'),
                     identity: true,
+                    mobile: 'title',
+                    mobileLabel: t('page.manufacturing_crp.work_center'),
                 },
                 cell: ({ row }) => (
                     <div className="min-w-0">
@@ -117,7 +120,11 @@ export default function CapacityRequirementsPlanningPage() {
             manufacturingNumericColumn<CrpWorkCenterRow>(
                 'utilization_pct',
                 t('page.manufacturing_crp.utilization'),
-                (row) => `${row.utilization_pct}%`,
+                (row) =>
+                    formatPercent(row.utilization_pct, {
+                        minimumFractionDigits: 0,
+                        maximumFractionDigits: 2,
+                    }),
             ),
             manufacturingNumericColumn<CrpWorkCenterRow>(
                 'overload_hours',
@@ -128,7 +135,11 @@ export default function CapacityRequirementsPlanningPage() {
             {
                 id: 'status',
                 header: t('page.manufacturing_crp.status'),
-                meta: { headerLabel: t('page.manufacturing_crp.status') },
+                meta: {
+                    headerLabel: t('page.manufacturing_crp.status'),
+                    mobile: 'badge',
+                    mobileLabel: t('page.manufacturing_crp.status'),
+                },
                 cell: ({ row }) =>
                     row.original.is_overloaded ? (
                         <Badge variant="destructive-soft">
@@ -143,7 +154,11 @@ export default function CapacityRequirementsPlanningPage() {
             {
                 id: 'orders',
                 header: t('page.manufacturing_crp.orders'),
-                meta: { headerLabel: t('page.manufacturing_crp.orders') },
+                meta: {
+                    headerLabel: t('page.manufacturing_crp.orders'),
+                    mobile: 'detail',
+                    mobileLabel: t('page.manufacturing_crp.orders'),
+                },
                 cell: ({ row }) =>
                     row.original.orders.length === 0 ? (
                         <span className="text-xs text-muted-foreground">
@@ -157,7 +172,9 @@ export default function CapacityRequirementsPlanningPage() {
                                     className="whitespace-nowrap"
                                 >
                                     {order.order_number} ·{' '}
-                                    {formatHours(order.hours)}h
+                                    {t('page.manufacturing_crp.order_hours', {
+                                        hours: formatHours(order.hours),
+                                    })}
                                 </span>
                             ))}
                             {row.original.orders.length > 3 ? (
@@ -183,8 +200,8 @@ export default function CapacityRequirementsPlanningPage() {
             meta={
                 query.data
                     ? t('page.manufacturing_crp.period', {
-                          start: query.data.period.start_date,
-                          end: query.data.period.end_date,
+                          start: formatDate(query.data.period.start_date),
+                          end: formatDate(query.data.period.end_date),
                           days: String(query.data.period.days),
                       })
                     : undefined
@@ -226,7 +243,13 @@ export default function CapacityRequirementsPlanningPage() {
                 <KpiCard
                     title={t('page.manufacturing_crp.summary_utilization')}
                     icon={Gauge}
-                    formattedValue={`${summary?.overall_utilization_pct ?? '0.00'}%`}
+                    formattedValue={formatPercent(
+                        summary?.overall_utilization_pct ?? 0,
+                        {
+                            minimumFractionDigits: 0,
+                            maximumFractionDigits: 2,
+                        },
+                    )}
                     iconColor="text-success"
                 />
             </div>
@@ -276,7 +299,6 @@ export default function CapacityRequirementsPlanningPage() {
                 isLoading={query.isLoading}
                 entityName={t('page.manufacturing_crp.title')}
                 hideSearch
-                mobileLayout="table"
                 emptyState={
                     <ManufacturingEmptyState
                         title={t('page.manufacturing_crp.empty_title')}

@@ -69,7 +69,7 @@ test.describe('Business Health Check', () => {
             new RegExp(`/reports/business-health-check/${ulid}$`),
         );
         await expect(page.getByTestId('bhc-score-value')).toHaveText(
-            /^\d+(\.\d+)?$/,
+            /^\d+([.,]\d+)?$/,
         );
         await expect(page.getByTestId('bhc-grade-badge')).toBeVisible();
         await expect(page.getByTestId('bhc-completeness')).toContainText('%');

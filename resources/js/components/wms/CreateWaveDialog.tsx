@@ -33,6 +33,7 @@ import type {
 import { useTranslation } from '@/contexts/i18n-context';
 import axios from '@/lib/axios';
 import { parseApiError } from '@/utils/errorHandling';
+import { formatDate } from '@/utils/formatters';
 
 export function CreateWaveDialog({
     warehouses,
@@ -261,7 +262,10 @@ export function CreateWaveDialog({
                                             key={bin.id}
                                             value={String(bin.id)}
                                         >
-                                            {bin.code} — {bin.bin_type}
+                                            {bin.code} —{' '}
+                                            {t(
+                                                `page.wms_locations.bin_type_${bin.bin_type}`,
+                                            )}
                                         </SelectItem>
                                     ))}
                                 </SelectContent>
@@ -320,7 +324,12 @@ export function CreateWaveDialog({
                                                 </span>
                                                 <span className="block truncate text-xs text-muted-foreground">
                                                     {order.customer_name ?? '—'}{' '}
-                                                    · {order.delivery_date} ·{' '}
+                                                    ·{' '}
+                                                    {formatDate(
+                                                        order.delivery_date,
+                                                        { fallback: '—' },
+                                                    )}{' '}
+                                                    ·{' '}
                                                     {t(
                                                         'page.wms_pick_waves.item_count',
                                                         {

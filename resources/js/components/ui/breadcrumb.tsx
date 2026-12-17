@@ -4,8 +4,18 @@ import { ChevronRight, MoreHorizontal } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-function Breadcrumb({ ...props }: Readonly<React.ComponentProps<"nav">>) {
-  return <nav aria-label="breadcrumb" data-slot="breadcrumb" {...props} />
+function Breadcrumb({
+  className,
+  ...props
+}: Readonly<React.ComponentProps<"nav">>) {
+  return (
+    <nav
+      aria-label="breadcrumb"
+      data-slot="breadcrumb"
+      className={cn("min-w-0", className)}
+      {...props}
+    />
+  )
 }
 
 function BreadcrumbList({
@@ -16,7 +26,7 @@ function BreadcrumbList({
     <ol
       data-slot="breadcrumb-list"
       className={cn(
-        "text-muted-foreground flex flex-wrap items-center gap-1.5 text-sm break-words sm:gap-2.5",
+        "text-muted-foreground flex min-w-0 flex-nowrap items-center gap-1.5 overflow-hidden text-sm whitespace-nowrap sm:gap-2.5",
         className
       )}
       {...props}
@@ -31,7 +41,7 @@ function BreadcrumbItem({
   return (
     <li
       data-slot="breadcrumb-item"
-      className={cn("inline-flex items-center gap-1.5", className)}
+      className={cn("inline-flex min-w-0 items-center gap-1.5", className)}
       {...props}
     />
   )
@@ -51,7 +61,10 @@ function BreadcrumbLink({
   return (
     <Comp
       data-slot="breadcrumb-link"
-      className={cn("hover:text-foreground transition-colors", className)}
+      className={cn(
+        "hover:text-foreground min-w-0 truncate transition-colors",
+        className
+      )}
       {...props}
     />
   )
@@ -66,7 +79,7 @@ function BreadcrumbPage({
       data-slot="breadcrumb-page"
       aria-disabled="true"
       aria-current="page"
-      className={cn("text-foreground font-normal", className)}
+      className={cn("text-foreground min-w-0 truncate font-normal", className)}
       {...props}
     />
   )
@@ -81,7 +94,7 @@ function BreadcrumbSeparator({
     <li
       data-slot="breadcrumb-separator"
       aria-hidden="true"
-      className={cn("[&>svg]:size-3.5", className)}
+      className={cn("shrink-0 [&>svg]:size-3.5", className)}
       {...props}
     >
       {children ?? <ChevronRight />}

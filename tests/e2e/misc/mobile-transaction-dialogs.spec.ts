@@ -144,18 +144,41 @@ async function addPurchaseOrderItem(
 }
 
 async function expectFooterBelowContent(dialog: Locator): Promise<void> {
-    const scrollBox = await dialog
-        .locator('[data-slot="view-modal-scroll"]')
-        .boundingBox();
-    const footerBox = await dialog
-        .locator('[data-slot="dialog-footer"]')
-        .boundingBox();
+    await waitForStableBox(dialog);
 
-    expect(scrollBox).not.toBeNull();
-    expect(footerBox).not.toBeNull();
-    expect(footerBox!.y).toBeGreaterThanOrEqual(
-        scrollBox!.y + scrollBox!.height - 1,
-    );
+    const layout = await dialog.evaluate((dialogElement) => {
+        const scrollElement = dialogElement.querySelector(
+            '[data-slot="view-modal-scroll"]',
+        );
+        const footerElement = dialogElement.querySelector(
+            '[data-slot="dialog-footer"]',
+        );
+
+        if (!scrollElement || !footerElement) {
+            return null;
+        }
+
+        const scrollRect = scrollElement.getBoundingClientRect();
+        const footerRect = footerElement.getBoundingClientRect();
+
+        return {
+            scrollBottom: scrollRect.bottom,
+            footerTop: footerRect.top,
+            footerBottom: footerRect.bottom,
+            footerHeight: footerRect.height,
+            viewportHeight: window.innerHeight,
+        };
+    });
+
+    expect(layout).not.toBeNull();
+    if (!layout) {
+        return;
+    }
+
+    expect(layout.footerTop).toBeGreaterThanOrEqual(layout.scrollBottom - 1);
+    expect(layout.footerHeight).toBeGreaterThan(0);
+    expect(layout.footerTop).toBeGreaterThanOrEqual(0);
+    expect(layout.footerBottom).toBeLessThanOrEqual(layout.viewportHeight + 1);
 }
 
 interface Box {

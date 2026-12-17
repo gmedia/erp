@@ -1,5 +1,10 @@
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import type { useTranslation } from '@/contexts/i18n-context';
+import axios from '@/lib/axios';
+import {
+    formatNumber,
+    formatPercent as formatPercentValue,
+} from '@/utils/formatters';
 
 export interface BhcBranchRef {
     id: number;
@@ -113,7 +118,12 @@ export function formatScore(value: number | string | null | undefined): string {
 
     const numeric = Number(value);
 
-    return Number.isFinite(numeric) ? numeric.toFixed(1) : '—';
+    return Number.isFinite(numeric)
+        ? formatNumber(numeric, {
+              minimumFractionDigits: 1,
+              maximumFractionDigits: 1,
+          })
+        : '—';
 }
 
 export function formatPercent(
@@ -125,7 +135,49 @@ export function formatPercent(
 
     const numeric = Number(value);
 
-    return Number.isFinite(numeric) ? `${numeric.toFixed(1)}%` : '—';
+    return Number.isFinite(numeric)
+        ? formatPercentValue(numeric, {
+              minimumFractionDigits: 1,
+              maximumFractionDigits: 1,
+          })
+        : '—';
+}
+
+export function formatSignedDelta(value: number): string {
+    const formatted = formatNumber(Math.abs(value), {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+    });
+
+    if (value > 0) {
+        return `+${formatted}`;
+    }
+
+    if (value < 0) {
+        return `-${formatted}`;
+    }
+
+    return formatted;
+}
+
+export async function downloadBusinessHealthCheckPdf(
+    ulid: string,
+    locale: string,
+): Promise<void> {
+    const response = await axios.get(
+        `/api/business-health-checks/${ulid}/pdf`,
+        { responseType: 'blob', params: { locale } },
+    );
+    const url = URL.createObjectURL(
+        new Blob([response.data], { type: 'application/pdf' }),
+    );
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `business-health-check-${ulid}.pdf`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
 }
 
 export function scoreDelta(item: BhcListItem): number | null {

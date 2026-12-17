@@ -144,7 +144,7 @@ export const SalesReturnViewModal = React.memo(
                     'page.sales_returns.view_description',
                     'View returned items, credit note, and nota retur',
                 )}
-                contentClassName="flex max-h-[90vh] max-w-[95vw] flex-col overflow-hidden sm:max-w-5xl"
+                contentClassName="sm:max-w-5xl"
             >
                 <div className="space-y-4 py-4">
                     <div className="grid grid-cols-2 gap-4">
