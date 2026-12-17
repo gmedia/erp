@@ -198,7 +198,7 @@ export default function ProductionCostVarianceReportPage() {
                         <div className="font-medium text-foreground">
                             {row.original.order_number}
                         </div>
-                        <div className="max-w-56 truncate text-xs text-muted-foreground">
+                        <div className="max-w-44 truncate text-xs text-muted-foreground">
                             {row.original.product_code} —{' '}
                             {row.original.product_name}
                         </div>
@@ -285,13 +285,36 @@ export default function ProductionCostVarianceReportPage() {
                     mobileLabel: t('page.production_cost_variance.variance'),
                 },
                 cell: ({ row }) => (
-                    <CostBreakdown
-                        material={row.original.material_variance}
-                        labor={row.original.labor_variance}
-                        overhead={row.original.overhead_variance}
-                        total={row.original.total_variance}
-                        variance
-                    />
+                    <div className="space-y-1">
+                        <CostBreakdown
+                            material={row.original.material_variance}
+                            labor={row.original.labor_variance}
+                            overhead={row.original.overhead_variance}
+                            total={row.original.total_variance}
+                            variance
+                        />
+                        <div className="flex justify-end">
+                            {row.original.is_unfavorable ? (
+                                <Badge
+                                    variant="destructive-soft"
+                                    className="hidden md:inline-flex"
+                                >
+                                    {t(
+                                        'page.production_cost_variance.unfavorable',
+                                    )}
+                                </Badge>
+                            ) : (
+                                <Badge
+                                    variant="success"
+                                    className="hidden md:inline-flex"
+                                >
+                                    {t(
+                                        'page.production_cost_variance.favorable',
+                                    )}
+                                </Badge>
+                            )}
+                        </div>
+                    </div>
                 ),
             },
             {
@@ -301,6 +324,7 @@ export default function ProductionCostVarianceReportPage() {
                     headerLabel: t('page.production_cost_variance.flag'),
                     mobile: 'badge',
                     mobileLabel: t('page.production_cost_variance.flag'),
+                    mobileCardVisible: true,
                 },
                 cell: ({ row }) =>
                     row.original.is_unfavorable ? (
@@ -429,6 +453,7 @@ export default function ProductionCostVarianceReportPage() {
                 isLoading={query.isLoading}
                 entityName={t('page.production_cost_variance.title')}
                 hideSearch
+                defaultColumnVisibility={{ flag: false }}
                 emptyState={
                     <ManufacturingEmptyState
                         title={t('page.production_cost_variance.empty_title')}
