@@ -48,6 +48,7 @@ abstract class SaveMarketplaceProductMappingRequest extends AuthorizedFormReques
             ],
             'external_product_id' => [...$presence, 'string', 'max:255', $externalUnique],
             'external_sku' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'safety_buffer_qty' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
             'is_active' => ['sometimes', 'boolean'],
         ];
     }

@@ -29,6 +29,7 @@ class MarketplaceProductMappingResource extends JsonResource
             'product_id' => $mapping->product_id,
             'external_product_id' => $mapping->external_product_id,
             'external_sku' => $mapping->external_sku,
+            'safety_buffer_qty' => $mapping->safety_buffer_qty !== null ? (string) $mapping->safety_buffer_qty : null,
             'is_active' => (bool) $mapping->is_active,
             'product' => $mapping->product->only(['id', 'ulid', 'name', 'code']),
             'created_at' => $mapping->created_at?->toIso8601String(),

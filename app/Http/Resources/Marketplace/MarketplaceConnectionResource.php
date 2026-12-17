@@ -26,6 +26,7 @@ class MarketplaceConnectionResource extends JsonResource
         $connection = $this->resource;
         $credentials = is_array($connection->credentials) ? $connection->credentials : [];
         $webhookSecret = $connection->webhook_secret;
+        $safetyBuffer = $connection->getAttribute('safety_buffer_qty');
 
         return [
             'id' => $connection->id,
@@ -38,6 +39,7 @@ class MarketplaceConnectionResource extends JsonResource
             'has_credentials' => $credentials !== [],
             'has_webhook_secret' => is_string($webhookSecret) && trim($webhookSecret) !== '',
             'is_active' => (bool) $connection->is_active,
+            'safety_buffer_qty' => $safetyBuffer !== null ? (string) $safetyBuffer : '0.0000',
             'last_synced_at' => $connection->last_synced_at?->toIso8601String(),
             'product_mappings_count' => $connection->product_mappings_count,
             'sync_logs_count' => $connection->sync_logs_count,
