@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto';
 import { Page, expect } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 import { expectResponseOk } from '../helpers';
 
 /**
@@ -8,7 +8,7 @@ import { expectResponseOk } from '../helpers';
  */
 export async function createDepartment(page: Page): Promise<string> {
     const timestamp = Date.now();
-    const name = `${randomUUID().slice(0, 5)}${timestamp}`;
+    const name = `Dept-${randomUUID().slice(0, 5)}-${timestamp}`;
 
     const addButton = page.getByRole('button', { name: /Add/i });
     await expect(addButton).toBeVisible();
@@ -30,10 +30,13 @@ export async function createDepartment(page: Page): Promise<string> {
 /**
  * Search for a department by name.
  */
-export async function searchDepartment(page: Page, name: string): Promise<void> {
+export async function searchDepartment(
+    page: Page,
+    name: string,
+): Promise<void> {
     const searchInput = page.getByPlaceholder('Search departments...');
-    const responsePromise = page.waitForResponse(
-        r => r.url().includes('/api/departments')
+    const responsePromise = page.waitForResponse((r) =>
+        r.url().includes('/api/departments'),
     );
     await searchInput.clear();
     await searchInput.fill(name);
@@ -47,7 +50,7 @@ export async function searchDepartment(page: Page, name: string): Promise<void> 
 export async function editDepartment(
     page: Page,
     _identifier: string,
-    updates: Record<string, string>
+    updates: Record<string, string>,
 ): Promise<void> {
     // Open actions menu on first row
     const firstRow = page.locator('tbody tr').first();
