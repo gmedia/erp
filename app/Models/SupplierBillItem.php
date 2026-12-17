@@ -21,6 +21,8 @@ use Illuminate\Support\Carbon;
  * @property numeric $discount_percent
  * @property numeric $tax_percent
  * @property numeric $line_total
+ * @property bool $is_opening_balance
+ * @property string|null $match_status
  * @property int|null $goods_receipt_item_id
  * @property int|null $project_id
  * @property int|null $project_task_id
@@ -60,6 +62,11 @@ class SupplierBillItem extends Model
     use BuildsAttributeCasts, HasFactory;
 
     /**
+     * Baris saldo awal cutover (T7A-PR4, #1600) tidak ikut 3-way match (Track 8A).
+     */
+    public const MATCH_STATUS_NOT_REQUIRED = 'not_required';
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>
@@ -75,6 +82,8 @@ class SupplierBillItem extends Model
         'discount_percent',
         'tax_percent',
         'line_total',
+        'is_opening_balance',
+        'match_status',
         'goods_receipt_item_id',
         'project_id',
         'project_task_id',
@@ -122,6 +131,7 @@ class SupplierBillItem extends Model
     protected function casts(): array
     {
         return [
+            ...$this->booleanCasts(['is_opening_balance']),
             ...$this->integerCasts(['project_id', 'project_task_id']),
             ...$this->decimalCasts([
                 'quantity',

@@ -47,6 +47,7 @@ use Illuminate\Support\Carbon;
  * @property numeric $amount_paid
  * @property numeric $amount_due
  * @property string $status
+ * @property bool $is_opening_balance
  * @property string|null $notes
  * @property string|null $attachment_path
  * @property string|null $attachment_original_name
@@ -148,6 +149,7 @@ class SupplierBill extends Model
         'withholding_tax_amount',
         'amount_due',
         'status',
+        'is_opening_balance',
         'notes',
         'attachment_path',
         'attachment_original_name',
@@ -293,6 +295,7 @@ class SupplierBill extends Model
     protected function casts(): array
     {
         return [
+            ...$this->booleanCasts(['is_opening_balance']),
             ...$this->dateCasts([
                 'supplier_invoice_date',
                 'bill_date',

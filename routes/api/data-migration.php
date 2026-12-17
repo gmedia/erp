@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\DataMigration\CutoverCommitController;
 use App\Http\Controllers\DataMigration\MigrationBatchController;
 use Illuminate\Support\Facades\Route;
 
@@ -19,4 +20,14 @@ Route::middleware('permission:data_migration,true')->group(function () {
         ->middleware('permission:data_migration.create,true');
     Route::post('data-migration/reconcile-dry-run', [MigrationBatchController::class, 'reconcileDryRun'])
         ->middleware('permission:data_migration.create,true');
+
+    // Commit & rollback cutover (T7A-PR4, #1600): kunci perusahaan, gerbang 39900, Bus::batch, rollback dua tingkat.
+    Route::post('data-migration/commit', [CutoverCommitController::class, 'commit'])
+        ->middleware('permission:data_migration.commit,true');
+    Route::post('data-migration/rollback', [CutoverCommitController::class, 'rollbackGroup'])
+        ->middleware('permission:data_migration.rollback,true');
+    Route::post('data-migration/batches/{migrationBatch}/commit', [CutoverCommitController::class, 'commitBatch'])
+        ->middleware('permission:data_migration.commit,true');
+    Route::post('data-migration/batches/{migrationBatch}/rollback', [CutoverCommitController::class, 'rollbackBatch'])
+        ->middleware('permission:data_migration.rollback,true');
 });

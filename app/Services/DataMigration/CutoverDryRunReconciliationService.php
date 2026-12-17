@@ -4,9 +4,7 @@ namespace App\Services\DataMigration;
 
 use App\Exceptions\ApiErrorException;
 use App\Models\Account;
-use App\Models\AccountMapping;
 use App\Models\Branch;
-use App\Models\CoaVersion;
 use App\Models\Customer;
 use App\Models\FiscalYear;
 use App\Models\MigrationBatch;
@@ -16,18 +14,16 @@ use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductLot;
 use App\Models\ProductSerial;
-use App\Models\Setting;
 use App\Models\Supplier;
 use App\Models\Unit;
 use App\Models\Warehouse;
 use App\Models\WarehouseBin;
-use App\Support\Accounting\BcMath;
+use App\Services\DataMigration\Concerns\ReadsCutoverPayload;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use Throwable;
 
 /**
  * Mesin dry-run cutover & gerbang rekonsiliasi 39900 (T7A-PR3, #1589).
@@ -66,58 +62,26 @@ use Throwable;
  */
 final class CutoverDryRunReconciliationService
 {
-    public const CLEARING_CODE = '39900';
+    use ReadsCutoverPayload;
 
-    public const CLEARING_SETTING_KEY = 'migration_opening_clearing_account_id';
+    public const CLEARING_CODE = CutoverAccountResolver::CLEARING_CODE;
 
-    public const ROLE_AR = 'ar';
+    public const CLEARING_SETTING_KEY = CutoverAccountResolver::CLEARING_SETTING_KEY;
 
-    public const ROLE_AP = 'ap';
+    public const ROLE_AR = CutoverAccountResolver::ROLE_AR;
 
-    public const ROLE_INVENTORY = 'inventory';
+    public const ROLE_AP = CutoverAccountResolver::ROLE_AP;
 
-    public const ROLE_FIXED_ASSET_COST = 'fixed_asset_cost';
+    public const ROLE_INVENTORY = CutoverAccountResolver::ROLE_INVENTORY;
 
-    public const ROLE_ACCUMULATED_DEPRECIATION = 'accumulated_depreciation';
+    public const ROLE_FIXED_ASSET_COST = CutoverAccountResolver::ROLE_FIXED_ASSET_COST;
 
-    /**
-     * @var array<string, string>
-     */
-    private const CONTROL_ACCOUNT_CODES = [
-        self::ROLE_AR => '11200',
-        self::ROLE_AP => '21100',
-        self::ROLE_INVENTORY => '11300',
-        self::ROLE_FIXED_ASSET_COST => '12100',
-        self::ROLE_ACCUMULATED_DEPRECIATION => '12200',
-    ];
-
-    /**
-     * @var array<string, list<string>>
-     */
-    private const CONTROL_SETTING_KEYS = [
-        self::ROLE_AR => ['ar_control_account_id', 'migration_ar_control_account_id', 'default_ar_account_id'],
-        self::ROLE_AP => ['ap_control_account_id', 'migration_ap_control_account_id', 'default_ap_account_id'],
-        self::ROLE_INVENTORY => [
-            'inventory_account_id',
-            'migration_inventory_account_id',
-            'default_inventory_account_id',
-        ],
-        self::ROLE_FIXED_ASSET_COST => [
-            'fixed_asset_account_id',
-            'migration_fixed_asset_account_id',
-            'asset_cost_account_id',
-        ],
-        self::ROLE_ACCUMULATED_DEPRECIATION => [
-            'accumulated_depreciation_account_id',
-            'migration_accumulated_depreciation_account_id',
-            'accumulated_depr_account_id',
-        ],
-    ];
+    public const ROLE_ACCUMULATED_DEPRECIATION = CutoverAccountResolver::ROLE_ACCUMULATED_DEPRECIATION;
 
     /**
      * @var list<string>
      */
-    private const FINANCIAL_ENTITY_TYPES = [
+    public const FINANCIAL_ENTITY_TYPES = [
         MigrationPresetRegistry::ENTITY_GL_OPENING_BALANCES,
         MigrationPresetRegistry::ENTITY_OPEN_AR_INVOICES,
         MigrationPresetRegistry::ENTITY_OPEN_AP_BILLS,
@@ -138,6 +102,8 @@ final class CutoverDryRunReconciliationService
      * @var list<string>
      */
     private const FIXED_ASSET_REQUIRED_FIELDS = ['asset_code', 'name', 'acquisition_date', 'acquisition_cost'];
+
+    public function __construct(private readonly CutoverAccountResolver $accounts) {}
 
     /**
      * @return array<string, mixed>
@@ -359,25 +325,6 @@ final class CutoverDryRunReconciliationService
         return now()->toDateString();
     }
 
-    private function normalizeDate(mixed $value): ?string
-    {
-        if (! is_string($value) && ! is_int($value)) {
-            return null;
-        }
-
-        $raw = trim((string) $value);
-
-        if ($raw === '') {
-            return null;
-        }
-
-        try {
-            return Carbon::parse($raw)->toDateString();
-        } catch (Throwable) {
-            return null;
-        }
-    }
-
     /**
      * @param  list<MigrationBatch>  $batches
      * @param  array<int, Collection<int, MigrationStagingRow>>  $rowsByBatchId
@@ -390,7 +337,7 @@ final class CutoverDryRunReconciliationService
         array $rowsByBatchId,
         bool $requirePeriod,
     ): array {
-        $context = $this->resolveAccountContext($cutoverDate);
+        $context = $this->accounts->context($cutoverDate);
         $branches = $this->loadBranches($companyId);
 
         $branchContributions = [];
@@ -908,7 +855,7 @@ final class CutoverDryRunReconciliationService
                 continue;
             }
 
-            $account = $this->resolveAccountByCode($accountCode, $context['coa_version_id']);
+            $account = $this->accounts->accountByCode($accountCode, $context['coa_version_id']);
 
             if ($account === null) {
                 $this->addRowError($state, $rowNumber, 'account_code', 'unknown_account', ['code' => $accountCode]);
@@ -1958,127 +1905,6 @@ final class CutoverDryRunReconciliationService
     }
 
     /**
-     * @param  array<string, mixed>  $payload
-     * @param  array<int, Branch>  $branches
-     * @return array{ok: bool, branch?: Branch, code?: string, error?: string}
-     */
-    private function resolveBranch(array $payload, array $branches): array
-    {
-        $rawBranchId = $payload['branch_id'] ?? null;
-        $rawBranchCode = $payload['branch_code'] ?? null;
-        $branchCode = is_scalar($rawBranchCode) && ! is_bool($rawBranchCode)
-            ? trim((string) $rawBranchCode)
-            : '';
-
-        if (is_scalar($rawBranchId) && ! is_bool($rawBranchId) && trim((string) $rawBranchId) !== '') {
-            $branchIdRaw = trim((string) $rawBranchId);
-
-            if (ctype_digit($branchIdRaw)) {
-                $branchId = (int) $branchIdRaw;
-
-                if (isset($branches[$branchId])) {
-                    return [
-                        'ok' => true,
-                        'branch' => $branches[$branchId],
-                        'code' => $branchCode !== '' ? $branchCode : (string) $branchId,
-                    ];
-                }
-            }
-
-            return ['ok' => false, 'error' => 'invalid_branch'];
-        }
-
-        if ($branchCode === '') {
-            return ['ok' => false, 'error' => 'branch_required'];
-        }
-
-        if (ctype_digit($branchCode) && isset($branches[(int) $branchCode])) {
-            return [
-                'ok' => true,
-                'branch' => $branches[(int) $branchCode],
-                'code' => $branchCode,
-            ];
-        }
-
-        $needle = mb_strtolower($branchCode, 'UTF-8');
-
-        foreach ($branches as $branch) {
-            $name = mb_strtolower(trim((string) $branch->name), 'UTF-8');
-            $ulid = mb_strtolower((string) $branch->ulid, 'UTF-8');
-
-            if ($name === $needle || $ulid === $needle) {
-                return [
-                    'ok' => true,
-                    'branch' => $branch,
-                    'code' => $branchCode,
-                ];
-            }
-        }
-
-        return ['ok' => false, 'error' => 'invalid_branch'];
-    }
-
-    /**
-     * @param  array<string, mixed>  $payload
-     */
-    private function resolveOpenDocumentAmount(array $payload): ?string
-    {
-        $total = $this->parseDecimal($payload['total_amount'] ?? null);
-
-        if ($total === null || bccomp($total, '0', 2) < 0) {
-            return null;
-        }
-
-        $outstandingRaw = $payload['outstanding_amount'] ?? null;
-
-        if ($outstandingRaw !== null && ! (is_string($outstandingRaw) && trim($outstandingRaw) === '')) {
-            $outstanding = $this->parseDecimal($outstandingRaw);
-
-            if ($outstanding === null || bccomp($outstanding, '0', 2) < 0) {
-                return null;
-            }
-
-            return $this->money($outstanding);
-        }
-
-        $paidRaw = $payload['paid_amount'] ?? null;
-
-        if ($paidRaw !== null && ! (is_string($paidRaw) && trim($paidRaw) === '')) {
-            $paid = $this->parseDecimal($paidRaw);
-
-            if ($paid === null || bccomp($paid, '0', 2) < 0) {
-                return null;
-            }
-
-            $remaining = $this->money(bcsub($total, $paid, 2));
-
-            return bccomp($remaining, '0.00', 2) < 0 ? null : $remaining;
-        }
-
-        return $this->money($total);
-    }
-
-    /**
-     * @param  array<string, mixed>  $payload
-     */
-    private function resolveExchangeRate(array $payload): ?string
-    {
-        $raw = $payload['exchange_rate'] ?? null;
-
-        if ($raw === null || (is_string($raw) && trim($raw) === '')) {
-            return '1.000000';
-        }
-
-        $rate = $this->parseDecimal($raw);
-
-        if ($rate === null || bccomp($rate, '0', 6) <= 0) {
-            return null;
-        }
-
-        return $rate;
-    }
-
-    /**
      * @param  array<string, mixed>  $state
      * @param  array<string, mixed>  $payload
      * @param  list<string>  $fields
@@ -2095,17 +1921,6 @@ final class CutoverDryRunReconciliationService
         }
 
         return $valid;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function rowPayload(MigrationStagingRow $row): array
-    {
-        $payload = is_array($row->payload) ? $row->payload : [];
-        $normalized = is_array($row->normalized_payload) ? $row->normalized_payload : [];
-
-        return array_replace($payload, $normalized);
     }
 
     /**
@@ -2237,7 +2052,7 @@ final class CutoverDryRunReconciliationService
     private function recordMissingControlAccounts(array &$state, array $missingRoles, bool $missingClearing): void
     {
         foreach ($missingRoles as $role) {
-            $code = self::CONTROL_ACCOUNT_CODES[$role] ?? $role;
+            $code = CutoverAccountResolver::CONTROL_ACCOUNT_CODES[$role] ?? $role;
             $this->addStructuralError($state['errors'], $state['structural_errors'], 'control_account_missing', [
                 'role' => $role,
                 'code' => $code,
@@ -2252,395 +2067,6 @@ final class CutoverDryRunReconciliationService
             $this->addStructuralError($state['errors'], $state['structural_errors'], 'clearing_account_missing');
             $this->addBlockingReason($state['blocking_reasons'], 'clearing_account_missing');
         }
-    }
-
-    private function stringValue(mixed $value): ?string
-    {
-        if ($value === null || is_bool($value) || is_array($value) || is_object($value)) {
-            return null;
-        }
-
-        $string = trim((string) $value);
-
-        return $string === '' ? null : $string;
-    }
-
-    /**
-     * @return array{0: bool, 1: string}
-     */
-    private function decimalOrZero(mixed $raw): array
-    {
-        if ($raw === null || (is_string($raw) && trim($raw) === '')) {
-            return [true, '0.00'];
-        }
-
-        $decimal = $this->parseDecimal($raw);
-
-        if ($decimal === null || bccomp($decimal, '0', 2) < 0) {
-            return [false, '0.00'];
-        }
-
-        return [true, $this->money($decimal)];
-    }
-
-    private function parseDecimal(mixed $raw): ?string
-    {
-        if ($raw === null) {
-            return null;
-        }
-
-        if (is_int($raw)) {
-            return (string) $raw;
-        }
-
-        if (is_float($raw)) {
-            return is_finite($raw) ? sprintf('%.10F', $raw) : null;
-        }
-
-        if (! is_string($raw)) {
-            return null;
-        }
-
-        $value = trim($raw);
-
-        if ($value === '') {
-            return null;
-        }
-
-        $negative = false;
-
-        if ($value[0] === '+' || $value[0] === '-') {
-            $negative = $value[0] === '-';
-            $value = trim(substr($value, 1));
-        }
-
-        if ($value === '' || preg_match('/^[=@\t\r\n]/', $value) === 1) {
-            return null;
-        }
-
-        $value = preg_replace('/^(?:rp\.?|idr|usd|us\$|\$|€|£)\s*/i', '', $value) ?? $value;
-        $value = str_replace(["\xC2\xA0", ' '], '', $value);
-
-        if ($value === '') {
-            return null;
-        }
-
-        $lastComma = strrpos($value, ',');
-        $lastDot = strrpos($value, '.');
-        $hasComma = $lastComma !== false;
-        $hasDot = $lastDot !== false;
-
-        if ($hasComma && $hasDot) {
-            $decimalSeparator = $lastComma > $lastDot ? ',' : '.';
-            $thousandsSeparator = $decimalSeparator === ',' ? '.' : ',';
-            $value = str_replace($thousandsSeparator, '', $value);
-
-            if ($decimalSeparator === ',') {
-                $value = str_replace(',', '.', $value);
-            }
-        } elseif ($hasComma || $hasDot) {
-            $separator = $hasComma ? ',' : '.';
-            $parts = explode($separator, $value);
-
-            if (count($parts) > 2) {
-                $value = str_replace($separator, '', $value);
-            } else {
-                [$before, $after] = $parts;
-
-                if ($before === '' || $after === '') {
-                    return null;
-                }
-
-                $isThousands = strlen($after) === 3
-                    && $before !== '0'
-                    && strlen(ltrim($before, '0')) <= 3;
-                $value = $isThousands ? $before . $after : $before . '.' . $after;
-            }
-        }
-
-        if (preg_match('/^\d+(?:\.\d+)?$/', $value) !== 1) {
-            return null;
-        }
-
-        $value = ltrim($value, '0');
-
-        if ($value === '') {
-            $value = '0';
-        }
-
-        if (str_starts_with($value, '.')) {
-            $value = '0' . $value;
-        }
-
-        $value = preg_replace('/^0+(?=\d)/', '', $value) ?? $value;
-        $isZero = bccomp($value, '0', 10) === 0;
-
-        return ($negative && ! $isZero ? '-' : '') . $value;
-    }
-
-    private function money(string $value): string
-    {
-        $formatted = bcadd(BcMath::round($value, 2), '0', 2);
-
-        return bccomp($formatted, '0', 2) === 0 ? '0.00' : $formatted;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function resolveAccountContext(string $cutoverDate): array
-    {
-        $fiscalYear = FiscalYear::query()
-            ->where('start_date', '<=', $cutoverDate)
-            ->where('end_date', '>=', $cutoverDate)
-            ->orderBy('start_date')
-            ->orderBy('id')
-            ->first();
-
-        $coaVersion = null;
-
-        if ($fiscalYear !== null) {
-            $coaVersion = CoaVersion::query()
-                ->where('fiscal_year_id', $fiscalYear->id)
-                ->where('status', 'active')
-                ->orderBy('id')
-                ->first();
-        }
-
-        if ($coaVersion === null) {
-            $coaVersion = CoaVersion::query()->where('status', 'active')->orderByDesc('id')->first();
-        }
-
-        if ($coaVersion === null) {
-            $coaVersion = CoaVersion::query()->orderByDesc('id')->first();
-        }
-
-        $targetVersionId = $coaVersion !== null ? (int) $coaVersion->id : null;
-        $clearing = $this->resolveClearingAccount($targetVersionId);
-        $roles = [];
-        $roleByAccountId = [];
-
-        foreach (self::CONTROL_ACCOUNT_CODES as $role => $code) {
-            $account = $this->resolveControlAccount($role, $code, $targetVersionId);
-            $roles[$role] = $account;
-
-            if ($account !== null) {
-                $roleByAccountId[(int) $account->id] = $role;
-            }
-        }
-
-        return [
-            'coa_version_id' => $targetVersionId,
-            'clearing' => $clearing,
-            'roles' => $roles,
-            'role_by_account_id' => $roleByAccountId,
-        ];
-    }
-
-    private function resolveClearingAccount(?int $targetVersionId): ?Account
-    {
-        $accountId = $this->positiveInt(Setting::get(self::CLEARING_SETTING_KEY));
-
-        if ($accountId !== null) {
-            $primary = Account::query()->find($accountId);
-
-            if ($primary !== null) {
-                $mapped = $this->mapAccountToVersion($primary, $targetVersionId);
-
-                if ($mapped !== null) {
-                    return $mapped;
-                }
-            }
-        }
-
-        $byCode = $this->resolveAccountByCode(self::CLEARING_CODE, $targetVersionId);
-
-        if ($byCode !== null) {
-            return $byCode;
-        }
-
-        return Account::query()
-            ->where('code', self::CLEARING_CODE)
-            ->where('is_active', true)
-            ->whereDoesntHave('children')
-            ->orderByDesc('coa_version_id')
-            ->orderBy('id')
-            ->first();
-    }
-
-    private function resolveControlAccount(string $role, string $code, ?int $targetVersionId): ?Account
-    {
-        foreach (self::CONTROL_SETTING_KEYS[$role] ?? [] as $settingKey) {
-            $accountId = $this->positiveInt(Setting::get($settingKey));
-
-            if ($accountId === null) {
-                continue;
-            }
-
-            $primary = Account::query()->find($accountId);
-
-            if ($primary === null) {
-                continue;
-            }
-
-            $mapped = $this->mapAccountToVersion($primary, $targetVersionId);
-
-            if ($mapped !== null) {
-                return $mapped;
-            }
-        }
-
-        return $this->resolveAccountByCode($code, $targetVersionId);
-    }
-
-    private function mapAccountToVersion(Account $primary, ?int $targetVersionId): ?Account
-    {
-        if ($targetVersionId === null) {
-            if ($primary->is_active && ! $primary->children()->exists()) {
-                return $primary;
-            }
-
-            return Account::query()
-                ->where('code', $primary->code)
-                ->where('is_active', true)
-                ->whereDoesntHave('children')
-                ->orderByDesc('coa_version_id')
-                ->orderBy('id')
-                ->first();
-        }
-
-        if ((int) $primary->coa_version_id === $targetVersionId
-            && $primary->is_active
-            && ! $primary->children()->exists()) {
-            return $primary;
-        }
-
-        $sameCode = Account::query()
-            ->where('coa_version_id', $targetVersionId)
-            ->where('code', $primary->code)
-            ->where('is_active', true)
-            ->whereDoesntHave('children')
-            ->first();
-
-        if ($sameCode !== null) {
-            return $sameCode;
-        }
-
-        $forwardIds = AccountMapping::query()
-            ->where('source_account_id', $primary->id)
-            ->pluck('target_account_id')
-            ->all();
-        $backwardIds = AccountMapping::query()
-            ->where('target_account_id', $primary->id)
-            ->pluck('source_account_id')
-            ->all();
-        $candidateIds = array_values(array_unique(array_merge($forwardIds, $backwardIds)));
-
-        if ($candidateIds === []) {
-            return null;
-        }
-
-        $candidates = Account::query()
-            ->where('coa_version_id', $targetVersionId)
-            ->whereIn('id', $candidateIds)
-            ->where('is_active', true)
-            ->whereDoesntHave('children')
-            ->get();
-
-        return $candidates->count() === 1 ? $candidates->first() : null;
-    }
-
-    private function resolveAccountByCode(string $code, ?int $targetVersionId): ?Account
-    {
-        if ($targetVersionId === null) {
-            $candidates = Account::query()
-                ->where('code', $code)
-                ->where('is_active', true)
-                ->whereDoesntHave('children')
-                ->orderByDesc('coa_version_id')
-                ->orderBy('id')
-                ->get();
-
-            if ($candidates->count() === 1) {
-                return $candidates->first();
-            }
-
-            return $candidates->first();
-        }
-
-        $exact = Account::query()
-            ->where('coa_version_id', $targetVersionId)
-            ->where('code', $code)
-            ->where('is_active', true)
-            ->whereDoesntHave('children')
-            ->first();
-
-        if ($exact !== null) {
-            return $exact;
-        }
-
-        $sourceIds = Account::query()
-            ->where('code', $code)
-            ->where('is_active', true)
-            ->pluck('id')
-            ->all();
-
-        if ($sourceIds === []) {
-            return null;
-        }
-
-        $forwardIds = AccountMapping::query()
-            ->whereIn('source_account_id', $sourceIds)
-            ->pluck('target_account_id')
-            ->all();
-        $backwardIds = AccountMapping::query()
-            ->whereIn('target_account_id', $sourceIds)
-            ->pluck('source_account_id')
-            ->all();
-        $candidateIds = array_values(array_unique(array_merge($forwardIds, $backwardIds)));
-
-        if ($candidateIds === []) {
-            return null;
-        }
-
-        $candidates = Account::query()
-            ->where('coa_version_id', $targetVersionId)
-            ->whereIn('id', $candidateIds)
-            ->where('is_active', true)
-            ->whereDoesntHave('children')
-            ->get();
-
-        return $candidates->count() === 1 ? $candidates->first() : null;
-    }
-
-    private function positiveInt(mixed $value): ?int
-    {
-        if (is_int($value)) {
-            return $value > 0 ? $value : null;
-        }
-
-        if (is_string($value) && preg_match('/\A[1-9]\d{0,17}\z/', trim($value)) === 1) {
-            return (int) trim($value);
-        }
-
-        return null;
-    }
-
-    /**
-     * @return array<int, Branch>
-     */
-    private function loadBranches(int $companyId): array
-    {
-        $query = Branch::query()->orderBy('id');
-        CompanyQueryScope::apply($query, $companyId);
-
-        $branches = [];
-
-        foreach ($query->get() as $branch) {
-            $branches[(int) $branch->id] = $branch;
-        }
-
-        return $branches;
     }
 
     /**
