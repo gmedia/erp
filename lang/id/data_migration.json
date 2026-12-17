@@ -3,6 +3,7 @@
     "data_migration.source_file_missing": "Berkas spreadsheet sumber tidak ditemukan.",
     "data_migration.invalid_spreadsheet": "Spreadsheet tidak dapat dibaca dengan aman.",
     "data_migration.entity_type_required": "Tipe entitas wajib diisi sebelum staging.",
+    "data_migration.entity_type_invalid": "Tipe entitas yang dipilih tidak valid.",
     "data_migration.validation.required": "Kolom :field wajib diisi.",
     "data_migration.validation.invalid_decimal": "Kolom :field harus berupa angka yang valid.",
     "data_migration.validation.invalid_date": "Kolom :field harus berupa tanggal yang valid.",

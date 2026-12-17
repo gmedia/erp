@@ -57,7 +57,7 @@ final class StageMigrationBatchAction
 
             if (! in_array($resolvedEntityType, MigrationPresetRegistry::ENTITY_TYPES, true)) {
                 throw ValidationException::withMessages([
-                    'entity_type' => [__('validation.in', ['attribute' => 'entity_type'])],
+                    'entity_type' => [__('data_migration.entity_type_invalid')],
                 ]);
             }
 
