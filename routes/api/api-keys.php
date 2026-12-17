@@ -5,6 +5,9 @@ use Illuminate\Support\Facades\Route;
 
 // Admin API key terlingkup (T4E-PR1, #1088). Parameter rute memakai ULID (route key `ulid`).
 Route::middleware('permission:api_key,true')->group(function () {
+    // Spesifikasi OpenAPI 3.1 API eksternal v1 (T7B1-PR1, #1579). Harus sebelum `{apiKey}`.
+    Route::get('api-keys/openapi.json', [ApiKeyController::class, 'openApiSpec']);
+
     Route::get('api-keys', [ApiKeyController::class, 'index']);
 
     Route::get('api-keys/{apiKey}', [ApiKeyController::class, 'show']);

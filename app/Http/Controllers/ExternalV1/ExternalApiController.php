@@ -4,12 +4,16 @@ namespace App\Http\Controllers\ExternalV1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\ExternalV1\Concerns\ReadsExternalApiRequests;
+use App\Http\Requests\ExternalV1\ExternalListRequest;
 use App\Models\ApiKey;
 use App\Models\CustomerInvoice;
 use App\Models\Product;
 use App\Models\SalesOrder;
 use App\Models\StockMovement;
+use App\Support\ApiKeys\ExternalOpenApiSchema;
 use App\Support\ApiKeys\FieldAllowlistFilter;
+use Dedoc\Scramble\Attributes\IgnoreParam;
+use Dedoc\Scramble\Attributes\Response as OpenApiResponse;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -30,7 +34,11 @@ class ExternalApiController extends Controller
 {
     use ReadsExternalApiRequests;
 
-    public function products(Request $request): JsonResponse
+    #[OpenApiResponse(status: 200, description: 'Daftar produk yang dapat dilihat API key.', type: ExternalOpenApiSchema::PRODUCTS_LIST)]
+    #[IgnoreParam('status')]
+    #[IgnoreParam('product_code')]
+    #[IgnoreParam('warehouse_code')]
+    public function products(ExternalListRequest $request): JsonResponse
     {
         $apiKey = $this->apiKey($request);
 
@@ -44,6 +52,7 @@ class ExternalApiController extends Controller
         return $this->respond($paginator, fn (Product $p): array => $this->productRow($apiKey, $p));
     }
 
+    #[OpenApiResponse(status: 200, description: 'Detail produk berdasarkan kode.', type: ExternalOpenApiSchema::PRODUCTS_DETAIL)]
     public function product(Request $request, string $code): JsonResponse
     {
         $apiKey = $this->apiKey($request);
@@ -56,7 +65,11 @@ class ExternalApiController extends Controller
         return response()->json(['data' => $this->productRow($apiKey, $product)]);
     }
 
-    public function salesOrders(Request $request): JsonResponse
+    #[OpenApiResponse(status: 200, description: 'Daftar pesanan penjualan yang dapat dilihat API key.', type: ExternalOpenApiSchema::SALES_ORDERS_LIST)]
+    #[IgnoreParam('search')]
+    #[IgnoreParam('product_code')]
+    #[IgnoreParam('warehouse_code')]
+    public function salesOrders(ExternalListRequest $request): JsonResponse
     {
         $apiKey = $this->apiKey($request);
 
@@ -69,6 +82,7 @@ class ExternalApiController extends Controller
         return $this->respond($paginator, fn (SalesOrder $o): array => $this->salesOrderRow($apiKey, $o));
     }
 
+    #[OpenApiResponse(status: 200, description: 'Detail pesanan penjualan berdasarkan ULID.', type: ExternalOpenApiSchema::SALES_ORDERS_DETAIL)]
     public function salesOrder(Request $request, string $ulid): JsonResponse
     {
         $apiKey = $this->apiKey($request);
@@ -81,7 +95,11 @@ class ExternalApiController extends Controller
         return response()->json(['data' => $this->salesOrderRow($apiKey, $order)]);
     }
 
-    public function customerInvoices(Request $request): JsonResponse
+    #[OpenApiResponse(status: 200, description: 'Daftar faktur pelanggan yang dapat dilihat API key.', type: ExternalOpenApiSchema::CUSTOMER_INVOICES_LIST)]
+    #[IgnoreParam('search')]
+    #[IgnoreParam('product_code')]
+    #[IgnoreParam('warehouse_code')]
+    public function customerInvoices(ExternalListRequest $request): JsonResponse
     {
         $apiKey = $this->apiKey($request);
 
@@ -94,6 +112,7 @@ class ExternalApiController extends Controller
         return $this->respond($paginator, fn (CustomerInvoice $i): array => $this->invoiceRow($apiKey, $i));
     }
 
+    #[OpenApiResponse(status: 200, description: 'Detail faktur pelanggan berdasarkan nomor faktur.', type: ExternalOpenApiSchema::CUSTOMER_INVOICES_DETAIL)]
     public function customerInvoice(Request $request, string $invoiceNumber): JsonResponse
     {
         $apiKey = $this->apiKey($request);
@@ -109,7 +128,10 @@ class ExternalApiController extends Controller
     /**
      * Saldo terakhir (`balance_after` movement terbaru) per (gudang, produk).
      */
-    public function stockOnHand(Request $request): JsonResponse
+    #[OpenApiResponse(status: 200, description: 'Saldo stok terakhir per gudang dan produk.', type: ExternalOpenApiSchema::STOCK_LIST)]
+    #[IgnoreParam('search')]
+    #[IgnoreParam('status')]
+    public function stockOnHand(ExternalListRequest $request): JsonResponse
     {
         $apiKey = $this->apiKey($request);
 
