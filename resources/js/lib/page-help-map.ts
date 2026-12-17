@@ -47,6 +47,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/finance/post-dated-checks': 'kontrabon-giro#giro-mundur-post-dated-check',
     '/admin-settings': 'admin-settings',
     '/settings/custom-fields': 'admin-settings',
+    '/settings/data-migration': 'data-migration',
     '/system-health': 'system-health',
     '/admin/api-keys': 'webhooks-api-keys#kunci-api-terlingkup',
     '/admin/webhooks': 'webhooks-api-keys#webhook-keluar',
