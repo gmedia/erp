@@ -36,6 +36,33 @@ use Throwable;
  * journal_entry_lines, customer_invoices, supplier_bills, tax_document_lines,
  * maupun master/subledger. Satu-satunya tulisan adalah snapshot
  * `dry_run_report`/`dry_run_at` dan transisi status pada migration_batches.
+ *
+ * @phpstan-type BranchedRow array{
+ *     payload: array<string, mixed>,
+ *     branch: Branch,
+ *     branch_id: int,
+ *     branch_code: string
+ * }
+ * @phpstan-type OpenDocumentRow array{
+ *     payload: array<string, mixed>,
+ *     branch: Branch,
+ *     branch_id: int,
+ *     branch_code: string,
+ *     amount: string,
+ *     rate: string,
+ *     base_amount: string
+ * }
+ * @phpstan-type OpenDocumentProfile array{
+ *     role: string,
+ *     entity_type: string,
+ *     number_field: string,
+ *     party_field: string,
+ *     date_field: string,
+ *     subledger_key: string,
+ *     total_key: string,
+ *     memo_key: string,
+ *     control_is_debit: bool
+ * }
  */
 final class CutoverDryRunReconciliationService
 {
@@ -97,6 +124,20 @@ final class CutoverDryRunReconciliationService
         MigrationPresetRegistry::ENTITY_OPENING_INVENTORY,
         MigrationPresetRegistry::ENTITY_FIXED_ASSETS,
     ];
+
+    /**
+     * Kolom wajib baris saldo awal persediaan.
+     *
+     * @var list<string>
+     */
+    private const INVENTORY_REQUIRED_FIELDS = ['product_code', 'warehouse_code', 'quantity', 'unit_cost'];
+
+    /**
+     * Kolom wajib baris saldo awal aset tetap.
+     *
+     * @var list<string>
+     */
+    private const FIXED_ASSET_REQUIRED_FIELDS = ['asset_code', 'name', 'acquisition_date', 'acquisition_cost'];
 
     /**
      * @return array<string, mixed>
@@ -1058,85 +1099,17 @@ final class CutoverDryRunReconciliationService
         array $branches,
         string $cutoverDate,
     ): array {
-        $state = $this->newPreviewState();
-        $state['gl_impact'] = true;
-        $arAccount = $context['roles'][self::ROLE_AR] ?? null;
-
-        if ($arAccount === null || $context['clearing'] === null) {
-            $this->recordMissingControlAccounts(
-                $state,
-                $arAccount === null ? [self::ROLE_AR] : [],
-                $context['clearing'] === null,
-            );
-
-            return $state;
-        }
-
-        $clearing = $context['clearing'];
-        $lines = [];
-
-        foreach ($rows as $row) {
-            $rowNumber = (int) $row->row_number;
-
-            if ($this->recordInvalidStagingRow($state, $rowNumber, $row)) {
-                continue;
-            }
-
-            $payload = $this->rowPayload($row);
-
-            if (! $this->requireFields(
-                $state,
-                $rowNumber,
-                $payload,
-                ['invoice_number', 'customer_code', 'invoice_date', 'due_date', 'total_amount'],
-            )) {
-                continue;
-            }
-
-            $resolved = $this->resolveOpenDocument($state, $rowNumber, $payload, $branches);
-
-            if ($resolved === null) {
-                continue;
-            }
-
-            $branchId = $resolved['branch_id'];
-            $baseAmount = $resolved['base_amount'];
-            $invoiceNumber = $this->stringValue($payload['invoice_number'] ?? null) ?? (string) $rowNumber;
-
-            $this->ensureBranchContribution(
-                $state['branch_contributions'],
-                $resolved['branch'],
-                $resolved['branch_code'],
-            );
-            $this->addContribution($state['branch_contributions'], $branchId, 'subledger_ar_credit', $baseAmount);
-            $this->addContribution($state['branch_contributions'], $branchId, 'open_ar_total', $baseAmount);
-
-            $state['documents'][] = [
-                'row_number' => $rowNumber,
-                'document_number' => $invoiceNumber,
-                'customer_code' => $this->stringValue($payload['customer_code'] ?? null),
-                'invoice_date' => $this->stringValue($payload['invoice_date'] ?? null),
-                ...$this->openDocumentFields($payload, $resolved, $batch),
-            ];
-
-            if (bccomp($baseAmount, '0.00', 2) === 0) {
-                continue;
-            }
-
-            $memo = __('data_migration.dry_run.ar_line_memo', ['document' => $invoiceNumber]);
-            $lines[] = $this->simulatedLine($arAccount, $branchId, $baseAmount, '0.00', $memo);
-            $lines[] = $this->simulatedLine($clearing, $branchId, '0.00', $baseAmount, $memo);
-        }
-
-        $this->appendBatchJournalEntry(
-            $state,
-            $batch,
-            MigrationPresetRegistry::ENTITY_OPEN_AR_INVOICES,
-            $cutoverDate,
-            $lines,
-        );
-
-        return $state;
+        return $this->previewOpenDocuments($batch, $rows, $context, $branches, $cutoverDate, [
+            'role' => self::ROLE_AR,
+            'entity_type' => MigrationPresetRegistry::ENTITY_OPEN_AR_INVOICES,
+            'number_field' => 'invoice_number',
+            'party_field' => 'customer_code',
+            'date_field' => 'invoice_date',
+            'subledger_key' => 'subledger_ar_credit',
+            'total_key' => 'open_ar_total',
+            'memo_key' => 'data_migration.dry_run.ar_line_memo',
+            'control_is_debit' => true,
+        ]);
     }
 
     /**
@@ -1152,14 +1125,45 @@ final class CutoverDryRunReconciliationService
         array $branches,
         string $cutoverDate,
     ): array {
+        return $this->previewOpenDocuments($batch, $rows, $context, $branches, $cutoverDate, [
+            'role' => self::ROLE_AP,
+            'entity_type' => MigrationPresetRegistry::ENTITY_OPEN_AP_BILLS,
+            'number_field' => 'bill_number',
+            'party_field' => 'supplier_code',
+            'date_field' => 'bill_date',
+            'subledger_key' => 'subledger_ap_debit',
+            'total_key' => 'open_ap_total',
+            'memo_key' => 'data_migration.dry_run.ap_line_memo',
+            'control_is_debit' => false,
+        ]);
+    }
+
+    /**
+     * Pratinjau bersama dokumen terbuka AR/AP: validasi baris, kontribusi cabang, dokumen, dan jurnal pembuka.
+     * Profil menentukan akun kontrol, kolom dokumen, kunci kontribusi, kunci memo, dan sisi debit akun kontrol.
+     *
+     * @param  Collection<int, MigrationStagingRow>  $rows
+     * @param  array<string, mixed>  $context
+     * @param  array<int, Branch>  $branches
+     * @param  OpenDocumentProfile  $profile
+     * @return array<string, mixed>
+     */
+    private function previewOpenDocuments(
+        MigrationBatch $batch,
+        Collection $rows,
+        array $context,
+        array $branches,
+        string $cutoverDate,
+        array $profile,
+    ): array {
         $state = $this->newPreviewState();
         $state['gl_impact'] = true;
-        $apAccount = $context['roles'][self::ROLE_AP] ?? null;
+        $controlAccount = $context['roles'][$profile['role']] ?? null;
 
-        if ($apAccount === null || $context['clearing'] === null) {
+        if ($controlAccount === null || $context['clearing'] === null) {
             $this->recordMissingControlAccounts(
                 $state,
-                $apAccount === null ? [self::ROLE_AP] : [],
+                $controlAccount === null ? [$profile['role']] : [],
                 $context['clearing'] === null,
             );
 
@@ -1168,89 +1172,88 @@ final class CutoverDryRunReconciliationService
 
         $clearing = $context['clearing'];
         $lines = [];
+        $requiredFields = [
+            $profile['number_field'],
+            $profile['party_field'],
+            $profile['date_field'],
+            'due_date',
+            'total_amount',
+        ];
 
         foreach ($rows as $row) {
             $rowNumber = (int) $row->row_number;
+            $document = $this->resolveOpenDocument($state, $row, $requiredFields, $branches);
 
-            if ($this->recordInvalidStagingRow($state, $rowNumber, $row)) {
+            if ($document === null) {
                 continue;
             }
 
-            $payload = $this->rowPayload($row);
-
-            if (! $this->requireFields(
-                $state,
-                $rowNumber,
-                $payload,
-                ['bill_number', 'supplier_code', 'bill_date', 'due_date', 'total_amount'],
-            )) {
-                continue;
-            }
-
-            $resolved = $this->resolveOpenDocument($state, $rowNumber, $payload, $branches);
-
-            if ($resolved === null) {
-                continue;
-            }
-
-            $branchId = $resolved['branch_id'];
-            $baseAmount = $resolved['base_amount'];
-            $billNumber = $this->stringValue($payload['bill_number'] ?? null) ?? (string) $rowNumber;
+            $payload = $document['payload'];
+            $branchId = $document['branch_id'];
+            $baseAmount = $document['base_amount'];
+            $documentNumber = $this->stringValue($payload[$profile['number_field']] ?? null) ?? (string) $rowNumber;
 
             $this->ensureBranchContribution(
                 $state['branch_contributions'],
-                $resolved['branch'],
-                $resolved['branch_code'],
+                $document['branch'],
+                $document['branch_code'],
             );
-            $this->addContribution($state['branch_contributions'], $branchId, 'subledger_ap_debit', $baseAmount);
-            $this->addContribution($state['branch_contributions'], $branchId, 'open_ap_total', $baseAmount);
+            $this->addContribution($state['branch_contributions'], $branchId, $profile['subledger_key'], $baseAmount);
+            $this->addContribution($state['branch_contributions'], $branchId, $profile['total_key'], $baseAmount);
 
             $state['documents'][] = [
                 'row_number' => $rowNumber,
-                'document_number' => $billNumber,
-                'supplier_code' => $this->stringValue($payload['supplier_code'] ?? null),
-                'bill_date' => $this->stringValue($payload['bill_date'] ?? null),
-                ...$this->openDocumentFields($payload, $resolved, $batch),
+                'document_number' => $documentNumber,
+                $profile['party_field'] => $this->stringValue($payload[$profile['party_field']] ?? null),
+                $profile['date_field'] => $this->stringValue($payload[$profile['date_field']] ?? null),
+                ...$this->openDocumentFields($payload, $document, $batch),
             ];
 
             if (bccomp($baseAmount, '0.00', 2) === 0) {
                 continue;
             }
 
-            $memo = __('data_migration.dry_run.ap_line_memo', ['document' => $billNumber]);
-            $lines[] = $this->simulatedLine($clearing, $branchId, $baseAmount, '0.00', $memo);
-            $lines[] = $this->simulatedLine($apAccount, $branchId, '0.00', $baseAmount, $memo);
+            // Sisi debit ditulis lebih dulu: AR mendebit akun kontrol, AP mendebit akun kliring.
+            [$debitAccount, $creditAccount] = $profile['control_is_debit']
+                ? [$controlAccount, $clearing]
+                : [$clearing, $controlAccount];
+            $memo = __($profile['memo_key'], ['document' => $documentNumber]);
+            $lines[] = $this->simulatedLine($debitAccount, $branchId, $baseAmount, '0.00', $memo);
+            $lines[] = $this->simulatedLine($creditAccount, $branchId, '0.00', $baseAmount, $memo);
         }
 
-        $this->appendBatchJournalEntry(
-            $state,
-            $batch,
-            MigrationPresetRegistry::ENTITY_OPEN_AP_BILLS,
-            $cutoverDate,
-            $lines,
-        );
+        $this->appendBatchJournalEntry($state, $batch, $profile['entity_type'], $cutoverDate, $lines);
 
         return $state;
     }
 
     /**
-     * Resolusi bersama baris dokumen terbuka (AR/AP): cabang, nominal sisa, dan kurs.
+     * Prelude bersama baris cutover bercabang: lewati baris staging invalid, wajibkan kolom, resolusi cabang.
      * Mencatat error baris lalu mengembalikan null bila salah satunya tidak valid.
      *
      * @param  array<string, mixed>  $state
-     * @param  array<string, mixed>  $payload
+     * @param  list<string>  $requiredFields
      * @param  array<int, Branch>  $branches
-     * @return array{
-     *     branch: Branch,
-     *     branch_id: int,
-     *     branch_code: string,
-     *     amount: string,
-     *     rate: string,
-     *     base_amount: string
-     * }|null
+     * @return BranchedRow|null
      */
-    private function resolveOpenDocument(array &$state, int $rowNumber, array $payload, array $branches): ?array
-    {
+    private function resolveBranchedRow(
+        array &$state,
+        MigrationStagingRow $row,
+        array $requiredFields,
+        array $branches,
+    ): ?array {
+        $rowNumber = (int) $row->row_number;
+
+        if ($this->recordInvalidStagingRow($state, $rowNumber, $row)) {
+            return null;
+        }
+
+        $payload = $this->rowPayload($row);
+
+        if (! $this->requireFields($state, $rowNumber, $payload, $requiredFields)) {
+            return null;
+        }
+
         $branchResult = $this->resolveBranch($payload, $branches);
 
         if (! $branchResult['ok']) {
@@ -1259,7 +1262,40 @@ final class CutoverDryRunReconciliationService
             return null;
         }
 
-        $amount = $this->resolveOpenDocumentAmount($payload);
+        /** @var Branch $branch */
+        $branch = $branchResult['branch'];
+
+        return [
+            'payload' => $payload,
+            'branch' => $branch,
+            'branch_id' => (int) $branch->id,
+            'branch_code' => (string) $branchResult['code'],
+        ];
+    }
+
+    /**
+     * Resolusi bersama baris dokumen terbuka (AR/AP): prelude baris, cabang, nominal sisa, dan kurs.
+     * Mencatat error baris lalu mengembalikan null bila salah satunya tidak valid.
+     *
+     * @param  array<string, mixed>  $state
+     * @param  list<string>  $requiredFields
+     * @param  array<int, Branch>  $branches
+     * @return OpenDocumentRow|null
+     */
+    private function resolveOpenDocument(
+        array &$state,
+        MigrationStagingRow $row,
+        array $requiredFields,
+        array $branches,
+    ): ?array {
+        $resolved = $this->resolveBranchedRow($state, $row, $requiredFields, $branches);
+
+        if ($resolved === null) {
+            return null;
+        }
+
+        $rowNumber = (int) $row->row_number;
+        $amount = $this->resolveOpenDocumentAmount($resolved['payload']);
 
         if ($amount === null) {
             $this->addRowError($state, $rowNumber, 'outstanding_amount', 'invalid_amount');
@@ -1267,7 +1303,7 @@ final class CutoverDryRunReconciliationService
             return null;
         }
 
-        $rate = $this->resolveExchangeRate($payload);
+        $rate = $this->resolveExchangeRate($resolved['payload']);
 
         if ($rate === null) {
             $this->addRowError($state, $rowNumber, 'exchange_rate', 'invalid_exchange_rate');
@@ -1275,13 +1311,8 @@ final class CutoverDryRunReconciliationService
             return null;
         }
 
-        /** @var Branch $branch */
-        $branch = $branchResult['branch'];
-
         return [
-            'branch' => $branch,
-            'branch_id' => (int) $branch->id,
-            'branch_code' => (string) $branchResult['code'],
+            ...$resolved,
             'amount' => $amount,
             'rate' => $rate,
             'base_amount' => $this->money(bcmul($amount, $rate, 6)),
@@ -1292,14 +1323,7 @@ final class CutoverDryRunReconciliationService
      * Kolom dokumen terbuka (AR/AP) yang identik; ditaruh setelah kolom khusus AR/AP.
      *
      * @param  array<string, mixed>  $payload
-     * @param  array{
-     *     branch: Branch,
-     *     branch_id: int,
-     *     branch_code: string,
-     *     amount: string,
-     *     rate: string,
-     *     base_amount: string
-     * }  $resolved
+     * @param  OpenDocumentRow  $resolved
      * @return array<string, mixed>
      */
     private function openDocumentFields(array $payload, array $resolved, MigrationBatch $batch): array
@@ -1353,34 +1377,16 @@ final class CutoverDryRunReconciliationService
 
         foreach ($rows as $row) {
             $rowNumber = (int) $row->row_number;
+            $resolved = $this->resolveBranchedRow($state, $row, self::INVENTORY_REQUIRED_FIELDS, $branches);
 
-            if ($this->recordInvalidStagingRow($state, $rowNumber, $row)) {
+            if ($resolved === null) {
                 continue;
             }
 
-            $payload = $this->rowPayload($row);
-
-            if (! $this->requireFields(
-                $state,
-                $rowNumber,
-                $payload,
-                ['product_code', 'warehouse_code', 'quantity', 'unit_cost'],
-            )) {
-                continue;
-            }
-
-            $branchResult = $this->resolveBranch($payload, $branches);
-
-            if (! $branchResult['ok']) {
-                $this->addRowError($state, $rowNumber, 'branch_code', (string) $branchResult['error']);
-
-                continue;
-            }
-
-            /** @var Branch $branch */
-            $branch = $branchResult['branch'];
-            $branchId = (int) $branch->id;
-            $branchCode = (string) $branchResult['code'];
+            $payload = $resolved['payload'];
+            $branch = $resolved['branch'];
+            $branchId = $resolved['branch_id'];
+            $branchCode = $resolved['branch_code'];
 
             $productCode = $this->stringValue($payload['product_code'] ?? null) ?? '';
             $product = Product::query()
@@ -1578,34 +1584,16 @@ final class CutoverDryRunReconciliationService
 
         foreach ($rows as $row) {
             $rowNumber = (int) $row->row_number;
+            $resolved = $this->resolveBranchedRow($state, $row, self::FIXED_ASSET_REQUIRED_FIELDS, $branches);
 
-            if ($this->recordInvalidStagingRow($state, $rowNumber, $row)) {
+            if ($resolved === null) {
                 continue;
             }
 
-            $payload = $this->rowPayload($row);
-
-            if (! $this->requireFields(
-                $state,
-                $rowNumber,
-                $payload,
-                ['asset_code', 'name', 'acquisition_date', 'acquisition_cost'],
-            )) {
-                continue;
-            }
-
-            $branchResult = $this->resolveBranch($payload, $branches);
-
-            if (! $branchResult['ok']) {
-                $this->addRowError($state, $rowNumber, 'branch_code', (string) $branchResult['error']);
-
-                continue;
-            }
-
-            /** @var Branch $branch */
-            $branch = $branchResult['branch'];
-            $branchId = (int) $branch->id;
-            $branchCode = (string) $branchResult['code'];
+            $payload = $resolved['payload'];
+            $branch = $resolved['branch'];
+            $branchId = $resolved['branch_id'];
+            $branchCode = $resolved['branch_code'];
 
             $acquisitionCost = $this->parseDecimal($payload['acquisition_cost'] ?? null);
 
