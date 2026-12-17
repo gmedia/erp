@@ -62,7 +62,14 @@ final class CutoverCommitService
      * Commit cutover finansial (atau campuran) untuk daftar batch atau semua batch ber-tanggal cutover tertentu.
      *
      * @param  list<string>|null  $batchUlids
-     * @return array{group_ulid: string, job_batch_id: string|null, cutover_date: string, completed: bool, batches: list<MigrationBatch>, clearing_39900_summary: list<array<string, mixed>>}
+     * @return array{
+     *     group_ulid: string,
+     *     job_batch_id: string|null,
+     *     cutover_date: string,
+     *     completed: bool,
+     *     batches: list<MigrationBatch>,
+     *     clearing_39900_summary: list<array<string, mixed>>,
+     * }
      */
     public function commitGroup(int $companyId, ?int $userId, ?array $batchUlids, ?string $cutoverDate): array
     {
@@ -79,12 +86,23 @@ final class CutoverCommitService
      * Commit satu batch master (`customers`/`suppliers`/`products`). Batch finansial wajib lewat commit grup
      * agar gerbang 39900 menilai seluruh set (GL + subledger) sekaligus.
      *
-     * @return array{group_ulid: string, job_batch_id: string|null, cutover_date: string, completed: bool, batches: list<MigrationBatch>, clearing_39900_summary: list<array<string, mixed>>}
+     * @return array{
+     *     group_ulid: string,
+     *     job_batch_id: string|null,
+     *     cutover_date: string,
+     *     completed: bool,
+     *     batches: list<MigrationBatch>,
+     *     clearing_39900_summary: list<array<string, mixed>>,
+     * }
      */
     public function commitMasterBatch(int $companyId, ?int $userId, MigrationBatch $batch): array
     {
         if (! in_array((string) $batch->entity_type, self::MASTER_ENTITY_TYPES, true)) {
-            throw ApiErrorException::translated(422, 'data_migration.commit_requires_group', 'data_migration.commit_requires_group');
+            throw ApiErrorException::translated(
+                422,
+                'data_migration.commit_requires_group',
+                'data_migration.commit_requires_group',
+            );
         }
 
         return $this->run($companyId, $userId, function () use ($batch): array {
@@ -190,14 +208,25 @@ final class CutoverCommitService
 
     /**
      * @param  Closure(): array<string, mixed>  $reconcile  menjalankan ulang dry-run DI DALAM kunci
-     * @return array{group_ulid: string, job_batch_id: string|null, cutover_date: string, completed: bool, batches: list<MigrationBatch>, clearing_39900_summary: list<array<string, mixed>>}
+     * @return array{
+     *     group_ulid: string,
+     *     job_batch_id: string|null,
+     *     cutover_date: string,
+     *     completed: bool,
+     *     batches: list<MigrationBatch>,
+     *     clearing_39900_summary: list<array<string, mixed>>,
+     * }
      */
     private function run(int $companyId, ?int $userId, Closure $reconcile): array
     {
         $lock = Cache::lock(self::lockName($companyId), self::LOCK_SECONDS);
 
         if (! $lock->get()) {
-            throw ApiErrorException::translated(409, 'data_migration.cutover_in_progress', 'data_migration.cutover_in_progress');
+            throw ApiErrorException::translated(
+                409,
+                'data_migration.cutover_in_progress',
+                'data_migration.cutover_in_progress',
+            );
         }
 
         try {
@@ -231,7 +260,11 @@ final class CutoverCommitService
         $jobs = $this->planner->plan($companyId, $userId, $cutoverDate, $batches);
 
         if ($jobs === []) {
-            throw ApiErrorException::translated(422, 'data_migration.commit_nothing_to_commit', 'data_migration.commit_nothing_to_commit');
+            throw ApiErrorException::translated(
+                422,
+                'data_migration.commit_nothing_to_commit',
+                'data_migration.commit_nothing_to_commit',
+            );
         }
 
         $groupUlid = (string) Str::ulid();
@@ -246,7 +279,13 @@ final class CutoverCommitService
             $jobBatch = Bus::batch($jobs)
                 ->name('cutover-commit:' . $groupUlid)
                 ->then(static function (Batch $jobBatch) use ($companyId, $batchIds, $groupUlid, $userId): void {
-                    app(CutoverCommitService::class)->finalize($companyId, $batchIds, $groupUlid, $jobBatch->id, $userId);
+                    app(CutoverCommitService::class)->finalize(
+                        $companyId,
+                        $batchIds,
+                        $groupUlid,
+                        $jobBatch->id,
+                        $userId,
+                    );
                 })
                 ->catch(static function (Batch $jobBatch, Throwable $e) use ($companyId, $batchIds, $userId): void {
                     app(CutoverCommitService::class)->compensate($companyId, $batchIds, $userId, $e);
@@ -277,7 +316,14 @@ final class CutoverCommitService
     /**
      * @param  array{group_ulid: string, job_batch_id: string, cutover_date: string, batch_ids: list<int>}  $dispatched
      * @param  array<string, mixed>  $report
-     * @return array{group_ulid: string, job_batch_id: string|null, cutover_date: string, completed: bool, batches: list<MigrationBatch>, clearing_39900_summary: list<array<string, mixed>>}
+     * @return array{
+     *     group_ulid: string,
+     *     job_batch_id: string|null,
+     *     cutover_date: string,
+     *     completed: bool,
+     *     batches: list<MigrationBatch>,
+     *     clearing_39900_summary: list<array<string, mixed>>,
+     * }
      */
     private function summarize(array $dispatched, array $report): array
     {
@@ -292,16 +338,30 @@ final class CutoverCommitService
             'cutover_date' => $dispatched['cutover_date'],
             'completed' => $completed,
             'batches' => $fresh,
-            'clearing_39900_summary' => is_array($report['clearing_39900_summary'] ?? null) ? $report['clearing_39900_summary'] : [],
+            'clearing_39900_summary' => $this->clearingSummary($report),
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $report
+     * @return list<array<string, mixed>>
+     */
+    private function clearingSummary(array $report): array
+    {
+        return is_array($report['clearing_39900_summary'] ?? null) ? $report['clearing_39900_summary'] : [];
     }
 
     /**
      * @param  list<MigrationBatch>  $batches
      * @param  list<string>  $batchUlids
      */
-    private function markCommitting(array $batches, string $groupUlid, array $batchUlids, string $cutoverDate, ?int $userId): void
-    {
+    private function markCommitting(
+        array $batches,
+        string $groupUlid,
+        array $batchUlids,
+        string $cutoverDate,
+        ?int $userId,
+    ): void {
         DB::transaction(function () use ($batches, $groupUlid, $batchUlids, $cutoverDate, $userId): void {
             foreach ($batches as $batch) {
                 $metadata = is_array($batch->metadata) ? $batch->metadata : [];
@@ -333,7 +393,7 @@ final class CutoverCommitService
         $period = is_array($report['period_check'] ?? null) ? $report['period_check'] : [];
         $nonZeroBranches = [];
 
-        foreach (is_array($report['clearing_39900_summary'] ?? null) ? $report['clearing_39900_summary'] : [] as $summary) {
+        foreach ($this->clearingSummary($report) as $summary) {
             if (bccomp((string) ($summary['net_39900_balance'] ?? '0.00'), '0.00', 2) !== 0) {
                 $nonZeroBranches[] = [
                     'branch_id' => $summary['branch_id'] ?? null,
@@ -396,9 +456,12 @@ final class CutoverCommitService
     private function assertCommittable(MigrationBatch $batch): void
     {
         if (! $batch->isPreCommit() || $batch->committed_at !== null || $batch->rolled_back_at !== null) {
-            throw ApiErrorException::translated(422, 'data_migration.commit_invalid_status', 'data_migration.commit_invalid_status', [
-                'status' => (string) $batch->status,
-            ]);
+            throw ApiErrorException::translated(
+                422,
+                'data_migration.commit_invalid_status',
+                'data_migration.commit_invalid_status',
+                ['status' => (string) $batch->status],
+            );
         }
     }
 

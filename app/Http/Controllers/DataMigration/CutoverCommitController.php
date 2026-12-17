@@ -34,20 +34,31 @@ class CutoverCommitController extends Controller
             ? $validated['cutover_date']
             : null;
 
-        $result = $service->commitGroup($this->activeCompanyId($request), $request->user()?->id, $batchUlids, $cutoverDate);
+        $result = $service->commitGroup(
+            $this->activeCompanyId($request),
+            $request->user()?->id,
+            $batchUlids,
+            $cutoverDate,
+        );
 
         return $this->commitResponse($result);
     }
 
-    public function commitBatch(Request $request, MigrationBatch $migrationBatch, CutoverCommitService $service): JsonResponse
-    {
+    public function commitBatch(
+        Request $request,
+        MigrationBatch $migrationBatch,
+        CutoverCommitService $service,
+    ): JsonResponse {
         $result = $service->commitMasterBatch($this->activeCompanyId($request), $request->user()?->id, $migrationBatch);
 
         return $this->commitResponse($result);
     }
 
-    public function rollbackBatch(Request $request, MigrationBatch $migrationBatch, CutoverRollbackService $service): JsonResponse
-    {
+    public function rollbackBatch(
+        Request $request,
+        MigrationBatch $migrationBatch,
+        CutoverRollbackService $service,
+    ): JsonResponse {
         $result = $service->rollback($this->activeCompanyId($request), $request->user()?->id, [$migrationBatch]);
 
         return $this->rollbackResponse($result);
@@ -67,7 +78,14 @@ class CutoverCommitController extends Controller
     }
 
     /**
-     * @param  array{group_ulid: string, job_batch_id: string|null, cutover_date: string, completed: bool, batches: list<MigrationBatch>, clearing_39900_summary: list<array<string, mixed>>}  $result
+     * @param  array{
+     *     group_ulid: string,
+     *     job_batch_id: string|null,
+     *     cutover_date: string,
+     *     completed: bool,
+     *     batches: list<MigrationBatch>,
+     *     clearing_39900_summary: list<array<string, mixed>>,
+     * }  $result
      */
     private function commitResponse(array $result): JsonResponse
     {
@@ -85,7 +103,11 @@ class CutoverCommitController extends Controller
     }
 
     /**
-     * @param  array{batches: list<MigrationBatch>, reversal_journal_ids: list<int>, clearing_39900_net_by_branch: array<int, string>}  $result
+     * @param  array{
+     *     batches: list<MigrationBatch>,
+     *     reversal_journal_ids: list<int>,
+     *     clearing_39900_net_by_branch: array<int, string>,
+     * }  $result
      */
     private function rollbackResponse(array $result): JsonResponse
     {

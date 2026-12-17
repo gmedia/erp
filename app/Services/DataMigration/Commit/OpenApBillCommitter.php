@@ -81,8 +81,18 @@ final class OpenApBillCommitter extends AbstractOpenDocumentCommitter
             $this->documentReference($batch, $row),
             __('data_migration.commit.journal_description', ['type' => MigrationPresetRegistry::ENTITY_OPEN_AP_BILLS]),
             [
-                ['account_id' => (int) $context->clearing()->id, 'debit' => $figures['base'], 'credit' => '0.00', 'memo' => $memo],
-                ['account_id' => (int) $context->role(CutoverAccountResolver::ROLE_AP)->id, 'debit' => '0.00', 'credit' => $figures['base'], 'memo' => $memo],
+                [
+                    'account_id' => (int) $context->clearing()->id,
+                    'debit' => $figures['base'],
+                    'credit' => '0.00',
+                    'memo' => $memo,
+                ],
+                [
+                    'account_id' => (int) $context->role(CutoverAccountResolver::ROLE_AP)->id,
+                    'debit' => '0.00',
+                    'credit' => $figures['base'],
+                    'memo' => $memo,
+                ],
             ],
             $bill,
             ['entity_type' => MigrationPresetRegistry::ENTITY_OPEN_AP_BILLS, 'document_number' => $number],

@@ -112,7 +112,9 @@ final class CutoverRollbackGuard
     {
         $dirty = [];
 
-        foreach (CustomerInvoice::query()->whereIn('id', $records->createdIds(CustomerInvoice::class))->get() as $invoice) {
+        $invoices = CustomerInvoice::query()->whereIn('id', $records->createdIds(CustomerInvoice::class))->get();
+
+        foreach ($invoices as $invoice) {
             $reasons = [];
 
             if (! in_array($invoice->status, ['sent', 'overdue'], true)) {
@@ -129,13 +131,21 @@ final class CutoverRollbackGuard
                 'ar_receipt_allocation' => $invoice->receiptAllocations()->exists(),
                 'credit_note' => $invoice->creditNotes()->exists(),
                 'sales_return' => SalesReturn::query()->where('customer_invoice_id', $invoice->id)->exists(),
-                'withholding_tax_slip' => WithholdingTaxSlip::query()->where('customer_invoice_id', $invoice->id)->exists(),
+                'withholding_tax_slip' => WithholdingTaxSlip::query()
+                    ->where('customer_invoice_id', $invoice->id)
+                    ->exists(),
             ];
 
             $reasons = [...$reasons, ...array_keys(array_filter($checks))];
 
             if ($reasons !== []) {
-                $dirty[] = $this->problem($batch, 'customer_invoice', (int) $invoice->id, (string) $invoice->invoice_number, $reasons);
+                $dirty[] = $this->problem(
+                    $batch,
+                    'customer_invoice',
+                    (int) $invoice->id,
+                    (string) $invoice->invoice_number,
+                    $reasons,
+                );
             }
         }
 
@@ -171,7 +181,13 @@ final class CutoverRollbackGuard
             $reasons = [...$reasons, ...array_keys(array_filter($checks))];
 
             if ($reasons !== []) {
-                $dirty[] = $this->problem($batch, 'supplier_bill', (int) $bill->id, (string) $bill->bill_number, $reasons);
+                $dirty[] = $this->problem(
+                    $batch,
+                    'supplier_bill',
+                    (int) $bill->id,
+                    (string) $bill->bill_number,
+                    $reasons,
+                );
             }
         }
 
@@ -195,17 +211,38 @@ final class CutoverRollbackGuard
         $dirty = [];
         $movements = StockMovement::query()->with('lotAllocations')->whereIn('id', $movementIds)->get();
 
-        foreach ($movements->groupBy(static fn (StockMovement $movement): string => $movement->product_id . ':' . $movement->warehouse_id) as $group) {
+        $groups = $movements->groupBy(
+            static fn (StockMovement $movement): string => $movement->product_id . ':' . $movement->warehouse_id,
+        );
+
+        foreach ($groups as $group) {
             /** @var StockMovement $first */
             $first = $group->first();
 
             if ($this->runsNegative((int) $first->product_id, (int) $first->warehouse_id, null, $movementIds)) {
-                $dirty[] = $this->problem($batch, 'stock_movement', (int) $first->id, (string) $first->reference_number, ['stock_would_go_negative']);
+                $dirty[] = $this->problem(
+                    $batch,
+                    'stock_movement',
+                    (int) $first->id,
+                    (string) $first->reference_number,
+                    ['stock_would_go_negative'],
+                );
             }
 
             foreach ($group->pluck('warehouse_bin_id')->filter()->unique() as $binId) {
-                if ($this->runsNegative((int) $first->product_id, (int) $first->warehouse_id, (int) $binId, $movementIds)) {
-                    $dirty[] = $this->problem($batch, 'stock_movement', (int) $first->id, (string) $first->reference_number, ['bin_stock_would_go_negative']);
+                if ($this->runsNegative(
+                    (int) $first->product_id,
+                    (int) $first->warehouse_id,
+                    (int) $binId,
+                    $movementIds,
+                )) {
+                    $dirty[] = $this->problem(
+                        $batch,
+                        'stock_movement',
+                        (int) $first->id,
+                        (string) $first->reference_number,
+                        ['bin_stock_would_go_negative'],
+                    );
                 }
             }
         }
@@ -217,15 +254,29 @@ final class CutoverRollbackGuard
                 if ($allocation->product_serial_id !== null) {
                     $serial = ProductSerial::query()->find($allocation->product_serial_id);
 
-                    if ($serial === null || $serial->status !== ProductSerial::STATUS_IN_STOCK || (int) $serial->warehouse_id !== (int) $movement->warehouse_id) {
-                        $dirty[] = $this->problem($batch, 'product_serial', (int) $allocation->product_serial_id, $serial === null ? '' : (string) $serial->serial_number, ['serial_not_in_stock']);
+                    if (
+                        $serial === null
+                        || $serial->status !== ProductSerial::STATUS_IN_STOCK
+                        || (int) $serial->warehouse_id !== (int) $movement->warehouse_id
+                    ) {
+                        $dirty[] = $this->problem(
+                            $batch,
+                            'product_serial',
+                            (int) $allocation->product_serial_id,
+                            $serial === null ? '' : (string) $serial->serial_number,
+                            ['serial_not_in_stock'],
+                        );
                     }
 
                     continue;
                 }
 
                 if ($allocation->product_lot_id !== null) {
-                    $lotNeeds[(int) $allocation->product_lot_id] = bcadd($lotNeeds[(int) $allocation->product_lot_id] ?? '0.00', (string) $allocation->quantity, 2);
+                    $lotNeeds[(int) $allocation->product_lot_id] = bcadd(
+                        $lotNeeds[(int) $allocation->product_lot_id] ?? '0.00',
+                        (string) $allocation->quantity,
+                        2,
+                    );
                 }
             }
         }
@@ -234,7 +285,13 @@ final class CutoverRollbackGuard
             $lot = ProductLot::query()->find($lotId);
 
             if ($lot === null || bccomp($lot->availableQuantity(), $needed, 2) < 0) {
-                $dirty[] = $this->problem($batch, 'product_lot', $lotId, $lot === null ? '' : (string) $lot->lot_number, ['lot_stock_consumed']);
+                $dirty[] = $this->problem(
+                    $batch,
+                    'product_lot',
+                    $lotId,
+                    $lot === null ? '' : (string) $lot->lot_number,
+                    ['lot_stock_consumed'],
+                );
             }
         }
 

@@ -83,7 +83,9 @@ abstract class AbstractOpenDocumentCommitter extends AbstractCutoverCommitter
     {
         return trim(implode(' | ', array_filter([
             $this->stringValue($payload['description'] ?? null),
-            __('data_migration.commit.opening_document_note', ['reference' => OpeningJournalPoster::batchReference($batch)]),
+            __('data_migration.commit.opening_document_note', [
+                'reference' => OpeningJournalPoster::batchReference($batch),
+            ]),
         ])));
     }
 }

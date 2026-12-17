@@ -45,7 +45,11 @@ final class CutoverClearingBalance
             ->whereIn('journal_entry_lines.account_id', $clearingIds)
             ->where(function ($scope) use ($references): void {
                 if ($references === null) {
-                    $scope->where('journal_entries.reference', 'like', addcslashes(OpeningJournalPoster::REFERENCE_PREFIX, '%_\\') . '%');
+                    $scope->where(
+                        'journal_entries.reference',
+                        'like',
+                        addcslashes(OpeningJournalPoster::REFERENCE_PREFIX, '%_\\') . '%',
+                    );
 
                     return;
                 }
@@ -56,7 +60,10 @@ final class CutoverClearingBalance
                 }
             })
             ->groupBy('journal_entry_lines.branch_id')
-            ->selectRaw('journal_entry_lines.branch_id as branch_id, COALESCE(SUM(journal_entry_lines.debit - journal_entry_lines.credit), 0) as net');
+            ->selectRaw(
+                'journal_entry_lines.branch_id as branch_id, '
+                . 'COALESCE(SUM(journal_entry_lines.debit - journal_entry_lines.credit), 0) as net',
+            );
 
         CompanyQueryScope::applyColumn($query, 'journal_entries.company_id', $companyId);
 

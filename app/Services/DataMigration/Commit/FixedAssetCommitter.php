@@ -40,15 +40,30 @@ final class FixedAssetCommitter extends AbstractCutoverCommitter
             $memo = __('data_migration.dry_run.fixed_asset_line_memo', ['asset' => $asset->asset_code]);
 
             if (bccomp($figures['cost'], '0.00', 2) > 0) {
-                $linesByBranch[$branchId][] = ['account_id' => $cost, 'debit' => $figures['cost'], 'credit' => '0.00', 'memo' => $memo];
+                $linesByBranch[$branchId][] = [
+                    'account_id' => $cost,
+                    'debit' => $figures['cost'],
+                    'credit' => '0.00',
+                    'memo' => $memo,
+                ];
             }
 
             if (bccomp($figures['accumulated'], '0.00', 2) > 0) {
-                $linesByBranch[$branchId][] = ['account_id' => $accumulated, 'debit' => '0.00', 'credit' => $figures['accumulated'], 'memo' => $memo];
+                $linesByBranch[$branchId][] = [
+                    'account_id' => $accumulated,
+                    'debit' => '0.00',
+                    'credit' => $figures['accumulated'],
+                    'memo' => $memo,
+                ];
             }
 
             if (bccomp($figures['nbv'], '0.00', 2) > 0) {
-                $linesByBranch[$branchId][] = ['account_id' => $clearing, 'debit' => '0.00', 'credit' => $figures['nbv'], 'memo' => $memo];
+                $linesByBranch[$branchId][] = [
+                    'account_id' => $clearing,
+                    'debit' => '0.00',
+                    'credit' => $figures['nbv'],
+                    'memo' => $memo,
+                ];
             }
         }
 
@@ -60,7 +75,9 @@ final class FixedAssetCommitter extends AbstractCutoverCommitter
                 $context,
                 (int) $branchId,
                 OpeningJournalPoster::batchReference($batch),
-                __('data_migration.commit.journal_description', ['type' => MigrationPresetRegistry::ENTITY_FIXED_ASSETS]),
+                __('data_migration.commit.journal_description', [
+                    'type' => MigrationPresetRegistry::ENTITY_FIXED_ASSETS,
+                ]),
                 $lines,
                 recordMetadata: ['entity_type' => MigrationPresetRegistry::ENTITY_FIXED_ASSETS],
             );
@@ -131,7 +148,9 @@ final class FixedAssetCommitter extends AbstractCutoverCommitter
             'exchange_rate' => '1.000000',
             'base_purchase_cost' => $figures['cost'],
             'status' => in_array($status, self::ASSET_STATUSES, true) ? $status : 'active',
-            'notes' => $location === null ? null : __('data_migration.commit.asset_location_note', ['location' => $location]),
+            'notes' => $location === null
+                ? null
+                : __('data_migration.commit.asset_location_note', ['location' => $location]),
             'depreciation_method' => 'straight_line',
             'depreciation_start_date' => $context->cutoverDate,
             'useful_life_months' => $usefulLifeMonths,
@@ -171,7 +190,12 @@ final class FixedAssetCommitter extends AbstractCutoverCommitter
         );
 
         if ($default->wasRecentlyCreated) {
-            $this->recorder->record($batch, $default, $context->userId, metadata: ['code' => self::DEFAULT_CATEGORY_CODE]);
+            $this->recorder->record(
+                $batch,
+                $default,
+                $context->userId,
+                metadata: ['code' => self::DEFAULT_CATEGORY_CODE],
+            );
         }
 
         return $default;

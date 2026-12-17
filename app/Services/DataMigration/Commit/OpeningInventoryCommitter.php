@@ -80,8 +80,18 @@ final class OpeningInventoryCommitter extends AbstractCutoverCommitter
 
             if (bccomp($totalCost, '0.00', 2) > 0) {
                 $memo = __('data_migration.dry_run.inventory_line_memo', ['product' => $productCode]);
-                $linesByBranch[$branchId][] = ['account_id' => $inventory, 'debit' => $totalCost, 'credit' => '0.00', 'memo' => $memo];
-                $linesByBranch[$branchId][] = ['account_id' => $clearing, 'debit' => '0.00', 'credit' => $totalCost, 'memo' => $memo];
+                $linesByBranch[$branchId][] = [
+                    'account_id' => $inventory,
+                    'debit' => $totalCost,
+                    'credit' => '0.00',
+                    'memo' => $memo,
+                ];
+                $linesByBranch[$branchId][] = [
+                    'account_id' => $clearing,
+                    'debit' => '0.00',
+                    'credit' => $totalCost,
+                    'memo' => $memo,
+                ];
             }
         }
 
@@ -93,7 +103,9 @@ final class OpeningInventoryCommitter extends AbstractCutoverCommitter
                 $context,
                 (int) $branchId,
                 OpeningJournalPoster::batchReference($batch),
-                __('data_migration.commit.journal_description', ['type' => MigrationPresetRegistry::ENTITY_OPENING_INVENTORY]),
+                __('data_migration.commit.journal_description', [
+                    'type' => MigrationPresetRegistry::ENTITY_OPENING_INVENTORY,
+                ]),
                 $lines,
                 recordMetadata: ['entity_type' => MigrationPresetRegistry::ENTITY_OPENING_INVENTORY],
             );
@@ -116,14 +128,19 @@ final class OpeningInventoryCommitter extends AbstractCutoverCommitter
     /**
      * @param  array<string, mixed>  $payload
      */
-    private function warehouseFor(array $payload, CutoverCommitContext $context, int $branchId, MigrationStagingRow $row): Warehouse
-    {
+    private function warehouseFor(
+        array $payload,
+        CutoverCommitContext $context,
+        int $branchId,
+        MigrationStagingRow $row,
+    ): Warehouse {
         $code = $this->requiredString($payload, 'warehouse_code', $row);
         $query = Warehouse::query()->where('code', $code)->orderBy('id');
         CompanyQueryScope::apply($query, $context->companyId);
         $candidates = $query->get();
 
-        $warehouse = $candidates->first(static fn (Warehouse $candidate): bool => (int) $candidate->branch_id === $branchId)
+        $warehouse = $candidates
+            ->first(static fn (Warehouse $candidate): bool => (int) $candidate->branch_id === $branchId)
             ?? $candidates->first();
 
         if ($warehouse === null) {
@@ -174,8 +191,13 @@ final class OpeningInventoryCommitter extends AbstractCutoverCommitter
      * @param  array<string, mixed>  $payload
      * @return array{lot_existed: bool, serial_existed: bool}
      */
-    private function allocateTracking(MigrationStagingRow $row, array $payload, Product $product, Warehouse $warehouse, string $quantity): array
-    {
+    private function allocateTracking(
+        MigrationStagingRow $row,
+        array $payload,
+        Product $product,
+        Warehouse $warehouse,
+        string $quantity,
+    ): array {
         $state = ['lot_existed' => false, 'serial_existed' => false];
 
         if (! $product->requiresTracking()) {
@@ -185,7 +207,10 @@ final class OpeningInventoryCommitter extends AbstractCutoverCommitter
         $lotNumber = $this->stringValue($payload['lot_number'] ?? null);
         $serialNumber = $this->stringValue($payload['serial_number'] ?? null);
 
-        if (($product->usesSerialTracking() && $serialNumber === null) || ($product->usesLotTracking() && $lotNumber === null)) {
+        if (
+            ($product->usesSerialTracking() && $serialNumber === null)
+            || ($product->usesLotTracking() && $lotNumber === null)
+        ) {
             throw $this->invalidRow($row, 'commit.tracking_data_required', ['code' => (string) $product->code]);
         }
 
@@ -243,9 +268,13 @@ final class OpeningInventoryCommitter extends AbstractCutoverCommitter
                 $serial = ProductSerial::query()->find($allocation->product_serial_id);
 
                 if ($serial !== null) {
-                    $this->recorder->record($batch, $serial, $context->userId, $trackedBefore['serial_existed'] ? 'updated' : 'created', [
-                        'serial_number' => $serial->serial_number,
-                    ]);
+                    $this->recorder->record(
+                        $batch,
+                        $serial,
+                        $context->userId,
+                        $trackedBefore['serial_existed'] ? 'updated' : 'created',
+                        ['serial_number' => $serial->serial_number],
+                    );
                 }
 
                 continue;
@@ -254,10 +283,16 @@ final class OpeningInventoryCommitter extends AbstractCutoverCommitter
             $lot = $allocation->product_lot_id !== null ? ProductLot::query()->find($allocation->product_lot_id) : null;
 
             if ($lot !== null) {
-                $this->recorder->record($batch, $lot, $context->userId, $trackedBefore['lot_existed'] ? 'updated' : 'created', [
-                    'lot_number' => $lot->lot_number,
-                    'quantity' => (string) $allocation->quantity,
-                ]);
+                $this->recorder->record(
+                    $batch,
+                    $lot,
+                    $context->userId,
+                    $trackedBefore['lot_existed'] ? 'updated' : 'created',
+                    [
+                        'lot_number' => $lot->lot_number,
+                        'quantity' => (string) $allocation->quantity,
+                    ],
+                );
             }
         }
     }

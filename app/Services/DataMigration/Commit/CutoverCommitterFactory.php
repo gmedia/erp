@@ -22,9 +22,12 @@ final class CutoverCommitterFactory
             MigrationPresetRegistry::ENTITY_OPEN_AP_BILLS => app(OpenApBillCommitter::class),
             MigrationPresetRegistry::ENTITY_OPENING_INVENTORY => app(OpeningInventoryCommitter::class),
             MigrationPresetRegistry::ENTITY_FIXED_ASSETS => app(FixedAssetCommitter::class),
-            default => throw ApiErrorException::translated(422, 'data_migration.commit_unsupported_entity', 'data_migration.dry_run.unsupported_entity_type', [
-                'type' => $entityType,
-            ]),
+            default => throw ApiErrorException::translated(
+                422,
+                'data_migration.commit_unsupported_entity',
+                'data_migration.dry_run.unsupported_entity_type',
+                ['type' => $entityType],
+            ),
         };
     }
 }

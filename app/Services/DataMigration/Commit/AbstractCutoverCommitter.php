@@ -140,9 +140,14 @@ abstract class AbstractCutoverCommitter
      */
     protected function invalidRow(MigrationStagingRow $row, string $reasonKey, array $replace = []): ApiErrorException
     {
-        return ApiErrorException::translated(422, 'data_migration.commit_invalid_row', 'data_migration.commit.invalid_row', [
-            'row' => (int) $row->row_number,
-            'reason' => __('data_migration.' . $reasonKey, $replace),
-        ]);
+        return ApiErrorException::translated(
+            422,
+            'data_migration.commit_invalid_row',
+            'data_migration.commit.invalid_row',
+            [
+                'row' => (int) $row->row_number,
+                'reason' => __('data_migration.' . $reasonKey, $replace),
+            ],
+        );
     }
 }

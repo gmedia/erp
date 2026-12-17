@@ -40,7 +40,9 @@ final class GlOpeningBalanceCommitter extends AbstractCutoverCommitter
                 $context,
                 (int) $branchId,
                 OpeningJournalPoster::batchReference($batch),
-                __('data_migration.commit.journal_description', ['type' => MigrationPresetRegistry::ENTITY_GL_OPENING_BALANCES]),
+                __('data_migration.commit.journal_description', [
+                    'type' => MigrationPresetRegistry::ENTITY_GL_OPENING_BALANCES,
+                ]),
                 $lines,
                 recordMetadata: ['entity_type' => MigrationPresetRegistry::ENTITY_GL_OPENING_BALANCES],
             );

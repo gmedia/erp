@@ -41,8 +41,9 @@ final class CutoverBatchRecords
      */
     public function createdIds(string $type, bool $newestFirst = false): array
     {
+        $morphClass = (new $type)->getMorphClass();
         $ids = $this->records
-            ->filter(static fn (MigrationBatchRecord $record): bool => $record->record_type === (new $type)->getMorphClass()
+            ->filter(static fn (MigrationBatchRecord $record): bool => $record->record_type === $morphClass
                 && $record->action === MigrationBatchRecord::ACTION_CREATED
                 && ($record->metadata['role'] ?? null) !== self::ROLE_REVERSAL_JOURNAL)
             ->pluck('record_id')
@@ -60,10 +61,14 @@ final class CutoverBatchRecords
      */
     public function reversedJournalIds(): array
     {
+        $journalMorphClass = (new JournalEntry)->getMorphClass();
+
         return $this->records
-            ->filter(static fn (MigrationBatchRecord $record): bool => $record->record_type === (new JournalEntry)->getMorphClass()
+            ->filter(static fn (MigrationBatchRecord $record): bool => $record->record_type === $journalMorphClass
                 && ($record->metadata['role'] ?? null) === self::ROLE_REVERSAL_JOURNAL)
-            ->map(static fn (MigrationBatchRecord $record): int => (int) ($record->metadata['reverses_journal_entry_id'] ?? 0))
+            ->map(static fn (MigrationBatchRecord $record): int => (int) (
+                $record->metadata['reverses_journal_entry_id'] ?? 0
+            ))
             ->filter()
             ->values()
             ->all();

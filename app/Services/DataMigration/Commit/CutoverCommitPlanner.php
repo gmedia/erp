@@ -41,13 +41,23 @@ final class CutoverCommitPlanner
      */
     public function plan(int $companyId, ?int $userId, string $cutoverDate, array $batches): array
     {
-        usort($batches, fn (MigrationBatch $a, MigrationBatch $b): int => [$this->order($a), $a->id] <=> [$this->order($b), $b->id]);
+        usort(
+            $batches,
+            fn (MigrationBatch $a, MigrationBatch $b): int => [$this->order($a), $a->id]
+                <=> [$this->order($b), $b->id],
+        );
 
         $jobs = [];
 
         foreach ($batches as $batch) {
             foreach ($this->rowGroups($batch, $companyId) as $rowIds) {
-                $jobs[] = new CommitMigrationBatchChunkJob($companyId, (int) $batch->id, $rowIds, $cutoverDate, $userId);
+                $jobs[] = new CommitMigrationBatchChunkJob(
+                    $companyId,
+                    (int) $batch->id,
+                    $rowIds,
+                    $cutoverDate,
+                    $userId,
+                );
             }
         }
 

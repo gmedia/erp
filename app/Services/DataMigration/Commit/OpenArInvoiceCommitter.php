@@ -72,10 +72,22 @@ final class OpenArInvoiceCommitter extends AbstractOpenDocumentCommitter
             $context,
             (int) $branch->id,
             $this->documentReference($batch, $row),
-            __('data_migration.commit.journal_description', ['type' => MigrationPresetRegistry::ENTITY_OPEN_AR_INVOICES]),
+            __('data_migration.commit.journal_description', [
+                'type' => MigrationPresetRegistry::ENTITY_OPEN_AR_INVOICES,
+            ]),
             [
-                ['account_id' => (int) $context->role(CutoverAccountResolver::ROLE_AR)->id, 'debit' => $figures['base'], 'credit' => '0.00', 'memo' => $memo],
-                ['account_id' => (int) $context->clearing()->id, 'debit' => '0.00', 'credit' => $figures['base'], 'memo' => $memo],
+                [
+                    'account_id' => (int) $context->role(CutoverAccountResolver::ROLE_AR)->id,
+                    'debit' => $figures['base'],
+                    'credit' => '0.00',
+                    'memo' => $memo,
+                ],
+                [
+                    'account_id' => (int) $context->clearing()->id,
+                    'debit' => '0.00',
+                    'credit' => $figures['base'],
+                    'memo' => $memo,
+                ],
             ],
             $invoice,
             ['entity_type' => MigrationPresetRegistry::ENTITY_OPEN_AR_INVOICES, 'document_number' => $number],

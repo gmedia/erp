@@ -27,8 +27,12 @@ final class CutoverCommitContext
         private readonly array $accounts,
     ) {}
 
-    public static function make(CutoverAccountResolver $resolver, int $companyId, ?int $userId, string $cutoverDate): self
-    {
+    public static function make(
+        CutoverAccountResolver $resolver,
+        int $companyId,
+        ?int $userId,
+        string $cutoverDate,
+    ): self {
         return new self($companyId, $userId, $cutoverDate, $resolver->context($cutoverDate));
     }
 
@@ -44,7 +48,11 @@ final class CutoverCommitContext
         $clearing = $this->accounts['clearing'] ?? null;
 
         if (! $clearing instanceof Account) {
-            throw ApiErrorException::translated(422, 'data_migration.commit_account_missing', 'data_migration.commit.clearing_account_missing');
+            throw ApiErrorException::translated(
+                422,
+                'data_migration.commit_account_missing',
+                'data_migration.commit.clearing_account_missing',
+            );
         }
 
         return $clearing;
@@ -55,10 +63,15 @@ final class CutoverCommitContext
         $account = $this->accounts['roles'][$role] ?? null;
 
         if (! $account instanceof Account) {
-            throw ApiErrorException::translated(422, 'data_migration.commit_account_missing', 'data_migration.commit.control_account_missing', [
-                'role' => $role,
-                'code' => CutoverAccountResolver::CONTROL_ACCOUNT_CODES[$role] ?? $role,
-            ]);
+            throw ApiErrorException::translated(
+                422,
+                'data_migration.commit_account_missing',
+                'data_migration.commit.control_account_missing',
+                [
+                    'role' => $role,
+                    'code' => CutoverAccountResolver::CONTROL_ACCOUNT_CODES[$role] ?? $role,
+                ],
+            );
         }
 
         return $account;
@@ -91,9 +104,12 @@ final class CutoverCommitContext
             ->first();
 
         if ($fiscalYear === null) {
-            throw ApiErrorException::translated(422, 'data_migration.commit_account_missing', 'data_migration.dry_run.fiscal_year_missing', [
-                'date' => $this->cutoverDate,
-            ]);
+            throw ApiErrorException::translated(
+                422,
+                'data_migration.commit_account_missing',
+                'data_migration.dry_run.fiscal_year_missing',
+                ['date' => $this->cutoverDate],
+            );
         }
 
         return $this->fiscalYearId = (int) $fiscalYear->id;

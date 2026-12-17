@@ -29,8 +29,14 @@ final class CutoverCommitPreflight
      * @var array<string, array{field: string, label: string}>
      */
     private const UNIQUE_FIELDS = [
-        MigrationPresetRegistry::ENTITY_OPEN_AR_INVOICES => ['field' => 'invoice_number', 'label' => 'customer_invoices.invoice_number'],
-        MigrationPresetRegistry::ENTITY_OPEN_AP_BILLS => ['field' => 'bill_number', 'label' => 'supplier_bills.bill_number'],
+        MigrationPresetRegistry::ENTITY_OPEN_AR_INVOICES => [
+            'field' => 'invoice_number',
+            'label' => 'customer_invoices.invoice_number',
+        ],
+        MigrationPresetRegistry::ENTITY_OPEN_AP_BILLS => [
+            'field' => 'bill_number',
+            'label' => 'supplier_bills.bill_number',
+        ],
         MigrationPresetRegistry::ENTITY_FIXED_ASSETS => ['field' => 'asset_code', 'label' => 'assets.asset_code'],
     ];
 
@@ -118,8 +124,9 @@ final class CutoverCommitPreflight
     private function lookupFor(string $entityType): Closure
     {
         return match ($entityType) {
-            MigrationPresetRegistry::ENTITY_OPEN_AR_INVOICES => static fn (array $values): array => CustomerInvoice::query()
-                ->whereIn('invoice_number', $values)->pluck('invoice_number')->all(),
+            MigrationPresetRegistry::ENTITY_OPEN_AR_INVOICES => static fn (array $values): array => (
+                CustomerInvoice::query()->whereIn('invoice_number', $values)->pluck('invoice_number')->all()
+            ),
             MigrationPresetRegistry::ENTITY_OPEN_AP_BILLS => static fn (array $values): array => SupplierBill::query()
                 ->whereIn('bill_number', $values)->pluck('bill_number')->all(),
             default => static fn (array $values): array => Asset::query()->withTrashed()

@@ -28,8 +28,22 @@ final class MasterRecordCommitter extends AbstractCutoverCommitter
             $payload = $this->rowPayload($row);
 
             match ($batch->entity_type) {
-                MigrationPresetRegistry::ENTITY_CUSTOMERS => $this->createPartner(CutoverPartnerProvisioner::KIND_CUSTOMER, 'customer_code', $batch, $context, $row, $payload),
-                MigrationPresetRegistry::ENTITY_SUPPLIERS => $this->createPartner(CutoverPartnerProvisioner::KIND_SUPPLIER, 'supplier_code', $batch, $context, $row, $payload),
+                MigrationPresetRegistry::ENTITY_CUSTOMERS => $this->createPartner(
+                    CutoverPartnerProvisioner::KIND_CUSTOMER,
+                    'customer_code',
+                    $batch,
+                    $context,
+                    $row,
+                    $payload,
+                ),
+                MigrationPresetRegistry::ENTITY_SUPPLIERS => $this->createPartner(
+                    CutoverPartnerProvisioner::KIND_SUPPLIER,
+                    'supplier_code',
+                    $batch,
+                    $context,
+                    $row,
+                    $payload,
+                ),
                 default => $this->createProduct($batch, $context, $row, $payload),
             };
         }
@@ -64,17 +78,23 @@ final class MasterRecordCommitter extends AbstractCutoverCommitter
             'address' => $address === '' ? null : $address,
             'status' => $this->isActive($payload) ? 'active' : 'inactive',
             'npwp_16' => strlen((string) $taxId) === 16 ? $taxId : null,
-            'credit_limit' => $creditLimit !== null && bccomp($creditLimit, '0', 2) >= 0 ? $this->money($creditLimit) : '0.00',
+            'credit_limit' => $creditLimit !== null && bccomp($creditLimit, '0', 2) >= 0
+                ? $this->money($creditLimit)
+                : '0.00',
         ]);
     }
 
     /**
      * @param  array<string, mixed>  $payload
      */
-    private function createProduct(MigrationBatch $batch, CutoverCommitContext $context, MigrationStagingRow $row, array $payload): void
-    {
+    private function createProduct(
+        MigrationBatch $batch,
+        CutoverCommitContext $context,
+        MigrationStagingRow $row,
+        array $payload,
+    ): void {
         $code = $this->requiredString($payload, 'product_code', $row);
-        $hasBranch = $this->stringValue($payload['branch_code'] ?? null) !== null || $this->stringValue($payload['branch_id'] ?? null) !== null;
+        $hasBranch = $this->hasBranchReference($payload);
         $cost = $this->parseDecimal($payload['cost_price'] ?? null);
         $price = $this->parseDecimal($payload['selling_price'] ?? null);
 
@@ -82,7 +102,11 @@ final class MasterRecordCommitter extends AbstractCutoverCommitter
             'company_id' => $context->companyId,
             'code' => $code,
             'name' => $this->requiredString($payload, 'name', $row),
-            'product_category_id' => $this->categoryId($this->stringValue($payload['category_name'] ?? null), $batch, $context),
+            'product_category_id' => $this->categoryId(
+                $this->stringValue($payload['category_name'] ?? null),
+                $batch,
+                $context,
+            ),
             'unit_id' => $this->unitId($this->stringValue($payload['unit_name'] ?? null), $batch, $context),
             'branch_id' => $hasBranch ? (int) $this->branchFor($payload, $context, $row)->id : null,
             'cost' => $cost !== null && bccomp($cost, '0', 2) >= 0 ? $this->money($cost) : '0.00',
@@ -100,11 +124,18 @@ final class MasterRecordCommitter extends AbstractCutoverCommitter
     /**
      * @param  array<string, mixed>  $payload
      */
+    private function hasBranchReference(array $payload): bool
+    {
+        return $this->stringValue($payload['branch_code'] ?? null) !== null
+            || $this->stringValue($payload['branch_id'] ?? null) !== null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
     private function branchOrDefault(array $payload, CutoverCommitContext $context, MigrationStagingRow $row): Branch
     {
-        $hasBranch = $this->stringValue($payload['branch_code'] ?? null) !== null || $this->stringValue($payload['branch_id'] ?? null) !== null;
-
-        if ($hasBranch) {
+        if ($this->hasBranchReference($payload)) {
             return $this->branchFor($payload, $context, $row);
         }
 

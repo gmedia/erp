@@ -85,14 +85,22 @@ final class CutoverRollbackService
      * Tier 2 menulis apa pun.
      *
      * @param  list<MigrationBatch>  $batches
-     * @return array{batches: list<MigrationBatch>, reversal_journal_ids: list<int>, clearing_39900_net_by_branch: array<int, string>}
+     * @return array{
+     *     batches: list<MigrationBatch>,
+     *     reversal_journal_ids: list<int>,
+     *     clearing_39900_net_by_branch: array<int, string>,
+     * }
      */
     public function rollback(int $companyId, ?int $userId, array $batches): array
     {
         $lock = Cache::lock(CutoverCommitService::lockName($companyId), 900);
 
         if (! $lock->get()) {
-            throw ApiErrorException::translated(409, 'data_migration.cutover_in_progress', 'data_migration.cutover_in_progress');
+            throw ApiErrorException::translated(
+                409,
+                'data_migration.cutover_in_progress',
+                'data_migration.cutover_in_progress',
+            );
         }
 
         try {
@@ -142,9 +150,12 @@ final class CutoverRollbackService
 
         foreach ($locked as $batch) {
             if ($batch->status !== MigrationBatch::STATUS_COMMITTED) {
-                throw ApiErrorException::translated(422, 'data_migration.rollback_not_committed', 'data_migration.rollback_not_committed', [
-                    'status' => (string) $batch->status,
-                ]);
+                throw ApiErrorException::translated(
+                    422,
+                    'data_migration.rollback_not_committed',
+                    'data_migration.rollback_not_committed',
+                    ['status' => (string) $batch->status],
+                );
             }
         }
 
@@ -163,7 +174,11 @@ final class CutoverRollbackService
             return $index === false ? count(self::ROLLBACK_ORDER) : $index;
         };
 
-        usort($batches, static fn (MigrationBatch $a, MigrationBatch $b): int => [$position($a), -$a->id] <=> [$position($b), -$b->id]);
+        usort(
+            $batches,
+            static fn (MigrationBatch $a, MigrationBatch $b): int => [$position($a), -$a->id]
+                <=> [$position($b), -$b->id],
+        );
 
         return $batches;
     }
@@ -268,7 +283,10 @@ final class CutoverRollbackService
 
         DocumentLotAllocation::query()
             ->where('document_item_type', OpeningInventoryCommitter::LOT_DOCUMENT_TYPE)
-            ->whereIn('document_item_id', MigrationStagingRow::query()->where('migration_batch_id', $batch->id)->select('id'))
+            ->whereIn(
+                'document_item_id',
+                MigrationStagingRow::query()->where('migration_batch_id', $batch->id)->select('id'),
+            )
             ->delete();
     }
 
@@ -292,7 +310,13 @@ final class CutoverRollbackService
 
                 try {
                     DB::transaction(static fn () => $model->delete());
-                    $this->recorder->record($batch, $model, $userId, MigrationBatchRecord::ACTION_DELETED, ['reason' => 'rollback']);
+                    $this->recorder->record(
+                        $batch,
+                        $model,
+                        $userId,
+                        MigrationBatchRecord::ACTION_DELETED,
+                        ['reason' => 'rollback'],
+                    );
                 } catch (QueryException $e) {
                     if (! $this->isForeignKeyViolation($e)) {
                         throw $e;
@@ -303,7 +327,13 @@ final class CutoverRollbackService
                         $model->forceFill(['status' => 'inactive'])->save();
                     }
 
-                    $this->recorder->record($batch, $model, $userId, MigrationBatchRecord::ACTION_UPDATED, ['reason' => 'rollback_deactivated']);
+                    $this->recorder->record(
+                        $batch,
+                        $model,
+                        $userId,
+                        MigrationBatchRecord::ACTION_UPDATED,
+                        ['reason' => 'rollback_deactivated'],
+                    );
                 }
             }
         }

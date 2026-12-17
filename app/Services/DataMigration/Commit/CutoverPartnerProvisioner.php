@@ -49,16 +49,26 @@ final class CutoverPartnerProvisioner
 
     public function __construct(private readonly CutoverBatchRecorder $recorder) {}
 
-    public function customer(MigrationBatch $batch, CutoverCommitContext $context, string $code, ?string $name, int $branchId): Customer
-    {
+    public function customer(
+        MigrationBatch $batch,
+        CutoverCommitContext $context,
+        string $code,
+        ?string $name,
+        int $branchId,
+    ): Customer {
         $partner = $this->resolve(self::KIND_CUSTOMER, $batch, $context, $code, $name, $branchId);
         assert($partner instanceof Customer);
 
         return $partner;
     }
 
-    public function supplier(MigrationBatch $batch, CutoverCommitContext $context, string $code, ?string $name, int $branchId): Supplier
-    {
+    public function supplier(
+        MigrationBatch $batch,
+        CutoverCommitContext $context,
+        string $code,
+        ?string $name,
+        int $branchId,
+    ): Supplier {
         $partner = $this->resolve(self::KIND_SUPPLIER, $batch, $context, $code, $name, $branchId);
         assert($partner instanceof Supplier);
 
@@ -68,10 +78,17 @@ final class CutoverPartnerProvisioner
     /**
      * Membuat pelanggan/pemasok dari baris master (atau penyediaan minimal) dan mencatatnya di batch.
      *
-     * @param  array<string, mixed>  $attributes  name, branch_id wajib; email/phone/address/status/credit_limit/npwp_16 opsional
+     * @param  array<string, mixed>  $attributes  name, branch_id wajib;
+     *                                            email/phone/address/status/credit_limit/npwp_16 opsional
      */
-    public function create(string $kind, MigrationBatch $batch, CutoverCommitContext $context, string $code, array $attributes, bool $provisioned = false): Customer|Supplier
-    {
+    public function create(
+        string $kind,
+        MigrationBatch $batch,
+        CutoverCommitContext $context,
+        string $code,
+        array $attributes,
+        bool $provisioned = false,
+    ): Customer|Supplier {
         $class = self::MODELS[$kind];
 
         $values = [
@@ -101,8 +118,14 @@ final class CutoverPartnerProvisioner
         return $this->memo[$this->memoKey($kind, $code)] = $partner;
     }
 
-    private function resolve(string $kind, MigrationBatch $batch, CutoverCommitContext $context, string $code, ?string $name, int $branchId): Customer|Supplier
-    {
+    private function resolve(
+        string $kind,
+        MigrationBatch $batch,
+        CutoverCommitContext $context,
+        string $code,
+        ?string $name,
+        int $branchId,
+    ): Customer|Supplier {
         $key = $this->memoKey($kind, $code);
 
         if (isset($this->memo[$key])) {
@@ -129,7 +152,10 @@ final class CutoverPartnerProvisioner
             ->where('company_id', $context->companyId)
             ->where('record_type', (new $class)->getMorphClass())
             ->where('metadata->' . self::EXTERNAL_CODE_KEY, $code)
-            ->whereHas('batch', fn (Builder $query) => $query->where('status', '!=', MigrationBatch::STATUS_ROLLED_BACK))
+            ->whereHas(
+                'batch',
+                fn (Builder $query) => $query->where('status', '!=', MigrationBatch::STATUS_ROLLED_BACK),
+            )
             ->orderByDesc('id')
             ->pluck('record_id');
 

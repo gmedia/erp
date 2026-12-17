@@ -49,9 +49,21 @@ final class CutoverAccountResolver
     private const CONTROL_SETTING_KEYS = [
         self::ROLE_AR => ['ar_control_account_id', 'migration_ar_control_account_id', 'default_ar_account_id'],
         self::ROLE_AP => ['ap_control_account_id', 'migration_ap_control_account_id', 'default_ap_account_id'],
-        self::ROLE_INVENTORY => ['inventory_account_id', 'migration_inventory_account_id', 'default_inventory_account_id'],
-        self::ROLE_FIXED_ASSET_COST => ['fixed_asset_account_id', 'migration_fixed_asset_account_id', 'asset_cost_account_id'],
-        self::ROLE_ACCUMULATED_DEPRECIATION => ['accumulated_depreciation_account_id', 'migration_accumulated_depreciation_account_id', 'accumulated_depr_account_id'],
+        self::ROLE_INVENTORY => [
+            'inventory_account_id',
+            'migration_inventory_account_id',
+            'default_inventory_account_id',
+        ],
+        self::ROLE_FIXED_ASSET_COST => [
+            'fixed_asset_account_id',
+            'migration_fixed_asset_account_id',
+            'asset_cost_account_id',
+        ],
+        self::ROLE_ACCUMULATED_DEPRECIATION => [
+            'accumulated_depreciation_account_id',
+            'migration_accumulated_depreciation_account_id',
+            'accumulated_depr_account_id',
+        ],
     ];
 
     /**
