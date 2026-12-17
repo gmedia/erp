@@ -70,9 +70,21 @@ final class CutoverDryRunReconciliationService
     private const CONTROL_SETTING_KEYS = [
         self::ROLE_AR => ['ar_control_account_id', 'migration_ar_control_account_id', 'default_ar_account_id'],
         self::ROLE_AP => ['ap_control_account_id', 'migration_ap_control_account_id', 'default_ap_account_id'],
-        self::ROLE_INVENTORY => ['inventory_account_id', 'migration_inventory_account_id', 'default_inventory_account_id'],
-        self::ROLE_FIXED_ASSET_COST => ['fixed_asset_account_id', 'migration_fixed_asset_account_id', 'asset_cost_account_id'],
-        self::ROLE_ACCUMULATED_DEPRECIATION => ['accumulated_depreciation_account_id', 'migration_accumulated_depreciation_account_id', 'accumulated_depr_account_id'],
+        self::ROLE_INVENTORY => [
+            'inventory_account_id',
+            'migration_inventory_account_id',
+            'default_inventory_account_id',
+        ],
+        self::ROLE_FIXED_ASSET_COST => [
+            'fixed_asset_account_id',
+            'migration_fixed_asset_account_id',
+            'asset_cost_account_id',
+        ],
+        self::ROLE_ACCUMULATED_DEPRECIATION => [
+            'accumulated_depreciation_account_id',
+            'migration_accumulated_depreciation_account_id',
+            'accumulated_depr_account_id',
+        ],
     ];
 
     /**
@@ -700,14 +712,50 @@ final class CutoverDryRunReconciliationService
             ]);
         } else {
             $state = match ($entityType) {
-                MigrationPresetRegistry::ENTITY_GL_OPENING_BALANCES => $this->previewGlOpeningBalances($batch, $rows, $context, $branches, $cutoverDate),
-                MigrationPresetRegistry::ENTITY_OPEN_AR_INVOICES => $this->previewOpenArInvoices($batch, $rows, $context, $branches, $cutoverDate),
-                MigrationPresetRegistry::ENTITY_OPEN_AP_BILLS => $this->previewOpenApBills($batch, $rows, $context, $branches, $cutoverDate),
-                MigrationPresetRegistry::ENTITY_OPENING_INVENTORY => $this->previewOpeningInventory($batch, $rows, $context, $companyId, $branches, $cutoverDate),
-                MigrationPresetRegistry::ENTITY_FIXED_ASSETS => $this->previewFixedAssets($batch, $rows, $context, $branches, $cutoverDate),
+                MigrationPresetRegistry::ENTITY_GL_OPENING_BALANCES => $this->previewGlOpeningBalances(
+                    $batch,
+                    $rows,
+                    $context,
+                    $branches,
+                    $cutoverDate,
+                ),
+                MigrationPresetRegistry::ENTITY_OPEN_AR_INVOICES => $this->previewOpenArInvoices(
+                    $batch,
+                    $rows,
+                    $context,
+                    $branches,
+                    $cutoverDate,
+                ),
+                MigrationPresetRegistry::ENTITY_OPEN_AP_BILLS => $this->previewOpenApBills(
+                    $batch,
+                    $rows,
+                    $context,
+                    $branches,
+                    $cutoverDate,
+                ),
+                MigrationPresetRegistry::ENTITY_OPENING_INVENTORY => $this->previewOpeningInventory(
+                    $batch,
+                    $rows,
+                    $context,
+                    $companyId,
+                    $branches,
+                    $cutoverDate,
+                ),
+                MigrationPresetRegistry::ENTITY_FIXED_ASSETS => $this->previewFixedAssets(
+                    $batch,
+                    $rows,
+                    $context,
+                    $branches,
+                    $cutoverDate,
+                ),
                 MigrationPresetRegistry::ENTITY_CUSTOMERS,
                 MigrationPresetRegistry::ENTITY_SUPPLIERS,
-                MigrationPresetRegistry::ENTITY_PRODUCTS => $this->previewMasterBatch($batch, $rows, $companyId, $branches),
+                MigrationPresetRegistry::ENTITY_PRODUCTS => $this->previewMasterBatch(
+                    $batch,
+                    $rows,
+                    $companyId,
+                    $branches,
+                ),
                 default => $this->unsupportedEntityState($entityType, $batch),
             };
         }
@@ -805,11 +853,8 @@ final class CutoverDryRunReconciliationService
 
         foreach ($rows as $row) {
             $rowNumber = (int) $row->row_number;
-            $existing = $this->existingRowErrors($row);
 
-            if ($existing !== [] || $row->status === MigrationStagingRow::STATUS_INVALID) {
-                $this->recordExistingRowErrors($state, $rowNumber, $existing);
-
+            if ($this->recordInvalidStagingRow($state, $rowNumber, $row)) {
                 continue;
             }
 
@@ -817,7 +862,7 @@ final class CutoverDryRunReconciliationService
             $accountCode = $this->stringValue($payload['account_code'] ?? null);
 
             if ($accountCode === null) {
-                $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'account_code', 'required_field', ['field' => 'account_code']);
+                $this->addRowError($state, $rowNumber, 'account_code', 'required_field', ['field' => 'account_code']);
 
                 continue;
             }
@@ -825,7 +870,7 @@ final class CutoverDryRunReconciliationService
             $account = $this->resolveAccountByCode($accountCode, $context['coa_version_id']);
 
             if ($account === null) {
-                $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'account_code', 'unknown_account', ['code' => $accountCode]);
+                $this->addRowError($state, $rowNumber, 'account_code', 'unknown_account', ['code' => $accountCode]);
 
                 continue;
             }
@@ -834,7 +879,7 @@ final class CutoverDryRunReconciliationService
             $creditResult = $this->decimalOrZero($payload['credit'] ?? null);
 
             if (! $debitResult[0] || ! $creditResult[0]) {
-                $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'debit', 'invalid_amount');
+                $this->addRowError($state, $rowNumber, 'debit', 'invalid_amount');
 
                 continue;
             }
@@ -843,7 +888,7 @@ final class CutoverDryRunReconciliationService
             $credit = $creditResult[1];
 
             if (bccomp($debit, '0.00', 2) > 0 && bccomp($credit, '0.00', 2) > 0) {
-                $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'debit', 'invalid_amount');
+                $this->addRowError($state, $rowNumber, 'debit', 'invalid_amount');
 
                 continue;
             }
@@ -851,13 +896,7 @@ final class CutoverDryRunReconciliationService
             $branchResult = $this->resolveBranch($payload, $branches);
 
             if (! $branchResult['ok']) {
-                $this->addRowError(
-                    $state['errors'],
-                    $state['error_row_numbers'],
-                    $rowNumber,
-                    'branch_code',
-                    (string) $branchResult['error'],
-                );
+                $this->addRowError($state, $rowNumber, 'branch_code', (string) $branchResult['error']);
 
                 continue;
             }
@@ -875,7 +914,7 @@ final class CutoverDryRunReconciliationService
 
             if ($role !== null) {
                 if ($context['clearing'] === null) {
-                    $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'account_code', 'clearing_account_missing');
+                    $this->addRowError($state, $rowNumber, 'account_code', 'clearing_account_missing');
 
                     continue;
                 }
@@ -883,7 +922,13 @@ final class CutoverDryRunReconciliationService
                 $targetAccount = $context['clearing'];
                 $diverted = true;
 
-                $this->recordGlControlBalance($state['branch_contributions'], $branchId, (string) $role, $debit, $credit);
+                $this->recordGlControlBalance(
+                    $state['branch_contributions'],
+                    $branchId,
+                    (string) $role,
+                    $debit,
+                    $credit,
+                );
                 $this->addContribution($state['branch_contributions'], $branchId, 'gl_diverted_debit', $debit);
                 $this->addContribution($state['branch_contributions'], $branchId, 'gl_diverted_credit', $credit);
 
@@ -905,8 +950,16 @@ final class CutoverDryRunReconciliationService
             }
 
             $trialBalanceAccumulator[$branchId] ??= ['debit' => '0.00', 'credit' => '0.00'];
-            $trialBalanceAccumulator[$branchId]['debit'] = bcadd($trialBalanceAccumulator[$branchId]['debit'], $debit, 2);
-            $trialBalanceAccumulator[$branchId]['credit'] = bcadd($trialBalanceAccumulator[$branchId]['credit'], $credit, 2);
+            $trialBalanceAccumulator[$branchId]['debit'] = bcadd(
+                $trialBalanceAccumulator[$branchId]['debit'],
+                $debit,
+                2,
+            );
+            $trialBalanceAccumulator[$branchId]['credit'] = bcadd(
+                $trialBalanceAccumulator[$branchId]['credit'],
+                $credit,
+                2,
+            );
 
             $lines[] = [
                 'account_id' => (int) $targetAccount->id,
@@ -972,8 +1025,13 @@ final class CutoverDryRunReconciliationService
     /**
      * @param  array<int, array<string, mixed>>  $contributions
      */
-    private function recordGlControlBalance(array &$contributions, int $branchId, string $role, string $debit, string $credit): void
-    {
+    private function recordGlControlBalance(
+        array &$contributions,
+        int $branchId,
+        string $role,
+        string $debit,
+        string $credit,
+    ): void {
         if ($role === self::ROLE_AR) {
             $this->addContribution($contributions, $branchId, 'gl_ar_net', bcsub($debit, $credit, 2));
         } elseif ($role === self::ROLE_AP) {
@@ -1019,17 +1077,19 @@ final class CutoverDryRunReconciliationService
 
         foreach ($rows as $row) {
             $rowNumber = (int) $row->row_number;
-            $existing = $this->existingRowErrors($row);
 
-            if ($existing !== [] || $row->status === MigrationStagingRow::STATUS_INVALID) {
-                $this->recordExistingRowErrors($state, $rowNumber, $existing);
-
+            if ($this->recordInvalidStagingRow($state, $rowNumber, $row)) {
                 continue;
             }
 
             $payload = $this->rowPayload($row);
 
-            if (! $this->requireFields($state, $rowNumber, $payload, ['invoice_number', 'customer_code', 'invoice_date', 'due_date', 'total_amount'])) {
+            if (! $this->requireFields(
+                $state,
+                $rowNumber,
+                $payload,
+                ['invoice_number', 'customer_code', 'invoice_date', 'due_date', 'total_amount'],
+            )) {
                 continue;
             }
 
@@ -1043,7 +1103,11 @@ final class CutoverDryRunReconciliationService
             $baseAmount = $resolved['base_amount'];
             $invoiceNumber = $this->stringValue($payload['invoice_number'] ?? null) ?? (string) $rowNumber;
 
-            $this->ensureBranchContribution($state['branch_contributions'], $resolved['branch'], $resolved['branch_code']);
+            $this->ensureBranchContribution(
+                $state['branch_contributions'],
+                $resolved['branch'],
+                $resolved['branch_code'],
+            );
             $this->addContribution($state['branch_contributions'], $branchId, 'subledger_ar_credit', $baseAmount);
             $this->addContribution($state['branch_contributions'], $branchId, 'open_ar_total', $baseAmount);
 
@@ -1107,17 +1171,19 @@ final class CutoverDryRunReconciliationService
 
         foreach ($rows as $row) {
             $rowNumber = (int) $row->row_number;
-            $existing = $this->existingRowErrors($row);
 
-            if ($existing !== [] || $row->status === MigrationStagingRow::STATUS_INVALID) {
-                $this->recordExistingRowErrors($state, $rowNumber, $existing);
-
+            if ($this->recordInvalidStagingRow($state, $rowNumber, $row)) {
                 continue;
             }
 
             $payload = $this->rowPayload($row);
 
-            if (! $this->requireFields($state, $rowNumber, $payload, ['bill_number', 'supplier_code', 'bill_date', 'due_date', 'total_amount'])) {
+            if (! $this->requireFields(
+                $state,
+                $rowNumber,
+                $payload,
+                ['bill_number', 'supplier_code', 'bill_date', 'due_date', 'total_amount'],
+            )) {
                 continue;
             }
 
@@ -1131,7 +1197,11 @@ final class CutoverDryRunReconciliationService
             $baseAmount = $resolved['base_amount'];
             $billNumber = $this->stringValue($payload['bill_number'] ?? null) ?? (string) $rowNumber;
 
-            $this->ensureBranchContribution($state['branch_contributions'], $resolved['branch'], $resolved['branch_code']);
+            $this->ensureBranchContribution(
+                $state['branch_contributions'],
+                $resolved['branch'],
+                $resolved['branch_code'],
+            );
             $this->addContribution($state['branch_contributions'], $branchId, 'subledger_ap_debit', $baseAmount);
             $this->addContribution($state['branch_contributions'], $branchId, 'open_ap_total', $baseAmount);
 
@@ -1170,14 +1240,21 @@ final class CutoverDryRunReconciliationService
      * @param  array<string, mixed>  $state
      * @param  array<string, mixed>  $payload
      * @param  array<int, Branch>  $branches
-     * @return array{branch: Branch, branch_id: int, branch_code: string, amount: string, rate: string, base_amount: string}|null
+     * @return array{
+     *     branch: Branch,
+     *     branch_id: int,
+     *     branch_code: string,
+     *     amount: string,
+     *     rate: string,
+     *     base_amount: string
+     * }|null
      */
     private function resolveOpenDocument(array &$state, int $rowNumber, array $payload, array $branches): ?array
     {
         $branchResult = $this->resolveBranch($payload, $branches);
 
         if (! $branchResult['ok']) {
-            $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'branch_code', (string) $branchResult['error']);
+            $this->addRowError($state, $rowNumber, 'branch_code', (string) $branchResult['error']);
 
             return null;
         }
@@ -1185,7 +1262,7 @@ final class CutoverDryRunReconciliationService
         $amount = $this->resolveOpenDocumentAmount($payload);
 
         if ($amount === null) {
-            $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'outstanding_amount', 'invalid_amount');
+            $this->addRowError($state, $rowNumber, 'outstanding_amount', 'invalid_amount');
 
             return null;
         }
@@ -1193,7 +1270,7 @@ final class CutoverDryRunReconciliationService
         $rate = $this->resolveExchangeRate($payload);
 
         if ($rate === null) {
-            $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'exchange_rate', 'invalid_exchange_rate');
+            $this->addRowError($state, $rowNumber, 'exchange_rate', 'invalid_exchange_rate');
 
             return null;
         }
@@ -1215,7 +1292,14 @@ final class CutoverDryRunReconciliationService
      * Kolom dokumen terbuka (AR/AP) yang identik; ditaruh setelah kolom khusus AR/AP.
      *
      * @param  array<string, mixed>  $payload
-     * @param  array{branch: Branch, branch_id: int, branch_code: string, amount: string, rate: string, base_amount: string}  $resolved
+     * @param  array{
+     *     branch: Branch,
+     *     branch_id: int,
+     *     branch_code: string,
+     *     amount: string,
+     *     rate: string,
+     *     base_amount: string
+     * }  $resolved
      * @return array<string, mixed>
      */
     private function openDocumentFields(array $payload, array $resolved, MigrationBatch $batch): array
@@ -1269,24 +1353,26 @@ final class CutoverDryRunReconciliationService
 
         foreach ($rows as $row) {
             $rowNumber = (int) $row->row_number;
-            $existing = $this->existingRowErrors($row);
 
-            if ($existing !== [] || $row->status === MigrationStagingRow::STATUS_INVALID) {
-                $this->recordExistingRowErrors($state, $rowNumber, $existing);
-
+            if ($this->recordInvalidStagingRow($state, $rowNumber, $row)) {
                 continue;
             }
 
             $payload = $this->rowPayload($row);
 
-            if (! $this->requireFields($state, $rowNumber, $payload, ['product_code', 'warehouse_code', 'quantity', 'unit_cost'])) {
+            if (! $this->requireFields(
+                $state,
+                $rowNumber,
+                $payload,
+                ['product_code', 'warehouse_code', 'quantity', 'unit_cost'],
+            )) {
                 continue;
             }
 
             $branchResult = $this->resolveBranch($payload, $branches);
 
             if (! $branchResult['ok']) {
-                $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'branch_code', (string) $branchResult['error']);
+                $this->addRowError($state, $rowNumber, 'branch_code', (string) $branchResult['error']);
 
                 continue;
             }
@@ -1303,7 +1389,13 @@ final class CutoverDryRunReconciliationService
                 ->first();
 
             if ($product === null) {
-                $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'product_code', 'invalid_product_reference', ['code' => $productCode]);
+                $this->addRowError(
+                    $state,
+                    $rowNumber,
+                    'product_code',
+                    'invalid_product_reference',
+                    ['code' => $productCode],
+                );
 
                 continue;
             }
@@ -1317,7 +1409,13 @@ final class CutoverDryRunReconciliationService
             ) ?? $warehouseCandidates->first();
 
             if ($warehouse === null) {
-                $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'warehouse_code', 'invalid_warehouse_reference', ['code' => $warehouseCode]);
+                $this->addRowError(
+                    $state,
+                    $rowNumber,
+                    'warehouse_code',
+                    'invalid_warehouse_reference',
+                    ['code' => $warehouseCode],
+                );
 
                 continue;
             }
@@ -1331,7 +1429,7 @@ final class CutoverDryRunReconciliationService
                     ->first();
 
                 if ($bin === null) {
-                    $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'bin_code', 'invalid_bin_reference', ['code' => $binCode]);
+                    $this->addRowError($state, $rowNumber, 'bin_code', 'invalid_bin_reference', ['code' => $binCode]);
 
                     continue;
                 }
@@ -1347,7 +1445,13 @@ final class CutoverDryRunReconciliationService
                     ->first();
 
                 if ($lot === null) {
-                    $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'lot_number', 'invalid_lot_reference', ['code' => $lotNumber]);
+                    $this->addRowError(
+                        $state,
+                        $rowNumber,
+                        'lot_number',
+                        'invalid_lot_reference',
+                        ['code' => $lotNumber],
+                    );
 
                     continue;
                 }
@@ -1362,7 +1466,13 @@ final class CutoverDryRunReconciliationService
                     ->first();
 
                 if ($serial === null) {
-                    $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'serial_number', 'invalid_serial_reference', ['code' => $serialNumber]);
+                    $this->addRowError(
+                        $state,
+                        $rowNumber,
+                        'serial_number',
+                        'invalid_serial_reference',
+                        ['code' => $serialNumber],
+                    );
 
                     continue;
                 }
@@ -1372,13 +1482,13 @@ final class CutoverDryRunReconciliationService
             $unitCost = $this->parseDecimal($payload['unit_cost'] ?? null);
 
             if ($quantity === null || bccomp($quantity, '0', 2) <= 0) {
-                $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'quantity', 'invalid_quantity');
+                $this->addRowError($state, $rowNumber, 'quantity', 'invalid_quantity');
 
                 continue;
             }
 
             if ($unitCost === null || bccomp($unitCost, '0', 2) < 0) {
-                $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'unit_cost', 'invalid_unit_cost');
+                $this->addRowError($state, $rowNumber, 'unit_cost', 'invalid_unit_cost');
 
                 continue;
             }
@@ -1468,24 +1578,26 @@ final class CutoverDryRunReconciliationService
 
         foreach ($rows as $row) {
             $rowNumber = (int) $row->row_number;
-            $existing = $this->existingRowErrors($row);
 
-            if ($existing !== [] || $row->status === MigrationStagingRow::STATUS_INVALID) {
-                $this->recordExistingRowErrors($state, $rowNumber, $existing);
-
+            if ($this->recordInvalidStagingRow($state, $rowNumber, $row)) {
                 continue;
             }
 
             $payload = $this->rowPayload($row);
 
-            if (! $this->requireFields($state, $rowNumber, $payload, ['asset_code', 'name', 'acquisition_date', 'acquisition_cost'])) {
+            if (! $this->requireFields(
+                $state,
+                $rowNumber,
+                $payload,
+                ['asset_code', 'name', 'acquisition_date', 'acquisition_cost'],
+            )) {
                 continue;
             }
 
             $branchResult = $this->resolveBranch($payload, $branches);
 
             if (! $branchResult['ok']) {
-                $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'branch_code', (string) $branchResult['error']);
+                $this->addRowError($state, $rowNumber, 'branch_code', (string) $branchResult['error']);
 
                 continue;
             }
@@ -1498,7 +1610,7 @@ final class CutoverDryRunReconciliationService
             $acquisitionCost = $this->parseDecimal($payload['acquisition_cost'] ?? null);
 
             if ($acquisitionCost === null || bccomp($acquisitionCost, '0', 2) < 0) {
-                $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'acquisition_cost', 'invalid_acquisition_cost');
+                $this->addRowError($state, $rowNumber, 'acquisition_cost', 'invalid_acquisition_cost');
 
                 continue;
             }
@@ -1510,14 +1622,19 @@ final class CutoverDryRunReconciliationService
                 if ($accumulatedRaw === null || (is_string($accumulatedRaw) && trim($accumulatedRaw) === '')) {
                     $accumulatedDepreciation = '0';
                 } else {
-                    $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'accumulated_depreciation', 'invalid_accumulated_depreciation');
+                    $this->addRowError(
+                        $state,
+                        $rowNumber,
+                        'accumulated_depreciation',
+                        'invalid_accumulated_depreciation',
+                    );
 
                     continue;
                 }
             }
 
             if (bccomp($accumulatedDepreciation, '0', 2) < 0) {
-                $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'accumulated_depreciation', 'invalid_accumulated_depreciation');
+                $this->addRowError($state, $rowNumber, 'accumulated_depreciation', 'invalid_accumulated_depreciation');
 
                 continue;
             }
@@ -1527,7 +1644,7 @@ final class CutoverDryRunReconciliationService
             $netBookValue = $this->money(bcsub($acquisitionCost, $accumulatedDepreciation, 2));
 
             if (bccomp($netBookValue, '0.00', 2) < 0) {
-                $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'accumulated_depreciation', 'negative_net_book_value');
+                $this->addRowError($state, $rowNumber, 'accumulated_depreciation', 'negative_net_book_value');
 
                 continue;
             }
@@ -1537,7 +1654,12 @@ final class CutoverDryRunReconciliationService
 
             $this->ensureBranchContribution($state['branch_contributions'], $branch, $branchCode);
             $this->addContribution($state['branch_contributions'], $branchId, 'subledger_assets_credit', $netBookValue);
-            $this->addContribution($state['branch_contributions'], $branchId, 'fixed_asset_register_nbv', $netBookValue);
+            $this->addContribution(
+                $state['branch_contributions'],
+                $branchId,
+                'fixed_asset_register_nbv',
+                $netBookValue,
+            );
 
             $state['documents'][] = [
                 'row_number' => $rowNumber,
@@ -1560,7 +1682,13 @@ final class CutoverDryRunReconciliationService
 
             if (bccomp($acquisitionCost, '0.00', 2) > 0) {
                 $lines[] = $this->simulatedLine($costAccount, $branchId, $acquisitionCost, '0.00', $memo);
-                $lines[] = $this->simulatedLine($accumulatedAccount, $branchId, '0.00', $accumulatedDepreciation, $memo);
+                $lines[] = $this->simulatedLine(
+                    $accumulatedAccount,
+                    $branchId,
+                    '0.00',
+                    $accumulatedDepreciation,
+                    $memo,
+                );
             }
 
             if (bccomp($netBookValue, '0.00', 2) > 0) {
@@ -1604,11 +1732,8 @@ final class CutoverDryRunReconciliationService
 
         foreach ($rows as $row) {
             $rowNumber = (int) $row->row_number;
-            $existing = $this->existingRowErrors($row);
 
-            if ($existing !== [] || $row->status === MigrationStagingRow::STATUS_INVALID) {
-                $this->recordExistingRowErrors($state, $rowNumber, $existing);
-
+            if ($this->recordInvalidStagingRow($state, $rowNumber, $row)) {
                 continue;
             }
 
@@ -1623,7 +1748,7 @@ final class CutoverDryRunReconciliationService
 
             if (isset($seenCodes[$codeKey])) {
                 $duplicateCodes[] = $code;
-                $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, $codeField, 'duplicate_code', ['code' => $code]);
+                $this->addRowError($state, $rowNumber, $codeField, 'duplicate_code', ['code' => $code]);
 
                 continue;
             }
@@ -1636,7 +1761,7 @@ final class CutoverDryRunReconciliationService
                 $branchResult = $this->resolveBranch($payload, $branches);
 
                 if (! $branchResult['ok']) {
-                    $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'branch_code', (string) $branchResult['error']);
+                    $this->addRowError($state, $rowNumber, 'branch_code', (string) $branchResult['error']);
 
                     continue;
                 }
@@ -1645,7 +1770,7 @@ final class CutoverDryRunReconciliationService
             if ($entityType === MigrationPresetRegistry::ENTITY_PRODUCTS) {
                 if (Product::query()->where('code', $code)->exists()) {
                     $duplicateCodes[] = $code;
-                    $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, $codeField, 'duplicate_code', ['code' => $code]);
+                    $this->addRowError($state, $rowNumber, $codeField, 'duplicate_code', ['code' => $code]);
 
                     continue;
                 }
@@ -1653,7 +1778,13 @@ final class CutoverDryRunReconciliationService
                 $categoryName = $this->stringValue($payload['category_name'] ?? null);
 
                 if ($categoryName !== null && ! ProductCategory::query()->where('name', $categoryName)->exists()) {
-                    $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'category_name', 'invalid_category_reference', ['name' => $categoryName]);
+                    $this->addRowError(
+                        $state,
+                        $rowNumber,
+                        'category_name',
+                        'invalid_category_reference',
+                        ['name' => $categoryName],
+                    );
 
                     continue;
                 }
@@ -1661,7 +1792,13 @@ final class CutoverDryRunReconciliationService
                 $unitName = $this->stringValue($payload['unit_name'] ?? null);
 
                 if ($unitName !== null && ! Unit::query()->where('name', $unitName)->exists()) {
-                    $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'unit_name', 'invalid_unit_reference', ['name' => $unitName]);
+                    $this->addRowError(
+                        $state,
+                        $rowNumber,
+                        'unit_name',
+                        'invalid_unit_reference',
+                        ['name' => $unitName],
+                    );
 
                     continue;
                 }
@@ -1675,7 +1812,7 @@ final class CutoverDryRunReconciliationService
                         : Supplier::query()->where('email', $email)->exists();
 
                     if (isset($seenEmails[$emailKey]) || $exists) {
-                        $this->addRowError($state['errors'], $state['error_row_numbers'], $rowNumber, 'email', 'duplicate_email', ['email' => $email]);
+                        $this->addRowError($state, $rowNumber, 'email', 'duplicate_email', ['email' => $email]);
 
                         continue;
                     }
@@ -1964,14 +2101,7 @@ final class CutoverDryRunReconciliationService
 
         foreach ($fields as $field) {
             if ($this->stringValue($payload[$field] ?? null) === null) {
-                $this->addRowError(
-                    $state['errors'],
-                    $state['error_row_numbers'],
-                    $rowNumber,
-                    $field,
-                    'required_field',
-                    ['field' => $field],
-                );
+                $this->addRowError($state, $rowNumber, $field, 'required_field', ['field' => $field]);
                 $valid = false;
             }
         }
@@ -2051,25 +2181,36 @@ final class CutoverDryRunReconciliationService
     }
 
     /**
-     * @param  list<array<string, mixed>>  $errors
-     * @param  array<int, bool>  $errorRowNumbers
+     * Catat error staging bawaan baris; true berarti baris tidak valid dan dilewati oleh pemanggil.
+     *
+     * @param  array<string, mixed>  $state
+     */
+    private function recordInvalidStagingRow(array &$state, int $rowNumber, MigrationStagingRow $row): bool
+    {
+        $existing = $this->existingRowErrors($row);
+
+        if ($existing === [] && $row->status !== MigrationStagingRow::STATUS_INVALID) {
+            return false;
+        }
+
+        $this->recordExistingRowErrors($state, $rowNumber, $existing);
+
+        return true;
+    }
+
+    /**
+     * @param  array<string, mixed>  $state
      * @param  array<string, mixed>  $replace
      */
-    private function addRowError(
-        array &$errors,
-        array &$errorRowNumbers,
-        int $rowNumber,
-        ?string $field,
-        string $code,
-        array $replace = [],
-    ): void {
-        $errors[] = [
+    private function addRowError(array &$state, int $rowNumber, ?string $field, string $code, array $replace = []): void
+    {
+        $state['errors'][] = [
             'row_number' => $rowNumber,
             'field' => $field,
             'code' => $code,
             'message' => __('data_migration.dry_run.' . $code, $replace),
         ];
-        $errorRowNumbers[$rowNumber] = true;
+        $state['error_row_numbers'][$rowNumber] = true;
     }
 
     /**
