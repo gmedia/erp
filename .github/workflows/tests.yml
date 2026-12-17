@@ -37,6 +37,8 @@ jobs:
       e2e_mode: ${{ steps.affected.outputs.e2e_mode }}
       e2e_shards: ${{ steps.affected.outputs.e2e_shards }}
       e2e_shard_total: ${{ steps.affected.outputs.e2e_shard_total }}
+      has_quarantine: ${{ steps.affected.outputs.has_quarantine }}
+      mobile_needed: ${{ steps.affected.outputs.mobile_needed }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -66,13 +68,24 @@ jobs:
         run: |
           set -uo pipefail
           out() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
+          # Even in full mode, skip the quarantine runner when no specs are listed.
+          quarantine_available() {
+            if bash scripts/ci/e2e-select.sh --mode quarantine | grep -q .; then
+              echo true
+            else
+              echo false
+            fi
+          }
           # Default to full so a failed/empty mapper step can never silently skip Pest or E2E.
           out full_pest true; out full_e2e true; out pest_groups '[]'; out e2e_dirs '[]'; out pest_mode full
           out tier core; out e2e_mode full; out pest_shards '[1,2,3,4,5,6,7,8,9,10,11,12]'
           out e2e_shards '[1,2,3,4,5,6,7,8,9,10]'; out e2e_shard_total 10
+          out has_quarantine true; out mobile_needed true
           full() {
             out full_pest true; out full_e2e true; out pest_mode full; out tier core; out e2e_mode full; out pest_shards '[1,2,3,4,5,6,7,8,9,10,11,12]'
             out e2e_shards '[1,2,3,4,5,6,7,8,9,10]'; out e2e_shard_total 10
+            out has_quarantine true; out mobile_needed true
+            out has_quarantine "$(quarantine_available)"
             echo "Affected-tests: FULL ($1)" >> "$GITHUB_STEP_SUMMARY"
           }
           if [ "${FORCE_FULL:-}" = "1" ]; then full "CI_FORCE_FULL=1"; exit 0; fi
@@ -99,6 +112,7 @@ jobs:
             $e2eMode = $fullE2e ? "full" : ($tier === "docs" ? "none" : "selective");
             // Selective E2E with no resolvable dir is not safe: escalate to core.
             if ($e2eMode === "selective" && $e2eDirs === []) { $e2eMode = "full"; $tier = "core"; }
+            $mobileNeeded = !$fullE2e && array_key_exists("mobile_needed", $d) ? (bool) $d["mobile_needed"] : ($tier !== "docs");
             echo "full_pest=" . ($fullPest ? "true" : "false") . "\n";
             echo "full_e2e=" . ($fullE2e ? "true" : "false") . "\n";
             echo "pest_groups=" . json_encode($groups) . "\n";
@@ -121,6 +135,7 @@ jobs:
             echo "e2e_mode=" . $e2eMode . "\n";
             echo "e2e_shards=" . json_encode($e2eShards) . "\n";
             echo "e2e_shard_total=" . $e2eShardTotal . "\n";
+            echo "mobile_needed=" . ($mobileNeeded ? "true" : "false") . "\n";
           ' | tee /tmp/affected-output.txt >> "$GITHUB_OUTPUT"
           MODE=$(sed -n 's/^pest_mode=//p' /tmp/affected-output.txt)
           TIER=$(sed -n 's/^tier=//p' /tmp/affected-output.txt)
@@ -130,6 +145,7 @@ jobs:
             echo "- tier: **${TIER}** → pest_mode: **${MODE}**, e2e_mode: **${E2E}**"
             echo '```json'; cat /tmp/affected.json; echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          echo "has_quarantine=$(quarantine_available)" >> "$GITHUB_OUTPUT"
 
   dependency-audit:
     name: Dependency audit
@@ -411,8 +427,16 @@ jobs:
           tools: composer:v2
           coverage: none
 
-      - name: Setup Node.js
+      - name: Cache production Vite build
+        id: vite-build
         if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: public/build
+          key: ${{ runner.os }}-vite-prod-${{ hashFiles('package-lock.json', 'vite.config.*', 'tsconfig*.json', 'components.json', 'resources/js/**', 'resources/css/**', 'lang/**') }}
+
+      - name: Setup Node.js
+        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' && steps.vite-build.outputs.cache-hit != 'true' }}
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '20'
@@ -454,7 +478,7 @@ jobs:
           echo "::endgroup::"
 
       - name: Cache npm dependencies
-        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
+        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' && steps.vite-build.outputs.cache-hit != 'true' }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.npm
@@ -463,7 +487,7 @@ jobs:
 
       # node_modules is bind-mounted into Sail, so one runner install serves both sides.
       - name: Install Node dependencies
-        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
+        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' && steps.vite-build.outputs.cache-hit != 'true' }}
         run: npm ci --prefer-offline --no-audit --fund=false
 
       - name: Configure MinIO bucket
@@ -482,7 +506,7 @@ jobs:
         run: ./vendor/bin/sail artisan config:clear
 
       - name: Build assets
-        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
+        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' && steps.vite-build.outputs.cache-hit != 'true' }}
         run: npm run build
 
       - name: Skip tests (no affected Pest groups)
@@ -672,19 +696,6 @@ jobs:
         if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
         run: composer install --no-interaction --prefer-dist --optimize-autoloader
 
-      - name: Pull CI Sail image
-        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
-        shell: bash
-        timeout-minutes: 5
-        run: |
-          bash scripts/ci/pull-sail-image.sh
-
-      - name: Start Sail
-        if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
-        run: |
-          docker volume rm erp_sail-mariadb 2>/dev/null || true
-          ./vendor/bin/sail up -d --wait
-
       - name: Download Pest coverage shards
         if: ${{ (needs.changes.outputs.pest_mode || 'full') != 'none' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -718,7 +729,7 @@ jobs:
               exit 1
             fi
           fi
-          ./vendor/bin/sail php "$MERGE_SCRIPT" coverage.xml coverage-shard-*.cov
+          php -d memory_limit=2G "$MERGE_SCRIPT" coverage.xml coverage-shard-*.cov
           test -s coverage.xml || { echo "::error::coverage.xml tidak terbentuk atau kosong"; exit 1; }
           ls -la coverage.xml
 
@@ -752,13 +763,6 @@ jobs:
             -Dsonar.organization=gmedia
             -Dsonar.projectKey=gmedia_erp
             -Dsonar.cpd.exclusions=app/Models/**,tests/**,database/seeders/**,database/factories/**,docs/**
-
-      - name: Stop Sail
-        if: always()
-        run: |
-          if [ -x ./vendor/bin/sail ]; then
-            ./vendor/bin/sail down -v
-          fi
 
   e2e:
     name: Playwright E2E via Sail (shard ${{ matrix.shard }}/10)
@@ -880,11 +884,22 @@ jobs:
       - name: Install Playwright browsers
         run: bash scripts/ci-install-playwright.sh
 
+      - name: Cache E2E Vite build
+        id: vite-e2e-build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: public/build
+          key: ${{ runner.os }}-vite-e2e-${{ hashFiles('package-lock.json', 'vite.config.*', 'tsconfig*.json', 'components.json', 'resources/js/**', 'resources/css/**', 'lang/**') }}
+
       # Seam test (window.__erpOffline) hanya dipasang bila VITE_E2E=1; build produksi tidak memuatnya.
       - name: Build E2E assets (VITE_E2E=1)
+        if: steps.vite-e2e-build.outputs.cache-hit != 'true'
         env:
           VITE_E2E: '1'
         run: npm run build
+
+      - name: E2E selection self-test
+        run: bash scripts/ci/e2e-select.sh --self-test
 
       - name: Select E2E specs
         id: select
@@ -896,7 +911,7 @@ jobs:
           # Only an explicit "selective" narrows the run. Anything else (including an
           # empty output from a failed `changes` job) falls back to the full suite.
           if [ "$E2E_MODE" = "selective" ]; then MODE=selective; else MODE=full; fi
-          bash scripts/ci/e2e-select.sh --mode "$MODE" --dirs "$E2E_DIRS" > /tmp/e2e-specs.txt
+          bash scripts/ci/e2e-select.sh --mode "$MODE" --dirs "$E2E_DIRS" --shard "${{ matrix.shard }}/${{ needs.changes.outputs.e2e_shard_total || '10' }}" > /tmp/e2e-specs.txt
           N=$(grep -c . /tmp/e2e-specs.txt || true)
           echo "E2E mode=${MODE} specs=${N}"
           { echo "### E2E selection"; echo "- mode: **${MODE}** (tier: ${{ needs.changes.outputs.tier }})"; echo "- specs: ${N}"; } >> "$GITHUB_STEP_SUMMARY"
@@ -907,7 +922,7 @@ jobs:
         run: |
           mapfile -t SPECS < /tmp/e2e-specs.txt
           echo "E2E specs (${#SPECS[@]})"
-          VITE_E2E=1 npx playwright test "${SPECS[@]}" --shard=${{ matrix.shard }}/${{ needs.changes.outputs.e2e_shard_total || '10' }} --reporter=line --retries=1
+          VITE_E2E=1 npx playwright test "${SPECS[@]}" --reporter=line --retries=1
 
       - name: Upload Playwright report
         if: failure()
@@ -964,7 +979,7 @@ jobs:
   quarantine:
     name: E2E quarantine (non-blocking)
     needs: [changes, quarantine_guard]
-    if: ${{ !cancelled() && needs.quarantine_guard.result == 'success' }}
+    if: ${{ !cancelled() && needs.quarantine_guard.result == 'success' && needs.changes.outputs.has_quarantine != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     # Informational only: flaky specs run and report, but never block the merge.
@@ -1086,7 +1101,7 @@ jobs:
   mobile_android:
     name: Android debug build
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.tier != 'docs' }}
+    if: ${{ !cancelled() && needs.changes.outputs.tier != 'docs' && needs.changes.outputs.mobile_needed != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -1216,9 +1231,9 @@ jobs:
           # otherwise the required aggregate check would fail every docs-only PR.
           if [[ "$e2e_result" == "skipped" && "${{ needs.changes.outputs.e2e_mode }}" == "none" ]]; then e2e_result="success"; fi
           mobile_result="${{ needs.mobile_android.result }}"
-          # mobile_android is skipped only for the docs tier. Count that as a pass,
-          # matching e2e above, so docs-only PRs still pass the aggregate check.
-          if [[ "$mobile_result" == "skipped" && "${{ needs.changes.outputs.tier }}" == "docs" ]]; then mobile_result="success"; fi
+          # mobile_android is skipped for the docs tier or when the mapper says no
+          # mobile inputs changed. Count that as a pass, matching e2e above.
+          if [[ "$mobile_result" == "skipped" && ( "${{ needs.changes.outputs.tier }}" == "docs" || "${{ needs.changes.outputs.mobile_needed }}" == "false" ) ]]; then mobile_result="success"; fi
 
           if [[ "$quality_result" == "success" ]]; then
             echo "✅ quality=success"
