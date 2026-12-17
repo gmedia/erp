@@ -95,7 +95,7 @@ export const MonthlyTrendChart = memo<MonthlyTrendChartProps>(
             <Card className="w-full">
                 <CardHeader className="pb-2">
                     <div className="flex items-center justify-between">
-                        <CardTitle>
+                        <CardTitle className="text-base font-semibold">
                             {t('financialDashboard.revenue_vs_expenses')}
                         </CardTitle>
                         <div className="flex items-center space-x-4 text-sm">

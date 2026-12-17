@@ -416,13 +416,13 @@ test.describe('HRM shift scheduling UI', () => {
             .getByRole('option', { name: /^(Menunggu|Pending)$/ })
             .click();
 
-        const row = page
-            .getByRole('row')
-            .filter({ hasText: swapReason })
-            .filter({ hasText: workDate });
+        const row = page.getByRole('row').filter({ hasText: swapReason });
 
         await expect(row).toBeVisible({ timeout: 15_000 });
-        await row.getByRole('button', { name: /^(Setujui|Approve)$/ }).click();
+        await row.getByRole('button', { name: /^(Aksi|Actions)$/ }).click();
+        await page
+            .getByRole('menuitem', { name: /^(Setujui|Approve)$/ })
+            .click();
 
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible();
@@ -454,8 +454,7 @@ test.describe('HRM shift scheduling UI', () => {
 
         const decidedRow = page
             .getByRole('row')
-            .filter({ hasText: swapReason })
-            .filter({ hasText: workDate });
+            .filter({ hasText: swapReason });
 
         await expect(decidedRow.getByText(/Disetujui|Approved/)).toBeVisible({
             timeout: 15_000,

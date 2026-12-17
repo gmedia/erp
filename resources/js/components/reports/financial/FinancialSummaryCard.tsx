@@ -19,12 +19,10 @@ type FinancialStatusBadgeProps = {
 
 type FinancialSummaryCardProps = {
     description: ReactNode;
-    isPositive: boolean;
     status: ReactNode;
     children: ReactNode;
     className?: string;
     contentClassName?: string;
-    hideStatusBorder?: boolean;
 };
 
 export function FinancialStatusBadge({
@@ -35,11 +33,8 @@ export function FinancialStatusBadge({
 }: Readonly<FinancialStatusBadgeProps>) {
     return (
         <Badge
-            variant={isPositive ? 'secondary' : 'destructive'}
-            className={cn(
-                isPositive && 'border-success/30 bg-success/10 text-success',
-                className,
-            )}
+            variant={isPositive ? 'success' : 'destructive-soft'}
+            className={className}
         >
             {isPositive ? positiveLabel : negativeLabel}
         </Badge>
@@ -48,31 +43,19 @@ export function FinancialStatusBadge({
 
 export function FinancialSummaryCard({
     description,
-    isPositive,
     status,
     children,
     className,
     contentClassName,
-    hideStatusBorder = false,
 }: Readonly<FinancialSummaryCardProps>) {
     const { t } = useTranslation();
 
     return (
-        <Card
-            className={cn(
-                'overflow-hidden',
-                !hideStatusBorder &&
-                    cn(
-                        'border-t-4',
-                        isPositive ? 'border-success' : 'border-destructive',
-                    ),
-                className,
-            )}
-        >
-            <CardHeader className="bg-muted/15">
+        <Card className={cn('overflow-hidden', className)}>
+            <CardHeader>
                 <div className="flex items-start justify-between gap-3">
                     <div className="space-y-1">
-                        <CardTitle className="text-base">
+                        <CardTitle className="text-base font-semibold">
                             {t('reports.financial.summary')}
                         </CardTitle>
                         <CardDescription className="text-xs">

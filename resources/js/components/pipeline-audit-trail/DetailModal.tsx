@@ -54,7 +54,7 @@ export function DetailModal({
             onClose={() => onOpenChange(false)}
             title="Audit Trail Detail"
             description="View complete transition details and metadata for this audit trail record."
-            contentClassName="flex max-h-[90vh] max-w-3xl flex-col"
+            contentClassName="max-w-3xl"
             hideFooter
         >
             <ScrollArea className="flex-1 pr-4">

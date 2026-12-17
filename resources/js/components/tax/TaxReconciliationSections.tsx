@@ -159,19 +159,19 @@ export function TaxReconciliationWithholdingTable({
                             fallback="Tax type"
                         />
                     </TableHead>
-                    <TableHead className="h-9 px-4 text-right text-xs font-medium text-muted-foreground">
+                    <TableHead className="h-9 px-4 text-right text-xs font-medium text-muted-foreground tabular-nums">
                         <TranslatedText
                             k="tax_reconciliation.col.slip_count"
                             fallback="Slips"
                         />
                     </TableHead>
-                    <TableHead className="h-9 px-4 text-right text-xs font-medium text-muted-foreground">
+                    <TableHead className="h-9 px-4 text-right text-xs font-medium text-muted-foreground tabular-nums">
                         <TranslatedText
                             k="tax_reconciliation.col.dpp"
                             fallback="DPP"
                         />
                     </TableHead>
-                    <TableHead className="h-9 px-4 text-right text-xs font-medium text-muted-foreground">
+                    <TableHead className="h-9 px-4 text-right text-xs font-medium text-muted-foreground tabular-nums">
                         <TranslatedText
                             k="tax_reconciliation.col.withholding"
                             fallback="Withholding"

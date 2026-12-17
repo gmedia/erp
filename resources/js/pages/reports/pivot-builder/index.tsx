@@ -1,9 +1,9 @@
 import { FilterDatePicker } from '@/components/common/FilterDatePicker';
+import { PageBanner } from '@/components/common/PageBanner';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -14,6 +14,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Switch } from '@/components/ui/switch';
 import {
     Table,
     TableBody,
@@ -438,7 +439,7 @@ export default function PivotBuilderPage() {
                             <div className="grid gap-2">
                                 <Label>{t('pivot_bi.dataset')}</Label>
                                 {datasetsQuery.isLoading ? (
-                                    <Skeleton className="h-9 w-full" />
+                                    <Skeleton className="h-8 w-full" />
                                 ) : (
                                     <Select
                                         value={dataset}
@@ -638,28 +639,28 @@ export default function PivotBuilderPage() {
                                         </div>
                                     ))}
                                 </div>
-
-                                <div className="flex flex-wrap items-center gap-2">
-                                    {canRun && (
-                                        <Button
-                                            type="button"
-                                            onClick={runPreview}
-                                            disabled={!isReady || running}
-                                        >
-                                            <Play className="mr-2 size-4" />
-                                            {running
-                                                ? t('pivot_bi.running')
-                                                : t('pivot_bi.preview')}
-                                        </Button>
-                                    )}
-                                    {!isReady && dataset !== '' && (
-                                        <span className="text-sm text-muted-foreground">
-                                            {t('pivot_bi.not_ready')}
-                                        </span>
-                                    )}
-                                </div>
                             </>
                         )}
+
+                        <div className="flex flex-wrap items-center gap-2">
+                            {canRun && (
+                                <Button
+                                    type="button"
+                                    onClick={runPreview}
+                                    disabled={!isReady || running}
+                                >
+                                    <Play className="mr-2 size-4" />
+                                    {running
+                                        ? t('pivot_bi.running')
+                                        : t('pivot_bi.preview')}
+                                </Button>
+                            )}
+                            {!isReady && dataset !== '' && (
+                                <span className="text-sm text-muted-foreground">
+                                    {t('pivot_bi.not_ready')}
+                                </span>
+                            )}
+                        </div>
                     </CardContent>
                 </Card>
 
@@ -712,12 +713,10 @@ export default function PivotBuilderPage() {
                             </div>
 
                             <div className="flex items-center gap-2">
-                                <Checkbox
+                                <Switch
                                     id="pivot-definition-shared"
                                     checked={definitionShared}
-                                    onCheckedChange={(checked) =>
-                                        setDefinitionShared(checked === true)
-                                    }
+                                    onCheckedChange={setDefinitionShared}
                                 />
                                 <Label htmlFor="pivot-definition-shared">
                                     {t('pivot_bi.shared')}
@@ -752,7 +751,7 @@ export default function PivotBuilderPage() {
                                 {canDelete && selectedDefinition !== '' && (
                                     <Button
                                         type="button"
-                                        variant="destructive"
+                                        variant="destructive-soft"
                                         disabled={deleting}
                                         onClick={deleteDefinition}
                                     >
@@ -786,12 +785,7 @@ export default function PivotBuilderPage() {
                         )}
 
                         {!running && runError && (
-                            <div
-                                role="alert"
-                                className="rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive"
-                            >
-                                {runError}
-                            </div>
+                            <PageBanner tone="destructive" title={runError} />
                         )}
 
                         {!running && !runError && !result && (
@@ -984,7 +978,7 @@ function PivotPreviewTable({
             ?.metrics[metric] ?? '-';
 
     return (
-        <div className="overflow-x-auto">
+        <>
             <Table>
                 <TableHeader>
                     <TableRow>
@@ -1062,6 +1056,6 @@ function PivotPreviewTable({
                     {columnsEmptyLabel}
                 </p>
             )}
-        </div>
+        </>
     );
 }

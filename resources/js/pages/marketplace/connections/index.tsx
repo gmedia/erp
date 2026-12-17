@@ -186,6 +186,44 @@ export default function MarketplaceConnectionsPage() {
         return actions;
     };
 
+    const renderActions = (connection: MarketplaceConnection) => (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t('page.marketplace_connections.actions')}
+                >
+                    <MoreHorizontal className="size-4" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+                <DropdownMenuLabel>
+                    {t('page.marketplace_connections.actions')}
+                </DropdownMenuLabel>
+                {buildRowActions(connection).map((action) =>
+                    action.to ? (
+                        <DropdownMenuItem key={action.key} asChild>
+                            <Link to={action.to}>{action.label}</Link>
+                        </DropdownMenuItem>
+                    ) : (
+                        <DropdownMenuItem
+                            key={action.key}
+                            className={
+                                action.destructive
+                                    ? 'text-destructive-foreground focus:text-destructive-foreground'
+                                    : undefined
+                            }
+                            onClick={action.onClick}
+                        >
+                            {action.label}
+                        </DropdownMenuItem>
+                    ),
+                )}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+
     const handleSubmit = (values: MarketplaceConnectionFormValues) => {
         saveMutation.mutate({
             ulid: editing?.ulid,
@@ -210,7 +248,7 @@ export default function MarketplaceConnectionsPage() {
                     },
                 ]}
             >
-                <div className="flex w-full min-w-0 flex-col gap-3 overflow-x-auto p-4 max-md:gap-0.5 max-md:px-2 max-md:py-1">
+                <div className="flex w-full min-w-0 flex-col gap-3 p-4 max-md:gap-0.5 max-md:px-2 max-md:py-1">
                     <PageHeader
                         title={pageTitle}
                         description={t(
@@ -329,7 +367,7 @@ export default function MarketplaceConnectionsPage() {
                         )}
                     </div>
 
-                    <div className="rounded-xl bg-card">
+                    <div className="hidden rounded-xl bg-card md:block">
                         <Table>
                             <TableHeader>
                                 <TableRow>
@@ -431,68 +469,7 @@ export default function MarketplaceConnectionsPage() {
                                             </TableCell>
                                             {hasRowActions && (
                                                 <TableCell className="sticky right-0 bg-card text-right">
-                                                    <DropdownMenu>
-                                                        <DropdownMenuTrigger
-                                                            asChild
-                                                        >
-                                                            <Button
-                                                                variant="ghost"
-                                                                size="icon"
-                                                                aria-label={t(
-                                                                    'page.marketplace_connections.actions',
-                                                                )}
-                                                            >
-                                                                <MoreHorizontal className="size-4" />
-                                                            </Button>
-                                                        </DropdownMenuTrigger>
-                                                        <DropdownMenuContent align="end">
-                                                            <DropdownMenuLabel>
-                                                                {t(
-                                                                    'page.marketplace_connections.actions',
-                                                                )}
-                                                            </DropdownMenuLabel>
-                                                            {buildRowActions(
-                                                                connection,
-                                                            ).map((action) =>
-                                                                action.to ? (
-                                                                    <DropdownMenuItem
-                                                                        key={
-                                                                            action.key
-                                                                        }
-                                                                        asChild
-                                                                    >
-                                                                        <Link
-                                                                            to={
-                                                                                action.to
-                                                                            }
-                                                                        >
-                                                                            {
-                                                                                action.label
-                                                                            }
-                                                                        </Link>
-                                                                    </DropdownMenuItem>
-                                                                ) : (
-                                                                    <DropdownMenuItem
-                                                                        key={
-                                                                            action.key
-                                                                        }
-                                                                        className={
-                                                                            action.destructive
-                                                                                ? 'text-destructive-foreground focus:text-destructive-foreground'
-                                                                                : undefined
-                                                                        }
-                                                                        onClick={
-                                                                            action.onClick
-                                                                        }
-                                                                    >
-                                                                        {
-                                                                            action.label
-                                                                        }
-                                                                    </DropdownMenuItem>
-                                                                ),
-                                                            )}
-                                                        </DropdownMenuContent>
-                                                    </DropdownMenu>
+                                                    {renderActions(connection)}
                                                 </TableCell>
                                             )}
                                         </TableRow>
@@ -500,6 +477,87 @@ export default function MarketplaceConnectionsPage() {
                                 )}
                             </TableBody>
                         </Table>
+                    </div>
+
+                    <div
+                        className="grid gap-2 md:hidden"
+                        data-testid="marketplace-connection-cards"
+                    >
+                        {tableStateMessage !== null ? (
+                            <div className="rounded-xl bg-card p-6 text-center text-sm text-muted-foreground">
+                                {tableStateMessage}
+                            </div>
+                        ) : (
+                            connections.map((connection) => (
+                                <article
+                                    key={connection.ulid}
+                                    className="min-w-0 rounded-xl bg-card p-4"
+                                >
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0 flex-1 space-y-0.5">
+                                            <Link
+                                                to={`/marketplace/connections/${connection.ulid}`}
+                                                className="block truncate font-medium hover:underline"
+                                            >
+                                                {connection.name}
+                                            </Link>
+                                            <p className="truncate text-xs text-muted-foreground">
+                                                {connection.branch?.name ??
+                                                    connection.company?.name ??
+                                                    t(
+                                                        'page.marketplace_connections.not_set',
+                                                    )}
+                                            </p>
+                                        </div>
+                                        {hasRowActions && (
+                                            <div className="shrink-0">
+                                                {renderActions(connection)}
+                                            </div>
+                                        )}
+                                    </div>
+                                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                        <Badge variant="outline">
+                                            {t(
+                                                providerLabelKey(
+                                                    connection.provider,
+                                                ),
+                                            )}
+                                        </Badge>
+                                        <Badge
+                                            variant={
+                                                connection.is_active
+                                                    ? 'success'
+                                                    : 'secondary'
+                                            }
+                                        >
+                                            {connection.is_active
+                                                ? t(
+                                                      'page.marketplace_connections.status_active',
+                                                  )
+                                                : t(
+                                                      'page.marketplace_connections.status_inactive',
+                                                  )}
+                                        </Badge>
+                                    </div>
+                                    <dl className="mt-3 flex items-baseline justify-between gap-3 text-xs">
+                                        <dt className="shrink-0 text-muted-foreground">
+                                            {t(
+                                                'page.marketplace_connections.last_synced_label',
+                                            )}
+                                        </dt>
+                                        <dd className="min-w-0 truncate text-right text-muted-foreground tabular-nums">
+                                            {connection.last_synced_at
+                                                ? formatDateTime(
+                                                      connection.last_synced_at,
+                                                  )
+                                                : t(
+                                                      'page.marketplace_connections.never_synced',
+                                                  )}
+                                        </dd>
+                                    </dl>
+                                </article>
+                            ))
+                        )}
                     </div>
 
                     <DataTablePagination

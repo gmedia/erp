@@ -24,8 +24,13 @@ import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
-import { createActionsColumn, createTextColumn } from '@/utils/columns';
+import {
+    createActionsColumn,
+    createSortingHeader,
+    createTextColumn,
+} from '@/utils/columns';
 import { parseApiError } from '@/utils/errorHandling';
+import { formatDateTime, formatNumber } from '@/utils/formatters';
 
 const STATUS_VARIANTS: Record<
     string,
@@ -134,6 +139,7 @@ export default function WmsPickWavesPage() {
                 accessorKey: 'wave_number',
                 label: t('page.wms_pick_waves.wave_number'),
                 primary: true,
+                mobile: 'title',
                 description: (wave) =>
                     wave.warehouse
                         ? `${wave.warehouse.code ?? ''} ${wave.warehouse.name}`.trim()
@@ -142,7 +148,11 @@ export default function WmsPickWavesPage() {
             {
                 id: 'status',
                 header: t('page.wms_pick_waves.status'),
-                meta: { headerLabel: t('page.wms_pick_waves.status') },
+                meta: {
+                    headerLabel: t('page.wms_pick_waves.status'),
+                    mobile: 'badge',
+                    mobileLabel: t('page.wms_pick_waves.status'),
+                },
                 cell: ({ row }) => (
                     <WaveStatusBadge status={row.original.status} />
                 ),
@@ -150,7 +160,11 @@ export default function WmsPickWavesPage() {
             {
                 id: 'picking_mode',
                 header: t('page.wms_pick_waves.picking_mode'),
-                meta: { headerLabel: t('page.wms_pick_waves.picking_mode') },
+                meta: {
+                    headerLabel: t('page.wms_pick_waves.picking_mode'),
+                    mobile: 'badge',
+                    mobileLabel: t('page.wms_pick_waves.picking_mode'),
+                },
                 cell: ({ row }) => (
                     <Badge variant="secondary">
                         {t(
@@ -159,15 +173,56 @@ export default function WmsPickWavesPage() {
                     </Badge>
                 ),
             },
-            createTextColumn<PickWave>({
+            {
                 accessorKey: 'tasks_count',
-                label: t('page.wms_pick_waves.tasks'),
-            }),
-            createTextColumn<PickWave>({
+                ...createSortingHeader(t('page.wms_pick_waves.tasks'), {
+                    align: 'right',
+                }),
+                meta: {
+                    headerLabel: t('page.wms_pick_waves.tasks'),
+                    numeric: true,
+                    mobile: 'detail',
+                    mobileLabel: t('page.wms_pick_waves.tasks'),
+                },
+                cell: ({ row }) => (
+                    <div className="text-right tabular-nums">
+                        {formatNumber(row.original.tasks_count ?? 0)}
+                    </div>
+                ),
+            },
+            {
                 accessorKey: 'created_at',
-                label: t('page.wms_pick_waves.created_at'),
-                description: (wave) => wave.released_at ?? undefined,
-            }),
+                ...createSortingHeader(t('page.wms_pick_waves.created_at')),
+                meta: {
+                    headerLabel: t('page.wms_pick_waves.created_at'),
+                    mobile: 'detail',
+                    mobileLabel: t('page.wms_pick_waves.created_at'),
+                },
+                cell: ({ row }) => {
+                    const createdAt = formatDateTime(row.original.created_at, {
+                        fallback: '—',
+                    });
+                    const releasedAt = formatDateTime(
+                        row.original.released_at,
+                        { fallback: '—' },
+                    );
+
+                    return (
+                        <div className="max-w-56 min-w-0">
+                            <div className="truncate" title={createdAt}>
+                                {createdAt}
+                            </div>
+                            <div
+                                className="truncate text-xs text-muted-foreground"
+                                title={releasedAt}
+                            >
+                                {t('page.wms_pick_waves.released_at')}:{' '}
+                                {releasedAt}
+                            </div>
+                        </div>
+                    );
+                },
+            },
             createActionsColumn<PickWave>({
                 onView: (wave) => navigate(`/wms/pick-waves/${wave.ulid}/scan`),
             }),

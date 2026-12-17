@@ -47,13 +47,13 @@ function getChangeBadge(change: number, isExpenseOrLiability: boolean = false) {
     const isNegative = change < 0;
     const isNeutral = change === 0;
 
-    let variant: 'default' | 'destructive' | 'secondary' = 'secondary';
+    let variant: 'success' | 'destructive-soft' | 'secondary' = 'secondary';
     if (isExpenseOrLiability) {
-        if (isPositive) variant = 'destructive';
-        if (isNegative) variant = 'default';
+        if (isPositive) variant = 'destructive-soft';
+        if (isNegative) variant = 'success';
     } else {
-        if (isPositive) variant = 'default';
-        if (isNegative) variant = 'destructive';
+        if (isPositive) variant = 'success';
+        if (isNegative) variant = 'destructive-soft';
     }
 
     if (isNeutral) variant = 'secondary';
@@ -107,7 +107,7 @@ export const SummaryCards = memo<SummaryCardsProps>(function SummaryCards({
 
     if (isLoading || !data) {
         return (
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {[
                     'summary-1',
                     'summary-2',
@@ -119,7 +119,7 @@ export const SummaryCards = memo<SummaryCardsProps>(function SummaryCards({
                 ].map((key) => (
                     <div
                         key={key}
-                        className="animate-pulse rounded-lg border bg-card p-6 shadow-sm"
+                        className="animate-pulse rounded-xl bg-card p-6"
                     >
                         <div className="flex items-center justify-between pb-2">
                             <div className="h-4 w-24 rounded bg-muted"></div>
@@ -237,12 +237,12 @@ export const SummaryCards = memo<SummaryCardsProps>(function SummaryCards({
     ];
 
     return (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-12">
             {cards.map((card, index) => (
                 <div
                     key={card.title}
                     className={cn(
-                        index === cards.length - 1 && 'col-span-2',
+                        index === cards.length - 1 && 'sm:col-span-2',
                         index < 4 ? 'lg:col-span-3' : 'lg:col-span-4',
                     )}
                 >
@@ -252,7 +252,7 @@ export const SummaryCards = memo<SummaryCardsProps>(function SummaryCards({
                         formattedValue={card.formattedValue}
                         iconColor={card.iconColor}
                         valueClassName={cn(
-                            'text-base whitespace-nowrap sm:text-xl',
+                            'text-xl whitespace-nowrap sm:text-2xl',
                             card.valueClassName,
                         )}
                     >

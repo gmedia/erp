@@ -4,11 +4,7 @@ import { LabelText } from '@/components/common/TranslatedText';
 import { Badge } from '@/components/ui/badge';
 import { useTranslation } from '@/contexts/i18n-context';
 import type { CustomFieldDefinition } from '@/types/custom-field';
-import {
-    createActionsColumn,
-    createBadgeColumn,
-    createTextColumn,
-} from '@/utils/columns';
+import { createActionsColumn, createTextColumn } from '@/utils/columns';
 import { mobileCardMeta } from '@/utils/mobile-card-meta';
 import type { ColumnDef } from '@tanstack/react-table';
 
@@ -50,20 +46,39 @@ export function useCustomFieldColumns(): ColumnDef<CustomFieldDefinition>[] {
             accessorKey: 'code',
             enableSorting: false,
             label: CODE_LABEL,
+            mobile: 'detail',
+            mobileLabel: CODE_LABEL,
         }),
-        createBadgeColumn<CustomFieldDefinition>({
+        {
             accessorKey: 'entity',
             enableSorting: false,
-            label: ENTITY_LABEL,
-            humanize: false,
-            defaultVariant: 'neutral',
-        }),
-        createBadgeColumn<CustomFieldDefinition>({
+            header: () => <LabelText label={ENTITY_LABEL} />,
+            meta: {
+                headerLabel: ENTITY_LABEL,
+                ...mobileCardMeta('detail', ENTITY_LABEL),
+            },
+            cell: ({ row }) => (
+                <Badge variant="neutral">
+                    {t(
+                        `form_fields.custom_fields.entity_${row.original.entity}`,
+                    )}
+                </Badge>
+            ),
+        },
+        {
             accessorKey: 'type',
             enableSorting: false,
-            label: TYPE_LABEL,
-            defaultVariant: 'neutral',
-        }),
+            header: () => <LabelText label={TYPE_LABEL} />,
+            meta: {
+                headerLabel: TYPE_LABEL,
+                ...mobileCardMeta('detail', TYPE_LABEL),
+            },
+            cell: ({ row }) => (
+                <Badge variant="neutral">
+                    {t(`form_fields.custom_fields.type_${row.original.type}`)}
+                </Badge>
+            ),
+        },
         {
             id: 'required',
             accessorKey: 'required',
@@ -101,14 +116,21 @@ export function useCustomFieldColumns(): ColumnDef<CustomFieldDefinition>[] {
         {
             id: 'sort_order',
             accessorKey: 'sort_order',
-            header: () => <LabelText label={SORT_LABEL} />,
+            header: () => (
+                <div className="text-right">
+                    <LabelText label={SORT_LABEL} />
+                </div>
+            ),
             enableSorting: false,
             meta: {
+                numeric: true,
                 headerLabel: SORT_LABEL,
                 ...mobileCardMeta('detail', SORT_LABEL),
             },
             cell: ({ row }) => (
-                <span className="tabular-nums">{row.original.sort_order}</span>
+                <div className="text-right tabular-nums">
+                    {row.original.sort_order}
+                </div>
             ),
         },
         createActionsColumn<CustomFieldDefinition>(),

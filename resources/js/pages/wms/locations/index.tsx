@@ -42,8 +42,10 @@ import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
+import type { MobileColumnRole } from '@/types/table';
 import { createActionsColumn } from '@/utils/columns';
 import { parseApiError } from '@/utils/errorHandling';
+import { formatNumber } from '@/utils/formatters';
 
 type LocationRecord = WmsZone | WmsRack | WmsBin;
 
@@ -100,23 +102,40 @@ function StatusBadge({ active }: { active: boolean }) {
     );
 }
 
-function locationTextColumn(
+function locationColumn(
     accessorKey: string,
     label: string,
-    primary = false,
+    options: {
+        primary?: boolean;
+        mobile?: MobileColumnRole;
+        numeric?: boolean;
+        format?: (value: unknown) => string;
+    } = {},
 ): ColumnDef<LocationRecord> {
+    const { primary = false, mobile, numeric = false, format } = options;
+
     return {
         accessorKey,
         header: label,
-        meta: { headerLabel: label },
+        meta: {
+            headerLabel: label,
+            ...(numeric ? { numeric: true } : {}),
+            ...(mobile ? { mobile, mobileLabel: label } : {}),
+        },
         cell: ({ row }) => {
-            const value = (row.original as unknown as Record<string, unknown>)[
+            const raw = (row.original as unknown as Record<string, unknown>)[
                 accessorKey
             ];
             const text =
-                value === null || value === undefined || value === ''
+                raw === null || raw === undefined || raw === ''
                     ? '—'
-                    : String(value);
+                    : format
+                      ? format(raw)
+                      : String(raw);
+
+            if (numeric) {
+                return <div className="text-right tabular-nums">{text}</div>;
+            }
 
             return (
                 <div
@@ -189,39 +208,69 @@ export default function WmsLocationsPage() {
 
     const columns = useMemo<ColumnDef<LocationRecord>[]>(() => {
         const base: ColumnDef<LocationRecord>[] = [
-            locationTextColumn('code', t('page.wms_locations.code'), true),
+            locationColumn('code', t('page.wms_locations.code'), {
+                primary: true,
+                mobile: 'title',
+            }),
         ];
 
         if (entity === 'zone') {
             base.push(
-                locationTextColumn('name', t('page.wms_locations.name')),
-                locationTextColumn(
-                    'zone_type',
-                    t('page.wms_locations.zone_type'),
-                ),
-                locationTextColumn(
+                locationColumn('name', t('page.wms_locations.name'), {
+                    mobile: 'subtitle',
+                }),
+                locationColumn('zone_type', t('page.wms_locations.zone_type'), {
+                    mobile: 'detail',
+                    format: (value) =>
+                        t(`page.wms_locations.zone_type_${String(value)}`),
+                }),
+                locationColumn(
                     'temperature_class',
                     t('page.wms_locations.temperature_class'),
+                    {
+                        mobile: 'detail',
+                        format: (value) =>
+                            t(
+                                `page.wms_locations.temperature_${String(value)}`,
+                            ),
+                    },
                 ),
             );
         } else if (entity === 'rack') {
             base.push(
-                locationTextColumn('name', t('page.wms_locations.name')),
-                locationTextColumn('aisle', t('page.wms_locations.aisle')),
-                locationTextColumn(
+                locationColumn('name', t('page.wms_locations.name'), {
+                    mobile: 'subtitle',
+                }),
+                locationColumn('aisle', t('page.wms_locations.aisle'), {
+                    mobile: 'detail',
+                }),
+                locationColumn(
                     'max_weight_kg',
                     t('page.wms_locations.max_weight_kg'),
+                    {
+                        numeric: true,
+                        mobile: 'detail',
+                        format: (value) =>
+                            formatNumber(value as string | number),
+                    },
                 ),
             );
         } else {
             base.push(
-                locationTextColumn(
-                    'bin_type',
-                    t('page.wms_locations.bin_type'),
-                ),
-                locationTextColumn(
+                locationColumn('bin_type', t('page.wms_locations.bin_type'), {
+                    mobile: 'detail',
+                    format: (value) =>
+                        t(`page.wms_locations.bin_type_${String(value)}`),
+                }),
+                locationColumn(
                     'pick_sequence',
                     t('page.wms_locations.pick_sequence'),
+                    {
+                        numeric: true,
+                        mobile: 'detail',
+                        format: (value) =>
+                            formatNumber(value as string | number),
+                    },
                 ),
             );
         }
@@ -229,7 +278,11 @@ export default function WmsLocationsPage() {
         base.push({
             id: 'is_active',
             header: t('page.wms_locations.is_active'),
-            meta: { headerLabel: t('page.wms_locations.is_active') },
+            meta: {
+                headerLabel: t('page.wms_locations.is_active'),
+                mobile: 'badge',
+                mobileLabel: t('page.wms_locations.is_active'),
+            },
             cell: ({ row }) => <StatusBadge active={row.original.is_active} />,
         });
 
@@ -319,14 +372,6 @@ export default function WmsLocationsPage() {
                     }}
                     isLoading={active.query.isLoading}
                     searchPlaceholder={t('common.search')}
-                    onAdd={
-                        can('warehouse_location.create')
-                            ? () => {
-                                  setEditing(null);
-                                  setDialogOpen(true);
-                              }
-                            : undefined
-                    }
                     onEdit={
                         can('warehouse_location.edit')
                             ? (record) => {

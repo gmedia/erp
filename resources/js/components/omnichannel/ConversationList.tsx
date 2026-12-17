@@ -3,12 +3,10 @@
 import { useEffect, useState } from 'react';
 
 import { AsyncSelect } from '@/components/common/AsyncSelect';
-import { DataTablePagination } from '@/components/common/DataTablePagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import {
     Select,
     SelectContent,
@@ -20,7 +18,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslation } from '@/contexts/i18n-context';
 import { cn } from '@/lib/utils';
 import { formatDateTime } from '@/utils/formatters';
-import { Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 
 import {
     conversationDisplayName,
@@ -54,7 +52,6 @@ type ConversationListProps = {
     onSelect: (conversation: OmnichannelConversation) => void;
     onFiltersChange: (filters: Partial<ConversationFilters>) => void;
     onPageChange: (page: number) => void;
-    onPageSizeChange: (perPage: number) => void;
     onRetry?: () => void;
 };
 
@@ -72,7 +69,6 @@ export function ConversationList({
     onSelect,
     onFiltersChange,
     onPageChange,
-    onPageSizeChange,
     onRetry,
 }: Readonly<ConversationListProps>) {
     const { t } = useTranslation();
@@ -221,7 +217,7 @@ export function ConversationList({
                 )}
             </div>
 
-            <ScrollArea className="min-h-0 flex-1">
+            <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
                 {isLoading ? (
                     <div
                         className="flex flex-col gap-2 p-1"
@@ -255,7 +251,7 @@ export function ConversationList({
                         {t('page.omnichannel_inbox.empty_list')}
                     </div>
                 ) : (
-                    <ul className="flex flex-col gap-1 p-0.5">
+                    <ul className="flex min-w-0 flex-col gap-1 p-0.5">
                         {conversations.map((conversation) => {
                             const isSelected =
                                 conversation.ulid === selectedUlid;
@@ -263,7 +259,7 @@ export function ConversationList({
                                 conversationDisplayName(conversation);
 
                             return (
-                                <li key={conversation.ulid}>
+                                <li key={conversation.ulid} className="min-w-0">
                                     <Button
                                         type="button"
                                         variant="ghost"
@@ -272,12 +268,12 @@ export function ConversationList({
                                             isSelected ? 'true' : undefined
                                         }
                                         className={cn(
-                                            'h-auto w-full flex-col items-stretch justify-start gap-1 rounded-lg px-3 py-2.5 text-left font-normal whitespace-normal hover:bg-secondary/60',
+                                            'h-auto w-full min-w-0 flex-col items-stretch justify-start gap-1 overflow-hidden rounded-lg px-3 py-2.5 text-left font-normal whitespace-normal hover:bg-secondary/60',
                                             isSelected &&
                                                 'bg-secondary hover:bg-secondary',
                                         )}
                                     >
-                                        <div className="flex w-full items-start justify-between gap-2">
+                                        <div className="flex w-full min-w-0 items-start justify-between gap-2">
                                             <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
                                                 {displayName}
                                             </span>
@@ -300,7 +296,7 @@ export function ConversationList({
                                                         }
                                                     </Badge>
                                                 )}
-                                                <span className="text-xs text-muted-foreground tabular-nums">
+                                                <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                                                     {conversation.last_message_at
                                                         ? formatDateTime(
                                                               conversation.last_message_at,
@@ -309,16 +305,26 @@ export function ConversationList({
                                                 </span>
                                             </div>
                                         </div>
-                                        <div className="flex w-full items-center justify-between gap-2">
+                                        <span className="w-full min-w-0 truncate text-xs text-muted-foreground">
+                                            {conversation.channel?.name ?? '-'}{' '}
+                                            · {conversation.contact_handle}
+                                        </span>
+                                        <div className="flex w-full min-w-0 items-center justify-between gap-2">
                                             <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-                                                {conversation.channel?.name ??
-                                                    '-'}{' '}
-                                                · {conversation.contact_handle}
+                                                {t(
+                                                    'page.omnichannel_inbox.messages_count',
+                                                    {
+                                                        count: String(
+                                                            conversation.messages_count,
+                                                        ),
+                                                    },
+                                                )}
                                             </span>
                                             <Badge
                                                 variant={omnichannelStatusVariant(
                                                     conversation.status,
                                                 )}
+                                                className="shrink-0"
                                             >
                                                 {t(
                                                     omnichannelStatusKey(
@@ -327,37 +333,50 @@ export function ConversationList({
                                                 )}
                                             </Badge>
                                         </div>
-                                        <p className="w-full text-xs text-muted-foreground">
-                                            {t(
-                                                'page.omnichannel_inbox.messages_count',
-                                                {
-                                                    count: String(
-                                                        conversation.messages_count,
-                                                    ),
-                                                },
-                                            )}
-                                        </p>
                                     </Button>
                                 </li>
                             );
                         })}
                     </ul>
                 )}
-            </ScrollArea>
+            </div>
 
-            <DataTablePagination
-                pagination={{
-                    page: meta.current_page,
-                    per_page: meta.per_page,
-                    total: meta.total,
-                    last_page: meta.last_page,
-                    from: meta.from ?? 0,
-                    to: meta.to ?? 0,
-                }}
-                onPageChange={onPageChange}
-                onPageSizeChange={onPageSizeChange}
-                disabled={isLoading}
-            />
+            <div className="flex min-w-0 items-center justify-between gap-2 pt-1 text-xs text-muted-foreground">
+                <span className="min-w-0 truncate tabular-nums">
+                    {t('page.omnichannel_inbox.conversations_count', {
+                        count: String(meta.total),
+                    })}
+                </span>
+                <div className="flex shrink-0 items-center gap-1">
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-7"
+                        aria-label={t('pagination.previous')}
+                        disabled={isLoading || meta.current_page <= 1}
+                        onClick={() => onPageChange(meta.current_page - 1)}
+                    >
+                        <ChevronLeft className="size-3.5" />
+                    </Button>
+                    <span className="min-w-10 text-center whitespace-nowrap tabular-nums">
+                        {meta.current_page} / {meta.last_page}
+                    </span>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-7"
+                        aria-label={t('pagination.next')}
+                        disabled={
+                            isLoading || meta.current_page >= meta.last_page
+                        }
+                        onClick={() => onPageChange(meta.current_page + 1)}
+                    >
+                        <ChevronRight className="size-3.5" />
+                    </Button>
+                </div>
+            </div>
         </div>
     );
 }

@@ -126,6 +126,7 @@ class GetPipelineDashboardDataAction
                 'entity_id' => $state->entity_id,
                 'current_state' => [
                     'name' => $state->currentState->name,
+                    'code' => $state->currentState->code,
                     'color' => $state->currentState->color,
                 ],
                 'days_in_state' => (int) floor(Carbon::parse($state->last_transitioned_at)->diffInDays(Carbon::now())),

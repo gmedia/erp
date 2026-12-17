@@ -26,27 +26,19 @@ import type {
     ProfitLossByDepartmentTotals,
 } from './types';
 
-export const DEPARTMENT_COLUMN_PICKER_THRESHOLD = 8;
-
-const CODE_WIDTH_CLASS = 'w-[64px] min-w-[64px] md:w-[88px] md:min-w-[88px]';
-const NAME_WIDTH_CLASS =
-    'w-[152px] min-w-[152px] md:w-[200px] md:min-w-[200px]';
-const AMOUNT_WIDTH_CLASS =
-    'w-[144px] min-w-[144px] md:w-[156px] md:min-w-[156px]';
+export const DEPARTMENT_COLUMN_PICKER_THRESHOLD = 5;
+const CODE_WIDTH_CLASS = 'w-[64px] min-w-[64px]';
+const NAME_WIDTH_CLASS = 'w-[160px] min-w-[160px]';
+const AMOUNT_WIDTH_CLASS = 'w-[124px] min-w-[124px]';
 const SCROLLER_CLASS = 'md:[scrollbar-width:auto]';
-const TABLE_MIN_WIDTH_CLASS = 'min-w-[760px] md:min-w-[1000px]';
 
 const NUMERIC_CELL_CLASS =
-    'px-3 md:pl-4 text-right tabular-nums whitespace-nowrap';
-const CODE_STICKY_CLASS =
-    'max-md:sticky max-md:left-0 max-md:z-20 max-md:bg-background';
-const NAME_STICKY_CLASS =
-    'max-md:sticky max-md:left-[64px] max-md:z-20 max-md:bg-background';
-const CODE_CELL_CLASS = `${CODE_WIDTH_CLASS} ${CODE_STICKY_CLASS} font-mono text-xs text-muted-foreground`;
-const NAME_CELL_CLASS = `${NAME_WIDTH_CLASS} ${NAME_STICKY_CLASS} whitespace-normal break-words`;
-const CODE_HEAD_CLASS = `${CODE_WIDTH_CLASS} ${CODE_STICKY_CLASS} max-md:z-30`;
-const NAME_HEAD_CLASS = `${NAME_WIDTH_CLASS} ${NAME_STICKY_CLASS} max-md:z-30`;
-const TOTAL_LABEL_CLASS = `${NAME_CELL_CLASS} text-right font-semibold`;
+    'pl-2 pr-3 text-right text-xs tabular-nums whitespace-nowrap';
+const NUMERIC_HEAD_CLASS =
+    'pl-2 pr-3 text-right text-xs tabular-nums whitespace-normal break-words';
+const CODE_CELL_CLASS = `${CODE_WIDTH_CLASS} font-mono text-xs text-muted-foreground`;
+const NAME_CELL_CLASS = `${NAME_WIDTH_CLASS} whitespace-normal break-words`;
+const TOTAL_LABEL_CLASS = `${NAME_WIDTH_CLASS} text-right font-semibold`;
 
 type ProfitLossByDepartmentTableProps = {
     departments: ProfitLossByDepartmentColumn[];
@@ -54,6 +46,12 @@ type ProfitLossByDepartmentTableProps = {
     expenses: ProfitLossByDepartmentAccount[];
     totals: ProfitLossByDepartmentTotals;
 };
+
+type NamedColumn = { key: string; label: string };
+
+function formatAmount(value: number): string {
+    return value === 0 ? '-' : formatCurrency(value);
+}
 
 function AmountCell({
     value,
@@ -63,12 +61,10 @@ function AmountCell({
         <TableCell
             className={cn(AMOUNT_WIDTH_CLASS, NUMERIC_CELL_CLASS, className)}
         >
-            {value === 0 ? '-' : formatCurrency(value)}
+            {formatAmount(value)}
         </TableCell>
     );
 }
-
-type NamedColumn = { key: string; label: string };
 
 function AccountColgroup({ columns }: Readonly<{ columns: NamedColumn[] }>) {
     return (
@@ -80,6 +76,112 @@ function AccountColgroup({ columns }: Readonly<{ columns: NamedColumn[] }>) {
             ))}
             <col className={AMOUNT_WIDTH_CLASS} />
         </colgroup>
+    );
+}
+
+function DepartmentBreakdown({
+    columns,
+    byDepartment,
+}: Readonly<{
+    columns: NamedColumn[];
+    byDepartment: Record<string, number>;
+}>) {
+    const entries = columns
+        .map((column) => ({
+            column,
+            value: byDepartment[column.key] ?? 0,
+        }))
+        .filter((entry) => entry.value !== 0);
+
+    if (entries.length === 0) {
+        return null;
+    }
+
+    return (
+        <div className="mt-1.5 space-y-1">
+            {entries.map(({ column, value }) => (
+                <div
+                    key={column.key}
+                    data-testid="profit-loss-by-department-mobile-dept"
+                    className="flex items-start justify-between gap-3 text-xs"
+                >
+                    <span className="min-w-0 break-words text-muted-foreground">
+                        {column.label}
+                    </span>
+                    <span className="shrink-0 whitespace-nowrap text-foreground tabular-nums">
+                        {formatCurrency(value)}
+                    </span>
+                </div>
+            ))}
+        </div>
+    );
+}
+
+function MobileAccountRow({
+    account,
+    columns,
+}: Readonly<{
+    account: ProfitLossByDepartmentAccount;
+    columns: NamedColumn[];
+}>) {
+    return (
+        <div
+            data-testid="profit-loss-by-department-mobile-account"
+            className="py-2 first:pt-0 last:pb-0"
+        >
+            <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                    <div className="font-mono text-xs text-muted-foreground">
+                        {account.code}
+                    </div>
+                    <div
+                        className="text-sm break-words whitespace-normal text-foreground"
+                        style={{
+                            paddingLeft: `${Math.max(0, account.level - 1) * 0.75}rem`,
+                        }}
+                    >
+                        {account.name}
+                    </div>
+                </div>
+                <div className="shrink-0 text-right text-sm font-semibold whitespace-nowrap tabular-nums">
+                    {formatAmount(account.total)}
+                </div>
+            </div>
+            <DepartmentBreakdown
+                columns={columns}
+                byDepartment={account.by_department}
+            />
+        </div>
+    );
+}
+
+function MobileSummaryCard({
+    label,
+    total,
+    columns,
+}: Readonly<{
+    label: string;
+    total: ProfitLossByDepartmentTotals['revenue'];
+    columns: NamedColumn[];
+}>) {
+    return (
+        <div
+            data-testid="profit-loss-by-department-mobile-summary"
+            className="rounded-xl bg-muted/40 p-3"
+        >
+            <div className="flex items-start justify-between gap-3">
+                <span className="text-sm font-semibold text-foreground">
+                    {label}
+                </span>
+                <span className="shrink-0 text-sm font-semibold whitespace-nowrap text-foreground tabular-nums">
+                    {formatAmount(total.total)}
+                </span>
+            </div>
+            <DepartmentBreakdown
+                columns={columns}
+                byDepartment={total.by_department}
+            />
+        </div>
     );
 }
 
@@ -100,134 +202,171 @@ function AccountSection({
 }>) {
     const { t } = useTranslation();
     const columnsCount = columns.length + 3;
+    const emptyMessage = t('reports.financial.profit_loss_by_department.empty');
+    const netIncomeLabel = t(
+        'reports.financial.profit_loss_by_department.net_income',
+    );
 
     return (
         <section className="flex min-w-0 flex-col gap-2">
-            <h2 className="text-sm font-semibold">{title}</h2>
-            <Table
-                edgeFadeOnPhone
-                scrollClassName={SCROLLER_CLASS}
-                className={cn('table-fixed', TABLE_MIN_WIDTH_CLASS)}
-            >
-                <AccountColgroup columns={columns} />
-                <TableHeader className="[&_th]:text-muted-foreground">
-                    <TableRow>
-                        <TableHead className={CODE_HEAD_CLASS}>
-                            {t('column.code')}
-                        </TableHead>
-                        <TableHead
-                            className={NAME_HEAD_CLASS}
-                            data-sticky-column="identity"
-                        >
-                            {t('column.account_name')}
-                        </TableHead>
-                        {columns.map((column) => (
+            <h2 className="text-base font-semibold">{title}</h2>
+            <div className="hidden min-w-0 md:block">
+                <Table
+                    edgeFade={false}
+                    scrollClassName={SCROLLER_CLASS}
+                    className="table-fixed"
+                >
+                    <AccountColgroup columns={columns} />
+                    <TableHeader className="[&_th]:text-xs [&_th]:text-muted-foreground">
+                        <TableRow>
+                            <TableHead className={CODE_WIDTH_CLASS}>
+                                {t('column.code')}
+                            </TableHead>
+                            <TableHead className={NAME_WIDTH_CLASS}>
+                                {t('column.account_name')}
+                            </TableHead>
+                            {columns.map((column) => (
+                                <TableHead
+                                    key={column.key}
+                                    className={cn(
+                                        AMOUNT_WIDTH_CLASS,
+                                        NUMERIC_HEAD_CLASS,
+                                    )}
+                                >
+                                    {column.label}
+                                </TableHead>
+                            ))}
                             <TableHead
-                                key={column.key}
                                 className={cn(
                                     AMOUNT_WIDTH_CLASS,
-                                    NUMERIC_CELL_CLASS,
+                                    NUMERIC_HEAD_CLASS,
                                 )}
                             >
-                                {column.label}
+                                {t('column.total')}
                             </TableHead>
-                        ))}
-                        <TableHead
-                            className={cn(
-                                AMOUNT_WIDTH_CLASS,
-                                NUMERIC_CELL_CLASS,
-                            )}
-                        >
-                            {t('column.total')}
-                        </TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {accounts.length === 0 ? (
-                        <TableRow>
-                            <TableCell
-                                colSpan={columnsCount}
-                                className="h-16 text-center text-muted-foreground"
-                            >
-                                {t(
-                                    'reports.financial.profit_loss_by_department.empty',
-                                )}
-                            </TableCell>
                         </TableRow>
-                    ) : (
-                        accounts.map((account) => (
-                            <TableRow key={account.id}>
-                                <TableCell className={CODE_CELL_CLASS}>
-                                    {account.code}
-                                </TableCell>
+                    </TableHeader>
+                    <TableBody>
+                        {accounts.length === 0 ? (
+                            <TableRow>
                                 <TableCell
-                                    className={NAME_CELL_CLASS}
-                                    data-sticky-column="identity"
+                                    colSpan={columnsCount}
+                                    className="h-16 text-center text-muted-foreground"
                                 >
-                                    <div
-                                        className="break-words whitespace-normal"
-                                        style={{
-                                            paddingLeft: `${Math.max(0, account.level - 1) * 1.25}rem`,
-                                        }}
-                                    >
-                                        {account.name}
-                                    </div>
+                                    {emptyMessage}
+                                </TableCell>
+                            </TableRow>
+                        ) : (
+                            accounts.map((account) => (
+                                <TableRow key={account.id}>
+                                    <TableCell className={CODE_CELL_CLASS}>
+                                        {account.code}
+                                    </TableCell>
+                                    <TableCell className={NAME_CELL_CLASS}>
+                                        <div
+                                            className="break-words whitespace-normal"
+                                            style={{
+                                                paddingLeft: `${Math.max(0, account.level - 1) * 1.25}rem`,
+                                            }}
+                                        >
+                                            {account.name}
+                                        </div>
+                                    </TableCell>
+                                    {columns.map((column) => (
+                                        <AmountCell
+                                            key={column.key}
+                                            value={
+                                                account.by_department[
+                                                    column.key
+                                                ] ?? 0
+                                            }
+                                        />
+                                    ))}
+                                    <AmountCell value={account.total} />
+                                </TableRow>
+                            ))
+                        )}
+                    </TableBody>
+                    <TableFooter>
+                        {accounts.length > 0 && (
+                            <TableRow>
+                                <TableCell className={CODE_CELL_CLASS} />
+                                <TableCell className={TOTAL_LABEL_CLASS}>
+                                    {totalLabel}
                                 </TableCell>
                                 {columns.map((column) => (
                                     <AmountCell
                                         key={column.key}
                                         value={
-                                            account.by_department[column.key] ??
-                                            0
+                                            total.by_department[column.key] ?? 0
+                                        }
+                                        className="font-semibold"
+                                    />
+                                ))}
+                                <AmountCell
+                                    value={total.total}
+                                    className="font-semibold"
+                                />
+                            </TableRow>
+                        )}
+                        {netIncome && (
+                            <TableRow className="bg-muted/20 font-semibold">
+                                <TableCell className={CODE_CELL_CLASS} />
+                                <TableCell className={TOTAL_LABEL_CLASS}>
+                                    {netIncomeLabel}
+                                </TableCell>
+                                {columns.map((column) => (
+                                    <AmountCell
+                                        key={column.key}
+                                        value={
+                                            netIncome.by_department[
+                                                column.key
+                                            ] ?? 0
                                         }
                                     />
                                 ))}
-                                <AmountCell value={account.total} />
+                                <AmountCell value={netIncome.total} />
                             </TableRow>
-                        ))
-                    )}
-                </TableBody>
-                <TableFooter>
-                    {accounts.length > 0 && (
-                        <TableRow>
-                            <TableCell className={CODE_CELL_CLASS} />
-                            <TableCell className={TOTAL_LABEL_CLASS}>
-                                {totalLabel}
-                            </TableCell>
-                            {columns.map((column) => (
-                                <AmountCell
-                                    key={column.key}
-                                    value={total.by_department[column.key] ?? 0}
-                                    className="font-semibold"
+                        )}
+                    </TableFooter>
+                </Table>
+            </div>
+            <div
+                className="space-y-2 md:hidden"
+                data-testid="profit-loss-by-department-mobile"
+            >
+                <div className="rounded-xl bg-card p-3">
+                    {accounts.length === 0 ? (
+                        <p className="py-4 text-center text-sm text-muted-foreground">
+                            {emptyMessage}
+                        </p>
+                    ) : (
+                        <div className="divide-y divide-border/40">
+                            {accounts.map((account) => (
+                                <MobileAccountRow
+                                    key={account.id}
+                                    account={account}
+                                    columns={columns}
                                 />
                             ))}
-                            <AmountCell
-                                value={total.total}
-                                className="font-semibold"
-                            />
-                        </TableRow>
+                        </div>
                     )}
-                    {netIncome && (
-                        <TableRow className="bg-muted/20 font-semibold">
-                            <TableCell className={CODE_CELL_CLASS} />
-                            <TableCell className={TOTAL_LABEL_CLASS}>
-                                {t(
-                                    'reports.financial.profit_loss_by_department.net_income',
-                                )}
-                            </TableCell>
-                            {columns.map((column) => (
-                                <AmountCell
-                                    key={column.key}
-                                    value={
-                                        netIncome.by_department[column.key] ?? 0
-                                    }
-                                />
-                            ))}
-                            <AmountCell value={netIncome.total} />
-                        </TableRow>
-                    )}
-                </TableFooter>
-            </Table>
+                </div>
+                {accounts.length > 0 ? (
+                    <MobileSummaryCard
+                        label={totalLabel}
+                        total={total}
+                        columns={columns}
+                    />
+                ) : null}
+                {netIncome ? (
+                    <MobileSummaryCard
+                        label={netIncomeLabel}
+                        total={netIncome}
+                        columns={columns}
+                    />
+                ) : null}
+            </div>
         </section>
     );
 }

@@ -80,9 +80,7 @@ export const recurringJournalColumns: ColumnDef<RecurringJournal>[] = [
             fallback: 'Auto Post',
         }),
         cell: ({ row }) => (
-            <Badge
-                variant={row.getValue('auto_post') ? 'default' : 'secondary'}
-            >
+            <Badge variant={row.getValue('auto_post') ? 'success' : 'outline'}>
                 {row.getValue('auto_post') ? 'Yes' : 'No'}
             </Badge>
         ),

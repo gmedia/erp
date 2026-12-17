@@ -122,7 +122,7 @@ function ManualEliminationList({
             {eliminations.map((elimination) => (
                 <div
                     key={elimination.ulid}
-                    className="flex items-center justify-between gap-3 rounded-lg border p-2"
+                    className="flex items-center justify-between gap-3 rounded-lg bg-muted/40 p-2"
                 >
                     <div className="min-w-0 text-sm">
                         <div className="flex flex-wrap items-center gap-2">

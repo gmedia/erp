@@ -104,26 +104,26 @@ class RecommendPutawayBinsAction
                     continue;
                 }
 
-                $occupiedWeight = $unitWeightKg === null ? null : bcmul($occupied, $unitWeightKg, self::WEIGHT_SCALE);
-                $incomingWeight = $unitWeightKg === null ? null : bcmul($quantity, $unitWeightKg, self::WEIGHT_SCALE);
+                $occupiedWeight = null;
 
-                if (
-                    $occupiedWeight !== null
-                    && $incomingWeight !== null
-                    && ! $this->withinCapacity($occupiedWeight, $incomingWeight, $bin->max_weight_kg, self::WEIGHT_SCALE)
-                ) {
-                    continue;
+                if ($unitWeightKg !== null) {
+                    $occupiedWeight = bcmul($occupied, $unitWeightKg, self::WEIGHT_SCALE);
+                    $incomingWeight = bcmul($quantity, $unitWeightKg, self::WEIGHT_SCALE);
+
+                    if (! $this->withinCapacity($occupiedWeight, $incomingWeight, $bin->max_weight_kg, self::WEIGHT_SCALE)) {
+                        continue;
+                    }
                 }
 
-                $occupiedVolume = $unitVolumeM3 === null ? null : bcmul($occupied, $unitVolumeM3, self::VOLUME_SCALE);
-                $incomingVolume = $unitVolumeM3 === null ? null : bcmul($quantity, $unitVolumeM3, self::VOLUME_SCALE);
+                $occupiedVolume = null;
 
-                if (
-                    $occupiedVolume !== null
-                    && $incomingVolume !== null
-                    && ! $this->withinCapacity($occupiedVolume, $incomingVolume, $bin->max_volume_m3, self::VOLUME_SCALE)
-                ) {
-                    continue;
+                if ($unitVolumeM3 !== null) {
+                    $occupiedVolume = bcmul($occupied, $unitVolumeM3, self::VOLUME_SCALE);
+                    $incomingVolume = bcmul($quantity, $unitVolumeM3, self::VOLUME_SCALE);
+
+                    if (! $this->withinCapacity($occupiedVolume, $incomingVolume, $bin->max_volume_m3, self::VOLUME_SCALE)) {
+                        continue;
+                    }
                 }
 
                 $hasSameProduct = bccomp($sameProductUnits[$bin->id] ?? '0', '0', self::UNIT_SCALE) > 0;

@@ -24,7 +24,7 @@ export function IntercompanySummaryCards() {
         return (
             <p
                 role="alert"
-                className="rounded-lg border border-border bg-card p-4 text-center text-sm text-destructive-foreground"
+                className="rounded-xl bg-card p-4 text-center text-sm text-destructive-foreground"
                 data-testid="intercompany-kpis-error"
             >
                 {t('page.intercompany.kpi.load_error')}
@@ -59,13 +59,6 @@ export function IntercompanySummaryCards() {
     const unmatchedCount = reconciliation.data?.totals.mismatch_count;
     const unmatchedKnown = unmatchedCount !== undefined;
     const unmatched = unmatchedCount ?? 0;
-    let unmatchedIconColor = 'text-muted-foreground';
-    if (reconciliation.isError) {
-        unmatchedIconColor = 'text-destructive-foreground';
-    } else if (unmatchedKnown) {
-        unmatchedIconColor =
-            unmatched > 0 ? 'text-destructive-foreground' : 'text-success';
-    }
 
     return (
         <div className="flex flex-col gap-2">
@@ -76,33 +69,38 @@ export function IntercompanySummaryCards() {
                 <KpiCard
                     title={t('page.intercompany.kpi.total')}
                     icon={GitCompareArrows}
-                    iconColor="text-info"
+                    iconColor="text-muted-foreground"
                     formattedValue={String(summary.data.total)}
                 />
                 <KpiCard
                     title={t('page.intercompany.kpi.pending')}
                     icon={Clock}
-                    iconColor="text-warning"
+                    iconColor="text-muted-foreground"
                     formattedValue={String(summary.data.pending)}
                 />
                 <KpiCard
                     title={t('page.intercompany.kpi.posted_volume')}
                     icon={CheckCheck}
-                    iconColor="text-success"
+                    iconColor="text-muted-foreground"
                     formattedValue={volume}
                     valueClassName="text-base break-words sm:text-lg min-[1400px]:text-lg"
                 />
                 <KpiCard
                     title={t('page.intercompany.kpi.unmatched')}
                     icon={AlertTriangle}
-                    iconColor={unmatchedIconColor}
+                    iconColor="text-muted-foreground"
                     formattedValue={unmatchedKnown ? String(unmatched) : '-'}
+                    valueClassName={
+                        unmatchedKnown && unmatched > 0
+                            ? 'text-destructive-foreground'
+                            : undefined
+                    }
                 />
             </div>
             {reconciliation.isError ? (
                 <p
                     role="alert"
-                    className="rounded-lg border border-border bg-card p-3 text-center text-sm text-destructive-foreground"
+                    className="rounded-xl bg-card p-3 text-center text-sm text-destructive-foreground"
                     data-testid="intercompany-kpi-unmatched-error"
                 >
                     {t('page.intercompany.kpi.unmatched_load_error')}

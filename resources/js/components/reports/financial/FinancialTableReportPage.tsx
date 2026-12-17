@@ -1,15 +1,6 @@
-import { AsyncSelect } from '@/components/common/AsyncSelect';
-import { ReportPageDescription } from '@/components/common/ReportDataTablePage';
 import { LabelText, TranslatedText } from '@/components/common/TranslatedText';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import {
     Table,
     TableBody,
@@ -19,23 +10,17 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { useTranslation } from '@/contexts/i18n-context';
-import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
-import { formatStatusLabel } from '@/lib/status-badge';
 import { cn, formatCurrency } from '@/lib/utils';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { Helmet } from 'react-helmet-async';
 import { useSearchParams } from 'react-router-dom';
 
 import type { ComputedSection } from './ComputedSectionsCard';
-import type { FinancialReportFiscalYear } from './FinancialReportPageShell';
-
-type BreadcrumbItem = {
-    title: string;
-    href: string;
-};
+import {
+    FinancialReportPageShell,
+    type FinancialReportFiscalYear,
+} from './FinancialReportPageShell';
 
 export interface FinancialTableRow {
     id: number | string;
@@ -105,27 +90,6 @@ type FinancialTableCardProps<TItem extends FinancialTableRow> = {
     footerLeadingCell?: ReactNode;
     children?: ReactNode;
 };
-
-export const resolveShellTitle = (
-    t: (key: string) => string,
-    key: string | undefined,
-    fallback: string,
-): string => {
-    if (!key) {
-        return fallback;
-    }
-    const translated = t(key);
-    return translated === key ? fallback : translated;
-};
-
-const buildBreadcrumbs = (
-    t: (key: string) => string,
-    title: string,
-    path: string,
-): BreadcrumbItem[] => [
-    { title: t('reports.breadcrumbGroup'), href: '#' },
-    { title, href: path },
-];
 
 export function useSingleYearReportSearchParams() {
     const [searchParams, setSearchParams] = useSearchParams();
@@ -241,7 +205,7 @@ export function useSingleYearFinancialReportPage<TReport>({
 }
 
 export function SingleYearFinancialReportPageShell({
-    title: fallbackTitle,
+    title,
     titleKey,
     description,
     descriptionKey,
@@ -258,95 +222,27 @@ export function SingleYearFinancialReportPageShell({
     hasError = false,
     children,
 }: Readonly<SingleYearFinancialReportPageShellProps>) {
-    const { t } = useTranslation();
-    const title = resolveShellTitle(t, titleKey, fallbackTitle);
-    let content: ReactNode;
-    if (isLoading) {
-        content = (
-            <div className="flex h-full items-center justify-center p-4">
-                Loading report...
-            </div>
-        );
-    } else if (hasError) {
-        content = (
-            <div className="flex h-full items-center justify-center p-4 text-destructive">
-                Error loading report.
-            </div>
-        );
-    } else {
-        content = (
-            <div className="flex w-full flex-col gap-3 p-4">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex flex-col gap-1">
-                        <h1 className="text-2xl font-bold tracking-tight">
-                            {title}
-                        </h1>
-                        {descriptionKey ? (
-                            <p className="text-sm text-muted-foreground md:text-base">
-                                <ReportPageDescription
-                                    descriptionKey={descriptionKey}
-                                />
-                            </p>
-                        ) : description ? (
-                            <p className="text-sm text-muted-foreground md:text-base">
-                                {description}
-                            </p>
-                        ) : null}
-                        {headerMeta}
-                    </div>
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
-                        <div className="w-full sm:w-[240px]">
-                            <Select
-                                value={String(selectedYearId)}
-                                onValueChange={onYearChange}
-                            >
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Select Fiscal Year" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {fiscalYears.map((fiscalYear) => (
-                                        <SelectItem
-                                            key={fiscalYear.id}
-                                            value={String(fiscalYear.id)}
-                                        >
-                                            {fiscalYear.name} ·{' '}
-                                            {formatStatusLabel(
-                                                fiscalYear.status,
-                                            )}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        {onBranchChange && (
-                            <div className="w-full sm:w-[200px]">
-                                <AsyncSelect
-                                    url="/api/branches"
-                                    placeholder="All Branches"
-                                    value={branchId ?? ''}
-                                    onValueChange={onBranchChange}
-                                    label="Branch"
-                                />
-                            </div>
-                        )}
-                        {headerActions}
-                    </div>
-                </div>
-
-                {preContent}
-                {children}
-            </div>
-        );
-    }
-
     return (
-        <AppLayout breadcrumbs={buildBreadcrumbs(t, title, path)}>
-            <Helmet>
-                <title>{title}</title>
-            </Helmet>
-
-            {content}
-        </AppLayout>
+        <FinancialReportPageShell
+            title={title}
+            titleKey={titleKey}
+            description={description}
+            descriptionKey={descriptionKey}
+            path={path}
+            fiscalYears={fiscalYears}
+            selectedYearId={selectedYearId}
+            onYearChange={onYearChange}
+            branchId={branchId}
+            onBranchChange={onBranchChange}
+            headerMeta={headerMeta}
+            headerActions={headerActions}
+            preContent={preContent}
+            showFiscalYearStatus
+            isLoading={isLoading}
+            hasError={hasError}
+        >
+            {children}
+        </FinancialReportPageShell>
     );
 }
 
@@ -371,10 +267,12 @@ export function FinancialTableCard<TItem extends FinancialTableRow>({
     return (
         <Card className="flex-1">
             <CardHeader>
-                <CardTitle>{title}</CardTitle>
+                <CardTitle className="text-base font-semibold">
+                    {title}
+                </CardTitle>
             </CardHeader>
             <CardContent>
-                <div className="overflow-hidden rounded-md border">
+                <div className="overflow-hidden rounded-lg bg-background">
                     <div className="overflow-x-auto">
                         <ScrollArea className={scrollAreaClassName}>
                             <Table className="min-w-[640px] md:min-w-[760px]">
@@ -436,7 +334,6 @@ export function FinancialTableCard<TItem extends FinancialTableRow>({
                                                 <TableRow
                                                     key={item.id}
                                                     className={cn(
-                                                        'odd:bg-muted/10',
                                                         hasChildren &&
                                                             'bg-muted/20 font-medium',
                                                     )}

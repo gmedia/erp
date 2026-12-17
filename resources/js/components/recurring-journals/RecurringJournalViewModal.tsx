@@ -44,7 +44,7 @@ export const RecurringJournalViewModal = memo<RecurringJournalViewModalProps>(
                 onClose={onClose}
                 title="Recurring Journal Details"
                 description="View complete details of this recurring journal"
-                contentClassName="flex max-h-[90vh] max-w-[95vw] flex-col overflow-hidden sm:max-w-7xl"
+                contentClassName="sm:max-w-7xl"
             >
                 <div className="min-h-0 flex-1 overflow-y-auto sm:pr-4">
                     <div className="space-y-6 py-2">
@@ -79,8 +79,8 @@ export const RecurringJournalViewModal = memo<RecurringJournalViewModalProps>(
                                     <Badge
                                         variant={
                                             item.auto_post
-                                                ? 'default'
-                                                : 'secondary'
+                                                ? 'success'
+                                                : 'outline'
                                         }
                                     >
                                         {item.auto_post ? 'Yes' : 'No'}
@@ -93,8 +93,8 @@ export const RecurringJournalViewModal = memo<RecurringJournalViewModalProps>(
                                     <Badge
                                         variant={
                                             item.is_active
-                                                ? 'default'
-                                                : 'secondary'
+                                                ? 'success'
+                                                : 'neutral'
                                         }
                                     >
                                         {item.is_active ? 'Active' : 'Inactive'}

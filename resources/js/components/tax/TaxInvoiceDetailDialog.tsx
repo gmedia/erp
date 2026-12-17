@@ -16,7 +16,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/contexts/i18n-context';
 import { type TaxInvoice } from '@/types/tax';
-import { formatRupiah } from '@/utils/formatters';
+import { formatCurrency } from '@/utils/formatters';
 
 export interface TaxInvoiceDetailActions {
     canCreate: boolean;
@@ -57,7 +57,7 @@ function TaxInvoiceDetailFooter({
             {actions.canDelete && canDeleteTaxInvoice(invoice) && (
                 <Button
                     type="button"
-                    variant="destructive"
+                    variant="destructive-soft"
                     onClick={() => actions.onDelete(invoice)}
                 >
                     <TranslatedText k="common.delete" fallback="Delete" />
@@ -151,15 +151,15 @@ export const TaxInvoiceDetailDialog = memo<TaxInvoiceDetailDialogProps>(
                     />
                     <ViewField
                         label={t('tax_invoices.dpp')}
-                        value={formatRupiah(invoice.dpp_idr)}
+                        value={formatCurrency(invoice.dpp_idr)}
                     />
                     <ViewField
                         label={t('tax_invoices.ppn')}
-                        value={formatRupiah(invoice.ppn_idr)}
+                        value={formatCurrency(invoice.ppn_idr)}
                     />
                     <ViewField
                         label={t('tax_invoices.ppnbm')}
-                        value={formatRupiah(invoice.ppnbm_idr)}
+                        value={formatCurrency(invoice.ppnbm_idr)}
                     />
                     <ViewField
                         label={t('tax_invoices.npwp')}

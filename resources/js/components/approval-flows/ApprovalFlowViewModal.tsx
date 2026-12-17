@@ -24,7 +24,7 @@ export const ApprovalFlowViewModal = memo<ApprovalFlowViewModalProps>(
                 onClose={onClose}
                 title="View Approval Flow"
                 description={t('common.view_details')}
-                contentClassName="flex max-h-[90vh] max-w-3xl flex-col overflow-hidden"
+                contentClassName="max-w-3xl"
             >
                 <div className="min-h-0 flex-1 overflow-y-auto sm:pr-4">
                     <div className="space-y-6 py-4">

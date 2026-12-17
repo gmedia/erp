@@ -34,10 +34,21 @@ import axios from '@/lib/axios';
 import type { BreadcrumbItem } from '@/types';
 import { createActionsColumn, createSortingHeader } from '@/utils/columns';
 import { parseApiError } from '@/utils/errorHandling';
-import { formatCurrency, formatDateTime } from '@/utils/formatters';
+import {
+    formatCurrency,
+    formatDateTime,
+    formatNumber,
+} from '@/utils/formatters';
 
 const ENDPOINT = '/api/pos/stock-variances';
 const QUERY_KEY = ['pos-stock-variances'];
+const DEFAULT_COLUMN_VISIBILITY: Record<string, boolean> = {
+    warehouse_name: false,
+    branch_name: false,
+    pos_order_pending_payment_proofs_count: false,
+    pos_order_stock_reconciliation_status: false,
+    created_at: false,
+};
 
 const ORDER_LABEL: TranslatableLabel = {
     key: 'page.pos_variances.order_number',
@@ -164,13 +175,18 @@ export default function PosStockVariancesPage() {
                     mobileLabel: PRODUCT_LABEL,
                 },
                 ...createSortingHeader(PRODUCT_LABEL),
-                cell: ({ row }) => (
-                    <div className="max-w-56 truncate">
-                        {row.original.product === null
+                cell: ({ row }) => {
+                    const product =
+                        row.original.product === null
                             ? '-'
-                            : `${row.original.product.code ?? '-'} · ${row.original.product.name}`}
-                    </div>
-                ),
+                            : `${row.original.product.code ?? '-'} · ${row.original.product.name}`;
+
+                    return (
+                        <div className="max-w-40 truncate" title={product}>
+                            {product}
+                        </div>
+                    );
+                },
             },
             {
                 accessorKey: 'warehouse.name',
@@ -198,7 +214,10 @@ export default function PosStockVariancesPage() {
                 ...createSortingHeader(SHORTAGE_LABEL, { align: 'right' }),
                 cell: ({ row }) => (
                     <div className="text-right whitespace-nowrap tabular-nums">
-                        {row.original.shortage_quantity}
+                        {formatNumber(row.original.shortage_quantity, {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                        })}
                     </div>
                 ),
             },
@@ -353,6 +372,7 @@ export default function PosStockVariancesPage() {
                     searchPlaceholder={t(
                         'page.pos_variances.search_placeholder',
                     )}
+                    defaultColumnVisibility={DEFAULT_COLUMN_VISIBILITY}
                     getExtraActionItems={(variance) =>
                         canReconcile && variance.status === 'pending_review'
                             ? [

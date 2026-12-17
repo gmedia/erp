@@ -24,6 +24,7 @@ import { useManufacturingCrudPage } from '@/components/manufacturing/useManufact
 import { useManufacturingList } from '@/components/manufacturing/useManufacturingList';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -34,10 +35,11 @@ import type {
 } from '@/types/manufacturing-advanced';
 import { createActionsColumn } from '@/utils/columns';
 import { parseApiError } from '@/utils/errorHandling';
+import { formatDateTime, formatPercent } from '@/utils/formatters';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Plus } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 
 const QC_STAGES = ['incoming', 'in_process', 'final'] as const;
@@ -142,7 +144,11 @@ export default function QcInspectionsPage() {
             {
                 id: 'stage',
                 header: t('page.qc_inspections.stage'),
-                meta: { headerLabel: t('page.qc_inspections.stage') },
+                meta: {
+                    headerLabel: t('page.qc_inspections.stage'),
+                    mobile: 'badge',
+                    mobileLabel: t('page.qc_inspections.stage'),
+                },
                 cell: ({ row }) => (
                     <Badge variant="secondary">
                         {t(stageLabelKey(row.original.stage))}
@@ -152,7 +158,11 @@ export default function QcInspectionsPage() {
             {
                 id: 'product',
                 header: t('page.qc_inspections.product'),
-                meta: { headerLabel: t('page.qc_inspections.product') },
+                meta: {
+                    headerLabel: t('page.qc_inspections.product'),
+                    mobile: 'detail',
+                    mobileLabel: t('page.qc_inspections.product'),
+                },
                 cell: ({ row }) => (
                     <div className="max-w-56 truncate">
                         {row.original.product
@@ -189,7 +199,11 @@ export default function QcInspectionsPage() {
             {
                 id: 'product',
                 header: t('page.qc_inspections.product'),
-                meta: { headerLabel: t('page.qc_inspections.product') },
+                meta: {
+                    headerLabel: t('page.qc_inspections.product'),
+                    mobile: 'detail',
+                    mobileLabel: t('page.qc_inspections.product'),
+                },
                 cell: ({ row }) => (
                     <div className="max-w-56 truncate">
                         {row.original.product
@@ -201,7 +215,11 @@ export default function QcInspectionsPage() {
             {
                 id: 'plan',
                 header: t('page.qc_inspections.plan'),
-                meta: { headerLabel: t('page.qc_inspections.plan') },
+                meta: {
+                    headerLabel: t('page.qc_inspections.plan'),
+                    mobile: 'detail',
+                    mobileLabel: t('page.qc_inspections.plan'),
+                },
                 cell: ({ row }) => (
                     <div className="max-w-48 truncate">
                         {row.original.plan
@@ -213,7 +231,11 @@ export default function QcInspectionsPage() {
             {
                 id: 'source',
                 header: t('page.qc_inspections.source'),
-                meta: { headerLabel: t('page.qc_inspections.source') },
+                meta: {
+                    headerLabel: t('page.qc_inspections.source'),
+                    mobile: 'detail',
+                    mobileLabel: t('page.qc_inspections.source'),
+                },
                 cell: ({ row }) => (
                     <div className="text-xs">
                         <div>
@@ -230,7 +252,11 @@ export default function QcInspectionsPage() {
             {
                 id: 'status',
                 header: t('page.qc_inspections.status'),
-                meta: { headerLabel: t('page.qc_inspections.status') },
+                meta: {
+                    headerLabel: t('page.qc_inspections.status'),
+                    mobile: 'badge',
+                    mobileLabel: t('page.qc_inspections.status'),
+                },
                 cell: ({ row }) => (
                     <ManufacturingStatusBadge status={row.original.status} />
                 ),
@@ -238,20 +264,31 @@ export default function QcInspectionsPage() {
             manufacturingNumericColumn<QcInspection>(
                 'compliance_pct',
                 t('page.qc_inspections.compliance'),
-                (inspection) => `${inspection.compliance_pct}%`,
+                (inspection) =>
+                    formatPercent(inspection.compliance_pct, {
+                        minimumFractionDigits: 0,
+                        maximumFractionDigits: 2,
+                    }),
             ),
             {
                 id: 'inspected_at',
                 header: t('page.qc_inspections.inspected_at'),
-                meta: { headerLabel: t('page.qc_inspections.inspected_at') },
+                meta: {
+                    headerLabel: t('page.qc_inspections.inspected_at'),
+                    mobile: 'detail',
+                    mobileLabel: t('page.qc_inspections.inspected_at'),
+                },
                 cell: ({ row }) => (
                     <div className="text-xs whitespace-nowrap text-muted-foreground">
-                        {row.original.inspected_at ?? '—'}
+                        {formatDateTime(row.original.inspected_at, {
+                            fallback: '—',
+                        })}
                     </div>
                 ),
             },
             {
-                id: 'actions',
+                id: 'actions_custom',
+                enableHiding: false,
                 size: 56,
                 meta: { headerLabel: t('common.actions') },
                 cell: ({ row }) => {
@@ -280,6 +317,26 @@ export default function QcInspectionsPage() {
         ],
         [can, t],
     );
+
+    const inspectionExtraActions = (inspection: QcInspection): ReactNode[] => {
+        const canRecord =
+            can('qc_inspection.edit') &&
+            (inspection.status === 'draft' ||
+                inspection.status === 'in_progress');
+
+        if (!canRecord) {
+            return [];
+        }
+
+        return [
+            <DropdownMenuItem
+                key="record"
+                onClick={() => setRecording(inspection)}
+            >
+                {t('page.qc_inspections.record_results')}
+            </DropdownMenuItem>,
+        ];
+    };
 
     return (
         <ManufacturingPageShell
@@ -354,6 +411,7 @@ export default function QcInspectionsPage() {
                             'page.qc_inspections.plan_search_placeholder',
                         )}
                         permissionPrefix="qc_inspection"
+                        hideAdd
                         onResetFilters={() => {
                             plansTable.resetSearch();
                             setPlanStage('');
@@ -421,11 +479,7 @@ export default function QcInspectionsPage() {
                         table={inspectionsTable}
                         isLoading={inspectionsQuery.isLoading}
                         entityName={t('page.qc_inspections.tab_inspections')}
-                        onAdd={
-                            can('qc_inspection.create')
-                                ? () => setInspectionDialogOpen(true)
-                                : undefined
-                        }
+                        getExtraActionItems={inspectionExtraActions}
                         searchPlaceholder={t(
                             'page.qc_inspections.inspection_search_placeholder',
                         )}

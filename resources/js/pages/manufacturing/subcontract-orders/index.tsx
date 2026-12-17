@@ -2,6 +2,8 @@
 
 import { KpiCard } from '@/components/common/KpiCard';
 import { PageHeader } from '@/components/common/PageHeader';
+import { ViewField } from '@/components/common/ViewField';
+import { ViewModalShell } from '@/components/common/ViewModalShell';
 import { useListTable } from '@/components/common/list-table';
 import { ManufacturingDataTable } from '@/components/manufacturing/ManufacturingDataTable';
 import { SubcontractIssueDialog } from '@/components/manufacturing/SubcontractIssueDialog';
@@ -25,6 +27,7 @@ import type {
 } from '@/types/manufacturing-advanced';
 import { createActionsColumn } from '@/utils/columns';
 import { parseApiError } from '@/utils/errorHandling';
+import { formatDate, formatNumber } from '@/utils/formatters';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
@@ -60,6 +63,7 @@ export default function SubcontractOrdersPage() {
     const [statusFilter, setStatusFilter] = useState('');
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editing, setEditing] = useState<SubcontractOrder | null>(null);
+    const [viewing, setViewing] = useState<SubcontractOrder | null>(null);
     const [issuing, setIssuing] = useState<SubcontractOrder | null>(null);
     const [receiving, setReceiving] = useState<SubcontractOrder | null>(null);
 
@@ -186,6 +190,8 @@ export default function SubcontractOrdersPage() {
                 meta: {
                     headerLabel: t('page.subcontract_orders.order_number'),
                     identity: true,
+                    mobile: 'title',
+                    mobileLabel: t('page.subcontract_orders.order_number'),
                 },
                 cell: ({ row }) => (
                     <div className="font-medium text-foreground">
@@ -196,7 +202,11 @@ export default function SubcontractOrdersPage() {
             {
                 id: 'supplier',
                 header: t('page.subcontract_orders.supplier'),
-                meta: { headerLabel: t('page.subcontract_orders.supplier') },
+                meta: {
+                    headerLabel: t('page.subcontract_orders.supplier'),
+                    mobile: 'subtitle',
+                    mobileLabel: t('page.subcontract_orders.supplier'),
+                },
                 cell: ({ row }) => (
                     <div className="max-w-48 truncate">
                         {row.original.supplier.name}
@@ -206,7 +216,11 @@ export default function SubcontractOrdersPage() {
             {
                 id: 'branch',
                 header: t('page.subcontract_orders.branch'),
-                meta: { headerLabel: t('page.subcontract_orders.branch') },
+                meta: {
+                    headerLabel: t('page.subcontract_orders.branch'),
+                    mobile: 'detail',
+                    mobileLabel: t('page.subcontract_orders.branch'),
+                },
                 cell: ({ row }) => (
                     <div className="max-w-40 truncate">
                         {row.original.branch?.name ?? '—'}
@@ -216,7 +230,11 @@ export default function SubcontractOrdersPage() {
             {
                 id: 'status',
                 header: t('page.subcontract_orders.status'),
-                meta: { headerLabel: t('page.subcontract_orders.status') },
+                meta: {
+                    headerLabel: t('page.subcontract_orders.status'),
+                    mobile: 'badge',
+                    mobileLabel: t('page.subcontract_orders.status'),
+                },
                 cell: ({ row }) => (
                     <ManufacturingStatusBadge status={row.original.status} />
                 ),
@@ -224,10 +242,14 @@ export default function SubcontractOrdersPage() {
             {
                 id: 'due_date',
                 header: t('page.subcontract_orders.due_date'),
-                meta: { headerLabel: t('page.subcontract_orders.due_date') },
+                meta: {
+                    headerLabel: t('page.subcontract_orders.due_date'),
+                    mobile: 'detail',
+                    mobileLabel: t('page.subcontract_orders.due_date'),
+                },
                 cell: ({ row }) => (
                     <div className="text-xs whitespace-nowrap">
-                        {row.original.due_date ?? '—'}
+                        {formatDate(row.original.due_date, { fallback: '—' })}
                     </div>
                 ),
             },
@@ -237,21 +259,29 @@ export default function SubcontractOrdersPage() {
                 meta: {
                     headerLabel: t('page.subcontract_orders.totals'),
                     numeric: true,
+                    mobile: 'detail',
+                    mobileLabel: t('page.subcontract_orders.totals'),
                 },
                 cell: ({ row }) => (
                     <div className="text-right text-xs tabular-nums">
                         <div>
                             {t('page.subcontract_orders.sent')}:{' '}
-                            {row.original.totals.quantity_sent}
+                            {formatNumber(row.original.totals.quantity_sent, {
+                                maximumFractionDigits: 4,
+                            })}
                         </div>
                         <div className="text-muted-foreground">
                             {t('page.subcontract_orders.remaining')}:{' '}
-                            {row.original.totals.quantity_remaining}
+                            {formatNumber(
+                                row.original.totals.quantity_remaining,
+                                { maximumFractionDigits: 4 },
+                            )}
                         </div>
                     </div>
                 ),
             },
             createActionsColumn<SubcontractOrder>({
+                onView: (order) => setViewing(order),
                 onEdit: (order) => {
                     setEditing(order);
                     setDialogOpen(true);
@@ -410,9 +440,6 @@ export default function SubcontractOrdersPage() {
                     table={table}
                     isLoading={query.isLoading}
                     entityName={t('page.subcontract_orders.title')}
-                    onAdd={
-                        can('subcontract_order.create') ? openCreate : undefined
-                    }
                     onEdit={
                         can('subcontract_order.edit')
                             ? (order) => {
@@ -470,6 +497,82 @@ export default function SubcontractOrdersPage() {
                         })
                     }
                 />
+            ) : null}
+
+            {viewing !== null ? (
+                <ViewModalShell
+                    open
+                    onClose={() => setViewing(null)}
+                    title={viewing.order_number}
+                    description={t('page.subcontract_orders.title')}
+                >
+                    <div className="grid gap-3 py-2 sm:grid-cols-2">
+                        <ViewField
+                            label={t('page.subcontract_orders.supplier')}
+                            value={viewing.supplier.name}
+                        />
+                        <ViewField
+                            label={t('page.subcontract_orders.branch')}
+                            value={viewing.branch?.name ?? '—'}
+                        />
+                        <ViewField
+                            label={t('page.subcontract_orders.status')}
+                            value={
+                                <ManufacturingStatusBadge
+                                    status={viewing.status}
+                                />
+                            }
+                        />
+                        <ViewField
+                            label={t('page.subcontract_orders.due_date')}
+                            value={formatDate(viewing.due_date, {
+                                fallback: '—',
+                            })}
+                        />
+                        <ViewField
+                            label={t('page.subcontract_orders.totals')}
+                            value={`${t('page.subcontract_orders.sent')}: ${formatNumber(
+                                viewing.totals.quantity_sent,
+                                { maximumFractionDigits: 4 },
+                            )} · ${t('page.subcontract_orders.remaining')}: ${formatNumber(
+                                viewing.totals.quantity_remaining,
+                                { maximumFractionDigits: 4 },
+                            )}`}
+                        />
+                        {viewing.notes ? (
+                            <ViewField
+                                label={t('page.subcontract_orders.notes')}
+                                value={viewing.notes}
+                            />
+                        ) : null}
+                    </div>
+
+                    {viewing.items.length > 0 ? (
+                        <div className="mt-4 space-y-2">
+                            <div className="text-xs font-medium text-muted-foreground">
+                                {t('page.subcontract_orders.items')}
+                            </div>
+                            <div className="space-y-1">
+                                {viewing.items.map((item) => (
+                                    <div
+                                        key={item.id}
+                                        className="flex justify-between gap-2 rounded-md bg-secondary/40 px-3 py-2 text-sm"
+                                    >
+                                        <span className="min-w-0 truncate">
+                                            {item.product.code} —{' '}
+                                            {item.product.name}
+                                        </span>
+                                        <span className="shrink-0 tabular-nums">
+                                            {formatNumber(item.quantity_sent, {
+                                                maximumFractionDigits: 4,
+                                            })}
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    ) : null}
+                </ViewModalShell>
             ) : null}
         </AppLayout>
     );

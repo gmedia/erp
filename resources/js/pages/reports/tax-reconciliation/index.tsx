@@ -202,7 +202,7 @@ export default function TaxReconciliationReportPage() {
                         description={pageDescription}
                         actions={
                             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-end sm:justify-end">
-                                <div className="flex w-full flex-col gap-1 sm:w-[120px] sm:shrink-0">
+                                <div className="flex w-full flex-col gap-1 sm:w-[150px] sm:shrink-0">
                                     <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
                                         <TranslatedText
                                             k="column.tax_period_year"
@@ -216,6 +216,7 @@ export default function TaxReconciliationReportPage() {
                                         }
                                     >
                                         <SelectTrigger
+                                            className="w-full"
                                             aria-label={translateOr(
                                                 t,
                                                 'column.tax_period_year',
@@ -250,6 +251,7 @@ export default function TaxReconciliationReportPage() {
                                         }
                                     >
                                         <SelectTrigger
+                                            className="w-full"
                                             aria-label={translateOr(
                                                 t,
                                                 'column.tax_period_month',

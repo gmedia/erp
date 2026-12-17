@@ -158,7 +158,6 @@ export default function BalanceSheet() {
                     description={t(
                         'reports.financial.balance_sheet.description',
                     )}
-                    isPositive={isBalanced}
                     status={
                         <FinancialStatusBadge
                             isPositive={isBalanced}
@@ -171,7 +170,7 @@ export default function BalanceSheet() {
                         />
                     }
                 >
-                    <div className="grid gap-3 rounded-lg border bg-background p-4">
+                    <div className="grid gap-3 rounded-lg bg-background p-4">
                         <div className="flex items-center justify-between gap-4">
                             <span className="text-sm text-muted-foreground">
                                 {t(

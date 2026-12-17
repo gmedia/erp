@@ -58,7 +58,7 @@ const itemColumns: ViewModalItemsTableColumn<BankReconciliationItem>[] = [
         key: 'reconciled',
         header: 'Reconciled',
         render: (row) => (
-            <Badge variant={row.is_reconciled ? 'default' : 'secondary'}>
+            <Badge variant={row.is_reconciled ? 'success' : 'outline'}>
                 {row.is_reconciled ? 'Yes' : 'No'}
             </Badge>
         ),
@@ -89,7 +89,7 @@ export const BankReconciliationViewModal =
                         onClose={onClose}
                         title="Bank Reconciliation Details"
                         description="View complete details of this bank reconciliation"
-                        contentClassName="flex max-h-[90vh] max-w-[95vw] flex-col overflow-hidden sm:max-w-7xl"
+                        contentClassName="sm:max-w-7xl"
                     >
                         <div className="min-h-0 flex-1 overflow-y-auto sm:pr-4">
                             <div className="space-y-6 py-2">

@@ -39,6 +39,7 @@
     "page.omnichannel_inbox.channel_settings": "Pengaturan Kanal",
     "page.omnichannel_inbox.unread_badge": "{count} belum dibaca",
     "page.omnichannel_inbox.messages_count": "{count} pesan",
+    "page.omnichannel_inbox.conversations_count": "{count} percakapan",
     "page.omnichannel_inbox.last_message": "Pesan terakhir",
     "page.omnichannel_inbox.conversation_updated": "Percakapan diperbarui.",
     "page.omnichannel_inbox.conversation_update_failed": "Gagal memperbarui percakapan.",

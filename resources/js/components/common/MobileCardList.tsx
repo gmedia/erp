@@ -59,7 +59,7 @@ function renderCell<T>(row: Row<T>, column: Column<T, unknown>) {
 
 function MobileCardSkeleton() {
     return (
-        <div className="space-y-2 rounded-lg border border-border bg-card p-3">
+        <div className="space-y-2 rounded-xl bg-card p-3">
             <Skeleton className="h-4 w-2/3 bg-muted" />
             <Skeleton className="h-3 w-1/3 bg-muted" />
             <div className="flex items-center justify-between gap-3 pt-1">
@@ -138,7 +138,7 @@ export function MobileCardList<T>({
     if (rows.length === 0) {
         return (
             <div
-                className="w-full rounded-lg border border-border bg-card p-6 text-center text-sm text-muted-foreground"
+                className="w-full rounded-xl bg-card p-6 text-center text-sm text-muted-foreground"
                 data-testid="mobile-card-list"
             >
                 {emptyState ?? t('table.no_results')}
@@ -154,7 +154,7 @@ export function MobileCardList<T>({
             {rows.map((row) => (
                 <article
                     key={row.id}
-                    className="w-full min-w-0 cursor-pointer rounded-lg border border-border bg-card p-3 text-card-foreground shadow-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="w-full min-w-0 cursor-pointer rounded-xl bg-card p-3 text-card-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     data-testid="mobile-card"
                     onClick={() => openCard(row.original)}
                     onKeyDown={(event) => {

@@ -82,7 +82,7 @@ export const SalesOrderViewModal = React.memo(
                     'page.sales_orders.view_description',
                     'View order details, items, and billing',
                 )}
-                contentClassName="flex max-h-[90vh] max-w-[95vw] flex-col overflow-hidden sm:max-w-7xl"
+                contentClassName="sm:max-w-7xl"
             >
                 <div className="space-y-4 py-4">
                     <div className="grid grid-cols-2 gap-4">

@@ -58,13 +58,15 @@ type FinancialReportPageShellProps = {
     selectedYearId: number;
     comparisonYearId?: number;
     onYearChange: (value: string) => void;
-    onComparisonChange: (value: string) => void;
+    onComparisonChange?: (value: string) => void;
     branchId?: string | null;
     onBranchChange?: (value: string) => void;
     departmentId?: string | null;
     onDepartmentChange?: (value: string) => void;
     headerMeta?: ReactNode;
     headerActions?: ReactNode;
+    preContent?: ReactNode;
+    showFiscalYearStatus?: boolean;
     isLoading?: boolean;
     hasError?: boolean;
     children?: ReactNode;
@@ -361,6 +363,8 @@ export function FinancialReportPageShell({
     onDepartmentChange,
     headerMeta,
     headerActions,
+    preContent,
+    showFiscalYearStatus = false,
     isLoading = false,
     hasError = false,
     children,
@@ -374,13 +378,19 @@ export function FinancialReportPageShell({
     let content: ReactNode;
     if (isLoading) {
         content = (
-            <div className="flex h-full items-center justify-center p-4">
+            <div
+                role="status"
+                className="flex h-full items-center justify-center p-4 text-muted-foreground"
+            >
                 {t('reports.financial.loading')}
             </div>
         );
     } else if (hasError) {
         content = (
-            <div className="flex h-full items-center justify-center p-4 text-destructive">
+            <div
+                role="alert"
+                className="flex h-full items-center justify-center p-4 text-destructive-foreground"
+            >
                 {t('reports.financial.error')}
             </div>
         );
@@ -400,7 +410,7 @@ export function FinancialReportPageShell({
                     }
                     meta={headerMeta}
                     actions={
-                        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+                        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-end sm:justify-end">
                             <div className="flex w-full flex-col gap-1 sm:w-[220px] sm:shrink-0">
                                 <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
                                     {translateOr(
@@ -435,74 +445,88 @@ export function FinancialReportPageShell({
                                                 value={String(fiscalYear.id)}
                                             >
                                                 {fiscalYear.name}
+                                                {showFiscalYearStatus && (
+                                                    <>
+                                                        {' · '}
+                                                        {translateOr(
+                                                            t,
+                                                            `reports.financial.fiscal_status.${fiscalYear.status}`,
+                                                            formatStatusLabel(
+                                                                fiscalYear.status,
+                                                            ),
+                                                        )}
+                                                    </>
+                                                )}
                                             </SelectItem>
                                         ))}
                                     </SelectContent>
                                 </Select>
                             </div>
-                            <div className="flex w-full flex-col gap-1 sm:w-[220px] sm:shrink-0">
-                                <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
-                                    <LabelText
-                                        label={{
-                                            key: 'column.compare_fiscal_year',
-                                            fallback: 'Compare',
-                                        }}
-                                    />
-                                </span>
-                                <Select
-                                    value={
-                                        comparisonYearId
-                                            ? String(comparisonYearId)
-                                            : 'none'
-                                    }
-                                    onValueChange={onComparisonChange}
-                                >
-                                    <SelectTrigger
-                                        aria-label={translateOr(
-                                            t,
-                                            'column.compare_fiscal_year',
-                                            'Compare fiscal year',
-                                        )}
-                                        className={
-                                            comparisonYearId
-                                                ? undefined
-                                                : 'text-muted-foreground'
-                                        }
-                                    >
-                                        <SelectValue
-                                            placeholder={translateOr(
-                                                t,
-                                                'column.compare_with',
-                                                'Compare With...',
-                                            )}
+                            {onComparisonChange && (
+                                <div className="flex w-full flex-col gap-1 sm:w-[220px] sm:shrink-0">
+                                    <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
+                                        <LabelText
+                                            label={{
+                                                key: 'column.compare_fiscal_year',
+                                                fallback: 'Compare',
+                                            }}
                                         />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem
-                                            value="none"
-                                            className="text-muted-foreground"
+                                    </span>
+                                    <Select
+                                        value={
+                                            comparisonYearId
+                                                ? String(comparisonYearId)
+                                                : 'none'
+                                        }
+                                        onValueChange={onComparisonChange}
+                                    >
+                                        <SelectTrigger
+                                            aria-label={translateOr(
+                                                t,
+                                                'column.compare_fiscal_year',
+                                                'Compare fiscal year',
+                                            )}
+                                            className={
+                                                comparisonYearId
+                                                    ? undefined
+                                                    : 'text-muted-foreground'
+                                            }
                                         >
-                                            {t('reports.financial.none')}
-                                        </SelectItem>
-                                        {fiscalYears
-                                            .filter(
-                                                (fiscalYear) =>
-                                                    fiscalYear.id !==
-                                                    selectedYearId,
-                                            )
-                                            .map((fiscalYear) => (
-                                                <SelectItem
-                                                    key={fiscalYear.id}
-                                                    value={String(
-                                                        fiscalYear.id,
-                                                    )}
-                                                >
-                                                    {fiscalYear.name}
-                                                </SelectItem>
-                                            ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
+                                            <SelectValue
+                                                placeholder={translateOr(
+                                                    t,
+                                                    'column.compare_with',
+                                                    'Compare With...',
+                                                )}
+                                            />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem
+                                                value="none"
+                                                className="text-muted-foreground"
+                                            >
+                                                {t('reports.financial.none')}
+                                            </SelectItem>
+                                            {fiscalYears
+                                                .filter(
+                                                    (fiscalYear) =>
+                                                        fiscalYear.id !==
+                                                        selectedYearId,
+                                                )
+                                                .map((fiscalYear) => (
+                                                    <SelectItem
+                                                        key={fiscalYear.id}
+                                                        value={String(
+                                                            fiscalYear.id,
+                                                        )}
+                                                    >
+                                                        {fiscalYear.name}
+                                                    </SelectItem>
+                                                ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            )}
                             {onBranchChange && (
                                 <div className="flex w-full flex-col gap-1 sm:w-[200px] sm:shrink-0">
                                     <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
@@ -570,6 +594,7 @@ export function FinancialReportPageShell({
                     }
                 />
 
+                {preContent}
                 {children}
             </div>
         );

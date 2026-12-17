@@ -21,6 +21,7 @@ class JobOfferController extends Controller
     {
         $offers = JobOffer::query()
             ->where('company_id', $this->activeCompanyId($request))
+            ->with('applicant.vacancy')
             ->when($request->query('status'), fn ($query, mixed $status) => $query->where('status', (string) $status))
             ->orderByDesc('id')
             ->paginate(min(max((int) $request->query('per_page', 15), 1), 100));
@@ -34,13 +35,15 @@ class JobOfferController extends Controller
         $this->stampActiveCompany($request, $validated);
 
         $offer = JobOffer::query()->create($validated);
+        $offer->refresh()->load('applicant.vacancy');
 
-        return (new JobOfferResource($offer->refresh()))->response()->setStatusCode(201);
+        return (new JobOfferResource($offer))->response()->setStatusCode(201);
     }
 
     public function show(Request $request, JobOffer $jobOffer): JsonResponse
     {
         $this->ensureRecordAccessible($request, $jobOffer);
+        $jobOffer->loadMissing('applicant.vacancy');
 
         return (new JobOfferResource($jobOffer))->response();
     }
@@ -48,8 +51,9 @@ class JobOfferController extends Controller
     public function update(SaveJobOfferRequest $request, JobOffer $jobOffer): JsonResponse
     {
         $jobOffer->update($request->validated());
+        $jobOffer->refresh()->load('applicant.vacancy');
 
-        return (new JobOfferResource($jobOffer->refresh()))->response();
+        return (new JobOfferResource($jobOffer))->response();
     }
 
     public function destroy(Request $request, JobOffer $jobOffer): JsonResponse

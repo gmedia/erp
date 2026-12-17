@@ -176,7 +176,10 @@ export default function CashFlowForecastPage() {
                                 </p>
                             ) : null}
                             {isError ? (
-                                <p className="text-sm text-destructive">
+                                <p
+                                    role="alert"
+                                    className="text-sm text-destructive-foreground"
+                                >
                                     <TranslatedText
                                         k="cash_flow_forecast.load_failed"
                                         fallback="Failed to load the forecast."

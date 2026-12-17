@@ -11,6 +11,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { statusBadgeVariant } from '@/lib/status-badge';
 import { type Budget } from '@/types/budget';
 import { formatDateByRegionalSettings } from '@/utils/date-format';
 import { FORMAT_LOCALE } from '@/utils/formatters';
@@ -20,21 +21,6 @@ interface BudgetViewModalProps {
     item: Budget | null;
     open: boolean;
     onClose: () => void;
-}
-
-function getBudgetStatusVariant(
-    status: string,
-): 'default' | 'secondary' | 'outline' | 'destructive' {
-    const variants: Record<
-        string,
-        'default' | 'secondary' | 'outline' | 'destructive'
-    > = {
-        draft: 'secondary',
-        approved: 'default',
-        locked: 'outline',
-        cancelled: 'destructive',
-    };
-    return variants[status] ?? 'secondary';
 }
 
 function getBudgetTypeLabel(type: string) {
@@ -62,7 +48,7 @@ export const BudgetViewModal = memo<BudgetViewModalProps>(
                 onClose={onClose}
                 title="Budget Details"
                 description="View complete details of this budget"
-                contentClassName="flex max-h-[90vh] max-w-[95vw] flex-col overflow-hidden sm:max-w-5xl"
+                contentClassName="sm:max-w-5xl"
             >
                 <div className="min-h-0 flex-1 overflow-y-auto sm:pr-4">
                     <div className="space-y-6 py-2">
@@ -90,9 +76,7 @@ export const BudgetViewModal = memo<BudgetViewModalProps>(
                                     Status
                                 </p>
                                 <Badge
-                                    variant={getBudgetStatusVariant(
-                                        item.status,
-                                    )}
+                                    variant={statusBadgeVariant(item.status)}
                                 >
                                     {item.status.charAt(0).toUpperCase() +
                                         item.status.slice(1)}
@@ -158,7 +142,7 @@ export const BudgetViewModal = memo<BudgetViewModalProps>(
                                             <TableHead>Account Name</TableHead>
                                             <TableHead>Period Start</TableHead>
                                             <TableHead>Period End</TableHead>
-                                            <TableHead className="text-right">
+                                            <TableHead className="text-right tabular-nums">
                                                 Allocated Amount
                                             </TableHead>
                                             <TableHead>Notes</TableHead>
@@ -183,7 +167,7 @@ export const BudgetViewModal = memo<BudgetViewModalProps>(
                                                         line.period_end,
                                                     )}
                                                 </TableCell>
-                                                <TableCell className="text-right">
+                                                <TableCell className="text-right tabular-nums">
                                                     {formatCurrencyByRegionalSettings(
                                                         line.allocated_amount,
                                                         {
@@ -205,7 +189,7 @@ export const BudgetViewModal = memo<BudgetViewModalProps>(
                                             >
                                                 Total
                                             </TableCell>
-                                            <TableCell className="text-right font-bold">
+                                            <TableCell className="text-right font-bold tabular-nums">
                                                 {formatCurrencyByRegionalSettings(
                                                     totalAllocated,
                                                     {
