@@ -249,8 +249,34 @@ test.describe('Laba Rugi per Departemen (desktop)', () => {
         const sections = await measureTotalColumn(page);
         expect(sections).toHaveLength(2);
         for (const section of sections) {
-            expect(section.fullyVisible || section.scrollable).toBe(true);
+            expect(section.fullyVisible).toBe(true);
+            expect(section.scrollable).toBe(false);
         }
+
+        const cellsOutsideContainer = await page.evaluate(() => {
+            const scrollers = Array.from(
+                document.querySelectorAll<HTMLElement>(
+                    '[data-slot="table-container"] > div',
+                ),
+            );
+
+            return scrollers.flatMap((scroller) => {
+                const box = scroller.getBoundingClientRect();
+
+                return Array.from(
+                    scroller.querySelectorAll<HTMLElement>('th, td'),
+                ).filter((cell) => {
+                    const rect = cell.getBoundingClientRect();
+
+                    return (
+                        rect.width > 0 &&
+                        (rect.left < box.left - 0.5 ||
+                            rect.right > box.right + 0.5)
+                    );
+                }).length;
+            });
+        });
+        expect(cellsOutsideContainer).toEqual([0, 0]);
 
         if (SHOT_DIR) {
             await page.screenshot({ path: `${SHOT_DIR}/114b-1440.png` });
@@ -421,7 +447,7 @@ test.describe('Laba Rugi per Departemen (ponsel 390)', () => {
         isMobile: true,
     });
 
-    test('tetap tabel dan bergulir horizontal tanpa melebar keluar layar', async ({
+    test('menampilkan kartu ringkas per bagian tanpa melebar keluar layar', async ({
         page,
     }) => {
         test.setTimeout(60000);
@@ -430,7 +456,21 @@ test.describe('Laba Rugi per Departemen (ponsel 390)', () => {
         const fiscalYearId = await seedPostedProfitLossMovements(page);
         await openReport(page, fiscalYearId);
 
-        await expect(page.locator('table').first()).toBeVisible();
+        const mobileSections = page.getByTestId(
+            'profit-loss-by-department-mobile',
+        );
+        await expect(mobileSections).toHaveCount(2);
+        await expect(mobileSections.first()).toBeVisible();
+        await expect(page.locator('table').first()).toBeHidden();
+        await expect(
+            mobileSections.getByText('Total Pendapatan', { exact: true }),
+        ).toBeVisible();
+        await expect(
+            mobileSections.getByText('Total Beban', { exact: true }),
+        ).toBeVisible();
+        await expect(
+            mobileSections.getByText('Laba Bersih', { exact: true }),
+        ).toBeVisible();
 
         const pageOverflow = await page.evaluate(
             () =>
@@ -439,30 +479,12 @@ test.describe('Laba Rugi per Departemen (ponsel 390)', () => {
         );
         expect(pageOverflow).toBeLessThanOrEqual(1);
 
-        const sections = await measureTotalColumn(page);
-        expect(sections).toHaveLength(2);
-        for (const section of sections) {
-            expect(section.scrollable).toBe(true);
-        }
-
-        await expect
-            .poll(() =>
-                page
-                    .locator('[data-slot="table-container"]')
-                    .evaluateAll((nodes) =>
-                        nodes.map((node) =>
-                            node.hasAttribute('data-overflow-right'),
-                        ),
-                    ),
-            )
-            .toEqual([true, true]);
-
         if (SHOT_DIR) {
             await page.screenshot({ path: `${SHOT_DIR}/114b-390.png` });
         }
     });
 
-    test('kolom Kode dan Nama Akun tetap terlihat saat digulir ke kanan', async ({
+    test('kartu menampilkan kode, nama akun, dan nominal departemen tanpa terpotong', async ({
         page,
     }) => {
         test.setTimeout(60000);
@@ -471,43 +493,41 @@ test.describe('Laba Rugi per Departemen (ponsel 390)', () => {
         const fiscalYearId = await seedPostedProfitLossMovements(page);
         await openReport(page, fiscalYearId);
 
-        const codeHeader = page
-            .getByRole('columnheader', { name: 'Kode', exact: true })
+        const mobileSection = page
+            .getByTestId('profit-loss-by-department-mobile')
             .first();
-        const nameHeader = page
-            .getByRole('columnheader', { name: 'Nama Akun', exact: true })
+        await expect(mobileSection).toBeVisible();
+
+        const firstAccount = page
+            .getByTestId('profit-loss-by-department-mobile-account')
             .first();
-        await expect(codeHeader).toBeVisible();
-        await expect(nameHeader).toBeVisible();
+        await expect(firstAccount).toBeVisible();
+        await expect(firstAccount).toContainText(/\d/);
 
-        const scrollers = page.locator(
-            '[data-slot="table-container"] .overflow-x-auto',
-        );
-        const scrollerCount = await scrollers.count();
-        for (let index = 0; index < scrollerCount; index++) {
-            await scrollers.nth(index).evaluate((element) => {
-                element.scrollLeft = element.scrollWidth;
-            });
-        }
+        const departmentRow = page
+            .getByTestId('profit-loss-by-department-mobile-dept')
+            .first();
+        await expect(departmentRow).toBeVisible();
 
-        await expect(codeHeader).toBeInViewport();
-        await expect(nameHeader).toBeInViewport();
+        const overflowing = await mobileSection.evaluate((root) => {
+            const viewportWidth = document.documentElement.clientWidth;
 
-        await expect
-            .poll(() =>
-                page
-                    .locator('[data-slot="table-container"]')
-                    .evaluateAll((nodes) =>
-                        nodes.map((node) =>
-                            node.hasAttribute('data-scrolled-left'),
-                        ),
-                    ),
-            )
-            .toEqual([true, true]);
+            return Array.from(root.querySelectorAll<HTMLElement>('*')).filter(
+                (element) => {
+                    const rect = element.getBoundingClientRect();
+
+                    return (
+                        rect.width > 0 &&
+                        (rect.left < -1 || rect.right > viewportWidth + 1)
+                    );
+                },
+            ).length;
+        });
+        expect(overflowing).toBe(0);
 
         if (SHOT_DIR) {
             await page.screenshot({
-                path: `${SHOT_DIR}/114b-390-scrolled.png`,
+                path: `${SHOT_DIR}/114b-390-card.png`,
             });
         }
     });

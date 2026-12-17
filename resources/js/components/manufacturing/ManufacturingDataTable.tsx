@@ -39,6 +39,7 @@ export function ManufacturingDataTable<T>({
     onResetFilters,
     mobileLayout,
     footer,
+    defaultColumnVisibility,
 }: Readonly<{
     columns: ColumnDef<T>[];
     data: T[];
@@ -59,6 +60,7 @@ export function ManufacturingDataTable<T>({
     onResetFilters?: () => void;
     mobileLayout?: 'cards' | 'table';
     footer?: ReactNode;
+    defaultColumnVisibility?: Record<string, boolean>;
 }>) {
     const { t } = useTranslation();
 
@@ -88,6 +90,7 @@ export function ManufacturingDataTable<T>({
             entityName={entityName}
             mobileLayout={mobileLayout}
             footer={footer}
+            defaultColumnVisibility={defaultColumnVisibility}
         />
     );
 }
