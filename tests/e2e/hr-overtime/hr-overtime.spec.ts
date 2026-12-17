@@ -369,7 +369,13 @@ test.describe('HR Overtime — tab Aturan Tarif Lembur', () => {
         // Popover menutup sendiri setelah memilih tanggal; Escape bisa menutup dialog induk.
         await expect(calendar).toBeHidden();
         await addDialog.getByRole('switch', { name: 'Aktif' }).click();
+        const addResponse = page.waitForResponse(
+            (res) =>
+                res.url().includes('/api/overtime-rate-configs') &&
+                res.request().method() === 'POST',
+        );
         await addDialog.getByRole('button', { name: 'Tambah' }).click();
+        expect((await addResponse).ok()).toBeTruthy();
         await expect(addDialog).toBeHidden();
 
         const list = await page.request.get(
@@ -399,7 +405,15 @@ test.describe('HR Overtime — tab Aturan Tarif Lembur', () => {
             name: 'Ubah Lapisan Tarif Lembur',
         });
         await editDialog.locator('input[name="multiplier"]').fill('6.00');
+        const editResponse = page.waitForResponse(
+            (res) =>
+                res
+                    .url()
+                    .includes(`/api/overtime-rate-configs/${rate!.ulid}`) &&
+                res.request().method() === 'PUT',
+        );
         await editDialog.getByRole('button', { name: 'Perbarui' }).click();
+        expect((await editResponse).ok()).toBeTruthy();
         await expect(editDialog).toBeHidden();
 
         const edited = await page.request.get(
@@ -421,7 +435,16 @@ test.describe('HR Overtime — tab Aturan Tarif Lembur', () => {
         const confirm = page.getByRole('alertdialog', {
             name: 'Hapus lapisan tarif lembur',
         });
+        const deleteResponse = page.waitForResponse(
+            (res) =>
+                res
+                    .url()
+                    .includes(`/api/overtime-rate-configs/${rate!.ulid}`) &&
+                res.request().method() === 'DELETE',
+        );
         await confirm.getByRole('button', { name: 'Hapus' }).click();
+        expect((await deleteResponse).ok()).toBeTruthy();
+        await expect(confirm).toBeHidden();
 
         const gone = await page.request.get(
             `/api/overtime-rate-configs/${rate!.ulid}`,
