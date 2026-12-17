@@ -6,12 +6,15 @@ use App\Actions\DataMigration\CreateMigrationBatchAction;
 use App\Actions\DataMigration\StageMigrationBatchAction;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\DataMigration\DryRunMigrationBatchRequest;
+use App\Http\Requests\DataMigration\ReconcileCutoverDryRunRequest;
 use App\Http\Requests\DataMigration\StageMigrationBatchRequest;
 use App\Http\Requests\DataMigration\StoreMigrationBatchRequest;
 use App\Http\Resources\DataMigration\MigrationBatchResource;
 use App\Http\Resources\DataMigration\MigrationStagingRowResource;
 use App\Models\MigrationBatch;
 use App\Models\MigrationStagingRow;
+use App\Services\DataMigration\CutoverDryRunReconciliationService;
 use App\Services\DataMigration\MigrationPresetRegistry;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
@@ -106,6 +109,44 @@ class MigrationBatchController extends Controller
         $batch = $action->execute($migrationBatch, $mapping, $entityType, $sourceSystem);
 
         return $this->present($batch);
+    }
+
+    public function dryRun(
+        DryRunMigrationBatchRequest $request,
+        MigrationBatch $migrationBatch,
+        CutoverDryRunReconciliationService $service,
+    ): JsonResponse {
+        $cutoverDate = $request->validated('cutover_date');
+        $report = $service->dryRunBatch(
+            $migrationBatch,
+            is_string($cutoverDate) && $cutoverDate !== '' ? $cutoverDate : null,
+        );
+
+        return response()->json(['data' => $report]);
+    }
+
+    public function reconcileDryRun(
+        ReconcileCutoverDryRunRequest $request,
+        CutoverDryRunReconciliationService $service,
+    ): JsonResponse {
+        $companyId = $this->activeCompanyId($request);
+        $validated = $request->validated();
+        $batchUlids = null;
+
+        if (isset($validated['batch_ulids']) && is_array($validated['batch_ulids'])) {
+            $batchUlids = array_values(array_map(
+                static fn (mixed $ulid): string => (string) $ulid,
+                $validated['batch_ulids'],
+            ));
+        }
+
+        $cutoverDate = isset($validated['cutover_date']) && is_string($validated['cutover_date'])
+            ? $validated['cutover_date']
+            : null;
+
+        $report = $service->reconcile($companyId, $batchUlids, $cutoverDate);
+
+        return response()->json(['data' => $report]);
     }
 
     public function rows(Request $request, MigrationBatch $migrationBatch): JsonResponse

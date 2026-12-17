@@ -410,6 +410,12 @@
                 "type": "string",
                 "required": false,
                 "label": "Tax Invoice Number"
+            },
+            {
+                "field": "exchange_rate",
+                "type": "decimal",
+                "required": false,
+                "label": "Exchange Rate"
             }
         ],
         "opening_inventory": [
@@ -1044,7 +1050,8 @@
                 "Tax Invoice Number",
                 "Tax Invoice",
                 "No Pajak"
-            ]
+            ],
+            "exchange_rate": ["Kurs", "Nilai Tukar", "Exchange Rate", "Rate"]
         },
         "opening_inventory": {
             "product_code": [
@@ -1289,7 +1296,8 @@
                 "currency_code": ["Mata Uang"],
                 "branch_code": ["Kode Cabang"],
                 "description": ["Keterangan"],
-                "tax_invoice_number": ["No Faktur Pajak"]
+                "tax_invoice_number": ["No Faktur Pajak"],
+                "exchange_rate": ["Kurs"]
             },
             "opening_inventory": {
                 "product_code": ["Kode Barang"],
@@ -1392,7 +1400,8 @@
                 "currency_code": ["Mata Uang"],
                 "branch_code": ["Kode Cabang"],
                 "description": ["Keterangan"],
-                "tax_invoice_number": ["No Faktur Pajak"]
+                "tax_invoice_number": ["No Faktur Pajak"],
+                "exchange_rate": ["Kurs"]
             },
             "opening_inventory": {
                 "product_code": ["Kode Produk"],
@@ -1495,7 +1504,8 @@
                 "currency_code": ["Currency"],
                 "branch_code": ["Branch"],
                 "description": ["Description"],
-                "tax_invoice_number": ["Tax Invoice"]
+                "tax_invoice_number": ["Tax Invoice"],
+                "exchange_rate": ["Exchange Rate"]
             },
             "opening_inventory": {
                 "product_code": ["Product Code", "Default Code"],
@@ -1598,7 +1608,8 @@
                 "currency_code": ["currency_code"],
                 "branch_code": ["branch_code"],
                 "description": ["description"],
-                "tax_invoice_number": ["tax_invoice_number"]
+                "tax_invoice_number": ["tax_invoice_number"],
+                "exchange_rate": ["exchange_rate"]
             },
             "opening_inventory": {
                 "product_code": ["product_code"],

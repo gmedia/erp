@@ -48,6 +48,8 @@ class MigrationBatchResource extends JsonResource
             'staging_rows_count' => $stagingCount !== null ? (int) $stagingCount : null,
             'committed_at' => $batch->committed_at?->toIso8601String(),
             'rolled_back_at' => $batch->rolled_back_at?->toIso8601String(),
+            'dry_run_report' => $batch->dry_run_report,
+            'dry_run_at' => $batch->dry_run_at?->toIso8601String(),
             'metadata' => $metadata,
             'company' => $this->whenLoaded('company', fn (): array => $batch->company->only(['id', 'name'])),
             'creator' => $this->whenLoaded('creator', fn (): ?array => $batch->creator?->only(['id', 'name'])),
