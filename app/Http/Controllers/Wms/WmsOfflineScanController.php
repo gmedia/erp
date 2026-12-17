@@ -46,7 +46,8 @@ class WmsOfflineScanController extends Controller
         $companyId = $this->activeCompanyId($request);
         $allowedBranchId = $this->allowedBranchId($user, $companyId);
 
-        /** @var list<mixed> $operations */
+        // Setiap item sudah dijamin array oleh aturan `operations.*` pada WmsOfflineBatchScanRequest.
+        /** @var list<array<string, mixed>> $operations */
         $operations = $request->validated('operations');
         $results = [];
         $summary = [
@@ -58,21 +59,6 @@ class WmsOfflineScanController extends Controller
         ];
 
         foreach ($operations as $operation) {
-            if (! is_array($operation)) {
-                $results[] = [
-                    'client_operation_id' => null,
-                    'status' => 422,
-                    'outcome' => 'invalid',
-                    'error_code' => 'validation.failed',
-                    'message' => __('wms_offline.operation_must_be_array'),
-                    'errors' => ['operation' => [__('wms_offline.operation_must_be_array')]],
-                    'idempotent_replay' => false,
-                ];
-                $summary['failed']++;
-
-                continue;
-            }
-
             $clientOperationId = is_scalar($operation['client_operation_id'] ?? null)
                 ? (string) $operation['client_operation_id']
                 : null;

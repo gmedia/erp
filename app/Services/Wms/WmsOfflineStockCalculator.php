@@ -109,7 +109,9 @@ class WmsOfflineStockCalculator
 
         $rows = [];
 
-        foreach ($query->get(['id', 'warehouse_bin_id', 'product_lot_id', 'reserved_qty', 'fulfilled_qty']) as $reservation) {
+        $reservations = $query->get(['id', 'warehouse_bin_id', 'product_lot_id', 'reserved_qty', 'fulfilled_qty']);
+
+        foreach ($reservations as $reservation) {
             $remaining = $this->floorZero(bcsub(
                 $this->decimal($reservation->getAttribute('reserved_qty')),
                 $this->decimal($reservation->getAttribute('fulfilled_qty')),
@@ -263,7 +265,17 @@ class WmsOfflineStockCalculator
             ])
             ->get();
 
-        /** @var array<string, array{bin_id: int, lot_id: int, bin_code: string, lot_number: string, expiry_date: string|null, qty_on_hand: string, net: string}> $state */
+        /**
+         * @var array<string, array{
+         *     bin_id: int,
+         *     lot_id: int,
+         *     bin_code: string,
+         *     lot_number: string,
+         *     expiry_date: string|null,
+         *     qty_on_hand: string,
+         *     net: string
+         * }> $state
+         */
         $state = [];
 
         foreach ($rows as $row) {

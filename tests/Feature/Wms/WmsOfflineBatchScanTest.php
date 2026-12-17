@@ -3,12 +3,7 @@
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\Product;
-use App\Models\ProductLot;
 use App\Models\StockMovement;
-use App\Models\StockMovementLot;
-use App\Models\User;
-use App\Models\Warehouse;
-use App\Models\WarehouseBin;
 use App\Models\WarehousePickTask;
 use App\Models\WarehousePickWave;
 use App\Models\WarehouseZone;
@@ -22,79 +17,6 @@ use Laravel\Sanctum\Sanctum;
 use function Pest\Laravel\postJson;
 
 uses(RefreshDatabase::class)->group('wms');
-
-/**
- * @return array{0: WarehousePickWave, 1: WarehousePickTask, 2: WmsPickReservation}
- */
-function offlineScanCreateReleasedWave(User $user, Warehouse $warehouse, int $orderId): array
-{
-    Sanctum::actingAs($user, ['*']);
-
-    $waveUlid = postJson('/api/warehouse-pick-waves', [
-        'warehouse_id' => $warehouse->id,
-        'delivery_order_ids' => [$orderId],
-    ])->assertCreated()->json('data.ulid');
-
-    postJson("/api/warehouse-pick-waves/{$waveUlid}/release")->assertOk();
-
-    $wave = WarehousePickWave::query()->where('ulid', $waveUlid)->firstOrFail();
-    $task = WarehousePickTask::query()
-        ->where('warehouse_pick_wave_id', $wave->id)
-        ->firstOrFail();
-    $reservation = WmsPickReservation::query()
-        ->where('warehouse_pick_task_id', $task->id)
-        ->firstOrFail();
-
-    return [$wave, $task, $reservation];
-}
-
-function offlineScanDeplete(Warehouse $warehouse, WarehouseBin $bin, Product $product, ProductLot $lot, string $quantity): void
-{
-    $movement = StockMovement::factory()->create([
-        'product_id' => $product->id,
-        'warehouse_id' => $warehouse->id,
-        'warehouse_bin_id' => $bin->id,
-        'movement_type' => 'sales',
-        'quantity_in' => '0.00',
-        'quantity_out' => $quantity,
-        'balance_after' => '0.00',
-        'unit_cost' => '1000.00',
-        'average_cost_after' => '1000.00',
-        'moved_at' => Carbon::now(),
-    ]);
-
-    StockMovementLot::query()->create([
-        'stock_movement_id' => $movement->id,
-        'product_lot_id' => $lot->id,
-        'product_serial_id' => null,
-        'quantity' => $quantity,
-        'unit_cost' => '1000.00',
-    ]);
-
-    $onHand = bcsub((string) $lot->qty_on_hand, $quantity, 2);
-    $lot->forceFill(['qty_on_hand' => $onHand])->save();
-}
-
-function offlineScanPayload(
-    int $warehouseId,
-    WarehouseBin $bin,
-    Product $product,
-    ?ProductLot $lot,
-    string $quantity,
-    array $overrides = [],
-): array {
-    return array_merge([
-        'client_operation_id' => (string) Str::ulid(),
-        'operation_type' => WmsOfflineScanOperation::OPERATION_PICK,
-        'warehouse_id' => $warehouseId,
-        'warehouse_bin_id' => $bin->id,
-        'product_id' => $product->id,
-        'product_lot_id' => $lot?->id,
-        'quantity' => $quantity,
-        'scanned_barcode' => $bin->barcode,
-        'scanned_at' => Carbon::now()->toIso8601String(),
-    ], $overrides);
-}
 
 it('applies an offline pick scan, consumes the picker reservation, and values the movement server-side', function () {
     [$company, $branch, $user, $warehouse, $binA] = wmsPickFixture();
@@ -490,3 +412,177 @@ it('isolates offline scans across companies and branches without mutating foreig
 
     expect(StockMovement::query()->where('movement_type', 'wms_offline_pick')->count())->toBe(0);
 });
+
+it('accepts the scans alias and a bare JSON list as the batch envelope', function () {
+    [, , $user, $warehouse, $binA] = wmsPickFixture();
+    [$product, $lot] = offlineScanLotStock($warehouse, $binA, 'LOT-OFF-ENVELOPE', '10.00');
+
+    Sanctum::actingAs($user, ['*']);
+
+    postJson('/api/wms/offline-scans/batch', [
+        'scans' => [offlineScanPayload($warehouse->id, $binA, $product, $lot, '1.0000')],
+    ])
+        ->assertOk()
+        ->assertJsonPath('summary.total', 1)
+        ->assertJsonPath('summary.applied', 1)
+        ->assertJsonPath('data.0.status', 201);
+
+    postJson('/api/wms/offline-scans/batch', [
+        offlineScanPayload($warehouse->id, $binA, $product, $lot, '2.0000'),
+    ])
+        ->assertOk()
+        ->assertJsonPath('summary.total', 1)
+        ->assertJsonPath('summary.applied', 1)
+        ->assertJsonPath('data.0.status', 201);
+
+    expect(StockMovement::query()->where('movement_type', 'wms_offline_pick')->count())->toBe(2)
+        ->and((string) $lot->refresh()->qty_on_hand)->toBe('7.00');
+});
+
+it('rejects malformed batch envelopes before processing any operation', function (array $body, array $errors) {
+    [, , $user, $warehouse, $binA] = wmsPickFixture();
+    offlineScanLotStock($warehouse, $binA, 'LOT-OFF-ENVELOPE-BAD', '10.00');
+
+    Sanctum::actingAs($user, ['*']);
+
+    postJson('/api/wms/offline-scans/batch', $body)
+        ->assertStatus(422)
+        ->assertJsonValidationErrors($errors);
+
+    expect(WmsOfflineScanOperation::query()->exists())->toBeFalse();
+})->with([
+    'empty bare list' => [[], ['operations']],
+    'empty operations' => [['operations' => []], ['operations']],
+    'unrelated envelope key' => [['items' => [['client_operation_id' => 'x']]], ['operations']],
+    'items that are not objects' => [['operations' => ['scan-1', null]], ['operations.0', 'operations.1']],
+    'more operations than the limit' => [
+        ['operations' => array_fill(0, 101, ['client_operation_id' => 'x'])],
+        ['operations'],
+    ],
+]);
+
+it('reports every per-item failure kind without aborting the independent items', function () {
+    [, $branch, $user, $warehouse, $binA] = wmsPickFixture();
+    [$product, $lot] = offlineScanLotStock($warehouse, $binA, 'LOT-OFF-BATCH-ERRORS', '10.00');
+    $otherWarehouse = wmsPickWarehouse($branch);
+    $otherBin = wmsPickBin(wmsPickZone($otherWarehouse), 'X-01-01', 10, 'BC-X0101');
+
+    Sanctum::actingAs($user, ['*']);
+
+    $withoutWarehouse = offlineScanPayload($warehouse->id, $binA, $product, $lot, '1.0000');
+    unset($withoutWarehouse['warehouse_id']);
+    $withoutClientId = offlineScanPayload($warehouse->id, $binA, $product, $lot, '1.0000');
+    unset($withoutClientId['client_operation_id']);
+
+    $response = postJson('/api/wms/offline-scans/batch', ['operations' => [
+        offlineScanPayload($warehouse->id, $binA, $product, $lot, '1.0000', [
+            'client_operation_id' => 'bad-type-operation',
+            'operation_type' => 'bogus',
+        ]),
+        $withoutClientId,
+        $withoutWarehouse,
+        offlineScanPayload($warehouse->id, $otherBin, $product, $lot, '1.0000'),
+        offlineScanPayload($warehouse->id, $binA, $product, $lot, '2.0000'),
+    ]]);
+
+    $response->assertOk()
+        ->assertJsonCount(5, 'data')
+        ->assertJsonPath('data.0.client_operation_id', 'bad-type-operation')
+        ->assertJsonPath('data.0.status', 422)
+        ->assertJsonPath('data.0.outcome', 'invalid')
+        ->assertJsonPath('data.0.error_code', 'validation.failed')
+        ->assertJsonPath('data.0.idempotent_replay', false)
+        ->assertJsonStructure(['data' => [0 => ['message', 'errors' => ['operation_type']]]])
+        ->assertJsonPath('data.1.client_operation_id', null)
+        ->assertJsonPath('data.1.status', 422)
+        ->assertJsonPath('data.1.outcome', 'invalid')
+        ->assertJsonStructure(['data' => [1 => ['errors' => ['client_operation_id']]]])
+        ->assertJsonPath('data.2.status', 422)
+        ->assertJsonPath('data.2.outcome', 'invalid')
+        ->assertJsonStructure(['data' => [2 => ['errors' => ['warehouse_id']]]])
+        ->assertJsonPath('data.3.status', 422)
+        ->assertJsonPath('data.3.outcome', 'failed')
+        ->assertJsonPath('data.3.error_code', 'wms.bin_scope_mismatch')
+        ->assertJsonPath('data.3.code', 'wms.bin_scope_mismatch')
+        ->assertJsonPath('data.4.status', 201)
+        ->assertJsonPath('data.4.outcome', 'applied')
+        ->assertJsonPath('summary', ['total' => 5, 'applied' => 1, 'replayed' => 0, 'conflict' => 0, 'failed' => 4]);
+
+    expect(StockMovement::query()->where('movement_type', 'wms_offline_pick')->count())->toBe(1)
+        ->and(WmsOfflineScanOperation::query()->count())->toBe(1);
+});
+
+it('marks repeated operations in one batch as replayed and keeps conflicts idempotent', function () {
+    [, , $user, $warehouse, $binA] = wmsPickFixture();
+    [$product, $lot] = offlineScanLotStock($warehouse, $binA, 'LOT-OFF-BATCH-REPLAY', '5.00');
+
+    Sanctum::actingAs($user, ['*']);
+
+    $applied = offlineScanPayload($warehouse->id, $binA, $product, $lot, '2.0000');
+    $conflict = offlineScanPayload($warehouse->id, $binA, $product, $lot, '9.0000');
+
+    $response = postJson('/api/wms/offline-scans/batch', ['operations' => [$applied, $applied, $conflict, $conflict]]);
+
+    $response->assertOk()
+        ->assertJsonPath('data.0.outcome', 'applied')
+        ->assertJsonPath('data.0.status', 201)
+        ->assertJsonPath('data.0.idempotent_replay', false)
+        ->assertJsonPath('data.1.outcome', 'replayed')
+        ->assertJsonPath('data.1.status', 200)
+        ->assertJsonPath('data.1.idempotent_replay', true)
+        ->assertJsonPath('data.2.outcome', 'conflict')
+        ->assertJsonPath('data.2.status', 409)
+        ->assertJsonPath('data.2.idempotent_replay', false)
+        ->assertJsonPath('data.2.details.available_qty', '3.0000')
+        ->assertJsonPath('data.3.outcome', 'conflict')
+        ->assertJsonPath('data.3.status', 409)
+        ->assertJsonPath('data.3.idempotent_replay', true)
+        ->assertJsonPath('summary', ['total' => 4, 'applied' => 1, 'replayed' => 1, 'conflict' => 2, 'failed' => 0]);
+
+    expect($response->json('data.1.data.ulid'))->toBe($response->json('data.0.data.ulid'))
+        ->and(StockMovement::query()->where('movement_type', 'wms_offline_pick')->count())->toBe(1)
+        ->and(WmsOfflineScanOperation::query()->count())->toBe(2);
+});
+
+it('reports a per-item 404 when the warehouse lies outside the operator branch', function () {
+    [$company, , $user, $warehouse, $binA] = wmsPickFixture();
+    [$product, $lot] = offlineScanLotStock($warehouse, $binA, 'LOT-OFF-BATCH-404', '10.00');
+    $otherWarehouse = wmsPickWarehouse(Branch::factory()->create(['company_id' => $company->id]));
+    $otherBin = wmsPickBin(wmsPickZone($otherWarehouse), 'F-01-01', 10, 'BC-F0101');
+
+    Sanctum::actingAs($user, ['*']);
+
+    $response = postJson('/api/wms/offline-scans/batch', ['operations' => [
+        offlineScanPayload($otherWarehouse->id, $otherBin, $product, $lot, '1.0000'),
+        offlineScanPayload($warehouse->id, $binA, $product, $lot, '1.0000'),
+    ]]);
+
+    $response->assertOk()
+        ->assertJsonPath('data.0.status', 404)
+        ->assertJsonPath('data.0.outcome', 'failed')
+        ->assertJsonPath('data.0.error_code', 'not_found')
+        ->assertJsonPath('data.0.code', 'not_found')
+        ->assertJsonPath('data.1.status', 201)
+        ->assertJsonPath('summary.failed', 1)
+        ->assertJsonPath('summary.applied', 1);
+
+    expect($response->json('data.0.message'))->toBeString()->not->toBe('')
+        ->and(WmsOfflineScanOperation::query()->count())->toBe(1);
+});
+
+it('requires authentication and a WMS permission for both sync endpoints', function (string $uri) {
+    [, $branch, , $warehouse, $binA] = wmsPickFixture();
+    [$product, $lot] = offlineScanLotStock($warehouse, $binA, 'LOT-OFF-AUTH', '10.00');
+
+    $payload = offlineScanPayload($warehouse->id, $binA, $product, $lot, '1.0000');
+    $body = str_ends_with($uri, '/batch') ? ['operations' => [$payload]] : $payload;
+
+    postJson($uri, $body)->assertUnauthorized();
+
+    Sanctum::actingAs(wmsPickUser($branch, []), ['*']);
+
+    postJson($uri, $body)->assertForbidden();
+
+    expect(WmsOfflineScanOperation::query()->exists())->toBeFalse()
+        ->and(StockMovement::query()->where('movement_type', 'wms_offline_pick')->exists())->toBeFalse();
+})->with(['/api/wms/offline-scans', '/api/wms/offline-scans/batch']);

@@ -159,10 +159,23 @@ class ExecuteWmsOfflineScanAction
             $data = $this->inheritSuperseded($data, $superseded);
         }
 
-        [$operationType, $warehouseId, $warehouseBinId, $productId, $productLotId, $requestedQty] = $this->requiredFields($data);
+        [
+            $operationType,
+            $warehouseId,
+            $warehouseBinId,
+            $productId,
+            $productLotId,
+            $requestedQty,
+        ] = $this->requiredFields($data);
         $resolutionStrategy = $this->resolutionStrategy($data);
-        $alternateBinId = $this->optionalPositiveInt($data['alternate_warehouse_bin_id'] ?? null, 'alternate_warehouse_bin_id');
-        $alternateLotId = $this->optionalPositiveInt($data['alternate_product_lot_id'] ?? null, 'alternate_product_lot_id');
+        $alternateBinId = $this->optionalPositiveInt(
+            $data['alternate_warehouse_bin_id'] ?? null,
+            'alternate_warehouse_bin_id',
+        );
+        $alternateLotId = $this->optionalPositiveInt(
+            $data['alternate_product_lot_id'] ?? null,
+            'alternate_product_lot_id',
+        );
 
         if ($resolutionStrategy === WmsOfflineScanOperation::RESOLUTION_USE_ALTERNATE
             && $alternateBinId === null
@@ -177,7 +190,8 @@ class ExecuteWmsOfflineScanAction
 
         $warehouse = $this->resolveWarehouse($warehouseId, $companyId, $allowedBranchId);
         $product = $this->resolveProduct($productId, $companyId, $allowedBranchId);
-        $requestedBin = $this->resolveBin($warehouseBinId, $warehouse, $companyId, $operationType === WmsOfflineScanOperation::OPERATION_PUTAWAY);
+        $isPutaway = $operationType === WmsOfflineScanOperation::OPERATION_PUTAWAY;
+        $requestedBin = $this->resolveBin($warehouseBinId, $warehouse, $companyId, $isPutaway);
         $requestedLot = $this->resolveLot($product, $warehouse, $companyId, $productLotId);
 
         $effectiveBin = $requestedBin;
@@ -193,13 +207,11 @@ class ExecuteWmsOfflineScanAction
             }
 
             $destinationBin = $this->resolveBin($alternateBinId, $warehouse, $companyId, false);
+            // Produk bertingkat lot selalu membawa lot yang diminta (resolveLot menolak lot kosong), sehingga
+            // lot tujuan tidak pernah null bila pelacakan aktif.
             $destinationLot = $alternateLotId !== null
                 ? $this->resolveLotById($product, $warehouse, $companyId, $alternateLotId)
                 : $requestedLot;
-
-            if ($product->requiresTracking() && $destinationLot === null) {
-                throw $this->lotAllocationRequired();
-            }
         } elseif ($resolutionStrategy === WmsOfflineScanOperation::RESOLUTION_USE_ALTERNATE) {
             if ($alternateBinId !== null) {
                 $effectiveBin = $this->resolveBin($alternateBinId, $warehouse, $companyId, false);
@@ -207,10 +219,6 @@ class ExecuteWmsOfflineScanAction
 
             if ($alternateLotId !== null) {
                 $effectiveLot = $this->resolveLotById($product, $warehouse, $companyId, $alternateLotId);
-            }
-
-            if ($product->requiresTracking() && $effectiveLot === null) {
-                throw $this->lotAllocationRequired();
             }
         }
 
@@ -388,7 +396,7 @@ class ExecuteWmsOfflineScanAction
             'warehouse_id' => (int) $warehouse->id,
             'client_operation_id' => $clientOperationId,
             'operation_type' => $operationType,
-            'target_ulid' => $this->canonicalTargetUlid($data, $task, $reservation),
+            'target_ulid' => $this->canonicalTargetUlid($data, $task),
             'pick_task_id' => $task?->id,
             'reservation_id' => $reservation?->id,
             'warehouse_bin_id' => (int) $effectiveBin->id,
@@ -526,7 +534,12 @@ class ExecuteWmsOfflineScanAction
 
     /**
      * @param  array<string, mixed>  $data
-     * @param  list<array{id: int, warehouse_bin_id: int, product_lot_id: int|null, remaining: string}>  $reservationRows
+     * @param  list<array{
+     *     id: int,
+     *     warehouse_bin_id: int,
+     *     product_lot_id: int|null,
+     *     remaining: string
+     * }>  $reservationRows
      * @return array{
      *     status: string,
      *     http_status: int,
@@ -595,7 +608,7 @@ class ExecuteWmsOfflineScanAction
             'warehouse_id' => (int) $warehouse->id,
             'client_operation_id' => $clientOperationId,
             'operation_type' => $operationType,
-            'target_ulid' => $this->canonicalTargetUlid($data, $task, $reservation),
+            'target_ulid' => $this->canonicalTargetUlid($data, $task),
             'pick_task_id' => $task?->id,
             'reservation_id' => $reservation?->id,
             'warehouse_bin_id' => (int) $bin->id,
@@ -864,7 +877,16 @@ class ExecuteWmsOfflineScanAction
         /** @var WarehouseBin|null $bin */
         $bin = WarehouseBin::query()
             ->whereKey($binId)
-            ->first(['id', 'company_id', 'warehouse_id', 'code', 'barcode', 'is_active', 'is_pickable', 'is_putaway_allowed']);
+            ->first([
+                'id',
+                'company_id',
+                'warehouse_id',
+                'code',
+                'barcode',
+                'is_active',
+                'is_pickable',
+                'is_putaway_allowed',
+            ]);
 
         if ($bin === null
             || (int) $bin->warehouse_id !== (int) $warehouse->id
@@ -1383,7 +1405,9 @@ class ExecuteWmsOfflineScanAction
             'quantity_in' => (string) $movement->quantity_in,
             'quantity_out' => (string) $movement->quantity_out,
             'unit_cost' => $movement->unit_cost === null ? null : (string) $movement->unit_cost,
-            'average_cost_after' => $movement->average_cost_after === null ? null : (string) $movement->average_cost_after,
+            'average_cost_after' => $movement->average_cost_after === null
+                ? null
+                : (string) $movement->average_cost_after,
             'balance_after' => (string) $movement->balance_after,
             'moved_at' => $movement->moved_at->toIso8601String(),
         ];
@@ -1392,24 +1416,14 @@ class ExecuteWmsOfflineScanAction
     /**
      * @param  array<string, mixed>  $data
      */
-    private function canonicalTargetUlid(
-        array $data,
-        ?WarehousePickTask $task,
-        ?WmsPickReservation $reservation,
-    ): ?string {
+    private function canonicalTargetUlid(array $data, ?WarehousePickTask $task): ?string
+    {
         if ($this->hasValue($data['target_ulid'] ?? null)) {
             return trim((string) $data['target_ulid']);
         }
 
-        if ($task !== null) {
-            return $task->ulid;
-        }
-
-        if ($reservation !== null) {
-            return $reservation->ulid;
-        }
-
-        return null;
+        // Reservasi selalu ikut tugasnya (resolveTarget menurunkan tugas dari reservasi), jadi tugas cukup.
+        return $task?->ulid;
     }
 
     private function assertOperationWarehouseAccessible(

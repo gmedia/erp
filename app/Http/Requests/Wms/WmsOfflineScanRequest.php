@@ -50,11 +50,8 @@ class WmsOfflineScanRequest extends AuthorizedFormRequest
 
     private static function identifierRule(): Closure
     {
+        // Nilai null/'' tidak pernah sampai ke closure: aturan non-implisit dilewati Laravel untuk nilai kosong.
         return static function (string $attribute, mixed $value, Closure $fail): void {
-            if ($value === null || $value === '') {
-                return;
-            }
-
             if (! is_int($value) && ! is_string($value)) {
                 $fail(__('wms_offline.identifier_invalid'));
 

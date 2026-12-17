@@ -6,7 +6,6 @@
     "wms_offline.field_required": "Kolom :field wajib diisi.",
     "wms_offline.identifier_invalid": "Identitas harus berupa ID numerik atau ULID yang valid.",
     "wms_offline.offline_stock_conflict": "Stok tidak cukup untuk pemindaian offline ini: diminta :requested, tersedia :available.",
-    "wms_offline.operation_must_be_array": "Setiap operasi batch harus berupa objek.",
     "wms_offline.operation_type_invalid": "Jenis operasi yang dipilih tidak valid.",
     "wms_offline.pick_task_id_invalid": "ID tugas pick harus berupa ID numerik atau ULID yang valid.",
     "wms_offline.quantity_must_be_positive": "Kuantitas harus lebih besar dari 0.",

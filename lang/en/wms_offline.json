@@ -6,7 +6,6 @@
     "wms_offline.field_required": "The :field field is required.",
     "wms_offline.identifier_invalid": "The identifier must be a valid numeric ID or ULID.",
     "wms_offline.offline_stock_conflict": "Insufficient stock for this offline scan: requested :requested, available :available.",
-    "wms_offline.operation_must_be_array": "Each batch operation must be an object.",
     "wms_offline.operation_type_invalid": "The selected operation type is invalid.",
     "wms_offline.pick_task_id_invalid": "The pick task ID must be a valid numeric ID or ULID.",
     "wms_offline.quantity_must_be_positive": "The quantity must be greater than 0.",
