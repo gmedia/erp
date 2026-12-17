@@ -8,7 +8,7 @@ import { expectResponseOk } from '../helpers';
  */
 export async function createDepartment(page: Page): Promise<string> {
     const timestamp = Date.now();
-    const name = `${randomUUID().slice(0, 5)}${timestamp}`;
+    const name = `Dept-${randomUUID().slice(0, 5)}-${timestamp}`;
 
     const addButton = page.getByRole('button', { name: /Add/i });
     await expect(addButton).toBeVisible();

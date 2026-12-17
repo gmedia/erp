@@ -91,10 +91,6 @@ class BranchScopeResolver
         if (! $this->userCanViewAllBranches($user)) {
             $ownBranchId = $this->resolveUserBranchId($user);
 
-            if ($ownBranchId === null && $employee !== null && $employee->employments()->exists()) {
-                return [];
-            }
-
             if ($ownBranchId !== null) {
                 $query->whereKey($ownBranchId);
             }
