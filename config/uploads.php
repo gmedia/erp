@@ -275,6 +275,24 @@ return [
             'max_kb' => 10240,
         ],
 
+        // Spreadsheet cutover migrasi data (T7A-PR1, #1577). Berisi saldo awal/neraca calon
+        // pelanggan sehingga disimpan di disk privat `export_private` tanpa URL publik.
+        // Hanya xlsx/csv/txt; legacy `.xls` (BIFF/OLE) sengaja ditolak di ekstensi dan MIME.
+        'migration_cutover_spreadsheet' => [
+            'folder' => 'migration-cutover',
+            'disk' => 'export_private',
+            'extensions' => ['xlsx', 'csv', 'txt'],
+            'mimes' => [
+                'application/zip',
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'text/csv',
+                'text/plain',
+                'text/x-csv',
+                'application/csv',
+            ],
+            'max_kb' => 51200,
+        ],
+
         // Impor mutasi bank (T5B-PR8, #1300). Berkas statement disimpan privat di
         // `banking/statements` sebagai bukti impor; hanya CSV/TXT yang diterima.
         // `application/octet-stream` sengaja tidak diizinkan agar biner tak dikenal ditolak.
