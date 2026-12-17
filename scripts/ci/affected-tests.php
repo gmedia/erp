@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Affected-tests mapper for CI (see .omo/plans/affected-tests-ci.md).
  *
  * Given changed files, prints JSON:
- *   { full_pest, full_e2e, pest_groups[], e2e_dirs[], ignored[], reasons[] }
+ *   { full_pest, full_e2e, tier, e2e_mode, mobile_needed, pest_groups[], e2e_dirs[], ignored[], reasons[] }
  *
  * Default is deny: anything under code roots that cannot be resolved forces FULL.
  *
@@ -55,8 +55,9 @@ const FULL_BOTH = [
     // Multi-module tax engine is used across sales, POS, HR, reports and security.
     '#^app/Services/Tax/#',
     '#^routes/(web|console)\.php$#',
-    // Other seeders stay full. PermissionSeeder/MenuSeeder have dedicated, narrower rules below.
-    '#^database/seeders/(?!PermissionSeeder\.php$|MenuSeeder\.php$)#',
+    // Other seeders stay full. PermissionSeeder/MenuSeeder have dedicated, narrower rules below;
+    // drop-in modular seeders (permissions/<slug>.php, menus/<slug>.php) map to their module.
+    '#^database/seeders/(?!PermissionSeeder\.php$|MenuSeeder\.php$|(?:permissions|menus)/[a-z0-9-]+\.php$)#',
 ];
 
 const FULL_PEST = [
@@ -77,7 +78,7 @@ const FULL_E2E = [
     '#^resources/js/(components/(common|ui)|hooks|utils|layouts|contexts|types)/#',
     '#^resources/js/lib/(?!page-help-map\.ts$|icon-map\.ts$)#',
     '#^resources/js/(app|main)\.tsx$#',
-    '#^resources/js/route-modules/#',
+    '#^resources/js/route-modules/(?!modules/[a-z0-9-]+\.tsx$)#',
 ];
 
 // Root translation files (sentence keys / generic keys) affect every E2E locale.
@@ -94,13 +95,22 @@ const MANDATORY_GROUPS = ['architecture', 'locale', 'permissions'];
 const PERMISSION_SEEDER = '#^database/seeders/PermissionSeeder\.php$#';
 const MENU_SEEDER = '#^database/seeders/MenuSeeder\.php$#';
 
+// Drop-in modular seeders and route modules: map to the module named by the file.
+const MODULAR_PERMISSION_SEEDER = '#^database/seeders/permissions/([a-z0-9-]+)\.php$#';
+const MODULAR_MENU_SEEDER = '#^database/seeders/menus/([a-z0-9-]+)\.php$#';
+const MODULAR_ROUTE_MODULE = '#^resources/js/route-modules/modules/([a-z0-9-]+)\.tsx$#';
+
 // Route aggregator: forces full only when no module route file is changed in the same diff.
 const ROUTES_AGGREGATOR = '#^routes/api\.php$#';
 const ROUTES_MODULE = '#^routes/api/[a-z0-9-]+\.php$#';
 
 // Shared frontend registries: forces full E2E only when no page/module file is changed in the same diff.
 const SHARED_FRONTEND_REGISTRY = '#^resources/js/(app-routes\.tsx|lib/page-help-map\.ts|lib/icon-map\.ts)$#';
-const FRONTEND_MODULE_PATH = '#^resources/js/(pages|components)/[a-z0-9-]+/#';
+const FRONTEND_MODULE_PATH = '#^resources/js/(?:(?:pages|components)/[a-z0-9-]+/|route-modules/modules/[a-z0-9-]+\.tsx$)#';
+
+// Paths that can change the web/mobile bundle or its build/infra inputs.
+// Pure backend (PHP/Pest) diffs do not need the Android build job.
+const MOBILE_NEEDED_PATTERN = '#^(resources/|public/|android/|ios/|lang/|package(-lock)?\.json$|vite\.config\.|capacitor\.config\.|tsconfig|components\.json$|eslint|postcss|\.github/workflows/|docker|Dockerfile|scripts/ci/)#';
 
 const MODULE_PATTERNS = [
     '#^app/Actions/([A-Za-z0-9]+)/#',
@@ -113,6 +123,9 @@ const MODULE_PATTERNS = [
     '#^app/Exports/([A-Za-z0-9]+)/#',
     '#^app/Exports/([A-Za-z0-9]+?)(Export|Collection|IndexExport)?\.php$#',
     '#^routes/api/([a-z0-9-]+)\.php$#',
+    MODULAR_PERMISSION_SEEDER,
+    MODULAR_MENU_SEEDER,
+    MODULAR_ROUTE_MODULE,
     '#^resources/js/pages/([a-z0-9-]+)/#',
     '#^resources/js/components/([a-z0-9-]+)/#',
     '#^tests/Feature/([A-Za-z0-9]+)/#',
@@ -285,7 +298,7 @@ function candidates(string $slug): array
 }
 
 /**
- * @return array{full_pest:bool,full_e2e:bool,tier:string,e2e_mode:string,pest_groups:array,e2e_dirs:array,ignored:array,reasons:array}
+ * @return array{full_pest:bool,full_e2e:bool,tier:string,e2e_mode:string,mobile_needed:bool,pest_groups:array,e2e_dirs:array,ignored:array,reasons:array}
  */
 function mapFiles(string $root, array $files, array $groups, array $e2eDirs): array
 {
@@ -296,6 +309,7 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs): ar
     $ignored = [];
     $reasons = [];
     $considered = 0;
+    $mobileBuildTouched = false;
     $aggregatorFiles = [];
     $seederFiles = [];
     // True when a module-specific source (module route/page/lang/test/Action) resolved a scope.
@@ -333,6 +347,9 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs): ar
 
         // Any non-ignored path counts as a code change; guard suites run for it (MANDATORY_GROUPS).
         $considered++;
+        if (preg_match(MOBILE_NEEDED_PATTERN, $path)) {
+            $mobileBuildTouched = true;
+        }
 
         $both = matchesAny($path, FULL_BOTH);
         $isFullPest = $both || matchesAny($path, FULL_PEST);
@@ -420,6 +437,12 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs): ar
             }
         }
 
+        if (preg_match(MODULAR_PERMISSION_SEEDER, $path)) {
+            $pest['permissions'] = true;
+        } elseif (preg_match(MODULAR_MENU_SEEDER, $path)) {
+            $pest['locale'] = true;
+        }
+
         $isCodeRoot = (bool) preg_match('#^(app/|routes/|resources/js/|resources/views/|database/|tests/)#', $path);
         if (! $resolved && $isCodeRoot) {
             $fullPest = true;
@@ -478,12 +501,14 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs): ar
     sort($e2eDirsSelected);
 
     $tier = tierOf($fullPest, $fullE2e, $pestGroups, $e2eDirsSelected);
+    $mobileNeeded = $tier !== 'docs' && ($considered === 0 || $mobileBuildTouched);
 
     return [
         'full_pest' => $fullPest,
         'full_e2e' => $fullE2e,
         'tier' => $tier,
         'e2e_mode' => e2eModeOf($tier),
+        'mobile_needed' => $mobileNeeded,
         'pest_groups' => $pestGroups,
         'e2e_dirs' => $e2eDirsSelected,
         'ignored' => $ignored,
@@ -538,7 +563,7 @@ function runSelfTest(string $root): int
     }
 
     $cases = [
-        ['docs/readme.md', ['full_pest' => false, 'full_e2e' => false]],
+        ['docs/readme.md', ['full_pest' => false, 'full_e2e' => false, 'mobile_needed' => false]],
         ['.github/workflows/tests.yml', ['full_pest' => true, 'full_e2e' => true]],
         ['.env.example', ['full_pest' => true, 'full_e2e' => true]],
         ['./app/Models/Account.php', ['full_pest' => true, 'full_e2e' => true]],
@@ -547,7 +572,7 @@ function runSelfTest(string $root): int
         // Agent tooling and git hooks do not affect application tests.
         [
             '.claude/settings.json',
-            ['full_pest' => false, 'full_e2e' => false, 'ignored_has' => '.claude/settings.json'],
+            ['full_pest' => false, 'full_e2e' => false, 'mobile_needed' => false, 'ignored_has' => '.claude/settings.json'],
         ],
         [
             '.githooks/pre-push',
@@ -580,19 +605,24 @@ function runSelfTest(string $root): int
         ['app/Exports/CustomFields/CustomFieldDefinitionExport.php', ['full_pest' => true, 'full_e2e' => false, 'tier' => 'core', 'e2e_mode' => 'full', 'pest_has' => 'custom-fields', 'e2e_has' => 'custom-fields']],
         ['database/migrations/2026_01_01_000000_x.php', ['full_pest' => true, 'full_e2e' => true]],
         ['database/seeders/DatabaseSeeder.php', ['full_pest' => true, 'full_e2e' => true]],
+        ['database/seeders/CoaSeeder.php', ['full_pest' => true, 'full_e2e' => true, 'tier' => 'core']],
         ['resources/js/components/ui/button.tsx', ['full_pest' => false, 'full_e2e' => true]],
         ['resources/js/components/common/EntityCrudPage.tsx', ['full_pest' => false, 'full_e2e' => true]],
         ['resources/js/utils/columns.tsx', ['full_pest' => false, 'full_e2e' => true]],
         ['resources/js/utils/mobile-card-meta.tsx', ['full_pest' => false, 'full_e2e' => true]],
         ['lang/id.json', ['full_pest' => false, 'full_e2e' => true, 'pest_has' => 'locale']],
         ['lang/id/billing.json', ['full_pest' => false, 'full_e2e' => true, 'pest_has' => 'locale']],
-        ['resources/js/route-modules/modules/billing.tsx', ['full_pest' => false, 'full_e2e' => true]],
+        // Drop-in modular route files map to their module; the loader stays full E2E.
+        ['resources/js/route-modules/modules/wms.tsx', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'e2e_mode' => 'selective', 'e2e_has' => 'wms', 'mobile_needed' => true]],
+        ['resources/js/route-modules/module-routes.tsx', ['full_e2e' => true, 'tier' => 'core']],
+        // Unknown drop-in module slug still defaults to full (deny).
+        ['resources/js/route-modules/modules/billing.tsx', ['full_pest' => true, 'full_e2e' => true]],
         ['tests/e2e/misc/i18n-shell-id.spec.ts', ['full_pest' => false, 'full_e2e' => false, 'e2e_has' => 'misc']],
         ['resources/js/pages/dashboards/index.tsx', ['pest_has' => 'dashboard', 'e2e_has' => 'dashboards']],
         ['tests/e2e/social-login/x.spec.ts', ['full_e2e' => false]],
         ['app/Console/Commands/Foo.php', ['full_pest' => true, 'full_e2e' => true]],
         // Tier summary (issue #827): docs / module / core.
-        ['docs/ci/x.md', ['tier' => 'docs', 'e2e_mode' => 'none']],
+        ['docs/ci/x.md', ['tier' => 'docs', 'e2e_mode' => 'none', 'mobile_needed' => false]],
         ['app/Actions/Accounts/CreateAccount.php', ['tier' => 'module', 'e2e_mode' => 'selective']],
         ['app/Support/Foo.php', ['tier' => 'core', 'e2e_mode' => 'full']],
         // Code change that resolves to no E2E dir escalates to core (conservative).
@@ -634,6 +664,36 @@ function runSelfTest(string $root): int
         [['app/Actions/Accounts/CreateAccount.php'], ['pest_has' => 'permissions']],
         // Docs-only change must not pull in guard groups.
         [['docs/ci/x.md'], ['pest_groups_empty' => true]],
+        // Drop-in modular permission seeder maps to its module and adds the permissions guard group.
+        [
+            ['database/seeders/permissions/portal.php'],
+            ['full_pest' => false, 'full_e2e' => false, 'pest_has' => 'portal', 'e2e_has' => 'portal', 'mobile_needed' => false],
+        ],
+        [
+            ['database/seeders/permissions/portal.php', 'app/Services/Portal/PortalService.php'],
+            ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'e2e_mode' => 'selective', 'mobile_needed' => false],
+        ],
+        // Drop-in modular menu + route module + page stay narrow and need the mobile build.
+        [
+            ['database/seeders/menus/wms.php', 'resources/js/route-modules/modules/wms.tsx', 'resources/js/pages/wms/index.tsx'],
+            ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'wms', 'e2e_has' => 'wms', 'mobile_needed' => true],
+        ],
+        // Pure PHP backend diff does not need the mobile build.
+        [
+            ['app/Services/Portal/PortalService.php', 'tests/Feature/Portal/PortalTest.php'],
+            ['mobile_needed' => false],
+        ],
+        [
+            ['app/Services/Portal/PortalService.php', 'tests/Feature/Portal/CustomerPortalApiTest.php'],
+            ['full_pest' => false, 'full_e2e' => false, 'mobile_needed' => false],
+        ],
+        // Frontend, Android, and package changes do need the mobile build.
+        [
+            ['app/Services/Portal/PortalService.php', 'resources/js/pages/portal/login.tsx'],
+            ['mobile_needed' => true],
+        ],
+        [['android/app/src/main/AndroidManifest.xml'], ['mobile_needed' => true]],
+        [['package.json'], ['mobile_needed' => true]],
     ];
 
     foreach ($multi as [$files, $expect]) {
@@ -686,7 +746,7 @@ if (isset($opts['files'])) {
 $files = array_values(array_filter(array_map('trim', preg_split('/\R/', (string) $raw) ?: [])));
 if ($files === []) {
     // Empty diff: run nothing (docs/no-op), not FULL.
-    echo json_encode(['full_pest' => false, 'full_e2e' => false, 'pest_groups' => [], 'e2e_dirs' => [], 'ignored' => [], 'reasons' => ['no_changes']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n";
+    echo json_encode(['full_pest' => false, 'full_e2e' => false, 'mobile_needed' => false, 'pest_groups' => [], 'e2e_dirs' => [], 'ignored' => [], 'reasons' => ['no_changes']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n";
     exit(0);
 }
 

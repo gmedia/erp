@@ -13,20 +13,53 @@ uses()->group('assistant');
 const ASSISTANT_SAFE_URL_PATTERN = '/^\/(?!\/)[a-zA-Z0-9_\-\/?=&#]*$/';
 
 /**
- * Ekstrak seluruh atribut `path="..."` dari app-routes.tsx dan ubah menjadi regex jangkar.
- * Segmen `:param` menjadi `[^/]+`. Catch-all `*` sengaja dilewati.
+ * Ekstrak path rute dari JSX `path="..."` dan objek `ModuleRouteDefinition` (`path: '...'` / `path: "..."`).
  *
+ * @return list<string>
+ */
+function spaRoutePathsFromSource(string $source): array
+{
+    preg_match_all('/path=["\']([^"\']+)["\']/', $source, $jsx);
+    preg_match_all('/\bpath\s*:\s*["\']([^"\']+)["\']/', $source, $object);
+
+    return array_values(array_unique([...$jsx[1], ...$object[1]]));
+}
+
+/**
+ * Path rute dari app-routes.tsx dan berkas drop-in `route-modules/modules/*.tsx` terurut.
+ *
+ * @return list<string>
+ */
+function registeredSpaRoutePaths(): array
+{
+    $files = [base_path('resources/js/app-routes.tsx')];
+    $moduleFiles = array_values(array_filter(
+        File::glob(base_path('resources/js/route-modules/modules/*.tsx')) ?: [],
+        'is_file',
+    ));
+    sort($moduleFiles);
+
+    $paths = [];
+
+    foreach ([...$files, ...$moduleFiles] as $file) {
+        $paths = [...$paths, ...spaRoutePathsFromSource(File::get($file))];
+    }
+
+    return array_values(array_unique($paths));
+}
+
+/**
+ * Ubah daftar path menjadi regex jangkar. Segmen `:param` menjadi `[^/]+`.
+ * Catch-all `*` sengaja dilewati.
+ *
+ * @param  list<string>  $paths
  * @return list<array{path: string, regex: string}>
  */
-function spaRoutePatterns(): array
+function spaRoutePatternsForPaths(array $paths): array
 {
-    $source = File::get(base_path('resources/js/app-routes.tsx'));
-
-    preg_match_all('/path="([^"]+)"/', $source, $matches);
-
     $routes = [];
 
-    foreach ($matches[1] as $path) {
+    foreach ($paths as $path) {
         if ($path === '*') {
             continue;
         }
@@ -39,6 +72,16 @@ function spaRoutePatterns(): array
     }
 
     return $routes;
+}
+
+/**
+ * Ekstrak seluruh rute dari app-routes.tsx dan modul rute drop-in, lalu ubah menjadi regex jangkar.
+ *
+ * @return list<array{path: string, regex: string}>
+ */
+function spaRoutePatterns(): array
+{
+    return spaRoutePatternsForPaths(registeredSpaRoutePaths());
 }
 
 /**
@@ -67,6 +110,25 @@ it('mengekstrak rute SPA terdaftar dari app-routes.tsx (termasuk parameter dinam
     expect($routes)->toContain('/user-guide', '/assistant', '/stock-monitor', '/reports/trial-balance');
     expect($routes)->toContain('/assets/:id', '/vehicle-loans/:id', '/asset-stocktakes/:id/perform');
     expect($routes)->not->toContain('*');
+});
+
+it('mengurai rute ModuleRouteDefinition bergaya objek dari modul rute', function () {
+    $source = <<<'TSX'
+        export const routes: ModuleRouteDefinition[] = [
+            { path: '/cutover-wizard', element: <CutoverWizard /> },
+            { path: "/cutover-wizard/:step", element: <Step /> },
+        ];
+        TSX;
+
+    $paths = spaRoutePathsFromSource($source);
+
+    expect($paths)->toBe(['/cutover-wizard', '/cutover-wizard/:step']);
+
+    $patterns = collect(spaRoutePatternsForPaths($paths))->keyBy('path');
+
+    expect(preg_match($patterns['/cutover-wizard']['regex'], '/cutover-wizard'))->toBe(1)
+        ->and(preg_match($patterns['/cutover-wizard/:step']['regex'], '/cutover-wizard/review'))->toBe(1)
+        ->and(preg_match($patterns['/cutover-wizard']['regex'], '/other'))->toBe(0);
 });
 
 it('setiap slug ReportLinkCatalog memiliki rute SPA yang terdaftar', function () {
