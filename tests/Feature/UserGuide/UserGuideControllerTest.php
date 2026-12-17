@@ -284,6 +284,103 @@ function userGuideSectionSlugs(string $slug): ?array
     return $slugs;
 }
 
+/**
+ * Extract route paths from JSX `<Route path="...">` and object-style
+ * `ModuleRouteDefinition` entries (`path: '...'`).
+ *
+ * @return list<string>
+ */
+function extractUserGuideRoutePaths(string $source): array
+{
+    preg_match_all('/path=["\']([^"\']+)["\']/', $source, $jsx);
+    preg_match_all('/\bpath\s*:\s*["\']([^"\']+)["\']/', $source, $object);
+
+    return array_values(array_unique([...$jsx[1], ...$object[1]]));
+}
+
+/**
+ * Route paths from app-routes.tsx plus sorted drop-in route module files.
+ *
+ * @return list<string>
+ */
+function userGuideRoutePaths(): array
+{
+    $files = [resource_path('js/app-routes.tsx')];
+    $moduleFiles = array_values(array_filter(
+        glob(resource_path('js/route-modules/modules/*.tsx')) ?: [],
+        'is_file',
+    ));
+    sort($moduleFiles);
+
+    $paths = [];
+
+    foreach ([...$files, ...$moduleFiles] as $file) {
+        $paths = [...$paths, ...extractUserGuideRoutePaths((string) file_get_contents($file))];
+    }
+
+    return array_values(array_unique($paths));
+}
+
+/**
+ * Concatenated MenuSeeder source including sorted modular menu files.
+ */
+function userGuideMenuSeederSource(): string
+{
+    $sources = [database_path('seeders/MenuSeeder.php')];
+    $moduleFiles = array_values(array_filter(
+        glob(database_path('seeders/menus/*.php')) ?: [],
+        'is_file',
+    ));
+    sort($moduleFiles);
+
+    return implode("\n", array_map(
+        fn (string $file) => (string) file_get_contents($file),
+        [...$sources, ...$moduleFiles],
+    ));
+}
+
+/**
+ * @return list<string>
+ */
+function extractUserGuideMenuUrls(string $source): array
+{
+    preg_match_all("/'url'\s*=>\s*'([^']+)'/", $source, $matches);
+
+    return array_values(array_unique($matches[1]));
+}
+
+test('route path extraction helper reads ModuleRouteDefinition object syntax', function () {
+    $source = <<<'TSX'
+        export const routes: ModuleRouteDefinition[] = [
+            { path: '/cutover-wizard', element: <CutoverWizard /> },
+            { path: "/cutover-wizard/:step", element: <Step /> },
+        ];
+        TSX;
+
+    expect(extractUserGuideRoutePaths($source))
+        ->toContain('/cutover-wizard', '/cutover-wizard/:step')
+        ->and(extractUserGuideRoutePaths('<Route path="/jsx-route" element={<X />} />'))
+        ->toBe(['/jsx-route']);
+});
+
+test('menu url extraction helper reads modular menu arrays', function () {
+    $source = <<<'PHP'
+        return [
+            [
+                'name' => 'cutover_wizard',
+                'display_name' => 'Cutover Wizard',
+                'url' => 'cutover-wizard',
+                'child' => [
+                    ['name' => 'cutover_wizard_step', 'display_name' => 'Step', 'url' => 'cutover-wizard/step', 'child' => []],
+                ],
+            ],
+        ];
+        PHP;
+
+    expect(extractUserGuideMenuUrls($source))
+        ->toBe(['cutover-wizard', 'cutover-wizard/step']);
+});
+
 test('every ROUTE_HELP_SLUGS and PREFIX_HELP_SLUGS entry points to an existing guide and valid anchor', function () {
     $entries = pageHelpMapEntries();
 
@@ -314,10 +411,7 @@ test('every ROUTE_HELP_SLUGS and PREFIX_HELP_SLUGS entry points to an existing g
 
 test('every ROUTE_HELP_SLUGS key is a real route in app-routes.tsx', function () {
     $entries = pageHelpMapEntries();
-    $routes = (string) file_get_contents(resource_path('js/app-routes.tsx'));
-
-    preg_match_all('/path=["\']([^"\']+)["\']/', $routes, $matches);
-    $registered = array_flip($matches[1]);
+    $registered = array_flip(userGuideRoutePaths());
 
     expect($registered)->not->toBeEmpty();
 
@@ -334,10 +428,7 @@ test('every ROUTE_HELP_SLUGS key is a real route in app-routes.tsx', function ()
 
 test('every MenuSeeder leaf url resolves through page-help-map to an existing user guide', function () {
     $entries = pageHelpMapEntries();
-    $seeder = (string) file_get_contents(database_path('seeders/MenuSeeder.php'));
-
-    preg_match_all("/'url'\s*=>\s*'([^']+)'/", $seeder, $matches);
-    $urls = array_values(array_unique($matches[1]));
+    $urls = extractUserGuideMenuUrls(userGuideMenuSeederSource());
 
     expect($urls)->not->toBeEmpty();
 
