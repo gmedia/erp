@@ -4,24 +4,38 @@ declare(strict_types=1);
 
 namespace App\Services\Marketplace;
 
+use App\Domain\Company\CompanyScopeResolver;
 use App\Models\Branch;
 use App\Models\MarketplaceConnection;
 use App\Models\MarketplaceProductMapping;
 use App\Models\Product;
-use App\Models\StockMovement;
 use App\Models\Warehouse;
+use App\Services\Inventory\AvailableToPromiseCalculator;
 use App\Services\Marketplace\Contracts\MarketplaceAdapter;
 
 /**
- * Dorong stok produk terpetakan ke marketplace (T6C-MKT-PR2, #1461).
+ * Dorong stok produk terpetakan ke marketplace (T6C-MKT-PR2, #1461; ATP & buffer #1619).
  *
- * Stok dihitung dari baris `stock_movements` terbaru per (produk, gudang) — `balance_after`
- * sesuai urutan ledger (moved_at, id) — lalu dijumlahkan pada gudang dalam cakupan cabang
- * koneksi (atau seluruh cabang perusahaan koneksi bila koneksi tidak terikat cabang).
- * Nilai pecahan dibulatkan ke bawah menjadi bilangan bulat dan tidak pernah negatif.
+ * Stok dihitung dari ATP (Available-to-Promise) per gudang dalam cakupan cabang/perusahaan
+ * koneksi: saldo fisik terakhir dikurangi reservasi SO aktif dan reservasi picking WMS aktif
+ * (baris SO yang sama didedupe), lalu dijumlahkan lintas gudang memakai BCMath. Buffer
+ * pengaman (`safety_buffer_qty`) koneksi dikurangkan SATU KALI dari total lintas gudang;
+ * override per pemetaan (termasuk '0.0000') menggantikan buffer koneksi. Nilai pecahan
+ * dibulatkan ke bawah menjadi bilangan bulat dan tidak pernah negatif.
  */
 class MarketplaceStockSyncService extends AbstractMarketplaceProductPushService
 {
+    private readonly AvailableToPromiseCalculator $atpCalculator;
+
+    public function __construct(
+        MarketplaceSyncLogger $syncLogger,
+        MarketplaceAdapterManager $adapters,
+        ?AvailableToPromiseCalculator $atpCalculator = null,
+    ) {
+        parent::__construct($syncLogger, $adapters);
+        $this->atpCalculator = $atpCalculator ?? app(AvailableToPromiseCalculator::class);
+    }
+
     /**
      * @return array{total: int, success: int, failed: int, results: list<array<string, mixed>>}
      */
@@ -47,7 +61,7 @@ class MarketplaceStockSyncService extends AbstractMarketplaceProductPushService
 
     /**
      * @param  list<MarketplaceProductMapping>  $mappings
-     * @return array<int, mixed>
+     * @return array<mixed, mixed>
      */
     protected function prepareContext(MarketplaceConnection $connection, array $mappings): array
     {
@@ -59,18 +73,65 @@ class MarketplaceStockSyncService extends AbstractMarketplaceProductPushService
 
         $productIds = array_values(array_unique($productIds));
 
-        return $this->stockQuantities($productIds, $connection);
+        if ($productIds === []) {
+            return [];
+        }
+
+        $companyId = $this->resolveCompanyId($connection);
+
+        if ($companyId <= 0) {
+            return ['connection_buffer' => '0.0000', 'atp' => []];
+        }
+
+        $totals = [];
+
+        foreach ($this->warehouseIds($connection, $companyId) as $warehouseId) {
+            $warehouseAtp = $this->atpCalculator->availableToPromiseDecimalMap(
+                $companyId,
+                $warehouseId,
+                $productIds,
+                [],
+            );
+
+            foreach ($productIds as $productId) {
+                $totals[$productId] = bcadd(
+                    $totals[$productId] ?? '0.0000',
+                    $warehouseAtp[$productId] ?? '0.0000',
+                    4,
+                );
+            }
+        }
+
+        $connectionBuffer = $connection->getAttribute('safety_buffer_qty');
+
+        return [
+            'connection_buffer' => $connectionBuffer !== null ? (string) $connectionBuffer : '0.0000',
+            'atp' => $totals,
+        ];
     }
 
     /**
-     * @param  array<int, mixed>  $context
+     * @param  array<mixed, mixed>  $context
      */
     protected function valueFor(
         MarketplaceProductMapping $mapping,
         Product $product,
         array $context,
-    ): int|float {
-        return isset($context[$product->id]) ? (int) $context[$product->id] : 0;
+    ): int {
+        $atpMap = $context['atp'] ?? [];
+        $atpTotal = is_array($atpMap)
+            ? (string) ($atpMap[$product->id] ?? '0.0000')
+            : '0.0000';
+        $effectiveBuffer = $mapping->safety_buffer_qty !== null
+            ? (string) $mapping->safety_buffer_qty
+            : (string) ($context['connection_buffer'] ?? '0.0000');
+        $net = bcsub($atpTotal, bcadd($effectiveBuffer, '0', 4), 4);
+
+        if (bccomp($net, '0.0000', 4) <= 0) {
+            return 0;
+        }
+
+        return (int) explode('.', $net)[0];
     }
 
     protected function pushToAdapter(
@@ -82,58 +143,41 @@ class MarketplaceStockSyncService extends AbstractMarketplaceProductPushService
         return $adapter->pushStock($connection, $mapping, (int) $value);
     }
 
-    /**
-     * @param  list<int>  $productIds
-     * @return array<int, int>
-     */
-    private function stockQuantities(array $productIds, MarketplaceConnection $connection): array
+    private function resolveCompanyId(MarketplaceConnection $connection): int
     {
-        if ($productIds === []) {
-            return [];
+        if ($connection->company_id !== null) {
+            return (int) $connection->company_id;
         }
 
-        $latestIds = StockMovement::query()
-            ->from('stock_movements as sm_latest')
-            ->select('sm_latest.id')
-            ->whereIn('sm_latest.product_id', $productIds)
-            ->whereNotExists(function ($query): void {
-                $query->selectRaw('1')
-                    ->from('stock_movements as sm_newer')
-                    ->whereColumn('sm_newer.product_id', 'sm_latest.product_id')
-                    ->whereColumn('sm_newer.warehouse_id', 'sm_latest.warehouse_id')
-                    ->where(function ($inner): void {
-                        $inner->whereColumn('sm_newer.moved_at', '>', 'sm_latest.moved_at')
-                            ->orWhere(function ($tie): void {
-                                $tie->whereColumn('sm_newer.moved_at', '=', 'sm_latest.moved_at')
-                                    ->whereColumn('sm_newer.id', '>', 'sm_latest.id');
-                            });
-                    });
-            });
+        if ($connection->branch_id !== null) {
+            return (int) (Branch::query()->whereKey($connection->branch_id)->value('company_id') ?? 0);
+        }
 
-        $warehouseQuery = Warehouse::query()->select('id');
+        return (int) (app(CompanyScopeResolver::class)->normalizeCompanyId(null) ?? 0);
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function warehouseIds(MarketplaceConnection $connection, int $companyId): array
+    {
+        $query = Warehouse::query();
 
         if ($connection->branch_id !== null) {
-            $warehouseQuery->where('branch_id', $connection->branch_id);
-        } elseif ($connection->company_id !== null) {
-            $warehouseQuery->whereIn(
+            $query->where('branch_id', $connection->branch_id);
+        } else {
+            $query->whereIn(
                 'branch_id',
-                Branch::query()->select('id')->where('company_id', $connection->company_id),
+                Branch::query()->select('id')->where('company_id', $companyId),
             );
         }
 
-        $rows = StockMovement::query()
-            ->whereIn('stock_movements.id', $latestIds)
-            ->whereIn('stock_movements.warehouse_id', $warehouseQuery)
-            ->groupBy('stock_movements.product_id')
-            ->selectRaw('stock_movements.product_id as product_id, SUM(stock_movements.balance_after) as quantity')
-            ->pluck('quantity', 'product_id');
+        $warehouseIds = [];
 
-        $result = [];
-
-        foreach ($rows as $productId => $quantity) {
-            $result[(int) $productId] = max(0, (int) floor((float) $quantity));
+        foreach ($query->pluck('id') as $id) {
+            $warehouseIds[] = (int) $id;
         }
 
-        return $result;
+        return $warehouseIds;
     }
 }

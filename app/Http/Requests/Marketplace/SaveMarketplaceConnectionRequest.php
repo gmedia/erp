@@ -63,6 +63,7 @@ class SaveMarketplaceConnectionRequest extends AuthorizedFormRequest
             'webhook_secret' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'config' => ['sometimes', 'nullable', 'array'],
             'is_active' => ['sometimes', 'boolean'],
+            'safety_buffer_qty' => ['sometimes', 'numeric', 'min:0', 'max:999999999'],
         ];
     }
 

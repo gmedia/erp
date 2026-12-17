@@ -101,6 +101,7 @@ class MarketplaceConnectionController extends Controller
             'webhook_secret' => $this->cleanSecret($validated['webhook_secret'] ?? null),
             'config' => is_array($validated['config'] ?? null) ? $validated['config'] : null,
             'is_active' => (bool) ($validated['is_active'] ?? true),
+            'safety_buffer_qty' => $validated['safety_buffer_qty'] ?? '0.0000',
         ]);
 
         return $this->present($connection, 201);
