@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 
 /**
  * @property int $id
@@ -166,9 +167,47 @@ class SupplierBill extends Model
     protected static function booted(): void
     {
         static::saving(function (SupplierBill $bill): void {
-            if (in_array($bill->status, ['draft', 'cancelled', 'void'], true)) {
+            if (in_array($bill->status, ['draft', 'cancelled', 'void', 'pending_match_approval'], true)) {
                 $bill->amount_due = '0.00';
             }
+        });
+
+        static::updating(function (SupplierBill $bill): void {
+            if (
+                $bill->getOriginal('status') === 'pending_match_approval'
+                && $bill->status === 'pending_match_approval'
+                && ($bill->isDirty('amount_paid') || $bill->isDirty('withholding_tax_amount'))
+            ) {
+                throw ValidationException::withMessages([
+                    'allocations' => [__('three_way_match.bill_not_payable')],
+                ]);
+            }
+        });
+
+        ApPaymentAllocation::creating(function (ApPaymentAllocation $allocation): void {
+            $status = SupplierBill::query()->whereKey($allocation->supplier_bill_id)->value('status');
+
+            if ($status !== 'pending_match_approval') {
+                return;
+            }
+
+            $rows = request()->input('allocations', []);
+            $index = null;
+
+            if (is_array($rows)) {
+                foreach ($rows as $rowIndex => $row) {
+                    if (is_array($row) && (int) ($row['supplier_bill_id'] ?? 0) === (int) $allocation->supplier_bill_id) {
+                        $index = $rowIndex;
+                        break;
+                    }
+                }
+            }
+
+            $key = is_int($index) ? "allocations.{$index}.supplier_bill_id" : 'allocations';
+
+            throw ValidationException::withMessages([
+                $key => [__('three_way_match.bill_not_payable')],
+            ]);
         });
 
         static::saved(function (SupplierBill $bill): void {
@@ -247,6 +286,14 @@ class SupplierBill extends Model
         return $this->hasMany(ApPaymentAllocation::class);
     }
 
+    /**
+     * @return HasMany<SupplierBillMatchException, $this>
+     */
+    public function matchExceptions(): HasMany
+    {
+        return $this->hasMany(SupplierBillMatchException::class);
+    }
+
     public function payments(): HasManyThrough
     {
         return $this->hasManyThrough(
@@ -261,7 +308,7 @@ class SupplierBill extends Model
 
     public function updatePaymentStatus(): void
     {
-        if (in_array($this->status, ['cancelled', 'void', 'draft'], true)) {
+        if (in_array($this->status, ['cancelled', 'void', 'draft', 'pending_match_approval'], true)) {
             return;
         }
 
@@ -280,12 +327,12 @@ class SupplierBill extends Model
     }
 
     /**
-     * Draft, cancelled and void bills are not payable, so they never expose
-     * an outstanding balance regardless of the stored column.
+     * Draft, cancelled, void and pending-match-approval bills are not payable,
+     * so they never expose an outstanding balance regardless of the stored column.
      */
     public function getAmountDueAttribute(mixed $value): mixed
     {
-        if (in_array($this->status, ['draft', 'cancelled', 'void'], true)) {
+        if (in_array($this->status, ['draft', 'cancelled', 'void', 'pending_match_approval'], true)) {
             return '0.00';
         }
 

@@ -14,5 +14,15 @@
     "three_way_match.policy.qty_tolerance_percent": "Toleransi kuantitas (%)",
     "three_way_match.policy.price_tolerance_percent": "Toleransi harga (%)",
     "three_way_match.policy.amount_tolerance_base": "Toleransi nominal (mata uang dasar)",
-    "three_way_match.policy.require_gr_for_stockable_items": "Wajibkan penerimaan barang untuk item berstok"
+    "three_way_match.policy.require_gr_for_stockable_items": "Wajibkan penerimaan barang untuk item berstok",
+    "three_way_match.policy.action_on_variance": "Tindakan atas selisih",
+    "three_way_match.policy.is_active": "Kebijakan aktif",
+    "three_way_match.status.pending_match_approval": "Menunggu persetujuan pencocokan",
+    "three_way_match.action.hard_block": "Blokir keras",
+    "three_way_match.variance_blocked": "Tagihan pemasok memiliki selisih pencocokan tiga arah yang belum disetujui dan kebijakan perusahaan memblokir konfirmasi.",
+    "three_way_match.sod_violation": "Pembuat tagihan tidak dapat menyetujui penimpaan selisih pencocokan tiga arah miliknya sendiri.",
+    "three_way_match.not_pending_approval": "Tagihan pemasok tidak sedang menunggu persetujuan pencocokan tiga arah.",
+    "three_way_match.gr_referenced_by_bill": "Penerimaan barang masih dirujuk oleh tagihan pemasok atau kuantitas ditagih terposting akan melebihi sisa kuantitas penerimaan terkonfirmasi.",
+    "three_way_match.bill_not_payable": "Tagihan pemasok tidak dapat dibayar selama menunggu persetujuan pencocokan tiga arah.",
+    "three_way_match.override_reason_invalid": "Alasan penimpaan harus 10 hingga 1000 karakter."
 }

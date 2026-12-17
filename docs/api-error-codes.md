@@ -802,3 +802,16 @@ Endpoint: `GET`/`PUT /api/emeterai/config`, `GET /api/emeterai/eligible-document
 | `emeterai.idempotency_conflict` | 422 | `POST /api/emeterai/stamps` | The idempotency key is already used by another company. |
 
 Kunci pesan ada di `lang/{en,id}/emeterai.json`.
+
+## Three-Way Match (T8A-PR2, #1640)
+
+Endpoint: `GET`/`PUT /api/three-way-match/policy`, `GET /api/supplier-bills/{supplierBill}/match-exceptions`, `POST /api/supplier-bills/{supplierBill}/approve-match-variance`, `PUT /api/supplier-bills/{supplierBill}`, `PUT /api/goods-receipts/{goodsReceipt}`.
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `three_way_match.variance_blocked` | 422 | `POST /api/supplier-bills`, `PUT /api/supplier-bills/{supplierBill}` | Supplier bill has unapproved three-way match variances and the company policy blocks confirmation. |
+| `three_way_match.sod_violation` | 422 | `POST /api/supplier-bills/{supplierBill}/approve-match-variance` | The bill creator cannot approve their own three-way match variance override. |
+| `three_way_match.not_pending_approval` | 422 | `POST /api/supplier-bills/{supplierBill}/approve-match-variance` | Supplier bill is not waiting for three-way match approval. |
+| `three_way_match.gr_referenced_by_bill` | 422 | `PUT /api/goods-receipts/{goodsReceipt}` | Goods receipt is referenced by a supplier bill or posted billed quantity would exceed remaining confirmed receipt quantity. |
+
+Kunci pesan ada di `lang/{en,id}/three_way_match.json`.
