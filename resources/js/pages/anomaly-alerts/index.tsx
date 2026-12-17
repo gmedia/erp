@@ -71,9 +71,7 @@ async function fetchAlertTotal(
         params: { ...params, per_page: 1 },
     });
 
-    return (
-        (response.data as { meta?: { total?: number } }).meta?.total ?? 0
-    );
+    return (response.data as { meta?: { total?: number } }).meta?.total ?? 0;
 }
 
 function KpiCard({
@@ -82,10 +80,7 @@ function KpiCard({
     testId,
 }: Readonly<{ label: string; value: string; testId: string }>) {
     return (
-        <div
-            className="min-w-0 rounded-xl bg-card p-4"
-            data-testid={testId}
-        >
+        <div className="min-w-0 rounded-xl bg-card p-4" data-testid={testId}>
             <p className="text-sm text-muted-foreground">{label}</p>
             <p
                 className="mt-1 text-3xl font-semibold tabular-nums"
@@ -284,9 +279,7 @@ export default function AnomalyAlertsPage() {
             id: 'severity',
             header: () => ui(t, 'column.severity'),
             cell: ({ row }) => (
-                <Badge
-                    variant={anomalySeverityVariant(row.original.severity)}
-                >
+                <Badge variant={anomalySeverityVariant(row.original.severity)}>
                     {t(`anomaly_alert.severity.${row.original.severity}`)}
                 </Badge>
             ),
@@ -306,7 +299,7 @@ export default function AnomalyAlertsPage() {
             id: 'detected_at',
             header: () => ui(t, 'column.detected'),
             cell: ({ row }) => (
-                <span className="whitespace-nowrap text-sm tabular-nums text-muted-foreground">
+                <span className="text-sm whitespace-nowrap text-muted-foreground tabular-nums">
                     {formatDateTime(row.original.detected_at, {
                         fallback: '—',
                     })}
@@ -346,7 +339,10 @@ export default function AnomalyAlertsPage() {
             <AppLayout
                 breadcrumbs={[
                     { title: t('menu.dashboard'), href: '/dashboard' },
-                    { title: t('menu.anomaly_alerts'), href: '/anomaly-alerts' },
+                    {
+                        title: t('menu.anomaly_alerts'),
+                        href: '/anomaly-alerts',
+                    },
                 ]}
             >
                 <div className="flex w-full min-w-0 flex-col gap-4 p-4 max-md:gap-3 max-md:px-2 max-md:py-2">
@@ -433,11 +429,10 @@ export default function AnomalyAlertsPage() {
                                         {ui(t, 'filter.all_statuses')}
                                     </SelectItem>
                                     {STATUSES.map((status) => (
-                                        <SelectItem
-                                            key={status}
-                                            value={status}
-                                        >
-                                            {t(`anomaly_alert.status.${status}`)}
+                                        <SelectItem key={status} value={status}>
+                                            {t(
+                                                `anomaly_alert.status.${status}`,
+                                            )}
                                         </SelectItem>
                                     ))}
                                 </SelectContent>

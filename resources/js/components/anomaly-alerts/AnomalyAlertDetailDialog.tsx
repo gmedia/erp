@@ -32,10 +32,7 @@ import { formatDateTime } from '@/utils/formatters';
 import { useState, type ReactNode } from 'react';
 
 export type AnomalyAlertStatus =
-    | 'open'
-    | 'acknowledged'
-    | 'resolved'
-    | 'dismissed';
+    'open' | 'acknowledged' | 'resolved' | 'dismissed';
 
 export type AnomalyAlertSeverity = 'low' | 'medium' | 'high' | 'critical';
 
@@ -115,7 +112,7 @@ function DetailItem({
     return (
         <div className="min-w-0 space-y-1 rounded-lg bg-secondary p-3">
             <p className="text-xs text-muted-foreground">{label}</p>
-            <div className="min-w-0 break-words text-sm">{children}</div>
+            <div className="min-w-0 text-sm break-words">{children}</div>
         </div>
     );
 }
@@ -138,8 +135,7 @@ export function AnomalyAlertDetailDialog({
         alert.status === 'open' ? 'acknowledged' : 'resolved',
     );
     const [note, setNote] = useState('');
-    const closed =
-        alert.status === 'resolved' || alert.status === 'dismissed';
+    const closed = alert.status === 'resolved' || alert.status === 'dismissed';
     const disabled = !canResolve || closed || isSaving;
     const canSubmit = !disabled && note.trim().length >= 3;
     const evidenceEntries = Object.entries(alert.evidence_json ?? {});
@@ -164,9 +160,7 @@ export function AnomalyAlertDetailDialog({
 
                 <div className="space-y-4">
                     <div className="grid gap-3 sm:grid-cols-2">
-                        <DetailItem
-                            label={t('anomaly_alert.ui.dialog.rule')}
-                        >
+                        <DetailItem label={t('anomaly_alert.ui.dialog.rule')}>
                             <p className="font-medium">
                                 {t(`anomaly_alert.rule.${alert.rule_code}`)}
                             </p>
@@ -181,16 +175,12 @@ export function AnomalyAlertDetailDialog({
                             label={t('anomaly_alert.ui.dialog.severity')}
                         >
                             <Badge
-                                variant={anomalySeverityVariant(
-                                    alert.severity,
-                                )}
+                                variant={anomalySeverityVariant(alert.severity)}
                             >
                                 {t(`anomaly_alert.severity.${alert.severity}`)}
                             </Badge>
                         </DetailItem>
-                        <DetailItem
-                            label={t('anomaly_alert.ui.dialog.status')}
-                        >
+                        <DetailItem label={t('anomaly_alert.ui.dialog.status')}>
                             <Badge variant={anomalyStatusVariant(alert.status)}>
                                 {t(`anomaly_alert.status.${alert.status}`)}
                             </Badge>
@@ -252,7 +242,7 @@ export function AnomalyAlertDetailDialog({
                                                 <TableCell className="font-mono text-xs break-all whitespace-normal">
                                                     {key}
                                                 </TableCell>
-                                                <TableCell className="text-right tabular-nums break-words whitespace-normal">
+                                                <TableCell className="text-right break-words whitespace-normal tabular-nums">
                                                     {formatEvidenceValue(
                                                         value,
                                                         t,
