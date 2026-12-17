@@ -79,6 +79,7 @@ function settledInvoice(): CustomerInvoice
         'branch_id' => test()->branch->id,
         'fiscal_year_id' => test()->fiscalYear->id,
         'invoice_date' => '2026-03-01',
+        'due_date' => now()->addDays(30)->toDateString(),
         'status' => 'sent',
         'subtotal' => 1000000,
         'tax_amount' => 0,

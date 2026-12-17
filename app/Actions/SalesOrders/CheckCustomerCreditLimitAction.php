@@ -4,6 +4,7 @@ namespace App\Actions\SalesOrders;
 
 use App\Models\Customer;
 use App\Models\CustomerInvoice;
+use App\Models\PostDatedCheck;
 use App\Models\SalesOrder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -13,7 +14,11 @@ use Illuminate\Validation\ValidationException;
  *
  *   eksposur = SUM(customer_invoices.amount_due, status terbuka, amount_due > 0)
  *            + SUM(GREATEST(sales_orders.grand_total - billed_amount, 0), status konfirmasi s.d. tertagih sebagian)
+ *            + SUM(post_dated_checks.base_amount, arah receivable, status received/deposited)
  *
+ * Giro mundur AR yang belum cair menggantikan piutang terbuka (faktur sudah berkurang saat
+ * giro diterima), sehingga tetap membebani batas kredit sampai cair; saat ditolak, giro keluar
+ * dari eksposur dan sisa faktur yang dipulihkan dihitung sekali saja.
  * Aritmetika memakai bcmath (skala 2). `credit_limit = 0` berarti tanpa batas kredit.
  * `credit_hold = true` memblokir konfirmasi kecuali override disetujui.
  */
@@ -99,10 +104,33 @@ class CheckCustomerCreditLimitAction
     private function totalExposure(Customer $customer, ?int $excludeOrderId, bool $lock): string
     {
         return bcadd(
-            $this->openInvoicesExposure($customer, $lock),
-            $this->openOrdersExposure($customer, $excludeOrderId, $lock),
+            bcadd(
+                $this->openInvoicesExposure($customer, $lock),
+                $this->openOrdersExposure($customer, $excludeOrderId, $lock),
+                self::SCALE,
+            ),
+            $this->unclearedGiroExposure($customer, $lock),
             self::SCALE,
         );
+    }
+
+    /**
+     * SUM(base_amount) giro mundur AR yang belum cair (received/deposited).
+     */
+    private function unclearedGiroExposure(Customer $customer, bool $lock): string
+    {
+        $query = PostDatedCheck::query()
+            ->where('company_id', $customer->company_id)
+            ->where('customer_id', $customer->id)
+            ->where('direction', PostDatedCheck::DIRECTION_RECEIVABLE)
+            ->whereIn('status', [PostDatedCheck::STATUS_RECEIVED, PostDatedCheck::STATUS_DEPOSITED]);
+
+        if ($lock) {
+            $query->sharedLock();
+        }
+
+        // SUM pada himpunan kosong bernilai NULL; (string) NULL = '' dan bcadd('', '0') = '0.00'.
+        return bcadd((string) $query->sum('base_amount'), '0', self::SCALE);
     }
 
     /**

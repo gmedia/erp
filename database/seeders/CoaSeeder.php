@@ -121,6 +121,9 @@ class CoaSeeder extends Seeder
         // Akun kliring saldo awal cutover migrasi data (T7A-PR1, #1577).
         $this->ensureMigrationOpeningClearingAccount($coaVersion2026->id);
 
+        // Akun Giro Mundur: piutang giro (11150) dan utang giro (21170), non-kas (T7B1-PR4, #1585).
+        $this->ensurePostDatedCheckAccounts($coaVersion2026->id);
+
         // Fetch account maps from database for reliability
         $accountMap2025 = Account::where('coa_version_id', $coaVersion2025->id)
             ->pluck('id', 'code')
@@ -514,6 +517,22 @@ class CoaSeeder extends Seeder
                 'level' => 2,
                 'is_cash_flow' => false,
             ]],
+        ];
+
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
+    }
+
+    /**
+     * Akun Giro Mundur (T7B1-PR4, #1585): piutang giro mundur (11150) di bawah Current Assets (11000)
+     * dan utang giro mundur (21170) di bawah Current Liabilities (21000). Keduanya non-kas
+     * (is_cash_flow = false) karena penerimaan/penerbitan giro adalah reklasifikasi AR/AP (PSAK 2);
+     * arus kas baru timbul saat giro cair ke bank. Idempoten; setting GL hanya diisi bila masih kosong.
+     */
+    private function ensurePostDatedCheckAccounts(int $coaVersionId): void
+    {
+        $accounts = [
+            'giro_receivable_account_id' => ['11000', ['code' => '11150', 'name' => 'Post-Dated Checks Receivable', 'type' => 'asset', 'sub_type' => 'current_asset', 'normal_balance' => 'debit', 'level' => 3, 'is_cash_flow' => false]],
+            'giro_payable_account_id' => ['21000', ['code' => '21170', 'name' => 'Post-Dated Checks Payable', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3, 'is_cash_flow' => false]],
         ];
 
         $this->ensureAccountsWithSettings($coaVersionId, $accounts);

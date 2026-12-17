@@ -272,7 +272,8 @@ class SupplierBill extends Model
             $this->update(['status' => 'partially_paid']);
         } elseif ($paid <= 0 && in_array($this->status, ['partially_paid', 'paid'], true)) {
             // Issue #375 (review #426 butir 5): bill paid yang pembayarannya dibatalkan kembali ke confirmed.
-            $this->update(['status' => 'confirmed']);
+            // Giro mundur ditolak (#1585): bila sudah lewat jatuh tempo, status menjadi overdue.
+            $this->update(['status' => $this->isPastDue() ? 'overdue' : 'confirmed']);
         }
     }
 
@@ -316,5 +317,20 @@ class SupplierBill extends Model
                 'confirmed_at',
             ]),
         ];
+    }
+
+    private function isPastDue(): bool
+    {
+        $dueDate = $this->getAttribute('due_date');
+
+        if ($dueDate instanceof Carbon) {
+            return $dueDate->copy()->startOfDay()->lt(now()->startOfDay());
+        }
+
+        if (is_string($dueDate) && $dueDate !== '') {
+            return Carbon::parse($dueDate)->startOfDay()->lt(now()->startOfDay());
+        }
+
+        return false;
     }
 }
