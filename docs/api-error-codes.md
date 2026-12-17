@@ -826,3 +826,19 @@ Endpoint: `GET`/`PUT /api/three-way-match/policy`, `GET /api/supplier-bills/{sup
 | `three_way_match.gr_referenced_by_bill` | 422 | `PUT /api/goods-receipts/{goodsReceipt}` | Goods receipt is referenced by a supplier bill or posted billed quantity would exceed remaining confirmed receipt quantity. |
 
 Kunci pesan ada di `lang/{en,id}/three_way_match.json`.
+
+## AP OCR (T8A-PR3a, #1646)
+
+Endpoint: layanan `ApOcrManager` (endpoint API dan unggah berkas diperkenalkan di T8A-PR3b).
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `ap_ocr.driver_disabled` | 422 | `ApOcrManager::extract` | AP OCR extraction driver is disabled. |
+| `ap_ocr.driver_unsupported` | 422 | `ApOcrManager::driver` | AP OCR extraction driver is not supported. |
+| `ap_ocr.driver_misconfigured` | 422 | `ApOcrManager::extract` | AP OCR extraction driver is not configured correctly. |
+| `ap_ocr.endpoint_not_allowed` | 422 | `OnPremiseEndpointUrlGuard::validate` | AP OCR endpoint is not allowed by the on-premise network policy. |
+| `ap_ocr.invalid_payload` | 422 | `OcrExtractionSanitizer::sanitize`, `ApOcrManager::extract` | The AP OCR extraction payload is invalid. |
+| `ap_ocr.unsafe_pdf_content` | 422 | `ApOcrManager::extract` | The PDF document failed AP OCR security validation. |
+| `ap_ocr.upstream_error` | 502 | `ApOcrManager::extract` | The AP OCR upstream request failed. |
+
+Kunci pesan ada di `lang/{en,id}/ap_ocr.json`.
