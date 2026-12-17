@@ -303,7 +303,11 @@ class KontrabonService
             $locked->refresh();
 
             if ($locked->status !== Kontrabon::STATUS_COMPLETED) {
-                throw ApiErrorException::translated(422, 'kontrabon.documents_outstanding', 'kontrabon.documents_outstanding');
+                throw ApiErrorException::translated(
+                    422,
+                    'kontrabon.documents_outstanding',
+                    'kontrabon.documents_outstanding',
+                );
             }
 
             return $this->loadForResponse($locked);

@@ -571,3 +571,146 @@ test('module permissions are required for kontrabon actions', function () {
         ->assertStatus(403)
         ->assertJsonPath('error_code', 'permission.denied');
 });
+
+test('index filters kontrabons by receipt date range and falls back to created_at for drafts', function () {
+    $world = kontrabonTestWorld();
+    $acknowledgedInvoice = kontrabonTestInvoice($world['branch'], $world['customer'], $world['fiscalYear']);
+    $draftInvoice = kontrabonTestInvoice($world['branch'], $world['customer'], $world['fiscalYear'], [
+        'invoice_number' => 'INV-KTR-DATE-FILTER',
+    ]);
+    Sanctum::actingAs(kontrabonTestUser($world['branch']));
+
+    $acknowledged = kontrabonTestCreateReceivable($world['branch'], $world['customer'], $acknowledgedInvoice);
+    postJson("/api/kontrabons/{$acknowledged->ulid}/acknowledge", kontrabonTestAcknowledgePayload())->assertOk();
+
+    // Draf belum punya tanggal terima, sehingga filter tanggal memakai created_at sebagai cadangan.
+    $draft = kontrabonTestCreateReceivable($world['branch'], $world['customer'], $draftInvoice);
+    Kontrabon::query()->whereKey($draft->id)->update(['created_at' => '2026-03-20 09:00:00']);
+
+    $ulidsFor = static fn (array $query): array => collect(
+        getJson('/api/kontrabons?' . http_build_query($query))->assertOk()->json('data'),
+    )->pluck('ulid')->all();
+
+    // Urutan terbaru lebih dulu: draf dibuat setelah kontrabon yang sudah diakui.
+    expect($ulidsFor([]))->toBe([$draft->ulid, $acknowledged->ulid])
+        ->and($ulidsFor(['date_from' => '2026-02-01', 'date_to' => '2026-02-28']))->toBe([$acknowledged->ulid])
+        ->and($ulidsFor(['date_from' => '2026-03-01']))->toBe([$draft->ulid])
+        ->and($ulidsFor(['date_to' => '2026-02-05']))->toBe([$acknowledged->ulid])
+        ->and($ulidsFor(['date_from' => '2026-02-05', 'date_to' => '2026-03-20']))
+        ->toBe([$draft->ulid, $acknowledged->ulid])
+        ->and($ulidsFor(['date_from' => '2026-03-21']))->toBe([])
+        ->and($ulidsFor(['date_from' => '   ', 'date_to' => '']))->toBe([$draft->ulid, $acknowledged->ulid]);
+});
+
+test('complete finalizes an acknowledged kontrabon only once every linked document is settled', function () {
+    $world = kontrabonTestWorld();
+    $invoice = kontrabonTestInvoice($world['branch'], $world['customer'], $world['fiscalYear']);
+    Sanctum::actingAs(kontrabonTestUser($world['branch']));
+
+    $kontrabon = kontrabonTestCreateReceivable($world['branch'], $world['customer'], $invoice);
+
+    // Draf belum diakui, jadi belum boleh diselesaikan.
+    postJson("/api/kontrabons/{$kontrabon->ulid}/complete")
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'kontrabon.invalid_status');
+
+    postJson("/api/kontrabons/{$kontrabon->ulid}/acknowledge", kontrabonTestAcknowledgePayload())->assertOk();
+
+    // Faktur masih terutang: penyelesaian ditolak dan status tidak berubah.
+    postJson("/api/kontrabons/{$kontrabon->ulid}/complete")
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'kontrabon.documents_outstanding');
+
+    expect($kontrabon->fresh()->status)->toBe(Kontrabon::STATUS_ACKNOWLEDGED);
+
+    // Pelunasan lewat query builder tidak memicu event model, sehingga penyelesaian manual menjadi satu-satunya jalur.
+    CustomerInvoice::query()->whereKey($invoice->id)->update([
+        'status' => 'paid',
+        'amount_received' => 100000,
+        'amount_due' => 0,
+    ]);
+
+    expect($kontrabon->fresh()->status)->toBe(Kontrabon::STATUS_ACKNOWLEDGED);
+
+    postJson("/api/kontrabons/{$kontrabon->ulid}/complete")
+        ->assertOk()
+        ->assertJsonPath('data.status', Kontrabon::STATUS_COMPLETED);
+
+    expect($kontrabon->fresh()->completed_at)->not->toBeNull();
+
+    // Idempoten: kontrabon yang sudah selesai tetap mengembalikan 200.
+    postJson("/api/kontrabons/{$kontrabon->ulid}/complete")
+        ->assertOk()
+        ->assertJsonPath('data.status', Kontrabon::STATUS_COMPLETED);
+});
+
+test('complete requires kontrabon.edit and respects branch and company isolation', function () {
+    $world = kontrabonTestWorld();
+    $invoice = kontrabonTestInvoice($world['branch'], $world['customer'], $world['fiscalYear']);
+    Sanctum::actingAs(kontrabonTestUser($world['branch']));
+
+    $kontrabon = kontrabonTestCreateReceivable($world['branch'], $world['customer'], $invoice);
+    postJson("/api/kontrabons/{$kontrabon->ulid}/acknowledge", kontrabonTestAcknowledgePayload())->assertOk();
+
+    // Izin modul tanpa kontrabon.edit ditolak.
+    Sanctum::actingAs(CreatesBranchScopedUser::make($world['branch']->id, ['kontrabon', 'kontrabon.acknowledge']));
+    postJson("/api/kontrabons/{$kontrabon->ulid}/complete")
+        ->assertStatus(403)
+        ->assertJsonPath('error_code', 'permission.denied');
+
+    // Cabang lain dalam perusahaan yang sama: 404.
+    $otherBranch = Branch::factory()->create([
+        'company_id' => $world['company']->id,
+        'name' => 'Cabang Bandung',
+    ]);
+    Sanctum::actingAs(kontrabonTestUser($otherBranch));
+    postJson("/api/kontrabons/{$kontrabon->ulid}/complete")->assertNotFound();
+
+    // Perusahaan lain: 403 company.scope_forbidden.
+    $otherCompany = Company::factory()->create(['name' => 'PT Mitra Lintas', 'is_default' => false]);
+    $otherCompanyBranch = Branch::factory()->create([
+        'company_id' => $otherCompany->id,
+        'name' => 'Cabang Surabaya',
+    ]);
+    Sanctum::actingAs(kontrabonTestUser($otherCompanyBranch));
+    postJson("/api/kontrabons/{$kontrabon->ulid}/complete")
+        ->assertStatus(403)
+        ->assertJsonPath('error_code', 'company.scope_forbidden');
+
+    // Route binding hanya ULID: id numerik -> 404.
+    Sanctum::actingAs(kontrabonTestUser($world['branch']));
+    postJson("/api/kontrabons/{$kontrabon->id}/complete")->assertNotFound();
+
+    expect($kontrabon->fresh()->status)->toBe(Kontrabon::STATUS_ACKNOWLEDGED);
+});
+
+test('draft create and update persist the agreed due date, clear it on null, and keep it when omitted', function () {
+    $world = kontrabonTestWorld();
+    $invoice = kontrabonTestInvoice($world['branch'], $world['customer'], $world['fiscalYear']);
+    Sanctum::actingAs(kontrabonTestUser($world['branch']));
+
+    $kontrabon = kontrabonTestCreateReceivable($world['branch'], $world['customer'], $invoice, [
+        'agreed_due_date' => '2026-03-15',
+    ]);
+
+    expect($kontrabon->agreed_due_date?->toDateString())->toBe('2026-03-15');
+
+    // Tanpa kunci agreed_due_date, nilai tersimpan dipertahankan.
+    putJson("/api/kontrabons/{$kontrabon->ulid}", ['notes' => 'Catatan diperbarui'])
+        ->assertOk()
+        ->assertJsonPath('data.agreed_due_date', '2026-03-15');
+
+    putJson("/api/kontrabons/{$kontrabon->ulid}", ['agreed_due_date' => '2026-04-01'])
+        ->assertOk()
+        ->assertJsonPath('data.agreed_due_date', '2026-04-01');
+
+    putJson("/api/kontrabons/{$kontrabon->ulid}", ['agreed_due_date' => null])
+        ->assertOk()
+        ->assertJsonPath('data.agreed_due_date', null);
+
+    putJson("/api/kontrabons/{$kontrabon->ulid}", ['agreed_due_date' => 'bukan-tanggal'])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['agreed_due_date']);
+
+    expect($kontrabon->fresh()->agreed_due_date)->toBeNull();
+});
