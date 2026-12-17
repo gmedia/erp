@@ -794,6 +794,16 @@ Kunci pesan ada di `lang/{en,id}/data_migration.json`.
 2. Tambah baris ke tabel di atas.
 3. Test `tests/Feature/Architecture/ZeroReworkGuardsTest.php` memastikan setiap kode literal di `app/` terdaftar di tabel ini dan terjemahannya ada di `lang/en.json` + `lang/id.json`.
 
+## Proactive Financial Anomaly Guard (T8A-PR4, #1655)
+
+Endpoint: `GET /api/anomaly-alerts`, `GET /api/anomaly-alerts/{financialAnomalyAlert}`, `POST /api/anomaly-alerts/scan`, `POST /api/anomaly-alerts/{financialAnomalyAlert}/resolve`.
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `anomaly_alert.already_closed` | 422 | `POST /api/anomaly-alerts/{financialAnomalyAlert}/resolve` | This financial anomaly alert is already resolved or dismissed. |
+
+Kunci pesan ada di `lang/{en,id}/anomaly_alerts.json`.
+
 ## e-Meterai (T7B2-PR4, #1623)
 
 Endpoint: `GET`/`PUT /api/emeterai/config`, `GET /api/emeterai/eligible-documents`, `GET`/`POST /api/emeterai/stamps`, `GET /api/emeterai/stamps/{documentStamp}`, `GET /api/emeterai/stamps/{documentStamp}/pdf`, `POST /api/emeterai/stamps/{documentStamp}/void`.
