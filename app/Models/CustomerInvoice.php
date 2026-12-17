@@ -9,6 +9,7 @@ use App\Models\Concerns\HasCustomerRelation;
 use App\Models\Concerns\HasPublicUlid;
 use App\Models\Concerns\LogsFinancialActivity;
 use App\Observers\CustomerInvoiceSubscriptionObserver;
+use App\Services\Finance\Kontrabon\KontrabonService;
 use Database\Factories\CustomerInvoiceFactory;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Collection;
@@ -31,6 +32,8 @@ use Illuminate\Support\Facades\DB;
  * @property int $fiscal_year_id
  * @property Carbon $invoice_date
  * @property Carbon $due_date
+ * @property Carbon|null $original_due_date
+ * @property int|null $active_kontrabon_id
  * @property string|null $payment_terms
  * @property string $currency
  * @property numeric $subtotal
@@ -65,6 +68,7 @@ use Illuminate\Support\Facades\DB;
  * @property-read int|null $credit_notes_count
  * @property-read Customer $customer
  * @property-read FiscalYear $fiscalYear
+ * @property-read Kontrabon|null $activeKontrabon
  * @property-read Collection<int, CustomerInvoiceItem> $items
  * @property-read int|null $items_count
  * @property-read JournalEntry|null $journalEntry
@@ -124,6 +128,8 @@ class CustomerInvoice extends Model
         'fiscal_year_id',
         'invoice_date',
         'due_date',
+        'original_due_date',
+        'active_kontrabon_id',
         'payment_terms',
         'currency',
         'subtotal',
@@ -167,6 +173,10 @@ class CustomerInvoice extends Model
             if ($invoice->wasChanged('status') && in_array($invoice->status, ['cancelled', 'void', 'paid'], true)) {
                 DB::afterCommit(fn (): int => app(CancelActivePaymentIntentsAction::class)->execute($invoice));
             }
+
+            if ($invoice->wasChanged('status') && $invoice->status === 'paid') {
+                app(KontrabonService::class)->completeForDocument($invoice);
+            }
         });
     }
 
@@ -188,6 +198,11 @@ class CustomerInvoice extends Model
     public function journalEntry(): BelongsTo
     {
         return $this->belongsTo(JournalEntry::class);
+    }
+
+    public function activeKontrabon(): BelongsTo
+    {
+        return $this->belongsTo(Kontrabon::class, 'active_kontrabon_id');
     }
 
     public function creator(): BelongsTo
@@ -301,8 +316,10 @@ class CustomerInvoice extends Model
             ...$this->dateCasts([
                 'invoice_date',
                 'due_date',
+                'original_due_date',
                 'sent_at',
             ]),
+            'active_kontrabon_id' => 'integer',
             'exchange_rate' => 'decimal:6',
             'base_subtotal' => 'decimal:2',
             'base_tax_amount' => 'decimal:2',

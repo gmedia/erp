@@ -1,0 +1,14 @@
+{
+    "kontrabon.not_draft": "Only draft kontrabons can be changed or deleted.",
+    "kontrabon.invalid_status": "This action is not allowed for the current kontrabon status.",
+    "kontrabon.not_cancellable": "This kontrabon can no longer be cancelled.",
+    "kontrabon.no_documents": "A kontrabon must contain at least one document.",
+    "kontrabon.document_ineligible": "One or more documents are not eligible for this kontrabon (must be posted, unpaid, and share the same company, branch, and party).",
+    "kontrabon.document_locked": "One or more documents are already locked by another active kontrabon.",
+    "kontrabon.document_settled": "This kontrabon cannot be cancelled because a linked document has already been settled.",
+    "kontrabon.branch_required": "A branch is required for the kontrabon.",
+    "kontrabon.customer_required": "A customer is required for receivable kontrabons.",
+    "kontrabon.supplier_required": "A supplier is required for payable kontrabons.",
+    "kontrabon.type_invalid": "The kontrabon type is invalid.",
+    "kontrabon.item_document_required": "Each item must reference exactly one eligible invoice or bill matching the kontrabon type."
+}

@@ -67,8 +67,9 @@ class StockMovement extends Model
     use AssignsCompanyId, BuildsAttributeCasts, HasFactory, HasProductRelation;
 
     /**
-     * Nilai ENUM `stock_movements.movement_type` (23 nilai, sinkron dengan migrasi
-     * 2027_01_14_000005 setelah 22 nilai pada migrasi 2027_01_01_000001).
+     * Nilai movement_type legacy yang dikenal (23 nilai). Sejak Track 7C PR1 (#1578) kolom
+     * `stock_movements.movement_type` bertipe VARCHAR(40) sehingga tipe baru tidak perlu
+     * migrasi ENUM; daftar ini dipertahankan untuk validasi filter listing.
      *
      * @var list<string>
      */

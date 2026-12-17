@@ -7,6 +7,7 @@ use App\Models\Concerns\BuildsAttributeCasts;
 use App\Models\Concerns\HasPublicUlid;
 use App\Models\Concerns\HasSupplierRelation;
 use App\Models\Concerns\LogsFinancialActivity;
+use App\Services\Finance\Kontrabon\KontrabonService;
 use Database\Factories\SupplierBillFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -31,6 +32,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $supplier_invoice_date
  * @property Carbon $bill_date
  * @property Carbon $due_date
+ * @property Carbon|null $original_due_date
+ * @property int|null $active_kontrabon_id
  * @property string|null $payment_terms
  * @property string $currency
  * @property numeric $subtotal
@@ -62,6 +65,7 @@ use Illuminate\Support\Carbon;
  * @property-read PortalAccount|null $portalAccount
  * @property-read FiscalYear $fiscalYear
  * @property-read GoodsReceipt|null $goodsReceipt
+ * @property-read Kontrabon|null $activeKontrabon
  * @property-read Collection<int, SupplierBillItem> $items
  * @property-read int|null $items_count
  * @property-read JournalEntry|null $journalEntry
@@ -128,6 +132,8 @@ class SupplierBill extends Model
         'supplier_invoice_date',
         'bill_date',
         'due_date',
+        'original_due_date',
+        'active_kontrabon_id',
         'payment_terms',
         'currency',
         'subtotal',
@@ -162,6 +168,12 @@ class SupplierBill extends Model
                 $bill->amount_due = '0.00';
             }
         });
+
+        static::saved(function (SupplierBill $bill): void {
+            if ($bill->wasChanged('status') && $bill->status === 'paid') {
+                app(KontrabonService::class)->completeForDocument($bill);
+            }
+        });
     }
 
     public function branch(): BelongsTo
@@ -192,6 +204,11 @@ class SupplierBill extends Model
     public function journalEntry(): BelongsTo
     {
         return $this->belongsTo(JournalEntry::class);
+    }
+
+    public function activeKontrabon(): BelongsTo
+    {
+        return $this->belongsTo(Kontrabon::class, 'active_kontrabon_id');
     }
 
     public function creator(): BelongsTo
@@ -279,7 +296,9 @@ class SupplierBill extends Model
                 'supplier_invoice_date',
                 'bill_date',
                 'due_date',
+                'original_due_date',
             ]),
+            'active_kontrabon_id' => 'integer',
             ...$this->decimalCasts([
                 'subtotal',
                 'tax_amount',

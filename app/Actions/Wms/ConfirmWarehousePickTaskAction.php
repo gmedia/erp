@@ -7,6 +7,7 @@ use App\Exceptions\ApiErrorException;
 use App\Models\User;
 use App\Models\WarehousePickTask;
 use App\Models\WarehousePickWave;
+use App\Services\Wms\WmsPickReservationService;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Support\Carbon;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -24,6 +25,10 @@ class ConfirmWarehousePickTaskAction
     use ConfirmsWarehousePickTasks;
 
     private const SCALE = 4;
+
+    public function __construct(
+        private readonly WmsPickReservationService $reservations,
+    ) {}
 
     /**
      * @param  array{picked_qty: string, bin_code?: string|null, product_code?: string|null, lot_number?: string|null}  $data
@@ -79,6 +84,8 @@ class ConfirmWarehousePickTaskAction
                 'picked_by_user_id' => (int) $user->id,
                 'picked_at' => Carbon::now(),
             ])->save();
+
+            $this->reservations->consumeForTask($lockedTask, $pickedQty);
 
             $this->advanceWaveProgress($lockedWave);
 
