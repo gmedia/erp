@@ -1,32 +1,34 @@
 'use client';
 
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { useFormContext } from 'react-hook-form';
 
 import EntityForm from '@/components/common/EntityForm';
 import { InputField } from '@/components/common/InputField';
 import SelectField from '@/components/common/SelectField';
 import { SwitchField } from '@/components/common/SwitchField';
+import {
+    buildCustomFieldV2Payload,
+    CUSTOM_FIELD_LOOKUP_ATTRIBUTES,
+    customFieldV2FormSchema,
+    getCustomFieldV2FormDefaults,
+    type CustomFieldV2FormValues,
+} from '@/components/custom-fields/customFieldFormModel';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useEntityForm } from '@/hooks/useEntityForm';
+import axios from '@/lib/axios';
 import {
     CUSTOM_FIELD_ENTITIES,
     CUSTOM_FIELD_TYPES,
     CUSTOM_FIELD_VALIDATION_KEYS,
+    CUSTOM_FIELD_VISIBILITY_OPERATORS,
     type CustomFieldDefinition,
     type CustomFieldDefinitionPayload,
     type CustomFieldType,
 } from '@/types/custom-field';
-import {
-    buildCustomFieldPayload,
-    getCustomFieldFormDefaults,
-} from '@/utils/custom-field-form';
-import {
-    customFieldFormSchema,
-    type CustomFieldFormValues,
-} from '@/utils/custom-field-schemas';
+import { useQuery } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 
 interface CustomFieldFormProps {
@@ -37,9 +39,26 @@ interface CustomFieldFormProps {
     isLoading?: boolean;
 }
 
+function useSiblingDefinitions(entity: string): CustomFieldDefinition[] {
+    const { data } = useQuery<CustomFieldDefinition[]>({
+        queryKey: ['custom-field-definitions', 'siblings', entity],
+        enabled: entity !== '',
+        staleTime: 30_000,
+        queryFn: async () => {
+            const response = await axios.get('/api/custom-field-definitions', {
+                params: { entity, per_page: 100 },
+            });
+
+            return (response.data.data ?? []) as CustomFieldDefinition[];
+        },
+    });
+
+    return useMemo(() => data ?? [], [data]);
+}
+
 function OptionsEditor() {
     const { t } = useTranslation();
-    const form = useFormContext<CustomFieldFormValues>();
+    const form = useFormContext<CustomFieldV2FormValues>();
     const [draft, setDraft] = useState('');
 
     const values = form.watch('options');
@@ -162,11 +181,157 @@ function OptionsEditor() {
     );
 }
 
+function LookupFields({
+    siblings,
+}: Readonly<{ siblings: CustomFieldDefinition[] }>) {
+    const { t } = useTranslation();
+    const form = useFormContext<CustomFieldV2FormValues>();
+    const sourceFieldCode = form.watch('source_field_code');
+
+    const relationFields = useMemo(
+        () => siblings.filter((definition) => definition.type === 'relation'),
+        [siblings],
+    );
+    const sourceOptions = relationFields.map((definition) => ({
+        value: definition.code,
+        label: `${definition.label} (${definition.code})`,
+    }));
+    const selectedSource = relationFields.find(
+        (definition) => definition.code === sourceFieldCode,
+    );
+    const targetEntity = selectedSource?.options?.entity;
+    const attributes = targetEntity
+        ? (CUSTOM_FIELD_LOOKUP_ATTRIBUTES[targetEntity] ?? [])
+        : [];
+    const attributesKey = attributes.join('|');
+
+    useEffect(() => {
+        const current = form.getValues('target_attribute');
+        if (current !== '' && !attributes.includes(current)) {
+            form.setValue('target_attribute', '', { shouldValidate: true });
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [sourceFieldCode, attributesKey, form]);
+
+    const attributeOptions = attributes.map((attribute) => ({
+        value: attribute,
+        label: attribute,
+    }));
+
+    return (
+        <>
+            {relationFields.length === 0 && (
+                <p
+                    className="text-xs text-muted-foreground"
+                    data-testid="custom-field-lookup-empty"
+                >
+                    {t('form_fields.custom_fields.lookup_source_empty')}
+                </p>
+            )}
+            <SelectField
+                name="source_field_code"
+                label={t('form_fields.custom_fields.lookup_source')}
+                options={sourceOptions}
+                placeholder={t(
+                    'form_fields.custom_fields.lookup_source_placeholder',
+                )}
+            />
+            <SelectField
+                name="target_attribute"
+                label={t('form_fields.custom_fields.lookup_attribute')}
+                options={attributeOptions}
+                placeholder={t(
+                    'form_fields.custom_fields.lookup_attribute_placeholder',
+                )}
+                disabled={attributeOptions.length === 0}
+            />
+        </>
+    );
+}
+
+function VisibilityFields({
+    siblings,
+    definitionCode,
+}: Readonly<{
+    siblings: CustomFieldDefinition[];
+    definitionCode?: string;
+}>) {
+    const { t } = useTranslation();
+    const form = useFormContext<CustomFieldV2FormValues>();
+    const enabled = form.watch('has_visibility');
+    const operator = form.watch('visibility_operator');
+
+    const controllingOptions = siblings
+        .filter((definition) => definition.code !== definitionCode)
+        .map((definition) => ({
+            value: definition.code,
+            label: `${definition.label} (${definition.code})`,
+        }));
+    const operatorOptions = CUSTOM_FIELD_VISIBILITY_OPERATORS.map((value) => ({
+        value,
+        label: t(`form_fields.custom_fields.visibility_operator_${value}`),
+    }));
+
+    return (
+        <>
+            <SwitchField
+                name="has_visibility"
+                label={t('form_fields.custom_fields.show_conditionally')}
+            />
+            {enabled && (
+                <>
+                    <SelectField
+                        name="visibility_field_code"
+                        label={t('form_fields.custom_fields.visibility_field')}
+                        options={controllingOptions}
+                        placeholder={t(
+                            'form_fields.custom_fields.visibility_field_placeholder',
+                        )}
+                    />
+                    <SelectField
+                        name="visibility_operator"
+                        label={t(
+                            'form_fields.custom_fields.visibility_operator',
+                        )}
+                        options={operatorOptions}
+                    />
+                    {operator !== 'truthy' && operator !== 'falsy' && (
+                        <InputField
+                            name="visibility_value"
+                            label={t(
+                                'form_fields.custom_fields.visibility_value',
+                            )}
+                            placeholder={t(
+                                'form_fields.custom_fields.visibility_value_placeholder',
+                            )}
+                            hint={
+                                operator === 'in'
+                                    ? t(
+                                          'form_fields.custom_fields.visibility_value_hint',
+                                      )
+                                    : undefined
+                            }
+                        />
+                    )}
+                </>
+            )}
+        </>
+    );
+}
+
 function CustomFieldFormFields({
     isEdit,
     type,
-}: Readonly<{ isEdit: boolean; type: CustomFieldType }>) {
+    definitionCode,
+}: Readonly<{
+    isEdit: boolean;
+    type: CustomFieldType;
+    definitionCode?: string;
+}>) {
     const { t } = useTranslation();
+    const form = useFormContext<CustomFieldV2FormValues>();
+    const entity = form.watch('entity');
+    const siblings = useSiblingDefinitions(entity);
     const allowedValidation = CUSTOM_FIELD_VALIDATION_KEYS[type] ?? [];
 
     const entityOptions = CUSTOM_FIELD_ENTITIES.map((value) => ({
@@ -206,7 +371,9 @@ function CustomFieldFormFields({
                 disabled={isEdit}
             />
 
-            {type === 'select' && <OptionsEditor />}
+            {(type === 'select' || type === 'multi_select') && (
+                <OptionsEditor />
+            )}
 
             {type === 'relation' && (
                 <SelectField
@@ -217,6 +384,28 @@ function CustomFieldFormFields({
                         'form_fields.custom_fields.entity_placeholder',
                     )}
                 />
+            )}
+
+            {type === 'lookup' && <LookupFields siblings={siblings} />}
+
+            {type === 'calculated' && (
+                <>
+                    <InputField
+                        name="formula"
+                        label={t('form_fields.custom_fields.formula')}
+                        placeholder={t(
+                            'form_fields.custom_fields.formula_placeholder',
+                        )}
+                        hint={t('form_fields.custom_fields.formula_hint')}
+                    />
+                    <SelectField
+                        name="scale"
+                        label={t('form_fields.custom_fields.scale')}
+                        options={['0', '1', '2', '3', '4', '5', '6'].map(
+                            (value) => ({ value, label: value }),
+                        )}
+                    />
+                </>
             )}
 
             {allowedValidation.includes('min_length') && (
@@ -269,6 +458,11 @@ function CustomFieldFormFields({
                 />
             )}
 
+            <VisibilityFields
+                siblings={siblings}
+                definitionCode={definitionCode}
+            />
+
             <InputField
                 name="sort_order"
                 label={t('form_fields.custom_fields.sort_order')}
@@ -294,9 +488,9 @@ function CustomFieldFormInner({
     isLoading = false,
 }: Readonly<CustomFieldFormProps>) {
     const { t } = useTranslation();
-    const form = useEntityForm<CustomFieldFormValues, CustomFieldDefinition>({
-        schema: customFieldFormSchema,
-        getDefaults: getCustomFieldFormDefaults,
+    const form = useEntityForm<CustomFieldV2FormValues, CustomFieldDefinition>({
+        schema: customFieldV2FormSchema,
+        getDefaults: getCustomFieldV2FormDefaults,
         entity,
     });
     const isEdit = entity !== null && entity !== undefined;
@@ -304,12 +498,12 @@ function CustomFieldFormInner({
 
     useEffect(() => {
         if (open) {
-            form.reset(getCustomFieldFormDefaults(entity));
+            form.reset(getCustomFieldV2FormDefaults(entity));
         }
     }, [open, entity, form]);
 
     return (
-        <EntityForm<CustomFieldFormValues, CustomFieldFormValues>
+        <EntityForm<CustomFieldV2FormValues, CustomFieldV2FormValues>
             form={form}
             open={open}
             onOpenChange={onOpenChange}
@@ -323,10 +517,14 @@ function CustomFieldFormInner({
                     ? t('form_fields.custom_fields.submit_edit')
                     : t('form_fields.custom_fields.submit_create')
             }
-            onSubmit={(values) => onSubmit(buildCustomFieldPayload(values))}
+            onSubmit={(values) => onSubmit(buildCustomFieldV2Payload(values))}
             isLoading={isLoading}
         >
-            <CustomFieldFormFields isEdit={isEdit} type={type} />
+            <CustomFieldFormFields
+                isEdit={isEdit}
+                type={type}
+                definitionCode={isEdit ? entity?.code : undefined}
+            />
         </EntityForm>
     );
 }
