@@ -89,8 +89,6 @@ final class CutoverDryRunReconciliationService
         MigrationPresetRegistry::ENTITY_FIXED_ASSETS,
     ];
 
-    public function __construct(private readonly CutoverAccountResolver $accounts) {}
-
     /**
      * Kolom wajib baris saldo awal persediaan.
      *
@@ -104,6 +102,8 @@ final class CutoverDryRunReconciliationService
      * @var list<string>
      */
     private const FIXED_ASSET_REQUIRED_FIELDS = ['asset_code', 'name', 'acquisition_date', 'acquisition_cost'];
+
+    public function __construct(private readonly CutoverAccountResolver $accounts) {}
 
     /**
      * @return array<string, mixed>
