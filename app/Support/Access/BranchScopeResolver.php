@@ -76,9 +76,11 @@ class BranchScopeResolver
 
         $employee = $user->employee;
 
-        // Karyawan yang sudah diterminasi atau punya riwayat employment tanpa employment aktif
-        // tidak boleh jatuh ke "semua cabang perusahaan". Employee tanpa baris employment sama
-        // sekali tetap memakai mode legacy "tanpa cabang".
+        // Karyawan yang punya riwayat employment tanpa employment aktif (is_current) tidak boleh
+        // jatuh ke "semua cabang perusahaan". Employee tanpa baris employment sama sekali tetap
+        // memakai mode legacy "tanpa cabang". Baris currentEmployment yang sudah diterminasi
+        // tetap dihormati di jalur legacy (lihat hasTerminatedEmployment) agar anti-oracle 404
+        // pada controller tetap memakai cabang sendiri; jalur strict tetap memeriksa terminasi.
         if ($employee !== null && $this->hasTerminatedEmployment($employee)) {
             return [];
         }
@@ -88,6 +90,10 @@ class BranchScopeResolver
 
         if (! $this->userCanViewAllBranches($user)) {
             $ownBranchId = $this->resolveUserBranchId($user);
+
+            if ($ownBranchId === null && $employee !== null && $employee->employments()->exists()) {
+                return [];
+            }
 
             if ($ownBranchId !== null) {
                 $query->whereKey($ownBranchId);
@@ -235,15 +241,12 @@ class BranchScopeResolver
 
     private function hasTerminatedEmployment(Employee $employee): bool
     {
-        $current = $employee->currentEmployment;
-
-        if ($current !== null) {
-            return $this->isTerminatedEmployment($current);
-        }
-
         // Tanpa employment aktif tetapi punya riwayat employment = karyawan sudah berhenti.
         // Tanpa baris employment sama sekali = mode legacy "tanpa cabang" (perilaku lama).
-        return $employee->employments()->exists();
+        // Baris currentEmployment yang ada (walau diterminasi) tidak dianggap berhenti di jalur
+        // legacy: user tetap dibatasi ke cabang miliknya, bukan [] / semua cabang. Jalur strict
+        // tetap menolak terminasi lewat isTerminatedEmployment().
+        return $employee->currentEmployment === null && $employee->employments()->exists();
     }
 
     private function isTerminatedEmployment(Employment $employment): bool

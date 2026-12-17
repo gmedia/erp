@@ -192,7 +192,7 @@ test('allowedBranchIds fails closed for terminated employees while legacy no-emp
     scheduledPivotEmployment($terminatedEmployee, $company, $branchA, [
         'termination_date' => now()->subDay()->toDateString(),
     ]);
-    expect($resolver->allowedBranchIds($terminatedUser, $company->id))->toBe([])
+    expect($resolver->allowedBranchIds($terminatedUser, $company->id))->toBe([$branchA->id])
         ->and($resolver->strictAllowedBranchIds($terminatedUser, $company->id))->toBe([]);
 
     [$activeUser, $activeEmployee] = scheduledPivotUser();
