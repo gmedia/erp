@@ -1,6 +1,8 @@
 import { FilterDatePicker } from '@/components/common/FilterDatePicker';
 import { PageBanner } from '@/components/common/PageBanner';
 import { PageHeader } from '@/components/common/PageHeader';
+import { PivotSchedulesPanel } from '@/components/pivot-bi/PivotSchedulesPanel';
+import { apiErrorMessage } from '@/components/pivot-bi/types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -23,6 +25,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
@@ -81,6 +84,7 @@ type PivotResult = {
 };
 
 type SavedDefinition = {
+    id: number;
     ulid: string;
     name: string;
     dataset: string;
@@ -117,13 +121,6 @@ function moveItem<T>(list: T[], index: number, delta: -1 | 1): T[] {
     next[target] = current;
 
     return next;
-}
-
-function errorMessage(error: unknown, fallback: string): string {
-    const response = (error as { response?: { data?: { message?: string } } })
-        ?.response;
-
-    return response?.data?.message ?? fallback;
 }
 
 function downloadFromUrl(url: string, filename: string) {
@@ -175,6 +172,7 @@ export default function PivotBuilderPage() {
     const [selectedDefinition, setSelectedDefinition] = useState('');
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState(false);
+    const [activeTab, setActiveTab] = useState('builder');
 
     const datasetsQuery = useQuery({
         queryKey: ['pivot-datasets'],
@@ -203,7 +201,10 @@ export default function PivotBuilderPage() {
 
     const datasets = datasetsQuery.data ?? [];
     const activeDataset = datasets.find((d) => d.key === dataset) ?? null;
-    const definitions = definitionsQuery.data ?? [];
+    const definitions = useMemo(
+        () => definitionsQuery.data ?? [],
+        [definitionsQuery.data],
+    );
 
     const dimensionOptions = activeDataset?.dimensions ?? [];
     const metricOptions = activeDataset?.metrics ?? [];
@@ -262,7 +263,7 @@ export default function PivotBuilderPage() {
             setResult(data.data);
         } catch (error) {
             setResult(null);
-            setRunError(errorMessage(error, t('pivot_bi.preview_failed')));
+            setRunError(apiErrorMessage(error, t('pivot_bi.preview_failed')));
         } finally {
             setRunning(false);
         }
@@ -281,7 +282,7 @@ export default function PivotBuilderPage() {
             downloadFromUrl(data.url, data.filename);
             toast.success(t('pivot_bi.export_completed'));
         } catch (error) {
-            toast.error(errorMessage(error, t('pivot_bi.export_failed')));
+            toast.error(apiErrorMessage(error, t('pivot_bi.export_failed')));
         } finally {
             setExporting(false);
         }
@@ -339,7 +340,7 @@ export default function PivotBuilderPage() {
             toast.success(t('pivot_bi.definition_saved'));
         } catch (error) {
             toast.error(
-                errorMessage(error, t('pivot_bi.definition_save_failed')),
+                apiErrorMessage(error, t('pivot_bi.definition_save_failed')),
             );
         } finally {
             setSaving(false);
@@ -361,7 +362,7 @@ export default function PivotBuilderPage() {
             toast.success(t('pivot_bi.definition_deleted'));
         } catch (error) {
             toast.error(
-                errorMessage(error, t('pivot_bi.definition_delete_failed')),
+                apiErrorMessage(error, t('pivot_bi.definition_delete_failed')),
             );
         } finally {
             setDeleting(false);
@@ -430,400 +431,503 @@ export default function PivotBuilderPage() {
                     }
                 />
 
-                <Card>
-                    <CardHeader>
-                        <CardTitle>{t('pivot_bi.config_title')}</CardTitle>
-                    </CardHeader>
-                    <CardContent className="grid gap-4">
-                        <div className="grid gap-4 md:grid-cols-3">
-                            <div className="grid gap-2">
-                                <Label>{t('pivot_bi.dataset')}</Label>
-                                {datasetsQuery.isLoading ? (
-                                    <Skeleton className="h-8 w-full" />
-                                ) : (
-                                    <Select
-                                        value={dataset}
-                                        onValueChange={resetForDataset}
-                                    >
-                                        <SelectTrigger
-                                            aria-label={t('pivot_bi.dataset')}
-                                        >
-                                            <SelectValue
-                                                placeholder={t(
-                                                    'pivot_bi.dataset_placeholder',
-                                                )}
-                                            />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {datasets.map((d) => (
-                                                <SelectItem
-                                                    key={d.key}
-                                                    value={d.key}
-                                                >
-                                                    {d.label}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                )}
-                            </div>
+                <Tabs
+                    value={activeTab}
+                    onValueChange={setActiveTab}
+                    className="w-full min-w-0"
+                >
+                    <TabsList className="max-w-full">
+                        <TabsTrigger value="builder">
+                            {t('pivot_bi.tab_builder')}
+                        </TabsTrigger>
+                        <TabsTrigger value="schedules">
+                            {t('pivot_bi.tab_schedules')}
+                        </TabsTrigger>
+                    </TabsList>
 
-                            <FilterDatePicker
-                                id="pivot-date-from"
-                                label={{
-                                    key: 'pivot_bi.date_from',
-                                    fallback: 'Date from',
-                                }}
-                                value={dateFrom}
-                                onChange={(e) => setDateFrom(e.target.value)}
-                                align="start"
-                            />
-
-                            <FilterDatePicker
-                                id="pivot-date-to"
-                                label={{
-                                    key: 'pivot_bi.date_to',
-                                    fallback: 'Date to',
-                                }}
-                                value={dateTo}
-                                onChange={(e) => setDateTo(e.target.value)}
-                                align="start"
-                            />
-                        </div>
-
-                        {activeDataset && (
-                            <>
-                                <DimensionList
-                                    title={t('pivot_bi.rows')}
-                                    hint={t('pivot_bi.rows_hint', {
-                                        max: String(MAX_ROW_DIMENSIONS),
-                                    })}
-                                    selected={rows}
-                                    options={availableDimensions}
-                                    labelOf={dimensionLabel}
-                                    max={MAX_ROW_DIMENSIONS}
-                                    addLabel={t('pivot_bi.add_dimension')}
-                                    removeLabel={t('pivot_bi.remove')}
-                                    moveUpLabel={t('pivot_bi.move_up')}
-                                    moveDownLabel={t('pivot_bi.move_down')}
-                                    onChange={setRows}
-                                />
-                                <DimensionList
-                                    title={t('pivot_bi.columns')}
-                                    hint={t('pivot_bi.columns_hint', {
-                                        max: String(MAX_COLUMN_DIMENSIONS),
-                                    })}
-                                    selected={columns}
-                                    options={availableDimensions}
-                                    labelOf={dimensionLabel}
-                                    max={MAX_COLUMN_DIMENSIONS}
-                                    addLabel={t('pivot_bi.add_dimension')}
-                                    removeLabel={t('pivot_bi.remove')}
-                                    moveUpLabel={t('pivot_bi.move_up')}
-                                    moveDownLabel={t('pivot_bi.move_down')}
-                                    onChange={setColumns}
-                                />
-                                <DimensionList
-                                    title={t('pivot_bi.metrics')}
-                                    hint={t('pivot_bi.metrics_hint', {
-                                        max: String(MAX_METRICS),
-                                    })}
-                                    selected={metrics}
-                                    options={availableMetrics}
-                                    labelOf={metricLabel}
-                                    max={MAX_METRICS}
-                                    addLabel={t('pivot_bi.add_metric')}
-                                    removeLabel={t('pivot_bi.remove')}
-                                    moveUpLabel={t('pivot_bi.move_up')}
-                                    moveDownLabel={t('pivot_bi.move_down')}
-                                    onChange={setMetrics}
-                                />
-
-                                <div className="grid gap-2">
-                                    <div className="flex items-center justify-between">
-                                        <Label>{t('pivot_bi.filters')}</Label>
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            disabled={
-                                                filters.length >= MAX_FILTERS ||
-                                                dimensionOptions.length === 0
-                                            }
-                                            onClick={() =>
-                                                setFilters((current) => [
-                                                    ...current,
-                                                    {
-                                                        dimension:
-                                                            dimensionOptions[0]
-                                                                ?.key ?? '',
-                                                        value: '',
-                                                    },
-                                                ])
-                                            }
-                                        >
-                                            <Plus className="mr-1 size-4" />
-                                            {t('pivot_bi.add_filter')}
-                                        </Button>
-                                    </div>
-                                    <p className="text-xs text-muted-foreground">
-                                        {t('pivot_bi.filters_hint', {
-                                            max: String(MAX_FILTERS),
-                                        })}
-                                    </p>
-                                    {filters.map((filter, index) => (
-                                        <div
-                                            key={`filter-${index}`}
-                                            className="grid gap-2 md:grid-cols-[1fr_1fr_auto]"
-                                        >
+                    <TabsContent
+                        value="builder"
+                        className="mt-2 grid min-w-0 gap-4"
+                    >
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>
+                                    {t('pivot_bi.config_title')}
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent className="grid gap-4">
+                                <div className="grid gap-4 md:grid-cols-3">
+                                    <div className="grid gap-2">
+                                        <Label>{t('pivot_bi.dataset')}</Label>
+                                        {datasetsQuery.isLoading ? (
+                                            <Skeleton className="h-8 w-full" />
+                                        ) : (
                                             <Select
-                                                value={filter.dimension}
-                                                onValueChange={(value) =>
-                                                    updateFilter(index, {
-                                                        dimension: value,
-                                                    })
-                                                }
+                                                value={dataset}
+                                                onValueChange={resetForDataset}
                                             >
                                                 <SelectTrigger
                                                     aria-label={t(
-                                                        'pivot_bi.filter_dimension',
+                                                        'pivot_bi.dataset',
                                                     )}
                                                 >
-                                                    <SelectValue />
+                                                    <SelectValue
+                                                        placeholder={t(
+                                                            'pivot_bi.dataset_placeholder',
+                                                        )}
+                                                    />
                                                 </SelectTrigger>
                                                 <SelectContent>
-                                                    {dimensionOptions.map(
-                                                        (d) => (
-                                                            <SelectItem
-                                                                key={d.key}
-                                                                value={d.key}
-                                                            >
-                                                                {d.label}
-                                                            </SelectItem>
-                                                        ),
-                                                    )}
+                                                    {datasets.map((d) => (
+                                                        <SelectItem
+                                                            key={d.key}
+                                                            value={d.key}
+                                                        >
+                                                            {d.label}
+                                                        </SelectItem>
+                                                    ))}
                                                 </SelectContent>
                                             </Select>
+                                        )}
+                                    </div>
+
+                                    <FilterDatePicker
+                                        id="pivot-date-from"
+                                        label={{
+                                            key: 'pivot_bi.date_from',
+                                            fallback: 'Date from',
+                                        }}
+                                        value={dateFrom}
+                                        onChange={(e) =>
+                                            setDateFrom(e.target.value)
+                                        }
+                                        align="start"
+                                    />
+
+                                    <FilterDatePicker
+                                        id="pivot-date-to"
+                                        label={{
+                                            key: 'pivot_bi.date_to',
+                                            fallback: 'Date to',
+                                        }}
+                                        value={dateTo}
+                                        onChange={(e) =>
+                                            setDateTo(e.target.value)
+                                        }
+                                        align="start"
+                                    />
+                                </div>
+
+                                {activeDataset && (
+                                    <>
+                                        <DimensionList
+                                            title={t('pivot_bi.rows')}
+                                            hint={t('pivot_bi.rows_hint', {
+                                                max: String(MAX_ROW_DIMENSIONS),
+                                            })}
+                                            selected={rows}
+                                            options={availableDimensions}
+                                            labelOf={dimensionLabel}
+                                            max={MAX_ROW_DIMENSIONS}
+                                            addLabel={t(
+                                                'pivot_bi.add_dimension',
+                                            )}
+                                            removeLabel={t('pivot_bi.remove')}
+                                            moveUpLabel={t('pivot_bi.move_up')}
+                                            moveDownLabel={t(
+                                                'pivot_bi.move_down',
+                                            )}
+                                            onChange={setRows}
+                                        />
+                                        <DimensionList
+                                            title={t('pivot_bi.columns')}
+                                            hint={t('pivot_bi.columns_hint', {
+                                                max: String(
+                                                    MAX_COLUMN_DIMENSIONS,
+                                                ),
+                                            })}
+                                            selected={columns}
+                                            options={availableDimensions}
+                                            labelOf={dimensionLabel}
+                                            max={MAX_COLUMN_DIMENSIONS}
+                                            addLabel={t(
+                                                'pivot_bi.add_dimension',
+                                            )}
+                                            removeLabel={t('pivot_bi.remove')}
+                                            moveUpLabel={t('pivot_bi.move_up')}
+                                            moveDownLabel={t(
+                                                'pivot_bi.move_down',
+                                            )}
+                                            onChange={setColumns}
+                                        />
+                                        <DimensionList
+                                            title={t('pivot_bi.metrics')}
+                                            hint={t('pivot_bi.metrics_hint', {
+                                                max: String(MAX_METRICS),
+                                            })}
+                                            selected={metrics}
+                                            options={availableMetrics}
+                                            labelOf={metricLabel}
+                                            max={MAX_METRICS}
+                                            addLabel={t('pivot_bi.add_metric')}
+                                            removeLabel={t('pivot_bi.remove')}
+                                            moveUpLabel={t('pivot_bi.move_up')}
+                                            moveDownLabel={t(
+                                                'pivot_bi.move_down',
+                                            )}
+                                            onChange={setMetrics}
+                                        />
+
+                                        <div className="grid gap-2">
+                                            <div className="flex items-center justify-between">
+                                                <Label>
+                                                    {t('pivot_bi.filters')}
+                                                </Label>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    disabled={
+                                                        filters.length >=
+                                                            MAX_FILTERS ||
+                                                        dimensionOptions.length ===
+                                                            0
+                                                    }
+                                                    onClick={() =>
+                                                        setFilters(
+                                                            (current) => [
+                                                                ...current,
+                                                                {
+                                                                    dimension:
+                                                                        dimensionOptions[0]
+                                                                            ?.key ??
+                                                                        '',
+                                                                    value: '',
+                                                                },
+                                                            ],
+                                                        )
+                                                    }
+                                                >
+                                                    <Plus className="mr-1 size-4" />
+                                                    {t('pivot_bi.add_filter')}
+                                                </Button>
+                                            </div>
+                                            <p className="text-xs text-muted-foreground">
+                                                {t('pivot_bi.filters_hint', {
+                                                    max: String(MAX_FILTERS),
+                                                })}
+                                            </p>
+                                            {filters.map((filter, index) => (
+                                                <div
+                                                    key={`filter-${index}`}
+                                                    className="grid gap-2 md:grid-cols-[1fr_1fr_auto]"
+                                                >
+                                                    <Select
+                                                        value={filter.dimension}
+                                                        onValueChange={(
+                                                            value,
+                                                        ) =>
+                                                            updateFilter(
+                                                                index,
+                                                                {
+                                                                    dimension:
+                                                                        value,
+                                                                },
+                                                            )
+                                                        }
+                                                    >
+                                                        <SelectTrigger
+                                                            aria-label={t(
+                                                                'pivot_bi.filter_dimension',
+                                                            )}
+                                                        >
+                                                            <SelectValue />
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            {dimensionOptions.map(
+                                                                (d) => (
+                                                                    <SelectItem
+                                                                        key={
+                                                                            d.key
+                                                                        }
+                                                                        value={
+                                                                            d.key
+                                                                        }
+                                                                    >
+                                                                        {
+                                                                            d.label
+                                                                        }
+                                                                    </SelectItem>
+                                                                ),
+                                                            )}
+                                                        </SelectContent>
+                                                    </Select>
+                                                    <Input
+                                                        aria-label={t(
+                                                            'pivot_bi.filter_value',
+                                                        )}
+                                                        placeholder={t(
+                                                            'pivot_bi.filter_value',
+                                                        )}
+                                                        value={filter.value}
+                                                        onChange={(e) =>
+                                                            updateFilter(
+                                                                index,
+                                                                {
+                                                                    value: e
+                                                                        .target
+                                                                        .value,
+                                                                },
+                                                            )
+                                                        }
+                                                    />
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        aria-label={t(
+                                                            'pivot_bi.remove',
+                                                        )}
+                                                        onClick={() =>
+                                                            setFilters(
+                                                                (current) =>
+                                                                    current.filter(
+                                                                        (
+                                                                            _,
+                                                                            i,
+                                                                        ) =>
+                                                                            i !==
+                                                                            index,
+                                                                    ),
+                                                            )
+                                                        }
+                                                    >
+                                                        <X className="size-4" />
+                                                    </Button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </>
+                                )}
+
+                                <div className="flex flex-wrap items-center gap-2">
+                                    {canRun && (
+                                        <Button
+                                            type="button"
+                                            onClick={runPreview}
+                                            disabled={!isReady || running}
+                                        >
+                                            <Play className="mr-2 size-4" />
+                                            {running
+                                                ? t('pivot_bi.running')
+                                                : t('pivot_bi.preview')}
+                                        </Button>
+                                    )}
+                                    {!isReady && dataset !== '' && (
+                                        <span className="text-sm text-muted-foreground">
+                                            {t('pivot_bi.not_ready')}
+                                        </span>
+                                    )}
+                                </div>
+                            </CardContent>
+                        </Card>
+
+                        {(canCreate || canEdit || canDelete) &&
+                            activeDataset && (
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle>
+                                            {t('pivot_bi.definitions_title')}
+                                        </CardTitle>
+                                    </CardHeader>
+                                    <CardContent className="grid gap-4 md:grid-cols-2">
+                                        <div className="grid gap-2">
+                                            <Label>
+                                                {t(
+                                                    'pivot_bi.saved_definitions',
+                                                )}
+                                            </Label>
+                                            <Select
+                                                value={selectedDefinition}
+                                                onValueChange={applyDefinition}
+                                            >
+                                                <SelectTrigger>
+                                                    <SelectValue
+                                                        placeholder={t(
+                                                            'pivot_bi.saved_definitions_placeholder',
+                                                        )}
+                                                    />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {definitions.map((d) => (
+                                                        <SelectItem
+                                                            key={d.ulid}
+                                                            value={d.ulid}
+                                                        >
+                                                            {d.name}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+
+                                        <div className="grid gap-2">
+                                            <Label htmlFor="pivot-definition-name">
+                                                {t('pivot_bi.definition_name')}
+                                            </Label>
                                             <Input
-                                                aria-label={t(
-                                                    'pivot_bi.filter_value',
-                                                )}
-                                                placeholder={t(
-                                                    'pivot_bi.filter_value',
-                                                )}
-                                                value={filter.value}
+                                                id="pivot-definition-name"
+                                                value={definitionName}
+                                                maxLength={120}
                                                 onChange={(e) =>
-                                                    updateFilter(index, {
-                                                        value: e.target.value,
-                                                    })
-                                                }
-                                            />
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="icon"
-                                                aria-label={t(
-                                                    'pivot_bi.remove',
-                                                )}
-                                                onClick={() =>
-                                                    setFilters((current) =>
-                                                        current.filter(
-                                                            (_, i) =>
-                                                                i !== index,
-                                                        ),
+                                                    setDefinitionName(
+                                                        e.target.value,
                                                     )
                                                 }
-                                            >
-                                                <X className="size-4" />
-                                            </Button>
+                                            />
                                         </div>
-                                    ))}
-                                </div>
-                            </>
-                        )}
 
-                        <div className="flex flex-wrap items-center gap-2">
-                            {canRun && (
-                                <Button
-                                    type="button"
-                                    onClick={runPreview}
-                                    disabled={!isReady || running}
-                                >
-                                    <Play className="mr-2 size-4" />
-                                    {running
-                                        ? t('pivot_bi.running')
-                                        : t('pivot_bi.preview')}
-                                </Button>
-                            )}
-                            {!isReady && dataset !== '' && (
-                                <span className="text-sm text-muted-foreground">
-                                    {t('pivot_bi.not_ready')}
-                                </span>
-                            )}
-                        </div>
-                    </CardContent>
-                </Card>
+                                        <div className="flex items-center gap-2">
+                                            <Switch
+                                                id="pivot-definition-shared"
+                                                checked={definitionShared}
+                                                onCheckedChange={
+                                                    setDefinitionShared
+                                                }
+                                            />
+                                            <Label htmlFor="pivot-definition-shared">
+                                                {t('pivot_bi.shared')}
+                                            </Label>
+                                        </div>
 
-                {(canCreate || canEdit || canDelete) && activeDataset && (
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>
-                                {t('pivot_bi.definitions_title')}
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="grid gap-4 md:grid-cols-2">
-                            <div className="grid gap-2">
-                                <Label>{t('pivot_bi.saved_definitions')}</Label>
-                                <Select
-                                    value={selectedDefinition}
-                                    onValueChange={applyDefinition}
-                                >
-                                    <SelectTrigger>
-                                        <SelectValue
-                                            placeholder={t(
-                                                'pivot_bi.saved_definitions_placeholder',
+                                        <div className="flex flex-wrap gap-2 md:col-span-2">
+                                            {canCreate && (
+                                                <Button
+                                                    type="button"
+                                                    onClick={saveDefinition}
+                                                    disabled={
+                                                        saving ||
+                                                        !isReady ||
+                                                        definitionName.trim() ===
+                                                            ''
+                                                    }
+                                                >
+                                                    <Save className="mr-2 size-4" />
+                                                    {t(
+                                                        'pivot_bi.save_definition',
+                                                    )}
+                                                </Button>
                                             )}
-                                        />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {definitions.map((d) => (
-                                            <SelectItem
-                                                key={d.ulid}
-                                                value={d.ulid}
+                                            {canEdit &&
+                                                selectedDefinition !== '' && (
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        disabled={
+                                                            saving || !isReady
+                                                        }
+                                                        onClick={saveDefinition}
+                                                    >
+                                                        {t(
+                                                            'pivot_bi.update_definition',
+                                                        )}
+                                                    </Button>
+                                                )}
+                                            {canDelete &&
+                                                selectedDefinition !== '' && (
+                                                    <Button
+                                                        type="button"
+                                                        variant="destructive-soft"
+                                                        disabled={deleting}
+                                                        onClick={
+                                                            deleteDefinition
+                                                        }
+                                                    >
+                                                        <Trash2 className="mr-2 size-4" />
+                                                        {t(
+                                                            'pivot_bi.delete_definition',
+                                                        )}
+                                                    </Button>
+                                                )}
+                                        </div>
+                                    </CardContent>
+                                </Card>
+                            )}
+
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>
+                                    {t('pivot_bi.preview_title')}
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                {running && (
+                                    <div
+                                        className="grid gap-2"
+                                        role="status"
+                                        aria-live="polite"
+                                    >
+                                        <span className="sr-only">
+                                            {t('pivot_bi.running')}
+                                        </span>
+                                        <Skeleton className="h-8 w-full" />
+                                        <Skeleton className="h-8 w-full" />
+                                        <Skeleton className="h-8 w-full" />
+                                    </div>
+                                )}
+
+                                {!running && runError && (
+                                    <PageBanner
+                                        tone="destructive"
+                                        title={runError}
+                                    />
+                                )}
+
+                                {!running && !runError && !result && (
+                                    <p className="py-8 text-center text-sm text-muted-foreground">
+                                        {canRun
+                                            ? t('pivot_bi.empty_prompt')
+                                            : t('pivot_bi.no_run_permission')}
+                                    </p>
+                                )}
+
+                                {!running && !runError && result && (
+                                    <PivotPreviewTable
+                                        result={result}
+                                        metricKeys={metrics}
+                                        metricLabel={metricLabel}
+                                        rowsHeading={rows
+                                            .map((k) => dimensionLabel(k))
+                                            .join(' / ')}
+                                        emptyLabel={t('pivot_bi.no_rows')}
+                                        totalLabel={t('pivot_bi.total')}
+                                        columnsEmptyLabel={t(
+                                            'pivot_bi.columns_none',
+                                        )}
+                                    />
+                                )}
+
+                                {filters.length > 0 && (
+                                    <div className="mt-3 flex flex-wrap gap-1">
+                                        {filters.map((f, i) => (
+                                            <Badge
+                                                key={`badge-${i}`}
+                                                variant="secondary"
                                             >
-                                                {d.name}
-                                            </SelectItem>
+                                                {dimensionLabel(f.dimension)}:{' '}
+                                                {f.value}
+                                            </Badge>
                                         ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-
-                            <div className="grid gap-2">
-                                <Label htmlFor="pivot-definition-name">
-                                    {t('pivot_bi.definition_name')}
-                                </Label>
-                                <Input
-                                    id="pivot-definition-name"
-                                    value={definitionName}
-                                    maxLength={120}
-                                    onChange={(e) =>
-                                        setDefinitionName(e.target.value)
-                                    }
-                                />
-                            </div>
-
-                            <div className="flex items-center gap-2">
-                                <Switch
-                                    id="pivot-definition-shared"
-                                    checked={definitionShared}
-                                    onCheckedChange={setDefinitionShared}
-                                />
-                                <Label htmlFor="pivot-definition-shared">
-                                    {t('pivot_bi.shared')}
-                                </Label>
-                            </div>
-
-                            <div className="flex flex-wrap gap-2 md:col-span-2">
-                                {canCreate && (
-                                    <Button
-                                        type="button"
-                                        onClick={saveDefinition}
-                                        disabled={
-                                            saving ||
-                                            !isReady ||
-                                            definitionName.trim() === ''
-                                        }
-                                    >
-                                        <Save className="mr-2 size-4" />
-                                        {t('pivot_bi.save_definition')}
-                                    </Button>
+                                    </div>
                                 )}
-                                {canEdit && selectedDefinition !== '' && (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        disabled={saving || !isReady}
-                                        onClick={saveDefinition}
-                                    >
-                                        {t('pivot_bi.update_definition')}
-                                    </Button>
-                                )}
-                                {canDelete && selectedDefinition !== '' && (
-                                    <Button
-                                        type="button"
-                                        variant="destructive-soft"
-                                        disabled={deleting}
-                                        onClick={deleteDefinition}
-                                    >
-                                        <Trash2 className="mr-2 size-4" />
-                                        {t('pivot_bi.delete_definition')}
-                                    </Button>
-                                )}
-                            </div>
-                        </CardContent>
-                    </Card>
-                )}
+                            </CardContent>
+                        </Card>
+                    </TabsContent>
 
-                <Card>
-                    <CardHeader>
-                        <CardTitle>{t('pivot_bi.preview_title')}</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        {running && (
-                            <div
-                                className="grid gap-2"
-                                role="status"
-                                aria-live="polite"
-                            >
-                                <span className="sr-only">
-                                    {t('pivot_bi.running')}
-                                </span>
-                                <Skeleton className="h-8 w-full" />
-                                <Skeleton className="h-8 w-full" />
-                                <Skeleton className="h-8 w-full" />
-                            </div>
-                        )}
-
-                        {!running && runError && (
-                            <PageBanner tone="destructive" title={runError} />
-                        )}
-
-                        {!running && !runError && !result && (
-                            <p className="py-8 text-center text-sm text-muted-foreground">
-                                {canRun
-                                    ? t('pivot_bi.empty_prompt')
-                                    : t('pivot_bi.no_run_permission')}
-                            </p>
-                        )}
-
-                        {!running && !runError && result && (
-                            <PivotPreviewTable
-                                result={result}
-                                metricKeys={metrics}
-                                metricLabel={metricLabel}
-                                rowsHeading={rows
-                                    .map((k) => dimensionLabel(k))
-                                    .join(' / ')}
-                                emptyLabel={t('pivot_bi.no_rows')}
-                                totalLabel={t('pivot_bi.total')}
-                                columnsEmptyLabel={t('pivot_bi.columns_none')}
-                            />
-                        )}
-
-                        {filters.length > 0 && (
-                            <div className="mt-3 flex flex-wrap gap-1">
-                                {filters.map((f, i) => (
-                                    <Badge
-                                        key={`badge-${i}`}
-                                        variant="secondary"
-                                    >
-                                        {dimensionLabel(f.dimension)}: {f.value}
-                                    </Badge>
-                                ))}
-                            </div>
-                        )}
-                    </CardContent>
-                </Card>
+                    <TabsContent value="schedules" className="mt-2 min-w-0">
+                        <PivotSchedulesPanel definitions={definitions} />
+                    </TabsContent>
+                </Tabs>
             </div>
         </AppLayout>
     );
