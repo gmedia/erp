@@ -1,7 +1,19 @@
 {
     "wms_offline.alternate_required": "Pilih bin atau lot alternatif untuk menyelesaikan konflik stok.",
+    "wms_offline.client_operation_id_required": "ID operasi klien wajib diisi.",
     "wms_offline.destination_bin_required": "Bin tujuan wajib diisi untuk transfer bin.",
+    "wms_offline.field_integer": "Kolom :field harus berupa bilangan bulat.",
+    "wms_offline.field_required": "Kolom :field wajib diisi.",
+    "wms_offline.identifier_invalid": "Identitas harus berupa ID numerik atau ULID yang valid.",
     "wms_offline.offline_stock_conflict": "Stok tidak cukup untuk pemindaian offline ini: diminta :requested, tersedia :available.",
+    "wms_offline.operation_must_be_array": "Setiap operasi batch harus berupa objek.",
+    "wms_offline.operation_type_invalid": "Jenis operasi yang dipilih tidak valid.",
+    "wms_offline.pick_task_id_invalid": "ID tugas pick harus berupa ID numerik atau ULID yang valid.",
+    "wms_offline.quantity_must_be_positive": "Kuantitas harus lebih besar dari 0.",
+    "wms_offline.quantity_numeric": "Kuantitas harus berupa angka.",
+    "wms_offline.quantity_required": "Kuantitas wajib diisi.",
+    "wms_offline.reservation_id_invalid": "ID reservasi harus berupa ID numerik atau ULID yang valid.",
+    "wms_offline.resolution_strategy_invalid": "Strategi resolusi yang dipilih tidak valid.",
     "wms_offline.scope_mismatch": ":field yang dipilih bukan milik perusahaan, gudang, atau cabang aktif.",
     "wms_offline.superseded_not_found": "Operasi offline yang digantikan tidak ditemukan."
 }

@@ -56,7 +56,7 @@ class WmsOfflineScanRequest extends AuthorizedFormRequest
             }
 
             if (! is_int($value) && ! is_string($value)) {
-                $fail(__('validation.string'));
+                $fail(__('wms_offline.identifier_invalid'));
 
                 return;
             }
@@ -64,7 +64,7 @@ class WmsOfflineScanRequest extends AuthorizedFormRequest
             $text = trim((string) $value);
 
             if ($text === '' || strlen($text) > 64 || preg_match('/^[A-Za-z0-9._:-]+$/', $text) !== 1) {
-                $fail(__('validation.string'));
+                $fail(__('wms_offline.identifier_invalid'));
             }
         };
     }

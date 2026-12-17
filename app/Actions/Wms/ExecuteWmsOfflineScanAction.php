@@ -85,7 +85,7 @@ class ExecuteWmsOfflineScanAction
 
         if ($clientOperationId === '') {
             throw ValidationException::withMessages([
-                'client_operation_id' => __('validation.required', ['attribute' => 'client operation id']),
+                'client_operation_id' => __('wms_offline.client_operation_id_required'),
             ]);
         }
 
@@ -763,7 +763,7 @@ class ExecuteWmsOfflineScanAction
 
         if (! in_array($operationType, WmsOfflineScanOperation::OPERATION_TYPES, true)) {
             throw ValidationException::withMessages([
-                'operation_type' => __('validation.in', ['attribute' => 'operation type']),
+                'operation_type' => __('wms_offline.operation_type_invalid'),
             ]);
         }
 
@@ -789,7 +789,7 @@ class ExecuteWmsOfflineScanAction
 
         if (! in_array($strategy, WmsOfflineScanOperation::RESOLUTION_STRATEGIES, true)) {
             throw ValidationException::withMessages([
-                'resolution_strategy' => __('validation.in', ['attribute' => 'resolution strategy']),
+                'resolution_strategy' => __('wms_offline.resolution_strategy_invalid'),
             ]);
         }
 
@@ -1106,7 +1106,7 @@ class ExecuteWmsOfflineScanAction
             $query->where('ulid', strtolower(trim($value)));
         } else {
             throw ValidationException::withMessages([
-                'pick_task_id' => __('validation.string'),
+                'pick_task_id' => __('wms_offline.pick_task_id_invalid'),
             ]);
         }
 
@@ -1129,7 +1129,7 @@ class ExecuteWmsOfflineScanAction
             $query->where('ulid', strtolower(trim($value)));
         } else {
             throw ValidationException::withMessages([
-                'reservation_id' => __('validation.string'),
+                'reservation_id' => __('wms_offline.reservation_id_invalid'),
             ]);
         }
 
@@ -1190,7 +1190,7 @@ class ExecuteWmsOfflineScanAction
 
         if (bccomp($movementQty, '0.00', 2) <= 0) {
             throw ValidationException::withMessages([
-                'quantity' => __('validation.gt.numeric', ['attribute' => 'quantity', 'value' => 0]),
+                'quantity' => __('wms_offline.quantity_must_be_positive'),
             ]);
         }
 
@@ -1252,7 +1252,7 @@ class ExecuteWmsOfflineScanAction
 
         if (bccomp($movementQty, '0.00', 2) <= 0) {
             throw ValidationException::withMessages([
-                'quantity' => __('validation.gt.numeric', ['attribute' => 'quantity', 'value' => 0]),
+                'quantity' => __('wms_offline.quantity_must_be_positive'),
             ]);
         }
 
@@ -1441,7 +1441,7 @@ class ExecuteWmsOfflineScanAction
 
         if ($parsed === null) {
             throw ValidationException::withMessages([
-                $field => __('validation.required', ['attribute' => $field]),
+                $field => __('wms_offline.field_required', ['field' => $field]),
             ]);
         }
 
@@ -1463,7 +1463,7 @@ class ExecuteWmsOfflineScanAction
         }
 
         throw ValidationException::withMessages([
-            $field => __('validation.integer', ['attribute' => $field]),
+            $field => __('wms_offline.field_integer', ['field' => $field]),
         ]);
     }
 
@@ -1471,7 +1471,7 @@ class ExecuteWmsOfflineScanAction
     {
         if (! is_scalar($value)) {
             throw ValidationException::withMessages([
-                'quantity' => __('validation.required', ['attribute' => 'quantity']),
+                'quantity' => __('wms_offline.quantity_required'),
             ]);
         }
 
@@ -1479,7 +1479,7 @@ class ExecuteWmsOfflineScanAction
 
         if ($text === '' || preg_match('/^\d{1,14}(\.\d{1,4})?$/', $text) !== 1) {
             throw ValidationException::withMessages([
-                'quantity' => __('validation.numeric', ['attribute' => 'quantity']),
+                'quantity' => __('wms_offline.quantity_numeric'),
             ]);
         }
 
@@ -1487,7 +1487,7 @@ class ExecuteWmsOfflineScanAction
 
         if (bccomp($quantity, self::ZERO, self::SCALE) <= 0) {
             throw ValidationException::withMessages([
-                'quantity' => __('validation.gt.numeric', ['attribute' => 'quantity', 'value' => 0]),
+                'quantity' => __('wms_offline.quantity_must_be_positive'),
             ]);
         }
 

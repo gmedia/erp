@@ -1,7 +1,19 @@
 {
     "wms_offline.alternate_required": "Choose an alternate bin or lot to resolve the stock conflict.",
+    "wms_offline.client_operation_id_required": "The client operation ID is required.",
     "wms_offline.destination_bin_required": "A destination bin is required for a bin transfer.",
+    "wms_offline.field_integer": "The :field field must be an integer.",
+    "wms_offline.field_required": "The :field field is required.",
+    "wms_offline.identifier_invalid": "The identifier must be a valid numeric ID or ULID.",
     "wms_offline.offline_stock_conflict": "Insufficient stock for this offline scan: requested :requested, available :available.",
+    "wms_offline.operation_must_be_array": "Each batch operation must be an object.",
+    "wms_offline.operation_type_invalid": "The selected operation type is invalid.",
+    "wms_offline.pick_task_id_invalid": "The pick task ID must be a valid numeric ID or ULID.",
+    "wms_offline.quantity_must_be_positive": "The quantity must be greater than 0.",
+    "wms_offline.quantity_numeric": "The quantity must be a number.",
+    "wms_offline.quantity_required": "The quantity is required.",
+    "wms_offline.reservation_id_invalid": "The reservation ID must be a valid numeric ID or ULID.",
+    "wms_offline.resolution_strategy_invalid": "The selected resolution strategy is invalid.",
     "wms_offline.scope_mismatch": "The selected :field does not belong to the active company, warehouse, or branch.",
     "wms_offline.superseded_not_found": "The superseded offline operation could not be found."
 }

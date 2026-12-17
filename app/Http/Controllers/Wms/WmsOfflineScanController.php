@@ -64,8 +64,8 @@ class WmsOfflineScanController extends Controller
                     'status' => 422,
                     'outcome' => 'invalid',
                     'error_code' => 'validation.failed',
-                    'message' => __('validation.array', ['attribute' => 'operation']),
-                    'errors' => ['operation' => [__('validation.array', ['attribute' => 'operation'])]],
+                    'message' => __('wms_offline.operation_must_be_array'),
+                    'errors' => ['operation' => [__('wms_offline.operation_must_be_array')]],
                     'idempotent_replay' => false,
                 ];
                 $summary['failed']++;
