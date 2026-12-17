@@ -40,7 +40,7 @@ interface BarcodeSerial {
 }
 
 export interface BarcodeLookupResult {
-    match_type: 'serial' | 'lot' | 'product';
+    match_type: 'serial' | 'lot' | 'product' | 'bin';
     code: string;
     product: BarcodeProduct | null;
     serial?: BarcodeSerial;
@@ -52,6 +52,18 @@ export interface BarcodeLookupResult {
     } | null;
     lots?: BarcodeLot[];
     available_lots?: BarcodeLot[];
+    bin?: {
+        ulid: string;
+        code: string;
+        barcode: string | null;
+    } | null;
+    gs1?: {
+        gtin: string | null;
+        lot_number: string | null;
+        serial_number: string | null;
+        expiry_date: string | null;
+        quantity: number | null;
+    } | null;
 }
 
 interface BarcodeLookupDialogProps {
@@ -140,7 +152,7 @@ export function BarcodeLookupDialog({
                             value={code}
                             onChange={(event) => setCode(event.target.value)}
                             autoComplete="off"
-                            maxLength={120}
+                            maxLength={255}
                         />
                         <Button type="submit" disabled={lookup.isPending}>
                             <ScanBarcode className="size-4" aria-hidden />

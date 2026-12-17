@@ -1,0 +1,607 @@
+{
+    "description": "Golden corpus GS1-128 untuk parser PHP dan TypeScript (T7C-PR3, #1583).",
+    "cases": [
+        {
+            "name": "raw_c1_prefix_gtin_expiry_lot",
+            "input": "]C101089912345678911727020010LOT-26A",
+            "expected": {
+                "valid": true,
+                "error": null,
+                "format": "raw",
+                "symbology": "]C1",
+                "gtin": "08991234567891",
+                "gtin_13": "8991234567891",
+                "sscc": null,
+                "lot_number": "LOT-26A",
+                "serial_number": null,
+                "expiry_date": "2027-02-28",
+                "best_before_date": null,
+                "production_date": null,
+                "quantity": null,
+                "quantity_ai": null,
+                "trade_item_count": null,
+                "elements": [
+                    {
+                        "ai": "01",
+                        "value": "08991234567891"
+                    },
+                    {
+                        "ai": "17",
+                        "value": "270200"
+                    },
+                    {
+                        "ai": "10",
+                        "value": "LOT-26A"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "hri_parenthesized_gtin_expiry_lot",
+            "input": "(01)08991234567891(17)270200(10)LOT-26A",
+            "expected": {
+                "valid": true,
+                "error": null,
+                "format": "hri",
+                "symbology": null,
+                "gtin": "08991234567891",
+                "gtin_13": "8991234567891",
+                "sscc": null,
+                "lot_number": "LOT-26A",
+                "serial_number": null,
+                "expiry_date": "2027-02-28",
+                "best_before_date": null,
+                "production_date": null,
+                "quantity": null,
+                "quantity_ai": null,
+                "trade_item_count": null,
+                "elements": [
+                    {
+                        "ai": "01",
+                        "value": "08991234567891"
+                    },
+                    {
+                        "ai": "17",
+                        "value": "270200"
+                    },
+                    {
+                        "ai": "10",
+                        "value": "LOT-26A"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "invalid_gtin_check_digit",
+            "input": "(01)08991234567893(17)270200(10)LOT-26A",
+            "expected": {
+                "valid": false,
+                "error": "invalid_gtin_check_digit",
+                "format": "hri",
+                "symbology": null,
+                "gtin": null,
+                "gtin_13": null,
+                "sscc": null,
+                "lot_number": null,
+                "serial_number": null,
+                "expiry_date": null,
+                "best_before_date": null,
+                "production_date": null,
+                "quantity": null,
+                "quantity_ai": null,
+                "trade_item_count": null,
+                "elements": [
+                    {
+                        "ai": "01",
+                        "value": "08991234567893"
+                    },
+                    {
+                        "ai": "17",
+                        "value": "270200"
+                    },
+                    {
+                        "ai": "10",
+                        "value": "LOT-26A"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "raw_fnc1_lot_before_fixed_expiry",
+            "input": "]C1010899123456789110LOT-26A\u001d17270200",
+            "expected": {
+                "valid": true,
+                "error": null,
+                "format": "raw",
+                "symbology": "]C1",
+                "gtin": "08991234567891",
+                "gtin_13": "8991234567891",
+                "sscc": null,
+                "lot_number": "LOT-26A",
+                "serial_number": null,
+                "expiry_date": "2027-02-28",
+                "best_before_date": null,
+                "production_date": null,
+                "quantity": null,
+                "quantity_ai": null,
+                "trade_item_count": null,
+                "elements": [
+                    {
+                        "ai": "01",
+                        "value": "08991234567891"
+                    },
+                    {
+                        "ai": "10",
+                        "value": "LOT-26A"
+                    },
+                    {
+                        "ai": "17",
+                        "value": "270200"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "raw_fnc1_serial_before_variable_lot",
+            "input": "]C1010899123456789121SER12345\u001d10LOT-26A",
+            "expected": {
+                "valid": true,
+                "error": null,
+                "format": "raw",
+                "symbology": "]C1",
+                "gtin": "08991234567891",
+                "gtin_13": "8991234567891",
+                "sscc": null,
+                "lot_number": "LOT-26A",
+                "serial_number": "SER12345",
+                "expiry_date": null,
+                "best_before_date": null,
+                "production_date": null,
+                "quantity": null,
+                "quantity_ai": null,
+                "trade_item_count": null,
+                "elements": [
+                    {
+                        "ai": "01",
+                        "value": "08991234567891"
+                    },
+                    {
+                        "ai": "21",
+                        "value": "SER12345"
+                    },
+                    {
+                        "ai": "10",
+                        "value": "LOT-26A"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "raw_fnc1_lot_serial_quantity30",
+            "input": "]C1010899123456789110LOT-26A\u001d21SN-9988\u001d3012",
+            "expected": {
+                "valid": true,
+                "error": null,
+                "format": "raw",
+                "symbology": "]C1",
+                "gtin": "08991234567891",
+                "gtin_13": "8991234567891",
+                "sscc": null,
+                "lot_number": "LOT-26A",
+                "serial_number": "SN-9988",
+                "expiry_date": null,
+                "best_before_date": null,
+                "production_date": null,
+                "quantity": 12,
+                "quantity_ai": "30",
+                "trade_item_count": null,
+                "elements": [
+                    {
+                        "ai": "01",
+                        "value": "08991234567891"
+                    },
+                    {
+                        "ai": "10",
+                        "value": "LOT-26A"
+                    },
+                    {
+                        "ai": "21",
+                        "value": "SN-9988"
+                    },
+                    {
+                        "ai": "30",
+                        "value": "12"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "hri_quantity30",
+            "input": "(01)08991234567891(30)48",
+            "expected": {
+                "valid": true,
+                "error": null,
+                "format": "hri",
+                "symbology": null,
+                "gtin": "08991234567891",
+                "gtin_13": "8991234567891",
+                "sscc": null,
+                "lot_number": null,
+                "serial_number": null,
+                "expiry_date": null,
+                "best_before_date": null,
+                "production_date": null,
+                "quantity": 48,
+                "quantity_ai": "30",
+                "trade_item_count": null,
+                "elements": [
+                    {
+                        "ai": "01",
+                        "value": "08991234567891"
+                    },
+                    {
+                        "ai": "30",
+                        "value": "48"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "hri_quantity37",
+            "input": "(01)08991234567891(37)120",
+            "expected": {
+                "valid": true,
+                "error": null,
+                "format": "hri",
+                "symbology": null,
+                "gtin": "08991234567891",
+                "gtin_13": "8991234567891",
+                "sscc": null,
+                "lot_number": null,
+                "serial_number": null,
+                "expiry_date": null,
+                "best_before_date": null,
+                "production_date": null,
+                "quantity": 120,
+                "quantity_ai": "37",
+                "trade_item_count": 120,
+                "elements": [
+                    {
+                        "ai": "01",
+                        "value": "08991234567891"
+                    },
+                    {
+                        "ai": "37",
+                        "value": "120"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "raw_end_of_month_non_leap",
+            "input": "]C1010899123456789117270200",
+            "expected": {
+                "valid": true,
+                "error": null,
+                "format": "raw",
+                "symbology": "]C1",
+                "gtin": "08991234567891",
+                "gtin_13": "8991234567891",
+                "sscc": null,
+                "lot_number": null,
+                "serial_number": null,
+                "expiry_date": "2027-02-28",
+                "best_before_date": null,
+                "production_date": null,
+                "quantity": null,
+                "quantity_ai": null,
+                "trade_item_count": null,
+                "elements": [
+                    {
+                        "ai": "01",
+                        "value": "08991234567891"
+                    },
+                    {
+                        "ai": "17",
+                        "value": "270200"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "hri_end_of_month_leap",
+            "input": "(01)08991234567891(17)280200",
+            "expected": {
+                "valid": true,
+                "error": null,
+                "format": "hri",
+                "symbology": null,
+                "gtin": "08991234567891",
+                "gtin_13": "8991234567891",
+                "sscc": null,
+                "lot_number": null,
+                "serial_number": null,
+                "expiry_date": "2028-02-29",
+                "best_before_date": null,
+                "production_date": null,
+                "quantity": null,
+                "quantity_ai": null,
+                "trade_item_count": null,
+                "elements": [
+                    {
+                        "ai": "01",
+                        "value": "08991234567891"
+                    },
+                    {
+                        "ai": "17",
+                        "value": "280200"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "hri_invalid_non_leap_feb29",
+            "input": "(01)08991234567891(17)270229",
+            "expected": {
+                "valid": false,
+                "error": "invalid_date",
+                "format": "hri",
+                "symbology": null,
+                "gtin": null,
+                "gtin_13": null,
+                "sscc": null,
+                "lot_number": null,
+                "serial_number": null,
+                "expiry_date": null,
+                "best_before_date": null,
+                "production_date": null,
+                "quantity": null,
+                "quantity_ai": null,
+                "trade_item_count": null,
+                "elements": [
+                    {
+                        "ai": "01",
+                        "value": "08991234567891"
+                    },
+                    {
+                        "ai": "17",
+                        "value": "270229"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "hri_best_before_end_of_month",
+            "input": "(01)08991234567891(15)260200",
+            "expected": {
+                "valid": true,
+                "error": null,
+                "format": "hri",
+                "symbology": null,
+                "gtin": "08991234567891",
+                "gtin_13": "8991234567891",
+                "sscc": null,
+                "lot_number": null,
+                "serial_number": null,
+                "expiry_date": null,
+                "best_before_date": "2026-02-28",
+                "production_date": null,
+                "quantity": null,
+                "quantity_ai": null,
+                "trade_item_count": null,
+                "elements": [
+                    {
+                        "ai": "01",
+                        "value": "08991234567891"
+                    },
+                    {
+                        "ai": "15",
+                        "value": "260200"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "hri_invalid_quantity",
+            "input": "(01)08991234567891(30)12A",
+            "expected": {
+                "valid": false,
+                "error": "invalid_quantity",
+                "format": "hri",
+                "symbology": null,
+                "gtin": null,
+                "gtin_13": null,
+                "sscc": null,
+                "lot_number": null,
+                "serial_number": null,
+                "expiry_date": null,
+                "best_before_date": null,
+                "production_date": null,
+                "quantity": null,
+                "quantity_ai": null,
+                "trade_item_count": null,
+                "elements": [
+                    {
+                        "ai": "01",
+                        "value": "08991234567891"
+                    },
+                    {
+                        "ai": "30",
+                        "value": "12A"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "hri_invalid_gtin_length_ean13",
+            "input": "(01)8991234567891",
+            "expected": {
+                "valid": false,
+                "error": "invalid_length",
+                "format": "hri",
+                "symbology": null,
+                "gtin": null,
+                "gtin_13": null,
+                "sscc": null,
+                "lot_number": null,
+                "serial_number": null,
+                "expiry_date": null,
+                "best_before_date": null,
+                "production_date": null,
+                "quantity": null,
+                "quantity_ai": null,
+                "trade_item_count": null,
+                "elements": []
+            }
+        },
+        {
+            "name": "hri_sscc",
+            "input": "(00)123456789012345675",
+            "expected": {
+                "valid": true,
+                "error": null,
+                "format": "hri",
+                "symbology": null,
+                "gtin": null,
+                "gtin_13": null,
+                "sscc": "123456789012345675",
+                "lot_number": null,
+                "serial_number": null,
+                "expiry_date": null,
+                "best_before_date": null,
+                "production_date": null,
+                "quantity": null,
+                "quantity_ai": null,
+                "trade_item_count": null,
+                "elements": [
+                    {
+                        "ai": "00",
+                        "value": "123456789012345675"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "hri_production_date",
+            "input": "(01)08991234567891(11)260115",
+            "expected": {
+                "valid": true,
+                "error": null,
+                "format": "hri",
+                "symbology": null,
+                "gtin": "08991234567891",
+                "gtin_13": "8991234567891",
+                "sscc": null,
+                "lot_number": null,
+                "serial_number": null,
+                "expiry_date": null,
+                "best_before_date": null,
+                "production_date": "2026-01-15",
+                "quantity": null,
+                "quantity_ai": null,
+                "trade_item_count": null,
+                "elements": [
+                    {
+                        "ai": "01",
+                        "value": "08991234567891"
+                    },
+                    {
+                        "ai": "11",
+                        "value": "260115"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "plain_sku_not_gs1",
+            "input": "SKU-12345",
+            "expected": {
+                "valid": false,
+                "error": "not_gs1",
+                "format": "raw",
+                "symbology": null,
+                "gtin": null,
+                "gtin_13": null,
+                "sscc": null,
+                "lot_number": null,
+                "serial_number": null,
+                "expiry_date": null,
+                "best_before_date": null,
+                "production_date": null,
+                "quantity": null,
+                "quantity_ai": null,
+                "trade_item_count": null,
+                "elements": []
+            }
+        },
+        {
+            "name": "max_255_valid_raw",
+            "input": "]C1010899123456789110LOT-26A-123456789012\u001d21SER-9988-12345678901\u001d3000000042\u001d91INTERNAL-XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX\u001d92PALLET-YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY",
+            "expected": {
+                "valid": true,
+                "error": null,
+                "format": "raw",
+                "symbology": "]C1",
+                "gtin": "08991234567891",
+                "gtin_13": "8991234567891",
+                "sscc": null,
+                "lot_number": "LOT-26A-123456789012",
+                "serial_number": "SER-9988-12345678901",
+                "expiry_date": null,
+                "best_before_date": null,
+                "production_date": null,
+                "quantity": 42,
+                "quantity_ai": "30",
+                "trade_item_count": null,
+                "elements": [
+                    {
+                        "ai": "01",
+                        "value": "08991234567891"
+                    },
+                    {
+                        "ai": "10",
+                        "value": "LOT-26A-123456789012"
+                    },
+                    {
+                        "ai": "21",
+                        "value": "SER-9988-12345678901"
+                    },
+                    {
+                        "ai": "30",
+                        "value": "00000042"
+                    },
+                    {
+                        "ai": "91",
+                        "value": "INTERNAL-XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
+                    },
+                    {
+                        "ai": "92",
+                        "value": "PALLET-YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "max_256_too_long",
+            "input": "]C1010899123456789110LOT-26A-123456789012\u001d21SER-9988-12345678901\u001d3000000042\u001d91INTERNAL-XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX\u001d92PALLET-YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYZ",
+            "expected": {
+                "valid": false,
+                "error": "too_long",
+                "format": null,
+                "symbology": null,
+                "gtin": null,
+                "gtin_13": null,
+                "sscc": null,
+                "lot_number": null,
+                "serial_number": null,
+                "expiry_date": null,
+                "best_before_date": null,
+                "production_date": null,
+                "quantity": null,
+                "quantity_ai": null,
+                "trade_item_count": null,
+                "elements": []
+            }
+        }
+    ]
+}
