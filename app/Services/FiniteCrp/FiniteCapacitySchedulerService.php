@@ -204,7 +204,7 @@ class FiniteCapacitySchedulerService
                 }
             }
 
-            if ($orderStart !== null && $orderEnd !== null) {
+            if ($orderStart !== null) {
                 $orderSummaries[] = [
                     'production_order_id' => (int) $order->id,
                     'production_order_ulid' => (string) $order->ulid,
