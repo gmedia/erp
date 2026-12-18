@@ -154,6 +154,8 @@ build_worker_script() {
   printf '#!/usr/bin/env bash\n'
   printf 'set -uo pipefail\n'
   printf '%s || exit 99\n' "$guard"
+  printf 'export PATH="$HOME/.local/bin:$PATH"\n'
+  printf 'exec </dev/null\n'
   printf 'WORKER_INDEX=%q\n' "$worker_index"
   printf 'ART_DIR=%q\n' "$art_dir"
   printf 'HEAD_SHA=%q\n' "$head_sha"
@@ -211,7 +213,7 @@ if [ "$HAS_QUALITY" = "1" ]; then
   else
     ./vendor/bin/sail composer validate --strict || exit 1
   fi
-  ./vendor/bin/sail npx blade-formatter --check-formatted resources/**/*.blade.php || exit 1
+  ./vendor/bin/sail npx blade-formatter --check-formatted 'resources/**/*.blade.php' || exit 1
   ./vendor/bin/sail npm run format:check || exit 1
   ./vendor/bin/sail npm run lint:check || exit 1
   ./vendor/bin/sail bin phpstan analyze || exit 1
@@ -433,7 +435,7 @@ run_main() {
     exit 0
   fi
   cd "$ROOT_DIR" || exit 1
-  if [ ! -x ./vendor/bin/sail ]; then
+  if [ "$LOCAL_ONLY" -eq 1 ] && [ ! -x ./vendor/bin/sail ]; then
     err "./vendor/bin/sail not found or not executable"
     exit 1
   fi
@@ -518,10 +520,15 @@ run_main() {
       rc=$?
       echo "$rc" > "$status_file"
     else
-      local target="${WORKERS[$idx]}" guard
+      local target="${WORKERS[$idx]}" guard remote_script tmp_script
       guard="$(live_demo_guard_command)"
+      remote_script="/tmp/erp-fleet-worker-${HEAD_SHA}-${idx}.sh"
+      tmp_script="$LOCAL_ART/worker-$((idx + 1)).sh"
+      printf '%s\n' "$script" > "$tmp_script"
+      chmod 700 "$tmp_script"
       (
-        if printf '%s\n' "$script" | ssh -o BatchMode=yes "$target" "$guard || exit 99; exec bash -s" > "$log_file" 2>&1; then
+        if scp -q -o BatchMode=yes "$tmp_script" "$target:$remote_script" > "$log_file" 2>&1 \
+          && ssh -o BatchMode=yes "$target" "$guard || exit 99; trap 'rm -f \"$remote_script\"' EXIT; bash \"$remote_script\" </dev/null" >> "$log_file" 2>&1; then
           if ! scp -q -r "$target:$REMOTE_ART/." "$LOCAL_ART/" >> "$log_file" 2>&1; then
             echo 1 > "$status_file"
             exit 1

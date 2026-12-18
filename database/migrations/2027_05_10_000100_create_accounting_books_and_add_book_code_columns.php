@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Permission;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -11,12 +12,27 @@ use Illuminate\Support\Str;
  *
  * Membuat `accounting_books`, menambah `book_code` (default `STATUTORY`) pada tabel
  * transaksi akuntansi, memperluas unique index agar satu perusahaan dapat memiliki
- * beberapa buku untuk periode yang sama, dan melebarkan `elimination_type` eliminasi
- * konsolidasi agar tipe baru dapat ditambahkan tanpa migrasi ENUM lagi.
+ * beberapa buku untuk periode yang sama, melebarkan `elimination_type` eliminasi
+ * konsolidasi agar tipe baru dapat ditambahkan tanpa migrasi ENUM lagi, dan
+ * menambahkan izin modul buku akuntansi secara idempoten.
  */
 return new class extends Migration
 {
     private const DEFAULT_BOOK_CODE = 'STATUTORY';
+
+    /**
+     * @var array<string, array{display_name: string, children: array<string, string>}>
+     */
+    private const PERMISSIONS = [
+        'accounting_book' => [
+            'display_name' => 'Accounting Book',
+            'children' => [
+                'accounting_book.create' => 'Create Accounting Book',
+                'accounting_book.edit' => 'Edit Accounting Book',
+                'accounting_book.delete' => 'Delete Accounting Book',
+            ],
+        ],
+    ];
 
     public function up(): void
     {
@@ -45,10 +61,12 @@ return new class extends Migration
         $this->addAccountBalanceBookColumns();
         $this->addConsolidationRunBookColumns();
         $this->widenConsolidationEliminationType();
+        $this->seedAccountingBooksPermissions();
     }
 
     public function down(): void
     {
+        $this->removeAccountingBooksPermissions();
         $this->restoreConsolidationEliminationType();
         $this->removeConsolidationRunBookColumns();
         $this->removeAccountBalanceBookColumns();
@@ -387,6 +405,48 @@ return new class extends Migration
             Schema::table('consolidation_runs', function (Blueprint $table): void {
                 $table->dropColumn('book_code');
             });
+        }
+    }
+
+    private function seedAccountingBooksPermissions(): void
+    {
+        foreach (self::PERMISSIONS as $parentName => $definition) {
+            $parent = Permission::query()->updateOrCreate(
+                ['name' => $parentName],
+                ['display_name' => $definition['display_name'], 'parent_id' => null],
+            );
+
+            foreach ($definition['children'] as $childName => $childDisplayName) {
+                Permission::query()->updateOrCreate(
+                    ['name' => $childName],
+                    ['display_name' => $childDisplayName, 'parent_id' => $parent->id],
+                );
+            }
+        }
+    }
+
+    private function removeAccountingBooksPermissions(): void
+    {
+        $childNames = [];
+
+        foreach (self::PERMISSIONS as $definition) {
+            $childNames = [...$childNames, ...array_keys($definition['children'])];
+        }
+
+        Permission::query()->whereIn('name', $childNames)->delete();
+
+        foreach (array_keys(self::PERMISSIONS) as $parentName) {
+            $parent = Permission::query()->where('name', $parentName)->first();
+
+            if ($parent === null) {
+                continue;
+            }
+
+            $hasRemainingChildren = Permission::query()->where('parent_id', $parent->id)->exists();
+
+            if (! $hasRemainingChildren) {
+                $parent->delete();
+            }
         }
     }
 };

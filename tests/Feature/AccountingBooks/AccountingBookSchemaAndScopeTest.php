@@ -300,16 +300,13 @@ test('BookQueryScope me-resolve buku, memisahkan perusahaan, dan memvalidasi kon
         ->toThrow(InvalidArgumentException::class);
 });
 
-test('down() idempoten dan up() memulihkan skema untuk kedua migrasi 2027_05_10', function () {
-    $schemaMigration = require database_path('migrations/2027_05_10_000100_create_accounting_books_and_add_book_code_columns.php');
-    $permissionMigration = require database_path('migrations/2027_05_10_000150_add_accounting_books_permissions.php');
+test('down() idempoten dan up() memulihkan skema untuk migrasi 2027_05_10', function () {
+    $migration = require database_path('migrations/2027_05_10_000100_create_accounting_books_and_add_book_code_columns.php');
     $permissionNames = ['accounting_book', 'accounting_book.create', 'accounting_book.edit', 'accounting_book.delete'];
 
     try {
-        $permissionMigration->down();
-        $permissionMigration->down();
-        $schemaMigration->down();
-        $schemaMigration->down();
+        $migration->down();
+        $migration->down();
 
         expect(Schema::hasTable('accounting_books'))->toBeFalse()
             ->and(Schema::hasColumn('journal_entries', 'book_code'))->toBeFalse()
@@ -321,8 +318,7 @@ test('down() idempoten dan up() memulihkan skema untuk kedua migrasi 2027_05_10'
             ->and(Schema::hasIndex('consolidation_runs', 'consolidation_run_scope_book_unique'))->toBeFalse()
             ->and(Permission::query()->whereIn('name', $permissionNames)->exists())->toBeFalse();
 
-        $schemaMigration->up();
-        $permissionMigration->up();
+        $migration->up();
 
         expect(Schema::hasTable('accounting_books'))->toBeTrue()
             ->and(Schema::hasColumn('journal_entries', 'book_code'))->toBeTrue()
@@ -337,11 +333,9 @@ test('down() idempoten dan up() memulihkan skema untuk kedua migrasi 2027_05_10'
             ->and(Schema::hasIndex('consolidation_runs', 'consolidation_run_scope_book_unique'))->toBeTrue()
             ->and(Permission::query()->whereIn('name', $permissionNames)->count())->toBe(4);
     } finally {
-        if (! Schema::hasTable('accounting_books')) {
-            $schemaMigration->up();
-        }
-        if (! Permission::query()->whereIn('name', $permissionNames)->exists()) {
-            $permissionMigration->up();
+        if (! Schema::hasTable('accounting_books')
+            || Permission::query()->whereIn('name', $permissionNames)->count() < 4) {
+            $migration->up();
         }
     }
 });
