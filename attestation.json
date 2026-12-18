@@ -1,0 +1,76 @@
+{
+    "schema_version": 2,
+    "repository": "gmedia/erp",
+    "base_ref": "refs/heads/main",
+    "merge_base_sha": "a0f76f93b497e1dc627becc80b9306358e3918a5",
+    "head_sha": "0f06553012f939dcdcae784526155d214c1f16d1",
+    "tree_sha": "58f3a1f5519656ac0fa18e110f7518cb642310eb",
+    "generated_at_utc": "2026-12-18T09:45:53Z",
+    "tier": "core_additive",
+    "attest_tier": "core_additive",
+    "e2e_mode": "selective",
+    "attest_e2e_mode": "selective",
+    "pest_groups": [
+        "architecture",
+        "demo-integrity",
+        "finite-crp",
+        "locale",
+        "permissions",
+        "route-permission-scan",
+        "sample-data-seeders"
+    ],
+    "e2e_dirs": [
+        "finite-crp"
+    ],
+    "e2e_smoke_specs": [
+        "tests/e2e/misc/login-dashboard.spec.ts",
+        "tests/e2e/misc/i18n-shell-id.spec.ts"
+    ],
+    "coverage_xml_sha256": "b73d8e8d094f40f29278eb2c6832fddacab4bcb5b06defd044c706250647ffbb",
+    "coverage_gz_sha256": "f513b5b2a1ec0bbb1d61d50705dfc25b93614e9c9301cdae9352afad3ed905ac",
+    "gates": {
+        "quality": {
+            "duster_lint": "pass",
+            "date_schemas": "pass",
+            "composer_validate": "pass",
+            "blade_formatter": "pass",
+            "format_check": "pass",
+            "lint": "pass",
+            "phpstan": "pass",
+            "types": "pass",
+            "check_menu_icons": "pass",
+            "check_raw_colors": "pass",
+            "check_formatters": "pass",
+            "check_backend_lang_keys": "pass",
+            "check_filter_labels": "pass",
+            "check_duplication": "pass",
+            "npm_build": "pass",
+            "mobile_sync": "pass",
+            "migrate_fresh_seed": "pass"
+        },
+        "pest": {
+            "groups_executed": [
+                "architecture",
+                "demo-integrity",
+                "finite-crp",
+                "locale",
+                "permissions",
+                "route-permission-scan",
+                "sample-data-seeders"
+            ],
+            "tests_passed": 504,
+            "tests_failed": 0,
+            "coverage_statements_total": 100345
+        },
+        "e2e": {
+            "specs_executed": [
+                "tests/e2e/finite-crp/finite-crp.spec.ts",
+                "tests/e2e/misc/i18n-shell-id.spec.ts",
+                "tests/e2e/misc/login-dashboard.spec.ts"
+            ],
+            "tests_passed": 15,
+            "tests_failed": 0,
+            "tests_flaky": 0
+        }
+    }
+}
