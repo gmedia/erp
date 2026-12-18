@@ -3,14 +3,25 @@ import { expect, test, type Page } from '@playwright/test';
 import { login } from '../helpers';
 
 /**
- * Smoke E2E Shop-Floor Tablet MES (/mes, T9B-PR8, #1688).
+ * E2E Shop-Floor Tablet MES (/mes, T9B-PR8/#1688, demo data #1698).
  *
- * Memverifikasi antrean, stasiun operator 1-tap, pindai GS1-128, dan nol overflow
- * horizontal pada desktop 1440x900, tablet 768x1024, serta ponsel 390x844.
+ * Memverifikasi antrean order dan sesi demo hasil seeder, stasiun operator
+ * 1-tap, pindai GS1-128 dengan lot batch realistis, ukuran sentuh tombol
+ * utama, serta nol overflow horizontal pada desktop 1440x900, tablet 768x1024,
+ * dan ponsel 390x844 tanpa error konsol/halaman.
  */
 
 const PAGE_PATH = '/mes';
-const GS1_SAMPLE = '(01)08991234567891(17)270200(10)LOT-26A(30)5';
+const GS1_SCAN = '(01)08991234567891(17)270200(10)LOT-BUSA-2612(30)24';
+const SEEDED_ORDER_NUMBERS = ['PRD-2026-0002', 'PRD-2026-0009'] as const;
+const PRIMARY_ACTION_TEST_IDS = [
+    'mes-gs1-scan-button',
+    'mes-pause-button',
+    'mes-good-output-button',
+    'mes-scrap-button',
+    'mes-complete-operation-button',
+    'mes-finalize-order-button',
+] as const;
 
 const VIEWPORTS = [
     { name: 'desktop', width: 1440, height: 900 },
@@ -52,6 +63,59 @@ async function openMes(page: Page): Promise<void> {
     await expect(page.getByTestId('mes-operator-station')).toBeVisible();
 }
 
+async function expectSeededQueueAndSession(page: Page): Promise<void> {
+    const queueList = page.getByTestId('mes-queue-list');
+
+    for (const orderNumber of SEEDED_ORDER_NUMBERS) {
+        await expect(queueList).toContainText(orderNumber);
+    }
+
+    await expect(page.getByTestId('mes-operator-station')).toContainText(
+        'PRD-2026-0002',
+    );
+
+    const sessionSummary = page.getByTestId('mes-session-summary');
+    await expect(sessionSummary).toBeVisible();
+    await expect(sessionSummary).toContainText('Active');
+
+    await expect(page.getByTestId('mes-event-timeline')).toContainText(
+        'LOT-BUSA-2612',
+    );
+    await expect(page.getByTestId('mes-event-row').first()).toBeVisible();
+}
+
+async function expectPrimaryTouchSizing(page: Page): Promise<void> {
+    for (const testId of PRIMARY_ACTION_TEST_IDS) {
+        const button = page.getByTestId(testId);
+        await expect(button, `${testId} is visible`).toBeVisible();
+        const buttonBox = await button.boundingBox();
+
+        expect(
+            buttonBox?.height ?? 0,
+            `${testId} height is at least 56px`,
+        ).toBeGreaterThanOrEqual(56);
+    }
+}
+
+async function expectGs1Preview(page: Page): Promise<void> {
+    const scanInput = page.getByTestId('mes-gs1-scan-input');
+    await scanInput.fill(GS1_SCAN);
+    await expect(page.getByTestId('mes-gs1-preview')).toBeVisible();
+    await expect(page.getByTestId('mes-gs1-validity')).toContainText(
+        'GS1-128 valid',
+    );
+    await expect(page.getByTestId('mes-gs1-gtin')).toContainText(
+        '08991234567891',
+    );
+    await expect(page.getByTestId('mes-gs1-lot')).toContainText(
+        'LOT-BUSA-2612',
+    );
+    await expect(page.getByTestId('mes-gs1-expiry')).toContainText(
+        '2027-02-28',
+    );
+    await expect(page.getByTestId('mes-gs1-quantity')).toContainText('24');
+}
+
 async function expectNoHorizontalOverflow(
     page: Page,
     viewportName: string,
@@ -63,7 +127,7 @@ async function expectNoHorizontalOverflow(
     expect(fits, `no horizontal overflow at ${viewportName}`).toBe(true);
 }
 
-test.describe('Shop-Floor MES smoke', () => {
+test.describe('Shop-Floor MES demo queue and station', () => {
     test.beforeEach(async ({ page }) => {
         await page.addInitScript(() =>
             localStorage.setItem('app_locale', 'en'),
@@ -72,7 +136,7 @@ test.describe('Shop-Floor MES smoke', () => {
     });
 
     for (const viewport of VIEWPORTS) {
-        test(`renders 1-tap station and GS1-128 scan bar at ${viewport.name}`, async ({
+        test(`renders seeded queue, session, GS1-128 scan, and touch actions at ${viewport.name}`, async ({
             page,
         }) => {
             await page.setViewportSize({
@@ -82,36 +146,13 @@ test.describe('Shop-Floor MES smoke', () => {
             const consoleErrors = collectConsoleErrors(page);
 
             await openMes(page);
+            await expectSeededQueueAndSession(page);
+            await expectPrimaryTouchSizing(page);
             await expectNoHorizontalOverflow(page, viewport.name);
 
-            const scanInput = page.getByTestId('mes-gs1-scan-input');
-            await scanInput.fill(GS1_SAMPLE);
-            await expect(page.getByTestId('mes-gs1-preview')).toBeVisible();
-            await expect(page.getByTestId('mes-gs1-validity')).toContainText(
-                'GS1-128 valid',
-            );
-            await expect(page.getByTestId('mes-gs1-gtin')).toContainText(
-                '08991234567891',
-            );
-            await expect(page.getByTestId('mes-gs1-lot')).toContainText(
-                'LOT-26A',
-            );
-            await expect(page.getByTestId('mes-gs1-expiry')).toContainText(
-                '2027-02-28',
-            );
-            await expect(page.getByTestId('mes-gs1-quantity')).toContainText(
-                '5',
-            );
-
-            const scanButton = page.getByTestId('mes-gs1-scan-button');
-            await expect(scanButton).toBeVisible();
-            const buttonBox = await scanButton.boundingBox();
-            expect(
-                buttonBox?.height ?? 0,
-                'primary operator button height is at least 56px',
-            ).toBeGreaterThanOrEqual(56);
-
+            await expectGs1Preview(page);
             await expectNoHorizontalOverflow(page, viewport.name);
+
             expect(consoleErrors, consoleErrors.join('\n')).toEqual([]);
         });
     }
