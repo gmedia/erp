@@ -12,20 +12,35 @@ test('user can change their name in profile settings', async ({ page }) => {
     const emailInput = page.locator('input[name="email"]');
     await expect(emailInput).toBeDisabled();
 
-    // 4. Fill the name input with a new value
+    // 4. Fill the name input with a new value, restoring the original afterward
     const nameInput = page.locator('input[name="name"]');
-    await nameInput.fill('New Admin');
+    const originalName = (await nameInput.inputValue()).trim() || 'Admin User';
 
-    // 5. Click the save button and wait for the PATCH response
-    const saved = page.waitForResponse(
-        (res) =>
-            res.url().includes('/api/profile') &&
-            res.request().method() === 'PATCH',
-    );
-    await page.click('[data-test="update-profile-button"]');
-    expect((await saved).status()).toBe(200);
+    try {
+        await nameInput.fill('New Admin');
 
-    // 6. Wait for the success indicator and assert it is visible
-    const successIndicator = page.locator('text=Saved');
-    await expect(successIndicator).toBeVisible();
+        // 5. Click the save button and wait for the PATCH response
+        const saved = page.waitForResponse(
+            (res) =>
+                res.url().includes('/api/profile') &&
+                res.request().method() === 'PATCH',
+        );
+        await page.click('[data-test="update-profile-button"]');
+        expect((await saved).status()).toBe(200);
+
+        // 6. Wait for the success indicator and assert it is visible
+        const successIndicator = page.locator('text=Saved');
+        await expect(successIndicator).toBeVisible();
+    } finally {
+        if ((await nameInput.inputValue()).trim() !== originalName) {
+            await nameInput.fill(originalName);
+            const restored = page.waitForResponse(
+                (res) =>
+                    res.url().includes('/api/profile') &&
+                    res.request().method() === 'PATCH',
+            );
+            await page.click('[data-test="update-profile-button"]');
+            expect((await restored).status()).toBe(200);
+        }
+    }
 });

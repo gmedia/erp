@@ -253,8 +253,20 @@ test.describe('Pivot BI scheduled deliveries — desktop 1440x900', () => {
             .getByRole('option', { name: 'Kantor Pusat', exact: true })
             .click();
 
-        const adminRecipient = dialog.getByRole('checkbox', {
-            name: 'Admin User',
+        const recipients = dialog.getByTestId('pivot-schedule-recipients');
+        const checkedRecipient = recipients
+            .locator('[role="checkbox"][data-state="checked"]')
+            .first();
+        await expect(checkedRecipient).toBeVisible();
+        const adminName = (
+            await checkedRecipient.getAttribute('aria-label')
+        )?.trim();
+        if (!adminName) {
+            throw new Error('Recipient checkbox is missing an aria-label');
+        }
+        const adminRecipient = recipients.getByRole('checkbox', {
+            name: adminName,
+            exact: true,
         });
         await expect(adminRecipient).toBeChecked();
         await adminRecipient.uncheck();

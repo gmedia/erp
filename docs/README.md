@@ -6,23 +6,23 @@ Index for agents and developers. Prefer these paths over inventing new status do
 
 | Doc | Role |
 |-----|------|
-| [../CHANGELOG.md](../CHANGELOG.md) | Catatan rilis (`v2.3.0`, `v2.2.0`, `v2.1.1`, `v2.1.0`, `2026-12-17`; riwayat `v2.0.0`, `v1.10.0`, `v1.9.0`, `v1.8.0`), panduan upgrade on-premise per rilis (terbaru: [upgrade/v2.2-to-v2.3.md](./upgrade/v2.2-to-v2.3.md)) |
+| [../CHANGELOG.md](../CHANGELOG.md) | Catatan rilis (`v2.4.0`, `v2.3.0`, `v2.2.0`, `v2.1.1`, `v2.1.0`, `2026-12-18`; riwayat `v2.0.0`, `v1.10.0`, `v1.9.0`, `v1.8.0`), panduan upgrade on-premise per rilis (terbaru: [upgrade/v2.3-to-v2.4.md](./upgrade/v2.3-to-v2.4.md)) |
 | [development-patterns.md](./development-patterns.md) | Canonical implementation patterns (CRUD, reports, FY auto-select) |
 | [ui-design-rules.md](./ui-design-rules.md) | Aturan UI: page shell, toolbar, tabel, warna status, form, modal |
 | [api-error-codes.md](./api-error-codes.md) | Kode error API dan format respons |
 | [module-registry.md](./module-registry.md) | E2E + Pest registry — **counts = table/YAML rows** |
-| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Implementation status SSOT (baseline `v2.3.0`, `main @ 7e62bbc3`: `146` route API, `199` menu, `590` izin, `89` panduan, `277` model, `350` migrasi, `106` seeder, `280` tabel, `1.118` test, `321` spec E2E aktif) |
+| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Implementation status SSOT (baseline `v2.4.0`, `main @ fd92e64a`: `150` route API, `201` menu, `603` izin, `91` panduan, `285` model, `357` migrasi, `116` seeder, `288` tabel, `1.128` test, `326` spec E2E aktif) |
 | [refactor-sonar-progress.md](./refactor-sonar-progress.md) | **FROZEN** Sonar batch A–G history |
 | [prompt-recommendations.md](./prompt-recommendations.md) | Template prompt untuk agent (create/refactor/test) |
-| `user-guide-*.md` | End-user guides served via `/api/user-guide` — indeks lengkap `89` panduan per domain di bagian [Panduan pengguna](#panduan-pengguna-user-guide-md) |
+| `user-guide-*.md` | End-user guides served via `/api/user-guide` — indeks lengkap `91` panduan per domain di bagian [Panduan pengguna](#panduan-pengguna-user-guide-md) |
 
 ## Roadmap & Analisis Kompetitif
 
 | Dokumen | Peran |
 |---------|-------|
-| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Sumber kebenaran status implementasi aktual repositori (baseline `v2.3.0`, Phase 1–4 selesai `92/92` PR: baseline empiris & status seluruh modul) |
-| [roadmap/erp-competitive-analysis.md](./roadmap/erp-competitive-analysis.md) | Analisis kompetitif edisi `v2.3.0` (`main @ 7e62bbc3`): metrik empiris, penutupan `G1–G6` serta `G8`/`G9`/`G12` Wave 1, matriks 12 domain vs 5 ERP pembanding (`[inferred]`), skor 8 dimensi `69/80`, kepatuhan 7 pilar regulasi Indonesia, serta sisa celah knock-out `G7–G12` |
-| [roadmap/v2.3-v3.0-roadmap.md](./roadmap/v2.3-v3.0-roadmap.md) | Peta jalan strategis pasca-`v2.2.0`: **`v2.3.0` RELEASED (`2026-12-17`)** (Track 7A Guided Cutover, 7B-1 Kontrabon/Giro/OpenAPI 3.1, 7C Offline RF WMS/GS1-128/ATP, 7B-2 SNAP BI/e-Meterai/Marketplace), milestone aktif berikutnya **`v2.4.0`** (Track 8A AI OCR/3-way match & Track 8B Visual BPA/CF v2), dan `v3.0.0` (Multi-Book/PSAK 73, MES/Finite CRP, skala 50 juta baris/OpenTelemetry/ITGC); memuat K1–K5, DAG 18 PR paralel 3 worker, 7 amandemen arsitektur mengikat `oracle`, dan Non-Goals |
+| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Sumber kebenaran status implementasi aktual repositori (baseline `v2.4.0`, Phase 1–4 selesai `92/92` PR: baseline empiris & status seluruh modul) |
+| [roadmap/erp-competitive-analysis.md](./roadmap/erp-competitive-analysis.md) | Analisis kompetitif edisi `v2.4.0` (`main @ fd92e64a`): metrik empiris, penutupan `G1–G6` serta `G8`/`G9`/`G12` Wave 1 dan `G10`/`G11`, matriks 12 domain vs 5 ERP pembanding (`[inferred]`), skor 8 dimensi `71/80`, kepatuhan 7 pilar regulasi Indonesia, serta sisa celah knock-out `G7`/`G8`/`G12` |
+| [roadmap/v2.3-v3.0-roadmap.md](./roadmap/v2.3-v3.0-roadmap.md) | Peta jalan strategis pasca-`v2.2.0`: **`v2.3.0` RELEASED (`2026-12-17`)** (Track 7A Guided Cutover, 7B-1 Kontrabon/Giro/OpenAPI 3.1, 7C Offline RF WMS/GS1-128/ATP, 7B-2 SNAP BI/e-Meterai/Marketplace), **`v2.4.0` RELEASED (`2026-12-18`)** (Track 8A On-Premise AI OCR/3-way match/anomaly guard & Track 8B Visual BPA/scheduled BI/CF v2), milestone aktif berikutnya **`v3.0.0`** (Tracks 9A Multi-Book/PSAK 73, 9B MES/Finite CRP, 9C skala 50 juta baris/OpenTelemetry/ITGC); memuat K1–K5, DAG 18 PR paralel 3 worker, 7 amandemen arsitektur mengikat `oracle`, dan Non-Goals |
 | [roadmap/v1.9-v2.0-roadmap.md](./roadmap/v1.9-v2.0-roadmap.md) | Peta jalan strategis pasca-`v1.8.0`: rilis `v1.9.0` (migrasi ULID 52 model, portal & payment gateway/bank H2H, WMS bin/wave, mobile offline/iOS, HA), `v2.0.0` (custom field & BI, manufaktur lanjutan, POS, HRM talent & biometrik), dan `v2.1.0` (CRM omnichannel, Field Sales GPS, marketplace), skor prioritas berbobot & DAG |
 | [roadmap/dokfin-capability-blueprint.md](./roadmap/dokfin-capability-blueprint.md) | Blueprint arsitektur & backlog PR atomik pemanenan kapabilitas `v1.9.0`–`v2.0.0` (**disetujui & terkunci pemilik `2026-12-10`, #1192**): Payment Gateway adapter (`T5B-PG-PR1..7`), Business Health Check 24 indikator & PDF direksi (`BHC-PR1..7`), strategi mobile Capacitor v8 (`5C-2`), serta backend POS native `/api/pos/v1` (`T6C-POS-PR1..14`) + fork mandiri klien Flutter POS white-label |
 | [roadmap/module-priority-roadmap.md](./roadmap/module-priority-roadmap.md) | Peta jalan kanonis Fase 1–4 (**selesai `92/92` PR pada `v1.8.0`**; Track 5–6 pasca-`v1.8.0` dirilis `v1.9.0`–`v2.1.0`), matriks skor prioritas berbobot, graf DAG, kontrak `company_id`, & Non-Goals |
@@ -33,7 +33,7 @@ Index for agents and developers. Prefer these paths over inventing new status do
 
 ## Panduan pengguna (`user-guide-*.md`)
 
-Seluruh `89` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna) dan dikelompokkan menurut domain berikut.
+Seluruh `91` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna) dan dikelompokkan menurut domain berikut.
 
 ### Umum, Dasbor & Master Data
 
@@ -68,6 +68,7 @@ Seluruh `89` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna
 | [user-guide-external-portals.md](./user-guide-external-portals.md) | Portal Eksternal Pelanggan & Vendor (Login, Faktur & Pembayaran Online, Pesanan, Tagihan & Pencairan Vendor, Akun Portal) |
 | [user-guide-data-migration.md](./user-guide-data-migration.md) | Migrasi Data / Cutover Terpandu (Accurate, Mekari Jurnal, Odoo, Excel/CSV) |
 | [user-guide-custom-fields-pivot.md](./user-guide-custom-fields-pivot.md) | Field Kustom & Pivot Builder |
+| [user-guide-bpa-rules.md](./user-guide-bpa-rules.md) | Aturan Otomasi BPA (Visual BPA Rules) |
 
 ### Persetujuan & Pipeline
 
@@ -103,6 +104,7 @@ Seluruh `89` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna
 | [user-guide-kontrabon-giro.md](./user-guide-kontrabon-giro.md) | Kontrabon (Tukar Faktur) & Giro Mundur (Post-Dated Check) |
 | [user-guide-snap-bi.md](./user-guide-snap-bi.md) | SNAP BI Banking (Koneksi, Tarik Mutasi Intraday & Webhook VA) |
 | [user-guide-emeterai.md](./user-guide-emeterai.md) | e-Meterai (Pemeteraian Dokumen UU 10/2020, Konektor & Jurnal Statutori) |
+| [user-guide-anomaly-alerts.md](./user-guide-anomaly-alerts.md) | Peringatan Anomali Keuangan (Proactive Financial Anomaly Guard) |
 | [user-guide-ap-ar-reports.md](./user-guide-ap-ar-reports.md) | Laporan Utang & Piutang |
 | [user-guide-aging-dashboard.md](./user-guide-aging-dashboard.md) | Dasbor Umur Piutang & Utang |
 | [user-guide-multi-currency.md](./user-guide-multi-currency.md) | Multi-Mata Uang & Kurs |
@@ -216,6 +218,7 @@ Seluruh `89` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna
 
 | Doc | Role |
 |-----|------|
+| [upgrade/v2.3-to-v2.4.md](./upgrade/v2.3-to-v2.4.md) | Panduan upgrade on-premise `v2.3.0 → v2.4.0` (7 migrasi aditif, 8 tabel baru, purpose OCR privat `supplier_bill_ocr_document`, env OCR opsional fail-closed, 13 izin & 2 menu baru, scheduler anomaly guard & pivot terjadwal, verifikasi, rollback) |
 | [upgrade/v2.2-to-v2.3.md](./upgrade/v2.2-to-v2.3.md) | Panduan upgrade on-premise `v2.2.0 → v2.3.0` (16 migrasi aditif termasuk pelebaran `stock_movements.movement_type`, akun COA `39900`/`11150`/`21170`, SNAP BI/e-Meterai opsional fail-closed, scoped API key & OpenAPI 3.1, verifikasi, rollback) |
 | [upgrade/v2.1.1-to-v2.2.md](./upgrade/v2.1.1-to-v2.2.md) | Panduan upgrade on-premise `v2.1.1 → v2.2.0` (rebuild aset IBM Plex/UI, dependensi & patch keamanan, sinkronisasi MenuSeeder, verifikasi, rollback; tanpa migrasi baru; catatan jembatan dari `v2.1.0`) |
 | [upgrade/v2.1.0-to-v2.1.1.md](./upgrade/v2.1.0-to-v2.1.1.md) | Panduan upgrade on-premise `v2.1.0 → v2.1.1` (patch keamanan audit Track 6C, dependensi, verifikasi, rollback; tanpa migrasi baru) |
@@ -246,4 +249,4 @@ Koordinasi aktif sejak 2026-11-17 berada di **https://github.com/gmedia/erp/issu
 - `task.changelog.md` — changelog produk
 - `task.handoff-archive.md` — arsip handoff E2E
 
-Rute API dipisah per modul: setiap modul punya berkas sendiri di `routes/api/{module-slug}.php` (`146` berkas). Sejak #1487, `routes/api.php` memuat berkas-berkas tersebut secara otomatis dan terurut di dalam grup `auth:sanctum` (kecuali berkas publik/khusus yang tetap di-`require` eksplisit); berkas baru di `routes/api/*.php` otomatis terdaftar tanpa menambah `require` manual.
+Rute API dipisah per modul: setiap modul punya berkas sendiri di `routes/api/{module-slug}.php` (`150` berkas). Sejak #1487, `routes/api.php` memuat berkas-berkas tersebut secara otomatis dan terurut di dalam grup `auth:sanctum` (kecuali berkas publik/khusus yang tetap di-`require` eksplisit); berkas baru di `routes/api/*.php` otomatis terdaftar tanpa menambah `require` manual.

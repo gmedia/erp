@@ -169,18 +169,18 @@ function scheduledPivotPayload(PivotReportDefinition $definition, array $recipie
 // --- BranchScopeResolver: terminated employee fail-closed -------------------------------------
 
 test('allowedBranchIds fails closed for terminated employees while legacy no-employment stays compatible', function () {
-    $company = Company::query()->orderByDesc('is_default')->orderBy('id')->first()
-        ?? Company::factory()->create(['is_default' => true]);
-    $company->forceFill(['is_default' => true])->save();
+    $company = Company::factory()->create(['is_default' => false]);
     $branchA = Branch::factory()->create(['company_id' => $company->id]);
     $branchB = Branch::factory()->create(['company_id' => $company->id]);
     $resolver = app(BranchScopeResolver::class);
 
-    [$legacyUser] = scheduledPivotUser();
+    // Perusahaan non-default agar cabang legacy tidak bocor; beri view_all_companies
+    // supaya pengujian fokus pada scope cabang (bukan fallback perusahaan default).
+    [$legacyUser] = scheduledPivotUser(['view_all_companies']);
     expect($resolver->allowedBranchIds($legacyUser, $company->id))->toBe([$branchA->id, $branchB->id])
         ->and($resolver->strictAllowedBranchIds($legacyUser, $company->id))->toBe([]);
 
-    [$historicalUser, $historicalEmployee] = scheduledPivotUser();
+    [$historicalUser, $historicalEmployee] = scheduledPivotUser(['view_all_companies']);
     scheduledPivotEmployment($historicalEmployee, $company, $branchA, [
         'is_current' => false,
         'termination_date' => now()->subMonth()->toDateString(),
@@ -188,23 +188,23 @@ test('allowedBranchIds fails closed for terminated employees while legacy no-emp
     expect($resolver->allowedBranchIds($historicalUser, $company->id))->toBe([])
         ->and($resolver->strictAllowedBranchIds($historicalUser, $company->id))->toBe([]);
 
-    [$terminatedUser, $terminatedEmployee] = scheduledPivotUser();
+    [$terminatedUser, $terminatedEmployee] = scheduledPivotUser(['view_all_companies']);
     scheduledPivotEmployment($terminatedEmployee, $company, $branchA, [
         'termination_date' => now()->subDay()->toDateString(),
     ]);
     expect($resolver->allowedBranchIds($terminatedUser, $company->id))->toBe([$branchA->id])
         ->and($resolver->strictAllowedBranchIds($terminatedUser, $company->id))->toBe([]);
 
-    [$activeUser, $activeEmployee] = scheduledPivotUser();
+    [$activeUser, $activeEmployee] = scheduledPivotUser(['view_all_companies']);
     scheduledPivotEmployment($activeEmployee, $company, $branchA);
     expect($resolver->allowedBranchIds($activeUser, $company->id))->toBe([$branchA->id])
         ->and($resolver->strictAllowedBranchIds($activeUser, $company->id))->toBe([$branchA->id]);
 
-    [$noBranchUser, $noBranchEmployee] = scheduledPivotUser();
+    [$noBranchUser, $noBranchEmployee] = scheduledPivotUser(['view_all_companies']);
     scheduledPivotEmployment($noBranchEmployee, $company, null);
     expect($resolver->strictAllowedBranchIds($noBranchUser, $company->id))->toBe([]);
 
-    [$adminUser, $adminEmployee] = scheduledPivotUser(['view_all_branches']);
+    [$adminUser, $adminEmployee] = scheduledPivotUser(['view_all_branches', 'view_all_companies']);
     scheduledPivotEmployment($adminEmployee, $company, $branchA);
     expect($resolver->strictAllowedBranchIds($adminUser, $company->id))->toBe([$branchA->id, $branchB->id]);
 });
