@@ -1,0 +1,5 @@
+{
+    "itgc_audit.archive_not_ready": "The ITGC audit archive is not ready for download.",
+    "itgc_audit.package_not_found": "The ITGC audit package was not found.",
+    "itgc_audit.period_end_before_start": "The period end must be on or after the period start."
+}

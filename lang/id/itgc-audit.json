@@ -1,0 +1,5 @@
+{
+    "itgc_audit.archive_not_ready": "Arsip audit ITGC belum siap untuk diunduh.",
+    "itgc_audit.package_not_found": "Paket audit ITGC tidak ditemukan.",
+    "itgc_audit.period_end_before_start": "Tanggal akhir periode harus sama dengan atau setelah tanggal mulai periode."
+}
