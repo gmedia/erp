@@ -1,11 +1,18 @@
-import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
+import {
+    expect,
+    test,
+    type ConsoleMessage,
+    type Locator,
+    type Page,
+} from '@playwright/test';
 import { login } from '../helpers';
 
 /**
- * Smoke E2E Buku Akuntansi Paralel (T9A-PR3, #1693).
+ * E2E Buku Akuntansi Paralel (T9A-PR3 #1693, T9A-PR10 #1697).
  *
- * Memverifikasi daftar buku (STATUTORY selalu ada), tab Multi-Book Bridge,
- * dialog tambah buku, nol overflow horizontal di mobile, dan nol error konsol/halaman.
+ * Memverifikasi daftar buku (STATUTORY, IFRS, TAX), tab Multi-Book Bridge
+ * dengan target IFRS dan baris delta non-nol, dialog tambah buku, nol overflow
+ * horizontal di mobile, dan nol error konsol/halaman.
  */
 
 const PAGE_URL = '/accounting-books';
@@ -79,6 +86,26 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
     expect(fits, 'no horizontal overflow').toBe(true);
 }
 
+async function findNonZeroBridgeRow(rows: Locator): Promise<Locator | null> {
+    const count = await rows.count();
+
+    for (let index = 0; index < count; index += 1) {
+        const row = rows.nth(index);
+        const delta = (await row.locator('td').last().innerText()).trim();
+
+        if (
+            delta !== '' &&
+            delta !== '0.00' &&
+            delta !== '-0.00' &&
+            delta !== '—'
+        ) {
+            return row;
+        }
+    }
+
+    return null;
+}
+
 for (const [label, viewport] of [
     ['desktop 1440x900', DESKTOP],
     ['mobile 390x844', MOBILE],
@@ -86,7 +113,7 @@ for (const [label, viewport] of [
     test.describe(`Accounting Books ${label}`, () => {
         test.use({ viewport });
 
-        test('lists STATUTORY book, opens bridge tab and create dialog, and stays error-free', async ({
+        test('lists STATUTORY, IFRS and TAX books, shows non-zero IFRS bridge rows, and opens create dialog cleanly', async ({
             page,
         }) => {
             await preparePage(page);
@@ -108,13 +135,66 @@ for (const [label, viewport] of [
                     statutoryRow.getByTestId('accounting-books-protected'),
                 ).toBeVisible();
 
+                for (const code of ['IFRS', 'TAX']) {
+                    const row = table
+                        .getByRole('row')
+                        .filter({ hasText: code })
+                        .first();
+                    await expect(row).toBeVisible();
+                    await expect(row).toContainText('extension');
+                    await expect(row).toContainText('STATUTORY');
+                }
+
+                await expectNoHorizontalOverflow(page);
+
+                const bridgeResponsePromise = page.waitForResponse(
+                    (response) =>
+                        new URL(response.url()).pathname ===
+                            '/api/accounting-books/bridge-report' &&
+                        response.request().method() === 'GET',
+                );
                 await page.getByTestId('accounting-books-tab-bridge').click();
+                expect((await bridgeResponsePromise).status()).toBe(200);
                 await expect(
                     page.getByTestId('accounting-books-bridge-table'),
                 ).toBeVisible();
                 await expect(
                     page.getByTestId('accounting-books-summary-base-debit'),
                 ).toBeVisible();
+
+                const targetTrigger = page.getByTestId(
+                    'accounting-books-bridge-target-book',
+                );
+                await expect(targetTrigger).toBeVisible();
+                await targetTrigger.click();
+                const ifrsOption = page.getByRole('option', {
+                    name: 'IFRS',
+                    exact: true,
+                });
+                await expect(ifrsOption).toBeVisible();
+                await ifrsOption.click();
+                await expect(targetTrigger).toContainText('IFRS');
+
+                const bridgeRows = page.getByTestId(
+                    'accounting-books-bridge-row',
+                );
+                await expect(bridgeRows.first()).toBeVisible();
+
+                const nonZeroRow = await findNonZeroBridgeRow(bridgeRows);
+                expect(
+                    nonZeroRow,
+                    'bridge table must show at least one non-zero delta row',
+                ).not.toBeNull();
+
+                const numericCells = nonZeroRow!.locator('td.tabular-nums');
+                await expect(numericCells).toHaveCount(4);
+                const fontVariant = await numericCells
+                    .nth(1)
+                    .evaluate(
+                        (element) =>
+                            window.getComputedStyle(element).fontVariantNumeric,
+                    );
+                expect(fontVariant).toContain('tabular-nums');
 
                 await expectNoHorizontalOverflow(page);
 
