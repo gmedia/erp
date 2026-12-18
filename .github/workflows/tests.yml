@@ -34,11 +34,13 @@ jobs:
       pest_mode: ${{ steps.affected.outputs.pest_mode }}
       pest_shards: ${{ steps.affected.outputs.pest_shards }}
       tier: ${{ steps.affected.outputs.tier }}
+      attest_tier: ${{ steps.attest.outputs.attest_tier || steps.affected.outputs.attest_tier || 'infra' }}
       e2e_mode: ${{ steps.affected.outputs.e2e_mode }}
       e2e_shards: ${{ steps.affected.outputs.e2e_shards }}
       e2e_shard_total: ${{ steps.affected.outputs.e2e_shard_total }}
       has_quarantine: ${{ steps.affected.outputs.has_quarantine }}
       mobile_needed: ${{ steps.affected.outputs.mobile_needed }}
+      android_native_needed: ${{ steps.attest.outputs.attest_android_native_needed || steps.affected.outputs.android_native_needed || 'true' }}
       attested: ${{ steps.attest.outputs.attested || steps.affected.outputs.attested || 'false' }}
       attest_coverage_xml_sha256: ${{ steps.attest.outputs.attest_coverage_xml_sha256 }}
       attest_coverage_gz_sha256: ${{ steps.attest.outputs.attest_coverage_gz_sha256 }}
@@ -85,14 +87,14 @@ jobs:
           }
           # Default to full so a failed/empty mapper step can never silently skip Pest or E2E.
           out full_pest true; out full_e2e true; out pest_groups '[]'; out e2e_dirs '[]'; out pest_mode full
-          out tier core; out e2e_mode full; out pest_shards '[1,2,3,4,5,6,7,8,9,10,11,12]'
+          out tier core; out attest_tier infra; out e2e_mode full; out pest_shards '[1,2,3,4,5,6,7,8,9,10,11,12]'
           out e2e_shards '[1,2,3,4,5,6,7,8,9,10]'; out e2e_shard_total 10
-          out has_quarantine true; out mobile_needed true
+          out has_quarantine true; out mobile_needed true; out android_native_needed true
           out attested false; out attest_coverage_xml_sha256 ''; out attest_coverage_gz_sha256 ''; out attest_coverage_statements ''
           full() {
-            out full_pest true; out full_e2e true; out pest_mode full; out tier core; out e2e_mode full; out pest_shards '[1,2,3,4,5,6,7,8,9,10,11,12]'
+            out full_pest true; out full_e2e true; out pest_mode full; out tier core; out attest_tier infra; out e2e_mode full; out pest_shards '[1,2,3,4,5,6,7,8,9,10,11,12]'
             out e2e_shards '[1,2,3,4,5,6,7,8,9,10]'; out e2e_shard_total 10
-            out has_quarantine true; out mobile_needed true
+            out has_quarantine true; out mobile_needed true; out android_native_needed true
             out attested false; out attest_coverage_xml_sha256 ''; out attest_coverage_gz_sha256 ''; out attest_coverage_statements ''
             out has_quarantine "$(quarantine_available)"
             echo "Affected-tests: FULL ($1)" >> "$GITHUB_STEP_SUMMARY"
@@ -103,8 +105,9 @@ jobs:
           if [ -z "${BASE_SHA:-}" ] || [ -z "${HEAD_SHA:-}" ]; then full "missing base/head sha"; exit 0; fi
           git fetch --no-tags --quiet origin "$BASE_SHA" "$HEAD_SHA" || true
           git show "$BASE_SHA:scripts/ci/affected-tests.php" > /tmp/affected-tests.php 2>/dev/null || cp scripts/ci/affected-tests.php /tmp/affected-tests.php
-          git diff --name-only -M "$BASE_SHA...$HEAD_SHA" > /tmp/changed.txt || true
-          php /tmp/affected-tests.php --files /tmp/changed.txt > /tmp/affected.json
+          git diff --name-only --no-renames "$BASE_SHA...$HEAD_SHA" > /tmp/changed.txt || true
+          git diff --name-status --no-renames "$BASE_SHA...$HEAD_SHA" > /tmp/changed-status.txt || true
+          php /tmp/affected-tests.php --files /tmp/changed.txt --name-status /tmp/changed-status.txt --git-ref "$HEAD_SHA" --base-ref "$BASE_SHA" > /tmp/affected.json
           php -r '
             $d = json_decode((string) file_get_contents("/tmp/affected.json"), true);
             if (! is_array($d)) { $d = ["full_pest" => true]; }
@@ -128,7 +131,10 @@ jobs:
             // Pure-backend module diffs stay tier=module with e2e_mode=none (no E2E dirs).
             if ($e2eMode === "none" && $tier !== "docs" && ! ($tier === "module" && $e2eDirs === [])) { $e2eMode = "full"; $tier = "core"; }
             if ($tier === "module" && $e2eMode === "none" && $e2eDirs !== []) { $e2eMode = "selective"; }
-            $mobileNeeded = !$fullE2e && array_key_exists("mobile_needed", $d) ? (bool) $d["mobile_needed"] : ($tier !== "docs");
+            $mobileNeeded = array_key_exists("mobile_needed", $d) ? (bool) $d["mobile_needed"] : ($tier !== "docs");
+            $attestTierRaw = (string) ($d["attest_tier"] ?? "infra");
+            $attestTier = in_array($attestTierRaw, ["none", "module", "core_additive", "core_full", "infra"], true) ? $attestTierRaw : "infra";
+            $androidNativeNeeded = array_key_exists("android_native_needed", $d) ? (bool) $d["android_native_needed"] : true;
             echo "full_pest=" . ($fullPest ? "true" : "false") . "\n";
             echo "full_e2e=" . ($fullE2e ? "true" : "false") . "\n";
             echo "pest_groups=" . json_encode($groups) . "\n";
@@ -148,10 +154,12 @@ jobs:
               }
             }
             echo "tier=" . $tier . "\n";
+            echo "attest_tier=" . $attestTier . "\n";
             echo "e2e_mode=" . $e2eMode . "\n";
             echo "e2e_shards=" . json_encode($e2eShards) . "\n";
             echo "e2e_shard_total=" . $e2eShardTotal . "\n";
             echo "mobile_needed=" . ($mobileNeeded ? "true" : "false") . "\n";
+            echo "android_native_needed=" . ($androidNativeNeeded ? "true" : "false") . "\n";
           ' | tee /tmp/affected-output.txt >> "$GITHUB_OUTPUT"
           MODE=$(sed -n 's/^pest_mode=//p' /tmp/affected-output.txt)
           TIER=$(sed -n 's/^tier=//p' /tmp/affected-output.txt)
@@ -181,6 +189,8 @@ jobs:
             echo "attest_coverage_xml_sha256=" >> "$GITHUB_OUTPUT"
             echo "attest_coverage_gz_sha256=" >> "$GITHUB_OUTPUT"
             echo "attest_coverage_statements=" >> "$GITHUB_OUTPUT"
+            echo "attest_tier=" >> "$GITHUB_OUTPUT"
+            echo "attest_android_native_needed=" >> "$GITHUB_OUTPUT"
           }
           NOTE_REF="refs/notes/ci-attest/${HEAD_SHA}"
           NOTE_DIR=/tmp/erp-attestation-note
@@ -269,6 +279,13 @@ jobs:
           php-version: 8.4
           tools: composer:v2
           coverage: none
+
+      - name: CI tooling self-tests
+        run: |
+          php scripts/ci/affected-tests.php --self-test
+          php scripts/ci/verify-attestation.php --self-test
+          bash scripts/ci/worker-attest.sh --self-test
+          bash scripts/ci/fleet-attest.sh --self-test
 
       - name: Prepare environment
         run: |
@@ -827,11 +844,16 @@ jobs:
             echo "::error::Failed to extract ${NOTE_REF}"
             exit 1
           fi
-          if ! git cat-file -e "${BASE_SHA}:scripts/ci/verify-attestation.php" 2>/dev/null; then
+          if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
             git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH}" fetch --no-tags --quiet origin "$BASE_SHA" || true
           fi
           if ! git show "${BASE_SHA}:scripts/ci/verify-attestation.php" > /tmp/verify-attestation.php 2>/dev/null || [ ! -s /tmp/verify-attestation.php ]; then
             echo "::error::scripts/ci/verify-attestation.php is unavailable at BASE_SHA"
+            exit 1
+          fi
+          if [ -z "${GITHUB_BASE_REF:-}" ]; then GITHUB_BASE_REF="$BASE_REF"; fi
+          if ! git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH}" fetch --no-tags --quiet origin "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}"; then
+            echo "::error::Failed to fetch origin/${GITHUB_BASE_REF}"
             exit 1
           fi
           if [ -z "$EXPECTED_GZ_SHA256" ] || [ -z "$EXPECTED_XML_SHA256" ]; then
@@ -844,13 +866,11 @@ jobs:
             --expected-gz-sha256 "$EXPECTED_GZ_SHA256" \
             --expected-xml-sha256 "$EXPECTED_XML_SHA256" \
             --expected-statements "$EXPECTED_STATEMENTS" \
+            --base-sha "$BASE_SHA" \
+            --head-sha "$HEAD_SHA" \
+            --require-changed-app-files \
             --workspace "$GITHUB_WORKSPACE"
           test -s coverage.xml || { echo "::error::coverage.xml is empty"; exit 1; }
-          if [ -z "${GITHUB_BASE_REF:-}" ]; then GITHUB_BASE_REF="$BASE_REF"; fi
-          if ! git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH}" fetch --no-tags --quiet origin "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}"; then
-            echo "::error::Failed to fetch origin/${GITHUB_BASE_REF}"
-            exit 1
-          fi
           ls -la coverage.xml
 
       - name: Skip SonarQube Cloud scan (Dependabot PR)
@@ -1226,7 +1246,7 @@ jobs:
   mobile_android:
     name: Android debug build
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.tier != 'docs' && needs.changes.outputs.mobile_needed != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.tier != 'docs' && needs.changes.outputs.mobile_needed != 'false' && (needs.changes.outputs.attested != 'true' || needs.changes.outputs.android_native_needed != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -1367,7 +1387,7 @@ jobs:
           mobile_result="${{ needs.mobile_android.result }}"
           # mobile_android is skipped for the docs tier or when the mapper says no
           # mobile inputs changed. Count that as a pass, matching e2e above.
-          if [[ "$mobile_result" == "skipped" && ( "${{ needs.changes.outputs.tier }}" == "docs" || "${{ needs.changes.outputs.mobile_needed }}" == "false" ) ]]; then mobile_result="success"; fi
+          if [[ "$mobile_result" == "skipped" && ( "${{ needs.changes.outputs.tier }}" == "docs" || "${{ needs.changes.outputs.mobile_needed }}" == "false" || ( "$attested" == "true" && "$sonar_result" == "success" && "${{ needs.changes.outputs.android_native_needed }}" == "false" ) ) ]]; then mobile_result="success"; fi
 
           if [[ "$quality_result" == "success" ]]; then
             echo "✅ quality=success"

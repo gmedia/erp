@@ -31,7 +31,7 @@ use PhpOffice\PhpSpreadsheet\Cell\Cell;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-uses(RefreshDatabase::class)->group('report-export-number-format');
+uses(RefreshDatabase::class)->group('report-export-number-format')->group('exports');
 
 /**
  * Membaca sheet pertama dari xlsx hasil ekspor laporan.
