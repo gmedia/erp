@@ -6,7 +6,15 @@ import { ConsolidationRunSelector } from '@/components/consolidation/Consolidati
 import { ConsolidationRunToolbar } from '@/components/consolidation/ConsolidationRunToolbar';
 import { ConsolidationStatusBanners } from '@/components/consolidation/ConsolidationStatusBanners';
 import { ConsolidationWorkspaceContent } from '@/components/consolidation/ConsolidationWorkspaceContent';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { useTranslation } from '@/contexts/i18n-context';
 import {
     useConsolidationActions,
@@ -16,11 +24,25 @@ import {
 import { useExport } from '@/hooks/useExport';
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
-import type { ConsolidationStatementKey } from '@/types/consolidation';
+import axios from '@/lib/axios';
+import type {
+    ConsolidationRunSummary,
+    ConsolidationStatementKey,
+} from '@/types/consolidation';
+import { useQuery } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useSearchParams } from 'react-router-dom';
+
+const FALLBACK_BOOK_CODES = ['STATUTORY', 'IFRS', 'TAX'];
+
+interface AccountingBookOption {
+    code: string;
+    is_active: boolean;
+}
+
+type RunWithBookCode = ConsolidationRunSummary & { book_code?: string };
 
 function resolveConsolidationPermissions(can: (name: string) => boolean) {
     const canView = can('view_all_companies') && can('consolidation_report');
@@ -42,6 +64,7 @@ export default function ConsolidationReportPage() {
     const [runDialogOpen, setRunDialogOpen] = useState(false);
     const [eliminationDialogOpen, setEliminationDialogOpen] = useState(false);
     const [lockConfirmOpen, setLockConfirmOpen] = useState(false);
+    const [bookCode, setBookCode] = useState('STATUTORY');
 
     const p = (key: string) => t(`page.consolidation_reports.${key}`);
     // Backend: seluruh rute butuh `view_all_companies` + `consolidation_report`; aksi tulis butuh
@@ -49,13 +72,37 @@ export default function ConsolidationReportPage() {
     const { canView, canRun, canCreateRun } =
         resolveConsolidationPermissions(can);
 
+    const booksQuery = useQuery<AccountingBookOption[]>({
+        queryKey: ['consolidation-accounting-books'],
+        enabled: canView && can('accounting_book'),
+        queryFn: async () => {
+            const response = await axios.get('/api/accounting-books');
+
+            return (
+                (response.data as { data?: AccountingBookOption[] }).data ?? []
+            );
+        },
+    });
+    const bookCodeOptions = Array.from(
+        new Set([
+            ...FALLBACK_BOOK_CODES,
+            ...(booksQuery.data ?? []).map((book) => book.code),
+        ]),
+    );
+
     const runsQuery = useConsolidationRuns(canView);
-    const runs = runsQuery.data ?? [];
+    const allRuns = (runsQuery.data ?? []) as RunWithBookCode[];
+    const runs = allRuns.filter(
+        (item) => (item.book_code ?? 'STATUTORY') === bookCode,
+    );
     const activeUlid = selectedUlid ?? runs[0]?.ulid ?? null;
     const runQuery = useConsolidationRun(activeUlid, canView);
     const run = runQuery.data;
     // Deep-link `?run=` di luar halaman pertama daftar tetap tampil di dropdown.
     const activeRun = runs.find((item) => item.ulid === activeUlid) ?? run;
+    const activeRunBookCode =
+        (activeRun as { book_code?: string } | undefined)?.book_code ??
+        'STATUTORY';
     const actions = useConsolidationActions(activeUlid);
 
     const { exporting, exportData } = useExport({
@@ -81,7 +128,8 @@ export default function ConsolidationReportPage() {
     const handleCreate = async (
         payload: Parameters<typeof actions.createRun.mutateAsync>[0],
     ) => {
-        const result = await actions.createRun.mutateAsync(payload);
+        const payloadWithBookCode = { ...payload, book_code: bookCode };
+        const result = await actions.createRun.mutateAsync(payloadWithBookCode);
 
         if (result.data) {
             selectRun(result.data.ulid);
@@ -129,22 +177,63 @@ export default function ConsolidationReportPage() {
                         onSelect={selectRun}
                     >
                         {run && (
-                            <ConsolidationRunToolbar
-                                run={run}
-                                canManage={canManage}
-                                busy={busy}
-                                exporting={exporting}
-                                onManualEliminations={() =>
-                                    setEliminationDialogOpen(true)
-                                }
-                                onRecompute={() =>
-                                    actions.recomputeRun.mutate()
-                                }
-                                onLock={() => setLockConfirmOpen(true)}
-                                onExport={(format) =>
-                                    exportData({ format, statement })
-                                }
-                            />
+                            <div className="flex min-w-0 flex-col gap-2 md:flex-row md:items-end md:gap-3">
+                                <div className="flex min-w-0 flex-col gap-1">
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="text-xs font-medium text-muted-foreground">
+                                            {p('book_code')}
+                                        </span>
+                                        <Badge
+                                            variant="outline"
+                                            data-testid="consolidation-run-book-code"
+                                        >
+                                            {activeRunBookCode}
+                                        </Badge>
+                                    </div>
+                                    <Select
+                                        value={bookCode}
+                                        onValueChange={setBookCode}
+                                    >
+                                        <SelectTrigger
+                                            aria-label={p('book_code')}
+                                            data-testid="consolidation-book-code-filter"
+                                            className="w-full md:w-40"
+                                        >
+                                            <SelectValue
+                                                placeholder={p(
+                                                    'book_code_placeholder',
+                                                )}
+                                            />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {bookCodeOptions.map((code) => (
+                                                <SelectItem
+                                                    key={code}
+                                                    value={code}
+                                                >
+                                                    {code}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <ConsolidationRunToolbar
+                                    run={run}
+                                    canManage={canManage}
+                                    busy={busy}
+                                    exporting={exporting}
+                                    onManualEliminations={() =>
+                                        setEliminationDialogOpen(true)
+                                    }
+                                    onRecompute={() =>
+                                        actions.recomputeRun.mutate()
+                                    }
+                                    onLock={() => setLockConfirmOpen(true)}
+                                    onExport={(format) =>
+                                        exportData({ format, statement })
+                                    }
+                                />
+                            </div>
                         )}
                     </ConsolidationRunSelector>
                 )}

@@ -55,7 +55,7 @@ class AccountingBook extends Model
     /**
      * @var list<string>
      */
-    public const STANDARDS = ['PSAK', 'IFRS', 'TAX_ID', 'CUSTOM'];
+    public const STANDARDS = ['PSAK', 'IFRS', 'TAX', 'US_GAAP', 'MANAGEMENT'];
 
     /**
      * @var list<string>
@@ -90,11 +90,20 @@ class AccountingBook extends Model
     ];
 
     /**
-     * Pastikan buku `STATUTORY` tersedia untuk perusahaan tanpa duplikasi.
+     * Pastikan buku STATUTORY tersedia untuk perusahaan (dipanggil sebelum daftar buku).
      */
     public static function ensureStatutory(int $companyId): self
     {
-        return self::query()->firstOrCreate(
+        $existing = static::query()
+            ->where('company_id', $companyId)
+            ->where('code', self::CODE_STATUTORY)
+            ->first();
+
+        if ($existing instanceof self) {
+            return $existing;
+        }
+
+        return static::query()->firstOrCreate(
             [
                 'company_id' => $companyId,
                 'code' => self::CODE_STATUTORY,
@@ -105,6 +114,8 @@ class AccountingBook extends Model
                 'ledger_mode' => self::MODE_LEADING,
                 'base_book_code' => null,
                 'is_active' => true,
+                'description' => null,
+                'created_by' => null,
             ],
         );
     }
