@@ -8,7 +8,7 @@ use Illuminate\Database\Migrations\Migration;
  * - `lease` (+ create/edit/delete/post/remeasure)
  *
  * Idempoten. Tidak diberikan otomatis ke siapa pun; admin memberikannya lewat halaman Permission.
- * down() menghapus anak secara eksplisit lalu induk hanya bila tidak punya anak tersisa.
+ * down() menghapus anak secara eksplisit lalu induk.
  */
 return new class extends Migration
 {
@@ -47,26 +47,14 @@ return new class extends Migration
 
     public function down(): void
     {
-        $childNames = [];
+        Permission::query()->whereIn('name', [
+            'lease.create',
+            'lease.edit',
+            'lease.delete',
+            'lease.post',
+            'lease.remeasure',
+        ])->delete();
 
-        foreach (self::PERMISSIONS as $definition) {
-            $childNames = [...$childNames, ...array_keys($definition['children'])];
-        }
-
-        Permission::query()->whereIn('name', $childNames)->delete();
-
-        foreach (array_keys(self::PERMISSIONS) as $parentName) {
-            $parent = Permission::query()->where('name', $parentName)->first();
-
-            if ($parent === null) {
-                continue;
-            }
-
-            $hasRemainingChildren = Permission::query()->where('parent_id', $parent->id)->exists();
-
-            if (! $hasRemainingChildren) {
-                $parent->delete();
-            }
-        }
+        Permission::query()->where('name', 'lease')->delete();
     }
 };
