@@ -87,6 +87,10 @@ return new class extends Seeder
      */
     private function products(ProductCategory $category, Unit $unit, Branch $branch, int $companyId): array
     {
+        // Output fraksinasi curah (RBD, stearin, PFAD) adalah barang setengah jadi sebelum dikemas ritel,
+        // jadi bertipe work_in_progress. Seeder drop-in berjalan setelah SalesO2cDemoSeeder; produk
+        // finished_good berharga jual di sini menambah baris product_prices saat O2C dijalankan ulang
+        // sehingga daftar harga tidak lagi idempoten.
         $definitions = [
             'cpo' => [
                 'RM-PO-201',
@@ -99,7 +103,7 @@ return new class extends Seeder
             'rbd' => [
                 'FG-PO-201',
                 'RBD Palm Oil',
-                'finished_good',
+                'work_in_progress',
                 '14500.00',
                 '14500.00',
                 'Minyak sawit olahan hasil fraksinasi untuk industri pangan.',
@@ -107,7 +111,7 @@ return new class extends Seeder
             'stearin' => [
                 'FG-PO-202',
                 'RBD Palm Stearin',
-                'finished_good',
+                'work_in_progress',
                 '11000.00',
                 '11000.00',
                 'Fraksi padat minyak sawit untuk produk margarin dan sabun.',
@@ -115,7 +119,7 @@ return new class extends Seeder
             'pfad' => [
                 'FG-PO-203',
                 'Palm Fatty Acid Distillate (PFAD)',
-                'finished_good',
+                'work_in_progress',
                 '6500.00',
                 '6500.00',
                 'Produk ikutan distilasi asam lemak untuk industri oleokimia.',
