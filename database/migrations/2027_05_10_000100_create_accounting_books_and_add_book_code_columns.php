@@ -306,6 +306,12 @@ return new class extends Migration
             });
         }
 
+        if (Schema::hasIndex('period_closings', 'period_closings_company_id_index')) {
+            Schema::table('period_closings', function (Blueprint $table): void {
+                $table->dropIndex('period_closings_company_id_index');
+            });
+        }
+
         if (Schema::hasColumn('period_closings', 'book_code')) {
             Schema::table('period_closings', function (Blueprint $table): void {
                 $table->dropColumn('book_code');
@@ -334,6 +340,12 @@ return new class extends Migration
             });
         }
 
+        if (Schema::hasIndex('account_balances', 'account_balances_company_id_index')) {
+            Schema::table('account_balances', function (Blueprint $table): void {
+                $table->dropIndex('account_balances_company_id_index');
+            });
+        }
+
         if (Schema::hasColumn('account_balances', 'book_code')) {
             Schema::table('account_balances', function (Blueprint $table): void {
                 $table->dropColumn('book_code');
@@ -359,6 +371,12 @@ return new class extends Migration
         if (Schema::hasIndex('consolidation_runs', 'consolidation_run_scope_book_unique')) {
             Schema::table('consolidation_runs', function (Blueprint $table): void {
                 $table->dropUnique('consolidation_run_scope_book_unique');
+            });
+        }
+
+        if (Schema::hasIndex('consolidation_runs', 'cons_runs_parent_company_id_idx')) {
+            Schema::table('consolidation_runs', function (Blueprint $table): void {
+                $table->dropIndex('cons_runs_parent_company_id_idx');
             });
         }
 
