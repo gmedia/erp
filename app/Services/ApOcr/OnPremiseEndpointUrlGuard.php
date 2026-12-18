@@ -117,8 +117,28 @@ final class OnPremiseEndpointUrlGuard
      */
     public function validate(): array
     {
-        $url = trim((string) config('ap_ocr.base_url', ''));
-        $allowCloud = (bool) config('ap_ocr.allow_cloud', false);
+        return $this->validateEndpoint(
+            (string) config('ap_ocr.base_url', ''),
+            (bool) config('ap_ocr.allow_cloud', false),
+        );
+    }
+
+    /**
+     * Validate a config-driven endpoint and optionally append a clean path suffix.
+     *
+     * @return array{
+     *     url: string,
+     *     scheme: string,
+     *     host: string,
+     *     port: int,
+     *     resolved_ip: string,
+     *     allow_redirects: bool,
+     *     curl: array<int, mixed>
+     * }
+     */
+    public function validateEndpoint(string $rawUrl, bool $allowCloud = false, ?string $pathSuffix = null): array
+    {
+        $url = trim($rawUrl);
 
         if ($url === '' || strlen($url) > self::MAX_URL_LENGTH || preg_match('/[\x00-\x20\x7f\\\\]/', $url) === 1) {
             throw $this->reject();
@@ -176,8 +196,25 @@ final class OnPremiseEndpointUrlGuard
         $resolveHost = str_contains($host, ':') ? '[' . $host . ']' : $host;
         $resolveIp = str_contains($pinnedIp, ':') ? '[' . $pinnedIp . ']' : $pinnedIp;
 
+        $suffix = '';
+
+        if ($pathSuffix !== null && $pathSuffix !== '') {
+            $normalizedSuffix = str_starts_with($pathSuffix, '/') ? $pathSuffix : '/' . $pathSuffix;
+
+            if (
+                preg_match('/\A\/[A-Za-z0-9._~\/-]*\z/', $normalizedSuffix) !== 1
+                || preg_match('#(^|/)\.\.(/|$)#', $normalizedSuffix) === 1
+            ) {
+                throw $this->reject();
+            }
+
+            $suffix = $normalizedSuffix;
+        }
+
+        $finalUrl = $suffix === '' ? $url : rtrim($url, '/') . $suffix;
+
         return [
-            'url' => $url,
+            'url' => $finalUrl,
             'scheme' => $scheme,
             'host' => $host,
             'port' => $port,
