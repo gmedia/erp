@@ -20,20 +20,30 @@ use App\Services\Webhooks\WebhookDnsResolver;
 use App\Support\BrandingStorage;
 use App\Support\DocumentNumberResolver;
 use App\Support\I18n\ModularFileLoader;
+use App\Support\Telemetry\OtlpJsonExporter;
+use App\Support\Telemetry\OtlpRequestMiddleware;
+use App\Support\Telemetry\TelemetryRedactor;
+use App\Support\Telemetry\TelemetrySpanContext;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\SecurityScheme;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Http\Kernel as HttpKernelContract;
 use Illuminate\Contracts\Translation\Loader;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Translation\FileLoader;
 use Illuminate\Translation\TranslationServiceProvider;
+use Laravel\Octane\Contracts\OperationTerminated;
 use Laravel\Sanctum\PersonalAccessToken;
 use Laravel\Socialite\Facades\Socialite;
 use ReflectionClass;
@@ -43,6 +53,74 @@ use Throwable;
 class AppServiceProvider extends ServiceProvider
 {
     /**
+     * Register DB/Queue/Octane listeners once per application instance.
+     *
+     * Public so tests can toggle `opentelemetry.enabled` after boot and then
+     * register listeners cleanly.
+     */
+    public static function registerRuntimeListeners(): void
+    {
+        if (! config('opentelemetry.enabled', false)) {
+            return;
+        }
+
+        $app = app();
+
+        if ($app->bound('telemetry.runtime_listeners_registered')) {
+            return;
+        }
+
+        $app->instance('telemetry.runtime_listeners_registered', true);
+
+        DB::listen(static function (QueryExecuted $query): void {
+            if (! config('opentelemetry.enabled', false)) {
+                return;
+            }
+
+            $threshold = max(0.0, (float) config('opentelemetry.slow_query_threshold_ms', 50.0));
+            $durationMs = max(0.0, (float) $query->time);
+
+            if ($durationMs < $threshold) {
+                return;
+            }
+
+            $context = app(TelemetrySpanContext::class);
+            $endedAt = TelemetrySpanContext::nowUnixNano();
+            $startedAt = max(0, $endedAt - (int) round($durationMs * 1_000_000));
+
+            $context->addSpan([
+                'name' => 'db.query',
+                'kind' => 3,
+                'span_id' => $context->newSpanId(),
+                'parent_span_id' => $context->currentSpanId(),
+                'start_time_unix_nano' => $startedAt,
+                'end_time_unix_nano' => $endedAt,
+                'attributes' => [
+                    'db.system' => (string) $query->connection->getDriverName(),
+                    'db.connection.name' => (string) $query->connectionName,
+                    'db.statement' => TelemetryRedactor::sql((string) $query->sql),
+                    'db.duration_ms' => round($durationMs, 3),
+                ],
+                'status' => ['code' => 1],
+            ]);
+        });
+
+        Queue::after(static function (): void {
+            app(TelemetrySpanContext::class)->reset();
+        });
+
+        Queue::failing(static function (): void {
+            app(TelemetrySpanContext::class)->reset();
+        });
+
+        if (interface_exists(OperationTerminated::class)) {
+            Event::listen(OperationTerminated::class, static function (): void {
+                app(TelemetrySpanContext::class)->reset();
+            });
+        }
+    }
+
+    /**
      * Register any application services.
      */
     public function register(): void
@@ -50,6 +128,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(FcmAccessTokenProvider::class, GoogleServiceAccountTokenProvider::class);
 
         $this->app->scoped(DocumentNumberResolver::class);
+        $this->app->scoped(TelemetrySpanContext::class);
+        $this->app->scoped(OtlpJsonExporter::class);
 
         $this->registerModularTranslationLoader();
 
@@ -82,6 +162,7 @@ class AppServiceProvider extends ServiceProvider
         $this->bootRateLimiters();
         $this->bootSocialite();
         $this->bootPosTerminalTokenCleanup();
+        $this->bootTelemetry();
 
         View::composer('app', function ($view) {
             try {
@@ -278,6 +359,23 @@ class AppServiceProvider extends ServiceProvider
         PosTerminal::deleting(function (PosTerminal $terminal): void {
             PersonalAccessToken::query()->where('pos_terminal_id', $terminal->id)->delete();
         });
+    }
+
+    /**
+     * Register optional OpenTelemetry middleware and runtime listeners.
+     *
+     * Middleware is always pushed but short-circuits immediately when disabled.
+     * Runtime listeners (DB/Queue/Octane) are registered only when enabled so
+     * disabled installs pay zero overhead.
+     */
+    protected function bootTelemetry(): void
+    {
+        $kernel = $this->app->make(HttpKernelContract::class);
+        $kernel->pushMiddleware(OtlpRequestMiddleware::class);
+
+        if (config('opentelemetry.enabled', false)) {
+            self::registerRuntimeListeners();
+        }
     }
 
     /**
