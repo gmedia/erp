@@ -30,10 +30,10 @@ use Illuminate\Support\Carbon;
  * @property int|null $created_by
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
- * @property-read Company $parentCompany
- * @property-read Company $sellerCompany
- * @property-read Company $buyerCompany
- * @property-read Product $product
+ * @property-read Company|null $parentCompany
+ * @property-read Company|null $sellerCompany
+ * @property-read Company|null $buyerCompany
+ * @property-read Product|null $product
  * @property-read ConsolidationRun|null $lockedConsolidationRun
  * @property-read User|null $creator
  *
