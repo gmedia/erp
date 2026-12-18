@@ -91,6 +91,10 @@ return new class extends Seeder
         // jadi bertipe work_in_progress. Seeder drop-in berjalan setelah SalesO2cDemoSeeder; produk
         // finished_good berharga jual di sini menambah baris product_prices saat O2C dijalankan ulang
         // sehingga daftar harga tidak lagi idempoten.
+        // Fraksinasi sawit adalah manufaktur proses berbasis batch, jadi semua produk di sini dilacak per lot
+        // (TRACKING_LOT, sejalan dengan lot_code output). Ini juga menjaga StockAdjustmentSampleDataSeeder dan
+        // DemoDataConsistencyTest tetap idempoten: seeder global hanya membuat stok awal produk TRACKING_NONE,
+        // sehingga produk tanpa pelacakan akan menambah stock_movements pada seed kedua.
         $definitions = [
             'cpo' => [
                 'RM-PO-201',
@@ -142,7 +146,7 @@ return new class extends Seeder
                     'cost' => $cost,
                     'selling_price' => $sellingPrice,
                     'billing_model' => 'one_time',
-                    'tracking_mode' => Product::TRACKING_NONE,
+                    'tracking_mode' => Product::TRACKING_LOT,
                     'status' => 'active',
                 ],
             );
