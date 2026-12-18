@@ -208,7 +208,7 @@ function AccountRow({
                             </div>
                             <div
                                 className={cn(
-                                    'w-24 shrink-0 md:w-28',
+                                    'w-24 shrink-0 md:w-36',
                                     changeTextClass,
                                 )}
                             >
@@ -338,7 +338,7 @@ export function FinancialReportSection({
                                 </span>
                                 <span
                                     className={cn(
-                                        'w-24 text-sm font-bold md:w-28',
+                                        'w-24 text-sm font-bold md:w-36',
                                         changeTextClass,
                                     )}
                                 >
@@ -395,7 +395,7 @@ export function FinancialReportSection({
                                                     'reports.financial.column.comparison',
                                                 )}
                                             </div>
-                                            <div className="w-24 shrink-0 md:w-28">
+                                            <div className="w-24 shrink-0 md:w-36">
                                                 {t(
                                                     'reports.financial.column.change',
                                                 )}
