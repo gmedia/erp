@@ -117,5 +117,6 @@
     "validation.subscription_plan.price_invalid": "Masukkan nominal yang valid (maksimal 2 desimal).",
     "validation.subscription_plan.product_required": "Pilih produk.",
     "validation.subscription_plan.trial_days_invalid": "Masukkan hari percobaan antara 0 dan 3650.",
+    "validation.unique": ":attribute sudah digunakan.",
     "validation.url": "Kolom :attribute harus berupa URL yang valid."
 }
