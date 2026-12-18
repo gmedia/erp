@@ -83,7 +83,7 @@ class RemeasureLeaseContractAction
             }
 
             $remeasurementDate = Carbon::parse((string) $remeasurementDateRaw)->toDateString();
-            $newExchangeRate = isset($data['exchange_rate']) && $data['exchange_rate'] !== null && trim((string) $data['exchange_rate']) !== ''
+            $newExchangeRate = isset($data['exchange_rate']) && trim((string) $data['exchange_rate']) !== ''
                 ? (string) $data['exchange_rate']
                 : (string) $locked->exchange_rate;
 

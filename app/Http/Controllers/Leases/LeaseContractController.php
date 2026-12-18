@@ -222,7 +222,7 @@ class LeaseContractController extends Controller
             'restoration_provision' => $leaseContract->restoration_provision,
             'residual_guarantee' => $leaseContract->residual_guarantee,
             'exchange_rate' => $leaseContract->exchange_rate,
-            'commencement_date' => $leaseContract->commencement_date?->toDateString(),
+            'commencement_date' => $leaseContract->commencement_date->toDateString(),
             'is_short_term_exempt' => (bool) $leaseContract->is_short_term_exempt,
             'is_low_value_exempt' => (bool) $leaseContract->is_low_value_exempt,
         ], $payload);
@@ -279,7 +279,7 @@ class LeaseContractController extends Controller
             'fx_account_id' => ['nullable', 'integer', 'exists:accounts,id'],
         ]);
 
-        $settlementRate = isset($validated['settlement_exchange_rate']) && $validated['settlement_exchange_rate'] !== null
+        $settlementRate = isset($validated['settlement_exchange_rate'])
             ? (string) $validated['settlement_exchange_rate']
             : null;
         $fxAccountId = $validated['fx_gain_loss_account_id'] ?? $validated['fx_account_id'] ?? null;
