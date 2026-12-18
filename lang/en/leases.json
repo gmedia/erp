@@ -1,0 +1,7 @@
+{
+    "lease.not_draft": "Only draft leases can be modified.",
+    "lease.already_posted": "The lease has already been posted.",
+    "lease.invalid_status_transition": "The lease status transition is not allowed.",
+    "lease.exempt_cannot_capitalize": "An exempt lease cannot be capitalized.",
+    "lease.period_locked": "The lease period is locked."
+}
