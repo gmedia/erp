@@ -170,6 +170,7 @@ function gwSettleJournal(int $journalId): array
     return DB::table('journal_entry_lines')
         ->join('accounts', 'accounts.id', '=', 'journal_entry_lines.account_id')
         ->where('journal_entry_id', $journalId)
+        ->orderBy('journal_entry_lines.id')
         ->get(['accounts.code', 'journal_entry_lines.debit', 'journal_entry_lines.credit'])
         ->mapWithKeys(fn ($row) => [$row->code => ['debit' => number_format((float) $row->debit, 2, '.', ''), 'credit' => number_format((float) $row->credit, 2, '.', '')]])
         ->all();
