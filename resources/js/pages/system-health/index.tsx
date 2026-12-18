@@ -3,6 +3,7 @@ import {
     PageBanner,
     type PageBannerTone,
 } from '@/components/common/PageBanner';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -25,9 +26,11 @@ import {
     type SystemHealthData,
     type SystemHealthStatus,
 } from '@/hooks/useSystemHealth';
+import axios from '@/lib/axios';
 import { BreadcrumbItem } from '@/types';
 import { formatFileSize } from '@/utils/format-file-size';
 import { formatNumber } from '@/utils/formatters';
+import { useQuery } from '@tanstack/react-query';
 import { Download, Loader2, Play } from 'lucide-react';
 import { useState } from 'react';
 
@@ -54,6 +57,36 @@ const OVERALL_TONE: Record<SystemHealthData['overall'], PageBannerTone> = {
     failed: 'destructive',
     unknown: 'info',
 };
+
+interface TelemetryStatusData {
+    enabled: boolean;
+    service_name: string;
+    exporter_protocol: string;
+    endpoint_configured: boolean;
+    endpoint_host: string | null;
+    allow_private_network: boolean;
+    sample_rate: number;
+    max_spans_per_batch: number;
+    connect_timeout_seconds: number;
+    timeout_seconds: number;
+    configured_header_names: string[];
+    octane_safe: boolean;
+    redaction_rules: string[];
+}
+
+const TELEMETRY_STATUS_QUERY_KEY = ['telemetry-status'];
+
+function useTelemetryStatus() {
+    return useQuery<TelemetryStatusData>({
+        queryKey: TELEMETRY_STATUS_QUERY_KEY,
+        queryFn: async () => {
+            const response = await axios.get('/api/telemetry-status');
+            return response.data;
+        },
+        staleTime: 30_000,
+        retry: false,
+    });
+}
 
 function formatDateTime(
     value: string | null | undefined,
@@ -189,6 +222,80 @@ function ComponentCard({
                     {t('system_health.checked_at')}:{' '}
                     {formatDateTime(checkedAt, locale)}
                 </p>
+            </CardContent>
+        </Card>
+    );
+}
+
+function TelemetryStatusCard() {
+    const telemetry = useTelemetryStatus();
+    const status = telemetry.data;
+    const enabled = status?.enabled === true;
+
+    return (
+        <Card
+            className="gap-3 bg-card p-5"
+            data-testid="system-health-otel-card"
+        >
+            <CardHeader className="flex flex-row items-start justify-between gap-2 p-0">
+                <CardTitle className="text-base font-semibold">
+                    OpenTelemetry Observability
+                </CardTitle>
+                {status ? (
+                    <Badge variant={enabled ? 'success' : 'neutral'}>
+                        {enabled ? 'Enabled' : 'Disabled (Zero Overhead)'}
+                    </Badge>
+                ) : (
+                    <Badge variant="neutral">Loading</Badge>
+                )}
+            </CardHeader>
+            <CardContent className="p-0">
+                {telemetry.isError ? (
+                    <p className="text-sm text-muted-foreground">
+                        Telemetry status is unavailable.
+                    </p>
+                ) : status ? (
+                    <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
+                        <dt className="text-muted-foreground">Service</dt>
+                        <dd className="font-medium">{status.service_name}</dd>
+                        <dt className="text-muted-foreground">Protocol</dt>
+                        <dd className="tabular-nums">
+                            {status.exporter_protocol}
+                        </dd>
+                        <dt className="text-muted-foreground">Endpoint</dt>
+                        <dd className="break-all tabular-nums">
+                            {status.endpoint_host ?? 'Not configured'}
+                        </dd>
+                        <dt className="text-muted-foreground">
+                            Max spans per batch
+                        </dt>
+                        <dd className="tabular-nums">
+                            {status.max_spans_per_batch}
+                        </dd>
+                        <dt className="text-muted-foreground">Timeouts</dt>
+                        <dd className="tabular-nums">
+                            {`${status.connect_timeout_seconds}s / ${status.timeout_seconds}s`}
+                        </dd>
+                        <dt className="text-muted-foreground">Sample rate</dt>
+                        <dd className="tabular-nums">{status.sample_rate}</dd>
+                        <dt className="text-muted-foreground">Octane-safe</dt>
+                        <dd>{status.octane_safe ? '$app->scoped' : 'No'}</dd>
+                        {status.configured_header_names.length > 0 && (
+                            <>
+                                <dt className="text-muted-foreground">
+                                    Configured headers
+                                </dt>
+                                <dd className="break-all">
+                                    {status.configured_header_names.join(', ')}
+                                </dd>
+                            </>
+                        )}
+                    </dl>
+                ) : (
+                    <p className="text-sm text-muted-foreground">
+                        Loading telemetry status...
+                    </p>
+                )}
             </CardContent>
         </Card>
     );
@@ -436,6 +543,8 @@ export default function SystemHealthPage() {
                             </p>
                         </CardContent>
                     </Card>
+
+                    <TelemetryStatusCard />
 
                     <div className="grid gap-4 lg:grid-cols-2">
                         <Card className="gap-3 bg-card p-5">

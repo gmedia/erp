@@ -12,11 +12,7 @@ import { apiGet, sendJson, toNumber } from '../business-flows/helpers';
  */
 
 export type AccountType =
-    | 'asset'
-    | 'liability'
-    | 'equity'
-    | 'revenue'
-    | 'expense';
+    'asset' | 'liability' | 'equity' | 'revenue' | 'expense';
 
 export interface LeafAccount {
     id: number;
@@ -30,11 +26,27 @@ interface AccountRow {
     code: string;
     name: string;
     type: AccountType;
+    normal_balance?: 'debit' | 'credit';
     is_active?: boolean;
 }
 
 /**
- * Ambil akun daun (postable) aktif dengan tipe tertentu dari COA aktif.
+ * Saldo normal yang lazim per tipe akun. Akun kontra (mis. `12510 Accumulated
+ * Depreciation - ROU Asset`: `type: 'asset'`, `normal_balance: 'credit'`)
+ * berlawanan dengan nilai ini dan harus dilewati: debit/kredit di sana
+ * menggeser total laporan ke arah terbalik (#1727).
+ */
+const EXPECTED_NORMAL_BALANCE: Record<AccountType, 'debit' | 'credit'> = {
+    asset: 'debit',
+    expense: 'debit',
+    liability: 'credit',
+    equity: 'credit',
+    revenue: 'credit',
+};
+
+/**
+ * Ambil akun daun (postable) aktif dengan tipe tertentu dari COA aktif,
+ * urut kode naik, tanpa akun kontra (saldo normal berlawanan dengan tipenya).
  * Gagal dengan pesan jelas bila COA tidak memiliki akun yang dibutuhkan.
  */
 export async function pickLeafAccounts(
@@ -42,12 +54,20 @@ export async function pickLeafAccounts(
     options: { type: AccountType; count?: number },
 ): Promise<LeafAccount[]> {
     const count = options.count ?? 1;
+    const expectedNormalBalance = EXPECTED_NORMAL_BALANCE[options.type];
+    // Tanpa `sort_by` urutannya `created_at DESC` (bergantung urutan seeder).
+    // Arah urutan `/api/accounts` dibaca dari `sort_order`, bukan
+    // `sort_direction` (lihat `IndexAccountRequest`); default-nya `desc`.
     const body = await apiGet<{ data?: AccountRow[] }>(
         page,
-        `/api/accounts?postable=1&type=${options.type}&is_active=1&per_page=100`,
+        `/api/accounts?postable=1&type=${options.type}&is_active=1&sort_by=code&sort_order=asc&per_page=100`,
     );
     const rows = (body.data ?? []).filter(
-        (row) => row.type === options.type && row.is_active !== false,
+        (row) =>
+            row.type === options.type &&
+            row.is_active !== false &&
+            (!row.normal_balance ||
+                row.normal_balance === expectedNormalBalance),
     );
     expect(
         rows.length,
