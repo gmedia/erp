@@ -117,6 +117,5 @@
     "validation.subscription_plan.price_invalid": "Enter a valid amount (up to 2 decimals).",
     "validation.subscription_plan.product_required": "Select a product.",
     "validation.subscription_plan.trial_days_invalid": "Enter trial days between 0 and 3650.",
-    "validation.unique": "The :attribute has already been taken.",
     "validation.url": "The :attribute field must be a valid URL."
 }

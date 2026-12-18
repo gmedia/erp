@@ -245,7 +245,7 @@ class IcInventoryEliminationController extends Controller
     private function duplicateLotError(): ValidationException
     {
         return ValidationException::withMessages([
-            'lot_code' => [__('validation.unique', ['attribute' => 'lot code'])],
+            'lot_code' => [__('ic_inventory.duplicate_lot')],
         ]);
     }
 
