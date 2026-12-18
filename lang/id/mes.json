@@ -1,0 +1,5 @@
+{
+    "mes.idempotency_payload_conflict": "Kunci idempotensi sudah digunakan dengan muatan yang berbeda.",
+    "mes.invalid_operation_state": "Operasi tidak berada dalam status yang valid untuk aksi ini.",
+    "mes.invalid_gs1_lot": "Identitas lot GS1 tidak valid."
+}

@@ -1,0 +1,5 @@
+{
+    "mes.idempotency_payload_conflict": "The idempotency key was already used with a different payload.",
+    "mes.invalid_operation_state": "The operation is not in a valid state for this action.",
+    "mes.invalid_gs1_lot": "The GS1 lot identifier is invalid."
+}
