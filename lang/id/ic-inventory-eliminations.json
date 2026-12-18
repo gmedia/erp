@@ -1,0 +1,4 @@
+{
+    "ic_inventory.same_company_forbidden": "Transaksi persediaan antar perusahaan memerlukan dua perusahaan yang berbeda.",
+    "ic_inventory.locked_by_consolidation": "Transaksi persediaan antar perusahaan dikunci oleh run konsolidasi."
+}
