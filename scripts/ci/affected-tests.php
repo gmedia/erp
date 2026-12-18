@@ -117,6 +117,7 @@ const GLOBAL_GUARD_GROUPS = [
     'migrations',
     'demo-integrity',
     'sample-data-seeders',
+    'sales-o2c-demo-seeder',
     'ulid',
     'uploads',
     'security',
@@ -261,6 +262,21 @@ function slugAliases(string $slug): array
         'wms-barcode' => ['wms'],
         'wms-barcode-lookup' => ['wms'],
         'wms-label' => ['wms'],
+        // Manufacturing UI subfolders and process-manufacturing outputs lang file belong to Manufacturing.
+        'boms' => ['manufacturing'],
+        'production-orders' => ['manufacturing'],
+        'manufacturing-outputs' => ['manufacturing'],
+        // Drop-in demo seeders whose slug differs from their module group.
+        'psak73-leases' => ['leases'],
+        'mes-and-eco' => ['mes', 'plm-eco'],
+        'process-mfg-outputs' => ['manufacturing'],
+        // Lease contract controller belongs to the Leases module.
+        'lease-contract' => ['leases'],
+        // GL scale (50M-row GL) route/controller/service and fixtures use the general-ledger group.
+        'accounting' => ['general-ledger'],
+        'gl-scale' => ['general-ledger'],
+        'gl-scale-cursor' => ['general-ledger'],
+        'scale' => ['general-ledger'],
     ];
 
     return $aliases[$slug] ?? [];
@@ -1770,7 +1786,20 @@ function affectedCoreAdditive(
             continue;
         }
 
-        if (preg_match('#^database/seeders/(?:Demo[A-Za-z0-9]+Seeder|demo/[a-z0-9-]+)\.php$#', $path) === 1) {
+        if (preg_match('#^database/seeders/demo/[a-z0-9-]+\.php$#', $path) === 1) {
+            if (! in_array($status, ['A', 'M'], true)) {
+                return ['ok' => false, 'groups' => [], 'smoke_specs' => [], 'reason' => 'demo_seeder_not_allowed'];
+            }
+            $addedGroups['demo-integrity'] = true;
+            $addedGroups['sample-data-seeders'] = true;
+            $addedGroups['sales-o2c-demo-seeder'] = true;
+            $addedSmoke['tests/e2e/misc/login-dashboard.spec.ts'] = true;
+            $addedSmoke['tests/e2e/misc/i18n-shell-id.spec.ts'] = true;
+
+            continue;
+        }
+
+        if (preg_match('#^database/seeders/Demo[A-Za-z0-9]+Seeder\.php$#', $path) === 1) {
             if ($status !== 'A') {
                 return ['ok' => false, 'groups' => [], 'smoke_specs' => [], 'reason' => 'demo_seeder_not_added'];
             }
@@ -2468,6 +2497,33 @@ function runSelfTest(string $root): int
         ['app/Actions/BusinessHealthCheck/GenerateBusinessHealthCheckAction.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'e2e_mode' => 'none', 'pest_has' => 'business-health-check', 'e2e_dirs_empty' => true, 'mobile_needed' => false]],
         // Frontend module change without E2E dirs still escalates conservatively to core/full.
         ['resources/js/pages/business-health-check/index.tsx', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'core', 'e2e_mode' => 'full', 'e2e_dirs_empty' => true, 'mobile_needed' => true]],
+        // v3.0.0 modules map to their Pest group and E2E dir.
+        ['app/Http/Controllers/AccountingBooks/AccountingBookController.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'accounting-books', 'e2e_has' => 'accounting-books']],
+        ['app/Services/IcInventoryEliminations/IcInventoryProfitEliminator.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'none', 'pest_has' => 'ic-inventory-eliminations', 'e2e_dirs_empty' => true]],
+        ['app/Http/Controllers/Leases/LeaseContractController.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'leases', 'e2e_has' => 'leases']],
+        ['resources/js/pages/leases/index.tsx', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'leases', 'e2e_has' => 'leases', 'mobile_needed' => true]],
+        ['app/Http/Controllers/FiniteCrp/FiniteCrpController.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'finite-crp', 'e2e_has' => 'finite-crp']],
+        ['app/Http/Controllers/PlmEco/PlmEcoController.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'plm-eco', 'e2e_has' => 'plm-eco']],
+        ['app/Http/Controllers/Mes/MesController.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'mes', 'e2e_has' => 'mes']],
+        ['app/Http/Controllers/ItgcAudit/ItgcAuditController.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'itgc-audit', 'e2e_has' => 'itgc-audit']],
+        ['app/Http/Controllers/TelemetryStatus/TelemetryStatusController.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'none', 'pest_has' => 'telemetry-status', 'e2e_dirs_empty' => true]],
+        // Telemetry exporter config stays core_full (not additive).
+        ['config/opentelemetry.php', ['full_pest' => true, 'full_e2e' => true, 'tier' => 'core', 'attest_tier' => 'core_full']],
+        // Scale / gl-scale maps to the existing general-ledger group (pure backend fast path).
+        ['routes/api/gl-scale.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'none', 'pest_has' => 'general-ledger', 'e2e_dirs_empty' => true]],
+        ['app/Http/Controllers/Accounting/GlScaleCursorController.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'none', 'pest_has' => 'general-ledger', 'e2e_dirs_empty' => true]],
+        ['app/Services/Accounting/GlPeriodicBalanceRollupService.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'none', 'pest_has' => 'general-ledger', 'e2e_dirs_empty' => true]],
+        ['tests/Feature/Scale/GlPeriodicRollupAndKeysetCursorTest.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'none', 'pest_has' => 'general-ledger', 'e2e_dirs_empty' => true]],
+        ['tests/Fixtures/Scale/sample.json', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'none', 'pest_has' => 'general-ledger', 'e2e_dirs_empty' => true]],
+        // Manufacturing subfolders, outputs lang file, and drop-in demo seeders map to manufacturing.
+        ['lang/en/manufacturing-outputs.json', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'manufacturing', 'e2e_has' => 'manufacturing']],
+        ['lang/id/manufacturing-outputs.json', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'manufacturing', 'e2e_has' => 'manufacturing']],
+        ['resources/js/components/manufacturing/manufacturing-ui.tsx', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'manufacturing', 'e2e_has' => 'manufacturing']],
+        ['resources/js/components/boms/BomExplodeDialog.tsx', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'manufacturing', 'e2e_has' => 'manufacturing']],
+        ['resources/js/components/production-orders/ProductionOrderDetailDialog.tsx', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'manufacturing', 'e2e_has' => 'manufacturing']],
+        ['database/seeders/demo/process-mfg-outputs.php', ['full_pest' => true, 'full_e2e' => true, 'pest_has' => 'manufacturing', 'e2e_has' => 'manufacturing']],
+        ['database/seeders/demo/psak73-leases.php', ['full_pest' => true, 'full_e2e' => true, 'pest_has' => 'leases', 'e2e_has' => 'leases']],
+        ['database/seeders/demo/mes-and-eco.php', ['full_pest' => true, 'full_e2e' => true, 'pest_has' => 'mes', 'e2e_has' => 'plm-eco']],
     ];
 
     // Multi-file cases: [files[], expectations]. Exercises the post-pass and module lang mapping.
@@ -2604,8 +2660,13 @@ PHP;
         'app/Models/SelfTestFactoryModel.php' => "<?php\nnamespace App\\Models;\nclass SelfTestFactoryModel {}\n",
         'database/factories/SelfTestFactoryModelFactory.php' => "<?php\nnamespace Database\\Factories;\nclass SelfTestFactoryModelFactory {}\n",
         'app/Console/Commands/SelfTestUniqueCommand.php' => "<?php\nnamespace App\\Console\\Commands;\nclass SelfTestUniqueCommand\n{\n    protected \$signature = 'self-test:unique';\n}\n",
+        'app/Console/Commands/RunScaleBenchmarkCommand.php' => "<?php\nnamespace App\\Console\\Commands;\nclass RunScaleBenchmarkCommand\n{\n    protected \$signature = 'erp:scale-benchmark';\n}\n",
+        'tests/Feature/Scale/GlScaleBenchmarkCommandTest.php' => "<?php\nuses(RefreshDatabase::class)->group('general-ledger');\n",
+        'tests/Feature/AccountingBooks/DemoAccountingBooksSeederTest.php' => "<?php\nuses(RefreshDatabase::class)->group('accounting-books');\n",
+        'database/seeders/demo/accounting-books.php' => "<?php\nreturn new class extends \\Illuminate\\Database\\Seeder {};\n",
         'app/Exports/SelfTestExport.php' => "<?php\nnamespace App\\Exports;\nclass SelfTestExport {}\n",
         'database/seeders/DemoSelfTestSeeder.php' => "<?php\nnamespace Database\\Seeders;\nclass DemoSelfTestSeeder {}\n",
+        'database/seeders/CoaSeeder.php' => "<?php\nnamespace Database\\Seeders;\nclass CoaSeeder {}\n",
     ], 'valid additive files');
     $uploadsAdditiveHead = affectedSelfTestCommit($repoRoot, [
         'config/uploads.php' => str_replace("'purposes' => [\n", "'purposes' => [\n        'self_test_upload' => ['folder' => 'self-test', 'max_kb' => 100],\n", $baseUploads),
@@ -2704,9 +2765,25 @@ PHP;
     $addRepoCase('policy without model rejected', [$moduleAction, 'app/Policies/OrphanPolicy.php'], [$moduleAction => 'A', 'app/Policies/OrphanPolicy.php' => 'A'], $orphanPolicyHead, ['attest_tier' => 'core_full']);
     $addRepoCase('core additive factory with model', [$moduleAction, 'app/Models/SelfTestFactoryModel.php', 'database/factories/SelfTestFactoryModelFactory.php'], [$moduleAction => 'A', 'app/Models/SelfTestFactoryModel.php' => 'A', 'database/factories/SelfTestFactoryModelFactory.php' => 'A'], $validHead, ['attest_tier' => 'core_additive']);
     $addRepoCase('core additive console command', [$moduleAction, 'app/Console/Commands/SelfTestUniqueCommand.php'], [$moduleAction => 'A', 'app/Console/Commands/SelfTestUniqueCommand.php' => 'A'], $validHead, ['attest_tier' => 'core_additive']);
+    $addRepoCase('core additive scale benchmark command', ['app/Console/Commands/RunScaleBenchmarkCommand.php', 'tests/Feature/Scale/GlScaleBenchmarkCommandTest.php'], ['app/Console/Commands/RunScaleBenchmarkCommand.php' => 'A', 'tests/Feature/Scale/GlScaleBenchmarkCommandTest.php' => 'A'], $validHead, ['tier' => 'core', 'attest_tier' => 'core_additive', 'attest_e2e_mode' => 'none', 'pest_has' => 'general-ledger', 'e2e_dirs_empty' => true]);
     $addRepoCase('console signature collision rejected', [$moduleAction, 'app/Console/Commands/SelfTestCollisionCommand.php'], [$moduleAction => 'A', 'app/Console/Commands/SelfTestCollisionCommand.php' => 'A'], $collisionCommandHead, ['attest_tier' => 'core_full']);
     $addRepoCase('core additive export adds export groups', [$moduleAction, 'app/Exports/SelfTestExport.php'], [$moduleAction => 'A', 'app/Exports/SelfTestExport.php' => 'A'], $validHead, ['attest_tier' => 'core_additive', 'pest_has_all' => ['exports', 'export-number-format']]);
     $addRepoCase('core additive demo seeder', [$moduleAction, 'database/seeders/DemoSelfTestSeeder.php'], [$moduleAction => 'A', 'database/seeders/DemoSelfTestSeeder.php' => 'A'], $validHead, ['attest_tier' => 'core_additive', 'pest_has_all' => ['demo-integrity', 'sample-data-seeders'], 'smoke_has_all' => E2E_SMOKE_SPECS]);
+    $addRepoCase('existing demo seeder modified rejected', [$moduleAction, 'database/seeders/DemoSelfTestSeeder.php'], [$moduleAction => 'A', 'database/seeders/DemoSelfTestSeeder.php' => 'M'], $validHead, ['attest_tier' => 'core_full']);
+    $dropInDemoSeeder = 'database/seeders/demo/accounting-books.php';
+    $dropInDemoSeederTest = 'tests/Feature/AccountingBooks/DemoAccountingBooksSeederTest.php';
+    $dropInDemoExpect = [
+        'tier' => 'core',
+        'attest_tier' => 'core_additive',
+        'attest_e2e_mode' => 'selective',
+        'pest_has_all' => ['accounting-books', 'demo-integrity', 'sample-data-seeders', 'sales-o2c-demo-seeder'],
+        'e2e_has' => 'accounting-books',
+        'smoke_has_all' => E2E_SMOKE_SPECS,
+    ];
+    $addRepoCase('core additive drop-in demo seeder added', [$dropInDemoSeeder, $dropInDemoSeederTest], [$dropInDemoSeeder => 'A', $dropInDemoSeederTest => 'A'], $validHead, $dropInDemoExpect);
+    $addRepoCase('core additive drop-in demo seeder modified', [$dropInDemoSeeder, $dropInDemoSeederTest], [$dropInDemoSeeder => 'M', $dropInDemoSeederTest => 'M'], $validHead, $dropInDemoExpect);
+    $addRepoCase('drop-in demo seeder requires explicit name-status', [$dropInDemoSeeder, $dropInDemoSeederTest], [$dropInDemoSeeder => 'M', $dropInDemoSeederTest => 'M'], $validHead, ['attest_tier' => 'core_full'], ['name_status_provided' => false]);
+    $addRepoCase('core non-demo seeder modified rejected', [$moduleAction, 'database/seeders/CoaSeeder.php'], [$moduleAction => 'A', 'database/seeders/CoaSeeder.php' => 'M'], $validHead, ['attest_tier' => 'core_full']);
     $addRepoCase('uploads additive accepted', [$moduleAction, 'config/uploads.php'], [$moduleAction => 'A', 'config/uploads.php' => 'M'], $uploadsAdditiveHead, ['attest_tier' => 'core_additive', 'pest_has_all' => ['uploads', 'security', 'architecture']]);
     $addRepoCase('uploads modified rejected', [$moduleAction, 'config/uploads.php'], [$moduleAction => 'A', 'config/uploads.php' => 'M'], $uploadsModifiedHead, ['attest_tier' => 'core_full']);
     $addRepoCase('uploads without base ref rejected', [$moduleAction, 'config/uploads.php'], [$moduleAction => 'A', 'config/uploads.php' => 'M'], $uploadsAdditiveHead, ['attest_tier' => 'core_full'], ['base_ref' => '']);
