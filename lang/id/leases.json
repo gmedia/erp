@@ -1,0 +1,7 @@
+{
+    "lease.not_draft": "Hanya sewa berstatus draf yang dapat diubah.",
+    "lease.already_posted": "Sewa ini sudah diposting.",
+    "lease.invalid_status_transition": "Transisi status sewa tidak diizinkan.",
+    "lease.exempt_cannot_capitalize": "Sewa yang dikecualikan tidak dapat dikapitalisasi.",
+    "lease.period_locked": "Periode sewa terkunci."
+}
