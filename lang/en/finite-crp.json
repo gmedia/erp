@@ -1,0 +1,5 @@
+{
+    "finite_crp.zero_effective_capacity": "Effective capacity is zero; finite CRP cannot be scheduled.",
+    "finite_crp.horizon_exceeded": "The finite CRP run exceeds the planning horizon.",
+    "finite_crp.run_already_applied": "The finite CRP run has already been applied."
+}
