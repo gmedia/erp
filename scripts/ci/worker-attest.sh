@@ -110,6 +110,62 @@ coverage_statements_total() {
   ' "$xml_file"
 }
 
+is_global_guard_group() {
+  case "$1" in
+    architecture|locale|permissions|route-permission-scan|migrations|demo-integrity|sample-data-seeders|ulid|uploads|security|exports|export-number-format) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+partition_pest_groups() {
+  local has_changed_app_php="$1"
+  shift
+  local all=("$@")
+  local cov=() guard=() g preferred pick="" picked=0
+  local cov_sel=() guard_rem=()
+
+  for g in "${all[@]}"; do
+    if is_global_guard_group "$g"; then
+      guard+=("$g")
+    else
+      cov+=("$g")
+    fi
+  done
+
+  if [ "${#cov[@]}" -gt 0 ]; then
+    printf 'COV=%s\nGUARD=%s\n' "${cov[*]}" "${guard[*]}"
+    return 0
+  fi
+
+  if [ "$has_changed_app_php" = "1" ]; then
+    printf 'COV=%s\nGUARD=\n' "${all[*]}"
+    return 0
+  fi
+
+  for preferred in architecture locale migrations exports export-number-format security uploads; do
+    for g in "${guard[@]}"; do
+      if [ "$g" = "$preferred" ]; then
+        pick="$g"
+        break 2
+      fi
+    done
+  done
+  if [ -z "$pick" ] && [ "${#guard[@]}" -gt 0 ]; then
+    pick="${guard[0]}"
+  fi
+
+  for g in "${all[@]}"; do
+    if [ "$picked" -eq 0 ] && [ "$g" = "$pick" ]; then
+      cov_sel+=("$g")
+      picked=1
+    else
+      guard_rem+=("$g")
+    fi
+  done
+
+  printf 'COV=%s\nGUARD=%s\n' "${cov_sel[*]}" "${guard_rem[*]}"
+}
+
 ensure_key_file() {
   local key_file="$1"
   if [ -z "$key_file" ] || [ ! -f "$key_file" ] || [ -L "$key_file" ]; then
@@ -250,6 +306,27 @@ run_self_test() {
   got="$(coverage_statements_total "$tmp/cov.xml" || true)"
   if [ "$got" != "12" ]; then
     err "self-test: coverage statements parser expected 12, got '${got:-empty}'"
+    fail=1
+  fi
+
+  got="$(partition_pest_groups 1 architecture demo-integrity finite-crp ulid)"
+  expected="$(printf 'COV=finite-crp\nGUARD=architecture demo-integrity ulid')"
+  if [ "$got" != "$expected" ]; then
+    err "self-test: partition mixed groups mismatch: '${got//$'\n'/ | }'"
+    fail=1
+  fi
+
+  got="$(partition_pest_groups 0 demo-integrity architecture ulid)"
+  expected="$(printf 'COV=architecture\nGUARD=demo-integrity ulid')"
+  if [ "$got" != "$expected" ]; then
+    err "self-test: partition guard-only (no app change) mismatch: '${got//$'\n'/ | }'"
+    fail=1
+  fi
+
+  got="$(partition_pest_groups 1 architecture demo-integrity ulid)"
+  expected="$(printf 'COV=architecture demo-integrity ulid\nGUARD=')"
+  if [ "$got" != "$expected" ]; then
+    err "self-test: partition guard-only (app change) mismatch: '${got//$'\n'/ | }'"
     fail=1
   fi
 
@@ -588,29 +665,72 @@ run_main() {
     err "failed to clear config cache before Pest"
     exit 1
   }
-  local PEST_ARGS=(--colors=never)
-  for g in "${PEST_GROUPS[@]}"; do
-    PEST_ARGS+=("--group=$g")
+  local HAS_CHANGED_APP_PHP=0
+  if git diff --name-only --diff-filter=ACMR "${MERGE_BASE_SHA}...${HEAD_SHA}" -- 'app/*.php' | grep -q .; then
+    HAS_CHANGED_APP_PHP=1
+  fi
+  local PARTITION_OUT COV_GROUPS_STR GUARD_GROUPS_STR
+  PARTITION_OUT="$(partition_pest_groups "$HAS_CHANGED_APP_PHP" "${PEST_GROUPS[@]}")"
+  COV_GROUPS_STR="$(printf '%s\n' "$PARTITION_OUT" | sed -n 's/^COV=//p' | head -n 1)"
+  GUARD_GROUPS_STR="$(printf '%s\n' "$PARTITION_OUT" | sed -n 's/^GUARD=//p' | head -n 1)"
+  local COV_GROUPS=() GUARD_GROUPS=()
+  if [ -n "$COV_GROUPS_STR" ]; then
+    read -r -a COV_GROUPS <<< "$COV_GROUPS_STR"
+  fi
+  if [ -n "$GUARD_GROUPS_STR" ]; then
+    read -r -a GUARD_GROUPS <<< "$GUARD_GROUPS_STR"
+  fi
+  if [ "${#COV_GROUPS[@]}" -eq 0 ]; then
+    err "refusing attestation: no Pest coverage groups selected"
+    exit 2
+  fi
+  local COV_PEST_ARGS=(--colors=never)
+  for g in "${COV_GROUPS[@]}"; do
+    COV_PEST_ARGS+=("--group=$g")
+  done
+  local GUARD_PEST_ARGS=(--colors=never)
+  for g in "${GUARD_GROUPS[@]}"; do
+    GUARD_PEST_ARGS+=("--group=$g")
   done
   WORKSPACE_COV_FILE="$ROOT_DIR/coverage-attest-$$.xml"
   rm -f "$WORKSPACE_COV_FILE"
   local PEST_LOG="$ART_DIR/pest.log"
-  ./vendor/bin/sail php -d pcov.directory=app artisan test "${PEST_ARGS[@]}" \
-    --coverage-clover="/var/www/html/$(basename "$WORKSPACE_COV_FILE")" 2>&1 | tee "$PEST_LOG"
-  local PEST_STATUS=${PIPESTATUS[0]}
-  if [ "$PEST_STATUS" -ne 0 ]; then
-    err "Pest failed (exit $PEST_STATUS)"
+  ./vendor/bin/sail php -d pcov.directory=app artisan test "${COV_PEST_ARGS[@]}" \
+    --coverage-clover="/var/www/html/$(basename "$WORKSPACE_COV_FILE")" 2>&1 | tee "$ART_DIR/pest-cov.log"
+  local COV_STATUS=${PIPESTATUS[0]}
+  if [ "$COV_STATUS" -ne 0 ]; then
+    err "Pest coverage pass failed (exit $COV_STATUS)"
     exit 1
   fi
   if [ ! -s "$WORKSPACE_COV_FILE" ]; then
     err "Pest coverage Clover XML was not created"
     exit 1
   fi
-  local PEST_TESTS_PASSED
-  PEST_TESTS_PASSED="$(pest_tests_passed "$PEST_LOG" || true)"
-  if ! [[ "$PEST_TESTS_PASSED" =~ ^[0-9]+$ ]] || [ "$PEST_TESTS_PASSED" -lt 1 ]; then
-    err "Pest ran 0 passing tests; refusing attestation"
+  local COV_PASSED
+  COV_PASSED="$(pest_tests_passed "$ART_DIR/pest-cov.log" || true)"
+  if ! [[ "$COV_PASSED" =~ ^[0-9]+$ ]] || [ "$COV_PASSED" -lt 1 ]; then
+    err "Pest coverage pass ran 0 passing tests; refusing attestation"
     exit 1
+  fi
+  local PEST_TESTS_PASSED
+  if [ "${#GUARD_GROUPS[@]}" -gt 0 ]; then
+    ./vendor/bin/sail php -d pcov.enabled=0 artisan test "${GUARD_PEST_ARGS[@]}" 2>&1 | tee "$ART_DIR/pest-guard.log"
+    local GUARD_STATUS=${PIPESTATUS[0]}
+    if [ "$GUARD_STATUS" -ne 0 ]; then
+      err "Pest guard pass failed (exit $GUARD_STATUS)"
+      exit 1
+    fi
+    local GUARD_PASSED
+    GUARD_PASSED="$(pest_tests_passed "$ART_DIR/pest-guard.log" || true)"
+    if ! [[ "$GUARD_PASSED" =~ ^[0-9]+$ ]] || [ "$GUARD_PASSED" -lt 1 ]; then
+      err "Pest guard pass ran 0 passing tests; refusing attestation"
+      exit 1
+    fi
+    cat "$ART_DIR/pest-cov.log" "$ART_DIR/pest-guard.log" > "$PEST_LOG"
+    PEST_TESTS_PASSED=$((COV_PASSED + GUARD_PASSED))
+  else
+    cp "$ART_DIR/pest-cov.log" "$PEST_LOG"
+    PEST_TESTS_PASSED="$COV_PASSED"
   fi
   sed -i 's#/var/www/html/app/#app/#g' "$WORKSPACE_COV_FILE"
   local COVERAGE_STATEMENTS

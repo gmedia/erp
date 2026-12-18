@@ -3,12 +3,16 @@
 use App\Models\JournalEntry;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\RefreshDatabaseSeededOnce;
 
 use function Pest\Laravel\seed;
 
-uses(RefreshDatabase::class)->group('sample-data-seeders');
+uses(RefreshDatabaseSeededOnce::class)->group('sample-data-seeders');
+
+// Seed is shared across this file's tests; reset migration state so the next file re-migrates.
+afterAll(fn () => RefreshDatabaseState::$migrated = false);
 
 /**
  * @return array<int, string> id => entry_number untuk semua jurnal JV.
@@ -23,8 +27,6 @@ function jvNumbersById(): array
 }
 
 it('keeps existing JV numbers unchanged when the demo seeder runs again (#503 butir 3)', function () {
-    seed(DatabaseSeeder::class);
-
     // Jurnal pengguna yang sudah diposting sebelum seed ulang. Nomor di luar rentang demo
     // dan tanggal lebih awal dari seluruh demo, sehingga renumber yang keliru pasti terdeteksi.
     $fiscalYearId = DB::table('journal_entries')->orderBy('id')->value('fiscal_year_id');
@@ -54,8 +56,6 @@ it('keeps existing JV numbers unchanged when the demo seeder runs again (#503 bu
 });
 
 it('archives a referenced legacy duplicate product instead of deleting or re-pointing it (#503 butir 1)', function () {
-    seed(DatabaseSeeder::class);
-
     // Produk duplikat tidak boleh tampil sebagai produk aktif. Bila masih ada (karena dirujuk
     // transaksi), harus diarsipkan dengan nama jelas, bukan dialihkan atau dibiarkan aktif.
     DB::table('products')
