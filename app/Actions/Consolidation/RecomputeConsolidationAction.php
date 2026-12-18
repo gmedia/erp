@@ -5,7 +5,9 @@ namespace App\Actions\Consolidation;
 use App\Exceptions\ApiErrorException;
 use App\Models\ConsolidationElimination;
 use App\Models\ConsolidationRun;
+use App\Models\IntercompanyInventoryLotLedger;
 use App\Services\Consolidation\ConsolidationReportService;
+use App\Support\Accounting\BookQueryScope;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Support\Facades\Auth;
 
@@ -29,9 +31,15 @@ class RecomputeConsolidationAction
             }
 
             $run->load('fiscalYear');
+            $bookCode = BookQueryScope::normalizeBookCode($run->book_code);
             $manual = $run->eliminations()->where('is_automatic', false)->orderBy('id')->get()->all();
 
-            $built = $this->reports->build($run, $this->reports->translateEntities($run), $manual);
+            $built = $this->reports->build(
+                $run,
+                $this->reports->translateEntities($run, $bookCode),
+                $manual,
+                $bookCode,
+            );
 
             $run->eliminations()->where('is_automatic', true)->delete();
             foreach ($built['automatic'] as $elimination) {
@@ -40,6 +48,14 @@ class RecomputeConsolidationAction
                     'consolidation_run_id' => $run->id,
                     'created_by' => Auth::id(),
                 ]);
+            }
+
+            $evaluatedLotIds = $built['evaluated_lot_ids'];
+            if ($evaluatedLotIds !== []) {
+                IntercompanyInventoryLotLedger::query()
+                    ->whereIn('id', $evaluatedLotIds)
+                    ->whereNull('locked_consolidation_run_id')
+                    ->update(['locked_consolidation_run_id' => $run->id]);
             }
 
             $run->update([

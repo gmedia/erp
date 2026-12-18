@@ -38,6 +38,8 @@ class ConsolidationElimination extends Model
 
     public const TYPE_AUTO_IC_PNL = 'auto_ic_pnl';
 
+    public const TYPE_AUTO_IC_UNREALIZED_INVENTORY = 'auto_ic_unrealized_inventory';
+
     public const TYPE_MANUAL_UNREALIZED_PROFIT = 'manual_unrealized_profit';
 
     public const TYPE_MANUAL_INVESTMENT_EQUITY = 'manual_investment_equity';
@@ -47,7 +49,28 @@ class ConsolidationElimination extends Model
     /**
      * @var list<string>
      */
+    public const AUTOMATIC_TYPES = [
+        self::TYPE_AUTO_IC_BALANCE,
+        self::TYPE_AUTO_IC_PNL,
+        self::TYPE_AUTO_IC_UNREALIZED_INVENTORY,
+    ];
+
+    /**
+     * @var list<string>
+     */
     public const MANUAL_TYPES = [
+        self::TYPE_MANUAL_UNREALIZED_PROFIT,
+        self::TYPE_MANUAL_INVESTMENT_EQUITY,
+        self::TYPE_MANUAL_OTHER,
+    ];
+
+    /**
+     * @var list<string>
+     */
+    public const TYPES = [
+        self::TYPE_AUTO_IC_BALANCE,
+        self::TYPE_AUTO_IC_PNL,
+        self::TYPE_AUTO_IC_UNREALIZED_INVENTORY,
         self::TYPE_MANUAL_UNREALIZED_PROFIT,
         self::TYPE_MANUAL_INVESTMENT_EQUITY,
         self::TYPE_MANUAL_OTHER,
