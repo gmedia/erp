@@ -217,7 +217,7 @@ class AccountingBookController extends Controller
 
         if ($endDate < $startDate) {
             throw ValidationException::withMessages([
-                'end_date' => [__('validation.after_or_equal', ['attribute' => 'end date', 'date' => $startDate])],
+                'end_date' => [__('accounting_book.bridge_end_before_start', ['date' => $startDate])],
             ]);
         }
 

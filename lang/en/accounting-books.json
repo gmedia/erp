@@ -2,6 +2,7 @@
     "accounting_book.statutory_protected": "The STATUTORY accounting book is protected and cannot be modified or deleted.",
     "accounting_book.invalid_extension_base": "An extension accounting book must reference STATUTORY or a leading book in the same company.",
     "accounting_book.has_journal_entries": "Cannot delete an accounting book that still has journal entries.",
+    "accounting_book.bridge_end_before_start": "The end date must be on or after :date.",
     "period_closing.dependent_extension_book_closed": "A dependent extension book period is closed; reopen it first.",
     "period_closing.base_leading_book_not_closed": "The base leading book period must be closed before closing an extension book.",
     "journal_entry.book_code_immutable": "Journal entry book_code cannot be changed after creation.",
