@@ -103,6 +103,67 @@ shards_for_worker() {
   done
 }
 
+# Stop workers that have not recorded success (plus the scp/ssh child each subshell blocks on)
+# and reap them. Succeeded workers are skipped: their PID may have been recycled.
+# Usage: stop_unfinished_workers LOG_DIR PID...   (PID n belongs to worker#n)
+stop_unfinished_workers() {
+  local log_dir="$1" i pid
+  shift
+  local -a all=("$@") targets=()
+  for ((i = 0; i < ${#all[@]}; i++)); do
+    if [ "$(cat "$log_dir/worker-$((i + 1)).status" 2>/dev/null)" != "0" ]; then
+      targets+=("${all[$i]}")
+    fi
+  done
+  if [ "${#targets[@]}" -eq 0 ]; then
+    return 0
+  fi
+  log "fail-fast: stopping ${#targets[@]} unfinished worker(s)"
+  for pid in "${targets[@]}"; do
+    # Freeze the subshell first so it cannot print "Terminated" for its killed child;
+    # SIGKILL also ends a stopped process.
+    kill -STOP "$pid" 2>/dev/null || true
+    pkill -TERM -P "$pid" 2>/dev/null || true
+    kill -KILL "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+  done
+}
+
+# Poll workers every POLL_SECONDS; on the first failure stop the siblings and return 1.
+# Contract: PID n belongs to worker#n, which writes its exit code to LOG_DIR/worker-n.status.
+# Usage: wait_workers_fail_fast LOG_DIR POLL_SECONDS PID...
+wait_workers_fail_fast() {
+  local log_dir="$1" poll="$2" i rc status_file pending
+  shift 2
+  local -a wpids=("$@")
+  while :; do
+    pending=0
+    for ((i = 0; i < ${#wpids[@]}; i++)); do
+      status_file="$log_dir/worker-$((i + 1)).status"
+      rc="$(cat "$status_file" 2>/dev/null)" || rc=""
+      if [ -z "$rc" ]; then
+        if kill -0 "${wpids[$i]}" 2>/dev/null; then
+          pending=1
+          continue
+        fi
+        # Liveness is checked before this re-read: once the process is gone its status file is
+        # final, so a worker that finished between the two reads is not mistaken for a failure.
+        rc="$(cat "$status_file" 2>/dev/null)" || rc=""
+      fi
+      if [ "$rc" != "0" ]; then
+        err "worker#$((i + 1)) failed (see $log_dir/worker-$((i + 1)).log)"
+        stop_unfinished_workers "$log_dir" "${wpids[@]}"
+        return 1
+      fi
+    done
+    if [ "$pending" -eq 0 ]; then
+      wait "${wpids[@]}" 2>/dev/null || true
+      return 0
+    fi
+    sleep "$poll"
+  done
+}
+
 ensure_key_file() {
   local key_file="$1"
   if [ -z "$key_file" ] || [ ! -f "$key_file" ] || [ -L "$key_file" ]; then
@@ -304,6 +365,63 @@ fi
 WORKER_SCRIPT
 }
 
+self_test_fail_fast() {
+  local fail=0 dir rc t0 slow failing child ok_fast ok_slow crashed
+  dir="$(mktemp -d)"
+
+  ( sleep 60; : ) & slow=$!
+  ( echo 1 > "$dir/worker-2.status"; exit 1 ) & failing=$!
+  child=""
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    child="$(pgrep -P "$slow" 2>/dev/null | head -n 1)"
+    if [ -n "$child" ]; then break; fi
+    sleep 0.1
+  done
+  t0=$SECONDS
+  wait_workers_fail_fast "$dir" 0.2 "$slow" "$failing" > /dev/null 2> "$dir/err.txt"
+  rc=$?
+  if [ "$rc" -eq 0 ]; then
+    err "self-test: fail-fast returned success although a worker failed"
+    fail=1
+  fi
+  if [ $((SECONDS - t0)) -ge 20 ]; then
+    err "self-test: fail-fast kept waiting for the still-running sibling worker"
+    fail=1
+  fi
+  if ! grep -qF "worker#2 failed (see $dir/worker-2.log)" "$dir/err.txt"; then
+    err "self-test: fail-fast did not report 'worker#2 failed (see ...)'"
+    fail=1
+  fi
+  if kill -0 "$slow" 2>/dev/null; then
+    err "self-test: fail-fast left the sibling worker running"
+    kill -KILL "$slow" 2>/dev/null || true
+    fail=1
+  fi
+  if [ -n "$child" ] && kill -0 "$child" 2>/dev/null; then
+    err "self-test: fail-fast left the sibling worker's child process running"
+    kill -KILL "$child" 2>/dev/null || true
+    fail=1
+  fi
+
+  rm -f "$dir"/worker-*.status
+  ( echo 0 > "$dir/worker-1.status" ) & ok_fast=$!
+  ( sleep 1; echo 0 > "$dir/worker-2.status" ) & ok_slow=$!
+  if ! wait_workers_fail_fast "$dir" 0.2 "$ok_fast" "$ok_slow" > /dev/null 2> "$dir/err.txt"; then
+    err "self-test: fail-fast rejected workers that all succeeded"
+    fail=1
+  fi
+
+  rm -f "$dir"/worker-*.status
+  ( exit 3 ) & crashed=$!
+  if wait_workers_fail_fast "$dir" 0.2 "$crashed" > /dev/null 2> "$dir/err.txt"; then
+    err "self-test: fail-fast accepted a worker that died without recording success"
+    fail=1
+  fi
+
+  rm -rf "$dir"
+  return "$fail"
+}
+
 run_self_test() {
   local fail=0 tmp rc
   for bad in 'bang-2' 'user@bang-2.example.internal' 'demo' 'prod-worker' 'worker.demo.internal' 'worker-1@prod.example.internal'; do
@@ -377,6 +495,7 @@ run_self_test() {
     fi
   done
   rm -rf "$tmp"
+  self_test_fail_fast || fail=1
   if [ "$fail" -eq 0 ]; then
     echo 'fleet-attest self-test: OK'
     return 0
@@ -543,10 +662,7 @@ run_main() {
     fi
   done
   if [ "$LOCAL_ONLY" -ne 1 ]; then
-    local pid
-    for pid in "${pids[@]}"; do
-      wait "$pid" || true
-    done
+    wait_workers_fail_fast "$LOG_DIR" 2 "${pids[@]}" || exit 1
   fi
   for ((idx = 0; idx < W; idx++)); do
     status_file="$LOG_DIR/worker-$((idx + 1)).status"

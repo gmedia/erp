@@ -1,4 +1,6 @@
 <x-mail::message>
+    {{-- Markdown body: 4+ leading spaces render as a code block, so it must stay unindented. --}}
+    {{-- blade-formatter-disable --}}
 # New approval request
 
 Hello {{ $approver->name }},
@@ -14,4 +16,5 @@ Review request
 
 Thanks,<br>
 {{ config('app.name') }}
+{{-- blade-formatter-enable --}}
 </x-mail::message>
