@@ -373,7 +373,7 @@ class ItgcAuditPackageGenerator
         foreach ($employees as $employee) {
             $employment = $employee->employments->first();
             $terminationDate = $employment?->termination_date;
-            $status = strtolower(trim((string) ($employment?->employment_status ?? '')));
+            $status = strtolower(trim((string) ($employment->employment_status ?? '')));
             $isTerminated = ($terminationDate !== null && ! $terminationDate->isFuture())
                 || in_array($status, self::TERMINATED_STATUSES, true);
 
@@ -395,10 +395,10 @@ class ItgcAuditPackageGenerator
                 'employee_id' => $employee->employee_id,
                 'employee_name' => $employee->name,
                 'email' => $employee->email,
-                'company_id' => $employment?->company_id ?? '',
-                'branch_id' => $employment?->branch_id ?? '',
+                'company_id' => $employment->company_id ?? '',
+                'branch_id' => $employment->branch_id ?? '',
                 'user_id' => $employee->user_id ?? '',
-                'employment_status' => $employment?->employment_status ?? '',
+                'employment_status' => $employment->employment_status ?? '',
                 'termination_date' => $terminationDate?->toDateString() ?? '',
                 'is_terminated' => $isTerminated ? 'yes' : 'no',
                 'assigned_permission_count' => $employee->permissions->count(),
@@ -617,7 +617,7 @@ class ItgcAuditPackageGenerator
                     $unbalancedEntries[] = [
                         'entry_id' => $entry->id,
                         'entry_number' => (string) $entry->entry_number,
-                        'entry_date' => $entry->entry_date?->toDateString(),
+                        'entry_date' => $entry->entry_date->toDateString(),
                         'total_debit' => $entryDebit,
                         'total_credit' => $entryCredit,
                         'difference' => bcsub($entryDebit, $entryCredit, 2),
@@ -656,7 +656,7 @@ class ItgcAuditPackageGenerator
 
                 $unique = array_map('intval', array_keys($counts));
                 sort($unique, SORT_NUMERIC);
-                $expected = $unique === [] ? 1 : $unique[0];
+                $expected = $unique[0];
 
                 foreach ($unique as $sequence) {
                     if ($sequence > $expected) {
@@ -785,7 +785,7 @@ class ItgcAuditPackageGenerator
                 'constituent_book_codes' => $constituentBooks,
             ];
 
-            if (! $currentlyClosed || $closing->closed_at === null) {
+            if (! $currentlyClosed) {
                 continue;
             }
 
@@ -799,7 +799,7 @@ class ItgcAuditPackageGenerator
                 }
 
                 $entryDate = $entry->entry_date;
-                if ($entryDate === null || ! $this->dateFallsInClosing($closing, $entryDate, $fiscalYear)) {
+                if (! $this->dateFallsInClosing($closing, $entryDate, $fiscalYear)) {
                     continue;
                 }
 
@@ -895,20 +895,14 @@ class ItgcAuditPackageGenerator
 
         if ($userIds !== [] || $emails !== []) {
             $baseQuery = SecurityLog::query()->where(function (Builder $query) use ($userIds, $emails): void {
-                if ($userIds !== []) {
-                    $query->whereIn('user_id', $userIds);
-                }
+                $query->whereIn('user_id', $userIds);
 
                 if ($emails !== []) {
                     $emailCondition = function (Builder $emailQuery) use ($emails): void {
                         $emailQuery->whereNull('user_id')->whereIn('attempted_email', $emails);
                     };
 
-                    if ($userIds !== []) {
-                        $query->orWhere($emailCondition);
-                    } else {
-                        $query->where($emailCondition);
-                    }
+                    $query->orWhere($emailCondition);
                 }
             });
 
@@ -932,7 +926,7 @@ class ItgcAuditPackageGenerator
                     'id' => $log->id,
                     'event' => $log->event,
                     'user_id' => $log->user_id,
-                    'created_at' => $log->created_at?->toIso8601String(),
+                    'created_at' => $log->created_at->toIso8601String(),
                 ])
                 ->values()
                 ->all();
