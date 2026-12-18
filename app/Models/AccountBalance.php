@@ -20,6 +20,10 @@ use Illuminate\Support\Carbon;
  * @property numeric $opening_balance
  * @property numeric $debit_total
  * @property numeric $credit_total
+ * @property numeric $regular_debit_total
+ * @property numeric $regular_credit_total
+ * @property numeric $closing_debit_total
+ * @property numeric $closing_credit_total
  * @property numeric $closing_balance
  * @property numeric $movement
  * @property Carbon|null $last_recalculated_at
@@ -73,6 +77,10 @@ class AccountBalance extends Model
         'opening_balance',
         'debit_total',
         'credit_total',
+        'regular_debit_total',
+        'regular_credit_total',
+        'closing_debit_total',
+        'closing_credit_total',
         'closing_balance',
         'movement',
         'last_recalculated_at',
@@ -89,6 +97,10 @@ class AccountBalance extends Model
         'opening_balance' => 'decimal:2',
         'debit_total' => 'decimal:2',
         'credit_total' => 'decimal:2',
+        'regular_debit_total' => 'decimal:2',
+        'regular_credit_total' => 'decimal:2',
+        'closing_debit_total' => 'decimal:2',
+        'closing_credit_total' => 'decimal:2',
         'closing_balance' => 'decimal:2',
         'movement' => 'decimal:2',
         'last_recalculated_at' => 'datetime',

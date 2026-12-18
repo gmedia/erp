@@ -5,6 +5,7 @@ namespace App\Actions\PeriodClosings;
 use App\Actions\AccountingPosting\ReverseDocumentJournalAction;
 use App\Models\JournalEntry;
 use App\Models\PeriodClosing;
+use App\Services\Accounting\GlPeriodicBalanceRollupService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -40,6 +41,8 @@ class ReopenPeriodAction
                 'reopened_by' => auth()->id(),
                 'reopened_at' => now(),
             ]);
+
+            app(GlPeriodicBalanceRollupService::class)->invalidateForClosing($periodClosing);
 
             return $periodClosing->refresh()->load([
                 'fiscalYear',
