@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property string $ulid
  * @property int|null $company_id
+ * @property string $book_code
  * @property int $fiscal_year_id
  * @property string $entry_number
  * @property Carbon $entry_date
@@ -76,12 +77,20 @@ class JournalEntry extends Model
     use LogsFinancialActivity;
 
     /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'book_code' => 'STATUTORY',
+    ];
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>
      */
     protected $fillable = [
         'company_id',
+        'book_code',
         'fiscal_year_id',
         'entry_number',
         'entry_date',

@@ -15,6 +15,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property string $ulid
  * @property int|null $company_id
+ * @property string $book_code
  * @property int $fiscal_year_id
  * @property int|null $period_month
  * @property int $period_year
@@ -68,6 +69,13 @@ class PeriodClosing extends Model
     use AssignsCompanyId, HasFactory, HasPublicUlid, LogsFinancialActivity;
 
     /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'book_code' => 'STATUTORY',
+    ];
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>
@@ -88,6 +96,7 @@ class PeriodClosing extends Model
         'reopened_at',
         'created_by',
         'company_id',
+        'book_code',
     ];
 
     /**

@@ -12,6 +12,7 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property int|null $company_id
+ * @property string $book_code
  * @property int $account_id
  * @property int $fiscal_year_id
  * @property int $period_month
@@ -53,6 +54,13 @@ class AccountBalance extends Model
     use AssignsCompanyId, HasFactory;
 
     /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'book_code' => 'STATUTORY',
+    ];
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>
@@ -69,6 +77,7 @@ class AccountBalance extends Model
         'movement',
         'last_recalculated_at',
         'company_id',
+        'book_code',
     ];
 
     /**

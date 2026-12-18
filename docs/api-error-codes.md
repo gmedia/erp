@@ -860,3 +860,40 @@ Endpoint: `GET`/`POST /api/supplier-bill-ocr-jobs`, `GET /api/supplier-bill-ocr-
 | `ap_ocr.upstream_error` | 502 | `ApOcrManager::extract` | The AP OCR upstream request failed. |
 
 Kunci pesan ada di `lang/{en,id}/ap_ocr.json`.
+
+## Daftar error_code v3.0.0 (Tracks 9A, 9B, 9C)
+
+Kode berikut dipesan lebih awal agar gelombang implementasi `v3.0.0` tidak bertabrakan;
+endpoint final diisi saat modul terkait diimplementasikan.
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `accounting_book.statutory_protected` | 422 | TBD (T9A) | The STATUTORY accounting book is protected and cannot be modified or deleted. |
+| `accounting_book.invalid_extension_base` | 422 | TBD (T9A) | An extension accounting book must reference STATUTORY or a leading book in the same company. |
+| `accounting_book.has_journal_entries` | 422 | TBD (T9A) | Cannot delete an accounting book that still has journal entries. |
+| `period_closing.dependent_extension_book_closed` | 422 | TBD (T9A) | A dependent extension book period is closed; reopen it first. |
+| `period_closing.base_leading_book_not_closed` | 422 | TBD (T9A) | The base leading book period must be closed before closing an extension book. |
+| `journal_entry.book_code_immutable` | 422 | TBD (T9A) | Journal entry book_code cannot be changed after creation. |
+| `lease.not_draft` | 422 | TBD (T9A) | Only draft leases can be modified. |
+| `lease.already_posted` | 422 | TBD (T9A) | The lease has already been posted. |
+| `lease.invalid_status_transition` | 422 | TBD (T9A) | The lease status transition is not allowed. |
+| `lease.exempt_cannot_capitalize` | 422 | TBD (T9A) | An exempt lease cannot be capitalized. |
+| `lease.period_locked` | 422 | TBD (T9A) | The lease period is locked. |
+| `ic_inventory.same_company_forbidden` | 422 | TBD (T9B) | Intercompany inventory transactions require two different companies. |
+| `ic_inventory.locked_by_consolidation` | 422 | TBD (T9B) | The intercompany inventory transaction is locked by a consolidation run. |
+| `finite_crp.zero_effective_capacity` | 422 | TBD (T9B) | Effective capacity is zero; finite CRP cannot be scheduled. |
+| `finite_crp.horizon_exceeded` | 422 | TBD (T9B) | The finite CRP run exceeds the planning horizon. |
+| `finite_crp.run_already_applied` | 422 | TBD (T9B) | The finite CRP run has already been applied. |
+| `manufacturing.by_product_exceeds_joint_pool` | 422 | TBD (T9B) | By-product allocation exceeds the joint cost pool. |
+| `manufacturing.zero_total_output_yield` | 422 | TBD (T9B) | Total output yield must be greater than zero. |
+| `manufacturing.invalid_output_allocation_sum` | 422 | TBD (T9B) | Output allocation percentages must sum to 100. |
+| `plm_eco.not_draft` | 422 | TBD (T9C) | Only draft engineering change orders can be modified. |
+| `plm_eco.not_approved` | 422 | TBD (T9C) | The engineering change order must be approved. |
+| `plm_eco.effective_date_in_future` | 422 | TBD (T9C) | The effective date cannot be in the future. |
+| `plm_eco.active_version_conflict` | 422 | TBD (T9C) | Another active version conflicts with this change. |
+| `plm_eco.bom_cycle_detected` | 422 | TBD (T9C) | The bill of materials contains a cycle. |
+| `mes.idempotency_payload_conflict` | 409 | TBD (T9C) | The idempotency key was already used with a different payload. |
+| `mes.invalid_operation_state` | 422 | TBD (T9C) | The operation is not in a valid state for this action. |
+| `mes.invalid_gs1_lot` | 422 | TBD (T9C) | The GS1 lot identifier is invalid. |
+| `itgc_audit.archive_not_ready` | 422 | TBD (T9C) | The audit archive is not ready for export. |
+| `itgc_audit.package_not_found` | 404 | TBD (T9C) | The audit package was not found. |

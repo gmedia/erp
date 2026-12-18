@@ -36,8 +36,15 @@ function seededMenuDisplayNames(): array
 function localeMenuTranslations(string $file): array
 {
     $decoded = LocaleCatalog::load(basename($file, '.json'));
+    $menus = is_array($decoded['menu'] ?? null) ? $decoded['menu'] : [];
 
-    return $decoded['menu'] ?? [];
+    foreach ($decoded as $key => $value) {
+        if (is_string($key) && str_starts_with($key, 'menu.') && is_string($value)) {
+            $menus[substr($key, 5)] = $value;
+        }
+    }
+
+    return $menus;
 }
 
 test('english menu translations match seeded menu display names exactly', function () {
