@@ -75,11 +75,31 @@ return new class extends Seeder
             ['name' => 'Produk Olahan Kelapa Sawit'],
             ['description' => 'Produk hilir fraksinasi minyak sawit mentah'],
         );
+        $this->backdateCategory($category);
 
         $products = $this->products($category, $unit, $branch, (int) $companyId);
         $version = $this->bom($products, $branch, (int) $companyId);
         $order = $this->productionOrder($products, $version, $branch, $warehouse, $unit, (int) $companyId);
         $this->orderOutputs($products, $order, (int) $companyId);
+    }
+
+    /**
+     * Seeder drop-in ini berjalan setelah seeder transaksi yang memundurkan tanggal jurnal, jadi
+     * kategori baru (created_at = sekarang) melanggar invarian "master dibuat sebelum transaksi
+     * pertama". Kategori dimundurkan ke titik yang sama dengan DemoWmsBinWaveSeeder; baris lama
+     * yang terlanjur lebih baru dari titik itu ikut dibetulkan agar seed ulang pada DB yang sudah
+     * ada tetap idempoten.
+     */
+    private function backdateCategory(ProductCategory $category): void
+    {
+        $moment = Carbon::today()->subMonths(14)->setTime(8, 0);
+        $createdLate = $category->created_at !== null && $category->created_at->gt($moment);
+
+        if (! $category->wasRecentlyCreated && ! $createdLate) {
+            return;
+        }
+
+        $category->forceFill(['created_at' => $moment, 'updated_at' => $moment])->save();
     }
 
     /**
