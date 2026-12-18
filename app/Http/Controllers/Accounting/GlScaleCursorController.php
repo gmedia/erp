@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Support\Accounting\BookQueryScope;
 use App\Support\Company\CompanyQueryScope;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -101,34 +102,28 @@ class GlScaleCursorController extends Controller
             });
         }
 
-        $rows = $query
+        $query
             ->orderBy('journal_entries.entry_date')
             ->orderBy('journal_entries.id')
-            ->orderBy('journal_entry_lines.id')
-            ->limit($perPage + 1)
-            ->get([
-                'journal_entry_lines.id as line_id',
-                'journal_entry_lines.journal_entry_id as entry_id',
-                'journal_entry_lines.account_id',
-                'journal_entry_lines.branch_id',
-                'journal_entry_lines.department_id',
-                'journal_entry_lines.debit',
-                'journal_entry_lines.credit',
-                'journal_entry_lines.memo',
-                'journal_entries.entry_number',
-                'journal_entries.entry_date',
-                'journal_entries.status',
-                'journal_entries.book_code',
-                'journal_entries.description',
-            ]);
+            ->orderBy('journal_entry_lines.id');
 
-        $hasMore = $rows->count() > $perPage;
+        $columns = [
+            'journal_entry_lines.id as line_id',
+            'journal_entry_lines.journal_entry_id as entry_id',
+            'journal_entry_lines.account_id',
+            'journal_entry_lines.branch_id',
+            'journal_entry_lines.department_id',
+            'journal_entry_lines.debit',
+            'journal_entry_lines.credit',
+            'journal_entry_lines.memo',
+            'journal_entries.entry_number',
+            'journal_entries.entry_date',
+            'journal_entries.status',
+            'journal_entries.book_code',
+            'journal_entries.description',
+        ];
 
-        if ($hasMore) {
-            $rows = $rows->slice(0, $perPage)->values();
-        }
-
-        $data = $rows->map(static fn (object $row): array => [
+        $mapRow = static fn (object $row): array => [
             'id' => (int) $row->line_id,
             'journal_entry_id' => (int) $row->entry_id,
             'entry_number' => $row->entry_number,
@@ -142,24 +137,15 @@ class GlScaleCursorController extends Controller
             'debit' => (string) $row->debit,
             'credit' => (string) $row->credit,
             'memo' => $row->memo,
-        ])->values()->all();
+        ];
 
-        $lastRow = $rows->last();
+        $buildNextCursor = static fn (object $lastRow): array => [
+            'cursor_date' => (string) $lastRow->entry_date,
+            'cursor_entry_id' => (int) $lastRow->entry_id,
+            'cursor_line_id' => (int) $lastRow->line_id,
+        ];
 
-        return response()->json([
-            'data' => $data,
-            'meta' => [
-                'per_page' => $perPage,
-                'has_more' => $hasMore,
-                'next_cursor' => $hasMore && $lastRow !== null
-                    ? [
-                        'cursor_date' => (string) $lastRow->entry_date,
-                        'cursor_entry_id' => (int) $lastRow->entry_id,
-                        'cursor_line_id' => (int) $lastRow->line_id,
-                    ]
-                    : null,
-            ],
-        ]);
+        return $this->paginateKeyset($query, $perPage, $columns, $mapRow, $buildNextCursor);
     }
 
     public function stockMovements(Request $request): JsonResponse
@@ -231,39 +217,33 @@ class GlScaleCursorController extends Controller
             });
         }
 
-        $rows = $query
+        $query
             ->orderBy('stock_movements.moved_at')
-            ->orderBy('stock_movements.id')
-            ->limit($perPage + 1)
-            ->get([
-                'stock_movements.id',
-                'stock_movements.company_id',
-                'stock_movements.product_id',
-                'stock_movements.warehouse_id',
-                'stock_movements.warehouse_bin_id',
-                'stock_movements.movement_type',
-                'stock_movements.quantity_in',
-                'stock_movements.quantity_out',
-                'stock_movements.balance_after',
-                'stock_movements.unit_cost',
-                'stock_movements.average_cost_after',
-                'stock_movements.reference_type',
-                'stock_movements.reference_id',
-                'stock_movements.reference_number',
-                'stock_movements.notes',
-                'stock_movements.moved_at',
-                'stock_movements.created_by',
-                'stock_movements.created_at',
-                'stock_movements.updated_at',
-            ]);
+            ->orderBy('stock_movements.id');
 
-        $hasMore = $rows->count() > $perPage;
+        $columns = [
+            'stock_movements.id',
+            'stock_movements.company_id',
+            'stock_movements.product_id',
+            'stock_movements.warehouse_id',
+            'stock_movements.warehouse_bin_id',
+            'stock_movements.movement_type',
+            'stock_movements.quantity_in',
+            'stock_movements.quantity_out',
+            'stock_movements.balance_after',
+            'stock_movements.unit_cost',
+            'stock_movements.average_cost_after',
+            'stock_movements.reference_type',
+            'stock_movements.reference_id',
+            'stock_movements.reference_number',
+            'stock_movements.notes',
+            'stock_movements.moved_at',
+            'stock_movements.created_by',
+            'stock_movements.created_at',
+            'stock_movements.updated_at',
+        ];
 
-        if ($hasMore) {
-            $rows = $rows->slice(0, $perPage)->values();
-        }
-
-        $data = $rows->map(static fn (object $row): array => [
+        $mapRow = static fn (object $row): array => [
             'id' => (int) $row->id,
             'company_id' => $row->company_id !== null ? (int) $row->company_id : null,
             'product_id' => (int) $row->product_id,
@@ -283,23 +263,14 @@ class GlScaleCursorController extends Controller
             'created_by' => $row->created_by !== null ? (int) $row->created_by : null,
             'created_at' => $row->created_at !== null ? (string) $row->created_at : null,
             'updated_at' => $row->updated_at !== null ? (string) $row->updated_at : null,
-        ])->values()->all();
+        ];
 
-        $lastRow = $rows->last();
+        $buildNextCursor = static fn (object $lastRow): array => [
+            'cursor_date' => (string) $lastRow->moved_at,
+            'cursor_id' => (int) $lastRow->id,
+        ];
 
-        return response()->json([
-            'data' => $data,
-            'meta' => [
-                'per_page' => $perPage,
-                'has_more' => $hasMore,
-                'next_cursor' => $hasMore && $lastRow !== null
-                    ? [
-                        'cursor_date' => (string) $lastRow->moved_at,
-                        'cursor_id' => (int) $lastRow->id,
-                    ]
-                    : null,
-            ],
-        ]);
+        return $this->paginateKeyset($query, $perPage, $columns, $mapRow, $buildNextCursor);
     }
 
     private function resolvePerPage(Request $request): int
@@ -311,5 +282,44 @@ class GlScaleCursorController extends Controller
         }
 
         return max(1, min(500, (int) $raw));
+    }
+
+    /**
+     * Ambil satu halaman keyset: baca `$perPage + 1` baris untuk mengetahui apakah masih ada halaman
+     * berikutnya (tanpa `COUNT(*)` maupun `OFFSET`), lalu bentuk envelope `data` + `meta` yang seragam.
+     *
+     * `$query` wajib sudah memuat filter, kondisi cursor, dan `ORDER BY` kunci keyset.
+     *
+     * @param  list<string>  $columns
+     * @param  callable(object): array<string, mixed>  $mapRow  Membentuk satu baris respons dari baris DB.
+     * @param  callable(object): array<string, int|string>  $buildNextCursor  Menerima baris terakhir halaman ini.
+     */
+    private function paginateKeyset(
+        Builder $query,
+        int $perPage,
+        array $columns,
+        callable $mapRow,
+        callable $buildNextCursor,
+    ): JsonResponse {
+        $rows = $query->limit($perPage + 1)->get($columns);
+
+        $hasMore = $rows->count() > $perPage;
+
+        if ($hasMore) {
+            $rows = $rows->slice(0, $perPage)->values();
+        }
+
+        $data = $rows->map($mapRow)->values()->all();
+
+        $lastRow = $rows->last();
+
+        return response()->json([
+            'data' => $data,
+            'meta' => [
+                'per_page' => $perPage,
+                'has_more' => $hasMore,
+                'next_cursor' => $hasMore && $lastRow !== null ? $buildNextCursor($lastRow) : null,
+            ],
+        ]);
     }
 }
