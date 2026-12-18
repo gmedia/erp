@@ -1,0 +1,75 @@
+{
+    "schema_version": 2,
+    "repository": "gmedia/erp",
+    "base_ref": "refs/heads/main",
+    "merge_base_sha": "609e749f265db8bca8c2d3aa6b2698341d3ce9f9",
+    "head_sha": "4e34a03ef67b620142c9abbcefb10fb969c117bc",
+    "tree_sha": "e14101fc100214b0e0cfc9b659545716408b9464",
+    "generated_at_utc": "2026-12-18T07:02:01Z",
+    "tier": "core_additive",
+    "attest_tier": "core_additive",
+    "e2e_mode": "selective",
+    "attest_e2e_mode": "selective",
+    "pest_groups": [
+        "architecture",
+        "demo-integrity",
+        "finite-crp",
+        "locale",
+        "migrations",
+        "permissions",
+        "route-permission-scan",
+        "ulid"
+    ],
+    "e2e_dirs": [],
+    "e2e_smoke_specs": [
+        "tests/e2e/misc/login-dashboard.spec.ts",
+        "tests/e2e/misc/i18n-shell-id.spec.ts"
+    ],
+    "coverage_xml_sha256": "5ad759a39da3b9c8adbc8848a7a127fe8fdc385d5c977732dc3c1aafc3dc65cf",
+    "coverage_gz_sha256": "781da195d32bb1ea89e2feff6b94cff153fd83087c7bbaeed38cc7555056e390",
+    "gates": {
+        "quality": {
+            "duster_lint": "pass",
+            "date_schemas": "pass",
+            "composer_validate": "pass",
+            "blade_formatter": "pass",
+            "format_check": "pass",
+            "lint": "pass",
+            "phpstan": "pass",
+            "types": "pass",
+            "check_menu_icons": "pass",
+            "check_raw_colors": "pass",
+            "check_formatters": "pass",
+            "check_backend_lang_keys": "pass",
+            "check_filter_labels": "pass",
+            "check_duplication": "pass",
+            "npm_build": "pass",
+            "mobile_sync": "pass",
+            "migrate_fresh_seed": "pass"
+        },
+        "pest": {
+            "groups_executed": [
+                "architecture",
+                "demo-integrity",
+                "finite-crp",
+                "locale",
+                "migrations",
+                "permissions",
+                "route-permission-scan",
+                "ulid"
+            ],
+            "tests_passed": 920,
+            "tests_failed": 0,
+            "coverage_statements_total": 98003
+        },
+        "e2e": {
+            "specs_executed": [
+                "tests/e2e/misc/i18n-shell-id.spec.ts",
+                "tests/e2e/misc/login-dashboard.spec.ts"
+            ],
+            "tests_passed": 13,
+            "tests_failed": 0,
+            "tests_flaky": 0
+        }
+    }
+}
