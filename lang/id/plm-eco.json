@@ -1,0 +1,9 @@
+{
+    "plm_eco.not_draft": "Hanya engineering change order berstatus draft yang dapat diubah.",
+    "plm_eco.not_approved": "Engineering change order harus berstatus disetujui.",
+    "plm_eco.effective_date_in_future": "Tanggal berlaku tidak boleh berada di masa depan.",
+    "plm_eco.active_version_conflict": "Versi aktif lain bentrok dengan perubahan ini.",
+    "plm_eco.bom_cycle_detected": "Bill of materials mengandung siklus.",
+    "plm_eco.invalid_status": "Aksi ini tidak diizinkan untuk status engineering change order saat ini.",
+    "plm_eco.invalid_reference": "Nilai :attribute yang dipilih tidak valid."
+}
