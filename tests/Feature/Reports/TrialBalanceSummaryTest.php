@@ -5,6 +5,7 @@ use App\Models\Branch;
 use App\Models\FiscalYear;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryLine;
+use App\Models\LeaseScheduleJournal;
 use App\Models\PosCashMovement;
 use App\Models\PosOrder;
 use App\Models\PosRefund;
@@ -57,6 +58,8 @@ beforeEach(function () {
     PosStockVariance::query()->whereIn('resolution_journal_entry_id', $demoEntryIds)->update(['resolution_journal_entry_id' => null]);
     // Lepaskan FK RESTRICT tautan jurnal giro mundur agar jurnal bisa dihapus.
     PostDatedCheckJournal::query()->whereIn('journal_entry_id', $demoEntryIds)->delete();
+    // Lepaskan FK RESTRICT tautan jurnal sewa PSAK 73 agar jurnal demo bisa dihapus.
+    LeaseScheduleJournal::query()->whereIn('journal_entry_id', $demoEntryIds)->delete();
     JournalEntryLine::whereIn('journal_entry_id', $demoEntryIds)->delete();
     JournalEntry::whereIn('id', $demoEntryIds)->delete();
 });

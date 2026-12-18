@@ -908,8 +908,6 @@ invariant('W7-15 employee demo codes start at EMP-000001 and are sequential', fu
 // PR432 — seed di atas data demo lama (email karyawan `main` masih `manager.hr@` dst.)
 // tidak boleh membuat baris karyawan kedua: satu user_id = satu karyawan demo.
 test('PR432 re-seeding over the main-branch employee emails does not duplicate employees', function () {
-    seedDemoData();
-
     $before = DB::table('employees')->count();
     $legacyEmails = [
         'hendra.wijaya@example.com' => 'manager.hr@example.com',
@@ -939,8 +937,6 @@ test('PR432 re-seeding over the main-branch employee emails does not duplicate e
 // PR432 — supplier demo tidak boleh ganda saat seed ulang di atas data demo `main`
 // (email supplier berubah antar versi seed; nama perusahaan tetap).
 test('PR432 re-seeding does not duplicate demo supplier names', function () {
-    seedDemoData();
-
     // Simulasikan supplier demo yang di-seed versi `main` (email lain, nama sama).
     DB::table('suppliers')
         ->where('name', 'PT Sumber Makmur Sejahtera')
@@ -2112,8 +2108,6 @@ invariant('W7-17 review visual butir 4: demo product, asset and stock names are 
 // PR432 — user demo (lewat email karyawan) harus tetap punya izin penuh, baik pada seed segar
 // maupun seed di atas data demo lama (email karyawan `main` masih `manager.hr@` dst.).
 test('PR432 demo users keep their permissions after seeding over legacy employee emails', function () {
-    seedDemoData();
-
     $legacyEmails = [
         'hendra.wijaya@example.com' => 'manager.hr@example.com',
         'dewi.anggraini@example.com' => 'director.finance@example.com',

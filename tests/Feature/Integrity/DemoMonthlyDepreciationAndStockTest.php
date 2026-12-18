@@ -4,21 +4,20 @@ use App\Models\AssetDepreciationRun;
 use App\Models\JournalEntry;
 use App\Models\StockMovement;
 use App\Support\Demo\DemoCalendar;
-use Database\Seeders\DatabaseSeeder;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\RefreshDatabaseSeededOnce;
 
-use function Pest\Laravel\seed;
+uses(RefreshDatabaseSeededOnce::class)->group('demo-integrity');
 
-uses(RefreshDatabase::class)->group('demo-integrity');
+// Seed is shared across this file's tests; reset migration state so the next file re-migrates.
+afterAll(fn () => RefreshDatabaseState::$migrated = false);
 
 /**
  * Butir 5-6 #571: penyusutan aset tiap bulan dalam jendela 13 bulan berasal dari run
  * terposting (alur aplikasi), dan stok on hand sama dengan jumlah pergerakan stok.
  */
 it('has a posted depreciation run and its journal in every closed month of the 13-month window', function () {
-    seed(DatabaseSeeder::class);
-
     // Run dibuat hanya untuk bulan yang sudah lewat (AssetDepreciationNormalizationSeeder),
     // jadi bulan berjalan dikecualikan dari pemeriksaan ini.
     $closedMonths = collect(DemoCalendar::months())
@@ -45,8 +44,6 @@ it('has a posted depreciation run and its journal in every closed month of the 1
 });
 
 it('keeps stock on hand equal to the sum of stock movements per product and warehouse', function () {
-    seed(DatabaseSeeder::class);
-
     $onHand = StockMovement::query()
         ->select('product_id', 'warehouse_id')
         ->selectRaw('SUM(quantity_in - quantity_out) as on_hand')
