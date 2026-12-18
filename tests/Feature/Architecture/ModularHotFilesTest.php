@@ -4,10 +4,12 @@ use App\Models\Menu;
 use App\Models\Permission;
 use App\Support\I18n\LocaleCatalog;
 use App\Support\I18n\ModularFileLoader;
+use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\MenuSeeder;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Translation\Translator;
 
 uses(RefreshDatabase::class)->group('architecture');
@@ -51,6 +53,24 @@ function modularWrite(string $path, string $contents): void
 function modularJson(array $data): string
 {
     return json_encode($data, JSON_THROW_ON_ERROR);
+}
+
+function modularDemoSeederForPath(string $path): DatabaseSeeder
+{
+    return new class($path) extends DatabaseSeeder
+    {
+        public function __construct(private string $path) {}
+
+        public function runModularDemoSeedersNow(): void
+        {
+            $this->runModularDemoSeeders();
+        }
+
+        protected function modularDemoSeedersPath(): string
+        {
+            return $this->path;
+        }
+    };
 }
 
 test('LocaleCatalog merges root json and module files alphabetically without dropping nested siblings', function () {
@@ -263,8 +283,83 @@ test('PermissionSeeder seeds drop-in permission files idempotently and ignores a
 test('shipped modular seeder directories are present and safe to load', function () {
     expect(is_dir(database_path('seeders/menus')))->toBeTrue()
         ->and(is_dir(database_path('seeders/permissions')))->toBeTrue()
+        ->and(is_dir(database_path('seeders/demo')))->toBeTrue()
         ->and(is_dir(lang_path('en')))->toBeTrue()
         ->and(is_dir(lang_path('id')))->toBeTrue();
+});
+
+test('DatabaseSeeder runs modular demo seeders alphabetically and ignores empty or hidden files', function () {
+    withModularTempDir(function (string $dir) {
+        modularWrite("{$dir}/.gitkeep", '');
+        modularWrite("{$dir}/.hidden.php", "<?php\n\nthrow new RuntimeException('hidden file must not load');\n");
+        modularWrite("{$dir}/nested/10-nested.php", "<?php\n\nthrow new RuntimeException('nested file must not load');\n");
+
+        $seeder = modularDemoSeederForPath($dir);
+        $log = "{$dir}/order.log";
+        $logExport = var_export($log, true);
+
+        $seeder->runModularDemoSeedersNow();
+
+        expect(file_exists($log))->toBeFalse()
+            ->and(DB::table('settings')->where('key', 'modular_demo_probe')->exists())->toBeFalse();
+
+        modularWrite("{$dir}/20-second.php", <<<PHP
+<?php
+
+use Illuminate\\Database\\Seeder;
+
+return new class extends Seeder
+{
+    public function run(): void
+    {
+        file_put_contents({$logExport}, 'second' . PHP_EOL, FILE_APPEND);
+    }
+};
+PHP);
+
+        modularWrite("{$dir}/10-first.php", <<<PHP
+<?php
+
+use Illuminate\\Database\\Seeder;
+use Illuminate\\Support\\Facades\\DB;
+
+return new class extends Seeder
+{
+    public function run(): void
+    {
+        file_put_contents({$logExport}, 'first' . PHP_EOL, FILE_APPEND);
+        DB::table('settings')->updateOrInsert(
+            ['key' => 'modular_demo_probe'],
+            ['group' => 'demo', 'value' => 'first', 'type' => 'string', 'created_at' => now(), 'updated_at' => now()],
+        );
+    }
+};
+PHP);
+
+        $seeder->runModularDemoSeedersNow();
+        $seeder->runModularDemoSeedersNow();
+
+        expect(file_get_contents($log))->toBe("first\nsecond\nfirst\nsecond\n")
+            ->and(DB::table('settings')->where('key', 'modular_demo_probe')->count())->toBe(1)
+            ->and(DB::table('settings')->where('key', 'modular_demo_probe')->value('value'))->toBe('first');
+    });
+});
+
+test('DatabaseSeeder rejects invalid demo seeder filenames and non-Seeder drop-ins', function () {
+    withModularTempDir(function (string $dir) {
+        $seeder = modularDemoSeederForPath($dir);
+
+        modularWrite("{$dir}/10_bad_name.php", "<?php\n\nreturn [];\n");
+
+        expect(fn () => $seeder->runModularDemoSeedersNow())
+            ->toThrow(RuntimeException::class, '10_bad_name.php');
+
+        unlink("{$dir}/10_bad_name.php");
+        modularWrite("{$dir}/10-not-seeder.php", "<?php\n\nreturn [];\n");
+
+        expect(fn () => $seeder->runModularDemoSeedersNow())
+            ->toThrow(RuntimeException::class, '10-not-seeder.php');
+    });
 });
 
 test('LocaleCatalog rejects an unsafe locale instead of touching the filesystem', function () {

@@ -16,6 +16,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use RuntimeException;
 
 class DatabaseSeeder extends Seeder
 {
@@ -304,6 +305,9 @@ class DatabaseSeeder extends Seeder
             DemoCustomFieldPivotSeeder::class,
         ]);
 
+        // Drop-in demo seeders: database/seeders/demo/*.php (anonymous Seeder instances).
+        $this->runModularDemoSeeders();
+
         $this->spreadIdenticalAuditTimestamps();
         $this->renumberDemoJournalEntries($journalIdBoundary);
 
@@ -340,6 +344,49 @@ class DatabaseSeeder extends Seeder
             if ($employee) {
                 $employee->permissions()->sync($allPermissions);
             }
+        }
+    }
+
+    protected function modularDemoSeedersPath(): string
+    {
+        return database_path('seeders/demo');
+    }
+
+    protected function runModularDemoSeeders(): void
+    {
+        $dir = $this->modularDemoSeedersPath();
+
+        if (! is_dir($dir)) {
+            return;
+        }
+
+        $files = array_values(array_filter(glob(rtrim($dir, '/\\') . '/*.php') ?: [], 'is_file'));
+        usort($files, static fn (string $a, string $b): int => strcmp(basename($a), basename($b)));
+
+        foreach ($files as $file) {
+            $basename = basename($file);
+
+            if (preg_match('/\A[a-z0-9][a-z0-9-]*\.php\z/', $basename) !== 1) {
+                throw new RuntimeException("Invalid demo seeder filename [{$basename}] in seeders/demo.");
+            }
+
+            $seeder = require $file;
+
+            if (! $seeder instanceof Seeder) {
+                throw new RuntimeException("Demo seeder file [{$basename}] must return an instance of " . Seeder::class . '.');
+            }
+
+            $context = get_object_vars($this);
+
+            if (isset($context['container'])) {
+                $seeder->setContainer($context['container']);
+            }
+
+            if (isset($context['command'])) {
+                $seeder->setCommand($context['command']);
+            }
+
+            $seeder->__invoke();
         }
     }
 
