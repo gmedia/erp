@@ -1,0 +1,76 @@
+{
+    "schema_version": 2,
+    "repository": "gmedia/erp",
+    "base_ref": "refs/heads/main",
+    "merge_base_sha": "705a2627d7c7d4f9ac310ab9ffccdce91eee8e1b",
+    "head_sha": "6d01484dbd686fe8a6acd7e1c81819027c9d30a1",
+    "tree_sha": "60f80a9b85a213a2db377accbcdd83c08385380f",
+    "generated_at_utc": "2026-12-18T07:30:17Z",
+    "tier": "core_additive",
+    "attest_tier": "core_additive",
+    "e2e_mode": "selective",
+    "attest_e2e_mode": "selective",
+    "pest_groups": [
+        "architecture",
+        "demo-integrity",
+        "leases",
+        "locale",
+        "permissions",
+        "route-permission-scan",
+        "sample-data-seeders"
+    ],
+    "e2e_dirs": [
+        "leases"
+    ],
+    "e2e_smoke_specs": [
+        "tests/e2e/misc/login-dashboard.spec.ts",
+        "tests/e2e/misc/i18n-shell-id.spec.ts"
+    ],
+    "coverage_xml_sha256": "341a4900dcab250b33583eccb67aa2edd1cab1cee76d065d03307cfebba522e5",
+    "coverage_gz_sha256": "8a85cb1f7ab358c95dd73765403661ef4f1f11cef8195afa0e3b6cd86c0c6b09",
+    "gates": {
+        "quality": {
+            "duster_lint": "pass",
+            "date_schemas": "pass",
+            "composer_validate": "pass",
+            "blade_formatter": "pass",
+            "format_check": "pass",
+            "lint": "pass",
+            "phpstan": "pass",
+            "types": "pass",
+            "check_menu_icons": "pass",
+            "check_raw_colors": "pass",
+            "check_formatters": "pass",
+            "check_backend_lang_keys": "pass",
+            "check_filter_labels": "pass",
+            "check_duplication": "pass",
+            "npm_build": "pass",
+            "mobile_sync": "skip",
+            "migrate_fresh_seed": "pass"
+        },
+        "pest": {
+            "groups_executed": [
+                "architecture",
+                "demo-integrity",
+                "leases",
+                "locale",
+                "permissions",
+                "route-permission-scan",
+                "sample-data-seeders"
+            ],
+            "tests_passed": 521,
+            "tests_failed": 0,
+            "coverage_statements_total": 98208
+        },
+        "e2e": {
+            "specs_executed": [
+                "tests/e2e/leases/leases.spec.ts",
+                "tests/e2e/misc/i18n-shell-id.spec.ts",
+                "tests/e2e/misc/login-dashboard.spec.ts"
+            ],
+            "tests_passed": 15,
+            "tests_failed": 0,
+            "tests_flaky": 0
+        }
+    }
+}
