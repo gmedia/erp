@@ -1,0 +1,5 @@
+{
+    "finite_crp.zero_effective_capacity": "Kapasitas efektif nol; penjadwalan CRP terbatas tidak dapat dijalankan.",
+    "finite_crp.horizon_exceeded": "Proses CRP terbatas melampaui horizon perencanaan.",
+    "finite_crp.run_already_applied": "Proses CRP terbatas sudah diterapkan."
+}
