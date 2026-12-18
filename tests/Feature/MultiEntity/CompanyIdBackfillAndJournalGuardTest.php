@@ -448,8 +448,10 @@ describe('Rollback migrasi 000005 dan 000004', function () {
     it('down 000005 -> down 000004 -> up 000004 -> up 000005 berjalan bolak-balik tanpa error', function () {
         $m4 = require database_path('migrations/2026_12_30_000004_add_company_id_to_legacy_core_tables.php');
         $m5 = require database_path('migrations/2026_12_30_000005_backfill_company_id_and_update_period_balance_uniques.php');
+        $mBooks = require database_path('migrations/2027_05_10_000100_create_accounting_books_and_add_book_code_columns.php');
 
         try {
+            $mBooks->down();
             $m5->down();
             $m4->down();
 
@@ -466,6 +468,9 @@ describe('Rollback migrasi 000005 dan 000004', function () {
             }
             if (! Schema::hasIndex('period_closings', 'period_closings_company_unique')) {
                 $m5->up();
+            }
+            if (! Schema::hasTable('accounting_books')) {
+                $mBooks->up();
             }
             RefreshDatabaseState::$migrated = false;
         }

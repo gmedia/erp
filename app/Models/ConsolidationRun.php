@@ -21,6 +21,7 @@ use Illuminate\Support\Carbon;
  * @property int $fiscal_year_id
  * @property Carbon $as_of_date
  * @property int $reporting_currency_id
+ * @property string $book_code
  * @property string $status
  * @property array<int, array<string, mixed>> $rate_snapshots
  * @property array<string, mixed>|null $summary_json
@@ -52,6 +53,13 @@ class ConsolidationRun extends Model
     public const STATUS_LOCKED = 'locked';
 
     /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'book_code' => 'STATUTORY',
+    ];
+
+    /**
      * @var list<string>
      */
     protected $fillable = [
@@ -60,6 +68,7 @@ class ConsolidationRun extends Model
         'fiscal_year_id',
         'as_of_date',
         'reporting_currency_id',
+        'book_code',
         'status',
         'rate_snapshots',
         'summary_json',
