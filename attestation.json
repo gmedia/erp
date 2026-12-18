@@ -1,0 +1,76 @@
+{
+    "schema_version": 2,
+    "repository": "gmedia/erp",
+    "base_ref": "refs/heads/main",
+    "merge_base_sha": "847f84fe4b6702b2900524a3ad15c5ef1f97eb87",
+    "head_sha": "8f617afe5f71a24caa3c855b5b7543519aa1c2ef",
+    "tree_sha": "e7dfc4a1249dd837fd2e4a0498ddf38822a6ff31",
+    "generated_at_utc": "2026-12-18T10:46:19Z",
+    "tier": "core_additive",
+    "attest_tier": "core_additive",
+    "e2e_mode": "selective",
+    "attest_e2e_mode": "selective",
+    "pest_groups": [
+        "architecture",
+        "demo-integrity",
+        "itgc-audit",
+        "locale",
+        "permissions",
+        "route-permission-scan",
+        "sample-data-seeders"
+    ],
+    "e2e_dirs": [
+        "itgc-audit"
+    ],
+    "e2e_smoke_specs": [
+        "tests/e2e/misc/login-dashboard.spec.ts",
+        "tests/e2e/misc/i18n-shell-id.spec.ts"
+    ],
+    "coverage_xml_sha256": "9c928cd7dd5ab0e41f1a9c5b6beb0f82bed3c45768481a0f287569ba6b76e7ee",
+    "coverage_gz_sha256": "6936bf30e8b1ecfbdebb4cce043aca6468667c3395459f1e79a4caa45a63f547",
+    "gates": {
+        "quality": {
+            "duster_lint": "pass",
+            "date_schemas": "pass",
+            "composer_validate": "pass",
+            "blade_formatter": "pass",
+            "format_check": "pass",
+            "lint": "pass",
+            "phpstan": "pass",
+            "types": "pass",
+            "check_menu_icons": "pass",
+            "check_raw_colors": "pass",
+            "check_formatters": "pass",
+            "check_backend_lang_keys": "pass",
+            "check_filter_labels": "pass",
+            "check_duplication": "pass",
+            "npm_build": "pass",
+            "mobile_sync": "pass",
+            "migrate_fresh_seed": "pass"
+        },
+        "pest": {
+            "groups_executed": [
+                "architecture",
+                "demo-integrity",
+                "itgc-audit",
+                "locale",
+                "permissions",
+                "route-permission-scan",
+                "sample-data-seeders"
+            ],
+            "tests_passed": 509,
+            "tests_failed": 0,
+            "coverage_statements_total": 100345
+        },
+        "e2e": {
+            "specs_executed": [
+                "tests/e2e/itgc-audit/itgc-audit.spec.ts",
+                "tests/e2e/misc/i18n-shell-id.spec.ts",
+                "tests/e2e/misc/login-dashboard.spec.ts"
+            ],
+            "tests_passed": 15,
+            "tests_failed": 0,
+            "tests_flaky": 0
+        }
+    }
+}
