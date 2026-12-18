@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import os from 'node:os';
 import path from 'node:path';
+import { apiGet } from '../business-flows/helpers';
 import { login } from '../helpers';
 
 const SHOTS_DIR = path.join(os.homedir(), '.erp-agent', 'shots-669b');
@@ -54,6 +55,42 @@ async function expectContrastingBorder(
         // Border must differ from the faint default input token.
         expect(styles.color).not.toBe(styles.inputColor);
     }
+}
+
+type CustomerInvoiceRow = {
+    amount_due?: string | number | null;
+    customer?: { id?: number | null } | null;
+};
+
+async function openInvoiceCustomerIds(
+    page: Page,
+    status: string,
+): Promise<number[]> {
+    const body = await apiGet<{ data?: CustomerInvoiceRow[] }>(
+        page,
+        `/api/customer-invoices?status=${status}&per_page=100`,
+    );
+    const ids: number[] = [];
+
+    for (const row of body.data ?? []) {
+        const customerId = row.customer?.id;
+        if (typeof customerId === 'number' && Number(row.amount_due) > 0) {
+            ids.push(customerId);
+        }
+    }
+
+    return ids;
+}
+
+async function findCustomerWithPartiallyPaidAndOverdue(
+    page: Page,
+): Promise<number | null> {
+    const [partiallyPaid, overdue] = await Promise.all([
+        openInvoiceCustomerIds(page, 'partially_paid'),
+        openInvoiceCustomerIds(page, 'overdue'),
+    ]);
+
+    return partiallyPaid.find((id) => overdue.includes(id)) ?? null;
 }
 
 test.describe('issue 669 remaining login (locale id)', () => {
@@ -254,6 +291,15 @@ test.describe('issue 669 remaining reports and products (locale id)', () => {
         await setViewport(page, 1440, 900);
         await login(page, undefined, undefined, { requireDashboard: false });
 
+        // Tanpa `customer_id`, halaman memakai pelanggan dengan faktur terbuka
+        // terbanyak (`GetReportDefaultFiltersAction::preferredCustomer()`) yang
+        // bergeser bila spec lain (mis. credit-notes) menambah faktur `sent`.
+        // Pin pelanggan seed yang punya faktur `partially_paid` dan `overdue`.
+        const customerId = await findCustomerWithPartiallyPaidAndOverdue(page);
+        const statementUrl = customerId
+            ? `/reports/customer-statement?customer_id=${customerId}&per_page=100`
+            : '/reports/customer-statement';
+
         const responsePromise = page.waitForResponse(
             (r) =>
                 r.url().includes('/api/reports/customer-statement') &&
@@ -262,7 +308,7 @@ test.describe('issue 669 remaining reports and products (locale id)', () => {
             { timeout: 30000 },
         );
 
-        await page.goto('/reports/customer-statement');
+        await page.goto(statementUrl);
         await responsePromise;
 
         await expect(page.locator('table tbody tr').first()).toBeVisible({
