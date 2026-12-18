@@ -46,12 +46,43 @@ class PostProductionCompletionJournalAction
      */
     public function execute(ProductionOrder $order, string $completionDate, StockMovement $outputMovement): ?JournalEntry
     {
+        $finishedValue = BcMath::round(bcmul((string) $outputMovement->quantity_in, (string) $outputMovement->unit_cost, 6), 2);
+
+        return $this->postCompletion($order, $completionDate, $finishedValue);
+    }
+
+    /**
+     * Jurnal penyelesaian multi-output (co-product/by-product, T9B-PR3 #1683).
+     *
+     * DR Persediaan (11300) = jumlah `round_2(quantity_in x unit_cost)` setiap movement output, sehingga
+     * nilai GL 11300 sama dengan valuasi persediaan. CR WIP (11320) = `material_cost`, CR Overhead
+     * dibebankan (51100) = `overhead_cost`, dan selisih terhadap total biaya diserap ke Varians produksi
+     * (51200) agar total debit = total kredit.
+     *
+     * @param  iterable<int, StockMovement>  $outputMovements
+     */
+    public function executeForMultipleOutputs(ProductionOrder $order, string $completionDate, iterable $outputMovements): ?JournalEntry
+    {
+        $finishedValue = '0.00';
+
+        foreach ($outputMovements as $movement) {
+            $value = BcMath::round(bcmul((string) $movement->quantity_in, (string) $movement->unit_cost, 6), 2);
+            $finishedValue = bcadd($finishedValue, $value, 2);
+        }
+
+        return $this->postCompletion($order, $completionDate, $finishedValue);
+    }
+
+    /**
+     * @param  string  $finishedValue  Nilai output jadi (kuantitas x biaya ledger, sudah dibulatkan 2 desimal).
+     */
+    private function postCompletion(ProductionOrder $order, string $completionDate, string $finishedValue): ?JournalEntry
+    {
         $this->guard->assertPostingDateOpen($completionDate, $order->company_id, $order->branch_id);
 
         $materialCost = bcadd((string) $order->material_cost, '0', 2);
         $overheadCost = bcadd((string) $order->overhead_cost, '0', 2);
         $totalCost = bcadd($materialCost, $overheadCost, 2);
-        $finishedValue = BcMath::round(bcmul((string) $outputMovement->quantity_in, (string) $outputMovement->unit_cost, 6), 2);
         $variance = bcsub($totalCost, $finishedValue, 2);
 
         if (bccomp($totalCost, '0', 2) === 0 && bccomp($finishedValue, '0', 2) === 0) {

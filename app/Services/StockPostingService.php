@@ -17,6 +17,7 @@ use App\Models\PosRefundItem;
 use App\Models\Product;
 use App\Models\ProductionOrder;
 use App\Models\ProductionOrderItem;
+use App\Models\ProductionOrderOutput;
 use App\Models\SalesReturn;
 use App\Models\SalesReturnItem;
 use App\Models\StockAdjustment;
@@ -1137,6 +1138,80 @@ class StockPostingService
     }
 
     /**
+     * Output multi-produk (co-product/by-product, T9B-PR3 #1683): satu movement masuk `production_output`
+     * per baris output ber-`actual_good_qty` > 0 dengan `source_line_id = production_order_outputs.id`
+     * sehingga beberapa output pada satu order tidak saling menimpa. Produk ber-lot/serial memakai
+     * alokasi dokumen `production_order_outputs` per baris output (`lot_code` -> lot_number).
+     *
+     * @param  iterable<int, ProductionOrderOutput>  $outputs
+     * @return list<StockMovement>
+     */
+    public function postProductionOutputs(
+        ProductionOrder $order,
+        string $completionDate,
+        iterable $outputs,
+        ?string $expiryDate = null,
+    ): array {
+        if ($order->target_warehouse_id === null) {
+            throw ApiErrorException::translated(422, 'manufacturing.production_order_no_target_warehouse', 'manufacturing.production_order_no_target_warehouse');
+        }
+
+        $this->assertProductionWarehouseOwned($order, (int) $order->target_warehouse_id);
+
+        $movedAt = Carbon::parse($completionDate)->startOfDay();
+        $this->assertFiscalYearOpen($movedAt);
+
+        $scopes = [];
+        $movements = [];
+
+        foreach ($outputs as $output) {
+            $quantity = BcMath::round((string) $output->actual_good_qty, 2);
+
+            if (bccomp($quantity, '0', 2) <= 0) {
+                continue;
+            }
+
+            $unitCost = BcMath::round((string) $output->allocated_unit_cost, 2);
+            $finishedValue = BcMath::round(bcmul($quantity, $unitCost, 6), 2);
+
+            if (bccomp($unitCost, self::MAX_DECIMAL_15_2, 2) > 0
+                || bccomp($finishedValue, self::MAX_DECIMAL_15_2, 2) > 0) {
+                throw ApiErrorException::translated(422, 'manufacturing.production_order_cost_overflow', 'manufacturing.production_order_cost_overflow');
+            }
+
+            $product = $output->product ?? Product::query()->findOrFail((int) $output->product_id);
+
+            $movement = $this->record([
+                'movement_type' => 'production_output',
+                'reference_type' => ProductionOrder::class,
+                'reference_id' => $order->id,
+                'reference_number' => $order->order_number,
+                'source_line_id' => (int) $output->id,
+                'warehouse_id' => (int) $order->target_warehouse_id,
+                'product_id' => (int) $output->product_id,
+                'quantity_in' => $quantity,
+                'quantity_out' => 0,
+                'unit_cost' => $unitCost,
+                'notes' => $order->notes,
+                'moved_at' => $movedAt,
+                'created_by' => Auth::id(),
+            ], $product);
+
+            $this->recordInboundOutputLots($output, $product, $quantity, $expiryDate);
+            $this->allocateLots($movement, 'inbound', 'production_order_outputs', (int) $output->id);
+
+            $scopes[] = [(int) $output->product_id, (int) $order->target_warehouse_id];
+            $movements[] = $movement;
+        }
+
+        if ($scopes !== []) {
+            $this->rebuildBalances($scopes);
+        }
+
+        return array_map(static fn (StockMovement $movement): StockMovement => $movement->refresh(), $movements);
+    }
+
+    /**
      * Membalik seluruh movement produksi order (T4B-PR3b, #1094): output (bila ada) dibalik lebih dulu,
      * lalu konsumsi material. Lot ikut dibalik lewat reverseLots; saldo dihitung ulang dan ditolak 422
      * bila ada saldo berjalan yang memburuk menjadi negatif. Idempoten per movement asal.
@@ -1911,6 +1986,41 @@ class StockPostingService
     }
 
     /**
+     * Alokasi lot masuk untuk satu baris output multi-produk (`production_order_outputs`) berdasarkan
+     * `lot_code` baris output. Produk tanpa tracking dilewati; lot-tracked tanpa `lot_code` dibiarkan
+     * kosong agar AllocateStockLotsService menolak 422 lot_allocation_required (fail-closed).
+     */
+    private function recordInboundOutputLots(
+        ProductionOrderOutput $output,
+        Product $product,
+        string $quantity,
+        ?string $expiryDate,
+    ): void {
+        DocumentLotAllocation::query()
+            ->where('document_item_type', 'production_order_outputs')
+            ->where('document_item_id', $output->id)
+            ->delete();
+
+        if (! $product->requiresTracking() || $product->usesSerialTracking()) {
+            return;
+        }
+
+        $lotNumber = $output->lot_code;
+
+        if ($lotNumber === null || $lotNumber === '') {
+            return;
+        }
+
+        DocumentLotAllocation::query()->create([
+            'document_item_type' => 'production_order_outputs',
+            'document_item_id' => $output->id,
+            'lot_number' => $lotNumber,
+            'expiry_date' => $expiryDate,
+            'quantity' => $quantity,
+        ]);
+    }
+
+    /**
      * @param  array{lot_number?: string|null, expiry_date?: string|null, serial_numbers?: list<string>}|null  $inboundLotData
      */
     private function recordInboundProductionLots(ProductionOrder $order, string $quantity, ?array $inboundLotData): void
@@ -2055,29 +2165,52 @@ class StockPostingService
 
             $movedAt = $this->reversalMovedAt($original, $trigger);
 
-            $reversal = $this->record([
-                'movement_type' => $reversalType . '_reversal',
-                'reference_type' => $referenceType,
-                'reference_id' => $referenceId,
-                'reference_number' => $original->reference_number,
-                'source_line_id' => $original->source_line_id,
-                'warehouse_id' => $original->warehouse_id,
-                'warehouse_bin_id' => $original->warehouse_bin_id,
-                'product_id' => $original->product_id,
-                'quantity_in' => $this->decimalString((string) $original->quantity_out),
-                'quantity_out' => $this->decimalString((string) $original->quantity_in),
-                'unit_cost' => $original->unit_cost,
-                'notes' => 'Pembalik dokumen dibatalkan',
-                'moved_at' => $movedAt,
-                'created_by' => $createdBy ?? Auth::id(),
-            ], $original->product);
-
-            $this->reverseLots($original, $reversal);
+            $this->recordReversalMovement(
+                $original,
+                $referenceType,
+                $referenceId,
+                $reversalType . '_reversal',
+                $movedAt,
+                $createdBy ?? Auth::id(),
+            );
 
             $scopes[] = [(int) $original->product_id, (int) $original->warehouse_id, $movedAt];
         }
 
         return $scopes;
+    }
+
+    /**
+     * Buat movement pembalik untuk satu movement asli lalu balik alokasi lotnya.
+     */
+    private function recordReversalMovement(
+        StockMovement $original,
+        string $referenceType,
+        int $referenceId,
+        string $reversalType,
+        CarbonInterface $movedAt,
+        int|string|null $createdBy,
+    ): StockMovement {
+        $reversal = $this->record([
+            'movement_type' => $reversalType,
+            'reference_type' => $referenceType,
+            'reference_id' => $referenceId,
+            'reference_number' => $original->reference_number,
+            'source_line_id' => $original->source_line_id,
+            'warehouse_id' => $original->warehouse_id,
+            'warehouse_bin_id' => $original->warehouse_bin_id,
+            'product_id' => $original->product_id,
+            'quantity_in' => $this->decimalString((string) $original->quantity_out),
+            'quantity_out' => $this->decimalString((string) $original->quantity_in),
+            'unit_cost' => $original->unit_cost,
+            'notes' => 'Pembalik dokumen dibatalkan',
+            'moved_at' => $movedAt,
+            'created_by' => $createdBy,
+        ], $original->product);
+
+        $this->reverseLots($original, $reversal);
+
+        return $reversal;
     }
 
     /**
@@ -2390,24 +2523,14 @@ class StockPostingService
                 continue;
             }
 
-            $reversal = $this->record([
-                'movement_type' => $reversalType,
-                'reference_type' => $referenceType,
-                'reference_id' => $referenceId,
-                'reference_number' => $original->reference_number,
-                'source_line_id' => $original->source_line_id,
-                'warehouse_id' => $original->warehouse_id,
-                'warehouse_bin_id' => $original->warehouse_bin_id,
-                'product_id' => $original->product_id,
-                'quantity_in' => $this->decimalString((string) $original->quantity_out),
-                'quantity_out' => $this->decimalString((string) $original->quantity_in),
-                'unit_cost' => $original->unit_cost,
-                'notes' => 'Pembalik dokumen dibatalkan',
-                'moved_at' => now(),
-                'created_by' => Auth::id(),
-            ], $original->product);
-
-            $this->reverseLots($original, $reversal);
+            $this->recordReversalMovement(
+                $original,
+                $referenceType,
+                $referenceId,
+                $reversalType,
+                now(),
+                Auth::id(),
+            );
 
             $scopes[] = [(int) $original->product_id, (int) $original->warehouse_id];
         }

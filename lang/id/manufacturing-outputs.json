@@ -1,0 +1,5 @@
+{
+    "manufacturing.by_product_exceeds_joint_pool": "Alokasi produk samping melebihi total biaya bersama.",
+    "manufacturing.invalid_output_allocation_sum": "Jumlah persentase alokasi output harus sama dengan 100.",
+    "manufacturing.zero_total_output_yield": "Total hasil output harus lebih besar dari nol."
+}
