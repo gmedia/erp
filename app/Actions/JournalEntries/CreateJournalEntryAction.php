@@ -8,6 +8,7 @@ use App\Actions\PeriodClosings\AssertPeriodOpenForPostingAction;
 use App\Models\FiscalYear;
 use App\Models\JournalEntry;
 use App\Services\InterBranchClearingService;
+use App\Support\Accounting\BookQueryScope;
 use App\Support\Database\TransactionRetrier;
 use App\Support\Projects\ProjectCostTagGuard;
 use Illuminate\Support\Facades\Auth;
@@ -53,7 +54,13 @@ class CreateJournalEntryAction
         bool $allowClosedProjects = false,
     ): JournalEntry {
         $status = $data['status'] ?? 'draft';
+        $bookCode = BookQueryScope::normalizeBookCode($data['book_code'] ?? 'STATUTORY');
         $entryNumberPrefix = $data['entry_number_prefix'] ?? 'JV-';
+
+        if ($bookCode !== 'STATUTORY' && ! str_starts_with($entryNumberPrefix, "{$bookCode}-")) {
+            $entryNumberPrefix = "{$bookCode}-" . $entryNumberPrefix;
+        }
+
         $validateAccounts = ($data['validate_accounts'] ?? false) || $status === 'posted';
 
         if ($status === 'posted') {
@@ -82,6 +89,7 @@ class CreateJournalEntryAction
         return TransactionRetrier::run(function () use (
             $data,
             $status,
+            $bookCode,
             $isPeriodClosingEntry,
             $allowGroupAccounts,
             $entryNumberPrefix,
@@ -107,13 +115,13 @@ class CreateJournalEntryAction
             }
 
             if (! $isPeriodClosingEntry) {
-                app(AssertPeriodOpenForPostingAction::class)->execute($fiscalYear->id, $entryDate, $companyId, $data['branch_id'] ?? null);
+                app(AssertPeriodOpenForPostingAction::class)->execute($fiscalYear->id, $entryDate, $companyId, $data['branch_id'] ?? null, $bookCode);
             }
 
             // Sebelum baris jurnal ditulis, agar saldo posted yang dibaca belum memuat jurnal ini.
             // Ada di dalam callback sehingga ikut terulang pada setiap percobaan TransactionRetrier.
             if (! $allowGroupAccounts) {
-                $this->assertGroupAccountLinesReduceBalance($data['lines']);
+                $this->assertGroupAccountLinesReduceBalance($data['lines'], $bookCode, $companyId);
             }
 
             // Generate Entry Number
@@ -151,6 +159,7 @@ class CreateJournalEntryAction
                 'journal_type' => $data['journal_type'] ?? 'general',
                 'branch_id' => $data['branch_id'] ?? null,
                 'company_id' => $companyId,
+                'book_code' => $bookCode,
                 'source_type' => $data['source_type'] ?? null,
                 'source_id' => $data['source_id'] ?? null,
                 'created_by' => $userId,

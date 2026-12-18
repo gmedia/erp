@@ -1,0 +1,4 @@
+{
+    "period_closing.base_leading_book_not_closed": "The base leading book period must be closed before closing an extension book.",
+    "journal_entry.book_code_immutable": "Journal entry book_code cannot be changed after creation."
+}

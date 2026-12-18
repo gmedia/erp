@@ -3,6 +3,7 @@
 namespace App\Services\Consolidation;
 
 use App\Models\FiscalYear;
+use App\Support\Accounting\BookQueryScope;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
@@ -34,13 +35,17 @@ class ConsolidationLedgerReader
     /**
      * @return list<array{code: string, name: string, type: string, debit: string, credit: string}>
      */
-    public function read(int $companyId, FiscalYear $fiscalYear, Carbon $asOfDate): array
+    public function read(int $companyId, FiscalYear $fiscalYear, Carbon $asOfDate, string $bookCode = 'STATUTORY'): array
     {
         $start = $fiscalYear->start_date->toDateString();
         $asOf = $asOfDate->toDateString();
-        $restrictYearId = $this->hasCarryForward($companyId, $fiscalYear, $asOf) ? $fiscalYear->id : null;
+        $layerRestrictions = [];
 
-        $rows = $this->baseQuery($companyId, $asOf, $restrictYearId)
+        foreach (BookQueryScope::resolveConstituentBooks($companyId, $bookCode) as $layerBookCode) {
+            $layerRestrictions[$layerBookCode] = $this->hasCarryForward($companyId, $fiscalYear, $asOf, $layerBookCode);
+        }
+
+        $rows = $this->baseQuery($companyId, $asOf, $fiscalYear->id, $layerRestrictions)
             ->where(function ($query) use ($start): void {
                 $query->whereIn('a.type', self::BALANCE_SHEET_TYPES)
                     ->orWhere(function ($inner) use ($start): void {
@@ -65,7 +70,7 @@ class ConsolidationLedgerReader
             'credit' => ConsolidationMath::add((string) $row->credit, '0'),
         ])->all();
 
-        $prior = $this->baseQuery($companyId, $asOf, $restrictYearId)
+        $prior = $this->baseQuery($companyId, $asOf, $fiscalYear->id, $layerRestrictions)
             ->whereIn('a.type', self::PROFIT_LOSS_TYPES)
             ->where('j.entry_date', '<', $start)
             ->selectRaw('COALESCE(SUM(l.debit), 0) as debit, COALESCE(SUM(l.credit), 0) as credit')
@@ -89,10 +94,11 @@ class ConsolidationLedgerReader
         return $lines;
     }
 
-    private function hasCarryForward(int $companyId, FiscalYear $fiscalYear, string $asOf): bool
+    private function hasCarryForward(int $companyId, FiscalYear $fiscalYear, string $asOf, string $layerBookCode): bool
     {
         $query = DB::table('journal_entries as j')
             ->where('j.status', 'posted')
+            ->where('j.book_code', $layerBookCode)
             ->where('j.reference', 'OPENING-FY-' . $fiscalYear->id)
             ->where('j.entry_date', '<=', $asOf);
         CompanyQueryScope::applyColumn($query, 'j.company_id', $companyId);
@@ -100,7 +106,10 @@ class ConsolidationLedgerReader
         return $query->exists();
     }
 
-    private function baseQuery(int $companyId, string $asOf, ?int $restrictFiscalYearId): Builder
+    /**
+     * @param  array<string, bool>  $layerRestrictions  book_code => apakah lapisan sudah punya carry-forward
+     */
+    private function baseQuery(int $companyId, string $asOf, int $fiscalYearId, array $layerRestrictions): Builder
     {
         $query = DB::table('journal_entry_lines as l')
             ->join('journal_entries as j', 'j.id', '=', 'l.journal_entry_id')
@@ -109,9 +118,17 @@ class ConsolidationLedgerReader
             ->where('j.entry_date', '<=', $asOf);
         CompanyQueryScope::applyColumn($query, 'j.company_id', $companyId);
 
-        if ($restrictFiscalYearId !== null) {
-            $query->where('j.fiscal_year_id', $restrictFiscalYearId);
-        }
+        $query->where(function ($bookScope) use ($layerRestrictions, $fiscalYearId): void {
+            foreach ($layerRestrictions as $layerBookCode => $hasCarryForward) {
+                $bookScope->orWhere(function ($layer) use ($layerBookCode, $hasCarryForward, $fiscalYearId): void {
+                    $layer->where('j.book_code', $layerBookCode);
+
+                    if ($hasCarryForward) {
+                        $layer->where('j.fiscal_year_id', $fiscalYearId);
+                    }
+                });
+            }
+        });
 
         return $query;
     }

@@ -1,0 +1,4 @@
+{
+    "period_closing.base_leading_book_not_closed": "Periode buku leading dasar harus ditutup sebelum menutup buku extension.",
+    "journal_entry.book_code_immutable": "book_code entri jurnal tidak dapat diubah setelah dibuat."
+}
