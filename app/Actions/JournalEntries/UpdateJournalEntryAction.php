@@ -4,9 +4,11 @@ namespace App\Actions\JournalEntries;
 
 use App\Actions\Concerns\ResolvesJournalCompany;
 use App\Actions\PeriodClosings\AssertPeriodOpenForPostingAction;
+use App\Exceptions\ApiErrorException;
 use App\Models\FiscalYear;
 use App\Models\JournalEntry;
 use App\Services\InterBranchClearingService;
+use App\Support\Accounting\BookQueryScope;
 use App\Support\Projects\ProjectCostTagGuard;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -27,14 +29,28 @@ class UpdateJournalEntryAction
             ]);
         }
 
+        if (array_key_exists('book_code', $data)) {
+            $currentBookCode = BookQueryScope::normalizeBookCode($journalEntry->book_code ?? 'STATUTORY');
+            $requestedBookCode = BookQueryScope::normalizeBookCode($data['book_code']);
+
+            if ($requestedBookCode !== $currentBookCode) {
+                throw ApiErrorException::translated(
+                    422,
+                    'journal_entry.book_code_immutable',
+                    'journal_entry.book_code_immutable',
+                );
+            }
+        }
+
         return DB::transaction(function () use ($journalEntry, $data, $projectBranchId) {
             $entryDate = $data['entry_date'];
             $oldDate = $journalEntry->entry_date->format('Y-m-d');
+            $bookCode = BookQueryScope::normalizeBookCode($journalEntry->book_code ?? 'STATUTORY');
 
             // Tanggal lama juga harus berada di periode terbuka (#423): jurnal tidak boleh
             // keluar dari periode yang sudah ditutup.
             app(AssertPeriodOpenForPostingAction::class)
-                ->execute($journalEntry->fiscal_year_id, $oldDate, $journalEntry->company_id, $journalEntry->branch_id);
+                ->execute($journalEntry->fiscal_year_id, $oldDate, $journalEntry->company_id, $journalEntry->branch_id, $bookCode);
 
             // Check if date changed and if it affects Fiscal Year
             if ($oldDate !== $entryDate) {
@@ -54,7 +70,7 @@ class UpdateJournalEntryAction
                     ]);
                 }
 
-                app(AssertPeriodOpenForPostingAction::class)->execute($fiscalYear->id, $entryDate, $journalEntry->company_id, $journalEntry->branch_id);
+                app(AssertPeriodOpenForPostingAction::class)->execute($fiscalYear->id, $entryDate, $journalEntry->company_id, $journalEntry->branch_id, $bookCode);
 
                 // If fiscal year changed, verify if we should change entry number?
                 // For simplicity, we keep entry number or basic logic.

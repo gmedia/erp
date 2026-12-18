@@ -4,6 +4,7 @@ namespace App\Actions\Concerns;
 
 use App\Actions\AccountingPosting\ResolveControlAccountAction;
 use App\Models\Account;
+use App\Support\Accounting\BookQueryScope;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -67,7 +68,7 @@ trait AssertsJournalLineAccounts
      *
      * @param  array<int, array<string, mixed>>  $lines
      */
-    protected function assertGroupAccountLinesReduceBalance(array $lines): void
+    protected function assertGroupAccountLinesReduceBalance(array $lines, string $bookCode = 'STATUTORY', ?int $companyId = null): void
     {
         $netByAccount = [];
         foreach ($lines as $line) {
@@ -90,7 +91,7 @@ trait AssertsJournalLineAccounts
 
         foreach ($groupAccounts as $group) {
             $net = $netByAccount[$group->id];
-            $balance = $this->postedNetBalance($group->id);
+            $balance = $this->postedNetBalance($group->id, $bookCode, $companyId);
 
             if (! $this->reducesGroupBalance($balance, $net)) {
                 throw ValidationException::withMessages([
@@ -105,12 +106,16 @@ trait AssertsJournalLineAccounts
     /**
      * Saldo posted bersih (debit - credit) satu akun, semua tahun fiskal.
      */
-    private function postedNetBalance(int $accountId): float
+    private function postedNetBalance(int $accountId, string $bookCode = 'STATUTORY', ?int $companyId = null): float
     {
-        $balance = DB::table('journal_entry_lines')
+        $query = DB::table('journal_entry_lines')
             ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
             ->where('journal_entries.status', 'posted')
-            ->where('journal_entry_lines.account_id', $accountId)
+            ->where('journal_entry_lines.account_id', $accountId);
+
+        BookQueryScope::apply($query, 'journal_entries.book_code', $companyId, $bookCode);
+
+        $balance = $query
             ->selectRaw('COALESCE(SUM(journal_entry_lines.debit - journal_entry_lines.credit), 0) AS balance')
             ->value('balance');
 

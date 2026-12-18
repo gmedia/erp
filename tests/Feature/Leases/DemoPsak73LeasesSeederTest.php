@@ -42,6 +42,8 @@ it('returns an anonymous seeder and no-ops in production', function () {
     expect($seeder)->toBeInstanceOf(Seeder::class)
         ->and((new ReflectionClass($seeder))->isAnonymous())->toBeTrue();
 
+    $accountCountBefore = Account::query()->count();
+
     $this->app['env'] = 'production';
 
     $seeder->setContainer(app());
@@ -50,7 +52,8 @@ it('returns an anonymous seeder and no-ops in production', function () {
     expect(LeaseContract::query()->count())->toBe(0)
         ->and(LeaseSchedule::query()->count())->toBe(0)
         ->and(AccountingBook::query()->where('code', AccountingBook::CODE_TAX)->count())->toBe(0)
-        ->and(Account::query()->where('code', '12500')->count())->toBe(0);
+        ->and(Account::query()->count())->toBe($accountCountBefore)
+        ->and(LeaseScheduleJournal::query()->count())->toBe(0);
 });
 
 it('seeds active, draft, and low-value exempt contracts with multi-book journals and no placeholder markers', function () {

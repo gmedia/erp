@@ -83,6 +83,7 @@ class ReverseDocumentJournalAction
                 'source_id' => $document->getKey(),
                 'branch_id' => $original->branch_id,
                 'company_id' => $original->company_id,
+                'book_code' => $original->book_code ?? 'STATUTORY',
                 'lines' => $lines,
                 // Pembalik baris asli selalu diterima walau akunnya kelompok (#437): flag PHP, bukan payload.
             ], $isPeriodClosingEntry, allowGroupAccounts: true, allowClosedProjects: true);

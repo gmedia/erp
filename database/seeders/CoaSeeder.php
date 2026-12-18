@@ -124,6 +124,9 @@ class CoaSeeder extends Seeder
         // Akun Giro Mundur: piutang giro (11150) dan utang giro (21170), non-kas (T7B1-PR4, #1585).
         $this->ensurePostDatedCheckAccounts($coaVersion2026->id);
 
+        // Akun sewa PSAK 73 / IFRS 16: aset hak-guna, akumulasi penyusutan, dan liabilitas sewa.
+        $this->ensureLeaseAccounts($coaVersion2026->id);
+
         // Fetch account maps from database for reliability
         $accountMap2025 = Account::where('coa_version_id', $coaVersion2025->id)
             ->pluck('id', 'code')
@@ -536,6 +539,44 @@ class CoaSeeder extends Seeder
         ];
 
         $this->ensureAccountsWithSettings($coaVersionId, $accounts);
+    }
+
+    /**
+     * Akun sewa PSAK 73 / IFRS 16: aset hak-guna (12500) dan akumulasi penyusutannya (12510)
+     * di bawah Non-Current Assets (12000), serta liabilitas sewa (22500) di bawah Current
+     * Liabilities (21000). Keduanya non-kas (is_cash_flow = false). Idempoten.
+     */
+    private function ensureLeaseAccounts(int $coaVersionId): void
+    {
+        $this->firstOrCreateAccount($coaVersionId, '12000', [
+            'code' => '12500',
+            'name' => 'Right-of-Use Asset',
+            'type' => 'asset',
+            'sub_type' => 'non_current_asset',
+            'normal_balance' => 'debit',
+            'level' => 3,
+            'is_cash_flow' => false,
+        ]);
+
+        $this->firstOrCreateAccount($coaVersionId, '12000', [
+            'code' => '12510',
+            'name' => 'Accumulated Depreciation - ROU Asset',
+            'type' => 'asset',
+            'sub_type' => 'non_current_asset',
+            'normal_balance' => 'credit',
+            'level' => 3,
+            'is_cash_flow' => false,
+        ]);
+
+        $this->firstOrCreateAccount($coaVersionId, '21000', [
+            'code' => '22500',
+            'name' => 'Lease Liability',
+            'type' => 'liability',
+            'sub_type' => 'current_liability',
+            'normal_balance' => 'credit',
+            'level' => 3,
+            'is_cash_flow' => false,
+        ]);
     }
 
     /**

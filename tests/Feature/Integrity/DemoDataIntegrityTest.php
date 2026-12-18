@@ -103,6 +103,7 @@ function postedBalance(int $accountId, bool $debitNormal): float
     $row = DB::table('journal_entry_lines')
         ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
         ->where('journal_entries.status', 'posted')
+        ->where('journal_entries.book_code', 'STATUTORY')
         ->where('journal_entry_lines.account_id', $accountId)
         ->selectRaw('COALESCE(SUM(journal_entry_lines.debit), 0) as debit, COALESCE(SUM(journal_entry_lines.credit), 0) as credit')
         ->first();
@@ -147,6 +148,7 @@ function bankCashBalanceOn(string $date): float
         ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
         ->join('accounts', 'accounts.id', '=', 'journal_entry_lines.account_id')
         ->where('journal_entries.status', 'posted')
+        ->where('journal_entries.book_code', 'STATUTORY')
         ->whereIn('accounts.code', ['11100', '11110'])
         ->whereDate('journal_entries.entry_date', '<=', $date)
         ->selectRaw('COALESCE(SUM(journal_entry_lines.debit), 0) as debit, COALESCE(SUM(journal_entry_lines.credit), 0) as credit')
