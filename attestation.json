@@ -1,0 +1,80 @@
+{
+    "schema_version": 2,
+    "repository": "gmedia/erp",
+    "base_ref": "refs/heads/main",
+    "merge_base_sha": "d5d69fd9b4adfec6a875d05161891a3a0636b5e8",
+    "head_sha": "747842770a653a52d1262c146c2d467242b90912",
+    "tree_sha": "9bfe30b5b0844e3ff91ce679c88b32597861dcde",
+    "generated_at_utc": "2026-12-18T12:59:53Z",
+    "tier": "core_additive",
+    "attest_tier": "core_additive",
+    "e2e_mode": "selective",
+    "attest_e2e_mode": "selective",
+    "pest_groups": [
+        "architecture",
+        "demo-integrity",
+        "locale",
+        "mes",
+        "permissions",
+        "plm-eco",
+        "route-permission-scan",
+        "sample-data-seeders"
+    ],
+    "e2e_dirs": [
+        "mes",
+        "plm-eco"
+    ],
+    "e2e_smoke_specs": [
+        "tests/e2e/misc/login-dashboard.spec.ts",
+        "tests/e2e/misc/i18n-shell-id.spec.ts"
+    ],
+    "coverage_xml_sha256": "e0aaa86326bef246bc2e6bb032fecc798e60b6e04680cd878646e0d3fb409045",
+    "coverage_gz_sha256": "8b37d1d5b4f584146a4e055b4dedfe58d832f776813ecb687493259bdd016099",
+    "gates": {
+        "quality": {
+            "duster_lint": "pass",
+            "date_schemas": "pass",
+            "composer_validate": "pass",
+            "blade_formatter": "pass",
+            "format_check": "pass",
+            "lint": "pass",
+            "phpstan": "pass",
+            "types": "pass",
+            "check_menu_icons": "pass",
+            "check_raw_colors": "pass",
+            "check_formatters": "pass",
+            "check_backend_lang_keys": "pass",
+            "check_filter_labels": "pass",
+            "check_duplication": "pass",
+            "npm_build": "pass",
+            "mobile_sync": "skip",
+            "migrate_fresh_seed": "pass"
+        },
+        "pest": {
+            "groups_executed": [
+                "architecture",
+                "demo-integrity",
+                "locale",
+                "mes",
+                "permissions",
+                "plm-eco",
+                "route-permission-scan",
+                "sample-data-seeders"
+            ],
+            "tests_passed": 520,
+            "tests_failed": 0,
+            "coverage_statements_total": 100805
+        },
+        "e2e": {
+            "specs_executed": [
+                "tests/e2e/mes/mes.spec.ts",
+                "tests/e2e/misc/i18n-shell-id.spec.ts",
+                "tests/e2e/misc/login-dashboard.spec.ts",
+                "tests/e2e/plm-eco/plm-eco.spec.ts"
+            ],
+            "tests_passed": 18,
+            "tests_failed": 0,
+            "tests_flaky": 0
+        }
+    }
+}
