@@ -1,0 +1,5 @@
+{
+    "ic_inventory.same_company_forbidden": "Intercompany inventory transactions require two different companies.",
+    "ic_inventory.locked_by_consolidation": "The intercompany inventory transaction is locked by a consolidation run.",
+    "ic_inventory.duplicate_lot": "A lot with this buyer company, product, and lot code already exists."
+}
