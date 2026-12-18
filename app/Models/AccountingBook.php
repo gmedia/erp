@@ -90,6 +90,26 @@ class AccountingBook extends Model
     ];
 
     /**
+     * Pastikan buku `STATUTORY` tersedia untuk perusahaan tanpa duplikasi.
+     */
+    public static function ensureStatutory(int $companyId): self
+    {
+        return self::query()->firstOrCreate(
+            [
+                'company_id' => $companyId,
+                'code' => self::CODE_STATUTORY,
+            ],
+            [
+                'name' => 'Statutory Ledger (PSAK)',
+                'standard' => 'PSAK',
+                'ledger_mode' => self::MODE_LEADING,
+                'base_book_code' => null,
+                'is_active' => true,
+            ],
+        );
+    }
+
+    /**
      * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo

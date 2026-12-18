@@ -42,30 +42,13 @@ function accountingBookIdrCurrency(): Currency
     );
 }
 
-test('migrasi membuat accounting_books, seed STATUTORY, dan kolom book_code dengan default STATUTORY', function () {
+test('migrasi membuat accounting_books dan kolom book_code tanpa seed buku pada migrasi bare', function () {
     expect(Schema::hasTable('accounting_books'))->toBeTrue()
         ->and(Schema::hasColumns('accounting_books', [
             'id', 'ulid', 'company_id', 'code', 'name', 'standard', 'ledger_mode',
             'base_book_code', 'is_active', 'description', 'created_by', 'created_at', 'updated_at',
-        ]))->toBeTrue();
-
-    $companies = DB::table('companies')->pluck('id');
-    expect($companies)->not->toBeEmpty();
-
-    foreach ($companies as $companyId) {
-        $statutory = DB::table('accounting_books')
-            ->where('company_id', $companyId)
-            ->where('code', 'STATUTORY')
-            ->first();
-
-        expect($statutory)->not->toBeNull()
-            ->and($statutory->name)->toBe('Statutory Ledger (PSAK)')
-            ->and($statutory->standard)->toBe('PSAK')
-            ->and($statutory->ledger_mode)->toBe('leading')
-            ->and($statutory->base_book_code)->toBeNull()
-            ->and((bool) $statutory->is_active)->toBeTrue()
-            ->and(strlen((string) $statutory->ulid))->toBe(26);
-    }
+        ]))->toBeTrue()
+        ->and(DB::table('accounting_books')->count())->toBe(0);
 
     $newCompany = Company::factory()->create();
     $migration = require database_path('migrations/2027_05_10_000100_create_accounting_books_and_add_book_code_columns.php');
@@ -75,7 +58,27 @@ test('migrasi membuat accounting_books, seed STATUTORY, dan kolom book_code deng
     expect(DB::table('accounting_books')
         ->where('company_id', $newCompany->id)
         ->where('code', 'STATUTORY')
-        ->count())->toBe(1);
+        ->count())->toBe(0);
+
+    Company::query()->delete();
+
+    $company = Company::factory()->create();
+    $statutory = AccountingBook::ensureStatutory($company->id);
+    $again = AccountingBook::ensureStatutory($company->id);
+
+    expect($statutory->id)->toBe($again->id)
+        ->and($statutory->company_id)->toBe($company->id)
+        ->and($statutory->code)->toBe('STATUTORY')
+        ->and($statutory->name)->toBe('Statutory Ledger (PSAK)')
+        ->and($statutory->standard)->toBe('PSAK')
+        ->and($statutory->ledger_mode)->toBe('leading')
+        ->and($statutory->base_book_code)->toBeNull()
+        ->and($statutory->is_active)->toBeTrue()
+        ->and(strlen((string) $statutory->ulid))->toBe(26)
+        ->and(DB::table('accounting_books')
+            ->where('company_id', $company->id)
+            ->where('code', 'STATUTORY')
+            ->count())->toBe(1);
 
     foreach (['journal_entries', 'period_closings', 'account_balances', 'consolidation_runs'] as $table) {
         expect(Schema::hasColumn($table, 'book_code'))->toBeTrue();

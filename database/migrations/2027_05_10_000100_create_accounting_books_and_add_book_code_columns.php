@@ -5,7 +5,6 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Str;
 
 /**
  * Fondasi buku akuntansi paralel multi-book (T9A-PR1, #1673).
@@ -55,7 +54,6 @@ return new class extends Migration
             });
         }
 
-        $this->seedDefaultStatutoryBooks();
         $this->addJournalEntryBookColumns();
         $this->addPeriodClosingBookColumns();
         $this->addAccountBalanceBookColumns();
@@ -73,43 +71,6 @@ return new class extends Migration
         $this->removePeriodClosingBookColumns();
         $this->removeJournalEntryBookColumns();
         Schema::dropIfExists('accounting_books');
-    }
-
-    private function seedDefaultStatutoryBooks(): void
-    {
-        if (! Schema::hasTable('accounting_books') || ! Schema::hasTable('companies')) {
-            return;
-        }
-
-        $now = now();
-
-        foreach (DB::table('companies')->orderBy('id')->pluck('id') as $companyId) {
-            $companyId = (int) $companyId;
-
-            $exists = DB::table('accounting_books')
-                ->where('company_id', $companyId)
-                ->where('code', self::DEFAULT_BOOK_CODE)
-                ->exists();
-
-            if ($exists) {
-                continue;
-            }
-
-            DB::table('accounting_books')->insert([
-                'ulid' => strtolower((string) Str::ulid()),
-                'company_id' => $companyId,
-                'code' => self::DEFAULT_BOOK_CODE,
-                'name' => 'Statutory Ledger (PSAK)',
-                'standard' => 'PSAK',
-                'ledger_mode' => 'leading',
-                'base_book_code' => null,
-                'is_active' => true,
-                'description' => null,
-                'created_by' => null,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
-        }
     }
 
     private function addJournalEntryBookColumns(): void
