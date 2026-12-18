@@ -1,0 +1,102 @@
+{
+    "schema_version": 2,
+    "repository": "gmedia/erp",
+    "base_ref": "refs/heads/main",
+    "merge_base_sha": "f07c5c0e28d0dba9cd8793b3be3f4e5140c841ff",
+    "head_sha": "cc49dffee0e159e5bdd512957cd7b4584773916a",
+    "tree_sha": "bc5ed1f1588c17d359f473f76598dae12d5aaa34",
+    "generated_at_utc": "2026-12-18T19:56:42Z",
+    "tier": "module",
+    "attest_tier": "module",
+    "e2e_mode": "selective",
+    "attest_e2e_mode": "selective",
+    "pest_groups": [
+        "architecture",
+        "locale",
+        "permissions",
+        "route-permission-scan"
+    ],
+    "e2e_dirs": [
+        "fixtures",
+        "misc"
+    ],
+    "e2e_smoke_specs": [],
+    "coverage_xml_sha256": "025f342666a7d2ac9f975b5ad64c3c287356013919001bece5c8bc90d8dbeee7",
+    "coverage_gz_sha256": "817319bc79b22a7a6cd1ba4f7d1ce2d8f7ebe07fdb158b8ccf3f6bebb7e479d5",
+    "gates": {
+        "quality": {
+            "duster_lint": "pass",
+            "date_schemas": "pass",
+            "composer_validate": "pass",
+            "blade_formatter": "pass",
+            "format_check": "pass",
+            "lint": "pass",
+            "phpstan": "pass",
+            "types": "pass",
+            "check_menu_icons": "pass",
+            "check_raw_colors": "pass",
+            "check_formatters": "pass",
+            "check_backend_lang_keys": "pass",
+            "check_filter_labels": "pass",
+            "check_duplication": "pass",
+            "npm_build": "pass",
+            "mobile_sync": "skip",
+            "migrate_fresh_seed": "skip"
+        },
+        "pest": {
+            "groups_executed": [
+                "architecture",
+                "locale",
+                "permissions",
+                "route-permission-scan"
+            ],
+            "tests_passed": 352,
+            "tests_failed": 0,
+            "coverage_statements_total": 101985
+        },
+        "e2e": {
+            "specs_executed": [
+                "tests/e2e/misc/button-tabs-style.spec.ts",
+                "tests/e2e/misc/filter-labels-i18n-id.spec.ts",
+                "tests/e2e/misc/form-control-style.spec.ts",
+                "tests/e2e/misc/format-helpers.spec.ts",
+                "tests/e2e/misc/i18n-accounting-ap-id.spec.ts",
+                "tests/e2e/misc/i18n-desktop-columns-issue728.spec.ts",
+                "tests/e2e/misc/i18n-form-labels-purchase-order.spec.ts",
+                "tests/e2e/misc/i18n-form-status-party-asset.spec.ts",
+                "tests/e2e/misc/i18n-issue-597-ui-polish.spec.ts",
+                "tests/e2e/misc/i18n-issue-599-filter-labels-id.spec.ts",
+                "tests/e2e/misc/i18n-issue-669-remaining.spec.ts",
+                "tests/e2e/misc/i18n-issue-669.spec.ts",
+                "tests/e2e/misc/i18n-page-title-assets-employees.spec.ts",
+                "tests/e2e/misc/i18n-pipeline-dashboard.spec.ts",
+                "tests/e2e/misc/i18n-search-placeholder-products-po.spec.ts",
+                "tests/e2e/misc/i18n-shell-id.spec.ts",
+                "tests/e2e/misc/issue-572-dark-theme-sidebar-scroll.spec.ts",
+                "tests/e2e/misc/issue-787-safe-area-sticky-header.spec.ts",
+                "tests/e2e/misc/issue-788-mobile-fullscreen-dialogs.spec.ts",
+                "tests/e2e/misc/issue-791-pull-to-refresh.spec.ts",
+                "tests/e2e/misc/issue-800-dialog-close-safe-area.spec.ts",
+                "tests/e2e/misc/issue-802-theme-border-ring-contrast.spec.ts",
+                "tests/e2e/misc/language-switcher.spec.ts",
+                "tests/e2e/misc/login-dashboard.spec.ts",
+                "tests/e2e/misc/mobile-card-list-admin.spec.ts",
+                "tests/e2e/misc/mobile-card-list-finance.spec.ts",
+                "tests/e2e/misc/mobile-card-list-inventory.spec.ts",
+                "tests/e2e/misc/mobile-card-list-master.spec.ts",
+                "tests/e2e/misc/mobile-card-list.spec.ts",
+                "tests/e2e/misc/mobile-dialog-shared.spec.ts",
+                "tests/e2e/misc/mobile-report-tables.spec.ts",
+                "tests/e2e/misc/mobile-sidebar.spec.ts",
+                "tests/e2e/misc/mobile-table.spec.ts",
+                "tests/e2e/misc/mobile-transaction-dialogs.spec.ts",
+                "tests/e2e/misc/profile-name-change.spec.ts",
+                "tests/e2e/misc/select-datepicker-style.spec.ts",
+                "tests/e2e/misc/sidebar-top-fade.spec.ts"
+            ],
+            "tests_passed": 266,
+            "tests_failed": 0,
+            "tests_flaky": 0
+        }
+    }
+}
