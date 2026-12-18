@@ -31,15 +31,15 @@ class LeasePresentValueCalculator
 
     /**
      * @param  array{
-     *     term_months: int|string,
-     *     payment_timing: string,
-     *     monthly_payment_amount: int|float|string,
-     *     annual_ibr_percent: int|float|string,
+     *     term_months?: int|string|null,
+     *     payment_timing?: string|null,
+     *     monthly_payment_amount?: int|float|string|null,
+     *     annual_ibr_percent?: int|float|string|null,
      *     initial_direct_cost?: int|float|string|null,
      *     restoration_provision?: int|float|string|null,
      *     residual_guarantee?: int|float|string|null,
      *     exchange_rate?: int|float|string|null,
-     *     commencement_date: DateTimeInterface|string,
+     *     commencement_date?: DateTimeInterface|string|null,
      *     is_short_term_exempt?: bool,
      *     is_low_value_exempt?: bool
      * } $input
