@@ -1,0 +1,67 @@
+{
+    "schema_version": 2,
+    "repository": "gmedia/erp",
+    "base_ref": "refs/heads/main",
+    "merge_base_sha": "79c65bba4ea54428b3003b24d77566788f83fd62",
+    "head_sha": "342b3fc2f5914d8d077c7b1f0ff25490f586d904",
+    "tree_sha": "e67b30e0c1af0442674a8bcdb2b77d846a470b7c",
+    "generated_at_utc": "2026-12-18T08:32:34Z",
+    "tier": "module",
+    "attest_tier": "module",
+    "e2e_mode": "selective",
+    "attest_e2e_mode": "selective",
+    "pest_groups": [
+        "architecture",
+        "locale",
+        "mes",
+        "permissions",
+        "route-permission-scan"
+    ],
+    "e2e_dirs": [
+        "mes"
+    ],
+    "e2e_smoke_specs": [],
+    "coverage_xml_sha256": "5ad21159acc8f062f95d922ab7b76f60702951b98ad6e48e387d496a91aa9835",
+    "coverage_gz_sha256": "a977ddc9e5038ce3e6d998b20797388f96d2a6386ba08ab89b0bb3fcf53523dc",
+    "gates": {
+        "quality": {
+            "duster_lint": "pass",
+            "date_schemas": "pass",
+            "composer_validate": "pass",
+            "blade_formatter": "pass",
+            "format_check": "pass",
+            "lint": "pass",
+            "phpstan": "pass",
+            "types": "pass",
+            "check_menu_icons": "pass",
+            "check_raw_colors": "pass",
+            "check_formatters": "pass",
+            "check_backend_lang_keys": "pass",
+            "check_filter_labels": "pass",
+            "check_duplication": "pass",
+            "npm_build": "pass",
+            "mobile_sync": "pass",
+            "migrate_fresh_seed": "skip"
+        },
+        "pest": {
+            "groups_executed": [
+                "architecture",
+                "locale",
+                "mes",
+                "permissions",
+                "route-permission-scan"
+            ],
+            "tests_passed": 358,
+            "tests_failed": 0,
+            "coverage_statements_total": 100328
+        },
+        "e2e": {
+            "specs_executed": [
+                "tests/e2e/mes/mes.spec.ts"
+            ],
+            "tests_passed": 3,
+            "tests_failed": 0,
+            "tests_flaky": 0
+        }
+    }
+}
