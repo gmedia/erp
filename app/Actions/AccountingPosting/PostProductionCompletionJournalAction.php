@@ -122,4 +122,100 @@ class PostProductionCompletionJournalAction
 
         return $journal;
     }
+
+    /**
+     * Jurnal penyelesaian multi-output (co-product/by-product, T9B-PR3 #1683).
+     *
+     * DR Persediaan (11300) = jumlah `round_2(quantity_in x unit_cost)` setiap movement output, sehingga
+     * nilai GL 11300 sama dengan valuasi persediaan. CR WIP (11320) = `material_cost`, CR Overhead
+     * dibebankan (51100) = `overhead_cost`, dan selisih terhadap total biaya diserap ke Varians produksi
+     * (51200) agar total debit = total kredit.
+     *
+     * @param  iterable<int, StockMovement>  $outputMovements
+     */
+    public function executeForMultipleOutputs(ProductionOrder $order, string $completionDate, iterable $outputMovements): ?JournalEntry
+    {
+        $this->guard->assertPostingDateOpen($completionDate, $order->company_id, $order->branch_id);
+
+        $materialCost = bcadd((string) $order->material_cost, '0', 2);
+        $overheadCost = bcadd((string) $order->overhead_cost, '0', 2);
+        $totalCost = bcadd($materialCost, $overheadCost, 2);
+
+        $finishedValue = '0.00';
+
+        foreach ($outputMovements as $movement) {
+            $value = BcMath::round(bcmul((string) $movement->quantity_in, (string) $movement->unit_cost, 6), 2);
+            $finishedValue = bcadd($finishedValue, $value, 2);
+        }
+
+        $variance = bcsub($totalCost, $finishedValue, 2);
+
+        if (bccomp($totalCost, '0', 2) === 0 && bccomp($finishedValue, '0', 2) === 0) {
+            $order->forceFill(['variance_cost' => '0.00', 'total_cost' => '0.00'])->save();
+
+            return null;
+        }
+
+        $coaVersion = $this->resolveControlAccount->resolveVersion($completionDate);
+        $inventory = $this->resolveControlAccount->execute(PostProductionWipJournalAction::INVENTORY_ACCOUNT_CODE, $completionDate);
+        $wip = $this->resolveControlAccount->resolveSettingAccount(PostProductionWipJournalAction::WIP_SETTING_KEY, PostProductionWipJournalAction::WIP_FALLBACK_CODE, $coaVersion->id);
+        $overhead = $this->resolveControlAccount->resolveSettingAccount(self::OVERHEAD_SETTING_KEY, self::OVERHEAD_FALLBACK_CODE, $coaVersion->id);
+        $varianceAccount = $this->resolveControlAccount->resolveSettingAccount(self::VARIANCE_SETTING_KEY, self::VARIANCE_FALLBACK_CODE, $coaVersion->id);
+
+        $memo = "Completion {$order->order_number}";
+        $departmentId = $order->department_id !== null ? (int) $order->department_id : null;
+        $zero = '0.00';
+
+        $lines = [];
+
+        if (bccomp($finishedValue, '0', 2) > 0) {
+            $lines[] = ['account_id' => $inventory->id, 'debit' => $finishedValue, 'credit' => $zero, 'memo' => $memo];
+        }
+
+        if (bccomp($materialCost, '0', 2) > 0) {
+            $lines[] = ['account_id' => $wip->id, 'debit' => $zero, 'credit' => $materialCost, 'memo' => $memo];
+        }
+
+        if (bccomp($overheadCost, '0', 2) > 0) {
+            $lines[] = [
+                'account_id' => $overhead->id,
+                'department_id' => DepartmentPostingRule::resolve($departmentId, $overhead->type),
+                'debit' => $zero,
+                'credit' => $overheadCost,
+                'memo' => $memo,
+            ];
+        }
+
+        if (bccomp($variance, '0', 2) !== 0) {
+            $unfavorable = bccomp($variance, '0', 2) > 0;
+            $lines[] = [
+                'account_id' => $varianceAccount->id,
+                'department_id' => DepartmentPostingRule::resolve($departmentId, $varianceAccount->type),
+                'debit' => $unfavorable ? $variance : $zero,
+                'credit' => $unfavorable ? $zero : ltrim($variance, '-'),
+                'memo' => $memo,
+            ];
+        }
+
+        $journal = $this->createJournalEntry->execute([
+            'entry_date' => $completionDate,
+            'reference' => $order->order_number,
+            'description' => "Production completion {$order->order_number}",
+            'status' => 'posted',
+            'journal_type' => 'system',
+            'source_type' => ProductionOrder::class,
+            'source_id' => $order->id,
+            'company_id' => $order->company_id,
+            'branch_id' => $order->branch_id,
+            'lines' => $lines,
+        ]);
+
+        $order->forceFill([
+            'variance_cost' => $variance,
+            'total_cost' => $totalCost,
+            'completion_journal_entry_id' => $journal->id,
+        ])->save();
+
+        return $journal;
+    }
 }

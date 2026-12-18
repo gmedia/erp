@@ -1,0 +1,5 @@
+{
+    "manufacturing.by_product_exceeds_joint_pool": "By-product allocation exceeds the joint cost pool.",
+    "manufacturing.invalid_output_allocation_sum": "Output allocation percentages must sum to 100.",
+    "manufacturing.zero_total_output_yield": "Total output yield must be greater than zero."
+}
