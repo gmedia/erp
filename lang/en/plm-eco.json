@@ -1,0 +1,9 @@
+{
+    "plm_eco.not_draft": "Only draft engineering change orders can be modified.",
+    "plm_eco.not_approved": "The engineering change order must be approved.",
+    "plm_eco.effective_date_in_future": "The effective date cannot be in the future.",
+    "plm_eco.active_version_conflict": "Another active version conflicts with this change.",
+    "plm_eco.bom_cycle_detected": "The bill of materials contains a cycle.",
+    "plm_eco.invalid_status": "This action is not allowed for the current engineering change order status.",
+    "plm_eco.invalid_reference": "The selected :attribute is invalid."
+}
