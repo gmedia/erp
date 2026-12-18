@@ -1,0 +1,68 @@
+{
+    "schema_version": 2,
+    "repository": "gmedia/erp",
+    "base_ref": "refs/heads/main",
+    "merge_base_sha": "993ccfbd50f74085e19e06bb047e1ce7cb661e3e",
+    "head_sha": "9d8594883a9054f117c47c84ebd9beda537396df",
+    "tree_sha": "9a3f56e47f7d4e811832bd033d9b6493b1fa4f03",
+    "generated_at_utc": "2026-12-18T15:02:57Z",
+    "tier": "module",
+    "attest_tier": "module",
+    "e2e_mode": "selective",
+    "attest_e2e_mode": "selective",
+    "pest_groups": [
+        "architecture",
+        "locale",
+        "permissions",
+        "reports",
+        "route-permission-scan"
+    ],
+    "e2e_dirs": [
+        "reports"
+    ],
+    "e2e_smoke_specs": [],
+    "coverage_xml_sha256": "01488e26de264bc6a7a0b380e07bf2c6c24c87db7b8ca4a7000e7076c64a58a8",
+    "coverage_gz_sha256": "18f49fce9dd7da63d64f4dd213c45847abe138e0c78d23bd4cbf02ceafaffe78",
+    "gates": {
+        "quality": {
+            "duster_lint": "pass",
+            "date_schemas": "pass",
+            "composer_validate": "pass",
+            "blade_formatter": "pass",
+            "format_check": "pass",
+            "lint": "pass",
+            "phpstan": "pass",
+            "types": "pass",
+            "check_menu_icons": "pass",
+            "check_raw_colors": "pass",
+            "check_formatters": "pass",
+            "check_backend_lang_keys": "pass",
+            "check_filter_labels": "pass",
+            "check_duplication": "pass",
+            "npm_build": "pass",
+            "mobile_sync": "pass",
+            "migrate_fresh_seed": "skip"
+        },
+        "pest": {
+            "groups_executed": [
+                "architecture",
+                "locale",
+                "permissions",
+                "reports",
+                "route-permission-scan"
+            ],
+            "tests_passed": 433,
+            "tests_failed": 0,
+            "coverage_statements_total": 100800
+        },
+        "e2e": {
+            "specs_executed": [
+                "tests/e2e/reports/business-health-check.spec.ts",
+                "tests/e2e/reports/consolidation-report.spec.ts"
+            ],
+            "tests_passed": 8,
+            "tests_failed": 0,
+            "tests_flaky": 0
+        }
+    }
+}
