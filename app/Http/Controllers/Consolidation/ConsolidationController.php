@@ -15,6 +15,7 @@ use App\Http\Resources\Consolidation\ConsolidationRunResource;
 use App\Models\ConsolidationElimination;
 use App\Models\ConsolidationRun;
 use App\Services\Consolidation\ConsolidationReportService;
+use App\Support\Accounting\BookQueryScope;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -36,10 +37,12 @@ class ConsolidationController extends Controller
         $direction = $request->input('direction') === 'asc' ? 'asc' : 'desc';
         $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
         $status = $request->input('status');
+        $bookCode = $request->input('book_code');
 
         $runs = ConsolidationRun::query()
             ->with(self::RELATIONS)
             ->when(is_string($status) && in_array($status, ['draft', 'completed', 'locked'], true), fn ($query) => $query->where('status', $status))
+            ->when(is_string($bookCode) && trim($bookCode) !== '', fn ($query) => $query->where('book_code', BookQueryScope::normalizeBookCode($bookCode)))
             ->orderBy($sort, $direction)
             ->orderByDesc('id')
             ->paginate($perPage);
@@ -170,7 +173,7 @@ class ConsolidationController extends Controller
                 ...(new ConsolidationRunResource($run))->resolve(),
                 'rate_snapshots' => $run->rate_snapshots,
                 'eliminations' => ConsolidationEliminationResource::collection($run->eliminations)->resolve(),
-                'report' => app(ConsolidationReportService::class)->getReport($run),
+                'report' => app(ConsolidationReportService::class)->getReport($run, (string) ($run->book_code ?? 'STATUTORY')),
             ],
         ], $status);
     }

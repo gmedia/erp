@@ -35,6 +35,7 @@ class ConsolidationRunResource extends JsonResource
             'as_of_date' => $run->as_of_date->toDateString(),
             'reporting_currency_id' => $run->reporting_currency_id,
             'reporting_currency' => $run->reportingCurrency->only(['id', 'code', 'name']),
+            'book_code' => $run->book_code ?? 'STATUTORY',
             'summary' => $run->summary_json,
             'notes' => $run->notes,
             'created_by' => $run->created_by,

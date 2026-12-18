@@ -10,6 +10,7 @@ use App\Models\Currency;
 use App\Models\FiscalYear;
 use App\Services\Consolidation\ConsolidationGroupResolver;
 use App\Services\Consolidation\ConsolidationRateResolver;
+use App\Support\Accounting\BookQueryScope;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
@@ -40,6 +41,9 @@ class RunConsolidationAction
         $fiscalYear = FiscalYear::query()->findOrFail((int) $validated['fiscal_year_id']);
         $reporting = Currency::query()->findOrFail((int) $validated['reporting_currency_id']);
         $asOfDate = Carbon::parse((string) $validated['as_of_date'])->startOfDay();
+        $bookCode = BookQueryScope::normalizeBookCode(
+            is_string($validated['book_code'] ?? null) ? $validated['book_code'] : 'STATUTORY',
+        );
 
         if (! $parent->is_active) {
             throw ApiErrorException::translated(422, 'consolidation.parent_company_inactive', 'consolidation.parent_company_inactive');
@@ -58,6 +62,7 @@ class RunConsolidationAction
             ->where('fiscal_year_id', $fiscalYear->id)
             ->whereDate('as_of_date', $asOfDate->toDateString())
             ->where('reporting_currency_id', $reporting->id)
+            ->where('book_code', $bookCode)
             ->exists();
 
         if ($duplicate) {
@@ -67,7 +72,7 @@ class RunConsolidationAction
         $snapshots = $this->snapshots($parent, $fiscalYear, $reporting, $asOfDate, (array) ($validated['rate_overrides'] ?? []));
 
         try {
-            return TransactionRetrier::run(function () use ($validated, $parent, $fiscalYear, $reporting, $asOfDate, $snapshots): ConsolidationRun {
+            return TransactionRetrier::run(function () use ($validated, $parent, $fiscalYear, $reporting, $asOfDate, $bookCode, $snapshots): ConsolidationRun {
                 $run = ConsolidationRun::query()->create([
                     'run_number' => $this->numbers->execute(
                         documentType: ConsolidationRun::DOCUMENT_TYPE,
@@ -82,6 +87,7 @@ class RunConsolidationAction
                     'fiscal_year_id' => $fiscalYear->id,
                     'as_of_date' => $asOfDate->toDateString(),
                     'reporting_currency_id' => $reporting->id,
+                    'book_code' => $bookCode,
                     'status' => ConsolidationRun::STATUS_COMPLETED,
                     'rate_snapshots' => $snapshots,
                     'notes' => $validated['notes'] ?? null,

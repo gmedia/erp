@@ -38,6 +38,7 @@ class RunConsolidationRequest extends AuthorizedFormRequest
             'fiscal_year_id' => ['bail', 'required', self::plainId(), 'exists:fiscal_years,id'],
             'as_of_date' => ['bail', 'required', 'date_format:Y-m-d'],
             'reporting_currency_id' => ['bail', 'required', self::plainId(), 'exists:currencies,id'],
+            'book_code' => ['nullable', 'string', 'max:24'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'rate_overrides' => ['nullable', 'array'],
             'rate_overrides.*' => ['array'],

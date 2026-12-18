@@ -6,6 +6,8 @@ use App\Models\Account;
 use App\Models\ConsolidationElimination;
 use App\Models\ConsolidationRun;
 use App\Models\IntercompanyEliminationRule;
+use App\Services\IcInventoryEliminations\IcInventoryProfitEliminator;
+use App\Support\Accounting\BookQueryScope;
 
 /**
  * Mesin konsolidasi murni BCMath (T4D-PR5, #1098): penjabaran PSAK 10, eliminasi, dan NCI.
@@ -35,22 +37,31 @@ class ConsolidationReportService
     /** @var array<string, array{name: string, type: string}> */
     private array $accountCache = [];
 
-    public function __construct(private readonly ConsolidationLedgerReader $ledger) {}
+    public function __construct(
+        private readonly ConsolidationLedgerReader $ledger,
+        private readonly IcInventoryProfitEliminator $icInventory,
+    ) {}
 
     /**
      * Laporan tersimpan run (snapshot). Bila belum ada snapshot dihitung dari kurs `rate_snapshots`.
      *
      * @return array<string, mixed>
      */
-    public function getReport(ConsolidationRun $run): array
+    public function getReport(ConsolidationRun $run, string $bookCode = 'STATUTORY'): array
     {
+        $bookCode = BookQueryScope::normalizeBookCode($bookCode);
         $stored = $run->report_snapshot_json;
 
         if (is_array($stored) && $stored !== []) {
             return $stored;
         }
 
-        $built = $this->build($run, $this->translateEntities($run), $run->eliminations()->where('is_automatic', false)->get()->all());
+        $built = $this->build(
+            $run,
+            $this->translateEntities($run, $bookCode),
+            $run->eliminations()->where('is_automatic', false)->get()->all(),
+            $bookCode,
+        );
 
         return $built['report'];
     }
@@ -58,8 +69,9 @@ class ConsolidationReportService
     /**
      * @return list<array<string, mixed>>
      */
-    public function translateEntities(ConsolidationRun $run): array
+    public function translateEntities(ConsolidationRun $run, string $bookCode = 'STATUTORY'): array
     {
+        $bookCode = BookQueryScope::normalizeBookCode($bookCode);
         $fiscalYear = $run->fiscalYear;
         $entities = [];
 
@@ -73,7 +85,7 @@ class ConsolidationReportService
             $accounts = [];
             $totals = ['assets' => '0.00', 'liabilities' => '0.00', 'historical_equity' => '0.00', 'revenue' => '0.00', 'expenses' => '0.00'];
 
-            foreach ($this->ledger->read((int) $snapshot['company_id'], $fiscalYear, $run->as_of_date) as $row) {
+            foreach ($this->ledger->read((int) $snapshot['company_id'], $fiscalYear, $run->as_of_date, $bookCode) as $row) {
                 $native = $this->naturalBalance($row['type'], $row['debit'], $row['credit']);
                 $rateKey = $this->rateKeyFor($row['type']);
                 $translated = ConsolidationMath::mul($native, $rates[$rateKey]);
@@ -132,10 +144,11 @@ class ConsolidationReportService
     /**
      * @param  list<array<string, mixed>>  $entities
      * @param  array<int, ConsolidationElimination>  $manualEliminations
-     * @return array{report: array<string, mixed>, automatic: list<array<string, mixed>>, summary: array<string, string>}
+     * @return array{report: array<string, mixed>, automatic: list<array<string, mixed>>, summary: array<string, string>, evaluated_lot_ids: list<int>}
      */
-    public function build(ConsolidationRun $run, array $entities, array $manualEliminations): array
+    public function build(ConsolidationRun $run, array $entities, array $manualEliminations, string $bookCode = 'STATUTORY'): array
     {
+        $bookCode = BookQueryScope::normalizeBookCode($bookCode);
         [$lines, $ctaControlling, $nciEquity, $nciNetIncome] = $this->aggregate($entities);
 
         $applied = [];
@@ -146,6 +159,31 @@ class ConsolidationReportService
             $automatic[] = $elimination;
             $applied[] = $elimination;
         }
+
+        $icEvaluation = $this->icInventory->evaluate(
+            (int) $run->parent_company_id,
+            $run->fiscalYear,
+            $run->as_of_date->toDateString(),
+            $run->rate_snapshots ?? [],
+        );
+
+        foreach ($icEvaluation['eliminations'] as $elimination) {
+            $this->applyElimination($lines, $ctaControlling, $nciEquity, $elimination);
+            $automatic[] = $elimination;
+            $applied[] = $elimination;
+        }
+
+        // Current-year IC inventory profit already emitted Dr 51950 / Cr 11300 without a 34000 line,
+        // so the NCI share must reduce both NCI net income and NCI equity. Prior-year carryover lots
+        // emit Dr 34000 / Cr 11300 and applyElimination() already reduces nciEquity once.
+        $currentYearNciDeduction = $icEvaluation['total_nci_net_income_deduction'];
+        $nciNetIncome = ConsolidationMath::sub($nciNetIncome, $currentYearNciDeduction);
+        $nciEquity = ConsolidationMath::sub($nciEquity, $currentYearNciDeduction);
+
+        $evaluatedLotIds = array_map(
+            static fn (array $lot): int => (int) $lot['id'],
+            $icEvaluation['lots'],
+        );
 
         foreach ($manualEliminations as $manual) {
             $row = [
@@ -174,6 +212,7 @@ class ConsolidationReportService
 
         return [
             'report' => [
+                'book_code' => $bookCode,
                 'as_of_date' => $run->as_of_date->toDateString(),
                 'reporting_currency_code' => $entities[0]['reporting_currency_code'] ?? null,
                 'entities' => $entities,
@@ -183,6 +222,7 @@ class ConsolidationReportService
             ],
             'automatic' => $automatic,
             'summary' => $summary,
+            'evaluated_lot_ids' => $evaluatedLotIds,
         ];
     }
 
@@ -458,6 +498,7 @@ class ConsolidationReportService
                 'total_equity_and_nci' => $totalEquityAndNci,
                 'total_liabilities_and_equity' => ConsolidationMath::add($totalLiabilities, $totalEquityAndNci),
                 'balance_diff' => $balanceDiff,
+                'difference' => $balanceDiff,
             ],
             'summary' => [
                 'total_assets' => $totalAssets,
