@@ -3,17 +3,14 @@
 namespace App\Actions\Leases;
 
 use App\Actions\JournalEntries\CreateJournalEntryAction;
+use App\Actions\Leases\Concerns\HandlesLeasePosting;
 use App\Actions\PeriodClosings\AssertPeriodOpenForPostingAction;
 use App\Exceptions\ApiErrorException;
 use App\Models\AccountingBook;
-use App\Models\FiscalYear;
-use App\Models\JournalEntry;
 use App\Models\LeaseContract;
 use App\Models\LeaseSchedule;
 use App\Models\LeaseScheduleJournal;
-use App\Support\Accounting\BcMath;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 /**
  * Posting akrual periodik sewa PSAK 73 / IFRS 16 (T9A-PR7, #1682).
@@ -27,6 +24,8 @@ use Illuminate\Validation\ValidationException;
  */
 class PostLeasePeriodicAccrualAction
 {
+    use HandlesLeasePosting;
+
     public function __construct(
         private readonly CreateJournalEntryAction $createJournalEntry,
         private readonly AssertPeriodOpenForPostingAction $periodGuard,
@@ -78,7 +77,7 @@ class PostLeasePeriodicAccrualAction
             }
 
             $entryDate = $locked->due_date->toDateString();
-            $this->assertPeriodOpen($contract, $entryDate);
+            $this->assertLeasePeriodOpen($this->periodGuard, $contract, $entryDate);
 
             if ($contract->isExempt()) {
                 $this->postExemptPeriod($locked, $contract, $entryDate);
@@ -102,11 +101,18 @@ class PostLeasePeriodicAccrualAction
         $branchId = (int) $contract->branch_id;
 
         $lines = [];
-        $this->addLine($lines, $expenseAccountId, $paymentFunctional, $memo, $branchId);
-        $this->addLine($lines, $contract->rent_clearing_account_id, bcsub('0', $paymentFunctional, 2), $memo, $branchId);
+        $this->addLeaseLine($lines, $expenseAccountId, $paymentFunctional, $memo, $branchId);
+        $this->addLeaseLine($lines, $contract->rent_clearing_account_id, bcsub('0', $paymentFunctional, 2), $memo, $branchId);
 
-        $journal = $this->postJournal($contract, $schedule, $entryDate, $memo, $lines);
-        $this->recordPivot($schedule, $contract, $journal, AccountingBook::CODE_STATUTORY);
+        $journal = $this->postLeaseJournal(
+            $this->createJournalEntry,
+            $contract,
+            $contract->contract_number . '-P' . $schedule->period_number,
+            $entryDate,
+            $memo,
+            $lines,
+        );
+        $this->recordLeasePivot($contract, $schedule, $journal, AccountingBook::CODE_STATUTORY, LeaseScheduleJournal::STAGE_PERIODIC_ACCRUAL);
     }
 
     private function postCapitalizedPeriod(
@@ -131,11 +137,11 @@ class PostLeasePeriodicAccrualAction
         $fxAccountId = null;
 
         if ($isFxSettlement) {
-            $paymentFunctional = $this->toFunctional((string) $schedule->payment_amount, $settlementRate);
-            $interestFunctional = $this->toFunctional((string) $schedule->interest_amount, $settlementRate);
+            $paymentFunctional = $this->toLeaseFunctional((string) $schedule->payment_amount, $settlementRate);
+            $interestFunctional = $this->toLeaseFunctional((string) $schedule->interest_amount, $settlementRate);
             $principalFunctional = (string) $schedule->principal_functional;
 
-            $fxFormula = $this->toFunctional(
+            $fxFormula = $this->toLeaseFunctional(
                 (string) $schedule->principal_reduction,
                 bcsub($settlementRate, $carryingRate, 6),
             );
@@ -156,19 +162,20 @@ class PostLeasePeriodicAccrualAction
 
         $rouDepreciation = (string) $schedule->rou_depreciation_functional;
         $lines = [];
-        $this->addLine($lines, $contract->interest_expense_account_id, $interestFunctional, $memo, $branchId);
-        $this->addLine($lines, $contract->liability_account_id, $principalFunctional, $memo, $branchId);
+        $this->addLeaseLine($lines, $contract->interest_expense_account_id, $interestFunctional, $memo, $branchId);
+        $this->addLeaseLine($lines, $contract->liability_account_id, $principalFunctional, $memo, $branchId);
         if ($fxDifference !== null) {
-            $this->addLine($lines, $fxAccountId, $fxDifference, $memo, $branchId);
+            $this->addLeaseLine($lines, $fxAccountId, $fxDifference, $memo, $branchId);
         }
-        $this->addLine($lines, $contract->rent_clearing_account_id, bcsub('0', $paymentFunctional, 2), $memo, $branchId);
-        $this->addLine($lines, $contract->depreciation_expense_account_id, $rouDepreciation, $memo, $branchId);
-        $this->addLine($lines, $contract->accum_depr_account_id, bcsub('0', $rouDepreciation, 2), $memo, $branchId);
+        $this->addLeaseLine($lines, $contract->rent_clearing_account_id, bcsub('0', $paymentFunctional, 2), $memo, $branchId);
+        $this->addLeaseLine($lines, $contract->depreciation_expense_account_id, $rouDepreciation, $memo, $branchId);
+        $this->addLeaseLine($lines, $contract->accum_depr_account_id, bcsub('0', $rouDepreciation, 2), $memo, $branchId);
 
-        $journal = $this->postJournal($contract, $schedule, $entryDate, $memo, $lines);
-        $this->recordPivot($schedule, $contract, $journal, AccountingBook::CODE_STATUTORY);
+        $reference = $contract->contract_number . '-P' . $schedule->period_number;
+        $journal = $this->postLeaseJournal($this->createJournalEntry, $contract, $reference, $entryDate, $memo, $lines);
+        $this->recordLeasePivot($contract, $schedule, $journal, AccountingBook::CODE_STATUTORY, LeaseScheduleJournal::STAGE_PERIODIC_ACCRUAL);
 
-        if ($this->shouldPostTaxDelta($contract)) {
+        if ($this->shouldPostTaxExtension($contract, true)) {
             $rentClearingId = $contract->rent_clearing_account_id;
             $taxLines = [];
 
@@ -186,7 +193,7 @@ class PostLeasePeriodicAccrualAction
                 ];
             }
 
-            $this->addLine(
+            $this->addLeaseLine(
                 $taxLines,
                 $contract->fiscal_rent_expense_account_id,
                 $paymentFunctional,
@@ -194,16 +201,17 @@ class PostLeasePeriodicAccrualAction
                 $branchId,
             );
 
-            $taxJournal = $this->postJournal(
+            $taxJournal = $this->postLeaseJournal(
+                $this->createJournalEntry,
                 $contract,
-                $schedule,
+                $reference,
                 $entryDate,
                 $memo . ' (TAX extension)',
                 $taxLines,
                 'TAX-JV-',
                 AccountingBook::CODE_TAX,
             );
-            $this->recordPivot($schedule, $contract, $taxJournal, AccountingBook::CODE_TAX);
+            $this->recordLeasePivot($contract, $schedule, $taxJournal, AccountingBook::CODE_TAX, LeaseScheduleJournal::STAGE_PERIODIC_ACCRUAL);
         }
     }
 
@@ -221,128 +229,8 @@ class PostLeasePeriodicAccrualAction
         }
     }
 
-    private function postJournal(
-        LeaseContract $contract,
-        LeaseSchedule $schedule,
-        string $entryDate,
-        string $description,
-        array $lines,
-        string $entryNumberPrefix = 'JV-',
-        ?string $bookCode = null,
-    ): JournalEntry {
-        $journal = $this->createJournalEntry->execute([
-            'entry_date' => $entryDate,
-            'reference' => $contract->contract_number . '-P' . $schedule->period_number,
-            'description' => $description,
-            'status' => 'posted',
-            'journal_type' => 'system',
-            'source_type' => LeaseContract::class,
-            'source_id' => $contract->id,
-            'company_id' => $contract->company_id,
-            'branch_id' => $contract->branch_id,
-            'entry_number_prefix' => $entryNumberPrefix,
-            'lines' => $lines,
-        ]);
-
-        if ($bookCode !== null && $journal->book_code !== $bookCode) {
-            $journal->forceFill(['book_code' => $bookCode])->saveQuietly();
-        }
-
-        return $journal;
-    }
-
-    private function recordPivot(
-        LeaseSchedule $schedule,
-        LeaseContract $contract,
-        JournalEntry $journal,
-        string $bookCode,
-    ): void {
-        LeaseScheduleJournal::query()->create([
-            'lease_schedule_id' => $schedule->id,
-            'lease_contract_id' => $contract->id,
-            'company_id' => $contract->company_id,
-            'journal_entry_id' => $journal->id,
-            'book_code' => $bookCode,
-            'posting_stage' => LeaseScheduleJournal::STAGE_PERIODIC_ACCRUAL,
-        ]);
-    }
-
-    private function shouldPostTaxDelta(LeaseContract $contract): bool
-    {
-        if ($contract->tax_book_treatment !== LeaseContract::TAX_TREATMENT_OPERATING_STRAIGHT_LINE) {
-            return false;
-        }
-
-        if ($contract->fiscal_rent_expense_account_id === null) {
-            return false;
-        }
-
-        return AccountingBook::query()
-            ->where('company_id', $contract->company_id)
-            ->where('code', AccountingBook::CODE_TAX)
-            ->where('ledger_mode', AccountingBook::MODE_EXTENSION)
-            ->where('is_active', true)
-            ->exists();
-    }
-
-    private function assertPeriodOpen(LeaseContract $contract, string $entryDate): void
-    {
-        $fiscalYear = FiscalYear::query()
-            ->where('start_date', '<=', $entryDate)
-            ->where('end_date', '>=', $entryDate)
-            ->first();
-
-        if ($fiscalYear === null) {
-            return;
-        }
-
-        if (! $fiscalYear->isOpen()) {
-            throw ApiErrorException::translated(422, 'lease.period_locked', 'lease.period_locked');
-        }
-
-        try {
-            $this->periodGuard->execute((int) $fiscalYear->id, $entryDate, (int) $contract->company_id, (int) $contract->branch_id);
-        } catch (ValidationException) {
-            throw ApiErrorException::translated(422, 'lease.period_locked', 'lease.period_locked');
-        }
-    }
-
     private function periodMemo(LeaseContract $contract, LeaseSchedule $schedule): string
     {
         return 'Lease periodic accrual ' . $contract->contract_number . ' period ' . $schedule->period_number;
-    }
-
-    private function toFunctional(string $amount, string $rate): string
-    {
-        return BcMath::round(bcmul($amount, $rate, 8), 2);
-    }
-
-    /**
-     * @param  list<array<string, mixed>>  $lines
-     */
-    private function addLine(array &$lines, ?int $accountId, string $signedDebit, string $memo, int $branchId): void
-    {
-        $amount = BcMath::round($signedDebit, 2);
-
-        if (bccomp($amount, '0.00', 2) === 0) {
-            return;
-        }
-
-        if ($accountId === null) {
-            throw ValidationException::withMessages([
-                'account_id' => 'A lease posting account is not configured.',
-            ]);
-        }
-
-        $isDebit = bccomp($amount, '0', 2) > 0;
-        $absolute = $isDebit ? $amount : bcsub('0', $amount, 2);
-
-        $lines[] = [
-            'account_id' => $accountId,
-            'branch_id' => $branchId,
-            'debit' => $isDebit ? $absolute : '0.00',
-            'credit' => $isDebit ? '0.00' : $absolute,
-            'memo' => $memo,
-        ];
     }
 }

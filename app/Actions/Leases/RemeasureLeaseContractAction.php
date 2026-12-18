@@ -3,11 +3,10 @@
 namespace App\Actions\Leases;
 
 use App\Actions\JournalEntries\CreateJournalEntryAction;
+use App\Actions\Leases\Concerns\HandlesLeasePosting;
 use App\Actions\PeriodClosings\AssertPeriodOpenForPostingAction;
 use App\Exceptions\ApiErrorException;
 use App\Models\AccountingBook;
-use App\Models\FiscalYear;
-use App\Models\JournalEntry;
 use App\Models\LeaseContract;
 use App\Models\LeaseSchedule;
 use App\Models\LeaseScheduleJournal;
@@ -28,6 +27,8 @@ use Illuminate\Validation\ValidationException;
  */
 class RemeasureLeaseContractAction
 {
+    use HandlesLeasePosting;
+
     public function __construct(
         private readonly CreateJournalEntryAction $createJournalEntry,
         private readonly LeasePresentValueCalculator $calculator,
@@ -87,7 +88,7 @@ class RemeasureLeaseContractAction
                 ? (string) $data['exchange_rate']
                 : (string) $locked->exchange_rate;
 
-            $this->assertPeriodOpen($locked, $remeasurementDate);
+            $this->assertLeasePeriodOpen($this->periodGuard, $locked, $remeasurementDate);
 
             $carryingRate = bcadd((string) $locked->exchange_rate, '0', 6);
             $lastPosted = LeaseSchedule::query()
@@ -134,28 +135,7 @@ class RemeasureLeaseContractAction
                 'is_low_value_exempt' => (bool) $locked->is_low_value_exempt,
             ]);
 
-            foreach ($result['schedule'] as $row) {
-                LeaseSchedule::query()->create([
-                    'lease_contract_id' => $locked->id,
-                    'company_id' => $locked->company_id,
-                    'contract_version' => $newVersion,
-                    'period_number' => $row['period_number'],
-                    'due_date' => $row['due_date'],
-                    'opening_liability' => $row['opening_liability'],
-                    'payment_amount' => $row['payment_amount'],
-                    'interest_amount' => $row['interest_amount'],
-                    'principal_reduction' => $row['principal_reduction'],
-                    'closing_liability' => $row['closing_liability'],
-                    'rou_depreciation_amount' => $row['rou_depreciation_amount'],
-                    'closing_rou_nbv' => $row['closing_rou_nbv'],
-                    'payment_functional' => $row['payment_functional'],
-                    'interest_functional' => $row['interest_functional'],
-                    'principal_functional' => $row['principal_functional'],
-                    'rou_depreciation_functional' => $row['rou_depreciation_functional'],
-                    'closing_rou_nbv_functional' => $row['closing_rou_nbv_functional'],
-                    'status' => LeaseSchedule::STATUS_SCHEDULED,
-                ]);
-            }
+            $this->storeLeaseSchedules($locked, $newVersion, $result['schedule']);
 
             $newLiabilityFunctional = bcadd((string) $result['initial_liability_functional'], '0', 2);
             $deltaLiabilityFunctional = bcsub($newLiabilityFunctional, $currentLiabilityFunctional, 2);
@@ -166,8 +146,8 @@ class RemeasureLeaseContractAction
 
             if (bccomp($deltaLiabilityFunctional, '0', 2) >= 0) {
                 if (bccomp($deltaLiabilityFunctional, '0', 2) > 0) {
-                    $this->addLine($lines, $locked->rou_account_id, $deltaLiabilityFunctional, $memo, $branchId);
-                    $this->addLine($lines, $locked->liability_account_id, bcsub('0', $deltaLiabilityFunctional, 2), $memo, $branchId);
+                    $this->addLeaseLine($lines, $locked->rou_account_id, $deltaLiabilityFunctional, $memo, $branchId);
+                    $this->addLeaseLine($lines, $locked->liability_account_id, bcsub('0', $deltaLiabilityFunctional, 2), $memo, $branchId);
                 }
             } else {
                 $absDelta = bcsub('0', $deltaLiabilityFunctional, 2);
@@ -181,29 +161,39 @@ class RemeasureLeaseContractAction
 
                 $gainAmount = bcsub($absDelta, $rouReduction, 2);
 
-                $this->addLine($lines, $locked->liability_account_id, $absDelta, $memo, $branchId);
-                $this->addLine($lines, $locked->rou_account_id, bcsub('0', $rouReduction, 2), $memo, $branchId);
+                $this->addLeaseLine($lines, $locked->liability_account_id, $absDelta, $memo, $branchId);
+                $this->addLeaseLine($lines, $locked->rou_account_id, bcsub('0', $rouReduction, 2), $memo, $branchId);
 
                 if (bccomp($gainAmount, '0', 2) > 0) {
                     $gainAccountId = $locked->depreciation_expense_account_id ?? $locked->interest_expense_account_id;
-                    $this->addLine($lines, $gainAccountId, bcsub('0', $gainAmount, 2), $memo, $branchId);
+                    $this->addLeaseLine($lines, $gainAccountId, bcsub('0', $gainAmount, 2), $memo, $branchId);
                 }
             }
 
             if ($lines !== []) {
-                $statutoryJournal = $this->postJournal($locked, $remeasurementDate, $memo, $lines);
-                $this->recordPivot($locked, $statutoryJournal, AccountingBook::CODE_STATUTORY);
+                $reference = $locked->contract_number . '-REM' . $locked->version;
+                $statutoryJournal = $this->postLeaseJournal(
+                    $this->createJournalEntry,
+                    $locked,
+                    $reference,
+                    $remeasurementDate,
+                    $memo,
+                    $lines,
+                );
+                $this->recordLeasePivot($locked, null, $statutoryJournal, AccountingBook::CODE_STATUTORY, LeaseScheduleJournal::STAGE_REMEASUREMENT);
 
-                if ($this->shouldPostTaxMirror($locked)) {
-                    $taxJournal = $this->postJournal(
+                if ($this->shouldPostTaxExtension($locked, false)) {
+                    $taxJournal = $this->postLeaseJournal(
+                        $this->createJournalEntry,
                         $locked,
+                        $reference,
                         $remeasurementDate,
                         $memo . ' (TAX extension)',
-                        $this->mirrorLines($lines),
+                        $this->mirrorLeaseLines($lines),
                         'TAX-JV-',
                         AccountingBook::CODE_TAX,
                     );
-                    $this->recordPivot($locked, $taxJournal, AccountingBook::CODE_TAX);
+                    $this->recordLeasePivot($locked, null, $taxJournal, AccountingBook::CODE_TAX, LeaseScheduleJournal::STAGE_REMEASUREMENT);
                 }
             }
 
@@ -211,129 +201,8 @@ class RemeasureLeaseContractAction
         });
     }
 
-    private function postJournal(
-        LeaseContract $contract,
-        string $entryDate,
-        string $description,
-        array $lines,
-        string $entryNumberPrefix = 'JV-',
-        ?string $bookCode = null,
-    ): JournalEntry {
-        $journal = $this->createJournalEntry->execute([
-            'entry_date' => $entryDate,
-            'reference' => $contract->contract_number . '-REM' . $contract->version,
-            'description' => $description,
-            'status' => 'posted',
-            'journal_type' => 'system',
-            'source_type' => LeaseContract::class,
-            'source_id' => $contract->id,
-            'company_id' => $contract->company_id,
-            'branch_id' => $contract->branch_id,
-            'entry_number_prefix' => $entryNumberPrefix,
-            'lines' => $lines,
-        ]);
-
-        if ($bookCode !== null && $journal->book_code !== $bookCode) {
-            $journal->forceFill(['book_code' => $bookCode])->saveQuietly();
-        }
-
-        return $journal;
-    }
-
-    private function recordPivot(LeaseContract $contract, JournalEntry $journal, string $bookCode): void
-    {
-        LeaseScheduleJournal::query()->create([
-            'lease_schedule_id' => null,
-            'lease_contract_id' => $contract->id,
-            'company_id' => $contract->company_id,
-            'journal_entry_id' => $journal->id,
-            'book_code' => $bookCode,
-            'posting_stage' => LeaseScheduleJournal::STAGE_REMEASUREMENT,
-        ]);
-    }
-
-    private function shouldPostTaxMirror(LeaseContract $contract): bool
-    {
-        if ($contract->tax_book_treatment !== LeaseContract::TAX_TREATMENT_OPERATING_STRAIGHT_LINE) {
-            return false;
-        }
-
-        return AccountingBook::query()
-            ->where('company_id', $contract->company_id)
-            ->where('code', AccountingBook::CODE_TAX)
-            ->where('ledger_mode', AccountingBook::MODE_EXTENSION)
-            ->where('is_active', true)
-            ->exists();
-    }
-
-    private function assertPeriodOpen(LeaseContract $contract, string $entryDate): void
-    {
-        $fiscalYear = FiscalYear::query()
-            ->where('start_date', '<=', $entryDate)
-            ->where('end_date', '>=', $entryDate)
-            ->first();
-
-        if ($fiscalYear === null) {
-            return;
-        }
-
-        if (! $fiscalYear->isOpen()) {
-            throw ApiErrorException::translated(422, 'lease.period_locked', 'lease.period_locked');
-        }
-
-        try {
-            $this->periodGuard->execute((int) $fiscalYear->id, $entryDate, (int) $contract->company_id, (int) $contract->branch_id);
-        } catch (ValidationException) {
-            throw ApiErrorException::translated(422, 'lease.period_locked', 'lease.period_locked');
-        }
-    }
-
     private function round2(string $value): string
     {
         return BcMath::round($value, 2);
-    }
-
-    /**
-     * @param  list<array<string, mixed>>  $lines
-     */
-    private function addLine(array &$lines, ?int $accountId, string $signedDebit, string $memo, int $branchId): void
-    {
-        $amount = BcMath::round($signedDebit, 2);
-
-        if (bccomp($amount, '0.00', 2) === 0) {
-            return;
-        }
-
-        if ($accountId === null) {
-            throw ValidationException::withMessages([
-                'account_id' => 'A lease posting account is not configured.',
-            ]);
-        }
-
-        $isDebit = bccomp($amount, '0', 2) > 0;
-        $absolute = $isDebit ? $amount : bcsub('0', $amount, 2);
-
-        $lines[] = [
-            'account_id' => $accountId,
-            'branch_id' => $branchId,
-            'debit' => $isDebit ? $absolute : '0.00',
-            'credit' => $isDebit ? '0.00' : $absolute,
-            'memo' => $memo,
-        ];
-    }
-
-    /**
-     * @param  list<array<string, mixed>>  $lines
-     * @return list<array<string, mixed>>
-     */
-    private function mirrorLines(array $lines): array
-    {
-        return array_map(fn (array $line): array => [
-            'account_id' => $line['account_id'],
-            'branch_id' => $line['branch_id'],
-            'debit' => $line['credit'],
-            'credit' => $line['debit'],
-            'memo' => $line['memo'],
-        ], $lines);
     }
 }
