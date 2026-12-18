@@ -2,6 +2,7 @@
 
 import { LabelText } from '@/components/common/TranslatedText';
 import { ViewModalShell } from '@/components/common/ViewModalShell';
+import { JointOutputsPanel } from '@/components/manufacturing/JointOutputsPanel';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/contexts/i18n-context';
@@ -340,6 +341,7 @@ export function ProductionOrderDetailDialog({
                 </dl>
                 <MaterialLines order={order} />
                 <ProductionOrderCostSummary order={order} />
+                <JointOutputsPanel mode="production-order" ulid={order.ulid} />
                 {order.notes ? (
                     <p className="text-sm whitespace-pre-line text-muted-foreground">
                         {order.notes}

@@ -3,6 +3,7 @@
 import { AsyncSelect } from '@/components/common/AsyncSelect';
 import { LabelText } from '@/components/common/TranslatedText';
 import { ViewModalShell } from '@/components/common/ViewModalShell';
+import { JointOutputsPanel } from '@/components/manufacturing/JointOutputsPanel';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -240,6 +241,10 @@ function ExplodeBody({
                     <BomExplodeTree tree={query.data.tree} />
                     <BomCostSummary result={query.data} />
                 </>
+            ) : null}
+
+            {version ? (
+                <JointOutputsPanel mode="bom-version" ulid={version.ulid} />
             ) : null}
         </div>
     );
