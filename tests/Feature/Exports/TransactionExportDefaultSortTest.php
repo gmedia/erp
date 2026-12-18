@@ -11,7 +11,7 @@ use Maatwebsite\Excel\Excel as ExcelFormat;
 use Maatwebsite\Excel\Facades\Excel;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
-uses(RefreshDatabase::class)->group('transaction-export-default-sort');
+uses(RefreshDatabase::class)->group('transaction-export-default-sort')->group('exports');
 
 /**
  * Nilai kolom $heading untuk seluruh baris data, berurutan sesuai file ekspor.

@@ -140,7 +140,7 @@ sign_attestation() {
     if ($keyBytes === false || strlen($keyBytes) !== 32) { exit(1); }
     $raw = file_get_contents($jsonPath);
     if ($raw === false) { exit(1); }
-    $mac = hash_hmac("sha256", "erp-ci-attestation-v1\n" . $raw, $keyBytes);
+    $mac = hash_hmac("sha256", "erp-ci-attestation-v2\n" . $raw, $keyBytes);
     if (file_put_contents($sigPath, $mac) === false) { exit(1); }
   ' "$json_file" "$sig_file" "$key_file"
 }
@@ -253,7 +253,7 @@ run_self_test() {
     fail=1
   fi
 
-  printf '{"schema_version":1}' > "$tmp/att.json"
+  printf '{"schema_version":2}' > "$tmp/att.json"
   printf '%064d\n' 0 > "$tmp/key"
   chmod 600 "$tmp/key"
   if ! ensure_key_file "$tmp/key"; then
@@ -272,6 +272,16 @@ run_self_test() {
   elif ! [[ "$(cat "$tmp/att.sig")" =~ ^[0-9a-f]{64}$ ]]; then
     err "self-test: signature is not 64 lowercase hex"
     fail=1
+  else
+    expected="$(php -r '
+      $raw = (string) file_get_contents($argv[1]);
+      $key = hex2bin(trim((string) file_get_contents($argv[2])));
+      echo hash_hmac("sha256", "erp-ci-attestation-v2\n" . $raw, $key);
+    ' "$tmp/att.json" "$tmp/key" 2>/dev/null || true)"
+    if [ "$(cat "$tmp/att.sig")" != "$expected" ]; then
+      err "self-test: signature does not use erp-ci-attestation-v2 prefix"
+      fail=1
+    fi
   fi
 
   mkdir -p "$tmp/repo" "$tmp/remote.git" "$tmp/art"
@@ -368,7 +378,7 @@ run_main() {
   ensure_key_file "$KEY_FILE" || exit 1
   require_clean_git || exit 1
 
-  local HEAD_SHA TREE_SHA MERGE_BASE_SHA REPOSITORY BASE_REF ART_DIR CHANGED_FILE TIER E2E_MODE
+  local HEAD_SHA TREE_SHA MERGE_BASE_SHA REPOSITORY BASE_REF ART_DIR CHANGED_FILE CHANGED_STATUS_FILE ATTEST_TIER E2E_MODE MOBILE_NEEDED
   cleanup() {
     clear_config_cache
     if [ -n "${WORKSPACE_COV_FILE:-}" ]; then
@@ -410,11 +420,21 @@ run_main() {
   log "HEAD=$HEAD_SHA tree=$TREE_SHA merge-base=$MERGE_BASE_SHA base-ref=$BASE_REF repo=$REPOSITORY"
 
   CHANGED_FILE="$ART_DIR/changed.txt"
-  git diff --name-only -M "${MERGE_BASE_SHA}...${HEAD_SHA}" > "$CHANGED_FILE" || {
-    err "git diff failed"
+  CHANGED_STATUS_FILE="$ART_DIR/changed-status.txt"
+  git diff --name-only --no-renames "${MERGE_BASE_SHA}...${HEAD_SHA}" > "$CHANGED_FILE" || {
+    err "git diff --name-only failed"
     exit 1
   }
-  php scripts/ci/affected-tests.php --files "$CHANGED_FILE" --repo "$ROOT_DIR" > "$ART_DIR/affected.json" || {
+  git diff --name-status --no-renames "${MERGE_BASE_SHA}...${HEAD_SHA}" > "$CHANGED_STATUS_FILE" || {
+    err "git diff --name-status failed"
+    exit 1
+  }
+  php scripts/ci/affected-tests.php \
+    --files "$CHANGED_FILE" \
+    --name-status "$CHANGED_STATUS_FILE" \
+    --git-ref "$HEAD_SHA" \
+    --base-ref "$MERGE_BASE_SHA" \
+    --repo "$ROOT_DIR" > "$ART_DIR/affected.json" || {
     err "affected-tests.php failed"
     exit 1
   }
@@ -425,32 +445,46 @@ run_main() {
     if (! is_array($d)) { fwrite(STDERR, "invalid affected-tests JSON\n"); exit(1); }
     $groups = array_values(array_filter(array_map("strval", (array) ($d["pest_groups"] ?? [])), static fn ($v) => $v !== ""));
     $dirs = array_values(array_filter(array_map("strval", (array) ($d["e2e_dirs"] ?? [])), static fn ($v) => $v !== ""));
+    $smoke = array_values(array_filter(array_map("strval", (array) ($d["e2e_smoke_specs"] ?? [])), static fn ($v) => $v !== ""));
     file_put_contents($art . "/pest_groups.txt", $groups === [] ? "" : implode("\n", $groups) . "\n");
     file_put_contents($art . "/e2e_dirs.txt", $dirs === [] ? "" : implode("\n", $dirs) . "\n");
+    file_put_contents($art . "/e2e_smoke_specs.txt", $smoke === [] ? "" : implode("\n", $smoke) . "\n");
     echo "TIER=" . (string) ($d["tier"] ?? "core") . "\n";
-    echo "E2E_MODE=" . (string) ($d["e2e_mode"] ?? "full") . "\n";
+    echo "ATTEST_TIER=" . (string) ($d["attest_tier"] ?? "core_full") . "\n";
+    echo "E2E_MODE=" . (string) ($d["attest_e2e_mode"] ?? $d["e2e_mode"] ?? "none") . "\n";
+    echo "MOBILE_NEEDED=" . (! empty($d["mobile_needed"]) ? "true" : "false") . "\n";
   ' "$ART_DIR/affected.json" "$ART_DIR" > "$ART_DIR/affected.env" || {
     err "cannot parse affected-tests JSON"
     exit 1
   }
-  TIER="$(sed -n 's/^TIER=//p' "$ART_DIR/affected.env" | head -n 1)"
+  ATTEST_TIER="$(sed -n 's/^ATTEST_TIER=//p' "$ART_DIR/affected.env" | head -n 1)"
   E2E_MODE="$(sed -n 's/^E2E_MODE=//p' "$ART_DIR/affected.env" | head -n 1)"
-  if [ "$TIER" != "module" ]; then
-    err "refusing attestation: tier=${TIER:-unknown} (only tier=module is eligible)"
+  MOBILE_NEEDED="$(sed -n 's/^MOBILE_NEEDED=//p' "$ART_DIR/affected.env" | head -n 1)"
+  if [ "$ATTEST_TIER" = "core_full" ]; then
+    err "attest_tier=core_full requires bash scripts/ci/fleet-attest.sh"
+    exit 2
+  fi
+  if [ "$ATTEST_TIER" = "infra" ]; then
+    err "refusing attestation: attest_tier=infra"
+    exit 2
+  fi
+  if [ "$ATTEST_TIER" != "module" ] && [ "$ATTEST_TIER" != "core_additive" ]; then
+    err "refusing attestation: unsupported attest_tier=${ATTEST_TIER:-unknown}"
     exit 2
   fi
   case "$E2E_MODE" in
     none|selective) ;;
     *)
-      err "refusing attestation: unsupported e2e_mode=${E2E_MODE:-unknown}"
+      err "refusing attestation: unsupported attest_e2e_mode=${E2E_MODE:-unknown}"
       exit 2
       ;;
   esac
 
   mapfile -t PEST_GROUPS < <(grep -v '^$' "$ART_DIR/pest_groups.txt" 2>/dev/null || true)
   mapfile -t E2E_DIRS < <(grep -v '^$' "$ART_DIR/e2e_dirs.txt" 2>/dev/null || true)
+  mapfile -t E2E_SMOKE_SPECS < <(grep -v '^$' "$ART_DIR/e2e_smoke_specs.txt" 2>/dev/null || true)
   if [ "${#PEST_GROUPS[@]}" -eq 0 ]; then
-    err "refusing attestation: tier=module but pest_groups is empty"
+    err "refusing attestation: pest_groups is empty"
     exit 2
   fi
   for g in "${PEST_GROUPS[@]}"; do
@@ -459,20 +493,53 @@ run_main() {
       exit 2
     fi
   done
-  if [ "$E2E_MODE" = "selective" ] && [ "${#E2E_DIRS[@]}" -eq 0 ]; then
-    err "refusing attestation: e2e_mode=selective but e2e_dirs is empty"
-    exit 2
-  fi
-  if [ "$E2E_MODE" = "none" ] && [ "${#E2E_DIRS[@]}" -gt 0 ]; then
-    err "refusing attestation: e2e_mode=none but e2e_dirs is not empty"
-    exit 2
-  fi
   for d in "${E2E_DIRS[@]}"; do
     if [[ ! "$d" =~ ^[a-z0-9-]+$ ]]; then
       err "invalid E2E dir name: '$d'"
       exit 2
     fi
   done
+  for s in "${E2E_SMOKE_SPECS[@]}"; do
+    if [[ ! "$s" =~ ^tests/e2e/[a-z0-9-]+/[A-Za-z0-9._/-]+\.spec\.ts$ ]]; then
+      err "invalid E2E smoke spec: '$s'"
+      exit 2
+    fi
+  done
+
+  local E2E_SPECS=() E2E_TESTS_PASSED=0 E2E_TESTS_FAILED=0 E2E_TESTS_FLAKY=0
+  : > "$ART_DIR/e2e-specs.txt"
+  if [ "$E2E_MODE" = "selective" ]; then
+    : > "$ART_DIR/e2e-selected.txt"
+    if [ "${#E2E_DIRS[@]}" -gt 0 ]; then
+      local E2E_DIRS_STR
+      E2E_DIRS_STR="$(printf '%s ' "${E2E_DIRS[@]}")"
+      E2E_DIRS_STR="${E2E_DIRS_STR% }"
+      bash scripts/ci/e2e-select.sh --root "$ROOT_DIR" --mode selective --dirs "$E2E_DIRS_STR" > "$ART_DIR/e2e-selected.txt" || {
+        err "e2e-select.sh failed"
+        exit 1
+      }
+      if ! grep -q . "$ART_DIR/e2e-selected.txt"; then
+        err "E2E selection returned 0 specs for dirs: $E2E_DIRS_STR"
+        exit 1
+      fi
+    fi
+    {
+      grep -v '^$' "$ART_DIR/e2e-selected.txt" || true
+      if [ "${#E2E_SMOKE_SPECS[@]}" -gt 0 ]; then
+        printf '%s\n' "${E2E_SMOKE_SPECS[@]}"
+      fi
+    } | sort -u > "$ART_DIR/e2e-specs.txt"
+    mapfile -t E2E_SPECS < "$ART_DIR/e2e-specs.txt"
+    if [ "${#E2E_SPECS[@]}" -eq 0 ]; then
+      err "refusing attestation: e2e_mode=selective but no E2E specs resolved"
+      exit 2
+    fi
+  else
+    if [ "${#E2E_DIRS[@]}" -gt 0 ] || [ "${#E2E_SMOKE_SPECS[@]}" -gt 0 ]; then
+      err "refusing attestation: e2e_mode=none but E2E dirs/smoke specs are present"
+      exit 2
+    fi
+  fi
 
   reset_config_cache || {
     err "failed to clear config cache before quality gates"
@@ -506,6 +573,15 @@ run_main() {
   run_gate check_filter_labels ./vendor/bin/sail npm run check:filter-labels
   run_gate check_duplication ./vendor/bin/sail npm run check:duplication
   run_gate npm_build ./vendor/bin/sail npm run build
+  local MOBILE_SYNC_STATUS="skip"
+  if [ "$MOBILE_NEEDED" = "true" ]; then
+    run_gate mobile_sync ./vendor/bin/sail npm run mobile:sync
+    require_clean_git || {
+      err "mobile_sync changed the working tree"
+      exit 1
+    }
+    MOBILE_SYNC_STATUS="pass"
+  fi
 
   # --- Pest affected groups with Clover coverage ---
   reset_config_cache || {
@@ -553,27 +629,25 @@ run_main() {
   mv "$WORKSPACE_COV_FILE" "$ART_DIR/coverage.xml"
   WORKSPACE_COV_FILE=""
 
-  # --- Optional selective E2E ---
-  local E2E_SPECS=() E2E_TESTS_PASSED=0 E2E_TESTS_FAILED=0 E2E_TESTS_FLAKY=0
-  if [ "$E2E_MODE" = "selective" ]; then
-    local E2E_DIRS_STR=""
-    E2E_DIRS_STR="$(printf '%s ' "${E2E_DIRS[@]}")"
-    E2E_DIRS_STR="${E2E_DIRS_STR% }"
-    bash scripts/ci/e2e-select.sh --root "$ROOT_DIR" --mode selective --dirs "$E2E_DIRS_STR" > "$ART_DIR/e2e-specs.txt" || {
-      err "e2e-select.sh failed"
-      exit 1
-    }
-    mapfile -t E2E_SPECS < <(grep -v '^$' "$ART_DIR/e2e-specs.txt" || true)
-    if [ "${#E2E_SPECS[@]}" -eq 0 ]; then
-      err "E2E selection returned 0 specs for dirs: $E2E_DIRS_STR"
+  local MIGRATE_FRESH_SEED_STATUS="skip"
+  if [ "$ATTEST_TIER" = "core_additive" ]; then
+    log "running migrate:fresh --seed for core_additive"
+    if ! ./vendor/bin/sail artisan migrate:fresh --seed --force; then
+      err "migrate:fresh --seed failed"
       exit 1
     fi
+    MIGRATE_FRESH_SEED_STATUS="pass"
+  fi
+
+  # --- Optional selective E2E ---
+  if [ "$E2E_MODE" = "selective" ]; then
     reset_config_cache || {
       err "failed to clear config cache before E2E"
       exit 1
     }
     local E2E_LOG="$ART_DIR/e2e.log"
-    VITE_E2E=1 bash scripts/e2e-full.sh "${E2E_SPECS[@]}" --reporter=line 2>&1 | tee "$E2E_LOG"
+    PLAYWRIGHT_PHP_BINARY="${PLAYWRIGHT_PHP_BINARY:-$ROOT_DIR/scripts/sail-php}" VITE_E2E=1 \
+      bash scripts/e2e-full.sh "${E2E_SPECS[@]}" --reporter=line 2>&1 | tee "$E2E_LOG"
     local E2E_STATUS=${PIPESTATUS[0]}
     if [ "$E2E_STATUS" -ne 0 ]; then
       err "E2E failed (exit $E2E_STATUS)"
@@ -631,7 +705,10 @@ run_main() {
   ATT_MERGE_BASE_SHA="$MERGE_BASE_SHA" \
   ATT_HEAD_SHA="$HEAD_SHA" \
   ATT_TREE_SHA="$TREE_SHA" \
-  ATT_E2E_MODE="$E2E_MODE" \
+  ATT_ATTEST_TIER="$ATTEST_TIER" \
+  ATT_ATTEST_E2E_MODE="$E2E_MODE" \
+  ATT_MOBILE_SYNC="$MOBILE_SYNC_STATUS" \
+  ATT_MIGRATE_FRESH_SEED="$MIGRATE_FRESH_SEED_STATUS" \
   ATT_COVERAGE_XML_SHA256="$COVERAGE_XML_SHA256" \
   ATT_COVERAGE_GZ_SHA256="$COVERAGE_GZ_SHA256" \
   ATT_COVERAGE_STATEMENTS="$COVERAGE_STATEMENTS" \
@@ -649,6 +726,7 @@ run_main() {
     $pestGroups = $readList($art . "/pest_groups.txt");
     $e2eDirs = $readList($art . "/e2e_dirs.txt");
     $e2eSpecs = $readList($art . "/e2e-specs.txt");
+    $e2eSmokeSpecs = $readList($art . "/e2e_smoke_specs.txt");
     $quality = [];
     foreach ([
       "duster_lint", "date_schemas", "composer_validate", "blade_formatter",
@@ -656,18 +734,25 @@ run_main() {
       "check_raw_colors", "check_formatters", "check_backend_lang_keys",
       "check_filter_labels", "check_duplication", "npm_build",
     ] as $check) { $quality[$check] = "pass"; }
+    $quality["mobile_sync"] = (string) getenv("ATT_MOBILE_SYNC");
+    $quality["migrate_fresh_seed"] = (string) getenv("ATT_MIGRATE_FRESH_SEED");
+    $attestTier = (string) getenv("ATT_ATTEST_TIER");
+    $attestE2eMode = (string) getenv("ATT_ATTEST_E2E_MODE");
     $payload = [
-      "schema_version" => 1,
+      "schema_version" => 2,
       "repository" => (string) getenv("ATT_REPOSITORY"),
       "base_ref" => (string) getenv("ATT_BASE_REF"),
       "merge_base_sha" => (string) getenv("ATT_MERGE_BASE_SHA"),
       "head_sha" => (string) getenv("ATT_HEAD_SHA"),
       "tree_sha" => (string) getenv("ATT_TREE_SHA"),
       "generated_at_utc" => gmdate("Y-m-d\TH:i:s\Z"),
-      "tier" => "module",
-      "e2e_mode" => (string) getenv("ATT_E2E_MODE"),
+      "tier" => $attestTier,
+      "attest_tier" => $attestTier,
+      "e2e_mode" => $attestE2eMode,
+      "attest_e2e_mode" => $attestE2eMode,
       "pest_groups" => $pestGroups,
       "e2e_dirs" => $e2eDirs,
+      "e2e_smoke_specs" => $e2eSmokeSpecs,
       "coverage_xml_sha256" => (string) getenv("ATT_COVERAGE_XML_SHA256"),
       "coverage_gz_sha256" => (string) getenv("ATT_COVERAGE_GZ_SHA256"),
       "gates" => [
@@ -675,6 +760,7 @@ run_main() {
         "pest" => [
           "groups_executed" => $pestGroups,
           "tests_passed" => (int) getenv("ATT_PEST_TESTS_PASSED"),
+          "tests_failed" => 0,
           "coverage_statements_total" => (int) getenv("ATT_COVERAGE_STATEMENTS"),
         ],
         "e2e" => [

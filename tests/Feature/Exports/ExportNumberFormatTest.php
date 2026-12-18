@@ -10,7 +10,7 @@ use Maatwebsite\Excel\Facades\Excel;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-uses(RefreshDatabase::class)->group('export-number-format');
+uses(RefreshDatabase::class)->group('export-number-format')->group('exports');
 
 /**
  * Membaca sheet pertama dari xlsx hasil ekspor.
