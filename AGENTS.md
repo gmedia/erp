@@ -270,8 +270,8 @@ ERP ini dipasang di banyak perusahaan berbeda (on premise). Kode, UI, dan dokume
 
 # PROJECT KNOWLEDGE BASE
 
-**Generated:** 2026-12-08 (refreshed for baseline `v3.1.0`, 2026-12-19)
-**Commit:** `main @ a63328dfd` (counts: see `docs/database/IMPLEMENTATION_STATUS.md`)
+**Generated:** 2026-12-08 (refreshed for baseline `v3.1.1`, 2026-12-19)
+**Commit:** `main @ ea01ea15e` (counts: see `docs/database/IMPLEMENTATION_STATUS.md`)
 **Branch:** main
 
 ## OVERVIEW
@@ -417,7 +417,7 @@ sail artisan ide-helper:models -RW    # Model PHPDoc
 
 ## NOTES
 
-- **Large codebase** — lihat `docs/database/IMPLEMENTATION_STATUS.md` untuk baseline `v3.1.0` (`main @ a63328dfd`).
+- **Large codebase** — lihat `docs/database/IMPLEMENTATION_STATUS.md` untuk baseline `v3.1.1` (`main @ ea01ea15e`).
 - **160 API route files** (`routes/api/*.php`, auto-loaded via sorted glob in `routes/api.php` kecuali berkas publik/khusus) — `sail artisan route:list --path=api`.
 - **299 models** (`288` tingkat atas), **373 migrations**, **180 factories**, **135 seeders**, **207 menu entries** (`MenuSeeder.php` + drop-in `database/seeders/menus/*.php`, termasuk child), **635 permissions**, **25 AI tools**, **1.158 Pest tests** (`12` shard), **E2E specs** (cakupan direktori aktif ditemukan otomatis oleh CI; pengecualian di `.github/ci/e2e-excluded.txt`; `10` shard time-balanced — jumlah direktori/spec tidak ditulis tetap di dokumen ini), **224 React pages**, **97 user guides**.
 - **Backend** terstruktur per modul: `app/Actions/{Module}/`, filter domain di `app/Domain/`, dan DTO di `app/DTOs/`.
