@@ -16,6 +16,7 @@ use App\Http\Resources\JournalEntries\JournalEntryCollection;
 use App\Http\Resources\JournalEntries\JournalEntryResource;
 use App\Models\JournalEntry;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 
 class JournalEntryController extends Controller
 {
@@ -69,16 +70,23 @@ class JournalEntryController extends Controller
 
     public function destroy(JournalEntry $journalEntry): JsonResponse
     {
-        if ($journalEntry->status === 'posted') {
-            throw ApiErrorException::translated(
-                403,
-                'journal_entry.posted_cannot_be_deleted',
-                'journal_entry_api.posted_cannot_be_deleted',
-            );
-        }
+        DB::transaction(function () use ($journalEntry): void {
+            $locked = JournalEntry::query()
+                ->whereKey($journalEntry->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $journalEntry->lines()->delete();
-        $journalEntry->delete();
+            if ($locked->status === 'posted') {
+                throw ApiErrorException::translated(
+                    403,
+                    'journal_entry.posted_cannot_be_deleted',
+                    'journal_entry_api.posted_cannot_be_deleted',
+                );
+            }
+
+            $locked->lines()->delete();
+            $locked->delete();
+        });
 
         return response()->json(null, 204);
     }

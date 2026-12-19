@@ -24,41 +24,46 @@ class ClosePeriodAction
     public function execute(PeriodClosing $periodClosing): PeriodClosing
     {
         return DB::transaction(function () use ($periodClosing): PeriodClosing {
-            if ($periodClosing->isClosed()) {
+            $locked = PeriodClosing::query()
+                ->whereKey($periodClosing->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($locked->isClosed()) {
                 throw ValidationException::withMessages([
                     'status' => 'Period is already closed.',
                 ]);
             }
 
-            $companyId = $periodClosing->company_id !== null ? (int) $periodClosing->company_id : null;
-            $bookCode = BookQueryScope::normalizeBookCode($periodClosing->book_code ?? 'STATUTORY');
-            $month = $periodClosing->period_month ?? 12;
+            $companyId = $locked->company_id !== null ? (int) $locked->company_id : null;
+            $bookCode = BookQueryScope::normalizeBookCode($locked->book_code ?? 'STATUTORY');
+            $month = $locked->period_month ?? 12;
 
-            $this->assertBaseLeadingBookClosed($periodClosing, $companyId, $bookCode);
+            $this->assertBaseLeadingBookClosed($locked, $companyId, $bookCode);
 
             $this->recalculate->execute(
-                $periodClosing->fiscal_year_id,
+                $locked->fiscal_year_id,
                 $month,
-                $periodClosing->period_year,
+                $locked->period_year,
                 $companyId,
                 $bookCode,
             );
-            $entry = $periodClosing->isAnnual()
-                ? $this->createAnnualClosingEntry($periodClosing, $bookCode)
+            $entry = $locked->isAnnual()
+                ? $this->createAnnualClosingEntry($locked, $bookCode)
                 : null;
 
-            $periodClosing->update([
+            $locked->update([
                 'status' => 'closed',
                 'closed_by' => auth()->id(),
                 'closed_at' => now(),
                 'closing_journal_entry_id' => $entry?->id,
             ]);
 
-            if (! $periodClosing->isAnnual()) {
-                $periodClosing->update(['net_income' => $this->monthlyNetIncome($periodClosing, $bookCode)]);
+            if (! $locked->isAnnual()) {
+                $locked->update(['net_income' => $this->monthlyNetIncome($locked, $bookCode)]);
             }
 
-            return $periodClosing->refresh()->load([
+            return $locked->refresh()->load([
                 'fiscalYear',
                 'closingJournalEntry',
                 'retainedEarningsAccount',

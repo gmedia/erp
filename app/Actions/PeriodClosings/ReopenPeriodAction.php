@@ -13,21 +13,26 @@ class ReopenPeriodAction
 {
     public function execute(PeriodClosing $periodClosing): PeriodClosing
     {
-        if (! $periodClosing->isClosed()) {
-            throw ValidationException::withMessages([
-                'status' => 'Only closed periods can be reopened.',
-            ]);
-        }
-
         return DB::transaction(function () use ($periodClosing): PeriodClosing {
-            $originalId = $periodClosing->closing_journal_entry_id;
+            $locked = PeriodClosing::query()
+                ->whereKey($periodClosing->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (! $locked->isClosed()) {
+                throw ValidationException::withMessages([
+                    'status' => 'Only closed periods can be reopened.',
+                ]);
+            }
+
+            $originalId = $locked->closing_journal_entry_id;
 
             if ($originalId) {
                 $original = JournalEntry::query()->findOrFail($originalId);
 
                 app(ReverseDocumentJournalAction::class)->execute(
-                    $periodClosing,
-                    'PC-' . $periodClosing->id . '-REOPEN',
+                    $locked,
+                    'PC-' . $locked->id . '-REOPEN',
                     'Penutup Periode',
                     $original->entry_date->toDateString(),
                     'closing',
@@ -36,15 +41,15 @@ class ReopenPeriodAction
                 );
             }
 
-            $periodClosing->update([
+            $locked->update([
                 'status' => 'reopened',
                 'reopened_by' => auth()->id(),
                 'reopened_at' => now(),
             ]);
 
-            app(GlPeriodicBalanceRollupService::class)->invalidateForClosing($periodClosing);
+            app(GlPeriodicBalanceRollupService::class)->invalidateForClosing($locked);
 
-            return $periodClosing->refresh()->load([
+            return $locked->refresh()->load([
                 'fiscalYear',
                 'closingJournalEntry',
                 'retainedEarningsAccount',

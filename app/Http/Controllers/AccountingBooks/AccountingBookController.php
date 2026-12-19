@@ -9,6 +9,7 @@ use App\Models\Account;
 use App\Models\AccountingBook;
 use App\Models\FiscalYear;
 use App\Models\JournalEntry;
+use App\Models\PeriodClosing;
 use App\Support\Accounting\BookQueryScope;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Http\JsonResponse;
@@ -151,6 +152,12 @@ class AccountingBookController extends Controller
             $ledgerMode,
             $rawBaseBookCode,
         );
+        $isActive = array_key_exists('is_active', $validated)
+            ? (bool) $validated['is_active']
+            : (bool) $accountingBook->is_active;
+
+        $this->assertBookConfigImmutable($accountingBook, $code, $ledgerMode, $baseBookCode);
+        $this->assertExtensionDeactivationAllowed($accountingBook, $ledgerMode, $isActive);
 
         $accountingBook->fill([
             'code' => $code,
@@ -158,9 +165,7 @@ class AccountingBookController extends Controller
             'standard' => (string) ($validated['standard'] ?? $accountingBook->standard),
             'ledger_mode' => $ledgerMode,
             'base_book_code' => $baseBookCode,
-            'is_active' => array_key_exists('is_active', $validated)
-                ? (bool) $validated['is_active']
-                : (bool) $accountingBook->is_active,
+            'is_active' => $isActive,
             'description' => array_key_exists('description', $validated)
                 ? $validated['description']
                 : $accountingBook->description,
@@ -332,6 +337,67 @@ class AccountingBookController extends Controller
                 'branch_id' => $branchId,
             ],
         ]);
+    }
+
+    private function assertBookConfigImmutable(
+        AccountingBook $book,
+        string $code,
+        string $ledgerMode,
+        ?string $baseBookCode,
+    ): void {
+        $currentBaseBookCode = $book->ledger_mode === AccountingBook::MODE_EXTENSION
+            ? ($this->normalizeOptionalCode($book->base_book_code) ?? AccountingBook::CODE_STATUTORY)
+            : null;
+
+        $changed = $code !== $book->code
+            || $ledgerMode !== $book->ledger_mode
+            || $baseBookCode !== $currentBaseBookCode;
+
+        if (! $changed) {
+            return;
+        }
+
+        $hasEntries = JournalEntry::query()
+            ->where('company_id', $book->company_id)
+            ->where('book_code', $book->code)
+            ->exists();
+
+        $hasClosings = PeriodClosing::query()
+            ->where('company_id', $book->company_id)
+            ->where('book_code', $book->code)
+            ->exists();
+
+        if ($hasEntries || $hasClosings) {
+            throw ApiErrorException::translated(
+                422,
+                'accounting_book.config_locked',
+                'accounting_book.config_locked',
+            );
+        }
+    }
+
+    private function assertExtensionDeactivationAllowed(
+        AccountingBook $book,
+        string $ledgerMode,
+        bool $isActive,
+    ): void {
+        if ($isActive || $ledgerMode !== AccountingBook::MODE_EXTENSION) {
+            return;
+        }
+
+        $hasClosedClosings = PeriodClosing::query()
+            ->where('company_id', $book->company_id)
+            ->where('book_code', $book->code)
+            ->where('status', 'closed')
+            ->exists();
+
+        if ($hasClosedClosings) {
+            throw ApiErrorException::translated(
+                422,
+                'accounting_book.has_closed_periods',
+                'accounting_book.has_closed_periods',
+            );
+        }
     }
 
     private function normalizeCodeInput(Request $request): void
