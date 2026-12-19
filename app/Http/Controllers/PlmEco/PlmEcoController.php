@@ -477,8 +477,7 @@ class PlmEcoController extends Controller
                 ->filter(function (EngineeringChangeOrderImpact $impact) use ($allowedBranchId): bool {
                     $order = $impact->productionOrder;
 
-                    return $order !== null
-                        && ($allowedBranchId === null || (int) $order->branch_id === $allowedBranchId);
+                    return $allowedBranchId === null || (int) $order->branch_id === $allowedBranchId;
                 })
                 ->map(fn (EngineeringChangeOrderImpact $impact): array => [
                     'id' => $impact->id,

@@ -154,7 +154,7 @@ class BpaRuleRequest extends AuthorizedFormRequest
 
         $eventName = $this->has('event_name')
             ? (string) $this->input('event_name')
-            : (string) ($this->currentRule()?->event_name ?? '');
+            : (string) ($this->currentRule()->event_name ?? '');
         $branchId = $this->resultingBranchId($companyId);
 
         foreach ($ulids as $ulid) {
