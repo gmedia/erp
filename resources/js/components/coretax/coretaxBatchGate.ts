@@ -1,4 +1,7 @@
-import { type CoretaxExportTemplate } from '@/types/tax';
+import {
+    type CoretaxExportBatch,
+    type CoretaxExportTemplate,
+} from '@/types/tax';
 
 export interface CoretaxBatchGate {
     /** Mode produksi dikunci dan dipaksa Simulasi: templat belum dipilih, nonaktif, atau belum U6. */
@@ -45,4 +48,12 @@ export function canDownloadCoretaxBatch(batch: {
     }
 
     return true;
+}
+
+/**
+ * Validasi skema XSD hanya untuk batch XML yang artefaknya sudah dapat diunduh
+ * (selesai, berkas ada, dan memenuhi gerbang U6 untuk produksi).
+ */
+export function canValidateCoretaxBatch(batch: CoretaxExportBatch): boolean {
+    return canDownloadCoretaxBatch(batch) && batch.export_type.endsWith('_xml');
 }

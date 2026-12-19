@@ -275,6 +275,20 @@ export interface CoretaxExportBatchFormData {
     is_simulation: boolean;
 }
 
+export interface CoretaxXmlValidationError {
+    line: number;
+    code: number;
+    message: string;
+}
+
+export interface CoretaxXmlValidationResult {
+    valid: boolean;
+    applicable: boolean;
+    schema: string | null;
+    error_count: number;
+    errors: CoretaxXmlValidationError[];
+}
+
 export interface CoretaxExportTemplate extends BaseEntity {
     ulid: string;
     company_id: number | null;

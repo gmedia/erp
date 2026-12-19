@@ -1,5 +1,25 @@
 {
     "coretax_export.xml_schema_invalid": "XML yang dihasilkan gagal validasi skema Coretax: :summary",
     "coretax_export.xml_validation_only": "Validasi skema hanya tersedia untuk batch ekspor XML.",
-    "coretax_export.artifact_not_ready": "Berkas ekspor belum dibangkitkan."
+    "coretax_export.artifact_not_ready": "Berkas ekspor belum dibangkitkan.",
+    "coretax_export.validate_action": "Validasi skema XML",
+    "coretax_export.validate_actions": "Aksi",
+    "coretax_export.validate_title": "Validasi skema XML Coretax",
+    "coretax_export.validate_description": "Validasi berkas ekspor XML yang selesai terhadap skema XSD Coretax.",
+    "coretax_export.validate_batch_number": "Nomor batch",
+    "coretax_export.validate_export_type": "Jenis ekspor",
+    "coretax_export.validate_schema": "Skema",
+    "coretax_export.validate_loading": "Memvalidasi XML terhadap skema...",
+    "coretax_export.validate_error_title": "Validasi gagal",
+    "coretax_export.validate_error": "Tidak dapat memvalidasi berkas XML. Silakan coba lagi.",
+    "coretax_export.validate_retry": "Coba lagi",
+    "coretax_export.validate_valid": "XML valid sesuai skema",
+    "coretax_export.validate_invalid": "XML tidak sesuai skema",
+    "coretax_export.validate_not_applicable": "Tidak berlaku",
+    "coretax_export.validate_error_count": "Galat",
+    "coretax_export.validate_errors": "Galat validasi",
+    "coretax_export.validate_line": "Baris",
+    "coretax_export.validate_code": "Kode",
+    "coretax_export.validate_close": "Tutup",
+    "coretax_export.validate_close_dialog": "Tutup dialog"
 }

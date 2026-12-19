@@ -1,5 +1,25 @@
 {
     "coretax_export.xml_schema_invalid": "The generated XML failed Coretax schema validation: :summary",
     "coretax_export.xml_validation_only": "Schema validation is only available for XML export batches.",
-    "coretax_export.artifact_not_ready": "The export artifact has not been generated yet."
+    "coretax_export.artifact_not_ready": "The export artifact has not been generated yet.",
+    "coretax_export.validate_action": "Validate XML schema",
+    "coretax_export.validate_actions": "Actions",
+    "coretax_export.validate_title": "Validate Coretax XML schema",
+    "coretax_export.validate_description": "Validate the completed XML export artifact against the Coretax XSD schema.",
+    "coretax_export.validate_batch_number": "Batch number",
+    "coretax_export.validate_export_type": "Export type",
+    "coretax_export.validate_schema": "Schema",
+    "coretax_export.validate_loading": "Validating XML against the schema...",
+    "coretax_export.validate_error_title": "Validation failed",
+    "coretax_export.validate_error": "Unable to validate the XML artifact. Please try again.",
+    "coretax_export.validate_retry": "Retry",
+    "coretax_export.validate_valid": "XML is valid",
+    "coretax_export.validate_invalid": "XML failed validation",
+    "coretax_export.validate_not_applicable": "Not applicable",
+    "coretax_export.validate_error_count": "Errors",
+    "coretax_export.validate_errors": "Validation errors",
+    "coretax_export.validate_line": "Line",
+    "coretax_export.validate_code": "Code",
+    "coretax_export.validate_close": "Close",
+    "coretax_export.validate_close_dialog": "Close dialog"
 }
