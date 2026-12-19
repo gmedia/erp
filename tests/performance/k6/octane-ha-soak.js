@@ -1,3 +1,4 @@
+/* global __ENV, __ITER, __VU */
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 import { Counter, Rate } from 'k6/metrics';

@@ -1,3 +1,4 @@
+/* global __ENV, __ITER */
 import http from 'k6/http';
 import { check } from 'k6';
 import { Counter, Rate } from 'k6/metrics';
@@ -222,7 +223,7 @@ export default function () {
   let body = null;
   try {
     body = res.json();
-  } catch (error) {
+  } catch {
     body = null;
   }
 
