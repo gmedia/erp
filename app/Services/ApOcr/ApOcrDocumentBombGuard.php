@@ -57,7 +57,7 @@ final class ApOcrDocumentBombGuard
         $countMatches = [];
         $matches = preg_match_all('/\/Count\s+(\d+)/', $bytes, $countMatches);
 
-        if ($matches === false || $matches === 0 || ! isset($countMatches[1]) || $countMatches[1] === []) {
+        if ($matches === false || $matches === 0) {
             return 0;
         }
 
