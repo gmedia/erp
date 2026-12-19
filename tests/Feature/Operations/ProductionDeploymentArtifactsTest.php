@@ -12,6 +12,7 @@ const PRODUCTION_NGINX_RELATIVE_PATH = 'docker/compose/nginx-prod.conf';
 const PRODUCTION_ENV_EXAMPLE_RELATIVE_PATH = '.env.production.example';
 const PRODUCTION_INSTALL_DOC_RELATIVE_PATH = 'docs/operations/on-premise-production-install.md';
 const DR_WORKFLOW_RELATIVE_PATH = '.github/workflows/dr-backup-restore.yml';
+const PRODUCTION_BASE_DOCKERFILE_RELATIVE_PATH = 'docker/dist/base/Dockerfile';
 
 /**
  * @return array<string, mixed>
@@ -227,6 +228,11 @@ test('script ops lolos bash -n serta mematuhi aturan migrasi, seed, dan rahasia'
         'APP_KEY',
         'migrate --force',
         '--init-reference',
+        '--env-file',
+        'AWS_PRIVATE_BUCKET',
+        'health:queue-check-heartbeat',
+        'health:schedule-check-heartbeat',
+        'backup:run --only-db',
         'PermissionSeeder',
         'MenuSeeder',
         'CoaSeeder',
@@ -274,7 +280,51 @@ test('script ops lolos bash -n serta mematuhi aturan migrasi, seed, dan rahasia'
     expect($drill)->not->toContain('-p$')
         ->and($drill)->not->toMatch('/\s-k\s/')
         ->and($drill)->toContain('DRILL_DB harus berbeda dari DB_DATABASE')
-        ->and($drill)->toContain('validate_identifier "$DRILL_DB" "DRILL_DB"');
+        ->and($drill)->toContain('validate_identifier "$DRILL_DB" "DRILL_DB"')
+        ->and(substr_count($drill, 'db_shell mariadb --user="$DB_USER"'))->toBe(3)
+        ->and(substr_count($drill, 'db_shell mariadb-dump --user="$DB_USER"'))->toBe(1);
+});
+
+test('image produksi dasar memasang klien MariaDB untuk backup:run', function () {
+    $path = base_path(PRODUCTION_BASE_DOCKERFILE_RELATIVE_PATH);
+
+    expect(File::exists($path))->toBeTrue();
+
+    $contents = File::get($path);
+
+    expect($contents)->toMatch('/apk add --no-cache.*\bmariadb-client\b/s');
+});
+
+test('installer produksi memprioritaskan AWS_PRIVATE_BUCKET dan menjalankan bootstrap kesiapan hari pertama', function () {
+    $path = base_path('scripts/ops/install-onprem.sh');
+
+    expect(File::exists($path))->toBeTrue();
+
+    $install = File::get($path);
+    $privateBucketAt = strpos($install, 'env_value AWS_PRIVATE_BUCKET');
+    $fallbackBucketAt = strpos($install, 'PRIVATE_BUCKET="$(env_value AWS_BUCKET)"');
+    $doctorAt = strpos($install, 'php artisan erp:doctor --strict');
+    $queueBootstrapAt = strpos($install, 'bootstrap_queue_heartbeat');
+    $backupBootstrapAt = strpos($install, 'php artisan backup:run --only-db --no-interaction');
+
+    expect($privateBucketAt)->not->toBeFalse()
+        ->and($fallbackBucketAt)->not->toBeFalse()
+        ->and($privateBucketAt)->toBeLessThan($fallbackBucketAt)
+        ->and($queueBootstrapAt)->not->toBeFalse()
+        ->and($backupBootstrapAt)->not->toBeFalse()
+        ->and($doctorAt)->not->toBeFalse()
+        ->and($queueBootstrapAt)->toBeLessThan($doctorAt)
+        ->and($backupBootstrapAt)->toBeLessThan($doctorAt)
+        ->and($install)->toContain('health:queue-check-heartbeat')
+        ->and($install)->toContain('health:schedule-check-heartbeat')
+        ->and($install)->toContain('--env-file')
+        ->and($install)->toContain('export ERP_ENV_FILE="$ENV_FILE"')
+        ->and($install)->toContain('erp:doctor --json')
+        ->and($install)->toContain('doctor_check_is_ok queue_heartbeat');
+
+    $compose = File::get(base_path(PRODUCTION_COMPOSE_RELATIVE_PATH));
+
+    expect($compose)->toContain('${ERP_ENV_FILE:-../../.env.production}');
 });
 
 test('dokumen instalasi produksi on-premise lengkap, netral, dan semua tautan valid', function () {

@@ -17,7 +17,7 @@ services:
         image: '${APP_IMAGE:-ghcr.io/gmedia/erp/app:v3.1.0}'
         restart: unless-stopped
         env_file:
-            - path: '../../.env.production'
+            - path: '${ERP_ENV_FILE:-../../.env.production}'
               required: false
         environment:
             RUN_MIGRATIONS: "false"
@@ -42,7 +42,7 @@ services:
         image: '${APP_IMAGE:-ghcr.io/gmedia/erp/app:v3.1.0}'
         restart: unless-stopped
         env_file:
-            - path: '../../.env.production'
+            - path: '${ERP_ENV_FILE:-../../.env.production}'
               required: false
         environment:
             RUN_MIGRATIONS: "false"
@@ -88,7 +88,7 @@ services:
         image: '${APP_IMAGE:-ghcr.io/gmedia/erp/app:v3.1.0}'
         restart: unless-stopped
         env_file:
-            - path: '../../.env.production'
+            - path: '${ERP_ENV_FILE:-../../.env.production}'
               required: false
         environment:
             RUN_MIGRATIONS: "false"
@@ -108,7 +108,7 @@ services:
         image: '${APP_IMAGE:-ghcr.io/gmedia/erp/app:v3.1.0}'
         restart: unless-stopped
         env_file:
-            - path: '../../.env.production'
+            - path: '${ERP_ENV_FILE:-../../.env.production}'
               required: false
         environment:
             RUN_MIGRATIONS: "false"
@@ -129,7 +129,7 @@ services:
         profiles: ["assistant"]
         restart: unless-stopped
         env_file:
-            - path: '../../.env.production'
+            - path: '${ERP_ENV_FILE:-../../.env.production}'
               required: false
         environment:
             RUN_MIGRATIONS: "false"

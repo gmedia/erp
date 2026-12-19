@@ -19,6 +19,7 @@ RUN apk add --no-cache \
     postgresql-dev \
     openldap-dev \
     brotli-dev \
+    mariadb-client \
     $PHPIZE_DEPS \
     && docker-php-ext-install \
         bcmath \
