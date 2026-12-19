@@ -27,6 +27,7 @@ SELF_TEST=0
 WORKSPACE_COV_FILE=""
 
 log() { printf '[worker-attest] %s\n' "$*"; }
+warn() { printf '[worker-attest] WARNING: %s\n' "$*" >&2; }
 err() { printf '[worker-attest] ERROR: %s\n' "$*" >&2; }
 
 usage() {
@@ -164,6 +165,66 @@ partition_pest_groups() {
   done
 
   printf 'COV=%s\nGUARD=%s\n' "${cov_sel[*]}" "${guard_rem[*]}"
+}
+
+find_conflicting_test_processes() {
+  local mode="${1:-live}"
+  local snapshot
+  if [ "$mode" = "stdin" ]; then
+    snapshot="$(cat)"
+  else
+    snapshot="$(ps -eo pid=,comm=,args= 2>/dev/null || true)"
+  fi
+
+  local -A excluded=()
+  local pid="$$"
+  local parent=""
+  while [ -n "$pid" ] && [ "$pid" != "0" ]; do
+    excluded["$pid"]=1
+    if [ "$pid" = "1" ]; then
+      break
+    fi
+    parent="$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d '[:space:]' || true)"
+    if [ -z "$parent" ] || [ "$parent" = "$pid" ]; then
+      break
+    fi
+    pid="$parent"
+  done
+
+  local php_pattern='(artisan[[:space:]]+test|vendor/bin/pest)'
+  local node_pattern='playwright(\.js)?[[:space:]]+test'
+  local shell_pattern='(scripts/e2e-full\.sh|vendor/bin/sail[[:space:]].*(artisan[[:space:]]+test|test([[:space:]]|$)))'
+  local line proc_pid proc_comm proc_args
+  local -a conflicts=()
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    if [[ ! "$line" =~ ^[[:space:]]*([0-9]+)[[:space:]]+([^[:space:]]+)[[:space:]]+(.*)$ ]]; then
+      continue
+    fi
+    proc_pid="${BASH_REMATCH[1]}"
+    proc_comm="${BASH_REMATCH[2]}"
+    proc_args="${BASH_REMATCH[3]}"
+    if [ -n "${excluded[$proc_pid]+x}" ]; then
+      continue
+    fi
+    if [[ "$proc_comm" =~ ^php ]] && [[ "$proc_args" =~ $php_pattern ]]; then
+      conflicts+=("$line")
+      continue
+    fi
+    if [[ "$proc_comm" =~ ^node ]] && [[ "$proc_args" =~ $node_pattern ]]; then
+      conflicts+=("$line")
+      continue
+    fi
+    if [[ "$proc_comm" =~ ^(bash|sh|dash)$ ]] && [[ "$proc_args" =~ $shell_pattern ]]; then
+      conflicts+=("$line")
+    fi
+  done <<< "$snapshot"
+
+  if [ "${#conflicts[@]}" -gt 0 ]; then
+    printf '%s\n' "${conflicts[@]}"
+    return 0
+  fi
+  return 1
 }
 
 ensure_key_file() {
@@ -403,6 +464,51 @@ run_self_test() {
     fi
   fi
 
+  local non_conflict_line conflict_line ancestor_pid
+  local -a non_conflict_lines=(
+    '4242 opencode opencode run "php artisan test; bash scripts/e2e-full.sh"'
+    '4243 claude claude --prompt "php artisan test and e2e-full.sh"'
+    '4244 ssh ssh user@host "php artisan test; bash scripts/e2e-full.sh"'
+    '4245 sshd sshd: user@pts/0'
+    '4246 tmux tmux new-session -d "php artisan test"'
+    '4247 node node /usr/local/bin/other-script.js test'
+    '4248 php php scripts/ci/other.php'
+    '4249 bash bash scripts/ci/worker-attest.sh --self-test'
+  )
+  ancestor_pid="$(ps -o ppid= -p "$$" 2>/dev/null | tr -d '[:space:]' || true)"
+  if [ -n "$ancestor_pid" ]; then
+    non_conflict_lines+=("$ancestor_pid php php artisan test --group=accounts")
+  fi
+  for non_conflict_line in "${non_conflict_lines[@]}"; do
+    if got="$(printf '%s\n' "$non_conflict_line" | find_conflicting_test_processes stdin)"; then
+      err "self-test: false positive test-process conflict: $non_conflict_line -> $got"
+      fail=1
+    fi
+  done
+
+  local -a conflict_lines=(
+    '4301 php php artisan test --group=accounts'
+    '4302 php php vendor/bin/pest --group=accounts'
+    '4303 node node /home/runner/work/erp/node_modules/.bin/playwright test tests/e2e/accounts'
+    '4304 node node /opt/playwright/playwright.js test tests/e2e/accounts'
+    '4305 bash bash scripts/e2e-full.sh tests/e2e/accounts'
+    '4306 bash bash -c vendor/bin/sail test --group=accounts'
+    '4307 sh sh vendor/bin/sail artisan test --group=accounts'
+  )
+  for conflict_line in "${conflict_lines[@]}"; do
+    if ! got="$(printf '%s\n' "$conflict_line" | find_conflicting_test_processes stdin)"; then
+      err "self-test: expected test-process conflict for: $conflict_line"
+      fail=1
+    elif [ -z "$got" ]; then
+      err "self-test: conflict output was empty for: $conflict_line"
+      fail=1
+    fi
+  done
+  if ( got="$(printf '%s\n' '4301 php php artisan test --group=accounts' | find_conflicting_test_processes stdin || true)"; [ -n "$got" ] && exit 1 ); then
+    err "self-test: conflicting runner check did not exit non-zero"
+    fail=1
+  fi
+
   rm -rf "$tmp"
   trap - RETURN
   if [ "$fail" -eq 0 ]; then
@@ -445,7 +551,7 @@ run_main() {
   fi
 
   local busy
-  busy="$(pgrep -af 'artisan test|vendor/bin/pest|e2e-full\.sh|playwright test' 2>/dev/null || true)"
+  busy="$(find_conflicting_test_processes || true)"
   if [ -n "$busy" ]; then
     err "another Pest/E2E process is running:"
     printf '%s\n' "$busy" >&2
@@ -455,7 +561,7 @@ run_main() {
   ensure_key_file "$KEY_FILE" || exit 1
   require_clean_git || exit 1
 
-  local HEAD_SHA TREE_SHA MERGE_BASE_SHA REPOSITORY BASE_REF ART_DIR CHANGED_FILE CHANGED_STATUS_FILE ATTEST_TIER E2E_MODE MOBILE_NEEDED
+  local HEAD_SHA TREE_SHA MERGE_BASE_SHA BASE_TIP_SHA REPOSITORY BASE_REF ART_DIR CHANGED_FILE CHANGED_STATUS_FILE ATTEST_TIER E2E_MODE MOBILE_NEEDED
   cleanup() {
     clear_config_cache
     if [ -n "${WORKSPACE_COV_FILE:-}" ]; then
@@ -480,6 +586,13 @@ run_main() {
     err "cannot compute merge-base with origin/$BASE_BRANCH"
     exit 1
   }
+  BASE_TIP_SHA="$(git rev-parse --verify "origin/${BASE_BRANCH}")" || {
+    err "cannot resolve origin/$BASE_BRANCH"
+    exit 1
+  }
+  if [ "$BASE_TIP_SHA" != "$MERGE_BASE_SHA" ]; then
+    warn "origin/${BASE_BRANCH} has moved ahead of git merge-base HEAD origin/${BASE_BRANCH} (base=${BASE_TIP_SHA}, merge-base=${MERGE_BASE_SHA}); rebase or merge before attesting to avoid stale attestation"
+  fi
   REPOSITORY="$(detect_repository)" || {
     err "cannot detect GitHub repository from GITHUB_REPOSITORY or origin remote"
     exit 1

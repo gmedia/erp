@@ -55,6 +55,16 @@ const ATTESTATION_GLOBAL_GUARD_GROUPS = [
     'export-number-format',
 ];
 const ATTESTATION_MANDATORY_GROUPS = ATTESTATION_GLOBAL_GUARD_GROUPS;
+// Closed allowlist for main-branch drift that may be tolerated when it is
+// purely standalone infrastructure and cannot affect the attested PR.
+const ATTESTATION_STANDALONE_INFRA_DRIFT_PATTERNS = [
+    '#\Atests/performance/#',
+    '#\A\.github/workflows/(?:dr-backup-restore|e2e-octane)\.yml\z#',
+    '#\Adocker/compose/(?:docker-compose\.(?:prod|octane-ha)\.yml|nginx-prod\.conf|octane-lb\.conf)\z#',
+    '#\Adocker-compose\.dist\.yml\z#',
+    '#\A\.env\.production\.example\z#',
+    '#\Ascripts/ops/#',
+];
 const ATTESTATION_QUALITY_CHECKS = [
     'duster_lint',
     'date_schemas',
@@ -531,6 +541,64 @@ function runAffectedMapper(string $workspace, string $mapperScript, array $entri
         'e2e_dirs' => is_array($json['e2e_dirs'] ?? null) ? array_values(array_map('strval', $json['e2e_dirs'])) : [],
         'e2e_smoke_specs' => is_array($json['e2e_smoke_specs'] ?? null) ? array_values(array_map('strval', $json['e2e_smoke_specs'])) : [],
     ];
+}
+
+/**
+ * @param  list<string>  $patterns
+ */
+function attestationMatchesAnyPattern(string $path, array $patterns): bool
+{
+    foreach ($patterns as $pattern) {
+        if (preg_match($pattern, $path) === 1) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * @param  list<array{status:string,path:string}>  $mainDiff
+ * @param  array<string, mixed>  $mainMapper
+ */
+function attestationStandaloneInfraDriftAllowed(
+    string $workspace,
+    string $mapperScript,
+    array $mainDiff,
+    array $mainMapper,
+    string $baseSha,
+    string $mergeBaseSha,
+    string $tmpDir,
+): bool {
+    if ($mainMapper['full_pest'] !== false
+        || $mainMapper['full_e2e'] !== false
+        || $mainMapper['mobile_needed'] !== false
+        || $mainMapper['android_native_needed'] !== false) {
+        return false;
+    }
+    foreach ($mainDiff as $index => $entry) {
+        $path = (string) $entry['path'];
+        if (attestationMatchesAnyPattern($path, ATTESTATION_STANDALONE_INFRA_DRIFT_PATTERNS)) {
+            continue;
+        }
+        $single = runAffectedMapper(
+            $workspace,
+            $mapperScript,
+            [$entry],
+            $tmpDir,
+            'main-file-' . $index,
+            $baseSha,
+            $mergeBaseSha,
+        );
+        if ($single === null) {
+            return false;
+        }
+        if (! in_array($single['attest_tier'], ['none', 'module', 'core_additive'], true)) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 /**
@@ -1182,11 +1250,33 @@ function verifyAttestation(array $options, array $env, ?int $now = null): array
             if ($mainDiff === null) {
                 return $fail('diff_failed');
             }
+            $mainRawModes = gitDiffRawModes($workspace, $mergeBaseSha, $baseSha);
+            if ($mainRawModes === null) {
+                return $fail('diff_failed');
+            }
+            foreach ($mainRawModes as $rawEntry) {
+                if (in_array($rawEntry['old'], ['120000', '160000'], true) || in_array($rawEntry['new'], ['120000', '160000'], true)) {
+                    return $fail('main_symlink_or_submodule_drift');
+                }
+            }
             $mainMapper = runAffectedMapper($workspace, $mapperScript, $mainDiff, $tmpDir, 'main', $baseSha, $mergeBaseSha);
             if ($mainMapper === null) {
                 return $fail('main_mapper_failed');
             }
-            if (! in_array($mainMapper['attest_tier'], ['none', 'module', 'core_additive'], true)) {
+            $mainTier = $mainMapper['attest_tier'];
+            if ($mainTier === 'infra') {
+                if (! attestationStandaloneInfraDriftAllowed(
+                    $workspace,
+                    $mapperScript,
+                    $mainDiff,
+                    $mainMapper,
+                    $baseSha,
+                    $mergeBaseSha,
+                    $tmpDir,
+                )) {
+                    return $fail('main_core_full_or_infra_drift');
+                }
+            } elseif (! in_array($mainTier, ['none', 'module', 'core_additive'], true)) {
                 return $fail('main_core_full_or_infra_drift');
             }
             $mainGroups = array_values(array_diff($mainMapper['pest_groups'], ATTESTATION_GLOBAL_GUARD_GROUPS));
@@ -2210,7 +2300,7 @@ function emitVerifyResult(array $result, ?string $githubOutputPath): int
     return 0;
 }
 
-function verifySelfTestCreateRepo(string $dir, array $prChanges = [], array $mainChanges = [], int $mainExtraCommits = 0): array
+function verifySelfTestCreateRepo(string $dir, array $prChanges = [], array $mainChanges = [], int $mainExtraCommits = 0, array $mainSymlinks = []): array
 {
     $git = static function (array $args) use ($dir): string {
         $result = gitRun($dir, $args);
@@ -2299,8 +2389,18 @@ function verifySelfTestCreateRepo(string $dir, array $prChanges = [], array $mai
     $headSha = $git(['rev-parse', 'HEAD']);
 
     $git(['checkout', '-q', 'main']);
-    if ($mainChanges !== []) {
+    if ($mainChanges !== [] || $mainSymlinks !== []) {
         $writeFiles($mainChanges);
+        foreach ($mainSymlinks as $linkPath => $target) {
+            $full = $dir . '/' . $linkPath;
+            $parent = dirname($full);
+            if (! is_dir($parent)) {
+                mkdir($parent, 0700, true);
+            }
+            if (! symlink((string) $target, $full)) {
+                throw new RuntimeException('cannot create symlink ' . $full);
+            }
+        }
         $git(['add', '-A']);
         $git(['commit', '-q', '-m', 'main drift']);
     }
@@ -3239,6 +3339,74 @@ function runVerifySelfTest(): int
                 }
             }
         };
+
+        $standaloneInfraDriftPaths = [
+            'scripts/ops/backup-restore-drill.sh',
+            '.github/workflows/dr-backup-restore.yml',
+            'tests/performance/k6/smoke.js',
+        ];
+        foreach ($standaloneInfraDriftPaths as $index => $driftPath) {
+            $assert('main drift standalone infra allowed: ' . $driftPath, function () use ($tmpRoot, $baseFile, $runV2Verify, $checkVerify, $driftPath, $index): true|string {
+                $repo = verifySelfTestCreateRepo(
+                    $tmpRoot . '/repo-standalone-infra-allow-' . $index,
+                    ['app/Actions/Accounts/CreateAccount.php' => str_replace('marker a', 'marker a pr', $baseFile)],
+                    [$driftPath => "changed\n"],
+                );
+                $result = $runV2Verify($repo, verifySelfTestPayloadV2($repo));
+
+                return $checkVerify($result, true);
+            });
+        }
+
+        $nonStandaloneMainDriftChanges = [
+            '.github/workflows/tests.yml' => "changed\n",
+            'scripts/ci/affected-tests.php' => (string) file_get_contents(__DIR__ . '/affected-tests.php') . "\n// main drift\n",
+            'composer.lock' => "changed\n",
+            'app/Providers/AppServiceProvider.php' => "changed\n",
+        ];
+        foreach ($nonStandaloneMainDriftChanges as $driftPath => $driftContent) {
+            $assert('main drift non-standalone infra/core rejected: ' . $driftPath, function () use ($tmpRoot, $baseFile, $runV2Verify, $checkVerify, $driftPath, $driftContent): true|string {
+                $repo = verifySelfTestCreateRepo(
+                    $tmpRoot . '/repo-standalone-infra-reject-' . md5($driftPath),
+                    ['app/Actions/Accounts/CreateAccount.php' => str_replace('marker a', 'marker a pr', $baseFile)],
+                    [$driftPath => $driftContent],
+                );
+                $result = $runV2Verify($repo, verifySelfTestPayloadV2($repo));
+
+                return $checkVerify($result, false, 'main_core_full_or_infra_drift');
+            });
+        }
+
+        $assert('main drift symlink under scripts/ops rejected', function () use ($tmpRoot, $baseFile, $runV2Verify, $checkVerify): true|string {
+            $repo = verifySelfTestCreateRepo(
+                $tmpRoot . '/repo-main-symlink',
+                ['app/Actions/Accounts/CreateAccount.php' => str_replace('marker a', 'marker a pr', $baseFile)],
+                [],
+                0,
+                ['scripts/ops/evil-link.sh' => 'backup-restore-drill.sh'],
+            );
+            $result = $runV2Verify($repo, verifySelfTestPayloadV2($repo));
+
+            return $checkVerify($result, false, 'main_symlink_or_submodule_drift');
+        });
+
+        $assert('operations PR overlaps main operations infra drift', function () use ($tmpRoot, $runV2Verify, $checkVerify): true|string {
+            $repo = verifySelfTestCreateRepo(
+                $tmpRoot . '/repo-ops-overlap',
+                ['app/Services/Operations/DeploymentService.php' => "<?php\nnamespace App\\Services\\Operations;\nclass DeploymentService {}\n"],
+                ['scripts/ops/install-onprem.sh' => "changed\n"],
+            );
+            $payload = verifySelfTestPayloadV2($repo, [
+                'tier' => 'module',
+                'e2e_mode' => 'none',
+                'pest_groups' => ['architecture', 'locale', 'operations', 'permissions'],
+                'e2e_dirs' => [],
+                'specs_executed' => [],
+            ]);
+            $result = $runV2Verify($repo, $payload);
+
+            return $checkVerify($result, false, 'module_group_overlap');
+        });
 
         $assert('v2 module attestation passes', function () use ($tmpRoot, $baseFile, $runV2Verify, $checkVerify): true|string {
             $repo = verifySelfTestCreateRepo($tmpRoot . '/repo-v2-module', [

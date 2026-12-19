@@ -107,7 +107,8 @@ const FULL_E2E = [
     '#^tests/e2e/(helpers|shared-test-factories|global-setup)\.ts$#',
     '#^playwright\.config\.ts$#',
     // lib/ holds the shared registries too; those are handled by the post-pass (SHARED_FRONTEND_REGISTRY).
-    '#^resources/js/(components/(common|ui)|hooks|layouts|contexts|types)/#',
+    // hooks/<module>/ subfolders map through MODULE_PATTERNS; top-level hooks stay full.
+    '#^resources/js/(?:components/(?:common|ui)/|hooks/(?![a-z0-9-]+/)|layouts/|contexts/|types/)#',
     // entity-configs/<module>.ts maps to its module below; other utils stay full E2E.
     '#^resources/js/utils/(?!entity-configs/[a-z0-9-]+\.ts$)#',
     '#^resources/js/lib/(?!page-help-map\.ts$|icon-map\.ts$)#',
@@ -201,6 +202,32 @@ const ROUTES_MODULE = '#^routes/api/[a-z0-9-]+\.php$#';
 const SHARED_FRONTEND_REGISTRY = '#^resources/js/(app-routes\.tsx|lib/page-help-map\.ts|lib/icon-map\.ts)$#';
 const FRONTEND_MODULE_PATH = '#^resources/js/(?:(?:pages|components)/[a-z0-9-]+/|route-modules/modules/[a-z0-9-]+\.tsx$)#';
 
+// Explicit per-file exceptions to the hooks/types FULL_E2E default-deny.
+// Every entry is verified via rg: all consumer imports stay inside the mapped domain.
+const VERIFIED_FRONTEND_FILE_MAP = [
+    'resources/js/hooks/useValidateCoretaxBatch.ts' => [
+        'pest_groups' => ['coretax-exports', 'tax'],
+        'e2e_dirs' => ['coretax-exports'],
+    ],
+    'resources/js/hooks/useCoretaxBatchDownload.ts' => [
+        'pest_groups' => ['coretax-exports', 'tax'],
+        'e2e_dirs' => ['coretax-exports'],
+    ],
+    'resources/js/hooks/useApproveCoretaxTemplateU6.ts' => [
+        'pest_groups' => ['coretax-exports', 'tax'],
+        'e2e_dirs' => ['coretax-exports'],
+    ],
+    'resources/js/hooks/useCoretaxExportTemplates.ts' => [
+        'pest_groups' => ['coretax-exports', 'tax'],
+        'e2e_dirs' => ['coretax-exports'],
+    ],
+    // types/tax.ts is imported only by tax/coretax pages, components, and hooks.
+    'resources/js/types/tax.ts' => [
+        'pest_groups' => ['tax', 'coretax-exports'],
+        'e2e_dirs' => ['coretax-exports', 'tax-invoices', 'tax-master'],
+    ],
+];
+
 // Paths that can change the web/mobile bundle or its build/infra inputs.
 // Pure backend (PHP/Pest) diffs do not need the Android build job.
 const MOBILE_NEEDED_PATTERN = '#^(resources/|public/|android/|ios/|lang/|package(-lock)?\.json$|vite\.config\.|capacitor\.config\.|tsconfig|components\.json$|eslint|postcss|\.github/workflows/(?!e2e-octane\.yml$|dr-backup-restore\.yml$)|docker(?!(?:-compose\.dist\.ya?ml|/compose/(?:docker-compose\.(?:prod|octane-ha)\.yml|nginx-prod\.conf|octane-lb\.conf))$)|Dockerfile|scripts/ci/)#';
@@ -222,6 +249,7 @@ const MODULE_PATTERNS = [
     MODULAR_ROUTE_MODULE,
     '#^resources/js/pages/([a-z0-9-]+)/#',
     '#^resources/js/components/([a-z0-9-]+)/#',
+    '#^resources/js/hooks/([a-z0-9-]+)/#',
     '#^resources/js/utils/entity-configs/([a-z0-9-]+)\.ts$#',
     '#^app/DTOs/(?!Concerns/)([A-Za-z0-9]+)/#',
     '#^tests/Feature/([A-Za-z0-9]+)/#',
@@ -2001,9 +2029,10 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs, arr
             $mobileBuildTouched = true;
         }
 
+        $verifiedMap = VERIFIED_FRONTEND_FILE_MAP[$path] ?? null;
         $both = matchesAny($path, FULL_BOTH);
         $isFullPest = $both || matchesAny($path, FULL_PEST);
-        $isFullE2e = $both || matchesAny($path, FULL_E2E);
+        $isFullE2e = $both || ($verifiedMap === null && matchesAny($path, FULL_E2E));
         if ($isFullPest) {
             $fullPest = true;
             $fullTriggerFiles[$path] = true;
@@ -2017,7 +2046,17 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs, arr
 
         $resolved = $isFullPest || $isFullE2e;
 
-        if (! $resolved && preg_match(LANG_ROOT_PATTERN, $path)) {
+        if (! $resolved && $verifiedMap !== null) {
+            foreach ($verifiedMap['pest_groups'] as $group) {
+                $pest[$group] = true;
+            }
+            foreach ($verifiedMap['e2e_dirs'] as $dir) {
+                $e2e[$dir] = true;
+            }
+            $moduleScoped = true;
+            $reasons[] = "verified_frontend_map: {$path}";
+            $resolved = true;
+        } elseif (! $resolved && preg_match(LANG_ROOT_PATTERN, $path)) {
             // Root lang files carry generic/sentence keys used by every module.
             $fullE2e = true;
             $fullTriggerFiles[$path] = true;
@@ -2488,6 +2527,17 @@ function runSelfTest(string $root): int
         ['resources/js/utils/mobile-card-meta.tsx', ['full_pest' => false, 'full_e2e' => true]],
         ['lang/id.json', ['full_pest' => false, 'full_e2e' => true, 'pest_has' => 'locale']],
         ['lang/id/billing.json', ['full_pest' => false, 'full_e2e' => true, 'pest_has' => 'locale']],
+        // Verified leaf files under hooks/types map narrowly; unmapped globals stay core_full.
+        ['resources/js/hooks/useValidateCoretaxBatch.ts', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'coretax-exports', 'e2e_has' => 'coretax-exports', 'mobile_needed' => true]],
+        ['resources/js/hooks/useCoretaxBatchDownload.ts', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'pest_has' => 'tax']],
+        ['resources/js/hooks/useApproveCoretaxTemplateU6.ts', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'pest_has' => 'tax']],
+        ['resources/js/hooks/useCoretaxExportTemplates.ts', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'pest_has' => 'tax']],
+        ['resources/js/types/tax.ts', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'selective', 'pest_has_all' => ['tax', 'coretax-exports'], 'e2e_has_all' => ['coretax-exports', 'tax-invoices', 'tax-master']]],
+        ['resources/js/hooks/useCrudPage.ts', ['full_pest' => false, 'full_e2e' => true, 'tier' => 'core', 'attest_tier' => 'core_full']],
+        ['resources/js/types/user.ts', ['full_pest' => false, 'full_e2e' => true, 'tier' => 'core', 'attest_tier' => 'core_full']],
+        // Dedicated module-scoped hook subfolders map like components/<module>/.
+        ['resources/js/hooks/users/useEmployeeUser.ts', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'pest_has' => 'users', 'e2e_has' => 'users', 'mobile_needed' => true]],
+        ['resources/js/hooks/asset-stocktakes/useStocktakeItems.ts', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'pest_has' => 'asset-stocktakes', 'e2e_has' => 'asset-stocktakes']],
         // Drop-in modular route files map to their module; the loader stays full E2E.
         ['resources/js/route-modules/modules/wms.tsx', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'e2e_mode' => 'selective', 'e2e_has' => 'wms', 'mobile_needed' => true]],
         ['resources/js/route-modules/module-routes.tsx', ['full_e2e' => true, 'tier' => 'core']],
@@ -2989,6 +3039,7 @@ PHP;
                 $key === 'ignored_has' => in_array($value, $result['ignored'], true),
                 $key === 'pest_groups_empty' => ($result['pest_groups'] === []) === $value,
                 $key === 'pest_groups_exact' => $result['pest_groups'] === $value,
+                $key === 'e2e_has_all' => array_diff($value, $result['e2e_dirs']) === [],
                 $key === 'e2e_dirs_empty' => ($result['e2e_dirs'] === []) === $value,
                 default => $result[$key] === $value,
             };
