@@ -1,5 +1,6 @@
 import { fetchWithAuthRetry } from '@/lib/auth-refresh';
 import axiosInstance from '@/lib/axios';
+import { getCachedTranslations, setCachedTranslations } from '@/lib/i18n-cache';
 import {
     bindOfflineNamespace,
     unbindOfflineNamespace,
@@ -71,6 +72,7 @@ interface AuthMeResponse {
     companyLogoUrl: string | null;
     themePreset?: string;
     translations?: Translations | Record<string, never>;
+    translations_version?: string;
     locale?: string;
     pendingApprovalsCount?: number;
     contextualHelpEnabled?: boolean;
@@ -181,11 +183,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
                 try {
                     const { data } = await axiosInstance.get<{
                         locale: string;
+                        version?: string;
+                        translations_version?: string;
                         translations: Translations;
                     }>('/api/locale/translations');
                     if (!isCurrent()) return;
+                    const resolvedLocale = data.locale || 'en';
+                    const resolvedVersion =
+                        data.translations_version || data.version || '';
+                    if (resolvedVersion && data.translations) {
+                        setCachedTranslations(
+                            resolvedLocale,
+                            resolvedVersion,
+                            data.translations,
+                        );
+                    }
                     setTranslations(data.translations || {});
-                    setLocale(data.locale || 'en');
+                    setLocale(resolvedLocale);
                 } catch {
                     if (!isCurrent()) return;
                     setTranslations({});
@@ -223,7 +237,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
             const outcome = await fetchWithAuthRetry(
                 () =>
                     axiosInstance
-                        .get<AuthMeResponse>('/api/me')
+                        .get<AuthMeResponse>('/api/me', {
+                            headers: { 'X-Include-Translations': '0' },
+                        })
                         .then((response) => response.data),
                 {
                     shouldStop: () => !isCurrent(),
@@ -240,6 +256,75 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
             if (outcome.status === 'success') {
                 const data = outcome.data;
+                const nextLocale = data.locale || 'en';
+                const nextVersion =
+                    typeof data.translations_version === 'string'
+                        ? data.translations_version.trim()
+                        : '';
+                let resolvedTranslations:
+                    Translations | Record<string, never> | null = null;
+
+                if (data.translations !== undefined) {
+                    resolvedTranslations = data.translations || {};
+                    if (nextVersion !== '') {
+                        setCachedTranslations(
+                            nextLocale,
+                            nextVersion,
+                            resolvedTranslations as Translations,
+                        );
+                    }
+                } else if (nextVersion !== '') {
+                    const cached = getCachedTranslations(
+                        nextLocale,
+                        nextVersion,
+                    );
+
+                    if (cached !== null) {
+                        resolvedTranslations = cached;
+                    } else {
+                        try {
+                            const response = await axiosInstance.get<{
+                                locale?: string;
+                                version?: string;
+                                translations_version?: string;
+                                translations?: Translations;
+                            }>('/api/locale/translations', {
+                                headers: { 'X-Locale': nextLocale },
+                            });
+                            if (!isCurrent()) return;
+                            const fetchedTranslations = (response.data
+                                .translations || {}) as Translations;
+                            const fetchedLocale =
+                                response.data.locale || nextLocale;
+                            const fetchedVersion =
+                                response.data.translations_version ||
+                                response.data.version ||
+                                nextVersion;
+                            if (fetchedVersion !== '') {
+                                setCachedTranslations(
+                                    fetchedLocale,
+                                    fetchedVersion,
+                                    fetchedTranslations,
+                                );
+                            }
+                            resolvedTranslations = fetchedTranslations;
+                        } catch (error) {
+                            if (!isCurrent()) return;
+                            console.warn(
+                                'Failed to load translations after auth refresh',
+                                error,
+                            );
+                            resolvedTranslations = null;
+                        }
+                    }
+                } else {
+                    // Minimal responses (e.g. E2E mocks) omit translations
+                    // and their version; keep the shell renderable.
+                    resolvedTranslations = {};
+                }
+
+                if (!isCurrent()) return;
+
                 const syncedRegionalNumberSettings =
                     setRegionalNumberFormatSettings(
                         data.regionalSettings ?? {},
@@ -261,8 +346,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
                 setCompanyName(data.companyName);
                 setCompanyLogoUrl(data.companyLogoUrl);
                 setThemePreset(normalizeThemePreset(data.themePreset));
-                setTranslations(data.translations || {});
-                setLocale(data.locale || 'en');
+                if (resolvedTranslations !== null) {
+                    setTranslations(resolvedTranslations);
+                }
+                setLocale(nextLocale);
                 setRegionalSettings(syncedRegionalSettings);
                 setPendingApprovalsCount(data.pendingApprovalsCount || 0);
                 setContextualHelpEnabled(data.contextualHelpEnabled ?? true);
