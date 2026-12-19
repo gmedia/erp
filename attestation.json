@@ -1,0 +1,67 @@
+{
+    "schema_version": 2,
+    "repository": "gmedia/erp",
+    "base_ref": "refs/heads/main",
+    "merge_base_sha": "1fc373ecc88c0298201fdf9ca7436a643b2124bf",
+    "head_sha": "205c473fb40760ac31dfe92317f40a02edc361ed",
+    "tree_sha": "f9cefc51d7ee36aceca28b1da5f32ee853644b59",
+    "generated_at_utc": "2026-12-19T11:48:48Z",
+    "tier": "core_additive",
+    "attest_tier": "core_additive",
+    "e2e_mode": "selective",
+    "attest_e2e_mode": "selective",
+    "pest_groups": [
+        "architecture",
+        "locale",
+        "permissions",
+        "route-permission-scan",
+        "webhooks-api"
+    ],
+    "e2e_dirs": [
+        "admin"
+    ],
+    "e2e_smoke_specs": [],
+    "coverage_xml_sha256": "b4f154102beb1abe62af6ceb8aeea8d841a92c3cae03ae1d33081b6966c4a63a",
+    "coverage_gz_sha256": "7f7e0c2a5e953b7b3bf4d8855883629048771290f63af4b9dcb88ba4bfaadd77",
+    "gates": {
+        "quality": {
+            "duster_lint": "pass",
+            "date_schemas": "pass",
+            "composer_validate": "pass",
+            "blade_formatter": "pass",
+            "format_check": "pass",
+            "lint": "pass",
+            "phpstan": "pass",
+            "types": "pass",
+            "check_menu_icons": "pass",
+            "check_raw_colors": "pass",
+            "check_formatters": "pass",
+            "check_backend_lang_keys": "pass",
+            "check_filter_labels": "pass",
+            "check_duplication": "pass",
+            "npm_build": "pass",
+            "mobile_sync": "skip",
+            "migrate_fresh_seed": "pass"
+        },
+        "pest": {
+            "groups_executed": [
+                "architecture",
+                "locale",
+                "permissions",
+                "route-permission-scan",
+                "webhooks-api"
+            ],
+            "tests_passed": 668,
+            "tests_failed": 0,
+            "coverage_statements_total": 105040
+        },
+        "e2e": {
+            "specs_executed": [
+                "tests/e2e/admin/webhooks-api-keys.spec.ts"
+            ],
+            "tests_passed": 13,
+            "tests_failed": 0,
+            "tests_flaky": 0
+        }
+    }
+}
