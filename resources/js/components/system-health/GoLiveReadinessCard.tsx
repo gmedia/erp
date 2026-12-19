@@ -2,14 +2,14 @@ import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useTranslation } from '@/contexts/i18n-context';
+import type { UseQueryResult } from '@tanstack/react-query';
+import { ArrowRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import type {
     GoLiveReadinessCheckStatus,
     GoLiveReadinessData,
     GoLiveReadinessOverallStatus,
-} from '@/hooks/useSystemHealth';
-import type { UseQueryResult } from '@tanstack/react-query';
-import { ArrowRight } from 'lucide-react';
-import { Link } from 'react-router-dom';
+} from './useGoLiveReadiness';
 
 const OVERALL_BADGE_VARIANT: Record<
     GoLiveReadinessOverallStatus,

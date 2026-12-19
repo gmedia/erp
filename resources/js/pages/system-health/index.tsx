@@ -4,6 +4,7 @@ import {
     type PageBannerTone,
 } from '@/components/common/PageBanner';
 import GoLiveReadinessCard from '@/components/system-health/GoLiveReadinessCard';
+import { useGoLiveReadiness } from '@/components/system-health/useGoLiveReadiness';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -20,7 +21,6 @@ import { usePermissions } from '@/hooks/usePermissions';
 import {
     downloadBackupArchive,
     useBackupArchives,
-    useGoLiveReadiness,
     useRunSystemHealthCheck,
     useSystemHealth,
     useTelemetryStatus,
