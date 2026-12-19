@@ -3,6 +3,7 @@
 namespace App\Services\SystemHealth;
 
 use App\Domain\Company\CompanyScopeResolver;
+use App\Health\SystemHealthMessage;
 use App\Health\SystemHealthSanitizer;
 use App\Models\Account;
 use App\Models\Branch;
@@ -15,6 +16,7 @@ use App\Models\TaxRule;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Support\Company\CompanyQueryScope;
+use App\Support\LocaleJsonTranslator;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Spatie\Health\ResultStores\EloquentHealthResultStore;
@@ -550,9 +552,72 @@ class GoLiveReadinessService
             $raw = trim((string) $result->shortSummary);
         }
 
-        $clean = $this->sanitizeHealthDetail($raw);
+        $meta = (array) $result->meta;
+        $code = $meta['message_code'] ?? null;
+
+        if (is_string($code) && trim($code) !== '') {
+            $params = is_array($meta['message_params'] ?? null) ? $meta['message_params'] : [];
+        } else {
+            $resolved = SystemHealthMessage::fromPackage($raw, $meta);
+            $code = $resolved['code'];
+            $params = $resolved['params'];
+        }
+
+        $translated = $this->resolveStoredHealthMessage(
+            is_string($code) ? $code : null,
+            $params,
+        );
+
+        $clean = $this->sanitizeHealthDetail($translated ?? $raw);
 
         return $clean !== '' ? $clean : $result->name;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $params
+     */
+    private function resolveStoredHealthMessage(?string $code, array $params): ?string
+    {
+        if ($code === null || trim($code) === '') {
+            return null;
+        }
+
+        $sanitizedParams = [];
+
+        foreach ($params as $name => $value) {
+            if (is_scalar($value) || $value === null) {
+                $sanitizedParams[(string) $name] = $this->sanitizeHealthDetail((string) $value);
+            }
+        }
+
+        $translated = __($code, $sanitizedParams);
+
+        if (! is_string($translated) || $translated === '' || $translated === $code) {
+            $translated = LocaleJsonTranslator::get($code, $sanitizedParams);
+        }
+
+        $translated = $this->interpolateHealthMessage($translated, $sanitizedParams);
+
+        if ($translated === '' || $translated === $code) {
+            return null;
+        }
+
+        return $translated;
+    }
+
+    /**
+     * @param  array<string, string>  $params
+     */
+    private function interpolateHealthMessage(string $message, array $params): string
+    {
+        $replacements = [];
+
+        foreach ($params as $name => $value) {
+            $replacements['{' . $name . '}'] = $value;
+            $replacements[':' . $name] = $value;
+        }
+
+        return strtr($message, $replacements);
     }
 
     private function sanitizeHealthDetail(string $detail): string

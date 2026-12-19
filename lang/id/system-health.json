@@ -37,5 +37,9 @@
     "system_health.readiness.details.operational_health_never_checked": "Pemeriksaan kesehatan sistem belum pernah dijalankan.",
     "system_health.readiness.details.operational_health_missing": "Pemeriksaan kesehatan tersimpan tidak lengkap untuk: :checks",
     "system_health.readiness.details.operational_health_warning": "Pemeriksaan kesehatan tersimpan perlu perhatian: :detail",
-    "system_health.readiness.details.operational_health_failed": "Pemeriksaan kesehatan tersimpan gagal: :detail"
+    "system_health.readiness.details.operational_health_failed": "Pemeriksaan kesehatan tersimpan gagal: :detail",
+    "system_health.readiness.fields.name": "nama perusahaan",
+    "system_health.readiness.fields.tax_id": "NPWP",
+    "system_health.readiness.fields.base_currency": "mata uang dasar",
+    "system_health.readiness.fields.logo": "logo perusahaan"
 }

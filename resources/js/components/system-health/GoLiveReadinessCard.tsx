@@ -6,6 +6,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type {
+    GoLiveReadinessCheck,
     GoLiveReadinessCheckStatus,
     GoLiveReadinessData,
     GoLiveReadinessOverallStatus,
@@ -32,6 +33,52 @@ function stringifyParams(
     return Object.fromEntries(
         Object.entries(params).map(([key, value]) => [key, String(value)]),
     );
+}
+
+type Translate = (key: string, params?: Record<string, string>) => string;
+
+function translateTokenList(
+    value: string,
+    prefix: string,
+    t: Translate,
+): string {
+    return value
+        .split(',')
+        .map((token) => token.trim())
+        .filter((token) => token.length > 0)
+        .map((token) => {
+            const key = `${prefix}${token}`;
+            const translated = t(key);
+
+            return translated === key ? token : translated;
+        })
+        .join(', ');
+}
+
+function formatDetailParams(
+    check: GoLiveReadinessCheck,
+    t: Translate,
+): Record<string, string> {
+    const params = stringifyParams(check.detail_params);
+    const { fields, checks } = check.detail_params;
+
+    if (check.code === 'company_profile' && typeof fields === 'string') {
+        params.fields = translateTokenList(
+            fields,
+            'system_health.readiness.fields.',
+            t,
+        );
+    }
+
+    if (check.code === 'operational_health' && typeof checks === 'string') {
+        params.checks = translateTokenList(
+            checks,
+            'system_health.components.',
+            t,
+        );
+    }
+
+    return params;
 }
 
 export default function GoLiveReadinessCard({
@@ -142,9 +189,7 @@ export default function GoLiveReadinessCard({
                                         <p className="text-sm break-words text-muted-foreground">
                                             {t(
                                                 check.detail_key,
-                                                stringifyParams(
-                                                    check.detail_params,
-                                                ),
+                                                formatDetailParams(check, t),
                                             )}
                                         </p>
                                     </div>

@@ -37,5 +37,9 @@
     "system_health.readiness.details.operational_health_never_checked": "System health checks have not run yet.",
     "system_health.readiness.details.operational_health_missing": "Stored health checks are missing for: :checks",
     "system_health.readiness.details.operational_health_warning": "Stored health checks need attention: :detail",
-    "system_health.readiness.details.operational_health_failed": "Stored health checks failed: :detail"
+    "system_health.readiness.details.operational_health_failed": "Stored health checks failed: :detail",
+    "system_health.readiness.fields.name": "company name",
+    "system_health.readiness.fields.tax_id": "tax ID (NPWP)",
+    "system_health.readiness.fields.base_currency": "base currency",
+    "system_health.readiness.fields.logo": "company logo"
 }
