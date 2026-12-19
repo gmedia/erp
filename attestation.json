@@ -1,0 +1,67 @@
+{
+    "schema_version": 2,
+    "repository": "gmedia/erp",
+    "base_ref": "refs/heads/main",
+    "merge_base_sha": "c46824082bfe18c90785221ffafe08a8274a5ec4",
+    "head_sha": "4ee6650a4deb7d5a3fe839be42309be945c61f98",
+    "tree_sha": "3eccd9582b425e1ac31e6c14a36bc34395e4042b",
+    "generated_at_utc": "2026-12-19T12:41:05Z",
+    "tier": "module",
+    "attest_tier": "module",
+    "e2e_mode": "selective",
+    "attest_e2e_mode": "selective",
+    "pest_groups": [
+        "architecture",
+        "locale",
+        "permissions",
+        "route-permission-scan",
+        "webhooks-api"
+    ],
+    "e2e_dirs": [
+        "admin"
+    ],
+    "e2e_smoke_specs": [],
+    "coverage_xml_sha256": "82caf74e83a6abd8271fc31ee0319bde92b9d9473ca8816d30df333e20b4660e",
+    "coverage_gz_sha256": "c4dd84ebc16f7cf5c7136d5180fa905f0880102e23849041dc5e67e1dc04e3a9",
+    "gates": {
+        "quality": {
+            "duster_lint": "pass",
+            "date_schemas": "pass",
+            "composer_validate": "pass",
+            "blade_formatter": "pass",
+            "format_check": "pass",
+            "lint": "pass",
+            "phpstan": "pass",
+            "types": "pass",
+            "check_menu_icons": "pass",
+            "check_raw_colors": "pass",
+            "check_formatters": "pass",
+            "check_backend_lang_keys": "pass",
+            "check_filter_labels": "pass",
+            "check_duplication": "pass",
+            "npm_build": "pass",
+            "mobile_sync": "pass",
+            "migrate_fresh_seed": "skip"
+        },
+        "pest": {
+            "groups_executed": [
+                "architecture",
+                "locale",
+                "permissions",
+                "route-permission-scan",
+                "webhooks-api"
+            ],
+            "tests_passed": 668,
+            "tests_failed": 0,
+            "coverage_statements_total": 105393
+        },
+        "e2e": {
+            "specs_executed": [
+                "tests/e2e/admin/webhooks-api-keys.spec.ts"
+            ],
+            "tests_passed": 15,
+            "tests_failed": 0,
+            "tests_flaky": 0
+        }
+    }
+}
