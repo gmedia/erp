@@ -871,6 +871,8 @@ endpoint final diisi saat modul terkait diimplementasikan.
 | `accounting_book.statutory_protected` | 422 | TBD (T9A) | The STATUTORY accounting book is protected and cannot be modified or deleted. |
 | `accounting_book.invalid_extension_base` | 422 | TBD (T9A) | An extension accounting book must reference STATUTORY or a leading book in the same company. |
 | `accounting_book.has_journal_entries` | 422 | TBD (T9A) | Cannot delete an accounting book that still has journal entries. |
+| `accounting_book.config_locked` | 422 | `PUT /api/accounting-books/{accountingBook}` | Cannot change code, ledger mode, or base book while journal entries or period closings exist for this book. |
+| `accounting_book.has_closed_periods` | 422 | `PUT /api/accounting-books/{accountingBook}` | Cannot deactivate an extension accounting book while it has closed period closings. |
 | `period_closing.dependent_extension_book_closed` | 422 | TBD (T9A) | A dependent extension book period is closed; reopen it first. |
 | `period_closing.base_leading_book_not_closed` | 422 | TBD (T9A) | The base leading book period must be closed before closing an extension book. |
 | `journal_entry.book_code_immutable` | 422 | TBD (T9A) | Journal entry book_code cannot be changed after creation. |
