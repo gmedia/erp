@@ -257,7 +257,7 @@ export default function BpaRulesPage() {
                 mobileLabel: { key: 'bpa_rules.ui.column.name', fallback: 'Rule' },
             },
         },
-        { id: 'event_name', header: () => <span>{ui('column.event')}</span>, cell: ({ row }) => <div className="flex flex-col items-start gap-0.5"><Badge variant="info">{bpaEventLabel(ui, row.original.event_name)}</Badge><span className="font-mono text-[11px] text-muted-foreground">{row.original.event_name}</span></div>, meta: { mobile: 'badge', mobileLabel: { key: 'bpa_rules.ui.column.event', fallback: 'Event' } } },
+        { id: 'event_name', header: () => <span>{ui('column.event')}</span>, cell: ({ row }) => <Badge variant="info" title={row.original.event_name}>{bpaEventLabel(ui, row.original.event_name)}</Badge>, meta: { mobile: 'badge', mobileLabel: { key: 'bpa_rules.ui.column.event', fallback: 'Event' } } },
         { id: 'is_active', header: () => <span>{ui('column.status')}</span>, cell: ({ row }) => <Badge variant={row.original.is_active ? 'success' : 'neutral'}>{ui(row.original.is_active ? 'status.active' : 'status.inactive')}</Badge>, meta: { mobile: 'badge', mobileLabel: { key: 'bpa_rules.ui.column.status', fallback: 'Status' } } },
         { id: 'priority', header: () => <div className="text-right">{ui('column.priority')}</div>, cell: ({ row }) => <div className="text-right tabular-nums">{row.original.priority}</div>, meta: { numeric: true, align: 'right', mobile: 'detail', mobileLabel: { key: 'bpa_rules.ui.column.priority', fallback: 'Priority' } } },
         { id: 'actions', header: () => <span>{t('common.actions')}</span>, enableHiding: false, size: 56 },

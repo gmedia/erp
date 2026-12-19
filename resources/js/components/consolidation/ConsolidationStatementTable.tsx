@@ -27,8 +27,7 @@ const NAME_CLASS = 'md:w-[200px] md:min-w-[200px]';
 const AMOUNT_CLASS = 'w-[150px] min-w-[150px] md:w-[150px] md:min-w-[150px]';
 const IDENTITY_CLASS = 'w-[136px] min-w-[136px] md:w-[300px] md:min-w-[300px]';
 const NUMERIC_CLASS = 'px-3 text-right tabular-nums whitespace-nowrap';
-const IDENTITY_STICKY =
-    'max-md:sticky max-md:left-0 max-md:z-20 max-md:bg-background';
+const IDENTITY_STICKY = 'md:sticky md:left-0 md:z-20 md:bg-background';
 
 const ROW_CLASS: Record<StatementRow['kind'], string> = {
     section: 'bg-muted/40 font-semibold',
@@ -186,9 +185,8 @@ export function ConsolidationStatementTable({
                             className={cn(
                                 IDENTITY_CLASS,
                                 IDENTITY_STICKY,
-                                'max-md:z-30',
+                                'md:z-30',
                             )}
-                            data-sticky-column="identity"
                         >
                             <div className="flex min-w-0 flex-col gap-0.5 md:flex-row md:items-center md:gap-2">
                                 <span
@@ -255,7 +253,6 @@ export function ConsolidationStatementTable({
                                         row.emphasis &&
                                             EMPHASIS_CLASS[row.emphasis],
                                     )}
-                                    data-sticky-column="identity"
                                 >
                                     <div className="flex min-w-0 flex-col gap-0.5 md:flex-row md:items-baseline md:gap-2">
                                         <span
