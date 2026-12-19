@@ -258,7 +258,7 @@ final class BpaActionExecutor
                     ->where('is_current', true)
                     ->where(function (Builder $inner): void {
                         $inner->whereNull('termination_date')
-                            ->orWhereDate('termination_date', '>=', now()->toDateString());
+                            ->orWhereDate('termination_date', '>', now()->toDateString());
                     })
                     ->where(function (Builder $inner): void {
                         $inner->whereNull('employment_status')
@@ -397,6 +397,10 @@ final class BpaActionExecutor
 
         if (! $this->endpointMatchesBranch($endpoint, $event->branchId)) {
             return ['type' => self::TYPE_WEBHOOK, 'status' => 'skipped_branch_mismatch'];
+        }
+
+        if (! $endpoint->subscribesTo($event->eventName)) {
+            return ['type' => self::TYPE_WEBHOOK, 'status' => 'skipped_event_not_subscribed'];
         }
 
         $data = $this->serializer()->data($event->eventName, $event->payload);

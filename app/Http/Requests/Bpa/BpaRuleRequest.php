@@ -9,8 +9,10 @@ use App\Exceptions\ApiErrorException;
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Models\BpaRule;
 use App\Models\Branch;
+use App\Models\WebhookEndpoint;
 use App\Services\Bpa\BpaActionExecutor;
 use App\Services\Bpa\BpaConditionEvaluator;
+use App\Support\Access\BranchScopeResolver;
 use App\Support\Webhooks\WebhookEvents;
 use Illuminate\Validation\Validator;
 
@@ -88,6 +90,12 @@ class BpaRuleRequest extends AuthorizedFormRequest
             }
 
             $this->validateBranch($validator);
+
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $this->validateWebhookActions();
         });
     }
 
@@ -116,6 +124,92 @@ class BpaRuleRequest extends AuthorizedFormRequest
         $rule = $this->route('bpaRule');
 
         return $rule instanceof BpaRule ? $rule : null;
+    }
+
+    private function validateWebhookActions(): void
+    {
+        $actions = $this->has('actions_json')
+            ? $this->input('actions_json')
+            : $this->currentRule()?->actions_json;
+
+        if (! is_array($actions)) {
+            return;
+        }
+
+        $ulids = $this->webhookEndpointUlids($actions);
+
+        if ($ulids === []) {
+            return;
+        }
+
+        if (! ($this->user()?->employee?->hasPermission('webhook') ?? false)) {
+            throw ApiErrorException::translated(403, 'permission.denied', 'You do not have permission to perform this action.');
+        }
+
+        $companyId = app(CompanyScopeResolver::class)->resolve($this);
+
+        if ($companyId === null) {
+            throw ApiErrorException::translated(422, 'bpa.invalid_action_config', 'bpa.invalid_action_config');
+        }
+
+        $eventName = $this->has('event_name')
+            ? (string) $this->input('event_name')
+            : (string) ($this->currentRule()?->event_name ?? '');
+        $branchId = $this->resultingBranchId($companyId);
+
+        foreach ($ulids as $ulid) {
+            $endpoint = WebhookEndpoint::query()
+                ->where('company_id', $companyId)
+                ->where('ulid', strtolower($ulid))
+                ->where('is_active', true)
+                ->first();
+
+            if ($endpoint === null
+                || ! $endpoint->subscribesTo($eventName)
+                || ($branchId !== null && $endpoint->branch_id !== null && (int) $endpoint->branch_id !== $branchId)
+            ) {
+                throw ApiErrorException::translated(422, 'bpa.invalid_action_config', 'bpa.invalid_action_config');
+            }
+        }
+    }
+
+    /**
+     * @param  array<int|string, mixed>  $actions
+     * @return list<string>
+     */
+    private function webhookEndpointUlids(array $actions): array
+    {
+        $ulids = [];
+
+        foreach ($actions as $action) {
+            if (! is_array($action) || ($action['type'] ?? null) !== BpaActionExecutor::TYPE_WEBHOOK) {
+                continue;
+            }
+
+            $config = is_array($action['config'] ?? null) ? $action['config'] : $action;
+            $ulid = $config['webhook_endpoint_ulid'] ?? null;
+
+            if (is_string($ulid) && $ulid !== '') {
+                $ulids[] = $ulid;
+            }
+        }
+
+        return $ulids;
+    }
+
+    private function resultingBranchId(int $companyId): ?int
+    {
+        $rule = $this->currentRule();
+        $input = $this->all();
+        $hasBranch = array_key_exists('branch_id', $input);
+
+        if ($rule !== null && ! $hasBranch) {
+            return $rule->branch_id !== null ? (int) $rule->branch_id : null;
+        }
+
+        $requested = $hasBranch && $input['branch_id'] !== null ? (int) $input['branch_id'] : null;
+
+        return app(BranchScopeResolver::class)->resolve($this->user(), $requested, companyId: $companyId);
     }
 
     private function validateBranch(Validator $validator): void

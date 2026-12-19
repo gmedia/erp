@@ -829,12 +829,12 @@ test('store resolves the branch from user scope, request, then employment, and r
         'name' => 'Cabang Bandung',
     ]);
 
-    $store = static fn (?int $branchId) => postJson('/api/post-dated-checks', pdcPayload($world['branch'], [
+    $store = static fn (?int $branchId, ?Branch $invoiceBranch = null) => postJson('/api/post-dated-checks', pdcPayload($world['branch'], [
         'branch_id' => $branchId,
         'direction' => 'receivable',
         'customer_id' => $world['customer']->id,
         'allocations' => [
-            ['customer_invoice_id' => pdcInvoice($world['branch'], $world['customer'])->id, 'allocated_amount' => '1000000.00'],
+            ['customer_invoice_id' => pdcInvoice($invoiceBranch ?? $world['branch'], $world['customer'])->id, 'allocated_amount' => '1000000.00'],
         ],
     ]));
     $branchOf = static fn (string $ulid): int => (int) PostDatedCheck::query()->where('ulid', $ulid)->value('branch_id');
@@ -845,7 +845,7 @@ test('store resolves the branch from user scope, request, then employment, and r
 
     // Fallback kepegawaian: view_all_branches tanpa branch_id memakai cabang employment saat ini.
     Sanctum::actingAs(pdcUser($bandung, ['view_all_branches']));
-    expect($branchOf($store(null)->assertCreated()->json('data.ulid')))->toBe($bandung->id);
+    expect($branchOf($store(null, $bandung)->assertCreated()->json('data.ulid')))->toBe($bandung->id);
 
     // Cabang permintaan dihormati untuk view_all_branches (mengalahkan cabang employment).
     expect($branchOf($store($world['branch']->id)->assertCreated()->json('data.ulid')))->toBe($world['branch']->id);

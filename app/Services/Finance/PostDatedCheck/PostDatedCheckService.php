@@ -124,6 +124,7 @@ class PostDatedCheckService
                 $allocations,
                 $documents,
                 $companyId,
+                $branchId,
                 $customerId,
                 $supplierId,
                 $currency,
@@ -602,6 +603,7 @@ class PostDatedCheckService
         array $allocations,
         EloquentCollection $documents,
         int $companyId,
+        int $branchId,
         ?int $customerId,
         ?int $supplierId,
         string $currency,
@@ -623,7 +625,7 @@ class PostDatedCheckService
 
             $documentCompanyId = $document->company_id !== null ? (int) $document->company_id : $defaultCompanyId;
 
-            if ($documentCompanyId !== $companyId) {
+            if ($documentCompanyId !== $companyId || (int) $document->branch_id !== $branchId) {
                 throw ApiErrorException::translated(422, 'post_dated_check.document_ineligible', 'post_dated_check.document_ineligible');
             }
 
@@ -727,13 +729,40 @@ class PostDatedCheckService
 
     private function normalizeMoney(mixed $value, string $field): string
     {
-        if (! is_numeric($value)) {
+        $plain = $this->toPlainDecimal($value);
+
+        if ($plain === null) {
             throw ValidationException::withMessages([
                 $field => __('post_dated_check.field_numeric', ['attribute' => $field]),
             ]);
         }
 
-        return bcadd((string) $value, '0', 2);
+        return bcadd($plain, '0', 2);
+    }
+
+    private function toPlainDecimal(mixed $value): ?string
+    {
+        if (is_int($value)) {
+            return (string) $value;
+        }
+
+        if (is_float($value)) {
+            if (! is_finite($value)) {
+                return null;
+            }
+
+            $text = rtrim(rtrim(sprintf('%.8F', $value), '0'), '.');
+
+            return $text === '' || $text === '-0' ? '0' : $text;
+        }
+
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $text = trim($value);
+
+        return preg_match('/^[+-]?\d+(?:\.\d+)?$/', $text) === 1 ? $text : null;
     }
 
     private function nullableInt(mixed $value): ?int

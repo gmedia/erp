@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers\Manufacturing;
 
+use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Models\BomVersion;
 use App\Models\BomVersionOutput;
+use App\Models\Product;
 use App\Models\ProductionOrder;
 use App\Models\ProductionOrderOutput;
 use App\Services\Manufacturing\JointCostAllocationService;
@@ -13,6 +16,7 @@ use App\Support\Accounting\BcMath;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Output process manufacturing (T9B-PR3, #1683): daftar/sinkron output standar per versi BOM dan
@@ -23,7 +27,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ManufacturingOutputController extends Controller
 {
-    use ResolvesCompanyScope;
+    use ResolvesBranchScope, ResolvesCompanyScope;
 
     public function showBomOutputs(Request $request, BomVersion $bomVersion): JsonResponse
     {
@@ -42,6 +46,7 @@ class ManufacturingOutputController extends Controller
     public function syncBomOutputs(Request $request, BomVersion $bomVersion): JsonResponse
     {
         $this->assertBomVersionInCompanyScope($request, $bomVersion);
+        $companyId = $this->activeCompanyId($request);
 
         $validated = $request->validate([
             'outputs' => ['bail', 'required', 'array', 'max:200'],
@@ -56,11 +61,15 @@ class ManufacturingOutputController extends Controller
             'outputs.*.physical_weight_factor' => ['bail', 'sometimes', 'nullable', 'numeric', 'gte:0'],
         ]);
 
-        $companyId = $this->activeCompanyId($request);
+        $this->assertOutputProductsInCompany($validated['outputs'], $companyId);
 
         $created = DB::transaction(function () use ($bomVersion, $validated, $companyId): array {
             /** @var BomVersion $locked */
             $locked = BomVersion::query()->lockForUpdate()->findOrFail($bomVersion->id);
+
+            if ($locked->status === BomVersion::STATUS_ARCHIVED) {
+                throw ApiErrorException::translated(422, 'manufacturing.bom_version_locked', 'manufacturing.bom_version_locked');
+            }
 
             BomVersionOutput::query()->where('bom_version_id', $locked->id)->delete();
 
@@ -109,6 +118,10 @@ class ManufacturingOutputController extends Controller
     {
         $this->assertOrderInCompanyScope($request, $productionOrder);
 
+        $companyId = $productionOrder->company_id !== null
+            ? (int) $productionOrder->company_id
+            : $this->activeCompanyId($request);
+
         $validated = $request->validate([
             'outputs' => ['bail', 'required', 'array', 'max:200'],
             'outputs.*' => ['bail', 'required', 'array'],
@@ -125,13 +138,15 @@ class ManufacturingOutputController extends Controller
             'outputs.*.lot_code' => ['bail', 'sometimes', 'nullable', 'string', 'max:80'],
         ]);
 
-        $companyId = $productionOrder->company_id !== null
-            ? (int) $productionOrder->company_id
-            : $this->activeCompanyId($request);
+        $this->assertOutputProductsInCompany($validated['outputs'], $companyId);
 
         $created = DB::transaction(function () use ($productionOrder, $validated, $companyId): array {
             /** @var ProductionOrder $locked */
             $locked = ProductionOrder::query()->lockForUpdate()->findOrFail($productionOrder->id);
+
+            if (in_array($locked->status, [ProductionOrder::STATUS_COMPLETED, ProductionOrder::STATUS_CANCELLED], true)) {
+                throw ApiErrorException::translated(422, 'manufacturing.production_order_submitted_locked', 'manufacturing.production_order_submitted_locked');
+            }
 
             ProductionOrderOutput::query()->where('production_order_id', $locked->id)->delete();
 
@@ -284,9 +299,18 @@ class ManufacturingOutputController extends Controller
     private function assertBomVersionInCompanyScope(Request $request, BomVersion $bomVersion): void
     {
         $bomVersion->loadMissing('header');
-        $companyId = $bomVersion->header->company_id;
+        $header = $bomVersion->header;
+        $companyId = $header->company_id;
 
         $this->abortUnlessCompanyInScope($request, $companyId !== null ? (int) $companyId : null);
+
+        $branchId = $header->branch_id;
+
+        if ($branchId === null) {
+            $branchId = Product::query()->whereKey($header->finished_product_id)->value('branch_id');
+        }
+
+        $this->abortUnlessBranchInScope($branchId !== null ? (int) $branchId : null);
     }
 
     private function assertOrderInCompanyScope(Request $request, ProductionOrder $productionOrder): void
@@ -294,6 +318,29 @@ class ManufacturingOutputController extends Controller
         $companyId = $productionOrder->company_id;
 
         $this->abortUnlessCompanyInScope($request, $companyId !== null ? (int) $companyId : null);
+        $this->abortUnlessBranchInScope($productionOrder->branch_id !== null ? (int) $productionOrder->branch_id : null);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $outputs
+     */
+    private function assertOutputProductsInCompany(array $outputs, int $companyId): void
+    {
+        $productIds = array_map(static fn (array $row): int => (int) $row['product_id'], $outputs);
+        $visibleIds = Product::query()
+            ->visibleToCompany($companyId)
+            ->whereIn('id', $productIds)
+            ->pluck('id')
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->all();
+
+        foreach ($outputs as $index => $row) {
+            if (! in_array((int) $row['product_id'], $visibleIds, true)) {
+                throw ValidationException::withMessages([
+                    "outputs.{$index}.product_id" => __('manufacturing_outputs.invalid_product'),
+                ]);
+            }
+        }
     }
 
     private function previewOverhead(ProductionOrder $productionOrder): string
