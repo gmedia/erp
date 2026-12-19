@@ -6,12 +6,12 @@ Index for agents and developers. Prefer these paths over inventing new status do
 
 | Doc | Role |
 |-----|------|
-| [../CHANGELOG.md](../CHANGELOG.md) | Catatan rilis (`v3.0.1`, `v3.0.0`, `v2.4.0`, `v2.3.0`, `v2.2.0`, `v2.1.1`, `v2.1.0`, `2026-12-19`; riwayat `v2.0.0`, `v1.10.0`, `v1.9.0`, `v1.8.0`), panduan upgrade on-premise per rilis (terbaru: [upgrade/v2.4-to-v3.0.md](./upgrade/v2.4-to-v3.0.md)) |
+| [../CHANGELOG.md](../CHANGELOG.md) | Catatan rilis (`v3.1.0`, `v3.0.1`, `v3.0.0`, `v2.4.0`, `v2.3.0`, `v2.2.0`, `v2.1.1`, `v2.1.0`, `2026-12-19`; riwayat `v2.0.0`, `v1.10.0`, `v1.9.0`, `v1.8.0`), panduan upgrade on-premise per rilis (terbaru: [upgrade/v3.0-to-v3.1.md](./upgrade/v3.0-to-v3.1.md)) |
 | [development-patterns.md](./development-patterns.md) | Canonical implementation patterns (CRUD, reports, FY auto-select) |
 | [ui-design-rules.md](./ui-design-rules.md) | Aturan UI: page shell, toolbar, tabel, warna status, form, modal |
 | [api-error-codes.md](./api-error-codes.md) | Kode error API dan format respons |
 | [module-registry.md](./module-registry.md) | E2E + Pest registry — **counts = table/YAML rows** |
-| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Implementation status SSOT (baseline `v3.0.1`, `main @ a957fcc36`: `160` route API, `207` menu, `635` izin, `97` panduan, `299` model, `373` migrasi, `135` seeder, `302` tabel, `1.158` test, `333` spec E2E aktif) |
+| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Implementation status SSOT (baseline `v3.1.0`, `main @ a63328dfd`: `160` route API, `207` menu, `635` izin, `97` panduan, `299` model, `373` migrasi, `135` seeder, `302` tabel, `1.164` test, `333` spec E2E aktif, `6` XSD Coretax, `3` skenario `k6`, `0` advisory npm/composer) |
 | [refactor-sonar-progress.md](./refactor-sonar-progress.md) | **FROZEN** Sonar batch A–G history |
 | [prompt-recommendations.md](./prompt-recommendations.md) | Template prompt untuk agent (create/refactor/test) |
 | `user-guide-*.md` | End-user guides served via `/api/user-guide` — indeks lengkap `97` panduan per domain di bagian [Panduan pengguna](#panduan-pengguna-user-guide-md) |
@@ -20,8 +20,8 @@ Index for agents and developers. Prefer these paths over inventing new status do
 
 | Dokumen | Peran |
 |---------|-------|
-| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Sumber kebenaran status implementasi aktual repositori (baseline `v3.0.1`, Phase 1–4 selesai `92/92` PR: baseline empiris & status seluruh modul) |
-| [roadmap/erp-competitive-analysis.md](./roadmap/erp-competitive-analysis.md) | Analisis kompetitif edisi `v3.0.0` (`main @ f8c730e5b`): metrik empiris, penutupan `G1–G6` serta `G7–G12` (seluruh knock-out gap tertutup; `G3` Android offline/iOS ditunda), matriks 12 domain vs 5 ERP pembanding (`[inferred]`), skor 8 dimensi `76/80`, kepatuhan 7 pilar regulasi Indonesia |
+| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Sumber kebenaran status implementasi aktual repositori (baseline `v3.1.0`, Phase 1–4 selesai `92/92` PR: baseline empiris & status seluruh modul) |
+| [roadmap/erp-competitive-analysis.md](./roadmap/erp-competitive-analysis.md) | Analisis kompetitif edisi `v3.1.0` (`main @ a63328dfd`): metrik empiris, penutupan `G1–G6` serta `G7–G12` (seluruh knock-out gap tertutup; `G3` Android offline/iOS ditunda), matriks 12 domain vs 5 ERP pembanding (`[inferred]`), skor indikatif 8 dimensi `76/80` (baseline `v3.0.0`), kepatuhan 7 pilar regulasi Indonesia, serta bukti kesiapan produksi `v3.0.1`–`v3.1.0` (turnkey prod stack, live CI DR drill `50484085022`, `erp:doctor`, Go-Live Readiness, CoreTax XSD `v2026.1`, Integrator Pack, benchmark Octane HA `k6`) |
 | [roadmap/v2.3-v3.0-roadmap.md](./roadmap/v2.3-v3.0-roadmap.md) | Peta jalan strategis pasca-`v2.2.0`: **`v2.3.0` RELEASED (`2026-12-17`)**, **`v2.4.0` RELEASED (`2026-12-18`)**, **`v3.0.0` RELEASED (`2026-12-19`)** (Track 9A Multi-Book/PSAK 73/IC Elimination, 9B Finite CRP/MES/Co-By-Product/PLM-ECO, 9C Skala 50 Juta Baris/OpenTelemetry/ITGC); seluruh `G7–G12` tertutup penuh; memuat K1–K5, DAG 18 PR paralel 3 worker, 7 amandemen arsitektur mengikat `oracle`, dan Non-Goals |
 | [roadmap/v1.9-v2.0-roadmap.md](./roadmap/v1.9-v2.0-roadmap.md) | Peta jalan strategis pasca-`v1.8.0`: rilis `v1.9.0` (migrasi ULID 52 model, portal & payment gateway/bank H2H, WMS bin/wave, mobile offline/iOS, HA), `v2.0.0` (custom field & BI, manufaktur lanjutan, POS, HRM talent & biometrik), dan `v2.1.0` (CRM omnichannel, Field Sales GPS, marketplace), skor prioritas berbobot & DAG |
 | [roadmap/dokfin-capability-blueprint.md](./roadmap/dokfin-capability-blueprint.md) | Blueprint arsitektur & backlog PR atomik pemanenan kapabilitas `v1.9.0`–`v2.0.0` (**disetujui & terkunci pemilik `2026-12-10`, #1192**): Payment Gateway adapter (`T5B-PG-PR1..7`), Business Health Check 24 indikator & PDF direksi (`BHC-PR1..7`), strategi mobile Capacitor v8 (`5C-2`), serta backend POS native `/api/pos/v1` (`T6C-POS-PR1..14`) + fork mandiri klien Flutter POS white-label |
@@ -184,6 +184,8 @@ Seluruh `97` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna
 |-----|------|
 | [operations/scale-50m-architecture.md](./operations/scale-50m-architecture.md) | Arsitektur skala 50 juta baris GL & mutasi stok: indeks covering, rollup multi-buku, cursor keyset 3-tuple, tuning MariaDB, `erp:scale-benchmark` |
 | [operations/opentelemetry-observability.md](./operations/opentelemetry-observability.md) | Observability OpenTelemetry OTLP/HTTP JSON opsional: variabel `.env`, proteksi SSRF, redaksi, `/api/telemetry-status`, setup collector |
+| [operations/on-premise-production-install.md](./operations/on-premise-production-install.md) | Instalasi produksi on-premise greenfield: Docker Compose turnkey 2-node Octane HA, nginx, MariaDB 11.4, Valkey, MinIO, `.env.production.example`, installer non-seed, drill backup/restore terenkripsi |
+| [operations/octane-ha-benchmark-2026-12-19.md](./operations/octane-ha-benchmark-2026-12-19.md) | Laporan benchmark empiris 2-node Octane HA (`k6` smoke/soak/GL scale read): throughput, latency p95/p99, distribusi round-robin, memori Swoole |
 
 ## Audit
 
@@ -238,6 +240,7 @@ Seluruh `97` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna
 
 | Doc | Role |
 |-----|------|
+| [upgrade/v3.0-to-v3.1.md](./upgrade/v3.0-to-v3.1.md) | Panduan upgrade on-premise `v3.0.1 → v3.1.0` (drop-in: `0` migrasi baru dari `v3.0.1`; `+1` migrasi aditif dari `v3.0.0`; `0` izin baru; `0` perubahan `.env` wajib; rebuild aset untuk Go-Live Readiness, CoreTax XSD, Integrator Pack; verifikasi `erp:doctor --strict`; rollback) |
 | [upgrade/v2.4-to-v3.0.md](./upgrade/v2.4-to-v3.0.md) | Panduan upgrade on-premise `v2.4.0 → v3.0.0` (15 migrasi aditif, 14 tabel baru, akun COA sewa `12500`/`12510`/`22500`, 32 izin & 6 menu baru, env OpenTelemetry opsional fail-closed, `erp:scale-benchmark`, verifikasi, rollback) |
 | [upgrade/v2.3-to-v2.4.md](./upgrade/v2.3-to-v2.4.md) | Panduan upgrade on-premise `v2.3.0 → v2.4.0` (7 migrasi aditif, 8 tabel baru, purpose OCR privat `supplier_bill_ocr_document`, env OCR opsional fail-closed, 13 izin & 2 menu baru, scheduler anomaly guard & pivot terjadwal, verifikasi, rollback) |
 | [upgrade/v2.2-to-v2.3.md](./upgrade/v2.2-to-v2.3.md) | Panduan upgrade on-premise `v2.2.0 → v2.3.0` (16 migrasi aditif termasuk pelebaran `stock_movements.movement_type`, akun COA `39900`/`11150`/`21170`, SNAP BI/e-Meterai opsional fail-closed, scoped API key & OpenAPI 3.1, verifikasi, rollback) |
