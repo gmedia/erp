@@ -2,6 +2,8 @@
     "accounting_book.statutory_protected": "Buku akuntansi STATUTORY dilindungi dan tidak dapat diubah atau dihapus.",
     "accounting_book.invalid_extension_base": "Buku akuntansi extension harus merujuk STATUTORY atau buku leading di perusahaan yang sama.",
     "accounting_book.has_journal_entries": "Tidak dapat menghapus buku akuntansi yang masih memiliki entri jurnal.",
+    "accounting_book.config_locked": "Tidak dapat mengubah kode, mode buku, atau buku dasar selama masih ada entri jurnal atau penutupan periode untuk buku ini.",
+    "accounting_book.has_closed_periods": "Tidak dapat menonaktifkan buku akuntansi extension selama masih ada penutupan periode berstatus closed.",
     "accounting_book.bridge_end_before_start": "Tanggal akhir harus pada atau setelah :date.",
     "period_closing.dependent_extension_book_closed": "Periode buku extension yang bergantung sudah ditutup; buka kembali terlebih dahulu.",
     "period_closing.base_leading_book_not_closed": "Periode buku leading dasar harus ditutup sebelum menutup buku extension.",

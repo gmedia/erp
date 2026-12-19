@@ -63,31 +63,38 @@ class CreateJournalEntryAction
 
         $validateAccounts = ($data['validate_accounts'] ?? false) || $status === 'posted';
 
-        if ($status === 'posted') {
-            $totalDebit = 0.0;
-            $totalCredit = 0.0;
-            foreach ($data['lines'] as $line) {
-                $totalDebit += (float) ($line['debit'] ?? 0);
-                $totalCredit += (float) ($line['credit'] ?? 0);
-            }
-            if (bccomp((string) $totalDebit, (string) $totalCredit, 2) !== 0) {
-                throw ValidationException::withMessages([
-                    'lines' => 'Journal entry is not balanced (debit must equal credit).',
-                ]);
-            }
+        $normalizedLines = array_map(function (array $line): array {
+            $line['debit'] = $this->clearing->normalizeAmount($line['debit'] ?? 0);
+            $line['credit'] = $this->clearing->normalizeAmount($line['credit'] ?? 0);
+
+            return $line;
+        }, $data['lines']);
+
+        $totalDebit = '0.00';
+        $totalCredit = '0.00';
+        foreach ($normalizedLines as $line) {
+            $totalDebit = bcadd($totalDebit, $line['debit'], 2);
+            $totalCredit = bcadd($totalCredit, $line['credit'], 2);
         }
 
-        $companyId = $this->resolveJournalCompanyId($data['lines'], $data['branch_id'] ?? null, $data['company_id'] ?? null);
+        if ($status === 'posted' && bccomp($totalDebit, $totalCredit, 2) !== 0) {
+            throw ValidationException::withMessages([
+                'lines' => 'Journal entry is not balanced (debit must equal credit).',
+            ]);
+        }
+
+        $companyId = $this->resolveJournalCompanyId($normalizedLines, $data['branch_id'] ?? null, $data['company_id'] ?? null);
 
         // T4C-PR3a (#1105): tag proyek per baris (opsional); lintas proyek/perusahaan -> 422.
-        ProjectCostTagGuard::assertLines($data['lines'], $companyId, 'lines', $projectBranchId, $allowClosedProjects);
+        ProjectCostTagGuard::assertLines($normalizedLines, $companyId, 'lines', $projectBranchId, $allowClosedProjects);
 
         if ($validateAccounts) {
-            $this->assertLinesUseActiveAccounts($data['lines'], $data['entry_date']);
+            $this->assertLinesUseActiveAccounts($normalizedLines, $data['entry_date']);
         }
 
         return TransactionRetrier::run(function () use (
             $data,
+            $normalizedLines,
             $status,
             $bookCode,
             $isPeriodClosingEntry,
@@ -121,7 +128,7 @@ class CreateJournalEntryAction
             // Sebelum baris jurnal ditulis, agar saldo posted yang dibaca belum memuat jurnal ini.
             // Ada di dalam callback sehingga ikut terulang pada setiap percobaan TransactionRetrier.
             if (! $allowGroupAccounts) {
-                $this->assertGroupAccountLinesReduceBalance($data['lines'], $bookCode, $companyId);
+                $this->assertGroupAccountLinesReduceBalance($normalizedLines, $bookCode, $companyId);
             }
 
             // Generate Entry Number
@@ -184,7 +191,7 @@ class CreateJournalEntryAction
                     'credit' => $line['credit'],
                     'memo' => $line['memo'] ?? null,
                 ],
-                $data['lines'],
+                $normalizedLines,
             );
 
             $clearingAccountId = $this->clearing->resolveAccountIdForFiscalYear($fiscalYear->id);

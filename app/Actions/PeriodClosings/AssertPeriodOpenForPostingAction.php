@@ -100,7 +100,6 @@ class AssertPeriodOpenForPostingAction
         $extensionCodes = AccountingBook::query()
             ->where('company_id', $companyId)
             ->where('ledger_mode', AccountingBook::MODE_EXTENSION)
-            ->where('is_active', true)
             ->get(['code', 'base_book_code'])
             ->filter(function (AccountingBook $extension) use ($bookCode): bool {
                 $rawBase = trim((string) ($extension->base_book_code ?? ''));

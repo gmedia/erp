@@ -8,8 +8,8 @@ use App\Support\Accounting\DepartmentPostingRule;
 abstract class AbstractJournalEntryRequest extends AuthorizedFormRequest
 {
     /**
-     * Nilai skalar numerik (bukan bool/array) sebagai string desimal untuk BCMath; null bila tidak aman.
-     * Notasi ilmiah diubah ke desimal biasa agar bcadd tidak melempar ValueError.
+     * Nilai skalar numerik (bukan bool/array) sebagai string desimal skala 2 untuk BCMath;
+     * null bila bukan angka valid dengan maksimal 2 angka desimal (menolak notasi ilmiah/sub-sen).
      */
     private static function decimalString(mixed $value): ?string
     {
@@ -19,13 +19,11 @@ abstract class AbstractJournalEntryRequest extends AuthorizedFormRequest
 
         $string = is_string($value) ? trim($value) : (string) $value;
 
-        if (preg_match('/\A\d{1,15}(\.\d{1,6})?\z/', $string) === 1) {
-            return $string;
+        if (preg_match('/\A\d{1,15}(\.\d{1,2})?\z/', $string) !== 1) {
+            return null;
         }
 
-        $float = (float) $string;
-
-        return $float >= 0 && $float < 1.0E+15 ? number_format($float, 6, '.', '') : null;
+        return bcadd($string, '0', 2);
     }
 
     public function rules(): array
@@ -42,8 +40,8 @@ abstract class AbstractJournalEntryRequest extends AuthorizedFormRequest
             // Eksistensi + cakupan proyek/tugas diperiksa seragam di ProjectCostTagGuard (tanpa oracle 422 berbeda).
             'lines.*.project_id' => ['bail', 'nullable', 'integer', 'min:1'],
             'lines.*.project_task_id' => ['bail', 'nullable', 'integer', 'min:1'],
-            'lines.*.debit' => ['required', 'numeric', 'min:0', 'max:9999999999999.99'],
-            'lines.*.credit' => ['required', 'numeric', 'min:0', 'max:9999999999999.99'],
+            'lines.*.debit' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999999.99'],
+            'lines.*.credit' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999999.99'],
             'lines.*.memo' => ['nullable', 'string', 'max:255'],
         ];
     }
@@ -62,8 +60,8 @@ abstract class AbstractJournalEntryRequest extends AuthorizedFormRequest
                 return;
             }
 
-            $totalDebit = '0';
-            $totalCredit = '0';
+            $totalDebit = '0.00';
+            $totalCredit = '0.00';
 
             foreach ($lines as $line) {
                 if (! is_array($line)) {
@@ -79,20 +77,20 @@ abstract class AbstractJournalEntryRequest extends AuthorizedFormRequest
                     return;
                 }
 
-                if (bccomp($debit, '0', 6) > 0 && bccomp($credit, '0', 6) > 0) {
+                if (bccomp($debit, '0', 2) > 0 && bccomp($credit, '0', 2) > 0) {
                     $validator->errors()->add('lines', __('journal_entry.line_one_side_only'));
 
                     return;
                 }
 
-                if (bccomp($debit, '0', 6) <= 0 && bccomp($credit, '0', 6) <= 0) {
+                if (bccomp($debit, '0', 2) <= 0 && bccomp($credit, '0', 2) <= 0) {
                     $validator->errors()->add('lines', __('journal_entry.line_amount_required'));
 
                     return;
                 }
 
-                $totalDebit = bcadd($totalDebit, $debit, 6);
-                $totalCredit = bcadd($totalCredit, $credit, 6);
+                $totalDebit = bcadd($totalDebit, $debit, 2);
+                $totalCredit = bcadd($totalCredit, $credit, 2);
             }
 
             if (bccomp($totalDebit, $totalCredit, 2) !== 0) {

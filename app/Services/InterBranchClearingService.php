@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Account;
 use App\Models\CoaVersion;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 class InterBranchClearingService
@@ -55,6 +56,14 @@ class InterBranchClearingService
 
         if (! $needsInjection) {
             return $lines;
+        }
+
+        // Kliring per cabang hanya boleh disisipkan bila total lintas cabang nol;
+        // tanpa ini baris 1999-IBC bisa memiliki saldo bersih tidak nol (unmatched).
+        if (array_sum($netByBranch) !== 0) {
+            throw ValidationException::withMessages([
+                'lines' => __('journal_entry.lines_not_balanced'),
+            ]);
         }
 
         if ($hasNullBranch) {
@@ -133,13 +142,61 @@ class InterBranchClearingService
         return $id !== null ? (int) $id : null;
     }
 
+    /**
+     * Normalisasi nominal baris jurnal ke string desimal skala 2 yang aman untuk BCMath.
+     * Notasi ilmiah/float dibulatkan ke 2 desimal; input non-numerik atau negatif ditolak 422.
+     */
+    public function normalizeAmount(mixed $value): string
+    {
+        $decimal = $this->decimalString($value);
+
+        if ($decimal !== null) {
+            return bcadd($decimal, '0', 2);
+        }
+
+        if (! is_scalar($value) || is_bool($value) || ! is_numeric($value)) {
+            throw ValidationException::withMessages([
+                'lines' => __('journal_entry.line_amount_required'),
+            ]);
+        }
+
+        $float = (float) (is_string($value) ? trim($value) : (string) $value);
+
+        if (! is_finite($float) || $float < 0 || $float >= 1.0E+15) {
+            throw ValidationException::withMessages([
+                'lines' => __('journal_entry.line_amount_required'),
+            ]);
+        }
+
+        return number_format($float, 2, '.', '');
+    }
+
+    private function decimalString(mixed $value): ?string
+    {
+        if (! is_scalar($value) || is_bool($value) || ! is_numeric($value)) {
+            return null;
+        }
+
+        $string = is_string($value) ? trim($value) : (string) $value;
+
+        return preg_match('/\A\d{1,15}(\.\d{1,2})?\z/', $string) === 1 ? $string : null;
+    }
+
     private function toCents(mixed $value): int
     {
-        return (int) round(((float) $value) * 100);
+        $decimal = $this->decimalString($value);
+
+        if ($decimal === null) {
+            throw ValidationException::withMessages([
+                'lines' => __('journal_entry.line_amount_required'),
+            ]);
+        }
+
+        return (int) bcmul($decimal, '100', 0);
     }
 
     private function fromCents(int $cents): string
     {
-        return number_format($cents / 100, 2, '.', '');
+        return bcdiv((string) $cents, '100', 2);
     }
 }
