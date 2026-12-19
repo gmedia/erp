@@ -33,7 +33,7 @@ Rilis patch `v3.0.1` menggabungkan hardening keamanan dan integritas akuntansi (
 
 - **CI affected-tests & drop-in demo seeder** ([#1735](https://github.com/gmedia/erp/pull/1735), issue [#1731](https://github.com/gmedia/erp/issues/1731)): pemetaan folder modul `v3.0.0` dan `database/seeders/demo/*.php` di `scripts/ci/affected-tests.php`.
 - **Preflight gate lokal** ([#1736](https://github.com/gmedia/erp/pull/1736), issue [#1732](https://github.com/gmedia/erp/issues/1732)): `scripts/ci/preflight.sh` + `scripts/ci/check-cpd.php` (duplikasi PHP CPD dan guardrail keamanan/seeder).
-- **Workflow Octane HA** ([#1742](https://github.com/gmedia/erp/pull/1742), issue [#1738](https://github.com/gmedia/erp/issues/1738)): `php artisan key:generate --force` dijalankan sebelum container Sail Octane HA.
+- **Workflow Octane HA** ([#1742](https://github.com/gmedia/erp/pull/1742), issue [#1738](https://github.com/gmedia/erp/issues/1738); [#1766](https://github.com/gmedia/erp/pull/1766), issue [#1765](https://github.com/gmedia/erp/issues/1765)): `php artisan key:generate --force` dijalankan sebelum container Sail Octane HA; healthcheck IPv4 `127.0.0.1` pada `octane-lb` agar tidak ditolak IPv6 `::1` di Alpine.
 - **Refresh shard Pest** ([#1750](https://github.com/gmedia/erp/pull/1750), issue [#1737](https://github.com/gmedia/erp/issues/1737)): `tests/.pest/shards.json` diperbarui dengan timing test `v2.3–v3.0`.
 - **Android**: `android/app/build.gradle` `versionCode 13`, `versionName "3.0.1"`.
 
