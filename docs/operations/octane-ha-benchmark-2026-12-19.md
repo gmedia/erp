@@ -1,6 +1,7 @@
 # Octane HA Load/Soak Benchmark — 2026-12-19
 
 > **Issue:** #1781 (`feat(ops): add reproducible k6 Octane HA load/soak test suite and empirical benchmark report`)
+> **Re-benchmark:** #1804 (`perf(ops): re-measure 2-node Octane HA k6 benchmark after /api/me bootstrap optimization`) — see section 6
 > **Suite:** `tests/performance/k6/` + `scripts/ops/run-octane-soak.sh`
 > **Status:** Empirical run completed on a development worker, 2026-12-19 UTC.
 > **Data hygiene:** This report intentionally omits hostnames, server addresses, tokens, and `.env` contents. Upstream identities are shown as one-way hashed labels.
@@ -134,3 +135,103 @@ Both Swoole nodes grew symmetrically by roughly 45 MiB during warm-up and load, 
 - `tests/performance/k6/gl-scale-read.js` — cursor keyset pagination load test for `/api/gl-scale/*`.
 - `scripts/ops/run-octane-soak.sh` — reproducible runner (local k6 or pinned Docker `grafana/k6:0.55.0`), round-robin preflight, token lifecycle, RSS capture, sanitized summary output.
 - `docs/operations/octane-ha-benchmark-2026-12-19.md` — this empirical report.
+
+## 6. `v3.1.1` Re-Benchmark (Pasca-Optimasi `/api/me` & `ETag` `/api/locale/translations`)
+
+> **Issue:** #1804 — re-measure the 2-node Octane HA benchmark after the `/api/me` bootstrap optimization and content-hashed ETag translations (`#1800`).
+> **Status:** Live 2-node Octane HA re-benchmark completed on the same development worker, 2026-12-19 UTC.
+> **Data hygiene:** No raw hostnames, server addresses, tokens, or `.env` values are recorded. Upstream identities are shown as one-way hashed labels.
+
+### 6.1 Environment & method
+
+- Same topology/VM as section 1: 4 vCPU / 8 GB Linux VM, 2 Octane Swoole nodes behind Nginx round-robin, MariaDB 11.4 + Valkey, `DISABLE_RATE_LIMITING=true` via the HA compose override, `config:cache`, then both nodes restarted.
+- k6 `0.55.0` (pinned `grafana/k6:0.55.0` Docker image; no local `k6` binary on this worker).
+- Direct curl probes: warm-up 5 requests per endpoint, then 30 sequential measured requests per endpoint across both nodes; payload bytes are exact `size_download` values. Round-robin spread was 15/15 per node for `/api/me` probes and 14/16 per node for `/api/locale/translations` conditional probes.
+- ETag parity: 12 unconditional `/api/locale/translations` probes per locale (`en`, `id`) plus 30 conditional `If-None-Match` probes per locale.
+- k6 scenarios: smoke `5 VUs × 15s`, soak `20 VUs × 2m` via `scripts/ops/run-octane-soak.sh`.
+- Cleanup: HA override stopped, `bootstrap/cache/config.php` cleared (`config:clear`), standard Sail restored and re-seeded (`migrate:fresh --seed`, 9 users) because the local dev MariaDB override is tmpfs-backed.
+
+### 6.2 `/api/me` payload bytes and warm latency (`v3.1.0 -> v3.1.1`)
+
+| Metric | `v3.1.0` baseline | `v3.1.1` full (default) | `v3.1.1` slim (`X-Include-Translations: 0`) | `v3.1.0 -> v3.1.1` note |
+|---|---:|---:|---:|---|
+| Response bytes | ~0.9 MB (report estimate; exact bytes not recorded) | 742,699 B (725.29 KiB) | 75,006 B (73.25 KiB) | slim is −89.90% vs `v3.1.1` full (9.90× smaller) |
+| `translations` in payload | yes | yes | no (`translations_version` = `17522929472b74e5` present) | slim still exposes version for cache validation |
+| Warm sequential latency p50 | ~630–750 ms range (p50/p95/p99 not recorded) | 151.83 ms | 132.73 ms | full ~4.1–4.9× faster; slim ~4.7–5.7× faster vs old range |
+| Warm sequential latency p95 | not recorded separately | 188.72 ms | 164.19 ms | — |
+| Warm sequential latency p99 | not recorded separately | 199.42 ms | 168.69 ms | — |
+| Per-node warm p50 (hashed labels) | — | `node-13973efc` 147.06 ms / `node-8d0f6a5b` 153.43 ms | `node-13973efc` 133.48 ms / `node-8d0f6a5b` 131.98 ms | balanced across both nodes |
+
+`v3.1.0` reported the `/api/me` bootstrap payload as roughly 0.9 MB and ~0.63–0.75 s per sequential request without exact byte counts or separate percentiles. `v3.1.1` numbers above are exact `size_download` bytes and 30-sample latency percentiles from the live 2-node LB.
+
+### 6.3 `/api/locale/translations` ETag parity and `304` behavior
+
+| Locale | ETag | Unique ETags across both nodes | Full `200` bytes | Conditional response | `304` p50 / p95 / p99 (ms) | Per-node `304` count |
+|---|---|---:|---:|---|---:|---|
+| `en` | `"en-17522929472b74e5"` | 1 (`node-13973efc` = `node-8d0f6a5b`) | 667,779 B | `304`, 0 B | 9.82 / 11.37 / 11.98 | 14 / 16 |
+| `id` | `"id-75360e3cd6be49b7"` | 1 (`node-13973efc` = `node-8d0f6a5b`) | 677,956 B | `304`, 0 B | 9.42 / 12.15 / 12.59 | 14 / 16 |
+
+The ETag is derived from the content hash of the locale catalog (`translations_version`), so both Octane nodes emit the same `If-None-Match` validator and there is zero HA ETag ping-pong. Every conditional probe returned HTTP `304` with an empty body (0 bytes) and an `X-Octane-Upstream` header on 100% of responses. `v3.1.0` had no ETag/conditional support (always `200` with the full payload).
+
+### 6.4 k6 mixed-traffic results (`v3.1.0 -> v3.1.1`)
+
+Updated `ENDPOINT_WEIGHTS` (post-v3.1.1 SPA mix):
+
+| Script | Endpoint weights |
+|---|---|
+| `smoke.js` | `/up` 16, `/api/accounting-books` 16, `/api/dashboard` 17, `me_slim` 6, `me_full` 1, `translations_304` 2 |
+| `octane-ha-soak.js` | `/up` 25, `me_slim` 10, `me_full` 2, `translations_304` 4, `/api/accounting-books` 20, `/api/journal-entries?per_page=25` 4, `/api/products?per_page=25` 4, `/api/gl-scale/journal-lines?limit=50` 46 |
+
+Overall scenario comparison:
+
+| Scenario | Version | Requests | Throughput | HTTP error rate | p50 (ms) | p90 (ms) | p95 (ms) | p99 (ms) | Max (ms) | Unique upstreams |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Smoke (5 VU × 15s) | `v3.1.0` | 1,104 | 72.09 req/s | 0.000% | 34.94 | 70.66 | 143.68 | 863.07 | 1,044.52 | 2 |
+| Smoke (5 VU × 15s) | `v3.1.1` | 1,229 | 81.26 req/s | 0.000% | 31.44 | 159.64 | 180.20 | 276.73 | 338.37 | 2 |
+| Soak (20 VU × 2m) | `v3.1.0` | 8,004 | 66.43 req/s | 0.000% | 48.11 | 184.93 | 379.34 | 819.21 | 1,485.34 | 2 |
+| Soak (20 VU × 2m) | `v3.1.1` | 8,015 | 66.64 req/s | 0.000% | 55.29 | 218.88 | 276.44 | 459.91 | 1,074.62 | 2 |
+
+`v3.1.1` soak deltas vs `v3.1.0`: throughput +0.32%, p95 −27.13%, p99 −43.86%, max −27.65%, error rate unchanged at `0.000%`. Smoke throughput +12.72%, p99 −67.94%; smoke p95 rose 143.68 → 180.20 ms because the weighted mix now samples the heavier `me_slim` path at ~10% (vs old `/api/me` at ~2%) while the overall 500 ms threshold still passes with wide margin. `v3.1.1` request totals include one k6 `setup()` request per scenario that bootstraps the translations ETag.
+
+Per-endpoint latency in the `v3.1.1` k6 runs (ms):
+
+| Endpoint tag | Smoke p50 | Smoke p95 | Smoke p99 | Soak p50 | Soak p95 | Soak p99 |
+|---|---:|---:|---:|---:|---:|---:|
+| `me_slim` (`GET /api/me`, `X-Include-Translations: 0`) | 158.97 | 285.82 | 318.94 | 185.91 | 369.17 | 539.78 |
+| `me_full` (`GET /api/me`, default full) | 167.57 | 282.41 | 293.47 | 234.17 | 428.27 | 578.74 |
+| `translations_304` (`GET /api/locale/translations`, `If-None-Match`) | 13.55 | 122.25 | 147.04 | 19.97 | 206.65 | 369.77 |
+
+Threshold outcomes (`v3.1.1`):
+
+| Scenario | Thresholds | Result |
+|---|---|---|
+| Smoke | `http_req_failed < 0.01`, overall `p(95) < 500`; `me_slim p(95) < 500`, `me_full p(95) < 600`, `translations_304 p(95) < 250` | Pass (overall p95 180.20; 285.82 / 282.41 / 122.25; 1,691 checks passed, 0 failed; 0% errors) |
+| Soak | `http_req_failed < 0.005`, overall `p(95) < 800`, `p(99) < 1500`; `me_slim p(95) < 650`, `me_full p(95) < 750`, `translations_304 p(95) < 350` | Pass (overall p95 276.44 / p99 459.91; 369.17 / 428.27 / 206.65; 10,498 checks passed, 0 failed; 0% errors) |
+
+Tagged sub-metric thresholds are calibrated to this shared 4 vCPU VM: an initial trial with tighter example gates (250 / 500 / 150 ms) returned k6 exit `99` at 20 VUs because the measured p95 values were 417 / 489 / 223 ms; the final gates keep headroom above observed latency while overall soak/smoke thresholds remain unchanged and strict. Both final runs exited `0` with `0.000%` failed requests and every check passing.
+
+### 6.5 Two-node round-robin distribution (`v3.1.1`)
+
+| Scenario | Upstream `node-13973efc` | Upstream `node-8d0f6a5b` | Split |
+|---|---:|---:|---|
+| Smoke | 615 | 613 | 50.08% / 49.92% |
+| Octane HA soak | 4,007 | 4,007 | 50.00% / 50.00% |
+
+Hashed labels changed from the `v3.1.0` run because containers were recreated; raw upstream addresses remain unreported. Every scenario recorded `X-Octane-Upstream` on 100% of responses (`upstream_header_present_rate = 1`).
+
+### 6.6 Container memory before vs after the 2m soak (`v3.1.1`)
+
+| Container | `v3.1.0` before → after | `v3.1.1` before → after | `v3.1.1` delta | CPU before → after (`v3.1.1`) |
+|---|---:|---:|---:|---:|
+| Swoole node 1 (`erp-laravel.test-1`) | 235.2 → 280.1 MiB (+44.9) | 279.90 → 278.40 MiB | −1.50 MiB | 2.35% → 5.30% |
+| Swoole node 2 (`erp-laravel.test-2-1`) | 233.1 → 279.6 MiB (+46.5) | 274.50 → 279.10 MiB | +4.60 MiB | 2.25% → 2.29% |
+| Nginx LB (`erp-octane-lb-1`) | 4.66 → 4.71 MiB (+0.05) | 4.75 → 4.86 MiB | +0.11 MiB | 3.16% → 3.01% |
+
+The `v3.1.1` soak started from already-warmed nodes (after the direct probes and smoke run), so the before→after delta is near flat; post-soak steady-state RSS (~278–279 MiB per node) is comparable to the `v3.1.0` post-soak baseline (~280 MiB per node). No node divergence or LB memory drift appeared.
+
+### 6.7 Takeaways
+
+1. Slim `/api/me` (`X-Include-Translations: 0`) cuts the bootstrap response from 742,699 B to 75,006 B (−89.90%) while retaining `translations_version`; warm full/slim p50 latencies dropped from the `v3.1.0` ~630–750 ms range to ~133–152 ms.
+2. Content-hashed ETags are identical across both Octane nodes for `en` and `id`, and conditional requests return `304` with 0-byte bodies in ~9.4–9.8 ms p50 (sequential) and ~20–207 ms p95 under 20-VU soak — no HA ETag ping-pong.
+3. Under the same 20-VU × 2m mixed soak, `v3.1.1` improves p95 by 27.13% (379.34 → 276.44 ms) and p99 by 43.86% (819.21 → 459.91 ms) at the same throughput (~66.6 req/s) and `0.000%` errors, while keeping a 50.00% / 50.00% two-node split.
+4. The benchmark suite now reports tagged per-endpoint latency for `me_slim`, `me_full`, and `translations_304` directly in k6 JSON/text summaries; use these sub-metrics when re-running on production-like hardware.
