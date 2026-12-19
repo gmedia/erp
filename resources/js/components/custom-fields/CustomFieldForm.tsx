@@ -29,7 +29,7 @@ import {
     type CustomFieldType,
 } from '@/types/custom-field';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 
 interface CustomFieldFormProps {
     open: boolean;
@@ -103,7 +103,7 @@ function OptionsEditor() {
                 {values.map((value, index) => (
                     <li
                         key={`${value}-${index}`}
-                        className="flex items-center gap-2 rounded-md border px-2 py-1"
+                        className="flex items-center gap-2 rounded-md bg-muted/30 px-2 py-1"
                         data-testid="custom-field-option-row"
                     >
                         <span className="flex-1 truncate text-sm">{value}</span>
@@ -115,7 +115,7 @@ function OptionsEditor() {
                             onClick={() => moveBy(index, -1)}
                             disabled={index === 0}
                         >
-                            ↑
+                            <ArrowUp className="size-4" />
                         </Button>
                         <Button
                             type="button"
@@ -127,7 +127,7 @@ function OptionsEditor() {
                             onClick={() => moveBy(index, 1)}
                             disabled={index === values.length - 1}
                         >
-                            ↓
+                            <ArrowDown className="size-4" />
                         </Button>
                         <Button
                             type="button"
@@ -181,6 +181,24 @@ function OptionsEditor() {
     );
 }
 
+const LOOKUP_ATTRIBUTE_ACRONYMS = new Set(['id', 'gr', 'po']);
+
+/** Label atribut lookup manusiawi; nilai satu kata dipertahankan apa adanya. */
+function humanizeLookupAttribute(attribute: string): string {
+    if (!attribute.includes('_')) {
+        return attribute;
+    }
+
+    return attribute
+        .split('_')
+        .map((part) =>
+            LOOKUP_ATTRIBUTE_ACRONYMS.has(part.toLowerCase())
+                ? part.toUpperCase()
+                : part.charAt(0).toUpperCase() + part.slice(1),
+        )
+        .join(' ');
+}
+
 function LookupFields({
     siblings,
 }: Readonly<{ siblings: CustomFieldDefinition[] }>) {
@@ -215,7 +233,7 @@ function LookupFields({
 
     const attributeOptions = attributes.map((attribute) => ({
         value: attribute,
-        label: attribute,
+        label: humanizeLookupAttribute(attribute),
     }));
 
     return (

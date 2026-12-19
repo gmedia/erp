@@ -58,7 +58,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
 import { handleApiError } from '@/utils/errorHandling';
-import { formatDateTime } from '@/utils/formatters';
+import { formatDate, formatDateTime } from '@/utils/formatters';
 
 const CONNECTIONS_KEY = ['snap-bi-connections'];
 const PER_PAGE = 15;
@@ -110,7 +110,7 @@ function statusLabel(status: string, t: (key: string) => string): string {
 }
 
 function reconciliationLabel(item: OpenReconciliation): string {
-    return `${item.account?.code ?? ''} ${item.account?.name ?? ''} · ${item.period_start} - ${item.period_end}`.trim();
+    return `${item.account?.code ?? ''} ${item.account?.name ?? ''} · ${formatDate(item.period_start)} - ${formatDate(item.period_end)}`.trim();
 }
 
 function PullStatementDialog({

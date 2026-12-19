@@ -1,7 +1,7 @@
 'use client';
 
 import { KpiCard } from '@/components/common/KpiCard';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import { PageBanner } from '@/components/common/PageBanner';
 import { useTranslation } from '@/contexts/i18n-context';
 import axiosInstance from '@/lib/axios';
 import type { ProductionOrderSummary } from '@/types/manufacturing-production-order';
@@ -37,16 +37,14 @@ export function ProductionOrderSummaryCards() {
     return (
         <div className="space-y-2">
             {isError ? (
-                <Alert
-                    variant="destructive"
-                    role="alert"
-                    data-testid="production-order-summary-error"
-                >
-                    <AlertDescription>
-                        {t('page.production_orders.error.summary')}{' '}
+                <div data-testid="production-order-summary-error">
+                    <PageBanner
+                        tone="destructive"
+                        title={t('page.production_orders.error.summary')}
+                    >
                         {parseApiError(error).message}
-                    </AlertDescription>
-                </Alert>
+                    </PageBanner>
+                </div>
             ) : null}
             <div
                 className="grid grid-cols-2 gap-3 lg:grid-cols-4"

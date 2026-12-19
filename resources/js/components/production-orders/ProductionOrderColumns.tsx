@@ -69,21 +69,24 @@ export function createProductionOrderColumns(
             {
                 id: 'quantity',
                 accessorFn: (row) => Number(row.quantity),
+                meta: { numeric: true, align: 'right' },
                 header: () => (
-                    <LabelText
-                        label={label(
-                            'page.production_orders.column.quantity',
-                            'Quantity',
-                        )}
-                    />
+                    <div className="text-right">
+                        <LabelText
+                            label={label(
+                                'page.production_orders.column.quantity',
+                                'Quantity',
+                            )}
+                        />
+                    </div>
                 ),
                 cell: ({ row }) => (
-                    <span className="tabular-nums">
+                    <div className="text-right tabular-nums">
                         {formatNumberByRegionalSettings(row.original.quantity)}
                         {row.original.unit?.name
                             ? ` ${row.original.unit.name}`
                             : ''}
-                    </span>
+                    </div>
                 ),
             },
             'detail',
@@ -146,18 +149,26 @@ export function createProductionOrderColumns(
                 canDelete: canDeleteRow,
             },
             cell: ({ row }) => (
-                <GenericActions
-                    item={row.original}
-                    onView={actions.onView}
-                    onEdit={
-                        canEditRow(row.original) ? actions.onEdit : undefined
-                    }
-                    onDelete={
-                        canDeleteRow(row.original)
-                            ? actions.onDelete
-                            : undefined
-                    }
-                />
+                // Sel sticky Actions memakai hover `bg-muted` solid, sedangkan baris
+                // memakai `bg-muted/50`; lapisan tonal dalam menyamakan warna hover.
+                <div className="-mx-2 -my-1.5 bg-background">
+                    <div className="flex items-center px-2 py-1.5 group-hover:bg-muted/50 group-data-[state=selected]:bg-muted">
+                        <GenericActions
+                            item={row.original}
+                            onView={actions.onView}
+                            onEdit={
+                                canEditRow(row.original)
+                                    ? actions.onEdit
+                                    : undefined
+                            }
+                            onDelete={
+                                canDeleteRow(row.original)
+                                    ? actions.onDelete
+                                    : undefined
+                            }
+                        />
+                    </div>
+                </div>
             ),
         },
     ];

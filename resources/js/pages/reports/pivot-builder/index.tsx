@@ -30,6 +30,7 @@ import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
+import { formatNumber } from '@/utils/formatters';
 import { useQuery } from '@tanstack/react-query';
 import {
     ArrowDown,
@@ -977,7 +978,7 @@ function DimensionList({
                 {selected.map((key, index) => (
                     <div
                         key={key}
-                        className="flex items-center gap-1 rounded-md border bg-muted/40 px-2 py-1 text-sm"
+                        className="flex items-center gap-1 rounded-full bg-secondary px-2 py-1 text-sm"
                     >
                         <span>{labelOf(key)}</span>
                         <Button
@@ -1122,7 +1123,9 @@ function PivotPreviewTable({
                                             key={`${row.key}-${col.key}-${m}`}
                                             className="text-right tabular-nums"
                                         >
-                                            {cellValue(row.key, col.key, m)}
+                                            {formatNumber(
+                                                cellValue(row.key, col.key, m),
+                                            )}
                                         </TableCell>
                                     )),
                                 )
@@ -1133,7 +1136,9 @@ function PivotPreviewTable({
                                             key={`${row.key}-${m}`}
                                             className="text-right tabular-nums"
                                         >
-                                            {cellValue(row.key, '*', m)}
+                                            {formatNumber(
+                                                cellValue(row.key, '*', m),
+                                            )}
                                         </TableCell>
                                     ))}
                                 </>
@@ -1148,7 +1153,7 @@ function PivotPreviewTable({
                                     key={`total-${m}`}
                                     className="text-right tabular-nums"
                                 >
-                                    {result.totals[m] ?? '-'}
+                                    {formatNumber(result.totals[m] ?? '-')}
                                 </TableCell>
                             ))}
                         </TableRow>

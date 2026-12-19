@@ -1,6 +1,6 @@
 'use client';
 
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import { PageBanner } from '@/components/common/PageBanner';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -613,7 +613,6 @@ export function JointOutputsPanel({
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="max-sm:h-11"
                         data-testid="joint-outputs-manage-button"
                         onClick={openManageDialog}
                     >
@@ -623,7 +622,6 @@ export function JointOutputsPanel({
                         <Button
                             type="button"
                             size="sm"
-                            className="max-sm:h-11"
                             data-testid="joint-outputs-preview-button"
                             disabled={
                                 previewMutation.isPending ||
@@ -641,13 +639,14 @@ export function JointOutputsPanel({
                     <Skeleton className="h-16 w-full" />
                 ) : null}
                 {outputsError !== null ? (
-                    <Alert
-                        variant="destructive"
-                        role="alert"
-                        data-testid="joint-outputs-error"
-                    >
-                        <AlertDescription>{outputsError}</AlertDescription>
-                    </Alert>
+                    <div data-testid="joint-outputs-error">
+                        <PageBanner
+                            tone="destructive"
+                            title={t('common.error')}
+                        >
+                            {outputsError}
+                        </PageBanner>
+                    </div>
                 ) : null}
                 {!outputsQuery.isLoading &&
                 outputsError === null &&
@@ -821,13 +820,14 @@ export function JointOutputsPanel({
                     </Table>
                 ) : null}
                 {previewError !== null ? (
-                    <Alert
-                        variant="destructive"
-                        role="alert"
-                        data-testid="joint-outputs-preview-error"
-                    >
-                        <AlertDescription>{previewError}</AlertDescription>
-                    </Alert>
+                    <div data-testid="joint-outputs-preview-error">
+                        <PageBanner
+                            tone="destructive"
+                            title={t('common.error')}
+                        >
+                            {previewError}
+                        </PageBanner>
+                    </div>
                 ) : null}
                 {preview !== null ? (
                     <section
@@ -995,15 +995,14 @@ export function JointOutputsPanel({
                     </DialogHeader>
                     <div className="max-h-[60vh] min-h-0 space-y-3 overflow-y-auto pr-1 max-sm:max-h-[70dvh]">
                         {dialogError !== null ? (
-                            <Alert
-                                variant="destructive"
-                                role="alert"
-                                data-testid="joint-outputs-dialog-error"
-                            >
-                                <AlertDescription>
+                            <div data-testid="joint-outputs-dialog-error">
+                                <PageBanner
+                                    tone="destructive"
+                                    title={t('common.error')}
+                                >
                                     {dialogError}
-                                </AlertDescription>
-                            </Alert>
+                                </PageBanner>
+                            </div>
                         ) : null}
                         {editableRows.length === 0 ? (
                             <p className="text-sm text-muted-foreground">
@@ -1013,7 +1012,7 @@ export function JointOutputsPanel({
                         {editableRows.map((row, index) => (
                             <div
                                 key={row.key}
-                                className="min-w-0 space-y-3 rounded-md border p-3"
+                                className="min-w-0 space-y-3 rounded-md bg-muted/30 p-3"
                                 data-testid="joint-output-row"
                             >
                                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1027,7 +1026,6 @@ export function JointOutputsPanel({
                                         type="button"
                                         variant="outline"
                                         size="sm"
-                                        className="max-sm:h-11"
                                         onClick={() => removeRow(row.key)}
                                     >
                                         {t(
@@ -1295,7 +1293,6 @@ export function JointOutputsPanel({
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="max-sm:h-11"
                             data-testid="joint-outputs-add-row-button"
                             onClick={() =>
                                 setEditableRows((rows) => [
@@ -1311,14 +1308,12 @@ export function JointOutputsPanel({
                         <Button
                             type="button"
                             variant="outline"
-                            className="max-sm:h-11"
                             onClick={() => setDialogOpen(false)}
                         >
                             {t('manufacturing_outputs.ui.dialog.cancel')}
                         </Button>
                         <Button
                             type="button"
-                            className="max-sm:h-11"
                             data-testid="joint-outputs-save-button"
                             disabled={
                                 saveMutation.isPending ||

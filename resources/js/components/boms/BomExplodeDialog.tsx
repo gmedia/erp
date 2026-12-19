@@ -1,10 +1,10 @@
 'use client';
 
 import { AsyncSelect } from '@/components/common/AsyncSelect';
+import { PageBanner } from '@/components/common/PageBanner';
 import { LabelText } from '@/components/common/TranslatedText';
 import { ViewModalShell } from '@/components/common/ViewModalShell';
 import { JointOutputsPanel } from '@/components/manufacturing/JointOutputsPanel';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -151,7 +151,7 @@ function ExplodeBody({
                         onChange={(event) => setQuantity(event.target.value)}
                     />
                     {quantityValid ? null : (
-                        <p className="text-xs text-destructive">
+                        <p className="text-xs text-destructive-foreground">
                             {t('validation.bom.quantity_invalid')}
                         </p>
                     )}
@@ -225,13 +225,11 @@ function ExplodeBody({
             ) : null}
 
             {errorMessage ? (
-                <Alert
-                    variant="destructive"
-                    role="alert"
-                    data-testid="bom-explode-error"
-                >
-                    <AlertDescription>{errorMessage}</AlertDescription>
-                </Alert>
+                <div data-testid="bom-explode-error">
+                    <PageBanner tone="destructive" title={t('common.error')}>
+                        {errorMessage}
+                    </PageBanner>
+                </div>
             ) : null}
 
             {query.isLoading ? <Skeleton className="h-40 w-full" /> : null}

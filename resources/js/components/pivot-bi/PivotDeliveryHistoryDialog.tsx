@@ -23,7 +23,9 @@ import {
 import { useAuth } from '@/contexts/auth-context';
 import { useTranslation } from '@/contexts/i18n-context';
 import axios from '@/lib/axios';
+import { formatStatusLabel } from '@/lib/status-badge';
 import { downloadBlob } from '@/utils/downloadBlob';
+import { formatNumber } from '@/utils/formatters';
 import { useQuery } from '@tanstack/react-query';
 import { Download } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -73,6 +75,24 @@ function statusVariant(status: string): BadgeVariant {
     }
 
     return 'outline';
+}
+
+function reasonLabel(reasonCode: string, t: (key: string) => string): string {
+    const aliases: Record<string, string> = {
+        recipient_unauthorized: 'pivot_bi.schedule_recipient_unauthorized',
+        branch_scope_empty: 'pivot_bi.schedule_branch_scope_empty',
+        export_failed: 'pivot_bi.export_failed',
+    };
+    const key =
+        aliases[reasonCode] ??
+        (reasonCode.startsWith('pivot_bi.')
+            ? reasonCode
+            : `pivot_bi.${reasonCode}`);
+    const translated = t(key);
+
+    return translated === key
+        ? formatStatusLabel(reasonCode.split('.').pop() ?? reasonCode)
+        : translated;
 }
 
 function filenameFromDisposition(
@@ -141,6 +161,12 @@ export function PivotDeliveryHistoryDialog({
     };
 
     const deliveries = deliveriesQuery.data ?? [];
+    const recipientLabel = (delivery: PivotDelivery): string =>
+        userNameById.get(delivery.recipient_user_id) ??
+        `#${delivery.recipient_user_id}`;
+    const canDownloadDelivery = (delivery: PivotDelivery): boolean =>
+        delivery.status === 'delivered' &&
+        delivery.recipient_user_id === user?.id;
 
     return (
         <Dialog
@@ -192,78 +218,180 @@ export function PivotDeliveryHistoryDialog({
                     {!deliveriesQuery.isLoading &&
                     !deliveriesQuery.isError &&
                     deliveries.length > 0 ? (
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>
-                                        {t('pivot_bi.delivery_recipient')}
-                                    </TableHead>
-                                    <TableHead>
-                                        {t('pivot_bi.delivery_status')}
-                                    </TableHead>
-                                    <TableHead className="text-right">
-                                        {t('pivot_bi.delivery_rows')}
-                                    </TableHead>
-                                    <TableHead>
-                                        {t('pivot_bi.delivery_time')}
-                                    </TableHead>
-                                    <TableHead className="text-right">
-                                        {t('pivot_bi.delivery_actions')}
-                                    </TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
+                        <>
+                            <div className="hidden md:block">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>
+                                                {t(
+                                                    'pivot_bi.delivery_recipient',
+                                                )}
+                                            </TableHead>
+                                            <TableHead>
+                                                {t('pivot_bi.delivery_status')}
+                                            </TableHead>
+                                            <TableHead className="text-right">
+                                                {t('pivot_bi.delivery_rows')}
+                                            </TableHead>
+                                            <TableHead>
+                                                {t('pivot_bi.delivery_time')}
+                                            </TableHead>
+                                            <TableHead className="text-right">
+                                                {t('pivot_bi.delivery_actions')}
+                                            </TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {deliveries.map((delivery) => {
+                                            const canDownload =
+                                                canDownloadDelivery(delivery);
+
+                                            return (
+                                                <TableRow
+                                                    key={delivery.ulid}
+                                                    data-testid="pivot-delivery-row"
+                                                    data-status={
+                                                        delivery.status
+                                                    }
+                                                >
+                                                    <TableCell className="font-medium">
+                                                        {recipientLabel(
+                                                            delivery,
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <div className="grid gap-1">
+                                                            <Badge
+                                                                variant={statusVariant(
+                                                                    delivery.status,
+                                                                )}
+                                                                className="w-fit"
+                                                            >
+                                                                {t(
+                                                                    statusLabelKey(
+                                                                        delivery.status,
+                                                                    ),
+                                                                )}
+                                                            </Badge>
+                                                            {delivery.reason_code ? (
+                                                                <span className="text-xs text-muted-foreground">
+                                                                    {reasonLabel(
+                                                                        delivery.reason_code,
+                                                                        t,
+                                                                    )}
+                                                                </span>
+                                                            ) : null}
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell className="text-right tabular-nums">
+                                                        {formatNumber(
+                                                            delivery.row_count,
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell className="whitespace-nowrap tabular-nums">
+                                                        {formatWibDateTime(
+                                                            delivery.delivered_at ??
+                                                                delivery.created_at,
+                                                            locale,
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell className="text-right">
+                                                        {canDownload ? (
+                                                            <Button
+                                                                type="button"
+                                                                variant="outline"
+                                                                size="sm"
+                                                                data-testid="pivot-delivery-download"
+                                                                disabled={
+                                                                    downloadingUlid ===
+                                                                    delivery.ulid
+                                                                }
+                                                                onClick={() => {
+                                                                    void downloadDelivery(
+                                                                        delivery,
+                                                                    );
+                                                                }}
+                                                            >
+                                                                <Download className="size-3.5" />
+                                                                {t(
+                                                                    'pivot_bi.schedule_download',
+                                                                )}
+                                                            </Button>
+                                                        ) : (
+                                                            <span className="text-xs text-muted-foreground">
+                                                                -
+                                                            </span>
+                                                        )}
+                                                    </TableCell>
+                                                </TableRow>
+                                            );
+                                        })}
+                                    </TableBody>
+                                </Table>
+                            </div>
+
+                            <div
+                                className="grid gap-2 md:hidden"
+                                data-testid="pivot-delivery-cards"
+                            >
                                 {deliveries.map((delivery) => {
                                     const canDownload =
-                                        delivery.status === 'delivered' &&
-                                        delivery.recipient_user_id === user?.id;
+                                        canDownloadDelivery(delivery);
 
                                     return (
-                                        <TableRow
+                                        <article
                                             key={delivery.ulid}
                                             data-testid="pivot-delivery-row"
                                             data-status={delivery.status}
+                                            className="min-w-0 space-y-2 rounded-xl bg-card p-3"
                                         >
-                                            <TableCell className="font-medium">
-                                                {userNameById.get(
-                                                    delivery.recipient_user_id,
-                                                ) ??
-                                                    `#${delivery.recipient_user_id}`}
-                                            </TableCell>
-                                            <TableCell>
-                                                <div className="grid gap-1">
-                                                    <Badge
-                                                        variant={statusVariant(
-                                                            delivery.status,
+                                            <div className="flex items-start justify-between gap-2">
+                                                <div className="min-w-0">
+                                                    <p className="truncate text-sm font-medium">
+                                                        {recipientLabel(
+                                                            delivery,
                                                         )}
-                                                        className="w-fit"
-                                                    >
-                                                        {t(
-                                                            statusLabelKey(
-                                                                delivery.status,
-                                                            ),
+                                                    </p>
+                                                    <p className="text-xs text-muted-foreground tabular-nums">
+                                                        {formatWibDateTime(
+                                                            delivery.delivered_at ??
+                                                                delivery.created_at,
+                                                            locale,
                                                         )}
-                                                    </Badge>
-                                                    {delivery.reason_code ? (
-                                                        <span className="text-xs text-muted-foreground">
-                                                            {
-                                                                delivery.reason_code
-                                                            }
-                                                        </span>
-                                                    ) : null}
+                                                    </p>
                                                 </div>
-                                            </TableCell>
-                                            <TableCell className="text-right tabular-nums">
-                                                {delivery.row_count}
-                                            </TableCell>
-                                            <TableCell className="whitespace-nowrap tabular-nums">
-                                                {formatWibDateTime(
-                                                    delivery.delivered_at ??
-                                                        delivery.created_at,
-                                                    locale,
-                                                )}
-                                            </TableCell>
-                                            <TableCell className="text-right">
+                                                <Badge
+                                                    variant={statusVariant(
+                                                        delivery.status,
+                                                    )}
+                                                    className="w-fit shrink-0"
+                                                >
+                                                    {t(
+                                                        statusLabelKey(
+                                                            delivery.status,
+                                                        ),
+                                                    )}
+                                                </Badge>
+                                            </div>
+                                            {delivery.reason_code ? (
+                                                <p className="text-xs text-muted-foreground">
+                                                    {reasonLabel(
+                                                        delivery.reason_code,
+                                                        t,
+                                                    )}
+                                                </p>
+                                            ) : null}
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="text-xs text-muted-foreground tabular-nums">
+                                                    {t(
+                                                        'pivot_bi.delivery_rows',
+                                                    )}
+                                                    :{' '}
+                                                    {formatNumber(
+                                                        delivery.row_count,
+                                                    )}
+                                                </span>
                                                 {canDownload ? (
                                                     <Button
                                                         type="button"
@@ -290,12 +418,12 @@ export function PivotDeliveryHistoryDialog({
                                                         -
                                                     </span>
                                                 )}
-                                            </TableCell>
-                                        </TableRow>
+                                            </div>
+                                        </article>
                                     );
                                 })}
-                            </TableBody>
-                        </Table>
+                            </div>
+                        </>
                     ) : null}
                 </div>
 

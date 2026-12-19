@@ -146,7 +146,7 @@ export function CustomFieldImportDialog({
                         <div
                             role="status"
                             aria-live="polite"
-                            className="grid gap-2 rounded-md border border-border p-3 text-sm"
+                            className="grid gap-2 rounded-md bg-muted/30 p-3 text-sm"
                         >
                             <p className="font-medium text-foreground">
                                 {t('page.custom_fields.import_result_title')}
@@ -184,7 +184,7 @@ export function CustomFieldImportDialog({
                                 </li>
                             </ul>
                             {result.errors.length > 0 && (
-                                <ul className="grid max-h-40 gap-1 overflow-y-auto text-destructive">
+                                <ul className="grid max-h-40 gap-1 overflow-y-auto text-destructive-foreground">
                                     {result.errors.map((error) => (
                                         <li
                                             key={`${error.row}-${error.message}`}
@@ -209,7 +209,6 @@ export function CustomFieldImportDialog({
                         type="button"
                         variant="secondary"
                         onClick={() => onOpenChange(false)}
-                        className="max-md:h-11"
                     >
                         {t('page.custom_fields.import_close')}
                     </Button>
@@ -217,7 +216,6 @@ export function CustomFieldImportDialog({
                         type="button"
                         onClick={handleImport}
                         disabled={!upload || loading}
-                        className="max-md:h-11"
                     >
                         {loading && (
                             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
