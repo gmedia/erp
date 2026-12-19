@@ -1,5 +1,6 @@
 'use client';
 
+import { DataTablePagination } from '@/components/common/DataTablePagination';
 import { PageBanner } from '@/components/common/PageBanner';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
@@ -40,11 +41,13 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/contexts/i18n-context';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
 import { toDateInputValue } from '@/utils/date-format';
 import { handleApiError } from '@/utils/errorHandling';
+import { formatDate, formatNumber } from '@/utils/formatters';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MoreHorizontal, Plus, RefreshCw } from 'lucide-react';
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
@@ -347,10 +350,35 @@ function materialLabel(
     return name ? `${name} (#${id})` : `#${id}`;
 }
 
+function formatLineQuantity(value: string): string {
+    return formatNumber(value, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 4,
+    });
+}
+
+function formatLineWaste(value: string): string {
+    return `${formatNumber(value, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    })}%`;
+}
+
+function orderStatusLabel(t: T, status: string | null | undefined): string {
+    if (!status) {
+        return '—';
+    }
+
+    const key = `plm_eco.ui.order_status.${status}`;
+    const translated = t(key);
+
+    return translated === key ? status : translated;
+}
+
 function lineSummary(line: DiffLine, t: T): string {
     const parts = [
-        `${ui(t, 'detail.quantity')} ${line.quantity}`,
-        `${ui(t, 'detail.waste')} ${line.waste_percentage}`,
+        `${ui(t, 'detail.quantity')} ${formatLineQuantity(line.quantity)}`,
+        `${ui(t, 'detail.waste')} ${formatLineWaste(line.waste_percentage)}`,
         `${ui(t, 'detail.unit')} #${line.unit_id}`,
         `${ui(t, 'detail.sequence')} ${line.sequence}`,
     ];
@@ -455,10 +483,10 @@ function DiffLinesTable({
                             {materialLabel(line.raw_material_id, materialNames)}
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
-                            {line.quantity}
+                            {formatLineQuantity(line.quantity)}
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
-                            {line.waste_percentage}
+                            {formatLineWaste(line.waste_percentage)}
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
                             #{line.unit_id}
@@ -604,7 +632,9 @@ function EcoDetailDialog({
                                     label={ui(t, 'detail.effective_date')}
                                 >
                                     <span className="tabular-nums">
-                                        {detail.effective_date}
+                                        {formatDate(detail.effective_date, {
+                                            fallback: '—',
+                                        })}
                                     </span>
                                 </DetailField>
                                 <DetailField label={ui(t, 'detail.reason')}>
@@ -789,8 +819,11 @@ function EcoDetailDialog({
                                                         `#${impact.production_order_id}`}
                                                 </TableCell>
                                                 <TableCell>
-                                                    {impact.production_order
-                                                        ?.status ?? '—'}
+                                                    {orderStatusLabel(
+                                                        t,
+                                                        impact.production_order
+                                                            ?.status,
+                                                    )}
                                                 </TableCell>
                                                 <TableCell>
                                                     <Badge
@@ -833,6 +866,7 @@ export default function PlmEcoPage() {
     const { t } = useTranslation();
     const { can } = usePermissions();
     const queryClient = useQueryClient();
+    const isMobile = useIsMobile();
     const canView = can('plm_eco');
     const canCreate = can('plm_eco.create');
     const canEdit = can('plm_eco.edit');
@@ -843,6 +877,7 @@ export default function PlmEcoPage() {
     const [statusFilter, setStatusFilter] = useState<string>(ALL);
     const [search, setSearch] = useState('');
     const [page, setPage] = useState(1);
+    const [perPage, setPerPage] = useState(PER_PAGE);
     const [createOpen, setCreateOpen] = useState(false);
     const [editing, setEditing] = useState<EngineeringChangeOrder | null>(null);
     const [form, setForm] = useState<EcoFormState>(() => emptyForm());
@@ -857,7 +892,7 @@ export default function PlmEcoPage() {
     const trimmedSearch = search.trim();
     const listParams: Record<string, string | number> = {
         page,
-        per_page: PER_PAGE,
+        per_page: perPage,
     };
     if (statusFilter !== ALL) {
         listParams.status = statusFilter;
@@ -889,7 +924,7 @@ export default function PlmEcoPage() {
     });
 
     const listQuery = useQuery<EcoListResponse>({
-        queryKey: ['plm-eco', page, statusFilter, trimmedSearch],
+        queryKey: ['plm-eco', page, perPage, statusFilter, trimmedSearch],
         enabled: canView,
         queryFn: async () => {
             const response = await axios.get(API, { params: listParams });
@@ -1146,12 +1181,96 @@ export default function PlmEcoPage() {
 
     const rows = listQuery.data?.data ?? [];
     const meta = listQuery.data?.meta;
+    const pagination = {
+        page: meta?.current_page ?? page,
+        per_page: meta?.per_page ?? perPage,
+        total: meta?.total ?? 0,
+        last_page: meta?.last_page ?? 1,
+        from:
+            meta && meta.total > 0
+                ? (meta.current_page - 1) * meta.per_page + 1
+                : 0,
+        to: meta ? Math.min(meta.current_page * meta.per_page, meta.total) : 0,
+    };
     const selectedBom = form.bom_header_id
         ? boms.find((bom) => String(bom.id) === form.bom_header_id)
         : undefined;
     const selectedVersions = selectedBom?.versions ?? [];
     const selectedTargetVersion = selectedVersions.find(
         (version) => String(version.id) === form.target_bom_version_id,
+    );
+
+    const renderEcoActions = (eco: EngineeringChangeOrder) => (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-8 text-muted-foreground hover:text-foreground max-md:size-11"
+                    aria-label={ui(t, 'column.actions')}
+                    data-testid={`plm-eco-actions-${eco.ulid}`}
+                >
+                    <MoreHorizontal className="size-4" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => setDetailUlid(eco.ulid)}>
+                    {ui(t, 'action.view_diff')}
+                </DropdownMenuItem>
+                {eco.status === 'draft' && canEdit ? (
+                    <DropdownMenuItem onClick={() => openEditDialog(eco)}>
+                        {ui(t, 'action.edit')}
+                    </DropdownMenuItem>
+                ) : null}
+                {eco.status === 'draft' && canEdit ? (
+                    <DropdownMenuItem
+                        disabled={actionMutation.isPending}
+                        onClick={() => runAction(eco, 'submit')}
+                    >
+                        {ui(t, 'action.submit')}
+                    </DropdownMenuItem>
+                ) : null}
+                {eco.status === 'submitted' && canApprove ? (
+                    <>
+                        <DropdownMenuItem
+                            disabled={actionMutation.isPending}
+                            onClick={() => runAction(eco, 'approve')}
+                        >
+                            {ui(t, 'action.approve')}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            disabled={actionMutation.isPending}
+                            onClick={() => {
+                                setRejectTarget(eco);
+                                setRejectReason('');
+                            }}
+                        >
+                            {ui(t, 'action.reject')}
+                        </DropdownMenuItem>
+                    </>
+                ) : null}
+                {eco.status === 'approved' && canApply ? (
+                    <DropdownMenuItem
+                        disabled={actionMutation.isPending}
+                        onClick={() => runAction(eco, 'apply')}
+                    >
+                        {ui(t, 'action.apply')}
+                    </DropdownMenuItem>
+                ) : null}
+                {eco.status === 'draft' && canDelete ? (
+                    <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                            variant="destructive"
+                            onClick={() => setDeleteTarget(eco)}
+                        >
+                            {ui(t, 'action.delete')}
+                        </DropdownMenuItem>
+                    </>
+                ) : null}
+            </DropdownMenuContent>
+        </DropdownMenu>
     );
 
     return (
@@ -1170,45 +1289,7 @@ export default function PlmEcoPage() {
                         title={ui(t, 'title')}
                         description={ui(t, 'description')}
                         actions={
-                            <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
-                                <Select
-                                    value={statusFilter}
-                                    onValueChange={updateStatusFilter}
-                                >
-                                    <SelectTrigger
-                                        id="plm-eco-filter-status"
-                                        aria-label={ui(t, 'column.status')}
-                                        className="w-40"
-                                        data-testid="plm-eco-filter-status"
-                                    >
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value={ALL}>
-                                            {ui(t, 'filter.all_statuses')}
-                                        </SelectItem>
-                                        {STATUSES.map((status) => (
-                                            <SelectItem
-                                                key={status}
-                                                value={status}
-                                            >
-                                                {ui(t, `status.${status}`)}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                                <Input
-                                    id="plm-eco-search"
-                                    type="search"
-                                    value={search}
-                                    onChange={(event) =>
-                                        handleSearchChange(event.target.value)
-                                    }
-                                    placeholder={ui(t, 'search_placeholder')}
-                                    aria-label={ui(t, 'search_placeholder')}
-                                    className="w-full rounded-lg sm:w-52"
-                                    data-testid="plm-eco-search"
-                                />
+                            <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
                                 <Button
                                     type="button"
                                     variant="secondary"
@@ -1268,367 +1349,434 @@ export default function PlmEcoPage() {
                             </div>
 
                             <div
-                                className="min-w-0 rounded-xl bg-card p-2"
-                                data-testid="plm-eco-table"
+                                className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
+                                data-testid="plm-eco-toolbar"
                             >
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead>
-                                                {ui(t, 'column.eco')}
-                                            </TableHead>
-                                            <TableHead>
-                                                {ui(t, 'column.bom')}
-                                            </TableHead>
-                                            <TableHead>
-                                                {ui(t, 'column.versions')}
-                                            </TableHead>
-                                            <TableHead className="text-right">
-                                                {ui(t, 'column.effective_date')}
-                                            </TableHead>
-                                            <TableHead>
-                                                {ui(
-                                                    t,
-                                                    'column.in_flight_policy',
-                                                )}
-                                            </TableHead>
-                                            <TableHead>
-                                                {ui(t, 'column.status')}
-                                            </TableHead>
-                                            <TableHead className="sticky right-0 bg-card text-right">
-                                                {ui(t, 'column.actions')}
-                                            </TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {listQuery.isLoading ? (
-                                            <TableRow>
-                                                <TableCell
-                                                    colSpan={7}
-                                                    className="py-6 text-center text-muted-foreground"
+                                <div className="min-w-0 sm:w-64">
+                                    <Input
+                                        id="plm-eco-search"
+                                        type="search"
+                                        value={search}
+                                        onChange={(event) =>
+                                            handleSearchChange(
+                                                event.target.value,
+                                            )
+                                        }
+                                        placeholder={ui(
+                                            t,
+                                            'search_placeholder',
+                                        )}
+                                        aria-label={ui(t, 'search_placeholder')}
+                                        className="w-full rounded-lg"
+                                        data-testid="plm-eco-search"
+                                    />
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Select
+                                        value={statusFilter}
+                                        onValueChange={updateStatusFilter}
+                                    >
+                                        <SelectTrigger
+                                            id="plm-eco-filter-status"
+                                            aria-label={ui(t, 'column.status')}
+                                            className="h-8 w-40"
+                                            data-testid="plm-eco-filter-status"
+                                        >
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value={ALL}>
+                                                {ui(t, 'filter.all_statuses')}
+                                            </SelectItem>
+                                            {STATUSES.map((status) => (
+                                                <SelectItem
+                                                    key={status}
+                                                    value={status}
                                                 >
-                                                    {ui(t, 'loading')}
-                                                </TableCell>
-                                            </TableRow>
-                                        ) : listQuery.isError ? (
-                                            <TableRow>
-                                                <TableCell
-                                                    colSpan={7}
-                                                    className="py-6 text-center text-destructive-foreground"
-                                                >
-                                                    {ui(t, 'load_error')}
-                                                </TableCell>
-                                            </TableRow>
-                                        ) : rows.length === 0 ? (
-                                            <TableRow>
-                                                <TableCell
-                                                    colSpan={7}
-                                                    className="py-6 text-center text-muted-foreground"
-                                                >
-                                                    {ui(t, 'empty')}
-                                                </TableCell>
-                                            </TableRow>
-                                        ) : (
-                                            rows.map((eco) => {
-                                                const bom =
-                                                    bomById[eco.bom_header_id];
-                                                const product =
-                                                    bom?.finished_product;
+                                                    {ui(t, `status.${status}`)}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            </div>
 
-                                                return (
-                                                    <TableRow key={eco.ulid}>
-                                                        <TableCell>
-                                                            <div className="min-w-0 space-y-0.5">
-                                                                <p className="font-medium">
-                                                                    {
-                                                                        eco.eco_number
-                                                                    }
-                                                                </p>
-                                                                <p className="line-clamp-1 max-w-[16rem] text-xs text-muted-foreground">
-                                                                    {eco.title}
-                                                                </p>
-                                                            </div>
-                                                        </TableCell>
-                                                        <TableCell>
-                                                            <div className="min-w-0 space-y-0.5">
-                                                                <p className="font-medium">
-                                                                    {eco
-                                                                        .bom_header
-                                                                        ?.code ??
-                                                                        '—'}
-                                                                </p>
-                                                                <p className="max-w-[14rem] truncate text-xs text-muted-foreground">
-                                                                    {product
-                                                                        ? `${product.code} · ${product.name}`
-                                                                        : (eco
-                                                                              .bom_header
-                                                                              ?.name ??
-                                                                          '—')}
-                                                                </p>
-                                                            </div>
-                                                        </TableCell>
-                                                        <TableCell>
-                                                            <span className="text-sm tabular-nums">
-                                                                {eco.source_version
-                                                                    ? `v${eco.source_version.version_number}`
-                                                                    : '—'}
-                                                                {' -> '}
-                                                                {eco.target_version
-                                                                    ? `v${eco.target_version.version_number}`
-                                                                    : '—'}
-                                                            </span>
-                                                        </TableCell>
-                                                        <TableCell className="text-right">
-                                                            <span className="text-sm tabular-nums">
-                                                                {
-                                                                    eco.effective_date
-                                                                }
-                                                            </span>
-                                                        </TableCell>
-                                                        <TableCell>
-                                                            <Badge
-                                                                variant={
-                                                                    POLICY_VARIANTS[
-                                                                        eco
-                                                                            .in_flight_wo_policy
-                                                                    ] ??
-                                                                    'outline'
-                                                                }
-                                                            >
-                                                                {policyLabel(
-                                                                    t,
-                                                                    eco.in_flight_wo_policy,
-                                                                )}
-                                                            </Badge>
-                                                        </TableCell>
-                                                        <TableCell>
-                                                            <Badge
-                                                                variant={
-                                                                    STATUS_VARIANTS[
-                                                                        eco
-                                                                            .status
-                                                                    ] ??
-                                                                    'neutral'
-                                                                }
-                                                            >
-                                                                {statusLabel(
-                                                                    t,
-                                                                    eco.status,
-                                                                )}
-                                                            </Badge>
-                                                        </TableCell>
-                                                        <TableCell className="sticky right-0 bg-card text-right">
-                                                            <DropdownMenu>
-                                                                <DropdownMenuTrigger
-                                                                    asChild
-                                                                >
-                                                                    <Button
-                                                                        type="button"
-                                                                        variant="ghost"
-                                                                        size="icon"
-                                                                        aria-label={ui(
-                                                                            t,
-                                                                            'column.actions',
+                            {isMobile ? (
+                                <div
+                                    className="min-w-0 space-y-2 md:hidden"
+                                    data-testid="plm-eco-table"
+                                >
+                                    {listQuery.isLoading ? (
+                                        <div className="rounded-xl bg-card p-6 text-center text-sm text-muted-foreground">
+                                            {ui(t, 'loading')}
+                                        </div>
+                                    ) : null}
+                                    {listQuery.isError ? (
+                                        <div className="rounded-xl bg-card p-6 text-center text-sm text-destructive-foreground">
+                                            {ui(t, 'load_error')}
+                                        </div>
+                                    ) : null}
+                                    {!listQuery.isLoading &&
+                                    !listQuery.isError &&
+                                    rows.length === 0 ? (
+                                        <div className="rounded-xl bg-card p-6 text-center text-sm text-muted-foreground">
+                                            {ui(t, 'empty')}
+                                        </div>
+                                    ) : null}
+                                    {rows.length > 0 ? (
+                                        <table className="block w-full">
+                                            <tbody className="block space-y-2">
+                                                {rows.map((eco) => {
+                                                    const bom =
+                                                        bomById[
+                                                            eco.bom_header_id
+                                                        ];
+                                                    const product =
+                                                        bom?.finished_product;
+
+                                                    return (
+                                                        <tr
+                                                            key={eco.ulid}
+                                                            data-testid="plm-eco-row"
+                                                            className="block min-w-0 rounded-xl bg-card p-3"
+                                                        >
+                                                            <td className="block p-0">
+                                                                <div className="flex items-start justify-between gap-2">
+                                                                    <div className="min-w-0 flex-1 space-y-0.5">
+                                                                        <p className="font-medium tabular-nums">
+                                                                            {
+                                                                                eco.eco_number
+                                                                            }
+                                                                        </p>
+                                                                        <p
+                                                                            className="truncate text-sm text-muted-foreground"
+                                                                            title={
+                                                                                eco.title
+                                                                            }
+                                                                        >
+                                                                            {
+                                                                                eco.title
+                                                                            }
+                                                                        </p>
+                                                                    </div>
+                                                                    <div className="shrink-0">
+                                                                        {renderEcoActions(
+                                                                            eco,
                                                                         )}
-                                                                        data-testid={`plm-eco-actions-${eco.ulid}`}
-                                                                    >
-                                                                        <MoreHorizontal className="size-4" />
-                                                                    </Button>
-                                                                </DropdownMenuTrigger>
-                                                                <DropdownMenuContent align="end">
-                                                                    <DropdownMenuItem
-                                                                        onClick={() =>
-                                                                            setDetailUlid(
-                                                                                eco.ulid,
-                                                                            )
+                                                                    </div>
+                                                                </div>
+                                                                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                                                    <Badge
+                                                                        variant={
+                                                                            STATUS_VARIANTS[
+                                                                                eco
+                                                                                    .status
+                                                                            ] ??
+                                                                            'neutral'
                                                                         }
                                                                     >
-                                                                        {ui(
+                                                                        {statusLabel(
                                                                             t,
-                                                                            'action.view_diff',
+                                                                            eco.status,
                                                                         )}
-                                                                    </DropdownMenuItem>
-                                                                    {eco.status ===
-                                                                        'draft' &&
-                                                                    canEdit ? (
-                                                                        <DropdownMenuItem
-                                                                            onClick={() =>
-                                                                                openEditDialog(
-                                                                                    eco,
-                                                                                )
-                                                                            }
-                                                                        >
+                                                                    </Badge>
+                                                                    <Badge
+                                                                        variant={
+                                                                            POLICY_VARIANTS[
+                                                                                eco
+                                                                                    .in_flight_wo_policy
+                                                                            ] ??
+                                                                            'outline'
+                                                                        }
+                                                                    >
+                                                                        {policyLabel(
+                                                                            t,
+                                                                            eco.in_flight_wo_policy,
+                                                                        )}
+                                                                    </Badge>
+                                                                </div>
+                                                                <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
+                                                                    <div className="col-span-2 min-w-0 rounded-lg bg-secondary/60 p-2">
+                                                                        <p className="text-muted-foreground">
                                                                             {ui(
                                                                                 t,
-                                                                                'action.edit',
+                                                                                'column.bom',
                                                                             )}
-                                                                        </DropdownMenuItem>
-                                                                    ) : null}
-                                                                    {eco.status ===
-                                                                        'draft' &&
-                                                                    canEdit ? (
-                                                                        <DropdownMenuItem
-                                                                            disabled={
-                                                                                actionMutation.isPending
-                                                                            }
-                                                                            onClick={() =>
-                                                                                runAction(
-                                                                                    eco,
-                                                                                    'submit',
-                                                                                )
+                                                                        </p>
+                                                                        <p
+                                                                            className="truncate font-medium"
+                                                                            title={
+                                                                                product
+                                                                                    ? `${product.code} · ${product.name}`
+                                                                                    : (eco
+                                                                                          .bom_header
+                                                                                          ?.name ??
+                                                                                      '—')
                                                                             }
                                                                         >
+                                                                            {eco
+                                                                                .bom_header
+                                                                                ?.code ??
+                                                                                '—'}
+                                                                            {
+                                                                                ' · '
+                                                                            }
+                                                                            {product
+                                                                                ? `${product.code} · ${product.name}`
+                                                                                : (eco
+                                                                                      .bom_header
+                                                                                      ?.name ??
+                                                                                  '—')}
+                                                                        </p>
+                                                                    </div>
+                                                                    <div className="min-w-0 rounded-lg bg-secondary/60 p-2">
+                                                                        <p className="text-muted-foreground">
                                                                             {ui(
                                                                                 t,
-                                                                                'action.submit',
+                                                                                'column.versions',
                                                                             )}
-                                                                        </DropdownMenuItem>
-                                                                    ) : null}
-                                                                    {eco.status ===
-                                                                        'submitted' &&
-                                                                    canApprove ? (
-                                                                        <>
-                                                                            <DropdownMenuItem
-                                                                                disabled={
-                                                                                    actionMutation.isPending
-                                                                                }
-                                                                                onClick={() =>
-                                                                                    runAction(
-                                                                                        eco,
-                                                                                        'approve',
-                                                                                    )
-                                                                                }
-                                                                            >
-                                                                                {ui(
-                                                                                    t,
-                                                                                    'action.approve',
-                                                                                )}
-                                                                            </DropdownMenuItem>
-                                                                            <DropdownMenuItem
-                                                                                disabled={
-                                                                                    actionMutation.isPending
-                                                                                }
-                                                                                onClick={() => {
-                                                                                    setRejectTarget(
-                                                                                        eco,
-                                                                                    );
-                                                                                    setRejectReason(
-                                                                                        '',
-                                                                                    );
-                                                                                }}
-                                                                            >
-                                                                                {ui(
-                                                                                    t,
-                                                                                    'action.reject',
-                                                                                )}
-                                                                            </DropdownMenuItem>
-                                                                        </>
-                                                                    ) : null}
-                                                                    {eco.status ===
-                                                                        'approved' &&
-                                                                    canApply ? (
-                                                                        <DropdownMenuItem
-                                                                            disabled={
-                                                                                actionMutation.isPending
+                                                                        </p>
+                                                                        <p className="font-medium tabular-nums">
+                                                                            {eco.source_version
+                                                                                ? `v${eco.source_version.version_number}`
+                                                                                : '—'}
+                                                                            {
+                                                                                ' → '
                                                                             }
-                                                                            onClick={() =>
-                                                                                runAction(
-                                                                                    eco,
-                                                                                    'apply',
-                                                                                )
-                                                                            }
-                                                                        >
+                                                                            {eco.target_version
+                                                                                ? `v${eco.target_version.version_number}`
+                                                                                : '—'}
+                                                                        </p>
+                                                                    </div>
+                                                                    <div className="min-w-0 rounded-lg bg-secondary/60 p-2">
+                                                                        <p className="text-muted-foreground">
                                                                             {ui(
                                                                                 t,
-                                                                                'action.apply',
+                                                                                'column.effective_date',
                                                                             )}
-                                                                        </DropdownMenuItem>
-                                                                    ) : null}
-                                                                    {eco.status ===
-                                                                        'draft' &&
-                                                                    canDelete ? (
-                                                                        <>
-                                                                            <DropdownMenuSeparator />
-                                                                            <DropdownMenuItem
-                                                                                variant="destructive"
-                                                                                onClick={() =>
-                                                                                    setDeleteTarget(
-                                                                                        eco,
-                                                                                    )
-                                                                                }
-                                                                            >
-                                                                                {ui(
-                                                                                    t,
-                                                                                    'action.delete',
-                                                                                )}
-                                                                            </DropdownMenuItem>
-                                                                        </>
-                                                                    ) : null}
-                                                                </DropdownMenuContent>
-                                                            </DropdownMenu>
-                                                        </TableCell>
-                                                    </TableRow>
-                                                );
-                                            })
-                                        )}
-                                    </TableBody>
-                                </Table>
+                                                                        </p>
+                                                                        <p className="text-right font-medium tabular-nums">
+                                                                            {formatDate(
+                                                                                eco.effective_date,
+                                                                                {
+                                                                                    fallback:
+                                                                                        '—',
+                                                                                },
+                                                                            )}
+                                                                        </p>
+                                                                    </div>
+                                                                </div>
+                                                            </td>
+                                                        </tr>
+                                                    );
+                                                })}
+                                            </tbody>
+                                        </table>
+                                    ) : null}
+                                </div>
+                            ) : (
+                                <div
+                                    className="hidden min-w-0 rounded-xl bg-card p-2 md:block"
+                                    data-testid="plm-eco-table"
+                                >
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead>
+                                                    {ui(t, 'column.eco')}
+                                                </TableHead>
+                                                <TableHead>
+                                                    {ui(t, 'column.bom')}
+                                                </TableHead>
+                                                <TableHead>
+                                                    {ui(t, 'column.versions')}
+                                                </TableHead>
+                                                <TableHead className="text-right">
+                                                    {ui(
+                                                        t,
+                                                        'column.effective_date',
+                                                    )}
+                                                </TableHead>
+                                                <TableHead>
+                                                    {ui(
+                                                        t,
+                                                        'column.in_flight_policy',
+                                                    )}
+                                                </TableHead>
+                                                <TableHead>
+                                                    {ui(t, 'column.status')}
+                                                </TableHead>
+                                                <TableHead className="sticky right-0 bg-card text-right">
+                                                    {ui(t, 'column.actions')}
+                                                </TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {listQuery.isLoading ? (
+                                                <TableRow>
+                                                    <TableCell
+                                                        colSpan={7}
+                                                        className="py-6 text-center text-muted-foreground"
+                                                    >
+                                                        {ui(t, 'loading')}
+                                                    </TableCell>
+                                                </TableRow>
+                                            ) : listQuery.isError ? (
+                                                <TableRow>
+                                                    <TableCell
+                                                        colSpan={7}
+                                                        className="py-6 text-center text-destructive-foreground"
+                                                    >
+                                                        {ui(t, 'load_error')}
+                                                    </TableCell>
+                                                </TableRow>
+                                            ) : rows.length === 0 ? (
+                                                <TableRow>
+                                                    <TableCell
+                                                        colSpan={7}
+                                                        className="py-6 text-center text-muted-foreground"
+                                                    >
+                                                        {ui(t, 'empty')}
+                                                    </TableCell>
+                                                </TableRow>
+                                            ) : (
+                                                rows.map((eco) => {
+                                                    const bom =
+                                                        bomById[
+                                                            eco.bom_header_id
+                                                        ];
+                                                    const product =
+                                                        bom?.finished_product;
 
-                                {meta ? (
-                                    <div className="flex flex-wrap items-center justify-between gap-2 px-2 pt-3 pb-1 text-sm text-muted-foreground">
-                                        <p className="tabular-nums">
-                                            {ui(t, 'page_info', {
-                                                page: String(meta.current_page),
-                                                last_page: String(
-                                                    meta.last_page,
-                                                ),
-                                                total: String(meta.total),
-                                            })}
-                                        </p>
-                                        <div className="flex items-center gap-2">
-                                            <Button
-                                                type="button"
-                                                variant="secondary"
-                                                size="sm"
-                                                onClick={() =>
-                                                    setPage((current) =>
-                                                        Math.max(
-                                                            1,
-                                                            current - 1,
-                                                        ),
-                                                    )
-                                                }
-                                                disabled={
-                                                    meta.current_page <= 1 ||
-                                                    listQuery.isFetching
-                                                }
-                                            >
-                                                {ui(t, 'previous')}
-                                            </Button>
-                                            <Button
-                                                type="button"
-                                                variant="secondary"
-                                                size="sm"
-                                                onClick={() =>
-                                                    setPage((current) =>
-                                                        Math.min(
-                                                            meta.last_page,
-                                                            current + 1,
-                                                        ),
-                                                    )
-                                                }
-                                                disabled={
-                                                    meta.current_page >=
-                                                        meta.last_page ||
-                                                    listQuery.isFetching
-                                                }
-                                            >
-                                                {ui(t, 'next')}
-                                            </Button>
-                                        </div>
-                                    </div>
-                                ) : null}
-                            </div>
+                                                    return (
+                                                        <TableRow
+                                                            key={eco.ulid}
+                                                        >
+                                                            <TableCell>
+                                                                <div className="min-w-0 space-y-0.5">
+                                                                    <p className="font-medium">
+                                                                        {
+                                                                            eco.eco_number
+                                                                        }
+                                                                    </p>
+                                                                    <p
+                                                                        className="max-w-[16rem] truncate text-xs text-muted-foreground"
+                                                                        title={
+                                                                            eco.title
+                                                                        }
+                                                                    >
+                                                                        {
+                                                                            eco.title
+                                                                        }
+                                                                    </p>
+                                                                </div>
+                                                            </TableCell>
+                                                            <TableCell>
+                                                                <div className="min-w-0 space-y-0.5">
+                                                                    <p className="font-medium">
+                                                                        {eco
+                                                                            .bom_header
+                                                                            ?.code ??
+                                                                            '—'}
+                                                                    </p>
+                                                                    <p
+                                                                        className="max-w-[14rem] truncate text-xs text-muted-foreground"
+                                                                        title={
+                                                                            product
+                                                                                ? `${product.code} · ${product.name}`
+                                                                                : (eco
+                                                                                      .bom_header
+                                                                                      ?.name ??
+                                                                                  '—')
+                                                                        }
+                                                                    >
+                                                                        {product
+                                                                            ? `${product.code} · ${product.name}`
+                                                                            : (eco
+                                                                                  .bom_header
+                                                                                  ?.name ??
+                                                                              '—')}
+                                                                    </p>
+                                                                </div>
+                                                            </TableCell>
+                                                            <TableCell>
+                                                                <span className="text-sm tabular-nums">
+                                                                    {eco.source_version
+                                                                        ? `v${eco.source_version.version_number}`
+                                                                        : '—'}
+                                                                    {' → '}
+                                                                    {eco.target_version
+                                                                        ? `v${eco.target_version.version_number}`
+                                                                        : '—'}
+                                                                </span>
+                                                            </TableCell>
+                                                            <TableCell className="text-right">
+                                                                <span className="text-sm tabular-nums">
+                                                                    {formatDate(
+                                                                        eco.effective_date,
+                                                                        {
+                                                                            fallback:
+                                                                                '—',
+                                                                        },
+                                                                    )}
+                                                                </span>
+                                                            </TableCell>
+                                                            <TableCell>
+                                                                <Badge
+                                                                    variant={
+                                                                        POLICY_VARIANTS[
+                                                                            eco
+                                                                                .in_flight_wo_policy
+                                                                        ] ??
+                                                                        'outline'
+                                                                    }
+                                                                >
+                                                                    {policyLabel(
+                                                                        t,
+                                                                        eco.in_flight_wo_policy,
+                                                                    )}
+                                                                </Badge>
+                                                            </TableCell>
+                                                            <TableCell>
+                                                                <Badge
+                                                                    variant={
+                                                                        STATUS_VARIANTS[
+                                                                            eco
+                                                                                .status
+                                                                        ] ??
+                                                                        'neutral'
+                                                                    }
+                                                                >
+                                                                    {statusLabel(
+                                                                        t,
+                                                                        eco.status,
+                                                                    )}
+                                                                </Badge>
+                                                            </TableCell>
+                                                            <TableCell className="sticky right-0 bg-card text-right">
+                                                                {renderEcoActions(
+                                                                    eco,
+                                                                )}
+                                                            </TableCell>
+                                                        </TableRow>
+                                                    );
+                                                })
+                                            )}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                            )}
+                            {meta ? (
+                                <DataTablePagination
+                                    pagination={pagination}
+                                    onPageChange={setPage}
+                                    onPageSizeChange={(size) => {
+                                        setPerPage(size);
+                                        setPage(1);
+                                    }}
+                                    disabled={listQuery.isFetching}
+                                />
+                            ) : null}
                         </>
                     )}
                 </div>

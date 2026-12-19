@@ -13,6 +13,13 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -34,12 +41,14 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/contexts/i18n-context';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
 import { handleApiError } from '@/utils/errorHandling';
+import { formatCurrency, formatNumber } from '@/utils/formatters';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Loader2, MoreHorizontal, Plus } from 'lucide-react';
 import {
     useEffect,
     useMemo,
@@ -129,6 +138,29 @@ function formFromBook(book: AccountingBook): AccountingBookFormValues {
     };
 }
 
+type Translate = (key: string, params?: Record<string, string>) => string;
+
+function ledgerModeLabel(t: Translate, mode: string): string {
+    const key = `accounting_books.ui.ledger_mode.${mode}`;
+    const translated = t(key);
+
+    return translated === key ? mode : translated;
+}
+
+function standardLabel(t: Translate, standard: string): string {
+    const key = `accounting_books.ui.standard.${standard.toLowerCase()}`;
+    const translated = t(key);
+
+    return translated === key ? standard : translated;
+}
+
+function accountTypeLabel(t: Translate, type: string): string {
+    const key = `accounting_books.ui.account_type.${type.toLowerCase()}`;
+    const translated = t(key);
+
+    return translated === key ? type : translated;
+}
+
 function summaryCard(
     label: string,
     value: string,
@@ -139,8 +171,9 @@ function summaryCard(
             <CardContent className="px-4">
                 <p className="text-xs text-muted-foreground">{label}</p>
                 <p
-                    className="mt-1 text-lg font-semibold tabular-nums"
+                    className="mt-1 truncate text-right text-sm font-semibold tabular-nums sm:text-lg"
                     data-testid={testId}
+                    title={value}
                 >
                     {value}
                 </p>
@@ -153,6 +186,7 @@ export default function AccountingBooksPage() {
     const { t } = useTranslation();
     const { can } = usePermissions();
     const queryClient = useQueryClient();
+    const isMobile = useIsMobile();
     const canView = can('accounting_book');
     const canCreate = can('accounting_book.create');
     const canEdit = can('accounting_book.edit');
@@ -334,6 +368,53 @@ export default function AccountingBooksPage() {
         saveMutation.mutate({ ulid: editing?.ulid, payload: form });
     };
 
+    const renderBookActions = (book: AccountingBook) => {
+        if (book.code === 'STATUTORY' || (!canEdit && !canDelete)) {
+            return null;
+        }
+
+        return (
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-8 text-muted-foreground hover:text-foreground"
+                        aria-label={t('accounting_books.ui.column_actions')}
+                        data-testid={`accounting-books-actions-${book.code}`}
+                    >
+                        <MoreHorizontal className="size-4" />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                    {canEdit ? (
+                        <DropdownMenuItem
+                            aria-label={`${t('accounting_books.ui.edit')} ${book.code}`}
+                            onClick={() => openEdit(book)}
+                            data-testid={`accounting-books-edit-${book.code}`}
+                        >
+                            {t('accounting_books.ui.edit')}
+                        </DropdownMenuItem>
+                    ) : null}
+                    {canDelete ? (
+                        <>
+                            {canEdit ? <DropdownMenuSeparator /> : null}
+                            <DropdownMenuItem
+                                variant="destructive"
+                                aria-label={`${t('accounting_books.ui.delete')} ${book.code}`}
+                                onClick={() => setDeleting(book)}
+                                data-testid={`accounting-books-delete-${book.code}`}
+                            >
+                                {t('accounting_books.ui.delete')}
+                            </DropdownMenuItem>
+                        </>
+                    ) : null}
+                </DropdownMenuContent>
+            </DropdownMenu>
+        );
+    };
+
     let booksStateMessage: string | null = null;
 
     if (!canView) {
@@ -428,89 +509,43 @@ export default function AccountingBooksPage() {
                                 value="books"
                                 className="min-w-0 space-y-3"
                             >
-                                <Card className="min-w-0 overflow-hidden">
-                                    <CardContent className="min-w-0 p-0">
-                                        <Table data-testid="accounting-books-table">
-                                            <TableHeader>
-                                                <TableRow>
-                                                    <TableHead>
-                                                        {t(
-                                                            'accounting_books.ui.column_code',
-                                                        )}
-                                                    </TableHead>
-                                                    <TableHead>
-                                                        {t(
-                                                            'accounting_books.ui.column_name',
-                                                        )}
-                                                    </TableHead>
-                                                    <TableHead>
-                                                        {t(
-                                                            'accounting_books.ui.column_standard',
-                                                        )}
-                                                    </TableHead>
-                                                    <TableHead>
-                                                        {t(
-                                                            'accounting_books.ui.column_ledger_mode',
-                                                        )}
-                                                    </TableHead>
-                                                    <TableHead>
-                                                        {t(
-                                                            'accounting_books.ui.column_base_book',
-                                                        )}
-                                                    </TableHead>
-                                                    <TableHead>
-                                                        {t(
-                                                            'accounting_books.ui.column_status',
-                                                        )}
-                                                    </TableHead>
-                                                    <TableHead className="text-right">
-                                                        {t(
-                                                            'accounting_books.ui.column_actions',
-                                                        )}
-                                                    </TableHead>
-                                                </TableRow>
-                                            </TableHeader>
-                                            <TableBody>
+                                {isMobile ? (
+                                    <Card className="min-w-0 overflow-hidden md:hidden">
+                                        <CardContent className="min-w-0 p-0">
+                                            <div
+                                                className="space-y-2 p-2"
+                                                data-testid="accounting-books-table"
+                                            >
                                                 {booksStateMessage !== null ? (
-                                                    <TableRow>
-                                                        <TableCell
-                                                            colSpan={7}
-                                                            className="py-8 text-center text-sm text-muted-foreground"
-                                                        >
-                                                            {booksStateMessage}
-                                                        </TableCell>
-                                                    </TableRow>
+                                                    <p className="rounded-lg bg-card p-6 text-center text-sm text-muted-foreground">
+                                                        {booksStateMessage}
+                                                    </p>
                                                 ) : (
                                                     books.map((book) => (
-                                                        <TableRow
+                                                        <article
                                                             key={book.ulid}
+                                                            role="row"
                                                             data-testid="accounting-books-row"
+                                                            className="min-w-0 rounded-xl bg-card p-3"
                                                         >
-                                                            <TableCell className="font-medium tabular-nums">
-                                                                {book.code}
-                                                            </TableCell>
-                                                            <TableCell>
-                                                                {book.name}
-                                                            </TableCell>
-                                                            <TableCell>
-                                                                <Badge variant="outline">
-                                                                    {
-                                                                        book.standard
-                                                                    }
-                                                                </Badge>
-                                                            </TableCell>
-                                                            <TableCell>
-                                                                <Badge variant="outline">
-                                                                    {
-                                                                        book.ledger_mode
-                                                                    }
-                                                                </Badge>
-                                                            </TableCell>
-                                                            <TableCell className="tabular-nums">
-                                                                {book.base_book_code ??
-                                                                    '—'}
-                                                            </TableCell>
-                                                            <TableCell>
+                                                            <div className="flex items-start justify-between gap-2">
+                                                                <div className="min-w-0 space-y-0.5">
+                                                                    <p className="font-medium tabular-nums">
+                                                                        {
+                                                                            book.code
+                                                                        }
+                                                                    </p>
+                                                                    <p
+                                                                        className="truncate text-sm"
+                                                                        title={
+                                                                            book.name
+                                                                        }
+                                                                    >
+                                                                        {
+                                                                            book.name
+                                                                        }
+                                                                    </p>
+                                                                </div>
                                                                 <Badge
                                                                     variant={
                                                                         book.is_active
@@ -526,8 +561,36 @@ export default function AccountingBooksPage() {
                                                                               'accounting_books.ui.inactive',
                                                                           )}
                                                                 </Badge>
-                                                            </TableCell>
-                                                            <TableCell className="text-right">
+                                                            </div>
+                                                            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                                                <Badge variant="outline">
+                                                                    {standardLabel(
+                                                                        t,
+                                                                        book.standard,
+                                                                    )}
+                                                                </Badge>
+                                                                <Badge
+                                                                    variant="outline"
+                                                                    className="capitalize"
+                                                                >
+                                                                    {ledgerModeLabel(
+                                                                        t,
+                                                                        book.ledger_mode,
+                                                                    )}
+                                                                </Badge>
+                                                                <Badge
+                                                                    variant="neutral"
+                                                                    className="tabular-nums"
+                                                                >
+                                                                    {t(
+                                                                        'accounting_books.ui.column_base_book',
+                                                                    )}
+                                                                    :{' '}
+                                                                    {book.base_book_code ??
+                                                                        '—'}
+                                                                </Badge>
+                                                            </div>
+                                                            <div className="mt-2 flex items-center justify-between gap-2">
                                                                 {book.code ===
                                                                 'STATUTORY' ? (
                                                                     <Badge
@@ -539,49 +602,153 @@ export default function AccountingBooksPage() {
                                                                         )}
                                                                     </Badge>
                                                                 ) : (
-                                                                    <div className="flex justify-end gap-1">
-                                                                        {canEdit && (
-                                                                            <Button
-                                                                                type="button"
-                                                                                variant="ghost"
-                                                                                size="icon"
-                                                                                aria-label={`${t('accounting_books.ui.edit')} ${book.code}`}
-                                                                                onClick={() =>
-                                                                                    openEdit(
-                                                                                        book,
-                                                                                    )
-                                                                                }
-                                                                                data-testid={`accounting-books-edit-${book.code}`}
-                                                                            >
-                                                                                <Pencil className="h-4 w-4" />
-                                                                            </Button>
-                                                                        )}
-                                                                        {canDelete && (
-                                                                            <Button
-                                                                                type="button"
-                                                                                variant="ghost"
-                                                                                size="icon"
-                                                                                aria-label={`${t('accounting_books.ui.delete')} ${book.code}`}
-                                                                                onClick={() =>
-                                                                                    setDeleting(
-                                                                                        book,
-                                                                                    )
-                                                                                }
-                                                                                data-testid={`accounting-books-delete-${book.code}`}
-                                                                            >
-                                                                                <Trash2 className="h-4 w-4" />
-                                                                            </Button>
-                                                                        )}
-                                                                    </div>
+                                                                    <span />
                                                                 )}
-                                                            </TableCell>
-                                                        </TableRow>
+                                                                {renderBookActions(
+                                                                    book,
+                                                                )}
+                                                            </div>
+                                                        </article>
                                                     ))
                                                 )}
-                                            </TableBody>
-                                        </Table>
-                                    </CardContent>
-                                </Card>
+                                            </div>
+                                        </CardContent>
+                                    </Card>
+                                ) : (
+                                    <Card className="hidden min-w-0 overflow-hidden md:block">
+                                        <CardContent className="min-w-0 p-0">
+                                            <Table data-testid="accounting-books-table">
+                                                <TableHeader>
+                                                    <TableRow>
+                                                        <TableHead>
+                                                            {t(
+                                                                'accounting_books.ui.column_code',
+                                                            )}
+                                                        </TableHead>
+                                                        <TableHead>
+                                                            {t(
+                                                                'accounting_books.ui.column_name',
+                                                            )}
+                                                        </TableHead>
+                                                        <TableHead>
+                                                            {t(
+                                                                'accounting_books.ui.column_standard',
+                                                            )}
+                                                        </TableHead>
+                                                        <TableHead>
+                                                            {t(
+                                                                'accounting_books.ui.column_ledger_mode',
+                                                            )}
+                                                        </TableHead>
+                                                        <TableHead>
+                                                            {t(
+                                                                'accounting_books.ui.column_base_book',
+                                                            )}
+                                                        </TableHead>
+                                                        <TableHead>
+                                                            {t(
+                                                                'accounting_books.ui.column_status',
+                                                            )}
+                                                        </TableHead>
+                                                        <TableHead className="text-right">
+                                                            {t(
+                                                                'accounting_books.ui.column_actions',
+                                                            )}
+                                                        </TableHead>
+                                                    </TableRow>
+                                                </TableHeader>
+                                                <TableBody>
+                                                    {booksStateMessage !==
+                                                    null ? (
+                                                        <TableRow>
+                                                            <TableCell
+                                                                colSpan={7}
+                                                                className="py-8 text-center text-sm text-muted-foreground"
+                                                            >
+                                                                {
+                                                                    booksStateMessage
+                                                                }
+                                                            </TableCell>
+                                                        </TableRow>
+                                                    ) : (
+                                                        books.map((book) => (
+                                                            <TableRow
+                                                                key={book.ulid}
+                                                                data-testid="accounting-books-row"
+                                                            >
+                                                                <TableCell className="font-medium tabular-nums">
+                                                                    {book.code}
+                                                                </TableCell>
+                                                                <TableCell>
+                                                                    {book.name}
+                                                                </TableCell>
+                                                                <TableCell>
+                                                                    <Badge variant="outline">
+                                                                        {standardLabel(
+                                                                            t,
+                                                                            book.standard,
+                                                                        )}
+                                                                    </Badge>
+                                                                </TableCell>
+                                                                <TableCell>
+                                                                    <Badge
+                                                                        variant="outline"
+                                                                        className="capitalize"
+                                                                    >
+                                                                        {ledgerModeLabel(
+                                                                            t,
+                                                                            book.ledger_mode,
+                                                                        )}
+                                                                    </Badge>
+                                                                </TableCell>
+                                                                <TableCell className="tabular-nums">
+                                                                    {book.base_book_code ??
+                                                                        '—'}
+                                                                </TableCell>
+                                                                <TableCell>
+                                                                    <Badge
+                                                                        variant={
+                                                                            book.is_active
+                                                                                ? 'success'
+                                                                                : 'secondary'
+                                                                        }
+                                                                    >
+                                                                        {book.is_active
+                                                                            ? t(
+                                                                                  'accounting_books.ui.active',
+                                                                              )
+                                                                            : t(
+                                                                                  'accounting_books.ui.inactive',
+                                                                              )}
+                                                                    </Badge>
+                                                                </TableCell>
+                                                                <TableCell className="text-right">
+                                                                    {book.code ===
+                                                                    'STATUTORY' ? (
+                                                                        <Badge
+                                                                            variant="neutral"
+                                                                            data-testid="accounting-books-protected"
+                                                                        >
+                                                                            {t(
+                                                                                'accounting_books.ui.protected',
+                                                                            )}
+                                                                        </Badge>
+                                                                    ) : (
+                                                                        <div className="flex justify-end">
+                                                                            {renderBookActions(
+                                                                                book,
+                                                                            )}
+                                                                        </div>
+                                                                    )}
+                                                                </TableCell>
+                                                            </TableRow>
+                                                        ))
+                                                    )}
+                                                </TableBody>
+                                            </Table>
+                                        </CardContent>
+                                    </Card>
+                                )}
                                 <p className="text-xs text-muted-foreground">
                                     {t('accounting_books.ui.protected_hint')}
                                 </p>
@@ -733,22 +900,33 @@ export default function AccountingBooksPage() {
                                         t(
                                             'accounting_books.ui.summary_base_debit',
                                         ),
-                                        bridgeSummary?.total_base_debit ?? '—',
+                                        bridgeSummary
+                                            ? formatCurrency(
+                                                  bridgeSummary.total_base_debit,
+                                              )
+                                            : '—',
                                         'accounting-books-summary-base-debit',
                                     )}
                                     {summaryCard(
                                         t(
                                             'accounting_books.ui.summary_target_debit',
                                         ),
-                                        bridgeSummary?.total_target_debit ??
-                                            '—',
+                                        bridgeSummary
+                                            ? formatCurrency(
+                                                  bridgeSummary.total_target_debit,
+                                              )
+                                            : '—',
                                         'accounting-books-summary-target-debit',
                                     )}
                                     {summaryCard(
                                         t(
                                             'accounting_books.ui.summary_abs_delta',
                                         ),
-                                        bridgeSummary?.total_abs_delta ?? '—',
+                                        bridgeSummary
+                                            ? formatCurrency(
+                                                  bridgeSummary.total_abs_delta,
+                                              )
+                                            : '—',
                                         'accounting-books-summary-abs-delta',
                                     )}
                                     {summaryCard(
@@ -756,96 +934,216 @@ export default function AccountingBooksPage() {
                                             'accounting_books.ui.summary_differing_accounts',
                                         ),
                                         bridgeSummary
-                                            ? String(
+                                            ? formatNumber(
                                                   bridgeSummary.differing_accounts_count,
+                                                  {
+                                                      maximumFractionDigits: 0,
+                                                  },
                                               )
                                             : '—',
                                         'accounting-books-summary-differing',
                                     )}
                                 </div>
 
-                                <Card className="min-w-0 overflow-hidden">
-                                    <CardContent className="min-w-0 p-0">
-                                        <Table data-testid="accounting-books-bridge-table">
-                                            <TableHeader>
-                                                <TableRow>
-                                                    <TableHead>
-                                                        {t(
-                                                            'accounting_books.ui.column_account_code',
-                                                        )}
-                                                    </TableHead>
-                                                    <TableHead>
-                                                        {t(
-                                                            'accounting_books.ui.column_account_name',
-                                                        )}
-                                                    </TableHead>
-                                                    <TableHead>
-                                                        {t(
-                                                            'accounting_books.ui.column_account_type',
-                                                        )}
-                                                    </TableHead>
-                                                    <TableHead className="text-right">
-                                                        {t(
-                                                            'accounting_books.ui.column_base_balance',
-                                                        )}
-                                                    </TableHead>
-                                                    <TableHead className="text-right">
-                                                        {t(
-                                                            'accounting_books.ui.column_target_balance',
-                                                        )}
-                                                    </TableHead>
-                                                    <TableHead className="text-right">
-                                                        {t(
-                                                            'accounting_books.ui.column_delta',
-                                                        )}
-                                                    </TableHead>
-                                                </TableRow>
-                                            </TableHeader>
-                                            <TableBody>
+                                {isMobile ? (
+                                    <Card className="min-w-0 overflow-hidden md:hidden">
+                                        <CardContent className="min-w-0 p-0">
+                                            <div
+                                                className="space-y-2 p-2"
+                                                data-testid="accounting-books-bridge-table"
+                                            >
                                                 {bridgeStateMessage !== null ? (
-                                                    <TableRow>
-                                                        <TableCell
-                                                            colSpan={6}
-                                                            className="py-8 text-center text-sm text-muted-foreground"
-                                                        >
-                                                            {bridgeStateMessage}
-                                                        </TableCell>
-                                                    </TableRow>
+                                                    <p className="rounded-lg bg-card p-6 text-center text-sm text-muted-foreground">
+                                                        {bridgeStateMessage}
+                                                    </p>
                                                 ) : (
                                                     bridgeRows.map((row) => (
-                                                        <TableRow
+                                                        <article
                                                             key={row.account_id}
+                                                            role="row"
                                                             data-testid="accounting-books-bridge-row"
+                                                            className="min-w-0 rounded-xl bg-card p-3"
                                                         >
-                                                            <TableCell className="font-medium tabular-nums">
-                                                                {row.code}
-                                                            </TableCell>
-                                                            <TableCell>
-                                                                {row.name}
-                                                            </TableCell>
-                                                            <TableCell>
-                                                                {row.type}
-                                                            </TableCell>
-                                                            <TableCell className="text-right tabular-nums">
-                                                                {
-                                                                    row.base_balance
-                                                                }
-                                                            </TableCell>
-                                                            <TableCell className="text-right tabular-nums">
-                                                                {
-                                                                    row.target_balance
-                                                                }
-                                                            </TableCell>
-                                                            <TableCell className="text-right tabular-nums">
-                                                                {row.delta}
-                                                            </TableCell>
-                                                        </TableRow>
+                                                            <table className="w-full text-sm">
+                                                                <tbody>
+                                                                    <tr className="grid grid-cols-2 gap-2">
+                                                                        <td className="col-span-2 flex items-start justify-between gap-2 tabular-nums">
+                                                                            <div className="min-w-0 space-y-0.5">
+                                                                                <p className="font-medium">
+                                                                                    {
+                                                                                        row.code
+                                                                                    }
+                                                                                </p>
+                                                                                <p
+                                                                                    className="truncate text-xs text-muted-foreground"
+                                                                                    title={
+                                                                                        row.name
+                                                                                    }
+                                                                                >
+                                                                                    {
+                                                                                        row.name
+                                                                                    }
+                                                                                </p>
+                                                                            </div>
+                                                                            <Badge variant="outline">
+                                                                                {accountTypeLabel(
+                                                                                    t,
+                                                                                    row.type,
+                                                                                )}
+                                                                            </Badge>
+                                                                        </td>
+                                                                        <td className="rounded-lg bg-secondary/60 p-2 text-right tabular-nums">
+                                                                            <span className="block text-[11px] text-muted-foreground">
+                                                                                {t(
+                                                                                    'accounting_books.ui.column_base_balance',
+                                                                                )}
+                                                                            </span>
+                                                                            <span className="block text-xs font-medium">
+                                                                                {formatCurrency(
+                                                                                    row.base_balance,
+                                                                                )}
+                                                                            </span>
+                                                                        </td>
+                                                                        <td className="rounded-lg bg-secondary/60 p-2 text-right tabular-nums">
+                                                                            <span className="block text-[11px] text-muted-foreground">
+                                                                                {t(
+                                                                                    'accounting_books.ui.column_target_balance',
+                                                                                )}
+                                                                            </span>
+                                                                            <span className="block text-xs font-medium">
+                                                                                {formatCurrency(
+                                                                                    row.target_balance,
+                                                                                )}
+                                                                            </span>
+                                                                        </td>
+                                                                        <td className="col-span-2 flex items-center justify-between gap-2 rounded-lg bg-secondary/60 p-2 tabular-nums">
+                                                                            <span className="text-[11px] text-muted-foreground">
+                                                                                {t(
+                                                                                    'accounting_books.ui.column_delta',
+                                                                                )}
+                                                                            </span>
+                                                                            <span className="text-xs font-semibold">
+                                                                                {formatCurrency(
+                                                                                    row.delta,
+                                                                                )}
+                                                                            </span>
+                                                                        </td>
+                                                                    </tr>
+                                                                </tbody>
+                                                            </table>
+                                                        </article>
                                                     ))
                                                 )}
-                                            </TableBody>
-                                        </Table>
-                                    </CardContent>
-                                </Card>
+                                            </div>
+                                        </CardContent>
+                                    </Card>
+                                ) : (
+                                    <Card className="hidden min-w-0 overflow-hidden md:block">
+                                        <CardContent className="min-w-0 p-0">
+                                            <Table data-testid="accounting-books-bridge-table">
+                                                <TableHeader>
+                                                    <TableRow>
+                                                        <TableHead>
+                                                            {t(
+                                                                'accounting_books.ui.column_account_code',
+                                                            )}
+                                                        </TableHead>
+                                                        <TableHead>
+                                                            {t(
+                                                                'accounting_books.ui.column_account_name',
+                                                            )}
+                                                        </TableHead>
+                                                        <TableHead>
+                                                            {t(
+                                                                'accounting_books.ui.column_account_type',
+                                                            )}
+                                                        </TableHead>
+                                                        <TableHead className="text-right">
+                                                            {t(
+                                                                'accounting_books.ui.column_base_balance',
+                                                            )}
+                                                        </TableHead>
+                                                        <TableHead className="text-right">
+                                                            {t(
+                                                                'accounting_books.ui.column_target_balance',
+                                                            )}
+                                                        </TableHead>
+                                                        <TableHead className="text-right">
+                                                            {t(
+                                                                'accounting_books.ui.column_delta',
+                                                            )}
+                                                        </TableHead>
+                                                    </TableRow>
+                                                </TableHeader>
+                                                <TableBody>
+                                                    {bridgeStateMessage !==
+                                                    null ? (
+                                                        <TableRow>
+                                                            <TableCell
+                                                                colSpan={6}
+                                                                className="py-8 text-center text-sm text-muted-foreground"
+                                                            >
+                                                                {
+                                                                    bridgeStateMessage
+                                                                }
+                                                            </TableCell>
+                                                        </TableRow>
+                                                    ) : (
+                                                        bridgeRows.map(
+                                                            (row) => (
+                                                                <TableRow
+                                                                    key={
+                                                                        row.account_id
+                                                                    }
+                                                                    data-testid="accounting-books-bridge-row"
+                                                                >
+                                                                    <TableCell className="font-medium tabular-nums">
+                                                                        {
+                                                                            row.code
+                                                                        }
+                                                                    </TableCell>
+                                                                    <TableCell>
+                                                                        <span
+                                                                            className="block max-w-[240px] truncate"
+                                                                            title={
+                                                                                row.name
+                                                                            }
+                                                                        >
+                                                                            {
+                                                                                row.name
+                                                                            }
+                                                                        </span>
+                                                                    </TableCell>
+                                                                    <TableCell>
+                                                                        {accountTypeLabel(
+                                                                            t,
+                                                                            row.type,
+                                                                        )}
+                                                                    </TableCell>
+                                                                    <TableCell className="text-right tabular-nums">
+                                                                        {formatCurrency(
+                                                                            row.base_balance,
+                                                                        )}
+                                                                    </TableCell>
+                                                                    <TableCell className="text-right tabular-nums">
+                                                                        {formatCurrency(
+                                                                            row.target_balance,
+                                                                        )}
+                                                                    </TableCell>
+                                                                    <TableCell className="text-right tabular-nums">
+                                                                        {formatCurrency(
+                                                                            row.delta,
+                                                                        )}
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                            ),
+                                                        )
+                                                    )}
+                                                </TableBody>
+                                            </Table>
+                                        </CardContent>
+                                    </Card>
+                                )}
                             </TabsContent>
                         </Tabs>
                     )}
@@ -958,7 +1256,7 @@ export default function AccountingBooksPage() {
                                                     key={standard}
                                                     value={standard}
                                                 >
-                                                    {standard}
+                                                    {standardLabel(t, standard)}
                                                 </SelectItem>
                                             ))}
                                         </SelectContent>
@@ -996,7 +1294,12 @@ export default function AccountingBooksPage() {
                                                     key={mode}
                                                     value={mode}
                                                 >
-                                                    {mode}
+                                                    <span className="capitalize">
+                                                        {ledgerModeLabel(
+                                                            t,
+                                                            mode,
+                                                        )}
+                                                    </span>
                                                 </SelectItem>
                                             ))}
                                         </SelectContent>
