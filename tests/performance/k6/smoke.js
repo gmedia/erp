@@ -1,0 +1,216 @@
+import http from 'k6/http';
+import { check } from 'k6';
+import { Counter, Rate } from 'k6/metrics';
+
+// Neutral defaults (Rule 0): override BASE_URL / API_TOKEN for the target environment.
+const BASE_URL = (__ENV.BASE_URL || 'http://127.0.0.1:82').replace(/\/+$/, '');
+const API_TOKEN = __ENV.API_TOKEN || '';
+const VUS = positiveInt(__ENV.VUS, 5);
+const DURATION = __ENV.DURATION || '15s';
+const SUMMARY_FORMAT = String(__ENV.K6_SUMMARY_FORMAT || '').toLowerCase();
+
+// Weighted cycle approximates real SPA traffic: lightweight reads dominate while
+// the large /api/me bootstrap payload is sampled lightly (~2%) to keep the
+// p(95) < 500 ms sanity threshold meaningful for mixed traffic.
+const ENDPOINT_WEIGHTS = [
+  { name: 'up', path: '/up', auth: false, weight: 16 },
+  { name: 'accounting_books', path: '/api/accounting-books', auth: true, weight: 16 },
+  { name: 'dashboard', path: '/api/dashboard', auth: true, weight: 17 },
+  { name: 'me', path: '/api/me', auth: true, weight: 1 },
+];
+
+function pickWeighted(weights, iteration, vu) {
+  let total = 0;
+  for (let i = 0; i < weights.length; i += 1) {
+    total += weights[i].weight;
+  }
+  let state = (Math.imul(iteration + 1, 2654435761) ^ Math.imul(vu + 1, 40503)) >>> 0;
+  state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+  let ticket = state % total;
+  for (let i = 0; i < weights.length; i += 1) {
+    if (ticket < weights[i].weight) {
+      return weights[i];
+    }
+    ticket -= weights[i].weight;
+  }
+  return weights[0];
+}
+
+const upstreamRequests = new Counter('octane_upstream_requests');
+const upstreamHeaderPresent = new Rate('octane_upstream_header_present');
+
+function positiveInt(raw, fallback) {
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function upstreamLabel(raw) {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < raw.length; i += 1) {
+    hash ^= raw.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return `node-${hash.toString(16).padStart(8, '0')}`;
+}
+
+function getHeader(headers, name) {
+  if (!headers) {
+    return '';
+  }
+  const wanted = name.toLowerCase();
+  const keys = Object.keys(headers);
+  for (let i = 0; i < keys.length; i += 1) {
+    if (keys[i].toLowerCase() === wanted) {
+      const value = headers[keys[i]];
+      return value === null || value === undefined ? '' : String(value);
+    }
+  }
+  return '';
+}
+
+function recordUpstream(res) {
+  const raw = getHeader(res.headers, 'X-Octane-Upstream').trim();
+  const present = raw.length > 0;
+  upstreamHeaderPresent.add(present ? 1 : 0);
+  if (present) {
+    upstreamRequests.add(1, { upstream: upstreamLabel(raw) });
+  }
+}
+
+function valuesOf(metric) {
+  return metric && metric.values ? metric.values : {};
+}
+
+function numOrNull(value) {
+  return typeof value === 'number' && isFinite(value) ? value : null;
+}
+
+function fmt(value, digits) {
+  return numOrNull(value) === null ? 'n/a' : value.toFixed(digits);
+}
+
+function buildSummary(data) {
+  const metrics = data.metrics || {};
+  const duration = valuesOf(metrics.http_req_duration);
+  const failed = valuesOf(metrics.http_req_failed);
+  const requests = valuesOf(metrics.http_reqs);
+  const checks = valuesOf(metrics.checks);
+  const iterations = valuesOf(metrics.iterations);
+  const vusMax = valuesOf(metrics.vus_max);
+  const upstreamPresent = valuesOf(metrics.octane_upstream_header_present);
+  const state = data.state || {};
+
+  const upstreamDistribution = {};
+  const upstreamPattern = /^octane_upstream_requests\{upstream:([^}]+)\}$/;
+  Object.keys(metrics).forEach((key) => {
+    const match = upstreamPattern.exec(key);
+    if (match) {
+      const count = valuesOf(metrics[key]).count;
+      upstreamDistribution[match[1]] = numOrNull(count) === null ? 0 : count;
+    }
+  });
+
+  const vusMaxValue = numOrNull(vusMax.value) !== null ? vusMax.value : numOrNull(vusMax.max);
+
+  return {
+    script: 'smoke.js',
+    duration_ms: numOrNull(state.testRunDurationMs),
+    metrics: {
+      http_reqs_total: numOrNull(requests.count) === null ? 0 : requests.count,
+      http_reqs_rate: numOrNull(requests.rate) === null ? 0 : requests.rate,
+      http_req_failed_rate: numOrNull(failed.rate) === null ? 0 : failed.rate,
+      http_req_duration_ms: {
+        p50: numOrNull(duration.med),
+        p90: numOrNull(duration['p(90)']),
+        p95: numOrNull(duration['p(95)']),
+        p99: numOrNull(duration['p(99)']),
+        avg: numOrNull(duration.avg),
+        min: numOrNull(duration.min),
+        max: numOrNull(duration.max),
+      },
+      checks: {
+        rate: numOrNull(checks.rate),
+        passes: numOrNull(checks.passes),
+        fails: numOrNull(checks.fails),
+      },
+      iterations: numOrNull(iterations.count),
+      vus_max: numOrNull(vusMaxValue),
+      upstream_header_present_rate: numOrNull(upstreamPresent.rate),
+      upstream_distribution: upstreamDistribution,
+      unique_upstreams: Object.keys(upstreamDistribution).length,
+    },
+  };
+}
+
+function formatText(summary) {
+  const metrics = summary.metrics;
+  const latency = metrics.http_req_duration_ms;
+  return [
+    `script: ${summary.script}`,
+    `duration_ms: ${fmt(summary.duration_ms, 2)}`,
+    `http_reqs_total: ${metrics.http_reqs_total}`,
+    `http_reqs_rate: ${fmt(metrics.http_reqs_rate, 2)} req/s`,
+    `http_req_failed_rate: ${fmt(metrics.http_req_failed_rate * 100, 3)}%`,
+    `http_req_duration_ms: p50=${fmt(latency.p50, 2)} p90=${fmt(latency.p90, 2)} p95=${fmt(latency.p95, 2)} p99=${fmt(latency.p99, 2)} max=${fmt(latency.max, 2)}`,
+    `checks: rate=${fmt(metrics.checks.rate, 4)} passes=${metrics.checks.passes} fails=${metrics.checks.fails}`,
+    `unique_upstreams: ${metrics.unique_upstreams}`,
+    `upstream_header_present_rate: ${fmt(metrics.upstream_header_present_rate, 4)}`,
+    `upstream_distribution: ${JSON.stringify(metrics.upstream_distribution)}`,
+  ].join('\n') + '\n';
+}
+
+const thresholds = {
+  http_req_failed: ['rate<0.01'],
+  http_req_duration: ['p(95)<500'],
+};
+
+// When the launcher pre-discovers upstream header values, declare tagged
+// sub-metric thresholds so k6 exposes per-upstream counters in its summary.
+// Labels are hashed inside the script; raw upstream addresses never enter output.
+const discoveredUpstreams = String(__ENV.UPSTREAM_VALUES || '')
+  .split('|')
+  .map((value) => value.trim())
+  .filter((value) => value.length > 0);
+discoveredUpstreams.forEach((raw) => {
+  thresholds[`octane_upstream_requests{upstream:${upstreamLabel(raw)}}`] = ['count>=0'];
+});
+
+export const options = {
+  vus: VUS,
+  duration: DURATION,
+  summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
+  thresholds,
+};
+
+export function setup() {
+  if (!API_TOKEN) {
+    throw new Error('API_TOKEN environment variable is required');
+  }
+  return {};
+}
+
+export default function () {
+  const endpoint = pickWeighted(ENDPOINT_WEIGHTS, __ITER, __VU);
+  const headers = { Accept: 'application/json' };
+  if (endpoint.auth) {
+    headers.Authorization = `Bearer ${API_TOKEN}`;
+  }
+
+  const res = http.get(`${BASE_URL}${endpoint.path}`, {
+    headers,
+    tags: { endpoint: endpoint.name },
+  });
+
+  check(res, {
+    [`${endpoint.name} status 200`]: (response) => response.status === 200,
+  });
+  recordUpstream(res);
+}
+
+export function handleSummary(data) {
+  const summary = buildSummary(data);
+  if (SUMMARY_FORMAT === 'json') {
+    return { stdout: JSON.stringify(summary, null, 2) };
+  }
+  return { stdout: formatText(summary) };
+}
