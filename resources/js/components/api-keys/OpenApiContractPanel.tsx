@@ -1,6 +1,10 @@
 'use client';
 
 import { OpenApiEndpointItem } from '@/components/api-keys/OpenApiEndpointItem';
+import {
+    useDownloadIntegratorPack,
+    type IntegratorPackFormat,
+} from '@/components/api-keys/useDownloadIntegratorPack';
 import { useOpenApiContract } from '@/components/api-keys/useOpenApiContract';
 import { PageBanner } from '@/components/common/PageBanner';
 import { Badge } from '@/components/ui/badge';
@@ -17,7 +21,14 @@ import {
     resolveAbsoluteUrl,
 } from '@/utils/openapi-contract';
 import { isAxiosError } from 'axios';
-import { Copy, Download, Search, Terminal } from 'lucide-react';
+import {
+    Copy,
+    Download,
+    FileCode2,
+    FileJson,
+    Search,
+    Terminal,
+} from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -30,7 +41,10 @@ interface ContractHeaderProps {
     version: string;
     countLabel: string;
     baseUrl: string;
+    downloadingFormat: IntegratorPackFormat | null;
     onDownload: () => void;
+    onDownloadPostman: () => void;
+    onDownloadTypescript: () => void;
     onCopySpec: () => void;
     onCopyCurl: () => void;
 }
@@ -40,7 +54,10 @@ function ContractHeader({
     version,
     countLabel,
     baseUrl,
+    downloadingFormat,
     onDownload,
+    onDownloadPostman,
+    onDownloadTypescript,
     onCopySpec,
     onCopyCurl,
 }: Readonly<ContractHeaderProps>) {
@@ -98,7 +115,7 @@ function ContractHeader({
                     {t('page.api_keys.openapi_auth_hint')}
                 </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2 xl:shrink-0 xl:flex-nowrap xl:justify-end">
+            <div className="flex flex-wrap items-center gap-2 xl:justify-end">
                 <Button
                     type="button"
                     className="max-md:h-11"
@@ -107,6 +124,30 @@ function ContractHeader({
                 >
                     <Download aria-hidden="true" />
                     {t('page.api_keys.openapi_download')}
+                </Button>
+                <Button
+                    type="button"
+                    variant="secondary"
+                    className="max-md:h-11"
+                    disabled={downloadingFormat === 'postman'}
+                    aria-busy={downloadingFormat === 'postman'}
+                    onClick={onDownloadPostman}
+                    data-testid="integrator-pack-postman"
+                >
+                    <FileJson aria-hidden="true" />
+                    {t('webhooks_api.integrator_pack_postman')}
+                </Button>
+                <Button
+                    type="button"
+                    variant="secondary"
+                    className="max-md:h-11"
+                    disabled={downloadingFormat === 'typescript'}
+                    aria-busy={downloadingFormat === 'typescript'}
+                    onClick={onDownloadTypescript}
+                    data-testid="integrator-pack-typescript"
+                >
+                    <FileCode2 aria-hidden="true" />
+                    {t('webhooks_api.integrator_pack_typescript')}
                 </Button>
                 <Button
                     type="button"
@@ -162,6 +203,8 @@ function OpenApiContractSkeleton() {
 export function OpenApiContractPanel() {
     const { t } = useTranslation();
     const query = useOpenApiContract();
+    const { download: downloadIntegratorPack, downloadingFormat } =
+        useDownloadIntegratorPack();
     const [, copy] = useClipboard();
     const [search, setSearch] = useState('');
     // null = belum ada interaksi: endpoint pertama terbuka sebagai contoh.
@@ -317,7 +360,12 @@ export function OpenApiContractPanel() {
                     filtering ? `${visible.length} / ${total}` : String(total)
                 }
                 baseUrl={baseUrl}
+                downloadingFormat={downloadingFormat}
                 onDownload={handleDownload}
+                onDownloadPostman={() => downloadIntegratorPack('postman')}
+                onDownloadTypescript={() =>
+                    downloadIntegratorPack('typescript')
+                }
                 onCopySpec={() => void copyText(specJson)}
                 onCopyCurl={() =>
                     void copyText(

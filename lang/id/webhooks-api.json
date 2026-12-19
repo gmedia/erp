@@ -1,0 +1,7 @@
+{
+    "webhooks_api.integrator_pack_postman": "Postman v2.1",
+    "webhooks_api.integrator_pack_typescript": "SDK TypeScript",
+    "webhooks_api.integrator_pack_postman_downloaded": "Koleksi Postman v2.1 diunduh.",
+    "webhooks_api.integrator_pack_typescript_downloaded": "SDK TypeScript diunduh.",
+    "webhooks_api.integrator_pack_download_failed": "Gagal mengunduh paket integrator."
+}

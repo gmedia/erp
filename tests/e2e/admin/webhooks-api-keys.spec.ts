@@ -531,6 +531,88 @@ test.describe('Kunci API', () => {
         await expect(page.getByTestId('openapi-contract-panel')).toBeVisible();
         expect(attempts).toBe(2);
     });
+
+    test('mengunduh paket integrator Postman v2.1 dan SDK TypeScript dari kontrak OpenAPI', async ({
+        page,
+    }) => {
+        await openId(page, '/admin/api-keys');
+        await page.getByRole('tab', { name: 'Kontrak OpenAPI 3.1' }).click();
+        const panel = page.getByTestId('openapi-contract-panel');
+        await expect(panel).toBeVisible();
+
+        const openApiDownloading = page.waitForEvent('download');
+        await panel.getByTestId('openapi-download').click();
+        const openApiDownload = await openApiDownloading;
+        expect(openApiDownload.suggestedFilename()).toBe('openapi.json');
+        const openApi = JSON.parse(
+            readFileSync(await openApiDownload.path(), 'utf8'),
+        ) as OpenApiSpec;
+        expect(openApi.openapi).toMatch(/^3\.1\./);
+
+        const postmanResponsePromise = page.waitForResponse(
+            (response) =>
+                new URL(response.url()).pathname ===
+                    '/api/api-keys/integrator-pack/postman' &&
+                response.request().method() === 'GET',
+        );
+        const postmanDownloading = page.waitForEvent('download');
+        await panel.getByTestId('integrator-pack-postman').click();
+        expect((await postmanResponsePromise).status()).toBe(200);
+        const postmanDownload = await postmanDownloading;
+        expect(postmanDownload.suggestedFilename()).toBe(
+            'erp-external-v1-postman.json',
+        );
+        const postmanRaw = readFileSync(await postmanDownload.path(), 'utf8');
+        const postman = JSON.parse(postmanRaw) as {
+            info: { schema: string };
+        };
+        expect(postman.info.schema).toBe(
+            'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
+        );
+        expect(postmanRaw).toContain('{{baseUrl}}');
+
+        const typescriptResponsePromise = page.waitForResponse(
+            (response) =>
+                new URL(response.url()).pathname ===
+                    '/api/api-keys/integrator-pack/typescript' &&
+                response.request().method() === 'GET',
+        );
+        const typescriptDownloading = page.waitForEvent('download');
+        await panel.getByTestId('integrator-pack-typescript').click();
+        expect((await typescriptResponsePromise).status()).toBe(200);
+        const typescriptDownload = await typescriptDownloading;
+        expect(typescriptDownload.suggestedFilename()).toBe(
+            'erp-external-v1-client.ts',
+        );
+        const client = readFileSync(await typescriptDownload.path(), 'utf8');
+        expect(client).toMatch(/export\s+class\s+ErpExternalClient\b/);
+    });
+
+    test('menampilkan tombol paket integrator pada ponsel tanpa overflow horizontal', async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await openId(page, '/admin/api-keys');
+        await page.getByRole('tab', { name: 'Kontrak OpenAPI 3.1' }).click();
+
+        const panel = page.getByTestId('openapi-contract-panel');
+        await expect(panel).toBeVisible();
+        await expect(panel.getByTestId('openapi-download')).toBeVisible();
+
+        const postman = panel.getByTestId('integrator-pack-postman');
+        const typescript = panel.getByTestId('integrator-pack-typescript');
+        await expect(postman).toBeVisible();
+        await expect(typescript).toBeVisible();
+        await expect(postman).toContainText('Postman v2.1');
+        await expect(typescript).toContainText('SDK TypeScript');
+
+        const overflow = await page.evaluate(
+            () =>
+                document.documentElement.scrollWidth -
+                document.documentElement.clientWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(1);
+    });
 });
 
 test.describe('Webhook', () => {
