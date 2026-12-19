@@ -171,8 +171,11 @@ jobs:
       - name: Run database migrations and seed (once, shared DB)
         run: ./vendor/bin/sail artisan migrate:fresh --seed --force
 
+      # Seam test (window.__erpOffline) hanya dipasang bila VITE_E2E=1; build produksi tidak memuatnya.
       - name: Build assets
-        run: ./vendor/bin/sail npm run build
+        env:
+          VITE_E2E: '1'
+        run: npm run build
 
       - name: Cache configuration
         run: ./vendor/bin/sail artisan config:cache
@@ -220,6 +223,10 @@ jobs:
         run: bash scripts/ci-install-playwright.sh
 
       - name: Run Playwright E2E
+        env:
+          # Assets sudah dibangun dengan VITE_E2E=1 di atas; jangan biarkan
+          # global-setup membangun ulang lewat Sail tanpa VITE_E2E.
+          PLAYWRIGHT_SKIP_BUILD: '1'
         run: |
           mapfile -t DIRS < <(
             find tests/e2e -mindepth 1 -maxdepth 1 -type d -printf '%f\n' \
@@ -227,7 +234,7 @@ jobs:
           )
           if [ "${#DIRS[@]}" -eq 0 ]; then echo "No E2E dirs discovered"; exit 1; fi
           echo "E2E dirs (${#DIRS[@]})"
-          npx playwright test "${DIRS[@]}" --shard=${{ matrix.shard }}/6 --reporter=line --retries=1
+          VITE_E2E=1 npx playwright test "${DIRS[@]}" --shard=${{ matrix.shard }}/6 --reporter=line --retries=1
 
       - name: Upload Playwright report
         if: failure()
