@@ -1,0 +1,5 @@
+{
+    "coretax_export.xml_schema_invalid": "The generated XML failed Coretax schema validation: :summary",
+    "coretax_export.xml_validation_only": "Schema validation is only available for XML export batches.",
+    "coretax_export.artifact_not_ready": "The export artifact has not been generated yet."
+}

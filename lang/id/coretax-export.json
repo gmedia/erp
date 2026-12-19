@@ -1,0 +1,5 @@
+{
+    "coretax_export.xml_schema_invalid": "XML yang dihasilkan gagal validasi skema Coretax: :summary",
+    "coretax_export.xml_validation_only": "Validasi skema hanya tersedia untuk batch ekspor XML.",
+    "coretax_export.artifact_not_ready": "Berkas ekspor belum dibangkitkan."
+}

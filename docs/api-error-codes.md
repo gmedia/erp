@@ -143,6 +143,9 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `coretax_export.template_u6_required` | 422 | `POST /api/coretax-exports` | The export template has not been approved by the external tax consultant (U6) for production. |
 | `coretax_export.no_eligible_records` | 422 | `POST /api/coretax-exports` | No documents are eligible for this period. |
 | `coretax_export.tax_rule_u6_required` | 422 | `POST /api/coretax-exports` | A tax rule on a document in this batch has not been approved by the external tax consultant (U6). |
+| `coretax_export.xml_schema_invalid` | 422 | `POST /api/coretax-exports` (async `GenerateCoretaxExportBatchJob`) | The generated XML failed Coretax schema validation: :summary |
+| `coretax_export.xml_validation_only` | 422 | `POST /api/coretax-exports/{coretax_export_batch}/validate` | Schema validation is only available for XML export batches. |
+| `coretax_export.artifact_not_ready` | 422 | `POST /api/coretax-exports/{coretax_export_batch}/validate` | The export artifact has not been generated yet. |
 | `tax.pjap_disabled` | 422 | `POST /api/coretax-exports/batches/{coretax_export_batch}/submit-pjap` | PJAP submission is not enabled for this company. |
 | `tax.u6_review_required` | 422 | `POST /api/coretax-exports/batches/{coretax_export_batch}/submit-pjap` | The export batch has not passed the mandatory U6 tax-consultant review/approval gate. |
 | `tax.pjap_driver_not_registered` | 422 | `POST /api/coretax-exports/batches/{coretax_export_batch}/submit-pjap` | The PJAP submission driver is not registered. |
