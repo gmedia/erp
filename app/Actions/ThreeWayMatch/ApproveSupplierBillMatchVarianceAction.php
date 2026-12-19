@@ -10,6 +10,7 @@ use App\Models\SupplierBillMatchException;
 use App\Models\User;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Validation\ValidationException;
+use Spatie\Activitylog\Models\Activity;
 
 /**
  * Override selisih 3-way match dengan Segregation of Duties (T8A-PR2, #1640).
@@ -45,7 +46,7 @@ class ApproveSupplierBillMatchVarianceAction
                 );
             }
 
-            if ((int) $bill->created_by === (int) $approver->getKey()) {
+            if ($this->approverIsBillAuthor($bill, $approver)) {
                 throw ApiErrorException::translated(
                     422,
                     'three_way_match.sod_violation',
@@ -105,5 +106,31 @@ class ApproveSupplierBillMatchVarianceAction
 
             return $bill->refresh()->load('items');
         });
+    }
+
+    /**
+     * SoD: pembuat dokumen dan aktor terakhir yang mengubah/mengajukan tagihan tidak boleh
+     * menyetujui selisihnya sendiri. Aktor terakhir dibaca dari jejak audit `activity_log`
+     * (causer) agar pengguna kedua yang menyunting draft pembuat lain tidak dapat self-approve.
+     */
+    private function approverIsBillAuthor(SupplierBill $bill, User $approver): bool
+    {
+        if ((int) $bill->created_by === (int) $approver->getKey()) {
+            return true;
+        }
+
+        $latestActor = Activity::query()
+            ->where('subject_type', $bill->getMorphClass())
+            ->where('subject_id', $bill->getKey())
+            ->whereNotNull('causer_id')
+            ->orderByDesc('id')
+            ->first(['causer_id', 'causer_type']);
+
+        if ($latestActor === null) {
+            return false;
+        }
+
+        return (string) $latestActor->causer_type === $approver->getMorphClass()
+            && (int) $latestActor->causer_id === (int) $approver->getKey();
     }
 }

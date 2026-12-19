@@ -104,6 +104,8 @@ class ExecuteWmsOfflineScanAction
             $existing = $this->findExistingOperation($companyId, $clientOperationId);
 
             if ($existing !== null) {
+                $this->assertOperationPermission($user, (string) $existing->operation_type);
+
                 return $this->replayResult($existing, $companyId, $allowedBranchId);
             }
 
@@ -137,6 +139,8 @@ class ExecuteWmsOfflineScanAction
             ->first();
 
         if ($existing !== null) {
+            $this->assertOperationPermission($user, (string) $existing->operation_type);
+
             return $this->replayResult($existing, $companyId, $allowedBranchId);
         }
 
@@ -167,6 +171,9 @@ class ExecuteWmsOfflineScanAction
             $productLotId,
             $requestedQty,
         ] = $this->requiredFields($data);
+
+        $this->assertOperationPermission($user, $operationType);
+
         $resolutionStrategy = $this->resolutionStrategy($data);
         $alternateBinId = $this->optionalPositiveInt(
             $data['alternate_warehouse_bin_id'] ?? null,
@@ -859,11 +866,11 @@ class ExecuteWmsOfflineScanAction
 
     private function resolveProduct(int $productId, int $companyId, ?int $allowedBranchId): Product
     {
-        // Produk master dapat berupa data global/legacy tanpa ikatan perusahaan yang ketat
-        // (pola yang sama dengan wave picking & perencana tugas); isolasi tenant ditegakkan
-        // pada gudang, bin, lot, tugas, dan reservasi.
         /** @var Product|null $product */
-        $product = Product::query()->whereKey($productId)->first();
+        $product = Product::query()
+            ->visibleToCompany($companyId)
+            ->whereKey($productId)
+            ->first();
 
         if ($product === null) {
             throw $this->scopeMismatch('product_id');
@@ -1571,5 +1578,48 @@ class ExecuteWmsOfflineScanAction
             'wms_offline.scope_mismatch',
             ['field' => $field],
         );
+    }
+
+    private function assertOperationPermission(User $user, string $operationType): void
+    {
+        $permissions = match ($operationType) {
+            WmsOfflineScanOperation::OPERATION_PICK => [
+                'warehouse_pick_wave.confirm_pick',
+            ],
+            WmsOfflineScanOperation::OPERATION_PUTAWAY => [
+                'goods_receipt.create',
+                'goods_receipt.edit',
+                'warehouse_putaway_rule.create',
+                'warehouse_putaway_rule.edit',
+                'warehouse_putaway_rule.manage',
+                'stock_adjustment.create',
+                'stock_adjustment.edit',
+            ],
+            WmsOfflineScanOperation::OPERATION_CYCLE_COUNT => [
+                'stock_adjustment.create',
+                'stock_adjustment.edit',
+            ],
+            WmsOfflineScanOperation::OPERATION_BIN_TRANSFER => [
+                'stock_transfer.create',
+                'stock_transfer.edit',
+                'stock_adjustment.create',
+                'stock_adjustment.edit',
+            ],
+            default => [],
+        };
+
+        if ($permissions === []) {
+            return;
+        }
+
+        $employee = $user->employee;
+
+        if ($employee === null || ! $employee->permissions()->whereIn('name', $permissions)->exists()) {
+            throw ApiErrorException::translated(
+                403,
+                'permission.denied',
+                'You do not have permission to perform this action.',
+            );
+        }
     }
 }

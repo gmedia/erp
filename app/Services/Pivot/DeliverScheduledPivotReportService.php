@@ -101,6 +101,7 @@ class DeliverScheduledPivotReportService
     public function update(Request $request, PivotReportSchedule $pivotReportSchedule): JsonResponse
     {
         $companyId = $this->activeCompanyId($request);
+        $this->authorizeScheduleAccess($request, $pivotReportSchedule, true);
         $validated = $this->validateSchedulePayload($request, $companyId, $pivotReportSchedule);
 
         $attributes = $this->scheduleAttributes(
@@ -121,6 +122,7 @@ class DeliverScheduledPivotReportService
 
     public function destroy(Request $request, PivotReportSchedule $pivotReportSchedule): JsonResponse
     {
+        $this->authorizeScheduleAccess($request, $pivotReportSchedule, true);
         $pivotReportSchedule->delete();
 
         return response()->json(null, 204);
@@ -128,6 +130,7 @@ class DeliverScheduledPivotReportService
 
     public function deliveries(Request $request, PivotReportSchedule $pivotReportSchedule): JsonResponse
     {
+        $this->authorizeScheduleAccess($request, $pivotReportSchedule, false);
         $perPage = min(max((int) $request->query('per_page', 15), 1), 100);
 
         $items = $pivotReportSchedule->deliveries()
@@ -139,6 +142,7 @@ class DeliverScheduledPivotReportService
 
     public function runNow(Request $request, PivotReportSchedule $pivotReportSchedule): JsonResponse
     {
+        $this->authorizeScheduleAccess($request, $pivotReportSchedule, true);
         $now = CarbonImmutable::now((string) config('app.timezone', 'UTC'));
         $deliveries = $this->deliverSchedule($pivotReportSchedule, $now);
 
@@ -448,29 +452,25 @@ class DeliverScheduledPivotReportService
         $this->assertBranchInCompany($data['branch_id'] ?? null, $companyId);
 
         $requester = $request->user();
-        $scheduleOwner = $existing !== null
-            ? User::query()->find($existing->owner_user_id)
-            : $requester;
 
         if (
-            $requester === null
-            || $scheduleOwner === null
-            || $this->activeEmploymentInCompany($scheduleOwner, $companyId) === null
-            || ! $this->userHasPivotPermissions($scheduleOwner)
-            || ! $this->definitionVisibleTo($definition, $scheduleOwner)
+            ! $requester instanceof User
+            || $this->activeEmploymentInCompany($requester, $companyId) === null
+            || ! $this->userHasPivotPermissions($requester)
+            || ! $this->definitionVisibleTo($definition, $requester)
         ) {
             throw ApiErrorException::translated(403, 'permission.denied', 'You do not have permission to perform this action.');
         }
 
-        $ownerBranches = $this->branchScope->strictAllowedBranchIds($scheduleOwner, $companyId);
+        $requesterBranches = $this->branchScope->strictAllowedBranchIds($requester, $companyId);
 
-        if ($ownerBranches === []) {
+        if ($requesterBranches === []) {
             throw ApiErrorException::translated(403, 'permission.denied', 'You do not have permission to perform this action.');
         }
 
         $scheduleBranchId = $data['branch_id'] !== null ? (int) $data['branch_id'] : null;
 
-        if ($scheduleBranchId !== null && ! in_array($scheduleBranchId, $ownerBranches, true)) {
+        if ($scheduleBranchId !== null && ! in_array($scheduleBranchId, $requesterBranches, true)) {
             throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
         }
 
@@ -494,7 +494,7 @@ class DeliverScheduledPivotReportService
 
             $recipientBranches = $this->branchScope->strictAllowedBranchIds($recipient, $companyId);
 
-            if ($this->intersectBranches($ownerBranches, $recipientBranches, $scheduleBranchId) === []) {
+            if ($this->intersectBranches($requesterBranches, $recipientBranches, $scheduleBranchId) === []) {
                 $errors['recipient_user_ids'][] = __('pivot_bi.schedule_branch_scope_empty');
             }
         }
@@ -575,6 +575,45 @@ class DeliverScheduledPivotReportService
                 'branch_id' => [__('pivot_bi.schedule_branch_not_found')],
             ]);
         }
+    }
+
+    private function authorizeScheduleAccess(
+        Request $request,
+        PivotReportSchedule $schedule,
+        bool $requireOwnerOrViewAll,
+    ): User {
+        $requester = $request->user();
+
+        if (! $requester instanceof User) {
+            throw ApiErrorException::translated(403, 'permission.denied', 'You do not have permission to perform this action.');
+        }
+
+        $companyId = (int) $schedule->company_id;
+
+        if ($this->activeEmploymentInCompany($requester, $companyId) === null) {
+            throw ApiErrorException::translated(403, 'permission.denied', 'You do not have permission to perform this action.');
+        }
+
+        if ((int) $schedule->owner_user_id === (int) $requester->id) {
+            return $requester;
+        }
+
+        if ($this->branchScope->userCanViewAllBranches($requester)) {
+            return $requester;
+        }
+
+        if ($requireOwnerOrViewAll) {
+            throw ApiErrorException::translated(403, 'permission.denied', 'You do not have permission to perform this action.');
+        }
+
+        $allowedBranches = $this->branchScope->strictAllowedBranchIds($requester, $companyId);
+        $scheduleBranchId = $schedule->branch_id !== null ? (int) $schedule->branch_id : null;
+
+        if ($scheduleBranchId !== null && in_array($scheduleBranchId, $allowedBranches, true)) {
+            return $requester;
+        }
+
+        throw ApiErrorException::translated(403, 'permission.denied', 'You do not have permission to perform this action.');
     }
 
     private function ownerAuthorizationFailure(

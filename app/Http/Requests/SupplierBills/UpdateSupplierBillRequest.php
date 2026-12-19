@@ -9,7 +9,9 @@ use Illuminate\Validation\Rule;
 
 class UpdateSupplierBillRequest extends AbstractSupplierBillRequest
 {
-    use LocksPostedDocumentValues;
+    use LocksPostedDocumentValues {
+        lockedValueFields as protected baseLockedValueFields;
+    }
     use ValidatesStatusTransition;
 
     /** Stored statuses from which a PUT may set overdue. Drafts must be confirmed first. */
@@ -41,6 +43,14 @@ class UpdateSupplierBillRequest extends AbstractSupplierBillRequest
             // Issue #375 (review #426 butir 6): bill overdue tanpa pembayaran bisa dibatalkan.
             'cancelled' => ['draft', 'confirmed', 'overdue'],
         ];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function lockedValueFields(): array
+    {
+        return [...$this->baseLockedValueFields(), 'tax_amount', 'discount_amount'];
     }
 
     protected function billNumberUniqueRule(): object
