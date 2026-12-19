@@ -13,6 +13,11 @@ use RuntimeException;
  */
 final class LocaleCatalog
 {
+    /** @var array<string, array{fingerprint: string, catalog: array<string, mixed>, version: string}> */
+    private static array $cache = [];
+
+    private const MAX_CACHED_LOCALES = 8;
+
     /**
      * @return array<string, mixed>
      */
@@ -25,6 +30,56 @@ final class LocaleCatalog
         }
 
         return $catalog;
+    }
+
+    /**
+     * Cached catalog read for hot paths. File stat data is used only as a cheap
+     * in-worker disk-change detector; the public version is derived solely from
+     * catalog content so multiple Octane nodes agree on the same ETag.
+     *
+     * @return array<string, mixed>
+     */
+    public static function loadCached(string $locale, ?string $basePath = null): array
+    {
+        $base = rtrim($basePath ?? lang_path(), '/\\');
+        $key = $base . "\0" . $locale;
+        $fingerprint = self::fingerprint($locale, $base, $basePath);
+
+        if (isset(self::$cache[$key]) && self::$cache[$key]['fingerprint'] === $fingerprint) {
+            return self::$cache[$key]['catalog'];
+        }
+
+        $catalog = self::load($locale, $basePath);
+
+        if (! isset(self::$cache[$key]) && count(self::$cache) >= self::MAX_CACHED_LOCALES) {
+            unset(self::$cache[array_key_first(self::$cache)]);
+        }
+
+        self::$cache[$key] = [
+            'fingerprint' => $fingerprint,
+            'catalog' => $catalog,
+            'version' => self::hashCatalog($catalog),
+        ];
+
+        return $catalog;
+    }
+
+    /**
+     * Deterministic content hash for the locale catalog (16 hex characters).
+     */
+    public static function version(string $locale, ?string $basePath = null): string
+    {
+        $base = rtrim($basePath ?? lang_path(), '/\\');
+        $key = $base . "\0" . $locale;
+
+        self::loadCached($locale, $basePath);
+
+        return self::$cache[$key]['version'];
+    }
+
+    public static function clearCache(): void
+    {
+        self::$cache = [];
     }
 
     /**
@@ -108,6 +163,27 @@ final class LocaleCatalog
     public static function loadFile(string $file): array
     {
         return self::decode($file);
+    }
+
+    /**
+     * @param  array<string, mixed>  $catalog
+     */
+    private static function hashCatalog(array $catalog): string
+    {
+        return substr(hash('sha256', json_encode($catalog, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: ''), 0, 16);
+    }
+
+    private static function fingerprint(string $locale, string $base, ?string $basePath): string
+    {
+        $parts = [];
+
+        foreach (self::files($locale, $basePath) as $file) {
+            clearstatcache(true, $file);
+            $relative = ltrim(str_replace('\\', '/', substr($file, strlen($base))), '/');
+            $parts[] = $relative . ':' . (filemtime($file) ?: 0) . ':' . (filesize($file) ?: 0);
+        }
+
+        return implode('|', $parts);
     }
 
     private static function isValidLocale(string $locale): bool

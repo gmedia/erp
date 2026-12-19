@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Actions\SecurityLogs\RecordSecurityLogAction;
 use App\Http\Controllers\Controller;
-use App\Http\Resources\MenuResource;
 use App\Models\ApprovalRequestStep;
 use App\Models\Employee;
 use App\Models\Menu;
@@ -15,7 +14,6 @@ use App\Services\SocialAuth\SocialLoginPolicy;
 use App\Support\BrandingStorage;
 use App\Support\I18n\LocaleCatalog;
 use App\Theme\ThemePresets;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -65,42 +63,100 @@ class AuthController extends Controller
             return response()->json(['message' => __('auth_api.unauthenticated')], 401);
         }
 
-        $user->load(['employee.permissions', 'employee.currentEmployment:id,employee_id,branch_id']);
         $employee = $user->employee;
+
+        if (! $user->relationLoaded('employee')
+            || ($employee instanceof Employee && ! array_key_exists('employments_min_hire_date', $employee->getAttributes()))) {
+            $loaded = $user->employee()
+                ->getQuery()
+                ->withMin('employments', 'hire_date')
+                ->first();
+
+            $employee = $loaded instanceof Employee ? $loaded : null;
+            $user->setRelation('employee', $employee);
+        }
+
+        $employee?->load([
+            'permissions:id,name,display_name',
+            'currentEmployment:id,employee_id,branch_id',
+        ]);
+
+        if ($employee && $employee->relationLoaded('permissions')) {
+            foreach ($employee->permissions as $permission) {
+                $permission->makeHidden('pivot');
+            }
+        }
 
         [
             'companyName' => $companyName,
             'companyLogoUrl' => $companyLogoUrl,
             'themePreset' => $themePreset,
             'regionalSettings' => $regionalSettings,
+            'contextualHelpEnabled' => $contextualHelpEnabled,
         ] = $this->resolveSharedSettings();
         $pendingApprovalsCount = $this->resolvePendingApprovalsCount($user->id);
         $menus = $this->resolveMenus($employee);
+        $locale = $this->resolveTranslationsLocale();
+        $translationsVersion = LocaleCatalog::version($locale);
 
-        return response()->json([
-            'user' => $user,
+        $responseUser = clone $user;
+        $responseUser->unsetRelation('employee');
+
+        $payload = [
+            'user' => $responseUser,
             'employee' => $employee,
             'companyName' => $companyName,
             'companyLogoUrl' => $companyLogoUrl,
             'themePreset' => $themePreset,
             'regionalSettings' => $regionalSettings,
-            'contextualHelpEnabled' => (bool) Setting::get('contextual_help_enabled', true),
+            'contextualHelpEnabled' => $contextualHelpEnabled,
             'menus' => $menus,
             'pendingApprovalsCount' => $pendingApprovalsCount,
-            'translations' => $this->loadTranslations(),
-            'locale' => app()->getLocale(),
-        ]);
+            'translations_version' => $translationsVersion,
+        ];
+
+        if ($this->shouldIncludeTranslations($request)) {
+            $payload['translations'] = LocaleCatalog::loadCached($locale);
+        }
+
+        $payload['locale'] = $locale;
+
+        $response = response()->json($payload);
+        $response->headers->set('Cache-Control', 'private, no-store');
+
+        return $response;
     }
 
     /**
      * Public translations for the request locale (used before login).
      */
-    public function translations()
+    public function translations(Request $request)
     {
-        return response()->json([
-            'locale' => app()->getLocale(),
-            'translations' => $this->loadTranslations(),
+        $locale = $this->resolveTranslationsLocale();
+        $version = LocaleCatalog::version($locale);
+        $etag = "{$locale}-{$version}";
+        $vary = 'X-Locale, Accept-Language';
+
+        $probe = response()->make('', 200);
+        $probe->setEtag($etag);
+        $probe->headers->set('Vary', $vary);
+        $probe->headers->set('Cache-Control', 'public, no-cache');
+
+        if ($probe->isNotModified($request)) {
+            return $probe;
+        }
+
+        $response = response()->json([
+            'locale' => $locale,
+            'version' => $version,
+            'translations_version' => $version,
+            'translations' => LocaleCatalog::loadCached($locale),
         ]);
+        $response->setEtag($etag);
+        $response->headers->set('Vary', $vary);
+        $response->headers->set('Cache-Control', 'public, no-cache');
+
+        return $response;
     }
 
     /**
@@ -198,14 +254,16 @@ class AuthController extends Controller
      *     companyName: string,
      *     companyLogoUrl: string|null,
      *     themePreset: string,
-     *     regionalSettings: array<string, mixed>
+     *     regionalSettings: array<string, mixed>,
+     *     contextualHelpEnabled: bool
      * }
      */
     protected function resolveSharedSettings(): array
     {
         try {
-            $companyName = Setting::get('company_name') ?? config('app.name', 'Laravel');
-            $logoPath = Setting::get('company_logo_path');
+            $settings = Setting::getManyCached();
+            $companyName = (string) ($settings['company_name'] ?? config('app.name', 'Laravel'));
+            $logoPath = $settings['company_logo_path'] ?? null;
             $companyLogoUrl = (! is_string($logoPath) || $logoPath === '')
                 ? null
                 : BrandingStorage::url($logoPath);
@@ -213,14 +271,15 @@ class AuthController extends Controller
             return [
                 'companyName' => $companyName,
                 'companyLogoUrl' => $companyLogoUrl,
-                'themePreset' => ThemePresets::current(),
+                'themePreset' => ThemePresets::normalize($settings['theme_preset'] ?? null),
                 'regionalSettings' => [
-                    'currency' => Setting::get('currency', 'IDR'),
-                    'date_format' => Setting::get('date_format', 'd/m/Y'),
-                    'number_format_decimal' => Setting::get('number_format_decimal', ','),
-                    'number_format_thousand' => Setting::get('number_format_thousand', '.'),
-                    'number_format_hide_decimal' => (bool) Setting::get('number_format_hide_decimal', false),
+                    'currency' => $settings['currency'] ?? 'IDR',
+                    'date_format' => $settings['date_format'] ?? 'd/m/Y',
+                    'number_format_decimal' => $settings['number_format_decimal'] ?? ',',
+                    'number_format_thousand' => $settings['number_format_thousand'] ?? '.',
+                    'number_format_hide_decimal' => (bool) ($settings['number_format_hide_decimal'] ?? false),
                 ],
+                'contextualHelpEnabled' => (bool) ($settings['contextual_help_enabled'] ?? true),
             ];
         } catch (Throwable $e) {
             report($e);
@@ -230,6 +289,7 @@ class AuthController extends Controller
                 'companyLogoUrl' => null,
                 'themePreset' => ThemePresets::DEFAULT,
                 'regionalSettings' => $this->defaultRegionalSettings(),
+                'contextualHelpEnabled' => true,
             ];
         }
     }
@@ -259,40 +319,51 @@ class AuthController extends Controller
         }
 
         try {
-            $permissionIds = $employee->permissions()
-                ->pluck('permissions.id')
-                ->map(fn ($id): int => (int) $id)
-                ->all();
+            $permissionIds = $employee->relationLoaded('permissions')
+                ? $employee->permissions->pluck('id')->map(static fn (mixed $id): int => (int) $id)->all()
+                : $employee->permissions()->pluck('permissions.id')->map(static fn (mixed $id): int => (int) $id)->all();
             $allowedPermissions = array_fill_keys($permissionIds, true);
 
-            // Load the complete menu catalog once (menus + permissions) and build
-            // the tree in memory so arbitrary nesting never causes N+1 queries.
+            // Build the tree from the cached raw menu catalog so arbitrary nesting
+            // never hydrates Eloquent models or triggers N+1 queries per request.
             $menusByParent = [];
-            foreach (Menu::with('permissions')->orderBy('id')->get() as $menu) {
-                $menusByParent[$menu->parent_id ?? 0][] = $menu;
+            foreach (Menu::cachedCatalog() as $menu) {
+                $menusByParent[$menu['parent_id'] ?? 0][] = $menu;
             }
 
             $buildTree = function (?int $parentId) use (&$buildTree, $menusByParent, $allowedPermissions): array {
                 $visible = [];
 
                 foreach ($menusByParent[$parentId ?? 0] ?? [] as $menu) {
-                    $isAllowed = $menu->permissions->isEmpty()
-                        || $menu->permissions->contains(
-                            fn ($permission): bool => isset($allowedPermissions[(int) $permission->id])
-                        );
+                    $isAllowed = $menu['permission_ids'] === [];
+
+                    if (! $isAllowed) {
+                        foreach ($menu['permission_ids'] as $permissionId) {
+                            if (isset($allowedPermissions[(int) $permissionId])) {
+                                $isAllowed = true;
+
+                                break;
+                            }
+                        }
+                    }
 
                     if (! $isAllowed) {
                         continue;
                     }
 
-                    $menu->setRelation('children', new Collection($buildTree($menu->id)));
-                    $visible[] = $menu;
+                    $visible[] = [
+                        'name' => $menu['name'],
+                        'display_name' => $menu['display_name'],
+                        'icon' => $menu['icon'],
+                        'url' => $menu['url'] ? "/{$menu['url']}" : null,
+                        'children' => $buildTree((int) $menu['id']),
+                    ];
                 }
 
                 return $visible;
             };
 
-            return MenuResource::collection($buildTree(null))->resolve();
+            return $buildTree(null);
         } catch (Throwable $e) {
             report($e);
 
@@ -323,17 +394,25 @@ class AuthController extends Controller
         ];
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function loadTranslations(): array
+    private function resolveTranslationsLocale(): string
     {
         $locale = app()->getLocale();
 
-        if (LocaleCatalog::files($locale) === []) {
-            $locale = 'en';
+        return LocaleCatalog::files($locale) === [] ? 'en' : $locale;
+    }
+
+    private function shouldIncludeTranslations(Request $request): bool
+    {
+        $value = $request->header('X-Include-Translations');
+
+        if ($value === null || $value === '') {
+            $value = $request->query('include_translations');
         }
 
-        return LocaleCatalog::load($locale);
+        if (! is_scalar($value)) {
+            return true;
+        }
+
+        return ! in_array(strtolower(trim((string) $value)), ['0', 'false'], true);
     }
 }

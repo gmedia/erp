@@ -15,9 +15,6 @@ use Illuminate\Support\Arr;
  */
 final class LocaleJsonTranslator
 {
-    /** @var array<string, array<string, mixed>> */
-    private static array $cache = [];
-
     /**
      * @param  array<string, scalar|null>  $params
      */
@@ -36,7 +33,7 @@ final class LocaleJsonTranslator
         }
 
         foreach ($params as $name => $replacement) {
-            $value = str_replace('{' . $name . '}', (string) $replacement, $value);
+            $value = str_replace(['{' . $name . '}', ':' . $name], (string) $replacement, $value);
         }
 
         return $value;
@@ -49,10 +46,6 @@ final class LocaleJsonTranslator
     {
         $safe = preg_match('/^[a-z]{2}(?:[-_][A-Za-z]{2,4})?$/', $locale) === 1 ? $locale : 'en';
 
-        if (! array_key_exists($safe, self::$cache)) {
-            self::$cache[$safe] = LocaleCatalog::load($safe);
-        }
-
-        return self::$cache[$safe];
+        return LocaleCatalog::loadCached($safe);
     }
 }

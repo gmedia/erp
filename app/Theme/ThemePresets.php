@@ -44,8 +44,13 @@ final class ThemePresets
      */
     public static function current(): string
     {
-        $value = Setting::get(self::KEY, self::DEFAULT);
+        $values = Setting::getManyCached([self::KEY]);
 
+        return self::normalize($values[self::KEY] ?? null);
+    }
+
+    public static function normalize(mixed $value): string
+    {
         return is_string($value) && self::isValid($value) ? $value : self::DEFAULT;
     }
 }

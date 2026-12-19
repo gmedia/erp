@@ -9,7 +9,9 @@ use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
@@ -40,6 +42,25 @@ class Setting extends Model
     /** @use HasFactory<SettingFactory> */
     use HasFactory, LogsFinancialActivity;
 
+    public const SHARED_SETTINGS_CACHE_KEY = 'app.shared_settings';
+
+    /**
+     * Canonical settings batch used by the `/api/me` bootstrap payload.
+     *
+     * @var list<string>
+     */
+    public const SHARED_SETTINGS_KEYS = [
+        'company_name',
+        'company_logo_path',
+        'theme_preset',
+        'currency',
+        'date_format',
+        'number_format_decimal',
+        'number_format_thousand',
+        'number_format_hide_decimal',
+        'contextual_help_enabled',
+    ];
+
     /**
      * The attributes that are mass assignable.
      *
@@ -67,6 +88,53 @@ class Setting extends Model
     }
 
     /**
+     * Fetch several settings in a single cached query.
+     *
+     * @param  list<string>  $keys
+     * @return array<string, mixed>
+     */
+    public static function getManyCached(array $keys = self::SHARED_SETTINGS_KEYS): array
+    {
+        $keys = array_values(array_unique($keys));
+
+        if ($keys === []) {
+            return [];
+        }
+
+        $cached = Cache::get(self::SHARED_SETTINGS_CACHE_KEY);
+
+        if (! is_array($cached)) {
+            /** @var array<string, mixed> $cached */
+            $cached = Cache::remember(
+                self::SHARED_SETTINGS_CACHE_KEY,
+                now()->addSeconds(300),
+                static fn (): array => self::loadSettingValues($keys),
+            );
+        } else {
+            $missing = array_values(array_diff($keys, array_keys($cached)));
+
+            if ($missing !== []) {
+                $cached = array_merge($cached, self::loadSettingValues($missing));
+                Cache::put(self::SHARED_SETTINGS_CACHE_KEY, $cached, now()->addSeconds(300));
+            }
+        }
+
+        /** @var array<string, mixed> $result */
+        $result = array_intersect_key($cached, array_flip($keys));
+
+        return $result;
+    }
+
+    public static function clearSharedCache(): void
+    {
+        Cache::forget(self::SHARED_SETTINGS_CACHE_KEY);
+        Cache::forget('app.company_name');
+        Cache::forget('app.favicon');
+        Cache::forget('app.mail_settings');
+        Cache::forget(SocialLoginPolicy::CACHE_KEY);
+    }
+
+    /**
      * Set a setting value by key.
      */
     public static function set(string $key, mixed $value): Setting
@@ -82,10 +150,7 @@ class Setting extends Model
         ]);
 
         // Clear application caches
-        cache()->forget('app.company_name');
-        cache()->forget('app.favicon');
-        cache()->forget('app.mail_settings');
-        cache()->forget(SocialLoginPolicy::CACHE_KEY);
+        self::clearSharedCache();
 
         return $setting->fresh();
     }
@@ -122,6 +187,25 @@ class Setting extends Model
         }
 
         return $result;
+    }
+
+    protected static function booted(): void
+    {
+        $invalidate = static function (): void {
+            self::clearSharedCache();
+
+            if (DB::transactionLevel() > 0) {
+                DB::afterCommit(static function (): void {
+                    self::clearSharedCache();
+                });
+                DB::afterRollBack(static function (): void {
+                    self::clearSharedCache();
+                });
+            }
+        };
+
+        static::saved($invalidate);
+        static::deleted($invalidate);
     }
 
     /**
@@ -187,6 +271,25 @@ class Setting extends Model
 
             return null;
         }
+    }
+
+    /**
+     * @param  list<string>  $keys
+     * @return array<string, mixed>
+     */
+    private static function loadSettingValues(array $keys): array
+    {
+        $values = [];
+
+        foreach ($keys as $key) {
+            $values[$key] = null;
+        }
+
+        foreach (static::query()->whereIn('key', $keys)->get() as $setting) {
+            $values[$setting->key] = static::castValue($setting->value, $setting->type);
+        }
+
+        return $values;
     }
 
     /**
