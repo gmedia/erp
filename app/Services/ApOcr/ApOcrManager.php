@@ -43,6 +43,8 @@ final class ApOcrManager implements ApOcrDriverInterface
 
     private const MAX_TEXT_DOCUMENT_BYTES = 262144;
 
+    private const MAX_STREAMS = ApOcrDocumentBombGuard::MAX_PDF_STREAMS;
+
     public function __construct(
         private readonly OnPremiseEndpointUrlGuard $endpointGuard,
         private readonly OcrExtractionSanitizer $sanitizer,
@@ -143,7 +145,7 @@ final class ApOcrManager implements ApOcrDriverInterface
             throw $this->unsafe();
         }
 
-        if (preg_match('/\/Count\s+(\d+)/', $content, $countMatch) === 1 && (int) $countMatch[1] > self::MAX_PAGES) {
+        if (ApOcrDocumentBombGuard::maxDeclaredPageCount($content) > self::MAX_PAGES) {
             throw $this->unsafe();
         }
 
@@ -155,6 +157,7 @@ final class ApOcrManager implements ApOcrDriverInterface
         $text = '';
         $decompressedBytes = 0;
         $offset = 0;
+        $streamCount = 0;
 
         while (($streamPos = strpos($content, 'stream', $offset)) !== false) {
             $before = $streamPos > 0 ? $content[$streamPos - 1] : '';
@@ -163,6 +166,12 @@ final class ApOcrManager implements ApOcrDriverInterface
                 $offset = $streamPos + 6;
 
                 continue;
+            }
+
+            $streamCount++;
+
+            if ($streamCount > self::MAX_STREAMS) {
+                throw $this->unsafe();
             }
 
             $dataStart = $streamPos + 6;
@@ -182,7 +191,7 @@ final class ApOcrManager implements ApOcrDriverInterface
             }
 
             $raw = substr($content, $dataStart, $end - $dataStart);
-            $header = $this->streamHeader($content, $streamPos);
+            $header = ApOcrDocumentBombGuard::boundedStreamHeader($content, $streamPos);
             $offset = $end + 9;
             $hasFilter = preg_match('/\/Filter\b/', $header) === 1;
             $isFlate = preg_match('/\/FlateDecode\b/', $header) === 1;
@@ -220,18 +229,6 @@ final class ApOcrManager implements ApOcrDriverInterface
         }
 
         return trim($text);
-    }
-
-    private function streamHeader(string $content, int $streamPos): string
-    {
-        $prefix = substr($content, 0, $streamPos);
-        $objectPos = strrpos($prefix, 'obj');
-
-        if ($objectPos !== false) {
-            return substr($prefix, $objectPos);
-        }
-
-        return substr($prefix, max(0, strlen($prefix) - 1024));
     }
 
     private function parseContentStream(string $stream): string

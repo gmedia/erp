@@ -82,9 +82,33 @@ class ItgcAuditController extends Controller
             ? Carbon::parse((string) $validated['period_end'])->toDateString()
             : $fiscalYear->end_date->toDateString();
 
-        if (Carbon::parse($periodEnd)->lt(Carbon::parse($periodStart))) {
+        $start = Carbon::parse($periodStart)->startOfDay();
+        $end = Carbon::parse($periodEnd)->startOfDay();
+
+        if ($end->lt($start)) {
             throw ValidationException::withMessages([
                 'period_end' => [__('itgc_audit.period_end_before_start')],
+            ]);
+        }
+
+        if ($start->diffInDays($end) > 366) {
+            throw ValidationException::withMessages([
+                'period_end' => [__('pivot_bi.date_range_exceeded')],
+            ]);
+        }
+
+        $fiscalStart = $fiscalYear->start_date->copy()->startOfDay();
+        $fiscalEnd = $fiscalYear->end_date->copy()->startOfDay();
+
+        if ($start->lt($fiscalStart)) {
+            throw ValidationException::withMessages([
+                'period_start' => [__('consolidation.as_of_date_outside_fiscal_year')],
+            ]);
+        }
+
+        if ($end->gt($fiscalEnd)) {
+            throw ValidationException::withMessages([
+                'period_end' => [__('consolidation.as_of_date_outside_fiscal_year')],
             ]);
         }
 

@@ -52,6 +52,10 @@ class ItgcAuditPackageGenerator
         'retired',
     ];
 
+    private const JOURNAL_CHUNK_SIZE = 500;
+
+    private const ACTIVITY_ID_CHUNK_SIZE = 1000;
+
     /**
      * Matriks aturan SoD faktual (kode aturan => [nama, sisi kiri, sisi kanan]).
      *
@@ -520,15 +524,6 @@ class ItgcAuditPackageGenerator
         string $periodStart,
         string $periodEnd,
     ): array {
-        $entries = JournalEntry::query()
-            ->where('company_id', $companyId)
-            ->where('status', 'posted')
-            ->whereBetween('entry_date', [$periodStart, $periodEnd])
-            ->with(['lines'])
-            ->orderBy('entry_date')
-            ->orderBy('id')
-            ->get();
-
         $bookCodes = AccountingBook::query()
             ->where('company_id', $companyId)
             ->pluck('code')
@@ -540,81 +535,49 @@ class ItgcAuditPackageGenerator
         $bookCodes = array_values(array_unique([
             AccountingBook::CODE_STATUTORY,
             ...$bookCodes,
-            ...$entries->map(fn (JournalEntry $entry): string => $this->entryBookCode($entry))->all(),
         ]));
 
-        $entriesByBook = [];
-        $lineIds = [];
-        $entryByLineId = [];
-
-        foreach ($entries as $entry) {
-            $entriesByBook[$this->entryBookCode($entry)][] = $entry;
-            foreach ($entry->lines as $line) {
-                $lineIds[] = $line->id;
-                $entryByLineId[$line->id] = $entry;
-            }
-        }
-
-        $mutationLogs = [];
-        if ($lineIds !== []) {
-            $activities = Activity::query()
-                ->where('subject_type', JournalEntryLine::class)
-                ->whereIn('subject_id', $lineIds)
-                ->whereIn('event', ['updated', 'deleted'])
-                ->orderBy('created_at')
-                ->orderBy('id')
-                ->get();
-
-            foreach ($activities as $activity) {
-                $entry = $entryByLineId[(int) $activity->subject_id] ?? null;
-                if ($entry === null) {
-                    continue;
-                }
-
-                $postedAt = $entry->posted_at;
-                if ($postedAt !== null && $activity->created_at !== null && $activity->created_at->lt($postedAt)) {
-                    continue;
-                }
-
-                $mutationLogs[$this->entryBookCode($entry)][] = [
-                    'entry_number' => (string) $entry->entry_number,
-                    'line_id' => (int) $activity->subject_id,
-                    'event' => (string) $activity->event,
-                    'logged_at' => $activity->created_at?->toIso8601String(),
-                ];
-            }
-        }
-
-        $books = [];
-        $totalUnbalanced = 0;
-        $totalMutations = 0;
-        $totalGaps = 0;
+        $bookStats = [];
 
         foreach ($bookCodes as $bookCode) {
-            $bookEntries = $entriesByBook[$bookCode] ?? [];
-            $totalDebit = '0.00';
-            $totalCredit = '0.00';
-            $unbalancedEntries = [];
-            $sequenceGroups = [];
-            $duplicateSequences = [];
-            $excludedClosing = 0;
-            $otherNonSequential = 0;
-            $jvEntryCount = 0;
+            $bookStats[$bookCode] = $this->emptyJournalBookStats();
+        }
 
-            foreach ($bookEntries as $entry) {
+        $entriesQuery = JournalEntry::query()
+            ->where('company_id', $companyId)
+            ->where('status', 'posted')
+            ->whereBetween('entry_date', [$periodStart, $periodEnd])
+            ->with(['lines']);
+
+        $entriesQuery->chunkById(self::JOURNAL_CHUNK_SIZE, function (Collection $entries) use (&$bookStats, &$bookCodes): void {
+            $lineIds = [];
+            $entryByLineId = [];
+
+            foreach ($entries as $entry) {
+                $bookCode = $this->entryBookCode($entry);
+
+                if (! isset($bookStats[$bookCode])) {
+                    $bookCodes[] = $bookCode;
+                    $bookStats[$bookCode] = $this->emptyJournalBookStats();
+                }
+
+                $bookStats[$bookCode]['posted_entry_count']++;
+
                 $entryDebit = '0.00';
                 $entryCredit = '0.00';
 
                 foreach ($entry->lines as $line) {
                     $entryDebit = bcadd($entryDebit, (string) $line->debit, 2);
                     $entryCredit = bcadd($entryCredit, (string) $line->credit, 2);
+                    $lineIds[] = $line->id;
+                    $entryByLineId[$line->id] = $entry;
                 }
 
-                $totalDebit = bcadd($totalDebit, $entryDebit, 2);
-                $totalCredit = bcadd($totalCredit, $entryCredit, 2);
+                $bookStats[$bookCode]['total_debit'] = bcadd($bookStats[$bookCode]['total_debit'], $entryDebit, 2);
+                $bookStats[$bookCode]['total_credit'] = bcadd($bookStats[$bookCode]['total_credit'], $entryCredit, 2);
 
                 if (bccomp($entryDebit, $entryCredit, 2) !== 0) {
-                    $unbalancedEntries[] = [
+                    $bookStats[$bookCode]['unbalanced_entries'][] = [
                         'entry_id' => $entry->id,
                         'entry_number' => (string) $entry->entry_number,
                         'entry_date' => $entry->entry_date->toDateString(),
@@ -627,27 +590,77 @@ class ItgcAuditPackageGenerator
                 $entryNumber = strtoupper(trim((string) $entry->entry_number));
 
                 if (str_starts_with($entryNumber, 'CL-') || str_contains($entryNumber, '-CL-')) {
-                    $excludedClosing++;
-
-                    continue;
+                    $bookStats[$bookCode]['excluded_closing']++;
+                } elseif (preg_match('/^JV-(\d{4})-(\d{5})$/', $entryNumber, $matches) === 1) {
+                    $year = $matches[1];
+                    $sequence = (int) $matches[2];
+                    $bookStats[$bookCode]['sequence_counts'][$year][$sequence] =
+                        ($bookStats[$bookCode]['sequence_counts'][$year][$sequence] ?? 0) + 1;
+                    $bookStats[$bookCode]['jv_entry_count']++;
+                } else {
+                    $bookStats[$bookCode]['other_non_sequential']++;
                 }
-
-                if (preg_match('/^JV-(\d{4})-(\d{5})$/', $entryNumber, $matches) !== 1) {
-                    $otherNonSequential++;
-
-                    continue;
-                }
-
-                $sequenceGroups[$matches[1]][] = (int) $matches[2];
-                $jvEntryCount++;
             }
 
+            if ($lineIds === []) {
+                return;
+            }
+
+            foreach (array_chunk($lineIds, self::ACTIVITY_ID_CHUNK_SIZE) as $lineIdChunk) {
+                $activities = Activity::query()
+                    ->where('subject_type', JournalEntryLine::class)
+                    ->whereIn('subject_id', $lineIdChunk)
+                    ->whereIn('event', ['updated', 'deleted'])
+                    ->orderBy('created_at')
+                    ->orderBy('id')
+                    ->get();
+
+                foreach ($activities as $activity) {
+                    $entry = $entryByLineId[(int) $activity->subject_id] ?? null;
+
+                    if ($entry === null) {
+                        continue;
+                    }
+
+                    $postedAt = $entry->posted_at;
+
+                    if ($postedAt !== null && $activity->created_at !== null && $activity->created_at->lt($postedAt)) {
+                        continue;
+                    }
+
+                    $bookCode = $this->entryBookCode($entry);
+                    $bookStats[$bookCode]['mutation_logs'][] = [
+                        'entry_number' => (string) $entry->entry_number,
+                        'line_id' => (int) $activity->subject_id,
+                        'event' => (string) $activity->event,
+                        'logged_at' => $activity->created_at?->toIso8601String(),
+                        '_sort_at' => $activity->created_at?->getTimestamp() ?? 0,
+                        '_sort_id' => (int) $activity->id,
+                    ];
+                }
+            }
+        });
+
+        $books = [];
+        $totalUnbalanced = 0;
+        $totalMutations = 0;
+        $totalGaps = 0;
+
+        foreach ($bookCodes as $bookCode) {
+            $stats = $bookStats[$bookCode];
+            $unbalancedEntries = $stats['unbalanced_entries'];
+
+            usort($unbalancedEntries, static function (array $left, array $right): int {
+                $byDate = strcmp((string) $left['entry_date'], (string) $right['entry_date']);
+
+                return $byDate !== 0 ? $byDate : ($left['entry_id'] <=> $right['entry_id']);
+            });
+
+            $duplicateSequences = [];
             $gaps = [];
             $gapCount = 0;
 
-            foreach ($sequenceGroups as $year => $sequences) {
-                $counts = array_count_values($sequences);
-
+            foreach ($stats['sequence_counts'] as $year => $counts) {
                 foreach ($counts as $sequence => $count) {
                     if ($count > 1) {
                         $duplicateSequences[] = sprintf('JV-%s-%05d', $year, (int) $sequence);
@@ -673,7 +686,18 @@ class ItgcAuditPackageGenerator
                 }
             }
 
-            $bookMutations = $mutationLogs[$bookCode] ?? [];
+            $bookMutations = $stats['mutation_logs'];
+            usort($bookMutations, static function (array $left, array $right): int {
+                $byTime = $left['_sort_at'] <=> $right['_sort_at'];
+
+                return $byTime !== 0 ? $byTime : ($left['_sort_id'] <=> $right['_sort_id']);
+            });
+            $bookMutations = array_map(static function (array $mutation): array {
+                unset($mutation['_sort_at'], $mutation['_sort_id']);
+
+                return $mutation;
+            }, $bookMutations);
+
             $unbalancedCount = count($unbalancedEntries);
             $totalUnbalanced += $unbalancedCount;
             $totalMutations += count($bookMutations);
@@ -681,22 +705,22 @@ class ItgcAuditPackageGenerator
 
             $books[] = [
                 'book_code' => $bookCode,
-                'posted_entry_count' => count($bookEntries),
-                'total_debit' => $totalDebit,
-                'total_credit' => $totalCredit,
-                'balanced' => bccomp($totalDebit, $totalCredit, 2) === 0,
+                'posted_entry_count' => $stats['posted_entry_count'],
+                'total_debit' => $stats['total_debit'],
+                'total_credit' => $stats['total_credit'],
+                'balanced' => bccomp($stats['total_debit'], $stats['total_credit'], 2) === 0,
                 'unbalanced_entry_count' => $unbalancedCount,
                 'unbalanced_entries' => $unbalancedEntries,
                 'post_posting_mutation_count' => count($bookMutations),
                 'post_posting_mutations' => $bookMutations,
                 'sequence_analysis' => [
                     'pattern' => 'JV-YYYY-NNNNN',
-                    'jv_entry_count' => $jvEntryCount,
+                    'jv_entry_count' => $stats['jv_entry_count'],
                     'gap_count' => $gapCount,
                     'gaps' => $gaps,
                     'duplicate_sequence_numbers' => $duplicateSequences,
-                    'excluded_closing_entry_count' => $excludedClosing,
-                    'other_non_sequential_entry_count' => $otherNonSequential,
+                    'excluded_closing_entry_count' => $stats['excluded_closing'],
+                    'other_non_sequential_entry_count' => $stats['other_non_sequential'],
                     'note' => 'Sequence analysis only covers posted JV-YYYY-NNNNN entries; gaps between the lowest and highest observed sequence numbers may arise from deleted draft entries. Closing entries (CL-* and *-CL-*) are excluded to avoid false-positive sequence errors.',
                 ],
             ];
@@ -724,6 +748,34 @@ class ItgcAuditPackageGenerator
             'status' => $status,
             'findings_count' => $findings,
             'content' => $this->canonicalJson($payload),
+        ];
+    }
+
+    /**
+     * @return array{
+     *     posted_entry_count: int,
+     *     total_debit: string,
+     *     total_credit: string,
+     *     unbalanced_entries: list<array<string, mixed>>,
+     *     sequence_counts: array<string, array<int, int>>,
+     *     excluded_closing: int,
+     *     other_non_sequential: int,
+     *     jv_entry_count: int,
+     *     mutation_logs: list<array<string, mixed>>
+     * }
+     */
+    private function emptyJournalBookStats(): array
+    {
+        return [
+            'posted_entry_count' => 0,
+            'total_debit' => '0.00',
+            'total_credit' => '0.00',
+            'unbalanced_entries' => [],
+            'sequence_counts' => [],
+            'excluded_closing' => 0,
+            'other_non_sequential' => 0,
+            'jv_entry_count' => 0,
+            'mutation_logs' => [],
         ];
     }
 

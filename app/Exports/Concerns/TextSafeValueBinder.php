@@ -30,7 +30,7 @@ class TextSafeValueBinder extends DefaultValueBinder
      * sel terformat. Dinetralkan dengan apostrof khusus CSV, karena CSV tidak punya
      * tipe sel.
      */
-    private const DANGEROUS_PREFIXES = ['=', '+', '-', '@', "\t", "\r"];
+    private const DANGEROUS_PREFIX_PATTERN = '/\A(?:[\t\r\n]|[\s]*[=+\-@])/';
 
     public static function neutralizeFormulaPrefixes(bool $enabled): void
     {
@@ -67,12 +67,6 @@ class TextSafeValueBinder extends DefaultValueBinder
 
     private function startsWithDangerousPrefix(string $text): bool
     {
-        foreach (self::DANGEROUS_PREFIXES as $prefix) {
-            if (str_starts_with($text, $prefix)) {
-                return true;
-            }
-        }
-
-        return false;
+        return preg_match(self::DANGEROUS_PREFIX_PATTERN, $text) === 1;
     }
 }

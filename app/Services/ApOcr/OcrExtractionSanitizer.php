@@ -92,14 +92,14 @@ final class OcrExtractionSanitizer
             throw $this->invalidPayload();
         }
 
-        $text = trim((string) $value);
-        $text = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $text) ?? '';
+        $text = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', (string) $value) ?? '';
+        $text = trim($text);
 
         if ($text === '') {
             return null;
         }
 
-        if (preg_match('/\A[=+\-@\t\r]/', $text) === 1) {
+        if (preg_match('/\A[\s]*[=+\-@]|\A[\t\r\n]/', $text) === 1) {
             $text = "'" . $text;
         }
 

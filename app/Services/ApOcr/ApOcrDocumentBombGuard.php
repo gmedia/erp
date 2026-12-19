@@ -24,6 +24,8 @@ final class ApOcrDocumentBombGuard
 
     public const MAX_PDF_PAGES = 10;
 
+    public const MAX_PDF_STREAMS = 500;
+
     public const MAX_PDF_TEXT_BYTES = 262144;
 
     public const MAX_IMAGE_DIMENSION = 6000;
@@ -36,6 +38,31 @@ final class ApOcrDocumentBombGuard
     private const IMAGE_MIMES = ['image/png', 'image/jpeg', 'image/webp'];
 
     public function __construct(private readonly PdfStampSanitizer $pdfSanitizer) {}
+
+    public static function boundedStreamHeader(string $content, int $streamPos): string
+    {
+        $start = max(0, $streamPos - 2048);
+        $window = substr($content, $start, $streamPos - $start);
+        $objectPos = strrpos($window, 'obj');
+
+        if ($objectPos === false) {
+            return substr($window, max(0, strlen($window) - 1024));
+        }
+
+        return substr($window, $objectPos);
+    }
+
+    public static function maxDeclaredPageCount(string $bytes): int
+    {
+        $countMatches = [];
+        $matches = preg_match_all('/\/Count\s+(\d+)/', $bytes, $countMatches);
+
+        if ($matches === false || $matches === 0 || ! isset($countMatches[1]) || $countMatches[1] === []) {
+            return 0;
+        }
+
+        return (int) max(array_map('intval', $countMatches[1]));
+    }
 
     /**
      * Baca berkas sumber dari disk privat lalu jalankan seluruh guard sebelum decode.
@@ -110,10 +137,7 @@ final class ApOcrDocumentBombGuard
             throw ApiErrorException::translated(422, 'ap_ocr.pdf_page_limit_exceeded', 'ap_ocr.pdf_page_limit_exceeded');
         }
 
-        if (
-            preg_match('/\/Count\s+(\d+)/', $bytes, $countMatch) === 1
-            && (int) $countMatch[1] > self::MAX_PDF_PAGES
-        ) {
+        if (self::maxDeclaredPageCount($bytes) > self::MAX_PDF_PAGES) {
             throw ApiErrorException::translated(422, 'ap_ocr.pdf_page_limit_exceeded', 'ap_ocr.pdf_page_limit_exceeded');
         }
 
@@ -124,6 +148,7 @@ final class ApOcrDocumentBombGuard
     {
         $offset = 0;
         $totalDecompressed = 0;
+        $streamCount = 0;
         $length = strlen($bytes);
 
         while (($streamPos = strpos($bytes, 'stream', $offset)) !== false) {
@@ -133,6 +158,12 @@ final class ApOcrDocumentBombGuard
                 $offset = $streamPos + 6;
 
                 continue;
+            }
+
+            $streamCount++;
+
+            if ($streamCount > self::MAX_PDF_STREAMS) {
+                throw ApiErrorException::translated(422, 'ap_ocr.unsafe_pdf_content', 'ap_ocr.unsafe_pdf_content');
             }
 
             $dataStart = $streamPos + 6;
@@ -152,7 +183,7 @@ final class ApOcrDocumentBombGuard
             }
 
             $raw = substr($bytes, $dataStart, $end - $dataStart);
-            $header = $this->streamHeader($bytes, $streamPos);
+            $header = self::boundedStreamHeader($bytes, $streamPos);
             $offset = $end + 9;
             $hasFilter = preg_match('/\/Filter\b/', $header) === 1;
             $isFlate = preg_match('/\/FlateDecode\b/', $header) === 1;
@@ -168,16 +199,6 @@ final class ApOcrDocumentBombGuard
                 throw ApiErrorException::translated(422, 'ap_ocr.pdf_text_limit_exceeded', 'ap_ocr.pdf_text_limit_exceeded');
             }
         }
-    }
-
-    private function streamHeader(string $content, int $streamPos): string
-    {
-        $prefix = substr($content, 0, $streamPos);
-        $objectPos = strrpos($prefix, 'obj');
-
-        return $objectPos === false
-            ? substr($prefix, max(0, strlen($prefix) - 1024))
-            : substr($prefix, $objectPos);
     }
 
     private function inflateWithinLimit(string $raw): string

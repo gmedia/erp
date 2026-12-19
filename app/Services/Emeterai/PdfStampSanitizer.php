@@ -35,6 +35,12 @@ final class PdfStampSanitizer
         '/XFA',
         '/AA',
         '/OpenAction',
+        '/ObjStm',
+        '/URI',
+        '/GoToR',
+        '/GoToE',
+        '/SubmitForm',
+        '/ImportData',
     ];
 
     public function assertSafeSourcePdf(string $content): void

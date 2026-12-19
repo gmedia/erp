@@ -38,6 +38,7 @@ final class OnPremiseEndpointUrlGuard
     /** @var list<string> */
     private const ALWAYS_BLOCKED_V6 = [
         '::/128',
+        'fd00:ec2::254/128',
         'fe80::/10',
         'fec0::/10',
         'ff00::/8',
