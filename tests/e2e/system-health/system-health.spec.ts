@@ -218,6 +218,76 @@ test.describe('System Health', () => {
         ).toBeVisible();
     });
 
+    test('kartu kesiapan go-live menerjemahkan token field dan komponen pada locale id', async ({
+        page,
+    }) => {
+        await page.addInitScript(() => {
+            localStorage.setItem('app_locale', 'id');
+        });
+
+        await page.route('**/api/system-health/readiness', async (route) => {
+            await route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify({
+                    overall_status: 'blocked',
+                    score: 1,
+                    max_score: 8,
+                    company_id: 1,
+                    checks: [
+                        {
+                            code: 'company_profile',
+                            scope: 'company',
+                            status: 'failed',
+                            title_key:
+                                'system_health.readiness.checks.company_profile.title',
+                            detail_key:
+                                'system_health.readiness.details.company_profile_incomplete',
+                            detail_params: {
+                                fields: 'name, tax_id, base_currency, logo',
+                            },
+                            action_url: '/companies',
+                        },
+                        {
+                            code: 'operational_health',
+                            scope: 'installation',
+                            status: 'warning',
+                            title_key:
+                                'system_health.readiness.checks.operational_health.title',
+                            detail_key:
+                                'system_health.readiness.details.operational_health_missing',
+                            detail_params: {
+                                checks: 'backup, queue, scheduler, production_config',
+                            },
+                            action_url: '/system-health',
+                        },
+                    ],
+                }),
+            });
+        });
+
+        await login(page);
+
+        const healthPromise = waitForSystemHealthResponse(page, 'GET');
+        const readinessPromise = waitForReadinessResponse(page);
+        await page.goto('/system-health');
+        await expectResponseOk(await healthPromise);
+        await expectResponseOk(await readinessPromise);
+
+        const card = page.getByTestId('system-health-readiness');
+        await expect(card).toBeVisible();
+        await expect(
+            card.getByText(
+                'Lengkapi field profil perusahaan yang wajib: nama perusahaan, NPWP, mata uang dasar, logo perusahaan.',
+            ),
+        ).toBeVisible();
+        await expect(
+            card.getByText(
+                'Pemeriksaan kesehatan tersimpan tidak lengkap untuk: Backup terakhir, Antrean, Penjadwal, Konfigurasi produksi',
+            ),
+        ).toBeVisible();
+    });
+
     test('periksa sekarang memperbarui waktu pemeriksaan', async ({ page }) => {
         await login(page);
 

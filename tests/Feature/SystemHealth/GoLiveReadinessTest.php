@@ -50,7 +50,7 @@ function goLiveReadinessCompany(array $overrides = []): Company
 }
 
 /**
- * @param  array<string, array{status: string, message: string}>  $checks
+ * @param  array<string, array{status: string, message: string, meta?: array<string, mixed>}>  $checks
  */
 function goLiveReadinessStoreHealth(array $checks): void
 {
@@ -63,7 +63,7 @@ function goLiveReadinessStoreHealth(array $checks): void
             'status' => $check['status'],
             'notification_message' => $check['message'],
             'short_summary' => $check['status'],
-            'meta' => [],
+            'meta' => $check['meta'] ?? [],
             'ended_at' => now(),
             'batch' => $batch,
             'created_at' => now(),
@@ -284,6 +284,114 @@ test('operational health sanitizes stored messages and never leaks secrets, ips,
         ->toContain('[path disembunyikan]');
 });
 
+test('operational health localizes stored message codes with sanitized parameters', function () {
+    goLiveReadinessCompany();
+
+    goLiveReadinessStoreHealth([
+        'backup' => [
+            'status' => 'failed',
+            'message' => 'Latest backup is more than 26 hours old.',
+            'meta' => [
+                'message_code' => 'system_health.backup.stale',
+                'message_params' => ['hours' => 26],
+            ],
+        ],
+        'queue' => ['status' => 'ok', 'message' => 'Queue is running.'],
+        'scheduler' => ['status' => 'ok', 'message' => 'Scheduler is running.'],
+        'production_config' => ['status' => 'ok', 'message' => 'Configuration is correct.'],
+    ]);
+
+    Sanctum::actingAs(createTestUserWithPermissions(['system_health']), ['*']);
+
+    $id = collect(
+        $this->getJson('/api/system-health/readiness', ['X-Locale' => 'id'])
+            ->assertOk()
+            ->json('checks'),
+    )->firstWhere('code', 'operational_health');
+
+    expect($id['status'])->toBe('failed')
+        ->and($id['detail_params']['detail'])->toBe('Backup terakhir lebih dari 26 jam lalu.')
+        ->and($id['detail_params']['detail'])->not->toContain(':hours');
+
+    $en = collect(
+        $this->getJson('/api/system-health/readiness', ['X-Locale' => 'en'])
+            ->assertOk()
+            ->json('checks'),
+    )->firstWhere('code', 'operational_health');
+
+    expect($en['detail_params']['detail'])->toBe('Latest backup is more than 26 hours old.')
+        ->and($en['detail_params']['detail'])->not->toContain(':hours');
+});
+
+test('operational health localizes spatie package messages from stored meta fallback', function () {
+    goLiveReadinessCompany();
+
+    goLiveReadinessStoreHealth([
+        'backup' => ['status' => 'ok', 'message' => 'Backup is fresh.'],
+        'queue' => ['status' => 'ok', 'message' => 'Queue is running.'],
+        'scheduler' => ['status' => 'failed', 'message' => 'The schedule did not run yet.'],
+        'production_config' => ['status' => 'ok', 'message' => 'Configuration is correct.'],
+    ]);
+
+    Sanctum::actingAs(createTestUserWithPermissions(['system_health']), ['*']);
+
+    $id = collect(
+        $this->getJson('/api/system-health/readiness', ['X-Locale' => 'id'])
+            ->assertOk()
+            ->json('checks'),
+    )->firstWhere('code', 'operational_health');
+
+    expect($id['status'])->toBe('failed')
+        ->and($id['detail_params']['detail'])
+        ->toBe('Penjadwal belum pernah berjalan — jalankan schedule:work atau cron schedule:run tiap menit.')
+        ->and($id['detail_params']['detail'])->not->toContain('The schedule did not run yet.');
+
+    $en = collect(
+        $this->getJson('/api/system-health/readiness', ['X-Locale' => 'en'])
+            ->assertOk()
+            ->json('checks'),
+    )->firstWhere('code', 'operational_health');
+
+    expect($en['detail_params']['detail'])
+        ->toBe('Scheduler has never run — run schedule:work or cron schedule:run every minute.');
+});
+
+test('operational health sanitizes stored message params before interpolation', function () {
+    goLiveReadinessCompany();
+    $secret = 'TOPSECRETPARAM98765';
+
+    goLiveReadinessStoreHealth([
+        'backup' => [
+            'status' => 'failed',
+            'message' => 'Backup destination is unreachable.',
+            'meta' => [
+                'message_code' => 'system_health.backup.unreachable',
+                'message_params' => [
+                    'error' => "https://internal.example.test/hook from 10.20.30.40 with password=supersecret and AWS_SECRET_ACCESS_KEY={$secret} in /var/www/app/.env",
+                ],
+            ],
+        ],
+        'queue' => ['status' => 'ok', 'message' => 'Queue is running.'],
+        'scheduler' => ['status' => 'ok', 'message' => 'Scheduler is running.'],
+        'production_config' => ['status' => 'ok', 'message' => 'Configuration is correct.'],
+    ]);
+
+    Sanctum::actingAs(createTestUserWithPermissions(['system_health']), ['*']);
+
+    $response = $this->getJson('/api/system-health/readiness', ['X-Locale' => 'en'])->assertOk();
+    $body = (string) $response->getContent();
+    $check = collect($response->json('checks'))->firstWhere('code', 'operational_health');
+
+    expect($check['status'])->toBe('failed')
+        ->and($body)->not->toContain('https://internal.example.test')
+        ->not->toContain('10.20.30.40')
+        ->not->toContain('supersecret')
+        ->not->toContain($secret)
+        ->not->toContain('/var/www/app/.env')
+        ->and($check['detail_params']['detail'])
+        ->toBe('Backup destination is unreachable ([url disembunyikan] from [alamat disembunyikan] with [kredensial disembunyikan] and [kredensial disembunyikan] in [path disembunyikan]).');
+});
+
 test('operational health reads stored results without running live checks', function () {
     goLiveReadinessCompany();
     goLiveReadinessHealthyHealth();
@@ -354,6 +462,32 @@ test('company profile flags placeholder name and accepts default company logo se
         ->firstWhere('code', 'company_profile');
 
     expect($check['status'])->toBe('ok');
+});
+
+test('readiness company profile field tokens are translated in both locales', function () {
+    $en = translationsAll('en');
+    $id = translationsAll('id');
+
+    $expectedEn = [
+        'system_health.readiness.fields.name' => 'company name',
+        'system_health.readiness.fields.tax_id' => 'tax ID (NPWP)',
+        'system_health.readiness.fields.base_currency' => 'base currency',
+        'system_health.readiness.fields.logo' => 'company logo',
+    ];
+
+    $expectedId = [
+        'system_health.readiness.fields.name' => 'nama perusahaan',
+        'system_health.readiness.fields.tax_id' => 'NPWP',
+        'system_health.readiness.fields.base_currency' => 'mata uang dasar',
+        'system_health.readiness.fields.logo' => 'logo perusahaan',
+    ];
+
+    foreach ($expectedEn as $key => $value) {
+        expect($en)->toHaveKey($key)
+            ->and($en[$key])->toBe($value)
+            ->and($id)->toHaveKey($key)
+            ->and($id[$key])->toBe($expectedId[$key]);
+    }
 });
 
 test('cutover migration is advisory until a batch is committed', function () {
