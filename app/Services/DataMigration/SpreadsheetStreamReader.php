@@ -4,8 +4,10 @@ namespace App\Services\DataMigration;
 
 use Generator;
 use Illuminate\Validation\ValidationException;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Reader\IReadFilter;
 use PhpOffice\PhpSpreadsheet\Reader\Xlsx;
+use PhpOffice\PhpSpreadsheet\RichText\RichText;
 use Throwable;
 
 /**
@@ -20,6 +22,10 @@ use Throwable;
 final class SpreadsheetStreamReader
 {
     public const CHUNK_SIZE = 1000;
+
+    public const MAX_ROWS = 100000;
+
+    public const MAX_COLUMNS = 200;
 
     /**
      * @return list<string> header per indeks kolom (0-based), termasuk kemungkinan string kosong
@@ -67,7 +73,7 @@ final class SpreadsheetStreamReader
 
         try {
             $sheet = $spreadsheet->getSheetByName($sheetName) ?? $spreadsheet->getSheet(0);
-            $lastColumn = $sheet->getHighestDataColumn();
+            $lastColumn = Coordinate::stringFromColumnIndex(max(1, min(self::MAX_COLUMNS, $info['total_columns'])));
             $rows = $sheet->rangeToArray("A1:{$lastColumn}1", null, false, false);
             $rawHeaders = $rows[0] ?? [];
         } finally {
@@ -106,6 +112,7 @@ final class SpreadsheetStreamReader
         $info = $this->xlsxInfo($localPath);
         $sheetName = $info['sheet_name'];
         $totalRows = $info['total_rows'];
+        $lastColumn = Coordinate::stringFromColumnIndex(max(1, min(self::MAX_COLUMNS, $info['total_columns'])));
 
         if ($totalRows < 2) {
             return;
@@ -118,14 +125,29 @@ final class SpreadsheetStreamReader
 
             try {
                 $sheet = $spreadsheet->getSheetByName($sheetName) ?? $spreadsheet->getSheet(0);
-                $lastColumn = $sheet->getHighestDataColumn();
+                $highestRow = min($endRow, $sheet->getHighestRow());
 
-                for ($rowNumber = $startRow; $rowNumber <= $endRow; $rowNumber++) {
-                    $rows = $sheet->rangeToArray("A{$rowNumber}:{$lastColumn}{$rowNumber}", null, false, false);
-                    $cells = $rows[0] ?? [];
+                if ($highestRow < $startRow) {
+                    continue;
+                }
+
+                foreach ($sheet->getRowIterator($startRow, $highestRow) as $row) {
+                    $cells = [];
+                    $cellIterator = $row->getCellIterator('A', $lastColumn);
+                    $cellIterator->setIterateOnlyExistingCells(true);
+
+                    foreach ($cellIterator as $column => $cell) {
+                        $value = $cell->getValue();
+
+                        if ($value instanceof RichText) {
+                            $value = $value->getPlainText();
+                        }
+
+                        $cells[Coordinate::columnIndexFromString((string) $column) - 1] = $value;
+                    }
 
                     if (! $this->rowIsBlank($cells)) {
-                        yield ['row_number' => $rowNumber, 'cells' => $cells];
+                        yield ['row_number' => $row->getRowIndex(), 'cells' => $cells];
                     }
                 }
             } finally {
@@ -169,7 +191,7 @@ final class SpreadsheetStreamReader
     }
 
     /**
-     * @return array{sheet_name: string, total_rows: int}
+     * @return array{sheet_name: string, total_rows: int, total_columns: int}
      */
     private function xlsxInfo(string $localPath): array
     {
@@ -181,9 +203,17 @@ final class SpreadsheetStreamReader
             throw $this->invalidSpreadsheet();
         }
 
+        $totalRows = (int) $info[0]['totalRows'];
+        $totalColumns = (int) ($info[0]['totalColumns'] ?? 0);
+
+        if ($totalRows < 0 || $totalRows > self::MAX_ROWS || $totalColumns < 0 || $totalColumns > self::MAX_COLUMNS) {
+            throw $this->invalidSpreadsheet();
+        }
+
         return [
             'sheet_name' => (string) $info[0]['worksheetName'],
-            'total_rows' => (int) $info[0]['totalRows'],
+            'total_rows' => $totalRows,
+            'total_columns' => $totalColumns,
         ];
     }
 

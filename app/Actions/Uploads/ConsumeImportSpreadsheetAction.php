@@ -3,6 +3,7 @@
 namespace App\Actions\Uploads;
 
 use App\Models\ChunkedUpload;
+use App\Services\DataMigration\SpreadsheetArchiveGuard;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -11,7 +12,6 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Throwable;
-use ZipArchive;
 
 /**
  * Mengonsumsi token spreadsheet import (#847): mempromosikan berkas temp ke
@@ -24,14 +24,10 @@ use ZipArchive;
  */
 class ConsumeImportSpreadsheetAction
 {
-    /** Batas pengaman dekompresi XLSX (ZIP bomb, CWE-409). */
-    private const ZIP_MAX_ENTRIES = 200;
-
-    private const ZIP_MAX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024;
-
-    private const ZIP_MAX_COMPRESSION_RATIO = 100;
-
-    public function __construct(private readonly PromoteChunkedUploadAction $promote) {}
+    public function __construct(
+        private readonly PromoteChunkedUploadAction $promote,
+        private readonly ?SpreadsheetArchiveGuard $archiveGuard = null,
+    ) {}
 
     /**
      * @template T
@@ -174,75 +170,15 @@ class ConsumeImportSpreadsheetAction
     }
 
     /**
-     * Berkas XLSX adalah ZIP: tolak sebelum Excel::import() bila jumlah entry, total ukuran
-     * terdekompresi, atau rasio kompresi melewati batas (ZIP decompression bomb).
+     * Berkas XLSX adalah ZIP: delegasikan ke guard arsip bersama agar jumlah entry,
+     * total ukuran terdekompresi, rasio per-entry/agregat, path traversal, dan
+     * XXE/relasi eksternal diperiksa sebelum Excel::import() membuka berkas.
      *
      * @throws ValidationException
      */
     private function assertSafeArchive(string $path, string $originalName): void
     {
-        $zip = new ZipArchive;
-
-        // Jangan bergantung pada byte ke-0: ZIP dengan preamble (padding sebelum header) tetap
-        // dibuka ZipArchive/PhpSpreadsheet, sehingga wajib melalui pemeriksaan batas yang sama.
-        if ($zip->open($path, ZipArchive::RDONLY) !== true) {
-            if (strtolower(pathinfo($originalName, PATHINFO_EXTENSION)) === 'xlsx' || $this->hasZipSignature($path)) {
-                throw $this->unsafeArchive();
-            }
-
-            return;
-        }
-
-        try {
-            $entries = $zip->numFiles;
-            $uncompressed = 0;
-            $compressed = 0;
-
-            if ($entries > self::ZIP_MAX_ENTRIES) {
-                throw $this->unsafeArchive();
-            }
-
-            for ($index = 0; $index < $entries; $index++) {
-                $stat = $zip->statIndex($index);
-
-                if ($stat === false || (int) $stat['size'] < 0 || (int) $stat['comp_size'] < 0) {
-                    throw $this->unsafeArchive();
-                }
-
-                $uncompressed += (int) $stat['size'];
-                $compressed += (int) $stat['comp_size'];
-
-                if ($uncompressed > self::ZIP_MAX_UNCOMPRESSED_BYTES) {
-                    throw $this->unsafeArchive();
-                }
-            }
-
-            if ($uncompressed > 0 && ($compressed <= 0 || $uncompressed / $compressed > self::ZIP_MAX_COMPRESSION_RATIO)) {
-                throw $this->unsafeArchive();
-            }
-        } finally {
-            $zip->close();
-        }
-    }
-
-    private function hasZipSignature(string $path): bool
-    {
-        $handle = fopen($path, 'rb');
-
-        if ($handle === false) {
-            return false;
-        }
-
-        try {
-            return str_starts_with((string) fread($handle, 4), "PK\x03\x04");
-        } finally {
-            fclose($handle);
-        }
-    }
-
-    private function unsafeArchive(): ValidationException
-    {
-        return ValidationException::withMessages(['upload_id' => [__('upload.archive_unsafe')]]);
+        ($this->archiveGuard ?? new SpreadsheetArchiveGuard)->assertSafeArchive($path, $originalName);
     }
 
     private function deletePromoted(string $promotedPath): void
