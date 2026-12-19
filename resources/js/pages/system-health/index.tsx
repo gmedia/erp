@@ -3,6 +3,8 @@ import {
     PageBanner,
     type PageBannerTone,
 } from '@/components/common/PageBanner';
+import GoLiveReadinessCard from '@/components/system-health/GoLiveReadinessCard';
+import { useGoLiveReadiness } from '@/components/system-health/useGoLiveReadiness';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -326,6 +328,7 @@ export default function SystemHealthPage() {
     const runCheck = useRunSystemHealthCheck();
     const data = query.data;
     const archives = useBackupArchives(query.isSuccess);
+    const readiness = useGoLiveReadiness(query.isSuccess);
     const { can } = usePermissions();
     const canDownload = can('system_health.backup_download');
     const [downloadingId, setDownloadingId] = useState<string | null>(null);
@@ -390,6 +393,8 @@ export default function SystemHealthPage() {
                                 : t('system_health.never_checked')}
                         </PageBanner>
                     </div>
+
+                    <GoLiveReadinessCard readiness={readiness} />
 
                     <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                         {data.components.map((component) => (

@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Actions\SecurityLogs\RecordSecurityLogAction;
 use App\Actions\SystemHealth\GetSystemHealthStatusAction;
 use App\Health\SystemHealthRunner;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Models\SecurityLog;
+use App\Services\SystemHealth\GoLiveReadinessService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Spatie\Backup\BackupDestination\Backup;
@@ -14,9 +16,18 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SystemHealthController extends Controller
 {
+    use ResolvesCompanyScope;
+
     public function index(GetSystemHealthStatusAction $action): JsonResponse
     {
         return response()->json($action->execute());
+    }
+
+    public function readiness(Request $request): JsonResponse
+    {
+        $companyId = $this->activeCompanyId($request);
+
+        return response()->json(GoLiveReadinessService::evaluate($companyId));
     }
 
     public function runNow(SystemHealthRunner $runner, GetSystemHealthStatusAction $action): JsonResponse
