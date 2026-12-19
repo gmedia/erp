@@ -2453,150 +2453,228 @@ export default function LeasesPage() {
                                     {ui(t, 'empty')}
                                 </div>
                             ) : null}
-                            {filteredLeases.map((lease) => (
-                                <article
-                                    key={lease.ulid}
-                                    role="row"
-                                    className="min-w-0 rounded-xl bg-card p-3"
-                                >
-                                    <div className="flex items-start justify-between gap-2">
-                                        <div className="min-w-0 flex-1 space-y-0.5">
-                                            <p className="font-medium">
-                                                {lease.contract_number}
-                                            </p>
-                                            <p
-                                                className="truncate text-sm text-muted-foreground"
-                                                title={lease.asset_description}
-                                            >
-                                                {lease.asset_description}
-                                            </p>
-                                            <p className="text-xs text-muted-foreground tabular-nums">
-                                                {formatDate(
-                                                    lease.commencement_date,
-                                                    { fallback: '—' },
-                                                )}{' '}
-                                                · v{lease.version}
-                                            </p>
-                                        </div>
-                                        <div className="shrink-0">
-                                            {renderLeaseActions(lease)}
-                                        </div>
-                                    </div>
-                                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                                        <Badge
-                                            variant={statusBadgeVariant(
-                                                lease.status,
-                                            )}
-                                        >
-                                            {ui(t, `status.${lease.status}`)}
-                                        </Badge>
-                                        <Badge variant="outline">
-                                            {ui(
-                                                t,
-                                                `timing.${lease.payment_timing}`,
-                                            )}
-                                        </Badge>
-                                        <span className="text-xs text-muted-foreground tabular-nums">
-                                            {ui(t, 'meta.term_months', {
-                                                months: String(
-                                                    lease.term_months,
-                                                ),
-                                            })}
-                                        </span>
-                                        {lease.is_short_term_exempt ? (
-                                            <Badge variant="warning">
+                            {filteredLeases.length > 0 ? (
+                                <table className="block w-full">
+                                    <thead className="sr-only">
+                                        <tr>
+                                            <th scope="col">
                                                 {ui(
                                                     t,
-                                                    'detail.exempt_short_term',
+                                                    'column.contract_number',
                                                 )}
-                                            </Badge>
-                                        ) : null}
-                                        {lease.is_low_value_exempt ? (
-                                            <Badge variant="warning">
+                                            </th>
+                                            <th scope="col">
                                                 {ui(
                                                     t,
-                                                    'detail.exempt_low_value',
+                                                    'column.asset_description',
                                                 )}
-                                            </Badge>
-                                        ) : null}
-                                    </div>
-                                    <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-                                        <div className="min-w-0 rounded-lg bg-secondary/60 p-2">
-                                            <p className="text-muted-foreground">
+                                            </th>
+                                            <th scope="col">
                                                 {ui(
                                                     t,
                                                     'column.monthly_payment',
                                                 )}
-                                            </p>
-                                            <p className="text-right font-medium tabular-nums">
-                                                {formatCurrency(
-                                                    lease.monthly_payment_amount,
-                                                    {
-                                                        currency:
-                                                            lease.currency_code,
-                                                    },
-                                                )}
-                                            </p>
-                                        </div>
-                                        <div className="min-w-0 rounded-lg bg-secondary/60 p-2">
-                                            <p className="text-muted-foreground">
+                                            </th>
+                                            <th scope="col">
                                                 {ui(t, 'column.annual_ibr')}
-                                            </p>
-                                            <p className="text-right font-medium tabular-nums">
-                                                {formatPercent(
-                                                    lease.annual_ibr_percent,
-                                                    {
-                                                        minimumFractionDigits: 2,
-                                                        maximumFractionDigits: 4,
-                                                    },
-                                                )}
-                                            </p>
-                                        </div>
-                                        <div className="min-w-0 rounded-lg bg-secondary/60 p-2">
-                                            <p className="text-muted-foreground">
+                                            </th>
+                                            <th scope="col">
                                                 {ui(t, 'column.initial_rou')}
-                                            </p>
-                                            <p className="text-right font-medium tabular-nums">
-                                                {formatCurrency(
-                                                    lease.initial_rou_amount,
-                                                    {
-                                                        currency:
-                                                            lease.currency_code,
-                                                    },
-                                                )}
-                                            </p>
-                                        </div>
-                                        <div className="min-w-0 rounded-lg bg-secondary/60 p-2">
-                                            <p className="text-muted-foreground">
+                                            </th>
+                                            <th scope="col">
                                                 {ui(
                                                     t,
                                                     'column.initial_liability',
                                                 )}
-                                            </p>
-                                            <p className="text-right font-medium tabular-nums">
-                                                {formatCurrency(
-                                                    lease.initial_liability_amount,
-                                                    {
-                                                        currency:
-                                                            lease.currency_code,
-                                                    },
-                                                )}
-                                            </p>
-                                        </div>
-                                        <div className="col-span-2 min-w-0 rounded-lg bg-secondary/60 p-2">
-                                            <p className="text-muted-foreground">
-                                                {ui(t, 'column.tax_treatment')}
-                                            </p>
-                                            <p className="font-medium">
-                                                {ui(
-                                                    t,
-                                                    `tax_treatment.${lease.tax_book_treatment}`,
-                                                )}
-                                            </p>
-                                        </div>
-                                    </div>
-                                </article>
-                            ))}
+                                            </th>
+                                            <th scope="col">
+                                                {ui(t, 'column.status')}
+                                            </th>
+                                            <th scope="col">
+                                                {ui(t, 'column.actions')}
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="block space-y-2">
+                                        {filteredLeases.map((lease) => (
+                                            <tr
+                                                key={lease.ulid}
+                                                className="block min-w-0 rounded-xl bg-card p-3"
+                                            >
+                                                <td
+                                                    colSpan={8}
+                                                    className="block p-0"
+                                                >
+                                                    <div className="flex items-start justify-between gap-2">
+                                                        <div className="min-w-0 flex-1 space-y-0.5">
+                                                            <p className="font-medium">
+                                                                {
+                                                                    lease.contract_number
+                                                                }
+                                                            </p>
+                                                            <p
+                                                                className="truncate text-sm text-muted-foreground"
+                                                                title={
+                                                                    lease.asset_description
+                                                                }
+                                                            >
+                                                                {
+                                                                    lease.asset_description
+                                                                }
+                                                            </p>
+                                                            <p className="text-xs text-muted-foreground tabular-nums">
+                                                                {formatDate(
+                                                                    lease.commencement_date,
+                                                                    {
+                                                                        fallback:
+                                                                            '—',
+                                                                    },
+                                                                )}{' '}
+                                                                · v
+                                                                {lease.version}
+                                                            </p>
+                                                        </div>
+                                                        <div className="shrink-0">
+                                                            {renderLeaseActions(
+                                                                lease,
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                                        <Badge
+                                                            variant={statusBadgeVariant(
+                                                                lease.status,
+                                                            )}
+                                                        >
+                                                            {ui(
+                                                                t,
+                                                                `status.${lease.status}`,
+                                                            )}
+                                                        </Badge>
+                                                        <Badge variant="outline">
+                                                            {ui(
+                                                                t,
+                                                                `timing.${lease.payment_timing}`,
+                                                            )}
+                                                        </Badge>
+                                                        <span className="text-xs text-muted-foreground tabular-nums">
+                                                            {ui(
+                                                                t,
+                                                                'meta.term_months',
+                                                                {
+                                                                    months: String(
+                                                                        lease.term_months,
+                                                                    ),
+                                                                },
+                                                            )}
+                                                        </span>
+                                                        {lease.is_short_term_exempt ? (
+                                                            <Badge variant="warning">
+                                                                {ui(
+                                                                    t,
+                                                                    'detail.exempt_short_term',
+                                                                )}
+                                                            </Badge>
+                                                        ) : null}
+                                                        {lease.is_low_value_exempt ? (
+                                                            <Badge variant="warning">
+                                                                {ui(
+                                                                    t,
+                                                                    'detail.exempt_low_value',
+                                                                )}
+                                                            </Badge>
+                                                        ) : null}
+                                                    </div>
+                                                    <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
+                                                        <div className="min-w-0 rounded-lg bg-secondary/60 p-2">
+                                                            <p className="text-muted-foreground">
+                                                                {ui(
+                                                                    t,
+                                                                    'column.monthly_payment',
+                                                                )}
+                                                            </p>
+                                                            <p className="text-right font-medium tabular-nums">
+                                                                {formatCurrency(
+                                                                    lease.monthly_payment_amount,
+                                                                    {
+                                                                        currency:
+                                                                            lease.currency_code,
+                                                                    },
+                                                                )}
+                                                            </p>
+                                                        </div>
+                                                        <div className="min-w-0 rounded-lg bg-secondary/60 p-2">
+                                                            <p className="text-muted-foreground">
+                                                                {ui(
+                                                                    t,
+                                                                    'column.annual_ibr',
+                                                                )}
+                                                            </p>
+                                                            <p className="text-right font-medium tabular-nums">
+                                                                {formatPercent(
+                                                                    lease.annual_ibr_percent,
+                                                                    {
+                                                                        minimumFractionDigits: 2,
+                                                                        maximumFractionDigits: 4,
+                                                                    },
+                                                                )}
+                                                            </p>
+                                                        </div>
+                                                        <div className="min-w-0 rounded-lg bg-secondary/60 p-2">
+                                                            <p className="text-muted-foreground">
+                                                                {ui(
+                                                                    t,
+                                                                    'column.initial_rou',
+                                                                )}
+                                                            </p>
+                                                            <p className="text-right font-medium tabular-nums">
+                                                                {formatCurrency(
+                                                                    lease.initial_rou_amount,
+                                                                    {
+                                                                        currency:
+                                                                            lease.currency_code,
+                                                                    },
+                                                                )}
+                                                            </p>
+                                                        </div>
+                                                        <div className="min-w-0 rounded-lg bg-secondary/60 p-2">
+                                                            <p className="text-muted-foreground">
+                                                                {ui(
+                                                                    t,
+                                                                    'column.initial_liability',
+                                                                )}
+                                                            </p>
+                                                            <p className="text-right font-medium tabular-nums">
+                                                                {formatCurrency(
+                                                                    lease.initial_liability_amount,
+                                                                    {
+                                                                        currency:
+                                                                            lease.currency_code,
+                                                                    },
+                                                                )}
+                                                            </p>
+                                                        </div>
+                                                        <div className="col-span-2 min-w-0 rounded-lg bg-secondary/60 p-2">
+                                                            <p className="text-muted-foreground">
+                                                                {ui(
+                                                                    t,
+                                                                    'column.tax_treatment',
+                                                                )}
+                                                            </p>
+                                                            <p className="font-medium">
+                                                                {ui(
+                                                                    t,
+                                                                    `tax_treatment.${lease.tax_book_treatment}`,
+                                                                )}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            ) : null}
                         </div>
                     ) : (
                         <div

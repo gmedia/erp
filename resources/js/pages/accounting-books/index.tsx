@@ -521,95 +521,149 @@ export default function AccountingBooksPage() {
                                                         {booksStateMessage}
                                                     </p>
                                                 ) : (
-                                                    books.map((book) => (
-                                                        <article
-                                                            key={book.ulid}
-                                                            role="row"
-                                                            data-testid="accounting-books-row"
-                                                            className="min-w-0 rounded-xl bg-card p-3"
-                                                        >
-                                                            <div className="flex items-start justify-between gap-2">
-                                                                <div className="min-w-0 space-y-0.5">
-                                                                    <p className="font-medium tabular-nums">
-                                                                        {
-                                                                            book.code
-                                                                        }
-                                                                    </p>
-                                                                    <p
-                                                                        className="truncate text-sm"
-                                                                        title={
-                                                                            book.name
-                                                                        }
-                                                                    >
-                                                                        {
-                                                                            book.name
-                                                                        }
-                                                                    </p>
-                                                                </div>
-                                                                <Badge
-                                                                    variant={
-                                                                        book.is_active
-                                                                            ? 'success'
-                                                                            : 'secondary'
-                                                                    }
-                                                                >
-                                                                    {book.is_active
-                                                                        ? t(
-                                                                              'accounting_books.ui.active',
-                                                                          )
-                                                                        : t(
-                                                                              'accounting_books.ui.inactive',
-                                                                          )}
-                                                                </Badge>
-                                                            </div>
-                                                            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                                                                <Badge variant="outline">
-                                                                    {standardLabel(
-                                                                        t,
-                                                                        book.standard,
+                                                    <table className="block w-full">
+                                                        <thead className="sr-only">
+                                                            <tr>
+                                                                <th scope="col">
+                                                                    {t(
+                                                                        'accounting_books.ui.column_code',
                                                                     )}
-                                                                </Badge>
-                                                                <Badge
-                                                                    variant="outline"
-                                                                    className="capitalize"
-                                                                >
-                                                                    {ledgerModeLabel(
-                                                                        t,
-                                                                        book.ledger_mode,
+                                                                </th>
+                                                                <th scope="col">
+                                                                    {t(
+                                                                        'accounting_books.ui.column_name',
                                                                     )}
-                                                                </Badge>
-                                                                <Badge
-                                                                    variant="neutral"
-                                                                    className="tabular-nums"
-                                                                >
+                                                                </th>
+                                                                <th scope="col">
+                                                                    {t(
+                                                                        'accounting_books.ui.column_standard',
+                                                                    )}
+                                                                </th>
+                                                                <th scope="col">
+                                                                    {t(
+                                                                        'accounting_books.ui.column_ledger_mode',
+                                                                    )}
+                                                                </th>
+                                                                <th scope="col">
                                                                     {t(
                                                                         'accounting_books.ui.column_base_book',
                                                                     )}
-                                                                    :{' '}
-                                                                    {book.base_book_code ??
-                                                                        '—'}
-                                                                </Badge>
-                                                            </div>
-                                                            <div className="mt-2 flex items-center justify-between gap-2">
-                                                                {book.code ===
-                                                                'STATUTORY' ? (
-                                                                    <Badge
-                                                                        variant="neutral"
-                                                                        data-testid="accounting-books-protected"
+                                                                </th>
+                                                                <th scope="col">
+                                                                    {t(
+                                                                        'accounting_books.ui.column_status',
+                                                                    )}
+                                                                </th>
+                                                                <th scope="col">
+                                                                    {t(
+                                                                        'accounting_books.ui.column_actions',
+                                                                    )}
+                                                                </th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody className="block space-y-2">
+                                                            {books.map(
+                                                                (book) => (
+                                                                    <tr
+                                                                        key={
+                                                                            book.ulid
+                                                                        }
+                                                                        data-testid="accounting-books-row"
+                                                                        className="block min-w-0 rounded-xl bg-card p-3"
                                                                     >
-                                                                        {t(
-                                                                            'accounting_books.ui.protected',
-                                                                        )}
-                                                                    </Badge>
-                                                                ) : (
-                                                                    <span />
-                                                                )}
-                                                                {renderBookActions(
-                                                                    book,
-                                                                )}
-                                                            </div>
-                                                        </article>
-                                                    ))
+                                                                        <td
+                                                                            colSpan={
+                                                                                7
+                                                                            }
+                                                                            className="block p-0"
+                                                                        >
+                                                                            <div className="flex items-start justify-between gap-2">
+                                                                                <div className="min-w-0 space-y-0.5">
+                                                                                    <p className="font-medium tabular-nums">
+                                                                                        {
+                                                                                            book.code
+                                                                                        }
+                                                                                    </p>
+                                                                                    <p
+                                                                                        className="truncate text-sm"
+                                                                                        title={
+                                                                                            book.name
+                                                                                        }
+                                                                                    >
+                                                                                        {
+                                                                                            book.name
+                                                                                        }
+                                                                                    </p>
+                                                                                </div>
+                                                                                <Badge
+                                                                                    variant={
+                                                                                        book.is_active
+                                                                                            ? 'success'
+                                                                                            : 'secondary'
+                                                                                    }
+                                                                                >
+                                                                                    {book.is_active
+                                                                                        ? t(
+                                                                                              'accounting_books.ui.active',
+                                                                                          )
+                                                                                        : t(
+                                                                                              'accounting_books.ui.inactive',
+                                                                                          )}
+                                                                                </Badge>
+                                                                            </div>
+                                                                            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                                                                <Badge variant="outline">
+                                                                                    {standardLabel(
+                                                                                        t,
+                                                                                        book.standard,
+                                                                                    )}
+                                                                                </Badge>
+                                                                                <Badge
+                                                                                    variant="outline"
+                                                                                    className="capitalize"
+                                                                                >
+                                                                                    {ledgerModeLabel(
+                                                                                        t,
+                                                                                        book.ledger_mode,
+                                                                                    )}
+                                                                                </Badge>
+                                                                                <Badge
+                                                                                    variant="neutral"
+                                                                                    className="tabular-nums"
+                                                                                >
+                                                                                    {t(
+                                                                                        'accounting_books.ui.column_base_book',
+                                                                                    )}
+
+                                                                                    :{' '}
+                                                                                    {book.base_book_code ??
+                                                                                        '—'}
+                                                                                </Badge>
+                                                                            </div>
+                                                                            <div className="mt-2 flex items-center justify-between gap-2">
+                                                                                {book.code ===
+                                                                                'STATUTORY' ? (
+                                                                                    <Badge
+                                                                                        variant="neutral"
+                                                                                        data-testid="accounting-books-protected"
+                                                                                    >
+                                                                                        {t(
+                                                                                            'accounting_books.ui.protected',
+                                                                                        )}
+                                                                                    </Badge>
+                                                                                ) : (
+                                                                                    <span />
+                                                                                )}
+                                                                                {renderBookActions(
+                                                                                    book,
+                                                                                )}
+                                                                            </div>
+                                                                        </td>
+                                                                    </tr>
+                                                                ),
+                                                            )}
+                                                        </tbody>
+                                                    </table>
                                                 )}
                                             </div>
                                         </CardContent>
@@ -957,16 +1011,41 @@ export default function AccountingBooksPage() {
                                                         {bridgeStateMessage}
                                                     </p>
                                                 ) : (
-                                                    bridgeRows.map((row) => (
-                                                        <article
-                                                            key={row.account_id}
-                                                            role="row"
-                                                            data-testid="accounting-books-bridge-row"
-                                                            className="min-w-0 rounded-xl bg-card p-3"
-                                                        >
-                                                            <table className="w-full text-sm">
-                                                                <tbody>
-                                                                    <tr className="grid grid-cols-2 gap-2">
+                                                    <table className="block w-full text-sm">
+                                                        <thead className="sr-only">
+                                                            <tr>
+                                                                <th scope="col">
+                                                                    {t(
+                                                                        'accounting_books.ui.column_account_code',
+                                                                    )}
+                                                                </th>
+                                                                <th scope="col">
+                                                                    {t(
+                                                                        'accounting_books.ui.column_base_balance',
+                                                                    )}
+                                                                </th>
+                                                                <th scope="col">
+                                                                    {t(
+                                                                        'accounting_books.ui.column_target_balance',
+                                                                    )}
+                                                                </th>
+                                                                <th scope="col">
+                                                                    {t(
+                                                                        'accounting_books.ui.column_delta',
+                                                                    )}
+                                                                </th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody className="block space-y-2">
+                                                            {bridgeRows.map(
+                                                                (row) => (
+                                                                    <tr
+                                                                        key={
+                                                                            row.account_id
+                                                                        }
+                                                                        data-testid="accounting-books-bridge-row"
+                                                                        className="grid min-w-0 grid-cols-2 gap-2 rounded-xl bg-card p-3"
+                                                                    >
                                                                         <td className="col-span-2 flex items-start justify-between gap-2 tabular-nums">
                                                                             <div className="min-w-0 space-y-0.5">
                                                                                 <p className="font-medium">
@@ -1029,10 +1108,10 @@ export default function AccountingBooksPage() {
                                                                             </span>
                                                                         </td>
                                                                     </tr>
-                                                                </tbody>
-                                                            </table>
-                                                        </article>
-                                                    ))
+                                                                ),
+                                                            )}
+                                                        </tbody>
+                                                    </table>
                                                 )}
                                             </div>
                                         </CardContent>

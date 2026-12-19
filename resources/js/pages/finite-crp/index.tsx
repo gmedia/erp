@@ -1081,30 +1081,42 @@ export default function FiniteCrpPage() {
                                     data-testid="finite-crp-runs-table"
                                 >
                                     <div className="sr-only">
-                                        <span role="columnheader">
-                                            {ui('column.run_number')}
-                                        </span>
-                                        <span role="columnheader">
-                                            {ui('column.horizon')}
-                                        </span>
-                                        <span role="columnheader">
-                                            {ui('column.status')}
-                                        </span>
-                                        <span role="columnheader">
-                                            {ui('column.orders')}
-                                        </span>
-                                        <span role="columnheader">
-                                            {ui('column.segments')}
-                                        </span>
-                                        <span role="columnheader">
-                                            {ui('column.allocated_minutes')}
-                                        </span>
-                                        <span role="columnheader">
-                                            {ui('column.created_at')}
-                                        </span>
-                                        <span role="columnheader">
-                                            {ui('column.actions')}
-                                        </span>
+                                        <table>
+                                            <thead>
+                                                <tr>
+                                                    <th scope="col">
+                                                        {ui(
+                                                            'column.run_number',
+                                                        )}
+                                                    </th>
+                                                    <th scope="col">
+                                                        {ui('column.horizon')}
+                                                    </th>
+                                                    <th scope="col">
+                                                        {ui('column.status')}
+                                                    </th>
+                                                    <th scope="col">
+                                                        {ui('column.orders')}
+                                                    </th>
+                                                    <th scope="col">
+                                                        {ui('column.segments')}
+                                                    </th>
+                                                    <th scope="col">
+                                                        {ui(
+                                                            'column.allocated_minutes',
+                                                        )}
+                                                    </th>
+                                                    <th scope="col">
+                                                        {ui(
+                                                            'column.created_at',
+                                                        )}
+                                                    </th>
+                                                    <th scope="col">
+                                                        {ui('column.actions')}
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                        </table>
                                     </div>
                                     {runsQuery.isLoading ? (
                                         <div className="rounded-xl bg-card p-6 text-center text-sm text-muted-foreground">
