@@ -12,10 +12,10 @@ import { supplierBillConfig } from '@/utils/entity-configs/supplier-bill';
 const config = {
     ...supplierBillConfig,
     toolbarActions: (
-        <>
+        <div className="flex shrink-0 items-center gap-1.5">
             <SupplierBillOcrToolbarButton />
             <SupplierBillThreeWayMatchToolbar />
-        </>
+        </div>
     ),
     getExtraActionItems: (item: SupplierBill) => [
         <SupplierBillMatchExceptionsAction

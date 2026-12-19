@@ -22,10 +22,16 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { useAuth } from '@/contexts/auth-context';
 import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import axios from '@/lib/axios';
+import { formatStatusLabel, statusTranslationKey } from '@/lib/status-badge';
 import { type SupplierBill } from '@/types/supplier-bill';
 import { FORMAT_LOCALE } from '@/utils/formatters';
 import { translateOr } from '@/utils/i18nFallback';
@@ -689,6 +695,10 @@ function MatchExceptionsDialog({
     const isPending = String(bill.status) === 'pending_match_approval';
     const isCreator = bill.created_by?.id === user?.id;
     const trimmedReason = overrideReason.trim();
+    const billStatusKey = statusTranslationKey(bill.status);
+    const billStatusLabel = billStatusKey
+        ? tr(billStatusKey, formatStatusLabel(bill.status))
+        : formatStatusLabel(bill.status);
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -732,12 +742,7 @@ function MatchExceptionsDialog({
                             <Badge
                                 variant={isPending ? 'warning' : 'secondary'}
                             >
-                                {isPending
-                                    ? tr(
-                                          'three_way_match.status.pending_match_approval',
-                                          'Pending match approval',
-                                      )
-                                    : String(bill.status)}
+                                {billStatusLabel}
                             </Badge>
                         </div>
                     </div>
@@ -778,6 +783,14 @@ function MatchExceptionsDialog({
                                 exception.exception_code,
                             );
                             const approved = exception.status === 'approved';
+                            const exceptionLabel = tr(
+                                `three_way_match.status.${exception.exception_code}`,
+                                formatStatusLabel(exception.exception_code),
+                            );
+                            const exceptionDescription = tr(
+                                `three_way_match.exception.${suffix}`,
+                                exceptionLabel,
+                            );
 
                             return (
                                 <article
@@ -788,16 +801,10 @@ function MatchExceptionsDialog({
                                     <div className="flex flex-wrap items-start justify-between gap-2">
                                         <div className="min-w-0 space-y-1">
                                             <p className="text-sm font-semibold">
-                                                {tr(
-                                                    `three_way_match.status.${exception.exception_code}`,
-                                                    exception.exception_code,
-                                                )}
+                                                {exceptionLabel}
                                             </p>
                                             <p className="text-xs text-muted-foreground">
-                                                {tr(
-                                                    `three_way_match.exception.${suffix}`,
-                                                    exception.exception_code,
-                                                )}
+                                                {exceptionDescription}
                                             </p>
                                         </div>
                                         <Badge
@@ -890,7 +897,7 @@ function MatchExceptionsDialog({
                                                 'three_way_match.ui.exception_label',
                                                 'Exception',
                                             )}
-                                            value={exception.exception_code}
+                                            value={exceptionLabel}
                                         />
                                     </div>
 
@@ -1075,35 +1082,41 @@ export function SupplierBillThreeWayMatchToolbar() {
     return (
         <>
             {canViewPolicy ? (
-                <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    className="max-md:h-11 max-md:min-w-11"
-                    aria-label={policyLabel}
-                    data-testid="three-way-match-policy-open"
-                    onClick={() => setPolicyOpen(true)}
-                >
-                    <Scale className="size-4 sm:mr-2" />
-                    <span className="hidden sm:inline">{policyLabel}</span>
-                </Button>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            aria-label={policyLabel}
+                            data-testid="three-way-match-policy-open"
+                            onClick={() => setPolicyOpen(true)}
+                        >
+                            <Scale className="size-4" />
+                        </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{policyLabel}</TooltipContent>
+                </Tooltip>
             ) : null}
             {canViewMatch ? (
-                <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    className="max-md:h-11 max-md:min-w-11"
-                    aria-label={matchLabel}
-                    data-testid="three-way-match-exceptions-open"
-                    onClick={() => {
-                        setSelectedBill(null);
-                        setExceptionsOpen(true);
-                    }}
-                >
-                    <Search className="size-4 sm:mr-2" />
-                    <span className="hidden sm:inline">{matchLabel}</span>
-                </Button>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            aria-label={matchLabel}
+                            data-testid="three-way-match-exceptions-open"
+                            onClick={() => {
+                                setSelectedBill(null);
+                                setExceptionsOpen(true);
+                            }}
+                        >
+                            <Search className="size-4" />
+                        </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{matchLabel}</TooltipContent>
+                </Tooltip>
             ) : null}
             {canViewPolicy ? (
                 <PolicyDialog open={policyOpen} onOpenChange={setPolicyOpen} />

@@ -28,6 +28,11 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { useTranslation } from '@/contexts/i18n-context';
 import type { ChunkedUploadResult } from '@/hooks/useChunkedUpload';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -835,18 +840,21 @@ export function SupplierBillOcrToolbarButton() {
 
     return (
         <>
-            <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="max-md:h-11 max-md:min-w-11"
-                aria-label={label}
-                data-testid="supplier-bill-ocr-open"
-                onClick={() => setOpen(true)}
-            >
-                <FileText className="size-4 sm:mr-2" />
-                <span className="hidden sm:inline">{label}</span>
-            </Button>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        aria-label={label}
+                        data-testid="supplier-bill-ocr-open"
+                        onClick={() => setOpen(true)}
+                    >
+                        <FileText className="size-4" />
+                    </Button>
+                </TooltipTrigger>
+                <TooltipContent>{label}</TooltipContent>
+            </Tooltip>
             <SupplierBillOcrDialog open={open} onOpenChange={setOpen} />
         </>
     );

@@ -15,6 +15,7 @@ import { TextareaField } from '@/components/common/TextareaField';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useResetFormOnDefaultValues } from '@/hooks/useResetFormOnDefaultValues';
 import { type SupplierBillFormData } from '@/types/supplier-bill';
+import { translateOr } from '@/utils/i18nFallback';
 import { transactionItemPricingSchema } from '@/utils/schemas';
 
 const supplierBillItemSchema = z.object({
@@ -108,7 +109,11 @@ export function SupplierBillItemFormDialog({
             item={item}
             form={form}
             onSave={onSave}
-            itemDescription="bill item"
+            itemDescription={translateOr(
+                t,
+                'page.supplier_bills.item_description',
+                'bill item',
+            )}
         >
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <InputField

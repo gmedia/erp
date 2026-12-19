@@ -5,15 +5,23 @@ import {
     type RowActionHandlers,
     StatusRowActions,
 } from '@/components/common/StatusRowActions';
+import { useTranslation } from '@/contexts/i18n-context';
 import { useEntityStatusAction } from '@/hooks/useEntityStatusAction';
 import { usePermissions } from '@/hooks/usePermissions';
 import { type SupplierBill } from '@/types/supplier-bill';
+import { translateOr } from '@/utils/i18nFallback';
 
 type SupplierBillAction = 'cancel';
 
 export function SupplierBillRowActions(
     props: Readonly<RowActionHandlers<SupplierBill>>,
 ) {
+    const { t } = useTranslation();
+    const tr = (
+        key: string,
+        fallback: string,
+        params?: Record<string, string>,
+    ) => translateOr(t, key, fallback, params);
     const { can } = usePermissions();
     const { status, bill_number: billNumber } = props.item;
     const { run, processing } = useEntityStatusAction<
@@ -23,8 +31,13 @@ export function SupplierBillRowActions(
         endpoint: '/api/supplier-bills',
         routeKey: 'ulid',
         queryKey: 'supplier-bills',
-        successMessages: { cancel: 'Bill cancelled.' },
-        failedMessage: 'Failed to cancel bill.',
+        successMessages: {
+            cancel: tr('page.supplier_bills.cancelled', 'Bill cancelled.'),
+        },
+        failedMessage: tr(
+            'page.supplier_bills.cancel_failed',
+            'Failed to cancel bill.',
+        ),
         request: (_action, id) => ({
             method: 'put',
             url: `/api/supplier-bills/${id}`,
@@ -36,10 +49,14 @@ export function SupplierBillRowActions(
     if (can('supplier_bill.edit') && status === 'confirmed') {
         actions.push({
             action: 'cancel',
-            label: 'Cancel Bill',
-            title: 'Cancel this bill?',
-            description: `Bill ${billNumber ?? ''} will be cancelled and its journal reversed.`,
-            confirmLabel: 'Yes, cancel',
+            label: tr('page.supplier_bills.action_cancel', 'Cancel Bill'),
+            title: tr('page.supplier_bills.cancel_title', 'Cancel this bill?'),
+            description: tr(
+                'page.supplier_bills.cancel_description',
+                'Bill :number will be cancelled and its journal reversed.',
+                { number: billNumber ?? '' },
+            ),
+            confirmLabel: tr('page.supplier_bills.cancel_yes', 'Yes, cancel'),
         });
     }
 
@@ -49,7 +66,10 @@ export function SupplierBillRowActions(
             actions={actions}
             run={run}
             processing={processing}
-            processingLabel="Cancelling..."
+            processingLabel={tr(
+                'page.supplier_bills.cancelling',
+                'Cancelling...',
+            )}
         />
     );
 }
