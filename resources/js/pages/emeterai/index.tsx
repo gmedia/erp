@@ -271,7 +271,7 @@ export default function EmeteraiPage() {
                     <PageHeader title={ui(t, 'title')} description={ui(t, 'description')} actions={can('emeterai.stamp') ? <Button onClick={() => openNew(null)}>{ui(t, 'new_stamp')}</Button> : undefined} />
                     <PageBanner tone="info" title={ui(t, 'banner.title')}>{ui(t, 'banner.body')}</PageBanner>
                     <Tabs defaultValue="ledger" className="min-w-0">
-                        <TabsList scrollHint className="flex h-auto w-full max-w-full flex-wrap justify-start gap-1 rounded-2xl p-1 group-data-[orientation=horizontal]/tabs:h-auto [&>[data-slot=tabs-trigger]]:flex-none sm:inline-flex sm:w-fit sm:flex-nowrap sm:gap-0 sm:rounded-full sm:p-[3px] sm:group-data-[orientation=horizontal]/tabs:h-8">
+                        <TabsList scrollHint className="flex h-auto w-full max-w-full flex-wrap justify-start gap-1 rounded-2xl p-1 group-data-[orientation=horizontal]/tabs:h-auto [&>[data-slot=tabs-trigger]]:h-auto [&>[data-slot=tabs-trigger]]:flex-none sm:inline-flex sm:w-fit sm:flex-nowrap sm:gap-0 sm:rounded-full sm:p-[3px] sm:[&>[data-slot=tabs-trigger]]:h-[calc(100%-1px)] sm:group-data-[orientation=horizontal]/tabs:h-8">
                             <TabsTrigger value="ledger">{ui(t, 'tab.ledger')}</TabsTrigger>
                             <TabsTrigger value="eligible">{ui(t, 'tab.eligible')}</TabsTrigger>
                             <TabsTrigger value="config">{ui(t, 'tab.config')}</TabsTrigger>

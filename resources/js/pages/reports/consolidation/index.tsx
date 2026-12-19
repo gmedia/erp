@@ -201,14 +201,15 @@ export default function ConsolidationReportPage() {
                         onSelect={selectRun}
                     >
                         {run && (
-                            <div className="flex min-w-0 flex-col gap-2 md:max-w-[55%] md:flex-row md:items-end md:gap-3">
-                                <div className="flex min-w-0 flex-col gap-1">
-                                    <div className="flex items-center gap-1.5">
+                            <div className="flex min-w-0 flex-col gap-2 md:w-3/5 md:flex-none md:flex-row md:flex-wrap md:items-end md:gap-2">
+                                <div className="flex min-w-0 shrink-0 flex-col gap-1">
+                                    <div className="flex flex-wrap items-center gap-1.5 md:min-h-8">
                                         <span className="text-xs font-medium text-muted-foreground">
                                             {p('book_code')}
                                         </span>
                                         <Badge
                                             variant="outline"
+                                            className="shrink-0"
                                             data-testid="consolidation-run-book-code"
                                         >
                                             {bookLabel(activeRunBookCode)}
@@ -221,7 +222,7 @@ export default function ConsolidationReportPage() {
                                         <SelectTrigger
                                             aria-label={p('book_code')}
                                             data-testid="consolidation-book-code-filter"
-                                            className="w-full md:w-40"
+                                            className="w-full whitespace-nowrap md:w-auto md:min-w-[220px]"
                                         >
                                             <SelectValue
                                                 placeholder={p(
@@ -241,22 +242,24 @@ export default function ConsolidationReportPage() {
                                         </SelectContent>
                                     </Select>
                                 </div>
-                                <ConsolidationRunToolbar
-                                    run={run}
-                                    canManage={canManage}
-                                    busy={busy}
-                                    exporting={exporting}
-                                    onManualEliminations={() =>
-                                        setEliminationDialogOpen(true)
-                                    }
-                                    onRecompute={() =>
-                                        actions.recomputeRun.mutate()
-                                    }
-                                    onLock={() => setLockConfirmOpen(true)}
-                                    onExport={(format) =>
-                                        exportData({ format, statement })
-                                    }
-                                />
+                                <div className="min-w-0 md:min-w-[340px] md:flex-1">
+                                    <ConsolidationRunToolbar
+                                        run={run}
+                                        canManage={canManage}
+                                        busy={busy}
+                                        exporting={exporting}
+                                        onManualEliminations={() =>
+                                            setEliminationDialogOpen(true)
+                                        }
+                                        onRecompute={() =>
+                                            actions.recomputeRun.mutate()
+                                        }
+                                        onLock={() => setLockConfirmOpen(true)}
+                                        onExport={(format) =>
+                                            exportData({ format, statement })
+                                        }
+                                    />
+                                </div>
                             </div>
                         )}
                     </ConsolidationRunSelector>

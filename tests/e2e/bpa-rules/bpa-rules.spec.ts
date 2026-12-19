@@ -17,21 +17,25 @@ const SEEDED_RULES = [
     {
         name: 'Notifikasi Faktur Pemasok Bernilai Besar',
         event: 'supplier_bill.confirmed',
+        eventLabel: 'Supplier bill confirmed',
         active: true,
     },
     {
         name: 'Eskalasi Persediaan di Bawah Titik Pesan Ulang',
         event: 'stock.below_reorder',
+        eventLabel: 'Stock below reorder point',
         active: true,
     },
     {
         name: 'Peringatan Varians 3-Way Match',
         event: 'supplier_bill.match_exception',
+        eventLabel: 'Supplier bill match exception',
         active: true,
     },
     {
         name: 'Tindak Lanjut Pesanan Penjualan Terkonfirmasi',
         event: 'sales_order.confirmed',
+        eventLabel: 'Sales order confirmed',
         active: false,
     },
 ] as const;
@@ -162,9 +166,14 @@ for (const scheme of ['light', 'dark'] as const) {
                     .getByRole('row')
                     .filter({ hasText: rule.name });
                 await expect(row).toBeVisible();
+                const eventBadge = row.getByTitle(rule.event, {
+                    exact: true,
+                });
+                await expect(eventBadge).toBeVisible();
+                await expect(eventBadge).toHaveText(rule.eventLabel);
                 await expect(
-                    row.getByText(rule.event, { exact: true }).first(),
-                ).toBeVisible();
+                    row.getByText(rule.event, { exact: true }),
+                ).toHaveCount(0);
                 await expect(
                     row.getByText(rule.active ? 'Active' : 'Inactive', {
                         exact: true,
@@ -339,8 +348,14 @@ test.describe('BPA rules desktop 1440x900 create/edit/delete', () => {
             .filter({ hasText: CREATED_RULE_NAME });
         await expect(row).toBeVisible();
         await expect(
-            row.getByText('supplier_bill.confirmed', { exact: true }).first(),
+            row.getByText('Supplier bill confirmed', { exact: true }).first(),
         ).toBeVisible();
+        await expect(
+            row.getByTitle('supplier_bill.confirmed', { exact: true }),
+        ).toBeVisible();
+        await expect(
+            row.getByText('supplier_bill.confirmed', { exact: true }),
+        ).toHaveCount(0);
         await expect(row.getByText('Active', { exact: true })).toBeVisible();
 
         await row.getByRole('button', { name: 'Actions' }).click();
@@ -465,9 +480,15 @@ for (const scheme of ['light', 'dark'] as const) {
             await expect(seededCard).toBeVisible();
             await expect(
                 seededCard
-                    .getByText(SEEDED_RULES[0].event, { exact: true })
+                    .getByText(SEEDED_RULES[0].eventLabel, { exact: true })
                     .first(),
             ).toBeVisible();
+            await expect(
+                seededCard.getByTitle(SEEDED_RULES[0].event, { exact: true }),
+            ).toBeVisible();
+            await expect(
+                seededCard.getByText(SEEDED_RULES[0].event, { exact: true }),
+            ).toHaveCount(0);
             await expect(
                 seededCard.getByText('Active', { exact: true }),
             ).toBeVisible();
