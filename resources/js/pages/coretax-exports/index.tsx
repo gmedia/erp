@@ -8,7 +8,11 @@ import {
 import { PageHeader } from '@/components/common/PageHeader';
 import { LabelText, TranslatedText } from '@/components/common/TranslatedText';
 import { CoretaxBatchCreateDialog } from '@/components/coretax/CoretaxBatchCreateDialog';
-import { canDownloadCoretaxBatch } from '@/components/coretax/coretaxBatchGate';
+import {
+    canDownloadCoretaxBatch,
+    canValidateCoretaxBatch,
+} from '@/components/coretax/coretaxBatchGate';
+import { CoretaxSchemaValidationDialog } from '@/components/coretax/CoretaxSchemaValidationDialog';
 import { U6ApprovalDialog } from '@/components/tax/U6ApprovalDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -19,6 +23,7 @@ import { useCoretaxBatchDownload } from '@/hooks/useCoretaxBatchDownload';
 import { useCoretaxExportTemplates } from '@/hooks/useCoretaxExportTemplates';
 import { useCrudPage } from '@/hooks/useCrudPage';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useValidateCoretaxBatch } from '@/hooks/useValidateCoretaxBatch';
 import AppLayout from '@/layouts/app-layout';
 import {
     type ApproveTaxRuleU6FormData,
@@ -33,8 +38,8 @@ import {
 } from '@/utils/columns';
 import { translateOr } from '@/utils/i18nFallback';
 import { type ColumnDef } from '@tanstack/react-table';
-import { Download } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Download, FileCheck2 } from 'lucide-react';
+import { useCallback, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 
 const BATCH_ENDPOINT = '/api/coretax-exports';
@@ -81,11 +86,77 @@ function BatchDownloadButton({
     );
 }
 
+function BatchValidateButton({
+    batch,
+    disabled,
+    onValidate,
+}: Readonly<{
+    batch: CoretaxExportBatch;
+    disabled: boolean;
+    onValidate: (batch: CoretaxExportBatch) => void;
+}>) {
+    const { t } = useTranslation();
+    const enabled = canValidateCoretaxBatch(batch);
+
+    return (
+        <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            disabled={disabled || !enabled}
+            onClick={() => onValidate(batch)}
+            aria-label={translateOr(
+                t,
+                'coretax_export.validate_action',
+                'Validate XML schema',
+            )}
+            data-testid="coretax-validate-schema"
+        >
+            <FileCheck2 className="size-4" />
+        </Button>
+    );
+}
+
 function BatchesTab() {
     const { t } = useTranslation();
     const { can } = usePermissions();
     const canCreate = can('coretax_export.create');
     const download = useCoretaxBatchDownload();
+    const {
+        mutate: validateBatch,
+        reset: resetValidation,
+        isPending: isValidationPending,
+        data: validationData,
+        error: validationError,
+    } = useValidateCoretaxBatch();
+    const [validationTarget, setValidationTarget] =
+        useState<CoretaxExportBatch | null>(null);
+
+    const handleValidate = useCallback(
+        (batch: CoretaxExportBatch) => {
+            resetValidation();
+            setValidationTarget(batch);
+            validateBatch(batch);
+        },
+        [resetValidation, validateBatch],
+    );
+
+    const handleValidationOpenChange = useCallback(
+        (open: boolean) => {
+            if (!open) {
+                setValidationTarget(null);
+                resetValidation();
+            }
+        },
+        [resetValidation],
+    );
+
+    const handleValidationRetry = useCallback(() => {
+        if (validationTarget) {
+            resetValidation();
+            validateBatch(validationTarget);
+        }
+    }, [resetValidation, validateBatch, validationTarget]);
 
     const crud = useCrudPage<CoretaxExportBatch, CoretaxExportBatchFormData>({
         entityName: 'Coretax Export Batch',
@@ -152,16 +223,30 @@ function BatchesTab() {
             {
                 id: 'download',
                 header: () => null,
+                meta: {
+                    mobile: 'detail',
+                    mobileLabel: {
+                        key: 'coretax_export.validate_actions',
+                        fallback: 'Actions',
+                    },
+                },
                 cell: ({ row }) => (
-                    <BatchDownloadButton
-                        batch={row.original}
-                        disabled={download.isPending}
-                        onDownload={(batch) => download.mutate(batch)}
-                    />
+                    <div className="flex items-center gap-1">
+                        <BatchDownloadButton
+                            batch={row.original}
+                            disabled={download.isPending}
+                            onDownload={(batch) => download.mutate(batch)}
+                        />
+                        <BatchValidateButton
+                            batch={row.original}
+                            disabled={isValidationPending}
+                            onValidate={handleValidate}
+                        />
+                    </div>
                 ),
             },
         ],
-        [download],
+        [download, handleValidate, isValidationPending],
     );
 
     const filterFields: FieldDescriptor[] = createSimpleEntityFilterFields({
@@ -194,6 +279,16 @@ function BatchesTab() {
                 onOpenChange={crud.handleFormClose}
                 onSubmit={crud.handleFormSubmit}
                 isLoading={crud.isCreating}
+            />
+
+            <CoretaxSchemaValidationDialog
+                open={validationTarget !== null}
+                onOpenChange={handleValidationOpenChange}
+                batch={validationTarget}
+                result={validationData ?? null}
+                error={validationError}
+                isLoading={isValidationPending}
+                onRetry={handleValidationRetry}
             />
         </>
     );

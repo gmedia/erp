@@ -1,6 +1,8 @@
-import { expect, Page, test } from '@playwright/test';
+import { expect, Locator, Page, test } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { apiGet, sendJson } from '../business-flows/helpers';
 import { login } from '../helpers';
+import { resolveArtisanRunner } from '../php-runner';
 
 /**
  * Ekspor Coretax (T1A-PR8, #986) dan gerbang U6. Setiap test memakai template seed yang
@@ -15,6 +17,146 @@ import { login } from '../helpers';
 const TEMPLATE_GATED = 'CTX-VAT-IN-CSV-2026';
 const TEMPLATE_APPROVE = 'CTX-BUPOT-PPH-CSV-2026';
 const CURRENT_YEAR = new Date().getFullYear();
+const VALIDATION_XML_BATCH = 'CTX-209901-E2EXML01';
+const VALIDATION_CSV_BATCH = 'CTX-209902-E2ECSV01';
+const VALIDATION_QUEUED_BATCH = 'CTX-209903-E2EQUE01';
+const VALIDATION_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<DaftarFakturPajakKeluaran xmlns="urn:djp:coretax:faktur-keluaran:2026">
+    <Header>
+        <schema_version>2026.1</schema_version>
+        <tax_period_month>1</tax_period_month>
+        <tax_period_year>2099</tax_period_year>
+        <branch_npwp>0961234567012000</branch_npwp>
+        <branch_nitku></branch_nitku>
+        <is_simulation>true</is_simulation>
+    </Header>
+    <FakturPajak>
+        <NomorFaktur>010.000-26.00000001</NomorFaktur>
+        <KodeTransaksi>010</KodeTransaksi>
+        <TanggalFaktur>2099-01-15</TanggalFaktur>
+        <NamaPembeli>PT Mitra Usaha Sejahtera</NamaPembeli>
+        <NpwpPembeli>0123456789012345</NpwpPembeli>
+        <NitkuPembeli></NitkuPembeli>
+        <Dpp>10000000.00</Dpp>
+        <Ppn>1100000.00</Ppn>
+        <PpnBm>0.00</PpnBm>
+    </FakturPajak>
+</DaftarFakturPajakKeluaran>`;
+
+interface ValidationFixture {
+    xmlUlid: string;
+    xmlBatchNumber: string;
+    csvBatchNumber: string;
+    queuedBatchNumber: string;
+}
+
+function runTinker(php: string): string {
+    const runner = resolveArtisanRunner();
+
+    return execFileSync(
+        runner.command,
+        [...runner.baseArgs, 'tinker', `--execute=${php}`],
+        { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
+    );
+}
+
+function parseLastJsonLine<T>(output: string): T {
+    const line = output
+        .split('\n')
+        .map((entry) => entry.trim())
+        .filter((entry) => entry.startsWith('{'))
+        .pop();
+
+    if (!line) {
+        throw new Error(
+            `Tinker fixture did not print JSON. Output: ${output.slice(0, 500)}`,
+        );
+    }
+
+    return JSON.parse(line) as T;
+}
+
+function createValidationFixture(): ValidationFixture {
+    const xmlBase64 = Buffer.from(VALIDATION_XML, 'utf8').toString('base64');
+    const csvBase64 = Buffer.from('Nomor Faktur,DPP,PPN\n', 'utf8').toString(
+        'base64',
+    );
+    const php = [
+        `$branch = \\App\\Models\\Branch::query()->orderBy('id')->firstOrFail();`,
+        `$xmlTemplate = \\App\\Models\\CoretaxExportTemplate::query()->where('export_type', 'vat_output_xml')->orderBy('id')->firstOrFail();`,
+        `$csvTemplate = \\App\\Models\\CoretaxExportTemplate::query()->where('export_type', 'vat_input_csv')->orderBy('id')->firstOrFail();`,
+        `$disk = \\App\\Support\\ExportStorage::privateDiskName();`,
+        `$upsert = function (string $batchNumber, int $month, string $status, $template, ?string $content, string $extension) use ($branch, $disk) {`,
+        `    $batch = \\App\\Models\\CoretaxExportBatch::query()->updateOrCreate(`,
+        `        ['batch_number' => $batchNumber],`,
+        `        [`,
+        `            'branch_id' => $branch->id,`,
+        `            'company_id' => $branch->company_id,`,
+        `            'export_type' => $template->export_type,`,
+        `            'coretax_export_template_id' => $template->id,`,
+        `            'schema_version' => $template->schema_version,`,
+        `            'tax_period_month' => $month,`,
+        `            'tax_period_year' => 2099,`,
+        `            'is_simulation' => true,`,
+        `            'record_count' => $content !== null ? 1 : 0,`,
+        `            'total_dpp_idr' => '0.00',`,
+        `            'total_tax_idr' => '0.00',`,
+        `            'status' => $status,`,
+        `            'storage_disk' => $disk,`,
+        `            'storage_path' => null,`,
+        `            'checksum_sha256' => null,`,
+        `            'consultant_signoff_ref' => null,`,
+        `            'error_message' => null,`,
+        `            'requested_by' => null,`,
+        `            'completed_at' => $status === 'completed' ? now() : null,`,
+        `        ]`,
+        `    );`,
+        `    if ($content !== null) {`,
+        `        $path = sprintf('coretax-exports/2099/%02d/%s.%s', $month, $batchNumber, $extension);`,
+        `        \\Illuminate\\Support\\Facades\\Storage::disk($disk)->put($path, $content);`,
+        `        $batch->forceFill([`,
+        `            'storage_path' => $path,`,
+        `            'checksum_sha256' => hash('sha256', $content),`,
+        `        ])->save();`,
+        `    }`,
+        `    return $batch->fresh();`,
+        `};`,
+        `$xml = $upsert('${VALIDATION_XML_BATCH}', 1, 'completed', $xmlTemplate, base64_decode('${xmlBase64}'), 'xml');`,
+        `$csv = $upsert('${VALIDATION_CSV_BATCH}', 2, 'completed', $csvTemplate, base64_decode('${csvBase64}'), 'csv');`,
+        `$queued = $upsert('${VALIDATION_QUEUED_BATCH}', 3, 'queued', $xmlTemplate, null, 'xml');`,
+        `echo json_encode([`,
+        `    'xmlUlid' => $xml->ulid,`,
+        `    'xmlBatchNumber' => $xml->batch_number,`,
+        `    'csvBatchNumber' => $csv->batch_number,`,
+        `    'queuedBatchNumber' => $queued->batch_number,`,
+        `]) . PHP_EOL;`,
+    ].join('\n');
+
+    return parseLastJsonLine<ValidationFixture>(runTinker(php));
+}
+
+function batchContainer(page: Page, batchNumber: string): Locator {
+    return page
+        .locator('tbody tr, [data-testid="mobile-card"]')
+        .filter({ hasText: batchNumber })
+        .first();
+}
+
+function validateButton(page: Page, batchNumber: string): Locator {
+    return batchContainer(page, batchNumber).getByTestId(
+        'coretax-validate-schema',
+    );
+}
+
+async function gotoBatches(page: Page): Promise<void> {
+    const listResponse = page.waitForResponse(
+        (response) =>
+            new URL(response.url()).pathname === '/api/coretax-exports' &&
+            response.request().method() === 'GET',
+    );
+    await page.goto('/coretax-exports');
+    expect((await listResponse).status()).toBe(200);
+}
 
 interface TemplateRow {
     ulid: string;
@@ -253,5 +395,109 @@ test.describe('Ekspor Coretax: persetujuan U6 templat', () => {
                     (await findTemplate(page, TEMPLATE_APPROVE)).is_u6_approved,
             )
             .toBe(true);
+    });
+});
+
+test.describe('Ekspor Coretax: validasi skema XML', () => {
+    let fixture: ValidationFixture;
+
+    test.beforeAll(() => {
+        fixture = createValidationFixture();
+    });
+
+    test('batch XML selesai membuka dialog validasi dan memanggil endpoint ULID', async ({
+        page,
+    }) => {
+        await loginIndonesian(page);
+        await gotoBatches(page);
+
+        const button = validateButton(page, fixture.xmlBatchNumber);
+        await expect(button).toBeEnabled();
+
+        const validateResponse = page.waitForResponse(
+            (response) =>
+                response.request().method() === 'POST' &&
+                new URL(response.url()).pathname ===
+                    `/api/coretax-exports/${fixture.xmlUlid}/validate`,
+        );
+        await button.click();
+        expect((await validateResponse).status()).toBe(200);
+
+        const dialog = page.getByTestId('coretax-validation-dialog');
+        await expect(dialog).toBeVisible();
+        await expect(dialog.getByText(fixture.xmlBatchNumber)).toBeVisible();
+        await expect(dialog.getByText('vat_output_xml.xsd')).toBeVisible();
+        await expect(
+            dialog.getByTestId('coretax-validation-status'),
+        ).toHaveText('XML valid sesuai skema');
+
+        await dialog
+            .locator('[data-slot="dialog-footer"]')
+            .getByRole('button', { name: 'Tutup' })
+            .click();
+        await expect(dialog).toBeHidden();
+    });
+
+    test('dialog validasi XML responsif di viewport 390px dengan locale id', async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.addInitScript(() =>
+            localStorage.setItem('app_locale', 'id'),
+        );
+        await login(page, undefined, undefined, { requireDashboard: false });
+        await gotoBatches(page);
+
+        const button = validateButton(page, fixture.xmlBatchNumber);
+        await expect(button).toBeEnabled();
+
+        const validateResponse = page.waitForResponse(
+            (response) =>
+                response.request().method() === 'POST' &&
+                new URL(response.url()).pathname ===
+                    `/api/coretax-exports/${fixture.xmlUlid}/validate`,
+        );
+        await button.click();
+        expect((await validateResponse).status()).toBe(200);
+
+        const dialog = page.getByTestId('coretax-validation-dialog');
+        await expect(dialog).toBeVisible();
+        await expect(
+            dialog.getByRole('heading', { name: 'Validasi skema XML Coretax' }),
+        ).toBeVisible();
+        await expect(dialog.getByText('vat_output_xml.xsd')).toBeVisible();
+        await expect(
+            dialog.getByTestId('coretax-validation-status'),
+        ).toBeVisible();
+
+        const dialogBox = await dialog.boundingBox();
+        expect(dialogBox?.width ?? 0).toBeLessThanOrEqual(390);
+        const dialogOverflow = await dialog.evaluate(
+            (element) => element.scrollWidth - element.clientWidth,
+        );
+        expect(dialogOverflow).toBeLessThanOrEqual(1);
+        const pageOverflow = await page.evaluate(
+            () =>
+                document.documentElement.scrollWidth -
+                document.documentElement.clientWidth,
+        );
+        expect(pageOverflow).toBeLessThanOrEqual(1);
+    });
+
+    test('batch CSV dan batch XML belum selesai menonaktifkan tombol validasi', async ({
+        page,
+    }) => {
+        await loginIndonesian(page);
+        await gotoBatches(page);
+
+        await expect(
+            validateButton(page, fixture.xmlBatchNumber),
+        ).toBeEnabled();
+        await expect(
+            validateButton(page, fixture.csvBatchNumber),
+        ).toBeDisabled();
+        await expect(
+            validateButton(page, fixture.queuedBatchNumber),
+        ).toBeDisabled();
     });
 });
