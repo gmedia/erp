@@ -1,0 +1,329 @@
+<?php
+
+use Illuminate\Support\Facades\File;
+use Symfony\Component\Process\ExecutableFinder;
+use Symfony\Component\Process\Process;
+use Symfony\Component\Yaml\Yaml;
+
+uses()->group('operations');
+
+const PRODUCTION_COMPOSE_RELATIVE_PATH = 'docker/compose/docker-compose.prod.yml';
+const PRODUCTION_NGINX_RELATIVE_PATH = 'docker/compose/nginx-prod.conf';
+const PRODUCTION_ENV_EXAMPLE_RELATIVE_PATH = '.env.production.example';
+const PRODUCTION_INSTALL_DOC_RELATIVE_PATH = 'docs/operations/on-premise-production-install.md';
+
+/**
+ * @return array<string, mixed>
+ */
+function productionDeploymentCompose(): array
+{
+    $path = base_path(PRODUCTION_COMPOSE_RELATIVE_PATH);
+
+    expect(File::exists($path))->toBeTrue();
+
+    $parsed = Yaml::parseFile($path);
+
+    expect($parsed)->toBeArray()
+        ->and($parsed['services'] ?? null)->toBeArray();
+
+    return $parsed;
+}
+
+/**
+ * @return array<string, string>
+ */
+function productionDeploymentEnvExample(): array
+{
+    $path = base_path(PRODUCTION_ENV_EXAMPLE_RELATIVE_PATH);
+
+    expect(File::exists($path))->toBeTrue();
+
+    $env = [];
+
+    foreach (preg_split('/\R/', File::get($path)) ?: [] as $line) {
+        if (preg_match('/^[A-Z0-9_]+=/', $line) !== 1) {
+            continue;
+        }
+
+        [$key, $value] = explode('=', $line, 2);
+        $env[$key] = $value;
+    }
+
+    return $env;
+}
+
+test('compose produksi mem-parse dan memuat seluruh service dengan image yang dipin', function () {
+    $compose = productionDeploymentCompose();
+    $services = $compose['services'];
+
+    foreach (['app-1', 'app-2', 'nginx', 'queue', 'scheduler', 'assistant-queue', 'mariadb', 'valkey', 'minio'] as $service) {
+        expect($services)->toHaveKey($service);
+    }
+
+    expect($services['assistant-queue']['profiles'] ?? null)->toBe(['assistant']);
+
+    $appImage = '${APP_IMAGE:-ghcr.io/' . 'gmedia/erp/app:v3.1.0}';
+
+    foreach (['app-1', 'app-2', 'queue', 'scheduler', 'assistant-queue'] as $appService) {
+        expect($services[$appService]['image'] ?? null)->toBe($appImage, $appService);
+    }
+
+    expect($services['nginx']['image'] ?? null)->toBe('nginx:1.27-alpine')
+        ->and($services['mariadb']['image'] ?? null)->toBe('mariadb:11.4')
+        ->and($services['valkey']['image'] ?? null)->toBe('valkey/valkey:alpine')
+        ->and($services['minio']['image'] ?? null)->toBe('pgsty/minio:RELEASE.2026-08-04T00-00-00Z');
+});
+
+test('compose produksi menegakkan invarian keamanan jaringan, migrasi, dan kredensial', function () {
+    $compose = productionDeploymentCompose();
+    $services = $compose['services'];
+    $raw = File::get(base_path(PRODUCTION_COMPOSE_RELATIVE_PATH));
+
+    $appServices = ['app-1', 'app-2', 'queue', 'scheduler', 'assistant-queue'];
+
+    foreach ($appServices as $name) {
+        expect($services[$name]['environment']['RUN_MIGRATIONS'] ?? null)
+            ->toBe('false', "{$name} harus meng-hardcode RUN_MIGRATIONS false");
+        expect(array_key_exists('ports', $services[$name]))->toBeFalse("{$name} tidak boleh mem-publish port");
+    }
+
+    expect(substr_count($raw, 'RUN_MIGRATIONS: "false"'))->toBe(count($appServices));
+
+    foreach (['mariadb', 'valkey', 'minio'] as $statefulService) {
+        expect(array_key_exists('ports', $services[$statefulService]))->toBeFalse("{$statefulService} tidak boleh mem-publish port");
+    }
+
+    $publishingServices = [];
+
+    foreach ($services as $name => $service) {
+        if (isset($service['ports']) && $service['ports'] !== []) {
+            $publishingServices[] = $name;
+        }
+    }
+
+    expect($publishingServices)->toBe(['nginx']);
+
+    $nginxPorts = $services['nginx']['ports'];
+    expect($nginxPorts)->not->toBeEmpty();
+
+    foreach ($nginxPorts as $port) {
+        $portString = is_array($port) ? (string) ($port['published'] ?? '') : (string) $port;
+
+        expect($portString)->toMatch(
+            '/^\$\{HOST_IP:-127\.0\.0\.1\}:\$\{(?:HTTP_PORT:-8080|HTTPS_PORT:-8443)\}:(?:80|443)$/'
+        );
+    }
+
+    expect($raw)->not->toContain('MYSQL_ALLOW_EMPTY_PASSWORD')
+        ->and($raw)->not->toContain('MYSQL_ROOT_HOST');
+
+    $mariadbEnv = $services['mariadb']['environment'];
+    expect($mariadbEnv['MARIADB_ROOT_PASSWORD'] ?? null)->toContain('${DB_ROOT_PASSWORD:?')
+        ->and($mariadbEnv['MARIADB_PASSWORD'] ?? null)->toContain('${DB_PASSWORD:?');
+
+    $valkeyCommand = $services['valkey']['command'] ?? '';
+    $valkeyCommandString = is_array($valkeyCommand) ? implode(' ', $valkeyCommand) : (string) $valkeyCommand;
+
+    expect($valkeyCommandString)->toContain('--requirepass')
+        ->and($valkeyCommandString)->toContain('${REDIS_PASSWORD:?REDIS_PASSWORD is required}');
+
+    foreach (['mariadb', 'valkey', 'minio', 'app-1', 'app-2', 'nginx'] as $healthcheckedService) {
+        expect($services[$healthcheckedService]['healthcheck']['test'] ?? null)
+            ->not->toBeEmpty("{$healthcheckedService} wajib memiliki healthcheck");
+    }
+
+    expect(implode(' ', (array) $services['app-1']['healthcheck']['test']))->toContain('http://127.0.0.1/up')
+        ->and(implode(' ', (array) $services['app-2']['healthcheck']['test']))->toContain('http://127.0.0.1/up')
+        ->and(implode(' ', (array) $services['nginx']['healthcheck']['test']))->toContain('/nginx-health');
+});
+
+test('konfigurasi nginx produksi aman dan tidak membocorkan upstream internal', function () {
+    $path = base_path(PRODUCTION_NGINX_RELATIVE_PATH);
+
+    expect(File::exists($path))->toBeTrue();
+
+    $contents = File::get($path);
+
+    foreach ([
+        'upstream octane_app',
+        'server app-1:80',
+        'server app-2:80',
+        'server_tokens off;',
+        'add_header X-Content-Type-Options "nosniff" always;',
+        'add_header X-Frame-Options "DENY" always;',
+        'add_header Referrer-Policy "strict-origin-when-cross-origin" always;',
+        'location = /nginx-health',
+        'return 200 "ok\n";',
+        'client_max_body_size 64m;',
+        'proxy_set_header Host $http_host;',
+        'X-Forwarded-For',
+        'X-Forwarded-Proto',
+    ] as $needle) {
+        expect($contents)->toContain($needle);
+    }
+
+    expect($contents)->not->toContain('X-Octane-Upstream')
+        ->and($contents)->not->toMatch('/add_header\s+Content-Security-Policy/i');
+});
+
+test('.env.production.example netral dan memuat konfigurasi produksi wajib', function () {
+    $path = base_path(PRODUCTION_ENV_EXAMPLE_RELATIVE_PATH);
+
+    expect(File::exists($path))->toBeTrue();
+
+    $contents = File::get($path);
+    $env = productionDeploymentEnvExample();
+
+    expect($env['APP_ENV'] ?? null)->toBe('production')
+        ->and($env['APP_DEBUG'] ?? null)->toBe('false')
+        ->and($env['HOST_IP'] ?? null)->toBe('127.0.0.1')
+        ->and($env['RUN_MIGRATIONS'] ?? null)->toBe('false')
+        ->and($env['QUEUE_CONNECTION'] ?? null)->toBe('redis')
+        ->and($env['SESSION_DRIVER'] ?? null)->toBe('redis')
+        ->and($env['CACHE_STORE'] ?? null)->toBe('redis')
+        ->and($env['EXPORT_DISK'] ?? null)->toBe('s3')
+        ->and($env['OTEL_ENABLED'] ?? null)->toBe('false')
+        ->and($env['BACKUP_ARCHIVE_PASSWORD'] ?? null)->toBe('CHANGE_ME_BACKUP_ENCRYPTION_KEY')
+        ->and(array_key_exists('APP_KEY', $env))->toBeTrue()
+        ->and($env['APP_KEY'])->toBe('');
+
+    expect($contents)->toContain('erp.example.com')
+        ->and($contents)->toContain('admin@example.com');
+
+    foreach (['g' . 'media', 'dok' . 'fin', 'dok' . 'pos'] as $brand) {
+        expect(stripos($contents, $brand))->toBeFalse("Forbidden brand string found: {$brand}");
+    }
+});
+
+test('script ops lolos bash -n serta mematuhi aturan migrasi, seed, dan rahasia', function () {
+    $installPath = base_path('scripts/ops/install-onprem.sh');
+    $drillPath = base_path('scripts/ops/backup-restore-drill.sh');
+
+    foreach ([$installPath, $drillPath] as $path) {
+        expect(File::exists($path))->toBeTrue()
+            ->and(is_executable($path))->toBeTrue("Script tidak executable: {$path}");
+    }
+
+    $bash = (new ExecutableFinder)->find('bash');
+
+    if ($bash === null) {
+        $this->markTestSkipped('bash tidak tersedia di environment ini.');
+    }
+
+    $process = new Process([$bash, '-n', $installPath, $drillPath]);
+    $process->run();
+
+    expect($process->getExitCode())->toBe(0, $process->getErrorOutput() . $process->getOutput());
+
+    $install = File::get($installPath);
+
+    foreach ([
+        'set -euo pipefail',
+        'CHANGE_ME',
+        'APP_DEBUG',
+        'DB_PASSWORD',
+        'REDIS_PASSWORD',
+        'APP_KEY',
+        'migrate --force',
+        '--init-reference',
+        'PermissionSeeder',
+        'MenuSeeder',
+        'CoaSeeder',
+        'erp:doctor --strict',
+        '/up',
+    ] as $needle) {
+        expect($install)->toContain($needle);
+    }
+
+    foreach (['migrate:fresh', 'DatabaseSeeder', '--seed', 'set -x'] as $forbidden) {
+        expect($install)->not->toContain($forbidden);
+    }
+
+    expect($install)->not->toContain('cat "$ENV_FILE"');
+
+    $drill = File::get($drillPath);
+
+    foreach ([
+        'set -euo pipefail',
+        'MYSQL_PWD',
+        'DRILL_ENC_PASS',
+        'openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -pass env:DRILL_ENC_PASS',
+        '^[a-zA-Z0-9_]+$',
+        'DRILL_DB',
+        'DB_DATABASE',
+        'erp_restore_drill',
+        'chmod 700',
+        'mktemp -d',
+        'trap',
+        'EXIT',
+        'INT',
+        'TERM',
+        '--host',
+        'MYSQL_HOST',
+        'information_schema.tables',
+        'migrations',
+    ] as $needle) {
+        expect($drill)->toContain($needle);
+    }
+
+    foreach (['set -x', '7z', 'migrate:fresh', 'DatabaseSeeder'] as $forbidden) {
+        expect($drill)->not->toContain($forbidden);
+    }
+
+    expect($drill)->not->toContain('-p$')
+        ->and($drill)->not->toMatch('/\s-k\s/')
+        ->and($drill)->toContain('DRILL_DB harus berbeda dari DB_DATABASE')
+        ->and($drill)->toContain('validate_identifier "$DRILL_DB" "DRILL_DB"');
+});
+
+test('dokumen instalasi produksi on-premise lengkap, netral, dan semua tautan valid', function () {
+    $path = base_path(PRODUCTION_INSTALL_DOC_RELATIVE_PATH);
+
+    expect(File::exists($path))->toBeTrue();
+
+    $contents = File::get($path);
+
+    foreach ([
+        'install-onprem.sh',
+        '--init-reference',
+        'backup-restore-drill.sh',
+        '--encrypt',
+        'TLS',
+        'X-Forwarded-Proto',
+        'HOST_IP',
+        'RUN_MIGRATIONS',
+        'Upgrade Tanpa Downtime',
+        'migrate --force',
+        'APP_IMAGE',
+        'erp.example.com',
+    ] as $needle) {
+        expect($contents)->toContain($needle);
+    }
+
+    foreach (['g' . 'media', 'dok' . 'fin', 'dok' . 'pos'] as $brand) {
+        expect(stripos($contents, $brand))->toBeFalse("Forbidden brand string found: {$brand}");
+    }
+
+    preg_match_all('/(?<!!)\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/', $contents, $matches);
+
+    $base = dirname($path);
+    $missing = [];
+
+    foreach (array_unique($matches[1]) as $target) {
+        if (preg_match('~^(https?:|mailto:|#)~i', $target) === 1) {
+            continue;
+        }
+
+        $relative = rawurldecode((string) parse_url($target, PHP_URL_PATH));
+
+        if ($relative === '') {
+            continue;
+        }
+
+        if (! File::exists($base . DIRECTORY_SEPARATOR . $relative)) {
+            $missing[] = $target;
+        }
+    }
+
+    expect($missing)->toBe([]);
+});
