@@ -77,18 +77,24 @@ export function createBomColumns(
             {
                 id: 'active_version',
                 accessorFn: (row) => row.active_version_number ?? 0,
+                meta: { numeric: true, align: 'right' },
                 header: () => (
-                    <LabelText
-                        label={label(
-                            'page.boms.column.active_version',
-                            'Active Version',
-                        )}
-                    />
+                    <div className="text-right">
+                        <LabelText
+                            label={label(
+                                'page.boms.column.active_version',
+                                'Active Version',
+                            )}
+                        />
+                    </div>
                 ),
-                cell: ({ row }) =>
-                    row.original.active_version_number === null
-                        ? '-'
-                        : `v${row.original.active_version_number}`,
+                cell: ({ row }) => (
+                    <div className="text-right tabular-nums">
+                        {row.original.active_version_number === null
+                            ? '-'
+                            : `v${row.original.active_version_number}`}
+                    </div>
+                ),
             },
             'detail',
             label('page.boms.column.active_version', 'Active Version'),
@@ -97,20 +103,23 @@ export function createBomColumns(
             {
                 id: 'components',
                 accessorFn: (row) => findDisplayVersion(row)?.lines.length ?? 0,
+                meta: { numeric: true, align: 'right' },
                 header: () => (
-                    <LabelText
-                        label={label(
-                            'page.boms.column.components',
-                            'Components',
-                        )}
-                    />
+                    <div className="text-right">
+                        <LabelText
+                            label={label(
+                                'page.boms.column.components',
+                                'Components',
+                            )}
+                        />
+                    </div>
                 ),
                 cell: ({ row }) => (
-                    <span className="tabular-nums">
+                    <div className="text-right tabular-nums">
                         {formatNumberByRegionalSettings(
                             findDisplayVersion(row.original)?.lines.length ?? 0,
                         )}
-                    </span>
+                    </div>
                 ),
             },
             'detail',
@@ -170,7 +179,13 @@ export function createBomColumns(
                 onDelete: actions.canDelete ? actions.onDelete : undefined,
             },
             cell: ({ row }) => (
-                <BomRowActions bom={row.original} actions={actions} />
+                // Sel sticky Actions memakai hover `bg-muted` solid, sedangkan baris
+                // memakai `bg-muted/50`; lapisan tonal dalam menyamakan warna hover.
+                <div className="-mx-2 -my-1.5 bg-background">
+                    <div className="flex items-center px-2 py-1.5 group-hover:bg-muted/50 group-data-[state=selected]:bg-muted">
+                        <BomRowActions bom={row.original} actions={actions} />
+                    </div>
+                </div>
             ),
         },
     ];

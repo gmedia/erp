@@ -1,9 +1,9 @@
 'use client';
 
+import { PageBanner } from '@/components/common/PageBanner';
 import { LabelText } from '@/components/common/TranslatedText';
 import { ViewModalShell } from '@/components/common/ViewModalShell';
 import { JointOutputsPanel } from '@/components/manufacturing/JointOutputsPanel';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/contexts/i18n-context';
 import type { ProductionOrderItem } from '@/types/manufacturing-production-order';
@@ -73,7 +73,7 @@ function MaterialLines({ order }: Readonly<{ order: ProductionOrderItem }>) {
                     }}
                 />
             </h3>
-            <ul className="divide-y rounded-md border text-sm">
+            <ul className="divide-y rounded-md bg-muted/30 text-sm">
                 {order.items.map((line) => (
                     <li
                         key={line.id}
@@ -188,7 +188,6 @@ function WorkflowActions({
                             ? 'outline'
                             : 'default'
                     }
-                    className="max-sm:h-11"
                     onClick={button.onClick}
                 >
                     {t(`page.production_orders.action.${button.key}`)}
@@ -202,15 +201,14 @@ function DetailErrorAlert({ error }: Readonly<{ error: string }>) {
     const { t } = useTranslation();
 
     return (
-        <Alert
-            variant="destructive"
-            role="alert"
-            data-testid="production-order-detail-error"
-        >
-            <AlertDescription>
-                {t('page.production_orders.error.detail')} {error}
-            </AlertDescription>
-        </Alert>
+        <div data-testid="production-order-detail-error">
+            <PageBanner
+                tone="destructive"
+                title={t('page.production_orders.error.detail')}
+            >
+                {error}
+            </PageBanner>
+        </div>
     );
 }
 

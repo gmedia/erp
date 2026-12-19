@@ -91,7 +91,6 @@ export function BomLinesEditor({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="max-sm:h-11"
                     onClick={() => append(emptyBomLine(fields.length + 1))}
                 >
                     <Plus className="mr-2 h-4 w-4" />
@@ -100,7 +99,7 @@ export function BomLinesEditor({
             </div>
 
             {fields.length === 0 ? (
-                <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+                <p className="rounded-md bg-muted/30 p-3 text-sm text-muted-foreground">
                     {t('page.boms.form.lines_empty')}
                 </p>
             ) : null}
@@ -116,7 +115,7 @@ export function BomLinesEditor({
                     <div
                         key={field.id}
                         data-testid="bom-line-row"
-                        className="grid grid-cols-2 gap-3 rounded-md border p-3 md:grid-cols-6"
+                        className="grid grid-cols-2 gap-3 rounded-md bg-muted/30 p-3 md:grid-cols-6"
                     >
                         <AsyncSelectField<BomProductOption>
                             name={`lines.${index}.raw_material_id`}
@@ -207,7 +206,6 @@ export function BomLinesEditor({
                                 type="button"
                                 variant="ghost"
                                 size="icon"
-                                className="max-sm:size-11"
                                 aria-label={t('page.boms.form.remove_line', {
                                     number: String(index + 1),
                                 })}
@@ -220,7 +218,7 @@ export function BomLinesEditor({
                 );
             })}
             {typeof errors.lines?.message === 'string' ? (
-                <p className="text-sm text-destructive" role="alert">
+                <p className="text-sm text-destructive-foreground" role="alert">
                     {t(errors.lines.message)}
                 </p>
             ) : null}
