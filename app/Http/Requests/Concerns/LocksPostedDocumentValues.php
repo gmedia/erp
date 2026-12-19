@@ -9,8 +9,10 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * Mengunci item, alokasi, dan nilai dokumen yang sudah terposting (Issue #375).
  *
- * Dokumen terposting = punya journal_entry_id dan bukan draft. Nilai yang
- * berbeda dari tersimpan ditolak 422; payload identik tetap diterima.
+ * Dokumen terposting = punya journal_entry_id dan bukan draft. Dokumen yang sedang
+ * menunggu persetujuan selisih 3-way match (`pending_match_approval`) juga dikunci
+ * meski belum dijurnal agar nilai tidak dapat diubah setelah gerbang match dievaluasi.
+ * Nilai yang berbeda dari tersimpan ditolak 422; payload identik tetap diterima.
  * Perubahan status (kirim ulang, batal/void) ditangani validasi transisi.
  */
 trait LocksPostedDocumentValues
@@ -54,11 +56,18 @@ trait LocksPostedDocumentValues
 
     protected function validatePostedDocumentLock(Validator $validator, ?Model $document): void
     {
-        if ($document === null || $document->getAttribute('journal_entry_id') === null) {
+        if ($document === null) {
             return;
         }
 
-        if ($document->getAttribute('status') === 'draft') {
+        $status = $document->getAttribute('status');
+        $isPendingMatchApproval = $status === 'pending_match_approval';
+
+        if ($document->getAttribute('journal_entry_id') === null && ! $isPendingMatchApproval) {
+            return;
+        }
+
+        if ($status === 'draft') {
             return;
         }
 

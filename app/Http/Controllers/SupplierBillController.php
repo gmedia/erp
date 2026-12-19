@@ -35,6 +35,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class SupplierBillController extends Controller
 {
@@ -114,6 +115,25 @@ class SupplierBillController extends Controller
         $validated = $request->validated();
         $items = $validated['items'] ?? null;
         unset($validated['items']);
+
+        if (
+            $supplierBill->status === 'pending_match_approval'
+            && $request->hasAny([
+                'items',
+                'grand_total',
+                'subtotal',
+                'tax_amount',
+                'discount_amount',
+                'supplier_id',
+                'purchase_order_id',
+                'currency',
+                'exchange_rate',
+            ])
+        ) {
+            throw ValidationException::withMessages([
+                'status' => [__('posted_document.values_locked')],
+            ]);
+        }
 
         // Issue #375 (review #426 butir 5 & 6): bill yang sudah membawa pembayaran (partially_paid,
         // paid, overdue) dibatalkan lewat jalur ini walau jurnalnya kosong (data lama), supaya alokasi

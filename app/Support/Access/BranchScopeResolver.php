@@ -274,6 +274,18 @@ class BranchScopeResolver
             return $requestedBranchId;
         }
 
+        $employee = $user?->employee;
+
+        // Karyawan dengan riwayat employment tanpa employment aktif tidak boleh jatuh ke
+        // $requestedBranchId (unscoped). Fail closed 403 alih-alih membuka semua cabang.
+        if ($employee !== null && $this->hasTerminatedEmployment($employee)) {
+            throw ApiErrorException::translated(
+                403,
+                'permission.denied',
+                'You do not have permission to perform this action.',
+            );
+        }
+
         $userBranchId = $this->resolveUserBranchId($user);
 
         if ($userBranchId === null) {

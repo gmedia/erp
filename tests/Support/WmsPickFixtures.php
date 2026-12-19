@@ -33,6 +33,10 @@ const WMS_PICK_PERMISSIONS = [
     'warehouse_pick_wave.confirm_pick',
     'warehouse_pick_wave.confirm_sortation',
     'warehouse_pick_wave.cancel',
+    'goods_receipt.create',
+    'warehouse_putaway_rule.create',
+    'stock_adjustment.create',
+    'stock_transfer.create',
 ];
 
 /**
@@ -40,7 +44,11 @@ const WMS_PICK_PERMISSIONS = [
  */
 function wmsPickCompanyBranch(): array
 {
-    $company = Company::factory()->create(['is_default' => true]);
+    $company = Company::query()
+        ->where('is_default', true)
+        ->orderBy('id')
+        ->first()
+        ?? Company::factory()->create(['is_default' => true]);
     $branch = Branch::factory()->create(['company_id' => $company->id]);
 
     return [$company, $branch];
