@@ -2,6 +2,7 @@
     "manufacturing.by_product_exceeds_joint_pool": "By-product allocation exceeds the joint cost pool.",
     "manufacturing.invalid_output_allocation_sum": "Output allocation percentages must sum to 100.",
     "manufacturing.zero_total_output_yield": "Total output yield must be greater than zero.",
+    "manufacturing_outputs.invalid_product": "The selected product is invalid or outside your company scope.",
     "manufacturing_outputs.ui.title": "Joint Outputs",
     "manufacturing_outputs.ui.description": "Co-products and by-products from one joint production process, with shared-cost allocation.",
     "manufacturing_outputs.ui.manage": "Manage Outputs",

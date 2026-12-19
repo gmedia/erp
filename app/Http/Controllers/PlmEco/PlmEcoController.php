@@ -246,6 +246,12 @@ class PlmEcoController extends Controller
             $attributes['in_flight_wo_policy'] = (string) $attributes['in_flight_wo_policy'];
         }
 
+        $userId = Auth::id() !== null ? (int) Auth::id() : null;
+
+        if ($userId !== null) {
+            $attributes['requested_by'] = $userId;
+        }
+
         return DB::transaction(function () use ($engineeringChangeOrder, $attributes): JsonResponse {
             /** @var EngineeringChangeOrder $locked */
             $locked = EngineeringChangeOrder::query()->whereKey($engineeringChangeOrder->id)->lockForUpdate()->firstOrFail();
@@ -277,7 +283,15 @@ class PlmEcoController extends Controller
             /** @var EngineeringChangeOrder $locked */
             $locked = EngineeringChangeOrder::query()->whereKey($engineeringChangeOrder->id)->lockForUpdate()->firstOrFail();
             $this->ensureDraft($locked);
-            $locked->update(['status' => EngineeringChangeOrder::STATUS_SUBMITTED]);
+
+            $userId = Auth::id() !== null ? (int) Auth::id() : null;
+            $attributes = ['status' => EngineeringChangeOrder::STATUS_SUBMITTED];
+
+            if ($userId !== null) {
+                $attributes['requested_by'] = $userId;
+            }
+
+            $locked->update($attributes);
 
             return $this->respond($locked->refresh()->load($this->defaultRelations()));
         });
@@ -365,7 +379,7 @@ class PlmEcoController extends Controller
     {
         return [
             ...$this->defaultRelations(),
-            'impacts.productionOrder:id,ulid,order_number,status,product_id',
+            'impacts.productionOrder:id,ulid,order_number,status,product_id,branch_id',
         ];
     }
 
@@ -455,6 +469,34 @@ class PlmEcoController extends Controller
     {
         $eco->loadMissing($this->defaultRelations());
 
+        $impacts = [];
+
+        if ($eco->relationLoaded('impacts')) {
+            $allowedBranchId = $this->resolveBranchScope(null);
+            $impacts = $eco->impacts
+                ->filter(function (EngineeringChangeOrderImpact $impact) use ($allowedBranchId): bool {
+                    $order = $impact->productionOrder;
+
+                    return $allowedBranchId === null || (int) $order->branch_id === $allowedBranchId;
+                })
+                ->map(fn (EngineeringChangeOrderImpact $impact): array => [
+                    'id' => $impact->id,
+                    'ulid' => $impact->ulid,
+                    'production_order_id' => $impact->production_order_id,
+                    'disposition' => $impact->disposition,
+                    'notes' => $impact->notes,
+                    'production_order' => [
+                        'id' => $impact->productionOrder->id,
+                        'ulid' => $impact->productionOrder->ulid,
+                        'order_number' => $impact->productionOrder->order_number,
+                        'status' => $impact->productionOrder->status,
+                        'product_id' => $impact->productionOrder->product_id,
+                    ],
+                ])
+                ->values()
+                ->all();
+        }
+
         $payload = [
             'id' => $eco->id,
             'ulid' => $eco->ulid,
@@ -489,25 +531,7 @@ class PlmEcoController extends Controller
             'rejection_reason' => $eco->rejection_reason,
             'created_at' => $eco->created_at?->toIso8601String(),
             'updated_at' => $eco->updated_at?->toIso8601String(),
-            'impacts' => $eco->relationLoaded('impacts')
-                ? $eco->impacts
-                    ->map(fn (EngineeringChangeOrderImpact $impact): array => [
-                        'id' => $impact->id,
-                        'ulid' => $impact->ulid,
-                        'production_order_id' => $impact->production_order_id,
-                        'disposition' => $impact->disposition,
-                        'notes' => $impact->notes,
-                        'production_order' => [
-                            'id' => $impact->productionOrder->id,
-                            'ulid' => $impact->productionOrder->ulid,
-                            'order_number' => $impact->productionOrder->order_number,
-                            'status' => $impact->productionOrder->status,
-                            'product_id' => $impact->productionOrder->product_id,
-                        ],
-                    ])
-                    ->values()
-                    ->all()
-                : [],
+            'impacts' => $impacts,
         ];
 
         if ($withDiff) {

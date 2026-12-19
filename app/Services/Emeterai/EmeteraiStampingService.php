@@ -216,6 +216,10 @@ class EmeteraiStampingService
                     throw ApiErrorException::translated(422, 'emeterai.idempotency_conflict', 'emeterai.idempotency_conflict');
                 }
 
+                if ($allowedBranchId !== null && (int) $existing->branch_id !== $allowedBranchId) {
+                    throw new NotFoundHttpException;
+                }
+
                 return $existing->load('journals.journalEntry');
             }
         }
@@ -248,20 +252,7 @@ class EmeteraiStampingService
             throw ApiErrorException::translated(422, 'emeterai.document_ineligible', 'emeterai.document_ineligible');
         }
 
-        $alreadyStamped = DocumentStamp::query()
-            ->where('company_id', $companyId)
-            ->where('stampable_type', $type)
-            ->where('stampable_id', $document->getKey())
-            ->whereIn('status', [DocumentStamp::STATUS_DRAFT, DocumentStamp::STATUS_STAMPED])
-            ->exists();
-
-        if ($alreadyStamped) {
-            throw ApiErrorException::translated(422, 'emeterai.document_ineligible', 'emeterai.document_ineligible');
-        }
-
         $documentDate = $this->documentDate($document);
-        $nominalIdr = $this->nominalIdr($document);
-        $isMandatory = bccomp($nominalIdr, (string) $config->threshold_amount_idr, 4) > 0;
         $endpoint = trim((string) ($config->endpoint_url ?? ''));
 
         if ($endpoint === '') {
@@ -280,8 +271,40 @@ class EmeteraiStampingService
         $idempotencyKey = $clientKey ?? (string) Str::ulid();
         $sourceDisk = PromoteChunkedUploadAction::diskFor(self::PURPOSE);
 
-        /** @var array{stamp: DocumentStamp, source: string} $promoted */
-        $promoted = DB::transaction(function () use ($data, $config, $document, $type, $branchId, $companyId, $documentDate, $nominalIdr, $isMandatory, $idempotencyKey, $sourceDisk): array {
+        /** @var array{stamp: DocumentStamp, source: string, document: Model} $promoted */
+        $promoted = DB::transaction(function () use ($data, $config, $document, $type, $allowedBranchId, $companyId, $idempotencyKey, $sourceDisk): array {
+            /** @var Model|null $lockedDocument */
+            $lockedDocument = $type::query()->whereKey((int) $document->getKey())->lockForUpdate()->first();
+
+            if ($lockedDocument === null || $this->documentCompanyId($lockedDocument) !== $companyId) {
+                throw ApiErrorException::translated(422, 'emeterai.document_ineligible', 'emeterai.document_ineligible');
+            }
+
+            $lockedBranchId = $this->documentBranchId($lockedDocument);
+
+            if ($lockedBranchId === null) {
+                throw ApiErrorException::translated(422, 'emeterai.branch_required', 'emeterai.branch_required');
+            }
+
+            if ($allowedBranchId !== null && $lockedBranchId !== $allowedBranchId) {
+                throw new NotFoundHttpException;
+            }
+
+            $alreadyStamped = DocumentStamp::query()
+                ->where('company_id', $companyId)
+                ->where('stampable_type', $type)
+                ->where('stampable_id', (int) $lockedDocument->getKey())
+                ->whereIn('status', [DocumentStamp::STATUS_DRAFT, DocumentStamp::STATUS_STAMPED])
+                ->exists();
+
+            if ($alreadyStamped) {
+                throw ApiErrorException::translated(422, 'emeterai.document_ineligible', 'emeterai.document_ineligible');
+            }
+
+            $lockedDate = $this->documentDate($lockedDocument);
+            $lockedNominal = $this->nominalIdr($lockedDocument);
+            $lockedMandatory = bccomp($lockedNominal, (string) $config->threshold_amount_idr, 4) > 0;
+
             $sourcePath = $this->promoteUpload->execute((string) ($data['upload_id'] ?? ''), self::PURPOSE);
             $sourceContent = Storage::disk($sourceDisk)->get($sourcePath);
 
@@ -293,14 +316,14 @@ class EmeteraiStampingService
 
             $stamp = DocumentStamp::query()->create([
                 'company_id' => $companyId,
-                'branch_id' => $branchId,
+                'branch_id' => $lockedBranchId,
                 'stampable_type' => $type,
-                'stampable_id' => (int) $document->getKey(),
-                'document_number' => Str::limit($this->documentNumber($document), 80, ''),
-                'document_date' => $documentDate,
-                'nominal_amount_idr' => $nominalIdr,
+                'stampable_id' => (int) $lockedDocument->getKey(),
+                'document_number' => Str::limit($this->documentNumber($lockedDocument), 80, ''),
+                'document_date' => $lockedDate,
+                'nominal_amount_idr' => $lockedNominal,
                 'stamp_duty_amount_idr' => (string) $config->stamp_duty_amount_idr,
-                'is_mandatory_by_threshold' => $isMandatory,
+                'is_mandatory_by_threshold' => $lockedMandatory,
                 'status' => DocumentStamp::STATUS_DRAFT,
                 'accounting_status' => DocumentStamp::ACCOUNTING_NOT_APPLICABLE,
                 'idempotency_key' => $idempotencyKey,
@@ -309,11 +332,12 @@ class EmeteraiStampingService
                 'source_pdf_sha256' => hash('sha256', $sourceContent),
             ]);
 
-            return ['stamp' => $stamp, 'source' => $sourceContent];
+            return ['stamp' => $stamp, 'source' => $sourceContent, 'document' => $lockedDocument];
         });
 
         $stamp = $promoted['stamp'];
         $sourceContent = $promoted['source'];
+        $document = $promoted['document'];
 
         try {
             $response = $this->postToGateway($target, $config, $stamp, $document, $sourceContent);
