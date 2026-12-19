@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers\IcInventoryEliminations;
 
+use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
+use App\Models\Company;
 use App\Models\FiscalYear;
 use App\Models\IntercompanyInventoryLotLedger;
+use App\Models\Product;
+use App\Services\Consolidation\ConsolidationGroupResolver;
 use App\Services\IcInventoryEliminations\IcInventoryProfitEliminator;
 use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -95,19 +99,26 @@ class IcInventoryEliminationController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate($this->rulesFor($request));
+        $companyId = $this->activeCompanyId($request);
         $sellerId = (int) $validated['seller_company_id'];
         $buyerId = (int) $validated['buyer_company_id'];
+        $productId = (int) $validated['product_id'];
 
         if ($sellerId === $buyerId) {
             throw $this->sameCompanyError();
         }
 
-        $this->assertUniqueLot($validated, null);
+        $this->assertProductInScope($productId, $sellerId, $buyerId, $companyId);
+        $this->assertQuantityOnHandWithinTransferred(
+            (string) $validated['quantity_on_hand'],
+            (string) $validated['quantity_transferred'],
+        );
+        $this->assertUniqueLot($validated, null, null, $companyId);
 
         try {
             $lot = IntercompanyInventoryLotLedger::query()->create([
                 ...$validated,
-                'parent_company_id' => $this->activeCompanyId($request),
+                'parent_company_id' => $companyId,
                 'created_by' => Auth::id(),
             ]);
         } catch (UniqueConstraintViolationException) {
@@ -123,18 +134,31 @@ class IcInventoryEliminationController extends Controller
         $this->abortIfLocked($icInventoryLotLedger);
 
         $validated = $request->validate($this->rulesFor($request, $icInventoryLotLedger));
+        $companyId = $this->activeCompanyId($request);
         $sellerId = isset($validated['seller_company_id'])
             ? (int) $validated['seller_company_id']
             : (int) $icInventoryLotLedger->seller_company_id;
         $buyerId = isset($validated['buyer_company_id'])
             ? (int) $validated['buyer_company_id']
             : (int) $icInventoryLotLedger->buyer_company_id;
+        $productId = isset($validated['product_id'])
+            ? (int) $validated['product_id']
+            : (int) $icInventoryLotLedger->product_id;
 
         if ($sellerId === $buyerId) {
             throw $this->sameCompanyError();
         }
 
-        $this->assertUniqueLot($validated, (int) $icInventoryLotLedger->id, $icInventoryLotLedger);
+        $this->assertProductInScope($productId, $sellerId, $buyerId, $companyId);
+        $this->assertQuantityOnHandWithinTransferred(
+            isset($validated['quantity_on_hand'])
+                ? (string) $validated['quantity_on_hand']
+                : (string) $icInventoryLotLedger->quantity_on_hand,
+            isset($validated['quantity_transferred'])
+                ? (string) $validated['quantity_transferred']
+                : (string) $icInventoryLotLedger->quantity_transferred,
+        );
+        $this->assertUniqueLot($validated, (int) $icInventoryLotLedger->id, $icInventoryLotLedger, $companyId);
 
         try {
             $icInventoryLotLedger->update($validated);
@@ -178,10 +202,11 @@ class IcInventoryEliminationController extends Controller
     {
         $presence = $lot === null ? ['required'] : ['sometimes', 'required'];
         $decimalRules = ['bail', ...$presence, 'numeric', 'decimal:0,4', self::DECIMAL_15_4_REGEX];
+        $companyRule = $this->companyInGroupRule($this->activeCompanyId($request));
 
         return [
-            'seller_company_id' => ['bail', ...$presence, $this->plainIdRule(), 'integer', 'exists:companies,id'],
-            'buyer_company_id' => ['bail', ...$presence, $this->plainIdRule(), 'integer', 'exists:companies,id'],
+            'seller_company_id' => ['bail', ...$presence, $this->plainIdRule(), $companyRule],
+            'buyer_company_id' => ['bail', ...$presence, $this->plainIdRule(), $companyRule],
             'product_id' => ['bail', ...$presence, $this->plainIdRule(), 'integer', 'exists:products,id'],
             'lot_code' => ['bail', ...$presence, 'string', 'max:80'],
             'transfer_reference' => ['bail', ...$presence, 'string', 'max:80'],
@@ -191,8 +216,85 @@ class IcInventoryEliminationController extends Controller
             'seller_unit_cost_functional' => [...$decimalRules, 'gte:0'],
             'buyer_unit_cost_functional' => [...$decimalRules, 'gte:0'],
             'notes' => ['nullable', 'string', 'max:2000'],
-            'locked_consolidation_run_id' => ['bail', 'nullable', $this->plainIdRule(), 'integer', 'exists:consolidation_runs,id'],
         ];
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function groupCompanyIds(int $companyId): array
+    {
+        $rootId = $companyId;
+        $visited = [];
+
+        while (! isset($visited[$rootId])) {
+            $visited[$rootId] = true;
+            $parentId = Company::query()->whereKey($rootId)->value('parent_company_id');
+
+            if ($parentId === null) {
+                break;
+            }
+
+            $rootId = (int) $parentId;
+        }
+
+        $ids = [$companyId => true];
+        $root = Company::query()->find($rootId);
+
+        if ($root !== null) {
+            foreach (app(ConsolidationGroupResolver::class)->resolve($root) as $entry) {
+                $ids[(int) $entry['company']->id] = true;
+            }
+        }
+
+        return array_map(intval(...), array_keys($ids));
+    }
+
+    private function companyInGroupRule(int $companyId): Closure
+    {
+        $allowed = $this->groupCompanyIds($companyId);
+
+        return function (string $attribute, mixed $value, Closure $fail) use ($allowed): void {
+            $id = $this->plainId($value);
+
+            if ($id === null || ! in_array($id, $allowed, true)) {
+                $fail(__('company.invalid_id', ['attribute' => $attribute]));
+            }
+        };
+    }
+
+    private function assertProductInScope(int $productId, int $sellerId, int $buyerId, int $companyId): void
+    {
+        $product = Product::query()->find($productId);
+
+        if ($product === null) {
+            throw ValidationException::withMessages([
+                'product_id' => [__('company.invalid_id', ['attribute' => 'product_id'])],
+            ]);
+        }
+
+        $productCompanyId = $product->getAttribute('company_id');
+        $defaultCompanyId = app(CompanyScopeResolver::class)->defaultCompanyId();
+        $allowedCompanyIds = [$sellerId, $buyerId, $companyId];
+
+        if ($defaultCompanyId !== null) {
+            $allowedCompanyIds[] = $defaultCompanyId;
+        }
+
+        if ($productCompanyId !== null && ! in_array((int) $productCompanyId, $allowedCompanyIds, true)) {
+            throw ValidationException::withMessages([
+                'product_id' => [__('company.invalid_id', ['attribute' => 'product_id'])],
+            ]);
+        }
+    }
+
+    private function assertQuantityOnHandWithinTransferred(string $quantityOnHand, string $quantityTransferred): void
+    {
+        if (bccomp($quantityOnHand, $quantityTransferred, 4) > 0) {
+            throw ValidationException::withMessages([
+                'quantity_on_hand' => [__('stock_transfer.qty_received_exceeds')],
+            ]);
+        }
     }
 
     private function plainIdRule(): Closure
@@ -220,8 +322,12 @@ class IcInventoryEliminationController extends Controller
     /**
      * @param  array<string, mixed>  $validated
      */
-    private function assertUniqueLot(array $validated, ?int $ignoreId, ?IntercompanyInventoryLotLedger $current = null): void
-    {
+    private function assertUniqueLot(
+        array $validated,
+        ?int $ignoreId,
+        ?IntercompanyInventoryLotLedger $current,
+        int $companyId,
+    ): void {
         $buyerId = isset($validated['buyer_company_id']) ? (int) $validated['buyer_company_id'] : $current?->buyer_company_id;
         $productId = isset($validated['product_id']) ? (int) $validated['product_id'] : $current?->product_id;
         $lotCode = $validated['lot_code'] ?? $current?->lot_code;
@@ -231,6 +337,7 @@ class IcInventoryEliminationController extends Controller
         }
 
         $exists = IntercompanyInventoryLotLedger::query()
+            ->where('parent_company_id', $companyId)
             ->where('buyer_company_id', $buyerId)
             ->where('product_id', $productId)
             ->where('lot_code', $lotCode)

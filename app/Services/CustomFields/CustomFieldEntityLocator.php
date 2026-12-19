@@ -127,6 +127,78 @@ final class CustomFieldEntityLocator
         'journal_entries' => [],
     ];
 
+    /**
+     * Izin modul tampilan per entity untuk gating field turunan (lookup/calculated).
+     *
+     * @var array<string, string>
+     */
+    private const MODULE_PERMISSIONS = [
+        'customers' => 'customer',
+        'suppliers' => 'supplier',
+        'products' => 'product',
+        'employees' => 'employee',
+        'assets' => 'asset',
+        'goods_receipts' => 'goods_receipt',
+        'delivery_orders' => 'delivery_order',
+        'purchase_orders' => 'purchase_order',
+        'sales_orders' => 'sales_order',
+        'customer_invoices' => 'customer_invoice',
+        'supplier_bills' => 'supplier_bill',
+        'projects' => 'project',
+        'production_orders' => 'production_order',
+        'crm_leads' => 'crm_lead',
+        'journal_entries' => 'journal_entry',
+    ];
+
+    /**
+     * Entity dokumen keuangan yang lookup-nya selalu memerlukan izin modul target.
+     *
+     * @var list<string>
+     */
+    private const FINANCIAL_DOCUMENT_ENTITIES = [
+        'goods_receipts',
+        'purchase_orders',
+        'sales_orders',
+        'customer_invoices',
+        'supplier_bills',
+        'journal_entries',
+    ];
+
+    /**
+     * Atribut finansial host/target yang wajib izin modul saat diekspos lewat lookup/calculated.
+     *
+     * @var array<string, list<string>>
+     */
+    private const SENSITIVE_ATTRIBUTES = [
+        'customers' => ['credit_limit', 'payment_terms_days'],
+        'products' => ['cost', 'selling_price'],
+        'assets' => [
+            'purchase_cost', 'exchange_rate', 'base_purchase_cost', 'useful_life_months',
+            'salvage_value', 'accumulated_depreciation', 'book_value',
+        ],
+        'goods_receipts' => ['exchange_rate', 'base_total_cost', 'subcontract_conversion_cost'],
+        'purchase_orders' => [
+            'subtotal', 'tax_amount', 'discount_amount', 'grand_total', 'exchange_rate',
+            'base_subtotal', 'base_tax_amount', 'base_grand_total',
+        ],
+        'sales_orders' => [
+            'subtotal', 'discount_amount', 'tax_amount', 'grand_total', 'exchange_rate',
+            'base_subtotal', 'base_tax_amount', 'base_grand_total', 'billed_amount',
+        ],
+        'customer_invoices' => [
+            'subtotal', 'tax_amount', 'discount_amount', 'grand_total', 'exchange_rate',
+            'base_subtotal', 'base_tax_amount', 'base_grand_total', 'amount_received',
+            'credit_note_amount', 'amount_due',
+        ],
+        'supplier_bills' => [
+            'subtotal', 'tax_amount', 'discount_amount', 'grand_total', 'exchange_rate',
+            'base_subtotal', 'base_tax_amount', 'base_grand_total', 'amount_paid', 'amount_due',
+        ],
+        'projects' => ['contract_value', 'budget_amount'],
+        'production_orders' => ['material_cost', 'overhead_cost', 'variance_cost', 'total_cost'],
+        'crm_leads' => ['estimated_value'],
+    ];
+
     public function __construct(
         private readonly BranchScopeResolver $branches,
         private readonly CompanyScopeResolver $companies,
@@ -151,6 +223,22 @@ final class CustomFieldEntityLocator
     public static function numericAttributes(string $entity): array
     {
         return self::NUMERIC_ATTRIBUTES[$entity] ?? [];
+    }
+
+    public static function modulePermission(string $entity): ?string
+    {
+        return self::MODULE_PERMISSIONS[$entity] ?? null;
+    }
+
+    public static function requiresModulePermissionForLookup(string $targetEntity, string $attribute): bool
+    {
+        return in_array($targetEntity, self::FINANCIAL_DOCUMENT_ENTITIES, true)
+            || in_array($attribute, self::SENSITIVE_ATTRIBUTES[$targetEntity] ?? [], true);
+    }
+
+    public static function requiresModulePermissionForNumeric(string $entity, string $attribute): bool
+    {
+        return in_array($attribute, self::SENSITIVE_ATTRIBUTES[$entity] ?? [], true);
     }
 
     /**
@@ -277,6 +365,22 @@ final class CustomFieldEntityLocator
 
         if ($model instanceof Employee) {
             $query->whereHas('currentEmployment', fn (Builder $q) => $q->whereIn('branch_id', $branchIds));
+
+            return;
+        }
+
+        if ($model instanceof PurchaseOrder || $model instanceof GoodsReceipt) {
+            $viewAll = $this->branches->userCanViewAllBranches($user);
+
+            $query->whereHas('warehouse', function (Builder $warehouse) use ($branchIds, $viewAll): void {
+                if ($viewAll) {
+                    $warehouse->where(fn (Builder $inner) => $inner->whereIn('branch_id', $branchIds)->orWhereNull('branch_id'));
+
+                    return;
+                }
+
+                $warehouse->whereIn('branch_id', $branchIds);
+            });
 
             return;
         }

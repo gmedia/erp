@@ -28,6 +28,12 @@ class LeaseContractController extends Controller
     use ResolvesBranchScope;
     use ResolvesCompanyScope;
 
+    private const MAX_TERM_MONTHS = 600;
+
+    private const MAX_ANNUAL_IBR_PERCENT = 1000;
+
+    private const PLAIN_DECIMAL_REGEX = 'regex:/\A\d+(?:\.\d+)?\z/';
+
     public function index(Request $request): JsonResponse
     {
         $companyId = $this->activeCompanyId($request);
@@ -70,14 +76,14 @@ class LeaseContractController extends Controller
         $this->activeCompanyId($request);
 
         $validated = $request->validate([
-            'term_months' => ['required', 'integer', 'min:1'],
+            'term_months' => ['required', 'integer', 'min:1', 'max:' . self::MAX_TERM_MONTHS],
             'payment_timing' => ['nullable', 'in:' . implode(',', LeaseContract::PAYMENT_TIMINGS)],
-            'monthly_payment_amount' => ['required', 'numeric', 'min:0'],
-            'annual_ibr_percent' => ['required', 'numeric', 'min:0'],
-            'initial_direct_cost' => ['nullable', 'numeric', 'min:0'],
-            'restoration_provision' => ['nullable', 'numeric', 'min:0'],
-            'residual_guarantee' => ['nullable', 'numeric', 'min:0'],
-            'exchange_rate' => ['nullable', 'numeric', 'gt:0'],
+            'monthly_payment_amount' => $this->decimalRules(['required']),
+            'annual_ibr_percent' => $this->decimalRules(['required'], max: self::MAX_ANNUAL_IBR_PERCENT),
+            'initial_direct_cost' => $this->decimalRules(['nullable']),
+            'restoration_provision' => $this->decimalRules(['nullable']),
+            'residual_guarantee' => $this->decimalRules(['nullable']),
+            'exchange_rate' => $this->decimalRules(['nullable'], positive: true),
             'commencement_date' => ['required', 'date'],
             'is_short_term_exempt' => ['sometimes', 'boolean'],
             'is_low_value_exempt' => ['sometimes', 'boolean'],
@@ -104,19 +110,23 @@ class LeaseContractController extends Controller
                 Rule::unique('lease_contracts', 'contract_number')
                     ->where(fn ($query) => $query->where('company_id', $companyId)),
             ],
-            'lessor_supplier_id' => ['nullable', 'integer', 'exists:suppliers,id'],
+            'lessor_supplier_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('suppliers', 'id')->where(fn ($query) => $query->where('company_id', $companyId)),
+            ],
             'asset_description' => ['required', 'string', 'max:255'],
             'currency_code' => ['nullable', 'string', 'max:10'],
-            'exchange_rate' => ['nullable', 'numeric', 'gt:0'],
+            'exchange_rate' => $this->decimalRules(['nullable'], positive: true),
             'commencement_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:commencement_date'],
-            'term_months' => ['required', 'integer', 'min:1'],
+            'term_months' => ['required', 'integer', 'min:1', 'max:' . self::MAX_TERM_MONTHS],
             'payment_timing' => ['nullable', 'in:' . implode(',', LeaseContract::PAYMENT_TIMINGS)],
-            'monthly_payment_amount' => ['required', 'numeric', 'min:0'],
-            'annual_ibr_percent' => ['required', 'numeric', 'min:0'],
-            'initial_direct_cost' => ['nullable', 'numeric', 'min:0'],
-            'restoration_provision' => ['nullable', 'numeric', 'min:0'],
-            'residual_guarantee' => ['nullable', 'numeric', 'min:0'],
+            'monthly_payment_amount' => $this->decimalRules(['required']),
+            'annual_ibr_percent' => $this->decimalRules(['required'], max: self::MAX_ANNUAL_IBR_PERCENT),
+            'initial_direct_cost' => $this->decimalRules(['nullable']),
+            'restoration_provision' => $this->decimalRules(['nullable']),
+            'residual_guarantee' => $this->decimalRules(['nullable']),
             'is_short_term_exempt' => ['sometimes', 'boolean'],
             'is_low_value_exempt' => ['sometimes', 'boolean'],
             'tax_book_treatment' => ['nullable', 'in:' . implode(',', LeaseContract::TAX_BOOK_TREATMENTS)],
@@ -177,19 +187,24 @@ class LeaseContractController extends Controller
                     ->ignore($leaseContract->id)
                     ->where(fn ($query) => $query->where('company_id', $companyId)),
             ],
-            'lessor_supplier_id' => ['sometimes', 'nullable', 'integer', 'exists:suppliers,id'],
+            'lessor_supplier_id' => [
+                'sometimes',
+                'nullable',
+                'integer',
+                Rule::exists('suppliers', 'id')->where(fn ($query) => $query->where('company_id', $companyId)),
+            ],
             'asset_description' => ['sometimes', 'required', 'string', 'max:255'],
             'currency_code' => ['sometimes', 'nullable', 'string', 'max:10'],
-            'exchange_rate' => ['sometimes', 'nullable', 'numeric', 'gt:0'],
+            'exchange_rate' => $this->decimalRules(['sometimes', 'nullable'], positive: true),
             'commencement_date' => ['sometimes', 'required', 'date'],
             'end_date' => ['sometimes', 'required', 'date'],
-            'term_months' => ['sometimes', 'required', 'integer', 'min:1'],
+            'term_months' => ['sometimes', 'required', 'integer', 'min:1', 'max:' . self::MAX_TERM_MONTHS],
             'payment_timing' => ['sometimes', 'nullable', 'in:' . implode(',', LeaseContract::PAYMENT_TIMINGS)],
-            'monthly_payment_amount' => ['sometimes', 'required', 'numeric', 'min:0'],
-            'annual_ibr_percent' => ['sometimes', 'required', 'numeric', 'min:0'],
-            'initial_direct_cost' => ['sometimes', 'nullable', 'numeric', 'min:0'],
-            'restoration_provision' => ['sometimes', 'nullable', 'numeric', 'min:0'],
-            'residual_guarantee' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            'monthly_payment_amount' => $this->decimalRules(['sometimes', 'required']),
+            'annual_ibr_percent' => $this->decimalRules(['sometimes', 'required'], max: self::MAX_ANNUAL_IBR_PERCENT),
+            'initial_direct_cost' => $this->decimalRules(['sometimes', 'nullable']),
+            'restoration_provision' => $this->decimalRules(['sometimes', 'nullable']),
+            'residual_guarantee' => $this->decimalRules(['sometimes', 'nullable']),
             'is_short_term_exempt' => ['sometimes', 'boolean'],
             'is_low_value_exempt' => ['sometimes', 'boolean'],
             'tax_book_treatment' => ['sometimes', 'nullable', 'in:' . implode(',', LeaseContract::TAX_BOOK_TREATMENTS)],
@@ -274,7 +289,7 @@ class LeaseContractController extends Controller
         }
 
         $validated = $request->validate([
-            'settlement_exchange_rate' => ['nullable', 'numeric', 'gt:0'],
+            'settlement_exchange_rate' => $this->decimalRules(['nullable'], positive: true),
             'fx_gain_loss_account_id' => ['nullable', 'integer', 'exists:accounts,id'],
             'fx_account_id' => ['nullable', 'integer', 'exists:accounts,id'],
         ]);
@@ -302,11 +317,11 @@ class LeaseContractController extends Controller
         $this->abortUnlessBranchInScope($leaseContract->branch_id);
 
         $validated = $request->validate([
-            'new_monthly_payment_amount' => ['required', 'numeric', 'min:0'],
-            'new_annual_ibr_percent' => ['required', 'numeric', 'min:0'],
-            'new_term_months' => ['required', 'integer', 'min:1'],
+            'new_monthly_payment_amount' => $this->decimalRules(['required']),
+            'new_annual_ibr_percent' => $this->decimalRules(['required'], max: self::MAX_ANNUAL_IBR_PERCENT),
+            'new_term_months' => ['required', 'integer', 'min:1', 'max:' . self::MAX_TERM_MONTHS],
             'remeasurement_date' => ['required', 'date'],
-            'exchange_rate' => ['nullable', 'numeric', 'gt:0'],
+            'exchange_rate' => $this->decimalRules(['nullable'], positive: true),
         ]);
 
         $contract = $action->execute($leaseContract, $validated);
@@ -316,6 +331,21 @@ class LeaseContractController extends Controller
         ]);
 
         return response()->json(['data' => $contract]);
+    }
+
+    /**
+     * @param  list<string>  $presence
+     * @return list<string>
+     */
+    private function decimalRules(array $presence, bool $positive = false, ?int $max = null): array
+    {
+        $rules = [...$presence, 'numeric', $positive ? 'gt:0' : 'min:0', self::PLAIN_DECIMAL_REGEX];
+
+        if ($max !== null) {
+            $rules[] = 'max:' . $max;
+        }
+
+        return $rules;
     }
 
     /**

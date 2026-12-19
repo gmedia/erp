@@ -25,6 +25,10 @@ class LeasePresentValueCalculator
 
     public const TIMING_ADVANCE = 'advance';
 
+    public const MAX_TERM_MONTHS = 600;
+
+    public const MAX_ANNUAL_IBR_PERCENT = 1000;
+
     private const SCALE = 12;
 
     private const MONEY_SCALE = 2;
@@ -68,10 +72,14 @@ class LeasePresentValueCalculator
      */
     public function calculate(array $input): array
     {
-        $termMonths = (int) ($input['term_months'] ?? 0);
+        $termMonths = $this->normalizeTermMonths($input['term_months'] ?? 0);
 
         if ($termMonths < 1) {
             throw new InvalidArgumentException('term_months minimal 1.');
+        }
+
+        if ($termMonths > self::MAX_TERM_MONTHS) {
+            throw new InvalidArgumentException('term_months maksimal 600.');
         }
 
         $paymentTiming = (string) ($input['payment_timing'] ?? self::TIMING_ARREARS);
@@ -84,6 +92,10 @@ class LeasePresentValueCalculator
 
         if (bccomp($annualIbrPercent, '0', self::SCALE) < 0) {
             throw new InvalidArgumentException('annual_ibr_percent tidak boleh negatif.');
+        }
+
+        if (bccomp($annualIbrPercent, (string) self::MAX_ANNUAL_IBR_PERCENT, self::SCALE) > 0) {
+            throw new InvalidArgumentException('annual_ibr_percent maksimal 1000.');
         }
 
         $monthlyPayment = BcMath::round(
@@ -166,19 +178,36 @@ class LeasePresentValueCalculator
         ];
     }
 
+    private function normalizeTermMonths(mixed $value): int
+    {
+        if (is_int($value)) {
+            return $value;
+        }
+
+        if (is_float($value) && is_finite($value) && floor($value) === $value) {
+            return (int) $value;
+        }
+
+        if (is_string($value) && preg_match('/\A\d+\z/', trim($value)) === 1) {
+            return (int) trim($value);
+        }
+
+        throw new InvalidArgumentException('term_months harus bilangan bulat.');
+    }
+
     private function normalizeDecimal(mixed $value, string $default): string
     {
         if ($value === null || $value === '') {
             return $default;
         }
 
-        if (is_float($value)) {
-            $formatted = rtrim(rtrim(sprintf('%.12F', $value), '0'), '.');
+        $normalized = BcMath::normalizeDecimalString($value);
 
-            return $formatted === '' ? '0' : $formatted;
+        if ($normalized === null) {
+            throw new InvalidArgumentException('Nilai desimal tidak valid.');
         }
 
-        return (string) $value;
+        return $normalized;
     }
 
     /**
