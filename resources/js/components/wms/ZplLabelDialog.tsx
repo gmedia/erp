@@ -5,7 +5,7 @@ import { Copy, Download, Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { PageBanner } from '@/components/common/PageBanner';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -190,14 +190,12 @@ export function ZplLabelDialog({
                 </div>
 
                 {labelQuery.isError ? (
-                    <Alert variant="destructive">
-                        <AlertTitle>
-                            {t('page.wms_rf_scanner.label_error')}
-                        </AlertTitle>
-                        <AlertDescription>
-                            {parseApiError(labelQuery.error).message}
-                        </AlertDescription>
-                    </Alert>
+                    <PageBanner
+                        tone="destructive"
+                        title={t('page.wms_rf_scanner.label_error')}
+                    >
+                        {parseApiError(labelQuery.error).message}
+                    </PageBanner>
                 ) : null}
 
                 <div className="space-y-1.5">

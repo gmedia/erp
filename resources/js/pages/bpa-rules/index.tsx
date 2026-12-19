@@ -33,13 +33,11 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
-import { createTextColumn } from '@/utils/columns';
 import { handleApiError } from '@/utils/errorHandling';
 import { formatDateTime } from '@/utils/formatters';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -51,6 +49,25 @@ import { toast } from 'sonner';
 
 const API = '/api/bpa-rules';
 const PER_PAGE = 15;
+
+function humanizeEventName(eventName: string): string {
+    const text = eventName.replace(/[._]+/g, ' ').trim();
+
+    return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function eventLabelKey(eventName: string): string {
+    return `event.${eventName.replace(/\./g, '_')}`;
+}
+
+function bpaEventLabel(ui: (key: string) => string, eventName: string): string {
+    const key = eventLabelKey(eventName);
+    const translated = ui(key);
+
+    return translated === `bpa_rules.ui.${key}`
+        ? humanizeEventName(eventName)
+        : translated;
+}
 
 // prettier-ignore
 function payloadTemplate(catalog: BpaCatalog, eventName: string): string {
@@ -147,7 +164,7 @@ function ExecutionsSheet({ entity, onClose }: Readonly<{ entity: BpaRule; onClos
                     {state !== null ? <p className="py-6 text-center text-sm text-muted-foreground">{state}</p> : items.map((execution) => (
                         <article key={execution.ulid} className="min-w-0 space-y-1.5 rounded-lg bg-card p-3" data-testid="bpa-execution-row" data-status={execution.status}>
                             <div className="flex items-start justify-between gap-2">
-                                <p className="min-w-0 truncate text-sm font-medium">{execution.event_name}</p>
+                                <p className="min-w-0 truncate text-sm font-medium" title={execution.event_name}>{bpaEventLabel(ui, execution.event_name)}</p>
                                 <Badge variant={executionVariant(execution.status)}>{ui(`executions.status.${execution.status}`)}</Badge>
                             </div>
                             <p className="truncate text-xs text-muted-foreground tabular-nums">{ui('executions.idempotency_key')}: {execution.event_idempotency_key}</p>
@@ -218,11 +235,32 @@ export default function BpaRulesPage() {
     const total = meta?.total ?? 0;
     const pagination = { page: currentPage, per_page: pageSize, total, last_page: meta?.last_page ?? 1, from: total === 0 ? 0 : (currentPage - 1) * pageSize + 1, to: Math.min(total, currentPage * pageSize) };
     const columns: ColumnDef<BpaRule>[] = [
-        createTextColumn<BpaRule>({ accessorKey: 'name', label: { key: 'bpa_rules.ui.column.name', fallback: 'Rule' }, primary: true, mobile: 'title', enableSorting: false, description: (rule) => rule.branch ? `${rule.event_name} · ${rule.branch.name}` : rule.event_name }),
-        { id: 'event_name', header: () => <span>{ui('column.event')}</span>, cell: ({ row }) => <Badge variant="info">{row.original.event_name}</Badge>, meta: { mobile: 'badge', mobileLabel: { key: 'bpa_rules.ui.column.event', fallback: 'Event' } } },
+        {
+            accessorKey: 'name',
+            enableSorting: false,
+            header: () => <span>{ui('column.name')}</span>,
+            cell: ({ row }) => (
+                <div className="min-w-0 max-w-[32rem]">
+                    <div className="font-medium break-words whitespace-normal text-foreground">
+                        {row.original.name}
+                    </div>
+                    {row.original.branch ? (
+                        <div className="truncate text-xs text-muted-foreground">
+                            {row.original.branch.name}
+                        </div>
+                    ) : null}
+                </div>
+            ),
+            meta: {
+                headerLabel: { key: 'bpa_rules.ui.column.name', fallback: 'Rule' },
+                mobile: 'title',
+                mobileLabel: { key: 'bpa_rules.ui.column.name', fallback: 'Rule' },
+            },
+        },
+        { id: 'event_name', header: () => <span>{ui('column.event')}</span>, cell: ({ row }) => <div className="flex flex-col items-start gap-0.5"><Badge variant="info">{bpaEventLabel(ui, row.original.event_name)}</Badge><span className="font-mono text-[11px] text-muted-foreground">{row.original.event_name}</span></div>, meta: { mobile: 'badge', mobileLabel: { key: 'bpa_rules.ui.column.event', fallback: 'Event' } } },
         { id: 'is_active', header: () => <span>{ui('column.status')}</span>, cell: ({ row }) => <Badge variant={row.original.is_active ? 'success' : 'neutral'}>{ui(row.original.is_active ? 'status.active' : 'status.inactive')}</Badge>, meta: { mobile: 'badge', mobileLabel: { key: 'bpa_rules.ui.column.status', fallback: 'Status' } } },
         { id: 'priority', header: () => <div className="text-right">{ui('column.priority')}</div>, cell: ({ row }) => <div className="text-right tabular-nums">{row.original.priority}</div>, meta: { numeric: true, align: 'right', mobile: 'detail', mobileLabel: { key: 'bpa_rules.ui.column.priority', fallback: 'Priority' } } },
-        { id: 'actions', enableHiding: false, size: 56 },
+        { id: 'actions', header: () => <span>{t('common.actions')}</span>, enableHiding: false, size: 56 },
     ];
     const extraActions = (rule: BpaRule): ReactNode[] => {
         const items: ReactNode[] = [];
@@ -245,17 +283,12 @@ export default function BpaRulesPage() {
                     } />
                     <PageBanner tone="info" title={ui('banner.title')}>{ui('banner.body')}</PageBanner>
                     {!canView ? <PageBanner tone="warning" title={ui('no_permission')} /> : (
-                        <Tabs defaultValue="ledger" className="min-w-0">
-                            <TabsList scrollHint className="max-w-full justify-start overflow-x-auto [&>[data-slot=tabs-trigger]]:shrink-0">
-                                <TabsTrigger value="ledger">{ui('tab.ledger')}</TabsTrigger>
-                            </TabsList>
-                            <TabsContent value="ledger" className="space-y-2">
-                                <Input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder={ui('search_placeholder')} aria-label={ui('search_placeholder')} className="max-w-sm rounded-lg" />
-                                <div className="rounded-xl bg-card p-2">
-                                    <DataTable<BpaRule> columns={columns} data={rows} pagination={pagination} onPageChange={setPage} onPageSizeChange={(size) => { setPerPage(size); setPage(1); }} onSearchChange={() => undefined} onFilterChange={() => undefined} onResetFilters={() => undefined} isLoading={rulesQuery.isLoading} hideToolbar emptyState={ui(rulesQuery.isLoading ? 'loading' : rulesQuery.isError ? 'load_error' : 'empty')} getExtraActionItems={extraActions} />
-                                </div>
-                            </TabsContent>
-                        </Tabs>
+                        <>
+                            <Input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder={ui('search_placeholder')} aria-label={ui('search_placeholder')} className="max-w-sm rounded-lg" />
+                            <div className="rounded-xl bg-card p-2">
+                                <DataTable<BpaRule> columns={columns} data={rows} pagination={pagination} onPageChange={setPage} onPageSizeChange={(size) => { setPerPage(size); setPage(1); }} onSearchChange={() => undefined} onFilterChange={() => undefined} onResetFilters={() => undefined} isLoading={rulesQuery.isLoading} hideToolbar emptyState={ui(rulesQuery.isLoading ? 'loading' : rulesQuery.isError ? 'load_error' : 'empty')} getExtraActionItems={extraActions} />
+                            </div>
+                        </>
                     )}
                 </div>
             </AppLayout>

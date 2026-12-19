@@ -89,7 +89,7 @@ test.describe('WMS offline RF scanner', () => {
         const alternate = dialog.getByTestId('rf-conflict-alternate');
         await expect(alternate).toHaveCount(1);
         await expect(alternate).toContainText(fx.binB.code);
-        await expect(alternate).toContainText('9.0000');
+        await expect(alternate.getByText('9', { exact: true })).toBeVisible();
 
         const data = await resolveWith(
             page,
@@ -147,7 +147,7 @@ test.describe('WMS offline RF scanner', () => {
         for (const [field, text] of [
             ['gtin', gtin14],
             ['lot', 'LOT-26A'],
-            ['expiry', '2027-12-31'],
+            ['expiry', '31/12/2027'],
             ['quantity', '48'],
         ]) {
             await expect(page.getByTestId(`rf-gs1-${field}`)).toHaveText(text);

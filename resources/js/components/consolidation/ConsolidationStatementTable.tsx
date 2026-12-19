@@ -22,14 +22,13 @@ import type {
 } from '@/types/consolidation';
 import { useMemo } from 'react';
 
-const CODE_CLASS = 'w-[72px] min-w-[72px] md:w-[88px] md:min-w-[88px]';
-const NAME_CLASS = 'w-[168px] min-w-[168px] md:w-[240px] md:min-w-[240px]';
-const AMOUNT_CLASS = 'w-[150px] min-w-[150px] md:w-[170px] md:min-w-[170px]';
+const CODE_CLASS = 'md:w-[76px] md:min-w-[76px]';
+const NAME_CLASS = 'md:w-[200px] md:min-w-[200px]';
+const AMOUNT_CLASS = 'w-[150px] min-w-[150px] md:w-[150px] md:min-w-[150px]';
+const IDENTITY_CLASS = 'w-[136px] min-w-[136px] md:w-[300px] md:min-w-[300px]';
 const NUMERIC_CLASS = 'px-3 text-right tabular-nums whitespace-nowrap';
-const CODE_STICKY =
+const IDENTITY_STICKY =
     'max-md:sticky max-md:left-0 max-md:z-20 max-md:bg-background';
-const NAME_STICKY =
-    'max-md:sticky max-md:left-[72px] max-md:z-20 max-md:bg-background';
 
 const ROW_CLASS: Record<StatementRow['kind'], string> = {
     section: 'bg-muted/40 font-semibold',
@@ -174,8 +173,7 @@ export function ConsolidationStatementTable({
                 className="min-w-[760px] table-fixed md:min-w-[980px]"
             >
                 <colgroup>
-                    <col className={CODE_CLASS} />
-                    <col className={NAME_CLASS} />
+                    <col className={IDENTITY_CLASS} />
                     {report.entities.map((entity) => (
                         <col key={entity.company_id} className={AMOUNT_CLASS} />
                     ))}
@@ -186,22 +184,27 @@ export function ConsolidationStatementTable({
                     <TableRow>
                         <TableHead
                             className={cn(
-                                CODE_CLASS,
-                                CODE_STICKY,
-                                'max-md:z-30',
-                            )}
-                        >
-                            {t('page.consolidation_reports.col_code')}
-                        </TableHead>
-                        <TableHead
-                            className={cn(
-                                NAME_CLASS,
-                                NAME_STICKY,
+                                IDENTITY_CLASS,
+                                IDENTITY_STICKY,
                                 'max-md:z-30',
                             )}
                             data-sticky-column="identity"
                         >
-                            {t('page.consolidation_reports.col_account')}
+                            <div className="flex min-w-0 flex-col gap-0.5 md:flex-row md:items-center md:gap-2">
+                                <span
+                                    className={cn(
+                                        CODE_CLASS,
+                                        'hidden shrink-0 md:inline',
+                                    )}
+                                >
+                                    {t('page.consolidation_reports.col_code')}
+                                </span>
+                                <span className={cn(NAME_CLASS, 'min-w-0')}>
+                                    {t(
+                                        'page.consolidation_reports.col_account',
+                                    )}
+                                </span>
+                            </div>
                         </TableHead>
                         {report.entities.map((entity) => (
                             <TableHead
@@ -246,24 +249,32 @@ export function ConsolidationStatementTable({
                             >
                                 <TableCell
                                     className={cn(
-                                        CODE_CLASS,
-                                        CODE_STICKY,
-                                        'font-mono text-xs text-muted-foreground',
-                                    )}
-                                >
-                                    {row.code ?? ''}
-                                </TableCell>
-                                <TableCell
-                                    className={cn(
-                                        NAME_CLASS,
-                                        NAME_STICKY,
+                                        IDENTITY_CLASS,
+                                        IDENTITY_STICKY,
                                         'break-words whitespace-normal',
                                         row.emphasis &&
                                             EMPHASIS_CLASS[row.emphasis],
                                     )}
                                     data-sticky-column="identity"
                                 >
-                                    {label(row)}
+                                    <div className="flex min-w-0 flex-col gap-0.5 md:flex-row md:items-baseline md:gap-2">
+                                        <span
+                                            className={cn(
+                                                CODE_CLASS,
+                                                'font-mono text-xs text-muted-foreground md:shrink-0',
+                                            )}
+                                        >
+                                            {row.code ?? ''}
+                                        </span>
+                                        <span
+                                            className={cn(
+                                                NAME_CLASS,
+                                                'min-w-0',
+                                            )}
+                                        >
+                                            {label(row)}
+                                        </span>
+                                    </div>
                                 </TableCell>
                                 <StatementAmountCells
                                     row={row}

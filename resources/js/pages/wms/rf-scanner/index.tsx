@@ -56,6 +56,7 @@ import type { PaginatedResponse, WmsBin } from '@/components/wms/wms-types';
 import { useTranslation } from '@/contexts/i18n-context';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
+import { formatDate, formatNumber } from '@/utils/formatters';
 
 type ProductOption = {
     id: number;
@@ -121,6 +122,10 @@ function toPositiveInt(value: string): number | null {
     const parsed = Number(trimmed);
 
     return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
+function formatQuantity(value: string | number): string {
+    return formatNumber(value, { maximumFractionDigits: 4 });
 }
 
 export default function WmsRfScannerPage() {
@@ -309,7 +314,7 @@ export default function WmsRfScannerPage() {
         () =>
             lots.map((lot) => ({
                 value: String(lot.id),
-                label: `${lot.lot_number}${lot.expiry_date ? ` — ${lot.expiry_date}` : ''}`,
+                label: `${lot.lot_number}${lot.expiry_date ? ` — ${formatDate(lot.expiry_date, { fallback: '—' })}` : ''}`,
             })),
         [lots],
     );
@@ -708,12 +713,60 @@ export default function WmsRfScannerPage() {
         }
     };
 
-    const openConflictEntry =
-        entries.find(
-            (entry) =>
-                entry.clientOperationId === conflictEntryId &&
-                entry.status === 'conflict',
-        ) ?? null;
+    const openConflictEntry = useMemo<RfOutboxEntry | null>(() => {
+        const entry =
+            entries.find(
+                (item) =>
+                    item.clientOperationId === conflictEntryId &&
+                    item.status === 'conflict',
+            ) ?? null;
+
+        if (entry === null || entry.conflict === null) {
+            return entry;
+        }
+
+        const details = entry.conflict;
+        const formattedAvailable = Number.isInteger(
+            Number(details.available_qty),
+        )
+            ? formatQuantity(details.available_qty)
+            : details.available_qty;
+
+        return {
+            ...entry,
+            conflict: {
+                ...details,
+                requested_qty: formatQuantity(details.requested_qty),
+                available_qty: formattedAvailable,
+                shortfall_qty: formatQuantity(details.shortfall_qty),
+                alternate_bins_lots: details.alternate_bins_lots.map(
+                    (alternate) => ({
+                        ...alternate,
+                        expiry_date: alternate.expiry_date
+                            ? formatDate(alternate.expiry_date, {
+                                  fallback: '—',
+                              })
+                            : null,
+                        unreserved_available_qty: formatQuantity(
+                            alternate.unreserved_available_qty,
+                        ),
+                    }),
+                ),
+            },
+        };
+    }, [conflictEntryId, entries]);
+
+    const displayEntries = useMemo<RfOutboxEntry[]>(
+        () =>
+            entries.map((entry) => ({
+                ...entry,
+                payload: {
+                    ...entry.payload,
+                    quantity: formatQuantity(entry.payload.quantity),
+                },
+            })),
+        [entries],
+    );
 
     const selectedLabelBin =
         labelType === 'bin'
@@ -759,7 +812,11 @@ export default function WmsRfScannerPage() {
                   {
                       key: 'expiry_ai',
                       label: t('page.wms_rf_scanner.expiry_ai'),
-                      value: parsedBarcode.expiry_date ?? '—',
+                      value: parsedBarcode.expiry_date
+                          ? formatDate(parsedBarcode.expiry_date, {
+                                fallback: '—',
+                            })
+                          : '—',
                       mono: false,
                       testId: 'rf-gs1-expiry',
                   },
@@ -776,7 +833,7 @@ export default function WmsRfScannerPage() {
                       value:
                           parsedBarcode.quantity === null
                               ? '—'
-                              : String(parsedBarcode.quantity),
+                              : formatQuantity(parsedBarcode.quantity),
                       mono: false,
                       testId: 'rf-gs1-quantity',
                   },
@@ -870,7 +927,7 @@ export default function WmsRfScannerPage() {
                                         </Label>
                                         <Input
                                             id="rf-barcode"
-                                            className="font-mono"
+                                            className="border-transparent bg-secondary font-mono"
                                             autoFocus
                                             value={barcode}
                                             onChange={(event) =>
@@ -1439,7 +1496,7 @@ export default function WmsRfScannerPage() {
                                                 options={labelLots.map(
                                                     (lot) => ({
                                                         value: lot.ulid,
-                                                        label: `${lot.lot_number}${lot.expiry_date ? ` — ${lot.expiry_date}` : ''}`,
+                                                        label: `${lot.lot_number}${lot.expiry_date ? ` — ${formatDate(lot.expiry_date, { fallback: '—' })}` : ''}`,
                                                     }),
                                                 )}
                                                 placeholder={t(
@@ -1492,7 +1549,7 @@ export default function WmsRfScannerPage() {
                     </div>
 
                     <RfOutboxPanel
-                        entries={entries}
+                        entries={displayEntries}
                         syncing={syncing}
                         onRemove={handleRemoveEntry}
                         onRetry={handleRetryEntry}
