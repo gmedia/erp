@@ -34,17 +34,34 @@ const IGNORE_PATTERNS = [
     '#^\.githooks/#',
     // Local node:test suites are not part of Pest/E2E and have no module group mapping.
     '#^tests/frontend-unit/#',
+    // Isolated Octane/DR/performance paths do not affect CI runtime tests.
+    // They remain in INFRA_PATTERNS so attest_tier stays 'infra'.
+    '#^docker/compose/docker-compose\.octane-ha\.yml$#',
+    '#^docker/compose/octane-lb\.conf$#',
+    '#^\.github/workflows/e2e-octane\.yml$#',
+    '#^\.github/workflows/dr-backup-restore\.yml$#',
+    '#^tests/performance/#',
     '#^LICENSE#',
     '#^CHANGELOG#',
     '#\.(png|jpg|jpeg|svg|gif|webp|ico)$#',
+];
+
+// Isolated ops/prod deployment artifacts narrow to the operations Pest group
+// instead of FULL_BOTH, but remain in INFRA_PATTERNS (attest_tier stays 'infra').
+const OPS_PATTERNS = [
+    '#^docker/compose/docker-compose\.prod\.yml$#',
+    '#^docker/compose/nginx-prod\.conf$#',
+    '#^\.env\.production\.example$#',
+    '#^scripts/ops/#',
+    '#^docker-compose\.dist\.yml$#',
 ];
 
 const FULL_BOTH = [
     '#^(bootstrap/|config/|app/Providers/|app/Models/|app/Http/Middleware/)#',
     '#^composer\.(json|lock)$#',
     '#^package(-lock)?\.json$#',
-    '#^\.github/workflows/#',
-    '#^scripts/#',
+    '#^\.github/workflows/(?!e2e-octane\.yml$|dr-backup-restore\.yml$)#',
+    '#^scripts/(?!ops/)#',
     '#^\.sonarcloud\.properties$#',
     '#^phpstan#',
     '#^pint#',
@@ -53,8 +70,8 @@ const FULL_BOTH = [
     '#^\.?eslint#',
     '#^vite\.(?:.*\.)?config#',
     '#^capacitor\.config#',
-    '#^docker/#',
-    '#^docker-compose.*\.ya?ml$#',
+    '#^docker/(?!compose/(?:docker-compose\.prod\.yml|nginx-prod\.conf|docker-compose\.octane-ha\.yml|octane-lb\.conf)$)#',
+    '#^docker-compose(?!\.dist\.ya?ml$).*\.ya?ml$#',
     '#^Dockerfile$#',
     '#^\.env\.example$#',
     '#^app/Actions/(Concerns|Reports|AccountingPosting|EntityStates|Approvals|ApprovalFlows|ApprovalDelegations|ApprovalMonitoring)/#',
@@ -154,9 +171,11 @@ const INFRA_PATTERNS = [
     '#^tests/(Support|Concerns)/#',
     '#^tests/\.(pest|e2e)/#',
     '#^tests/e2e/(global-setup|helpers|shared-test-factories)\.ts$#',
+    // Performance suites are isolated but must never be attestable.
+    '#^tests/performance/#',
 ];
 
-const ANDROID_NATIVE_NEEDED_PATTERN = '#^(android/|ios/|capacitor\.config|package(-lock)?\.json$|vite\.(?:.*\.)?config|scripts/copy-mobile-public\.mjs$|\.github/workflows/|scripts/ci/)#';
+const ANDROID_NATIVE_NEEDED_PATTERN = '#^(android/|ios/|capacitor\.config|package(-lock)?\.json$|vite\.(?:.*\.)?config|scripts/copy-mobile-public\.mjs$|\.github/workflows/(?!e2e-octane\.yml$|dr-backup-restore\.yml$)|scripts/ci/)#';
 
 const E2E_SMOKE_SPECS = [
     'tests/e2e/misc/login-dashboard.spec.ts',
@@ -184,7 +203,7 @@ const FRONTEND_MODULE_PATH = '#^resources/js/(?:(?:pages|components)/[a-z0-9-]+/
 
 // Paths that can change the web/mobile bundle or its build/infra inputs.
 // Pure backend (PHP/Pest) diffs do not need the Android build job.
-const MOBILE_NEEDED_PATTERN = '#^(resources/|public/|android/|ios/|lang/|package(-lock)?\.json$|vite\.config\.|capacitor\.config\.|tsconfig|components\.json$|eslint|postcss|\.github/workflows/|docker|Dockerfile|scripts/ci/)#';
+const MOBILE_NEEDED_PATTERN = '#^(resources/|public/|android/|ios/|lang/|package(-lock)?\.json$|vite\.config\.|capacitor\.config\.|tsconfig|components\.json$|eslint|postcss|\.github/workflows/(?!e2e-octane\.yml$|dr-backup-restore\.yml$)|docker(?!(?:-compose\.dist\.ya?ml|/compose/(?:docker-compose\.(?:prod|octane-ha)\.yml|nginx-prod\.conf|octane-lb\.conf))$)|Dockerfile|scripts/ci/)#';
 
 const MODULE_PATTERNS = [
     '#^app/Actions/([A-Za-z0-9]+)/#',
@@ -277,6 +296,9 @@ function slugAliases(string $slug): array
         'gl-scale' => ['general-ledger'],
         'gl-scale-cursor' => ['general-ledger'],
         'scale' => ['general-ledger'],
+        // Scoped API keys live under the Webhooks API Pest group and the admin E2E dir.
+        'api-key' => ['webhooks-api', 'admin'],
+        'api-keys' => ['webhooks-api', 'admin'],
     ];
 
     return $aliases[$slug] ?? [];
@@ -2070,6 +2092,14 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs, arr
             }
         }
 
+        if (! $resolved && matchesAny($path, OPS_PATTERNS)) {
+            if (in_array('operations', $groups, true)) {
+                $pest['operations'] = true;
+                $moduleScoped = true;
+                $resolved = true;
+            }
+        }
+
         if (preg_match(MODULAR_PERMISSION_SEEDER, $path)) {
             $pest['permissions'] = true;
         } elseif (preg_match(MODULAR_MENU_SEEDER, $path)) {
@@ -2526,6 +2556,113 @@ function runSelfTest(string $root): int
         ['database/seeders/demo/mes-and-eco.php', ['full_pest' => true, 'full_e2e' => true, 'pest_has' => 'mes', 'e2e_has' => 'plm-eco']],
     ];
 
+    // Isolated ops/prod deployment artifacts narrow to operations but stay infra.
+    $opsPaths = [
+        'docker/compose/docker-compose.prod.yml',
+        'docker/compose/nginx-prod.conf',
+        '.env.production.example',
+        'scripts/ops/backup-restore-drill.sh',
+        'docker-compose.dist.yml',
+    ];
+    foreach ($opsPaths as $opsPath) {
+        $cases[] = [$opsPath, [
+            'tier' => 'module',
+            'attest_tier' => 'infra',
+            'attest_e2e_mode' => 'none',
+            'full_pest' => false,
+            'full_e2e' => false,
+            'e2e_mode' => 'none',
+            'mobile_needed' => false,
+            'android_native_needed' => false,
+            'pest_groups_exact' => ['architecture', 'locale', 'operations', 'permissions', 'route-permission-scan'],
+            'e2e_dirs_empty' => true,
+        ]];
+    }
+
+    // Isolated Octane/DR/performance paths are ignored but remain infra.
+    $isolatedInfraPaths = [
+        'docker/compose/docker-compose.octane-ha.yml',
+        'docker/compose/octane-lb.conf',
+        '.github/workflows/e2e-octane.yml',
+        '.github/workflows/dr-backup-restore.yml',
+        'tests/performance/gl-scale-benchmark.php',
+    ];
+    foreach ($isolatedInfraPaths as $isolatedPath) {
+        $cases[] = [$isolatedPath, [
+            'tier' => 'docs',
+            'attest_tier' => 'infra',
+            'attest_e2e_mode' => 'none',
+            'full_pest' => false,
+            'full_e2e' => false,
+            'e2e_mode' => 'none',
+            'mobile_needed' => false,
+            'android_native_needed' => false,
+            'pest_groups_exact' => [],
+            'e2e_dirs_empty' => true,
+            'ignored_has' => $isolatedPath,
+        ]];
+    }
+
+    // CI/runtime infrastructure must still trigger FULL_BOTH and stay infra.
+    $fullBothInfraPaths = [
+        'docker/8.4/Dockerfile',
+        'docker/dist/http/Dockerfile',
+        'docker/ci/compose.tmpfs.yml',
+        'docker-compose.yml',
+        'scripts/ci/affected-tests.php',
+        '.github/workflows/tests.yml',
+        '.github/workflows/release.yml',
+        '.github/workflows/e2e-android.yml',
+    ];
+    foreach ($fullBothInfraPaths as $fullBothPath) {
+        $cases[] = [$fullBothPath, [
+            'tier' => 'core',
+            'attest_tier' => 'infra',
+            'full_pest' => true,
+            'full_e2e' => true,
+            'e2e_mode' => 'full',
+            'mobile_needed' => true,
+        ]];
+    }
+
+    // Scoped API key paths resolve via slug aliases to Webhooks API + admin E2E.
+    $aliasPaths = [
+        'app/Http/Controllers/ApiKeyController.php',
+        'app/Services/ApiKeys/ApiKeyService.php',
+        'routes/api/api-keys.php',
+        'resources/js/components/api-keys/ApiKeyForm.tsx',
+        'resources/js/pages/api-keys/index.tsx',
+    ];
+    foreach ($aliasPaths as $aliasPath) {
+        $cases[] = [$aliasPath, [
+            'full_pest' => false,
+            'full_e2e' => false,
+            'tier' => 'module',
+            'attest_tier' => 'module',
+            'e2e_mode' => 'selective',
+            'pest_has' => 'webhooks-api',
+            'e2e_has' => 'admin',
+        ]];
+    }
+
+    // Operations module paths map cleanly to the operations Pest group.
+    $operationsPaths = [
+        'app/Services/Operations/DeploymentService.php',
+        'tests/Feature/Operations/HighAvailabilityBlueprintTest.php',
+    ];
+    foreach ($operationsPaths as $operationsPath) {
+        $cases[] = [$operationsPath, [
+            'full_pest' => false,
+            'full_e2e' => false,
+            'tier' => 'module',
+            'attest_tier' => 'module',
+            'e2e_mode' => 'none',
+            'mobile_needed' => false,
+            'pest_groups_exact' => ['architecture', 'locale', 'operations', 'permissions', 'route-permission-scan'],
+            'e2e_dirs_empty' => true,
+        ]];
+    }
+
     // Multi-file cases: [files[], expectations]. Exercises the post-pass and module lang mapping.
     $multi = [
         // Module lang file -> module group + E2E dir, no full flags.
@@ -2851,6 +2988,7 @@ PHP;
                 $key === 'smoke_not_has' => ! in_array($value, $result['e2e_smoke_specs'], true),
                 $key === 'ignored_has' => in_array($value, $result['ignored'], true),
                 $key === 'pest_groups_empty' => ($result['pest_groups'] === []) === $value,
+                $key === 'pest_groups_exact' => $result['pest_groups'] === $value,
                 $key === 'e2e_dirs_empty' => ($result['e2e_dirs'] === []) === $value,
                 default => $result[$key] === $value,
             };
