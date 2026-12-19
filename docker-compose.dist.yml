@@ -20,7 +20,7 @@ services:
       restart_policy:
         condition: any
     healthcheck:
-      test: ["CMD", "curl", "--fail", "http://127.0.0.1/ping"]
+      test: ["CMD", "curl", "--fail", "http://127.0.0.1/up"]
       interval: 40s
       timeout: 15s
       retries: 3

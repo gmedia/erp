@@ -2261,6 +2261,7 @@ function verifySelfTestCreateRepo(string $dir, array $prChanges = [], array $mai
         'tests/Feature/Architecture/ArchTest.php' => "<?php\nit('arch', fn () => expect(true)->toBeTrue())->group('architecture');\n",
         'tests/Feature/Locale/LocaleTest.php' => "<?php\nit('locale', fn () => expect(true)->toBeTrue())->group('locale');\n",
         'tests/Feature/Permissions/PermissionsTest.php' => "<?php\nit('permissions', fn () => expect(true)->toBeTrue())->group('permissions');\n",
+        'tests/Feature/Operations/OperationsTest.php' => "<?php\nit('operations', fn () => expect(true)->toBeTrue())->group('operations');\n",
         'tests/Feature/SelfTest/GroupsTest.php' => "<?php\n"
             . "it('migrations', fn () => expect(true)->toBeTrue())->group('migrations');\n"
             . "it('ulid', fn () => expect(true)->toBeTrue())->group('ulid');\n"
@@ -2890,6 +2891,36 @@ function runVerifySelfTest(): int
 
             return $checkVerify($result, false, 'pr_tier_infra');
         });
+
+        // Narrowed ops/Octane/DR/performance paths must never bypass infra rejection.
+        $narrowedInfraPaths = [
+            'docker/compose/docker-compose.prod.yml',
+            'docker/compose/nginx-prod.conf',
+            '.env.production.example',
+            'scripts/ops/backup-restore-drill.sh',
+            'docker-compose.dist.yml',
+            'docker/compose/docker-compose.octane-ha.yml',
+            'docker/compose/octane-lb.conf',
+            '.github/workflows/e2e-octane.yml',
+            '.github/workflows/dr-backup-restore.yml',
+            'tests/performance/gl-scale-benchmark.php',
+        ];
+        foreach ($narrowedInfraPaths as $index => $narrowedPath) {
+            $assert('narrowed infra path rejected: ' . $narrowedPath, function () use ($tmpRoot, $runVerify, $checkVerify, $validKey, $narrowedPath, $index): true|string {
+                $repo = verifySelfTestCreateRepo($tmpRoot . '/repo-narrowed-infra-' . $index, [
+                    $narrowedPath => "changed\n",
+                ]);
+                $payload = verifySelfTestPayload($repo);
+                $raw = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+                $dir = makeTempDir('erp-note-narrowed-infra');
+                file_put_contents($dir . '/attestation.json', $raw);
+                file_put_contents($dir . '/attestation.sig', verifySelfTestSign($raw, $validKey));
+                $result = $runVerify($repo, $dir, ['CI_ATTESTATION_HMAC_SECRET' => $validKey]);
+                removeDir($dir);
+
+                return $checkVerify($result, false, 'pr_tier_infra');
+            });
+        }
 
         $assert('main drift file overlap rejected', function () use ($tmpRoot, $runVerify, $checkVerify, $validKey, $baseFile): true|string {
             $repo = verifySelfTestCreateRepo(
