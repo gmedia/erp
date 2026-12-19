@@ -1,0 +1,67 @@
+{
+    "schema_version": 2,
+    "repository": "gmedia/erp",
+    "base_ref": "refs/heads/main",
+    "merge_base_sha": "e225ad591c4d1b49e54bee913c60f3ab12d591b4",
+    "head_sha": "8ea6dbec79a694149ce05f182a6e9b08878438a0",
+    "tree_sha": "2a7d9e9b7b41a4c0f13b9a258071f6f506de67de",
+    "generated_at_utc": "2026-12-19T11:13:24Z",
+    "tier": "module",
+    "attest_tier": "module",
+    "e2e_mode": "selective",
+    "attest_e2e_mode": "selective",
+    "pest_groups": [
+        "architecture",
+        "locale",
+        "permissions",
+        "route-permission-scan",
+        "system-health"
+    ],
+    "e2e_dirs": [
+        "system-health"
+    ],
+    "e2e_smoke_specs": [],
+    "coverage_xml_sha256": "f5a75a05acf516962728e6eaa06dd258d82257cf2543e222d00ecf2601b00c53",
+    "coverage_gz_sha256": "cca14c32d86d9c724bc2761eed522cc2767ed42f271fdde5bfc4277c949c30ca",
+    "gates": {
+        "quality": {
+            "duster_lint": "pass",
+            "date_schemas": "pass",
+            "composer_validate": "pass",
+            "blade_formatter": "pass",
+            "format_check": "pass",
+            "lint": "pass",
+            "phpstan": "pass",
+            "types": "pass",
+            "check_menu_icons": "pass",
+            "check_raw_colors": "pass",
+            "check_formatters": "pass",
+            "check_backend_lang_keys": "pass",
+            "check_filter_labels": "pass",
+            "check_duplication": "pass",
+            "npm_build": "pass",
+            "mobile_sync": "pass",
+            "migrate_fresh_seed": "skip"
+        },
+        "pest": {
+            "groups_executed": [
+                "architecture",
+                "locale",
+                "permissions",
+                "route-permission-scan",
+                "system-health"
+            ],
+            "tests_passed": 466,
+            "tests_failed": 0,
+            "coverage_statements_total": 104139
+        },
+        "e2e": {
+            "specs_executed": [
+                "tests/e2e/system-health/system-health.spec.ts"
+            ],
+            "tests_passed": 8,
+            "tests_failed": 0,
+            "tests_flaky": 0
+        }
+    }
+}
