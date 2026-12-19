@@ -24,7 +24,7 @@ const label = (key: string, fallback: string) =>
     financeColumnLabel('page.post_dated_checks', key, fallback);
 
 export function createPostDatedCheckColumns(): ColumnDef<PostDatedCheck>[] {
-    return [
+    const columns: ColumnDef<PostDatedCheck>[] = [
         financeColumn<PostDatedCheck>({
             id: 'document_number',
             label: label('document_number', 'Document No.'),
@@ -128,4 +128,9 @@ export function createPostDatedCheckColumns(): ColumnDef<PostDatedCheck>[] {
         }),
         financeActionsColumn<PostDatedCheck>(),
     ];
+
+    return columns.map((column) => ({
+        ...column,
+        meta: { ...(column.meta ?? {}), compact: true },
+    }));
 }

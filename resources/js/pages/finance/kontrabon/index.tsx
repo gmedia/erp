@@ -34,13 +34,13 @@ const DATE_FILTERS: readonly FinanceDateFilter[] = [
         key: 'dateFrom',
         labelKey: 'date_from',
         testIdSuffix: 'date-from',
-        widthClass: 'w-[10.5rem]',
+        widthClass: 'w-[12rem]',
     },
     {
         key: 'dateTo',
         labelKey: 'date_to',
         testIdSuffix: 'date-to',
-        widthClass: 'w-[10.5rem]',
+        widthClass: 'w-[12rem]',
     },
 ];
 

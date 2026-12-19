@@ -14,7 +14,7 @@
     "post_dated_check.field_numeric": "The :attribute must be a number.",
     "page.post_dated_checks.title": "Post-Dated Checks",
     "page.post_dated_checks.description": "Three-stage giro mundur lifecycle: receive or issue, deposit, clear, and handle bounces with statutory journals.",
-    "page.post_dated_checks.search_placeholder": "Search document, check/bilyet number, or bank...",
+    "page.post_dated_checks.search_placeholder": "Search document, check, or bank...",
     "page.post_dated_checks.direction": "Direction",
     "page.post_dated_checks.all_directions": "All directions",
     "page.post_dated_checks.status": "Status",

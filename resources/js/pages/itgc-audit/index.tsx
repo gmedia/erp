@@ -204,6 +204,18 @@ function formatPeriod(
     return `${start} – ${end}`;
 }
 
+async function fetchFiscalYears(): Promise<FiscalYearsResponse> {
+    const response = await axios.get(FISCAL_YEARS_API, {
+        params: { per_page: 100 },
+    });
+    const payload = response.data as Partial<FiscalYearsResponse>;
+
+    return {
+        data: Array.isArray(payload.data) ? payload.data : [],
+        meta: payload.meta,
+    };
+}
+
 function ControlCard({
     code,
     summary,
@@ -271,17 +283,7 @@ function GenerateDialog({
 
     const fiscalYearsQuery = useQuery<FiscalYearsResponse>({
         queryKey: ['itgc-audit-fiscal-years'],
-        queryFn: async () => {
-            const response = await axios.get(FISCAL_YEARS_API, {
-                params: { per_page: 100 },
-            });
-            const payload = response.data as Partial<FiscalYearsResponse>;
-
-            return {
-                data: Array.isArray(payload.data) ? payload.data : [],
-                meta: payload.meta,
-            };
-        },
+        queryFn: fetchFiscalYears,
     });
 
     const fiscalYears = useMemo(
@@ -520,6 +522,14 @@ function DetailDialog({
     });
     const detail = detailQuery.data ?? pkg;
     const findings = packageFindings(detail);
+    const fiscalYearsQuery = useQuery<FiscalYearsResponse>({
+        queryKey: ['itgc-audit-fiscal-years'],
+        queryFn: fetchFiscalYears,
+    });
+    const fiscalYearLabel =
+        fiscalYearsQuery.data?.data.find(
+            (fiscalYear) => fiscalYear.id === detail.fiscal_year_id,
+        )?.name ?? `#${detail.fiscal_year_id}`;
 
     return (
         <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -593,10 +603,10 @@ function DetailDialog({
                         </div>
                         <div className="min-w-0 space-y-0.5 rounded-xl bg-card p-3">
                             <p className="text-xs text-muted-foreground">
-                                {tr(t, 'detail.fiscal_year')}
+                                {tr(t, 'generate.fiscal_year')}
                             </p>
                             <p className="text-sm tabular-nums">
-                                {detail.fiscal_year_id}
+                                {fiscalYearLabel}
                             </p>
                         </div>
                     </div>
@@ -839,7 +849,7 @@ export default function ItgcAuditPage() {
         setDetailTarget(pkg);
     };
 
-    const columns: ColumnDef<ItgcAuditPackage>[] = [
+    const baseColumns: ColumnDef<ItgcAuditPackage>[] = [
         createTextColumn<ItgcAuditPackage>({
             accessorKey: 'package_code',
             label: {
@@ -980,6 +990,10 @@ export default function ItgcAuditPage() {
         },
         { id: 'actions', enableHiding: false, size: 56 },
     ];
+    const columns = baseColumns.map((column) => ({
+        ...column,
+        meta: { ...(column.meta ?? {}), compact: true },
+    }));
 
     const extraActions = (pkg: ItgcAuditPackage): ReactNode[] => {
         const items: ReactNode[] = [];
@@ -1119,7 +1133,7 @@ export default function ItgcAuditPage() {
                                     {tr(t, 'table.title')}
                                 </h2>
                                 <div
-                                    className="min-w-0 rounded-xl bg-card p-2"
+                                    className="min-w-0 rounded-xl bg-card"
                                     data-testid="itgc-audit-packages-table"
                                 >
                                     <DataTable<ItgcAuditPackage>

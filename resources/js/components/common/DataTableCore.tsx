@@ -112,6 +112,12 @@ function isIdentityColumnDef(columnDef: object): boolean {
     );
 }
 
+function isCompactColumn(columnDef: object): boolean {
+    return (
+        (columnDef as { meta?: { compact?: boolean } }).meta?.compact === true
+    );
+}
+
 function stickyCellClass(
     columnId: string,
     hasGrandTotal: boolean,
@@ -136,7 +142,7 @@ function stickyCellClass(
 
 // Ruang kanan = lebar kolom aksi sticky (size 56px), agar isi kolom terakhir
 // tidak tertutup saat tabel di-scroll horizontal di mobile.
-const CELL_BEFORE_STICKY_ACTIONS = 'pr-14';
+const CELL_BEFORE_STICKY_ACTIONS = 'max-md:pr-14';
 
 function stickyColumnAttr(
     columnId: string,
@@ -633,6 +639,7 @@ export function DataTable<T>({
                             key={`${rowKey}-${columnKey}`}
                             className={cn(
                                 'border-border',
+                                isCompactColumn(column) && 'px-1.5',
                                 stickyCellClass(
                                     columnKey,
                                     hasStickyGrandTotal,
@@ -686,6 +693,8 @@ export function DataTable<T>({
                             )}
                             className={cn(
                                 'border-border px-2 py-1.5',
+                                isCompactColumn(cell.column.columnDef) &&
+                                    'px-1.5',
                                 columnIsNumeric &&
                                     'pr-4 whitespace-nowrap max-md:min-w-[7.5rem]',
                                 isSelectColumn(cell.column.id) &&
@@ -872,6 +881,9 @@ export function DataTable<T>({
                                                 )}
                                                 className={cn(
                                                     'h-9 border-border px-2 py-1.5 text-sm font-medium select-none',
+                                                    isCompactColumn(
+                                                        header.column.columnDef,
+                                                    ) && 'px-1.5',
                                                     'max-md:h-8 max-md:py-0.5',
                                                     isNumericColumn(
                                                         header.column.columnDef,
