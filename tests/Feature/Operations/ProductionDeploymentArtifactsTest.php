@@ -11,6 +11,7 @@ const PRODUCTION_COMPOSE_RELATIVE_PATH = 'docker/compose/docker-compose.prod.yml
 const PRODUCTION_NGINX_RELATIVE_PATH = 'docker/compose/nginx-prod.conf';
 const PRODUCTION_ENV_EXAMPLE_RELATIVE_PATH = '.env.production.example';
 const PRODUCTION_INSTALL_DOC_RELATIVE_PATH = 'docs/operations/on-premise-production-install.md';
+const DR_WORKFLOW_RELATIVE_PATH = '.github/workflows/dr-backup-restore.yml';
 
 /**
  * @return array<string, mixed>
@@ -326,4 +327,70 @@ test('dokumen instalasi produksi on-premise lengkap, netral, dan semua tautan va
     }
 
     expect($missing)->toBe([]);
+});
+
+test('workflow DR backup/restore terjadwal dan manual menjalankan drill terenkripsi terhadap MariaDB 11.4', function () {
+    $path = base_path(DR_WORKFLOW_RELATIVE_PATH);
+
+    expect(File::exists($path))->toBeTrue();
+
+    $contents = File::get($path);
+
+    foreach ([
+        'workflow_dispatch',
+        'schedule',
+        "cron: '0 20 * * 0'",
+        'mariadb:11.4',
+        'scripts/ops/backup-restore-drill.sh',
+        '--host 127.0.0.1',
+        '--port 3306',
+        '--database erp_dr_source',
+        '--user root',
+        '--drill-db erp_dr_drill',
+        '--encrypt',
+        'php artisan migrate --force',
+        'information_schema.tables',
+    ] as $needle) {
+        expect($contents)->toContain($needle);
+    }
+
+    expect($contents)->not->toContain('--seed');
+
+    $parsed = Yaml::parse($contents);
+
+    expect($parsed)->toBeArray()
+        ->and($parsed['name'] ?? null)->toBe('DR Backup & Restore Drill')
+        ->and($parsed['permissions']['contents'] ?? null)->toBe('read')
+        ->and($parsed['jobs']['dr-drill']['runs-on'] ?? null)->toBe('ubuntu-latest')
+        ->and($parsed['jobs']['dr-drill']['timeout-minutes'] ?? null)->toBe(25)
+        ->and($parsed['jobs']['dr-drill']['services']['mariadb']['image'] ?? null)->toBe('mariadb:11.4')
+        ->and($parsed['jobs']['dr-drill']['services']['mariadb']['ports'] ?? null)->toBe(['3306:3306']);
+});
+
+test('semua action pada workflow DR dipin ke commit SHA 40 karakter', function () {
+    $path = base_path(DR_WORKFLOW_RELATIVE_PATH);
+
+    expect(File::exists($path))->toBeTrue();
+
+    $contents = File::get($path);
+
+    preg_match_all('/^\s*uses:\s*(\S+)/m', $contents, $matches);
+
+    expect($matches[1])->not->toBeEmpty();
+
+    foreach ($matches[1] as $action) {
+        expect($action)->toMatch('/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+@[0-9a-f]{40}$/');
+    }
+});
+
+test('workflow DR netral tanpa hardcode brand perusahaan', function () {
+    $path = base_path(DR_WORKFLOW_RELATIVE_PATH);
+
+    expect(File::exists($path))->toBeTrue();
+
+    $contents = File::get($path);
+
+    foreach (['g' . 'media', 'dok' . 'fin', 'dok' . 'pos'] as $brand) {
+        expect(stripos($contents, $brand))->toBeFalse("Forbidden brand string found: {$brand}");
+    }
 });
