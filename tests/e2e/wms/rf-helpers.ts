@@ -189,9 +189,9 @@ export async function provokeConflict(page: Page, fx: Fixture) {
     });
     const dialog = page.getByTestId('rf-conflict-dialog');
     for (const [metric, qty] of [
-        ['requested', '8.0000'],
-        ['available', '5.0000'],
-        ['shortfall', '3.0000'],
+        ['requested', '8'],
+        ['available', '5'],
+        ['shortfall', '3'],
     ]) {
         await expect(dialog.getByTestId(`rf-conflict-${metric}`)).toHaveText(
             qty,

@@ -39,7 +39,24 @@ const FALLBACK_BOOK_CODES = ['STATUTORY', 'IFRS', 'TAX'];
 
 interface AccountingBookOption {
     code: string;
+    name?: string | null;
     is_active: boolean;
+}
+
+function fallbackBookLabel(code: string, locale: string): string {
+    if (code === 'IFRS') {
+        return 'IFRS';
+    }
+
+    if (code === 'TAX') {
+        return locale === 'id' ? 'Pajak' : 'Tax';
+    }
+
+    if (code === 'STATUTORY') {
+        return locale === 'id' ? 'Statutori (PSAK)' : 'Statutory';
+    }
+
+    return code;
 }
 
 type RunWithBookCode = ConsolidationRunSummary & { book_code?: string };
@@ -55,7 +72,7 @@ function resolveConsolidationPermissions(can: (name: string) => boolean) {
 }
 
 export default function ConsolidationReportPage() {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const { can } = usePermissions();
     const [searchParams, setSearchParams] = useSearchParams();
     const selectedUlid = searchParams.get('run');
@@ -89,6 +106,13 @@ export default function ConsolidationReportPage() {
             ...(booksQuery.data ?? []).map((book) => book.code),
         ]),
     );
+    const bookNameByCode = new Map(
+        (booksQuery.data ?? [])
+            .filter((book) => typeof book.name === 'string' && book.name !== '')
+            .map((book) => [book.code, book.name as string]),
+    );
+    const bookLabel = (code: string): string =>
+        bookNameByCode.get(code) ?? fallbackBookLabel(code, locale);
 
     const runsQuery = useConsolidationRuns(canView);
     const allRuns = (runsQuery.data ?? []) as RunWithBookCode[];
@@ -177,7 +201,7 @@ export default function ConsolidationReportPage() {
                         onSelect={selectRun}
                     >
                         {run && (
-                            <div className="flex min-w-0 flex-col gap-2 md:flex-row md:items-end md:gap-3">
+                            <div className="flex min-w-0 flex-col gap-2 md:max-w-[55%] md:flex-row md:items-end md:gap-3">
                                 <div className="flex min-w-0 flex-col gap-1">
                                     <div className="flex items-center gap-1.5">
                                         <span className="text-xs font-medium text-muted-foreground">
@@ -187,7 +211,7 @@ export default function ConsolidationReportPage() {
                                             variant="outline"
                                             data-testid="consolidation-run-book-code"
                                         >
-                                            {activeRunBookCode}
+                                            {bookLabel(activeRunBookCode)}
                                         </Badge>
                                     </div>
                                     <Select
@@ -211,7 +235,7 @@ export default function ConsolidationReportPage() {
                                                     key={code}
                                                     value={code}
                                                 >
-                                                    {code}
+                                                    {bookLabel(code)}
                                                 </SelectItem>
                                             ))}
                                         </SelectContent>
