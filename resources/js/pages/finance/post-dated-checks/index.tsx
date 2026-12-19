@@ -36,7 +36,7 @@ const DATE_FILTERS: readonly FinanceDateFilter[] = [
         key: 'maturityDate',
         labelKey: 'maturity_date',
         testIdSuffix: 'maturity-date',
-        widthClass: 'w-[12rem]',
+        widthClass: 'w-[14rem]',
     },
 ];
 

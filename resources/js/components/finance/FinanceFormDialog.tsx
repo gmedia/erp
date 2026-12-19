@@ -72,7 +72,7 @@ export function FinanceFormError({
     message,
 }: Readonly<{ message: string | null }>) {
     return message ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-sm text-destructive-foreground">
             {message}
         </p>
     ) : null;

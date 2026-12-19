@@ -19,6 +19,9 @@ interface ListResponse {
     meta?: { total?: number };
 }
 
+const KPI_CARD_WRAPPER =
+    'max-md:[&_[data-slot=card]]:h-full max-md:[&_[data-slot=card-header]]:min-h-16 max-md:[&_[data-slot=card-header]]:items-start';
+
 async function fetchUncleared(
     direction: 'receivable' | 'payable',
 ): Promise<PostDatedCheck[]> {
@@ -103,53 +106,61 @@ export function PostDatedCheckSummaryCards() {
             className="grid grid-cols-2 gap-3 lg:grid-cols-4"
             data-testid="post-dated-checks-kpis"
         >
-            <KpiCard
-                title={t('page.post_dated_checks.kpi.uncleared_ar')}
-                icon={HandCoins}
-                iconColor="text-muted-foreground"
-                formattedValue={formatCurrency(query.data.unclearedAr)}
-                valueClassName="text-base break-words sm:text-lg min-[1400px]:text-lg"
-            >
-                <p className="mt-1 text-xs text-muted-foreground">
-                    {t('page.post_dated_checks.kpi.uncleared_ar_hint')}
-                </p>
-            </KpiCard>
-            <KpiCard
-                title={t('page.post_dated_checks.kpi.uncleared_ap')}
-                icon={Wallet}
-                iconColor="text-muted-foreground"
-                formattedValue={formatCurrency(query.data.unclearedAp)}
-                valueClassName="text-base break-words sm:text-lg min-[1400px]:text-lg"
-            >
-                <p className="mt-1 text-xs text-muted-foreground">
-                    {t('page.post_dated_checks.kpi.uncleared_ap_hint')}
-                </p>
-            </KpiCard>
-            <KpiCard
-                title={t('page.post_dated_checks.kpi.maturing_7')}
-                icon={CalendarClock}
-                iconColor="text-muted-foreground"
-                formattedValue={String(query.data.maturing)}
-            >
-                <p className="mt-1 text-xs text-muted-foreground">
-                    {t('page.post_dated_checks.kpi.maturing_7_hint')}
-                </p>
-            </KpiCard>
-            <KpiCard
-                title={t('page.post_dated_checks.kpi.bounced')}
-                icon={AlertTriangle}
-                iconColor="text-muted-foreground"
-                formattedValue={String(query.data.bounced)}
-                valueClassName={
-                    query.data.bounced > 0
-                        ? 'text-destructive-foreground'
-                        : undefined
-                }
-            >
-                <p className="mt-1 text-xs text-muted-foreground">
-                    {t('page.post_dated_checks.kpi.bounced_hint')}
-                </p>
-            </KpiCard>
+            <div className={KPI_CARD_WRAPPER}>
+                <KpiCard
+                    title={t('page.post_dated_checks.kpi.uncleared_ar')}
+                    icon={HandCoins}
+                    iconColor="text-muted-foreground"
+                    formattedValue={formatCurrency(query.data.unclearedAr)}
+                    valueClassName="text-base break-words sm:text-lg min-[1400px]:text-lg"
+                >
+                    <p className="mt-1 text-xs text-muted-foreground">
+                        {t('page.post_dated_checks.kpi.uncleared_ar_hint')}
+                    </p>
+                </KpiCard>
+            </div>
+            <div className={KPI_CARD_WRAPPER}>
+                <KpiCard
+                    title={t('page.post_dated_checks.kpi.uncleared_ap')}
+                    icon={Wallet}
+                    iconColor="text-muted-foreground"
+                    formattedValue={formatCurrency(query.data.unclearedAp)}
+                    valueClassName="text-base break-words sm:text-lg min-[1400px]:text-lg"
+                >
+                    <p className="mt-1 text-xs text-muted-foreground">
+                        {t('page.post_dated_checks.kpi.uncleared_ap_hint')}
+                    </p>
+                </KpiCard>
+            </div>
+            <div className={KPI_CARD_WRAPPER}>
+                <KpiCard
+                    title={t('page.post_dated_checks.kpi.maturing_7')}
+                    icon={CalendarClock}
+                    iconColor="text-muted-foreground"
+                    formattedValue={String(query.data.maturing)}
+                >
+                    <p className="mt-1 text-xs text-muted-foreground">
+                        {t('page.post_dated_checks.kpi.maturing_7_hint')}
+                    </p>
+                </KpiCard>
+            </div>
+            <div className={KPI_CARD_WRAPPER}>
+                <KpiCard
+                    title={t('page.post_dated_checks.kpi.bounced')}
+                    icon={AlertTriangle}
+                    iconColor="text-muted-foreground"
+                    formattedValue={String(query.data.bounced)}
+                    valueClassName={
+                        query.data.bounced > 0
+                            ? 'text-destructive-foreground'
+                            : undefined
+                    }
+                >
+                    <p className="mt-1 text-xs text-muted-foreground">
+                        {t('page.post_dated_checks.kpi.bounced_hint')}
+                    </p>
+                </KpiCard>
+            </div>
         </div>
     );
 }

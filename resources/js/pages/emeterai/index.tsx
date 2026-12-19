@@ -75,6 +75,24 @@ type T = (key: string, params?: Record<string, string>) => string;
 const ui = (t: T, key: string, params?: Record<string, string>) =>
     t(`emeterai.ui.${key}`, params);
 
+function serialDisplay(
+    serial: string | null | undefined,
+    prefix: string,
+): string {
+    if (!serial) return '—';
+    const trimmed = serial.trim();
+    const normalizedPrefix = prefix.trim().toLowerCase();
+    const normalizedSerial = trimmed.toLowerCase();
+    if (
+        normalizedPrefix !== '' &&
+        (normalizedSerial.startsWith(`${normalizedPrefix}-`) ||
+            normalizedSerial.startsWith(`${normalizedPrefix} `))
+    ) {
+        return trimmed;
+    }
+    return prefix.trim() ? `${prefix.trim()} ${trimmed}` : trimmed;
+}
+
 function Field({
     label,
     htmlFor,
@@ -219,7 +237,7 @@ export default function EmeteraiPage() {
         createTextColumn<DocumentStamp>({ accessorKey: 'document_number', label: { key: 'emeterai.ui.column.document', fallback: 'Document' }, primary: true, mobile: 'title', enableSorting: false, description: (s) => `${ui(t, `type.${documentTypeKey(s.stampable_type)}`)} · ${formatDate(s.document_date, { fallback: '—' })}` }),
         createCurrencyColumn<DocumentStamp>({ accessorKey: 'nominal_amount_idr', label: { key: 'emeterai.ui.column.nominal', fallback: 'Nominal' }, mobile: 'amount', enableSorting: false, numeric: true }),
         createCurrencyColumn<DocumentStamp>({ accessorKey: 'stamp_duty_amount_idr', label: { key: 'emeterai.ui.column.duty', fallback: 'Stamp duty' }, mobile: 'detail', enableSorting: false, numeric: true }),
-        createTextColumn<DocumentStamp>({ accessorKey: 'serial_number', label: { key: 'emeterai.ui.column.serial', fallback: 'Serial' }, mobile: 'detail', enableSorting: false, getValue: (s) => (s.serial_number ? `${ui(t, 'badge.serial_prefix')} ${s.serial_number}` : '—') }),
+        createTextColumn<DocumentStamp>({ accessorKey: 'serial_number', label: { key: 'emeterai.ui.column.serial', fallback: 'Serial' }, mobile: 'detail', enableSorting: false, getValue: (s) => serialDisplay(s.serial_number, ui(t, 'badge.serial_prefix')) }),
         column('status', ui(t, 'column.status'), ({ row }) => {
             const stamp = row.original;
             return (
@@ -228,12 +246,12 @@ export default function EmeteraiPage() {
                         <Badge variant={STATUS_VARIANTS[stamp.status] ?? 'outline'}>{ui(t, `status.${stamp.status}`)}</Badge>
                         <Badge variant={stamp.is_mandatory_by_threshold ? 'warning' : 'outline'}>{ui(t, stamp.is_mandatory_by_threshold ? 'badge.mandatory' : 'badge.voluntary')}</Badge>
                     </div>
-                    {stamp.void_reason ? <p className={`${MUTED} max-w-48`}>{stamp.void_reason}</p> : null}
-                    {stamp.error_message ? <p className="max-w-48 text-xs text-destructive-foreground">{stamp.error_message}</p> : null}
+                    {stamp.void_reason ? <p className={`${MUTED} line-clamp-2 max-w-[260px] break-words whitespace-normal`} title={stamp.void_reason}>{stamp.void_reason}</p> : null}
+                    {stamp.error_message ? <p className="line-clamp-2 max-w-[260px] text-xs break-words whitespace-normal text-destructive-foreground" title={stamp.error_message}>{stamp.error_message}</p> : null}
                 </div>
             );
         }, { mobile: 'badge' }),
-        { id: 'actions', enableHiding: false, size: 56 },
+        { id: 'actions', enableHiding: false, size: 56, header: () => ui(t, 'column.actions') },
     ];
     const pagination = { page: 1, per_page: 50, total: stamps.length, last_page: 1, from: stamps.length ? 1 : 0, to: stamps.length };
     const extraActions = (stamp: DocumentStamp): ReactNode[] => {
@@ -253,15 +271,13 @@ export default function EmeteraiPage() {
                     <PageHeader title={ui(t, 'title')} description={ui(t, 'description')} actions={can('emeterai.stamp') ? <Button onClick={() => openNew(null)}>{ui(t, 'new_stamp')}</Button> : undefined} />
                     <PageBanner tone="info" title={ui(t, 'banner.title')}>{ui(t, 'banner.body')}</PageBanner>
                     <Tabs defaultValue="ledger" className="min-w-0">
-                        <TabsList scrollHint className="max-w-full justify-start overflow-x-auto [&>[data-slot=tabs-trigger]]:shrink-0">
+                        <TabsList scrollHint className="flex h-auto w-full max-w-full flex-wrap justify-start gap-1 rounded-2xl p-1 group-data-[orientation=horizontal]/tabs:h-auto [&>[data-slot=tabs-trigger]]:flex-none sm:inline-flex sm:w-fit sm:flex-nowrap sm:gap-0 sm:rounded-full sm:p-[3px] sm:group-data-[orientation=horizontal]/tabs:h-8">
                             <TabsTrigger value="ledger">{ui(t, 'tab.ledger')}</TabsTrigger>
                             <TabsTrigger value="eligible">{ui(t, 'tab.eligible')}</TabsTrigger>
                             <TabsTrigger value="config">{ui(t, 'tab.config')}</TabsTrigger>
                         </TabsList>
-                        <TabsContent value="ledger">
-                            <div className="rounded-xl bg-card p-2">
-                                <DataTable<DocumentStamp> columns={columns} data={stamps} pagination={pagination} onPageChange={noop} onPageSizeChange={noop} onSearchChange={noop} onFilterChange={noop} onResetFilters={noop} isLoading={stampsQuery.isLoading} hideToolbar emptyState={ui(t, stampsQuery.isLoading ? 'loading' : 'empty')} getExtraActionItems={extraActions} />
-                            </div>
+                        <TabsContent value="ledger" className="min-w-0">
+                            <DataTable<DocumentStamp> columns={columns} data={stamps} pagination={pagination} onPageChange={noop} onPageSizeChange={noop} onSearchChange={noop} onFilterChange={noop} onResetFilters={noop} isLoading={stampsQuery.isLoading} hideToolbar emptyState={ui(t, stampsQuery.isLoading ? 'loading' : 'empty')} getExtraActionItems={extraActions} />
                         </TabsContent>
                         <TabsContent value="eligible" className="space-y-3">
                             <p className="text-sm text-muted-foreground">{ui(t, 'eligible.description')}</p>
