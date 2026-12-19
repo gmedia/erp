@@ -214,9 +214,7 @@ final class CustomFieldValueService
         $list = [];
 
         foreach ($definitions as $definition) {
-            if ($definition instanceof CustomFieldDefinition) {
-                $list[] = $definition;
-            }
+            $list[] = $definition;
         }
 
         $byCode = [];

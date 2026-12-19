@@ -55,7 +55,7 @@ final class BcMath
             $fractionPart = $matches[4];
         }
 
-        $exponent = isset($matches[5]) && $matches[5] !== '' ? (int) $matches[5] : 0;
+        $exponent = isset($matches[5]) ? (int) $matches[5] : 0;
         $digits = $integerPart . $fractionPart;
 
         if ($digits === '' || strlen($digits) > 100 || abs($exponent) > 30) {
