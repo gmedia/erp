@@ -143,6 +143,76 @@ class InterBranchClearingService
     }
 
     /**
+     * Normalisasi debit/credit semua baris jurnal ke string desimal skala 2.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @return list<array<string, mixed>>
+     */
+    public function normalizeLines(array $lines): array
+    {
+        return array_map(function (array $line): array {
+            $line['debit'] = $this->normalizeAmount($line['debit'] ?? 0);
+            $line['credit'] = $this->normalizeAmount($line['credit'] ?? 0);
+
+            return $line;
+        }, $lines);
+    }
+
+    /**
+     * Pastikan total debit dan kredit seluruh baris sama pada skala 2.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     */
+    public function assertLinesBalanced(array $lines, string $message): void
+    {
+        $totalDebit = '0.00';
+        $totalCredit = '0.00';
+        foreach ($lines as $line) {
+            $totalDebit = bcadd($totalDebit, $line['debit'], 2);
+            $totalCredit = bcadd($totalCredit, $line['credit'], 2);
+        }
+
+        if (bccomp($totalDebit, $totalCredit, 2) !== 0) {
+            throw ValidationException::withMessages([
+                'lines' => $message,
+            ]);
+        }
+    }
+
+    /**
+     * Lengkapi branch dari header, sisipkan kliring antar cabang, lalu validasi keseimbangan
+     * per cabang sebelum baris jurnal disimpan.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @return list<array<string, mixed>>
+     */
+    public function resolveLinesForPersistence(
+        array $lines,
+        int|string|null $headerBranchId,
+        int $fiscalYearId,
+    ): array {
+        $resolvedLines = array_map(
+            fn (array $line): array => [
+                'account_id' => $line['account_id'],
+                'branch_id' => $line['branch_id'] ?? $headerBranchId,
+                'department_id' => $line['department_id'] ?? null,
+                'project_id' => $line['project_id'] ?? null,
+                'project_task_id' => $line['project_task_id'] ?? null,
+                'debit' => $line['debit'],
+                'credit' => $line['credit'],
+                'memo' => $line['memo'] ?? null,
+            ],
+            $lines,
+        );
+
+        $clearingAccountId = $this->resolveAccountIdForFiscalYear($fiscalYearId);
+        $resolvedLines = $this->inject($resolvedLines, $clearingAccountId);
+        $this->assertBalancedPerBranch($resolvedLines);
+
+        return $resolvedLines;
+    }
+
+    /**
      * Normalisasi nominal baris jurnal ke string desimal skala 2 yang aman untuk BCMath.
      * Notasi ilmiah/float dibulatkan ke 2 desimal; input non-numerik atau negatif ditolak 422.
      */

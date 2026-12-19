@@ -63,27 +63,20 @@ class CreateJournalEntryAction
 
         $validateAccounts = ($data['validate_accounts'] ?? false) || $status === 'posted';
 
-        $normalizedLines = array_map(function (array $line): array {
-            $line['debit'] = $this->clearing->normalizeAmount($line['debit'] ?? 0);
-            $line['credit'] = $this->clearing->normalizeAmount($line['credit'] ?? 0);
+        $normalizedLines = $this->clearing->normalizeLines($data['lines']);
 
-            return $line;
-        }, $data['lines']);
-
-        $totalDebit = '0.00';
-        $totalCredit = '0.00';
-        foreach ($normalizedLines as $line) {
-            $totalDebit = bcadd($totalDebit, $line['debit'], 2);
-            $totalCredit = bcadd($totalCredit, $line['credit'], 2);
+        if ($status === 'posted') {
+            $this->clearing->assertLinesBalanced(
+                $normalizedLines,
+                'Journal entry is not balanced (debit must equal credit).',
+            );
         }
 
-        if ($status === 'posted' && bccomp($totalDebit, $totalCredit, 2) !== 0) {
-            throw ValidationException::withMessages([
-                'lines' => 'Journal entry is not balanced (debit must equal credit).',
-            ]);
-        }
-
-        $companyId = $this->resolveJournalCompanyId($normalizedLines, $data['branch_id'] ?? null, $data['company_id'] ?? null);
+        $companyId = $this->resolveJournalCompanyId(
+            $normalizedLines,
+            $data['branch_id'] ?? null,
+            $data['company_id'] ?? null,
+        );
 
         // T4C-PR3a (#1105): tag proyek per baris (opsional); lintas proyek/perusahaan -> 422.
         ProjectCostTagGuard::assertLines($normalizedLines, $companyId, 'lines', $projectBranchId, $allowClosedProjects);
@@ -122,7 +115,13 @@ class CreateJournalEntryAction
             }
 
             if (! $isPeriodClosingEntry) {
-                app(AssertPeriodOpenForPostingAction::class)->execute($fiscalYear->id, $entryDate, $companyId, $data['branch_id'] ?? null, $bookCode);
+                app(AssertPeriodOpenForPostingAction::class)->execute(
+                    $fiscalYear->id,
+                    $entryDate,
+                    $companyId,
+                    $data['branch_id'] ?? null,
+                    $bookCode,
+                );
             }
 
             // Sebelum baris jurnal ditulis, agar saldo posted yang dibaca belum memuat jurnal ini.
@@ -179,24 +178,11 @@ class CreateJournalEntryAction
 
             $journalEntry = JournalEntry::create($attributes);
 
-            $headerBranchId = $data['branch_id'] ?? null;
-            $resolvedLines = array_map(
-                fn (array $line): array => [
-                    'account_id' => $line['account_id'],
-                    'branch_id' => $line['branch_id'] ?? $headerBranchId,
-                    'department_id' => $line['department_id'] ?? null,
-                    'project_id' => $line['project_id'] ?? null,
-                    'project_task_id' => $line['project_task_id'] ?? null,
-                    'debit' => $line['debit'],
-                    'credit' => $line['credit'],
-                    'memo' => $line['memo'] ?? null,
-                ],
+            $resolvedLines = $this->clearing->resolveLinesForPersistence(
                 $normalizedLines,
+                $data['branch_id'] ?? null,
+                $fiscalYear->id,
             );
-
-            $clearingAccountId = $this->clearing->resolveAccountIdForFiscalYear($fiscalYear->id);
-            $resolvedLines = $this->clearing->inject($resolvedLines, $clearingAccountId);
-            $this->clearing->assertBalancedPerBranch($resolvedLines);
 
             foreach ($resolvedLines as $lineData) {
                 $journalEntry->lines()->create([
