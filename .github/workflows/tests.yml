@@ -889,8 +889,44 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Run SonarQube Cloud scan
+      - name: Cache SonarQube scanner
         if: ${{ success() && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.sonar/cache
+          key: ${{ runner.os }}-sonar-${{ hashFiles('.sonarcloud.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-sonar-
+
+      - name: Run SonarQube Cloud scan (attempt 1)
+        id: sonar_attempt_1
+        continue-on-error: true
+        if: ${{ success() && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) }}
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SONAR_HOST_URL: https://sonarcloud.io
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          # Keep JRE provisioning on: bundled scanner JRE is Java 17 (rejected by SonarCloud).
+          args: >
+            -Dproject.settings=.sonarcloud.properties
+            -Dsonar.organization=gmedia
+            -Dsonar.projectKey=gmedia_erp
+            -Dsonar.cpd.exclusions=app/Models/**,tests/**,database/seeders/**,database/factories/**,docs/**
+
+      - name: Check SonarQube scan failure before retry
+        if: ${{ steps.sonar_attempt_1.outcome == 'failure' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) }}
+        run: |
+          if [ -f .scannerwork/report-task.txt ]; then
+            echo "::error::SonarQube scan uploaded a report before failing; not retrying."
+            exit 1
+          fi
+          echo "::warning::SonarQube scan failed before uploading report (possible transient scanner download error); retrying in 15s..."
+          sleep 15
+
+      - name: Run SonarQube Cloud scan (attempt 2)
+        if: ${{ steps.sonar_attempt_1.outcome == 'failure' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) }}
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
