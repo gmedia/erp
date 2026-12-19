@@ -85,6 +85,14 @@ function waitForSystemHealthResponse(
     );
 }
 
+function waitForReadinessResponse(page: Page): Promise<Response> {
+    return page.waitForResponse(
+        (response: Response) =>
+            response.url().endsWith('/api/system-health/readiness') &&
+            response.request().method() === 'GET',
+    );
+}
+
 test.describe('System Health', () => {
     test.beforeAll(() => {
         ensureSystemHealthFixtures();
@@ -114,6 +122,57 @@ test.describe('System Health', () => {
             page.getByText('Version', { exact: true }).last(),
         ).toBeVisible();
         await expect(page.getByText('Laravel', { exact: true })).toBeVisible();
+    });
+
+    test('kartu kesiapan go-live tampil dengan delapan pemeriksaan dan tautan aksi', async ({
+        page,
+    }) => {
+        await login(page);
+
+        const healthPromise = waitForSystemHealthResponse(page, 'GET');
+        const readinessPromise = waitForReadinessResponse(page);
+        await page.goto('/system-health');
+        await expectResponseOk(await healthPromise);
+        await expectResponseOk(await readinessPromise);
+
+        const card = page.getByTestId('system-health-readiness');
+        await expect(card).toBeVisible();
+        await expect(
+            card.getByText('Go-Live Readiness', { exact: true }),
+        ).toBeVisible();
+        await expect(
+            page.getByTestId('system-health-readiness-score'),
+        ).toBeVisible();
+        await expect(
+            page.getByTestId('system-health-readiness-check'),
+        ).toHaveCount(8);
+        await expect(
+            page.getByTestId('system-health-readiness-action'),
+        ).toHaveCount(8);
+    });
+
+    test('kartu kesiapan go-live tampil rapi pada viewport mobile', async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await login(page);
+
+        const healthPromise = waitForSystemHealthResponse(page, 'GET');
+        const readinessPromise = waitForReadinessResponse(page);
+        await page.goto('/system-health');
+        await expectResponseOk(await healthPromise);
+        await expectResponseOk(await readinessPromise);
+
+        const card = page.getByTestId('system-health-readiness');
+        await expect(card).toBeVisible();
+        await expect(
+            page.getByTestId('system-health-readiness-check'),
+        ).toHaveCount(8);
+
+        const overflow = await card.evaluate(
+            (element) => element.scrollWidth - element.clientWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(1);
     });
 
     test('kartu backup tampil dalam bahasa Indonesia pada locale id', async ({
@@ -151,6 +210,12 @@ test.describe('System Health', () => {
         );
 
         await expect(backupCard.getByText(backupMessage)).toBeVisible();
+
+        const readinessCard = page.getByTestId('system-health-readiness');
+        await expect(readinessCard).toBeVisible();
+        await expect(
+            readinessCard.getByText('Kesiapan Go-Live', { exact: true }),
+        ).toBeVisible();
     });
 
     test('periksa sekarang memperbarui waktu pemeriksaan', async ({ page }) => {
@@ -184,6 +249,9 @@ test.describe('System Health', () => {
 
         expect(response.status()).toBe(403);
         await expect(page.getByTestId('system-health-card')).toHaveCount(0);
+        await expect(page.getByTestId('system-health-readiness')).toHaveCount(
+            0,
+        );
     });
 
     test('arsip backup tampil dan dapat diunduh dengan izin', async ({

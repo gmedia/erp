@@ -1,0 +1,596 @@
+<?php
+
+namespace App\Services\SystemHealth;
+
+use App\Domain\Company\CompanyScopeResolver;
+use App\Health\SystemHealthSanitizer;
+use App\Models\Account;
+use App\Models\Branch;
+use App\Models\CoaVersion;
+use App\Models\Company;
+use App\Models\FiscalYear;
+use App\Models\MigrationBatch;
+use App\Models\Setting;
+use App\Models\TaxRule;
+use App\Models\User;
+use App\Models\Warehouse;
+use App\Support\Company\CompanyQueryScope;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
+use Spatie\Health\ResultStores\EloquentHealthResultStore;
+use Spatie\Health\ResultStores\StoredCheckResults\StoredCheckResult;
+
+/**
+ * Checklist kesiapan go-live (V31-PR6, #1782). Stateless dan aman untuk Octane:
+ * tidak ada properti yang hidup lebih lama dari satu panggilan evaluate().
+ *
+ * Cek perusahaan memakai CompanyQueryScope; cek instalasi (tahun fiskal, COA,
+ * kredensial bawaan, kesehatan operasional) memang global karena tabelnya tidak
+ * memiliki `company_id`. Kesehatan operasional hanya membaca hasil tersimpan
+ * Spatie Health — tidak pernah menjalankan probe S3/LLM saat GET.
+ *
+ * @phpstan-type ReadinessCheck array{
+ *     code: string,
+ *     scope: 'company'|'installation',
+ *     status: 'ok'|'warning'|'failed',
+ *     title_key: string,
+ *     detail_key: string,
+ *     detail_params: array<string, string>,
+ *     action_url: string
+ * }
+ */
+class GoLiveReadinessService
+{
+    /**
+     * Akun demo yang dibuat seeder dengan kata sandi bawaan `password`.
+     *
+     * @var list<string>
+     */
+    private const DEMO_ACCOUNTS = [
+        'rina.kartika@example.com',
+        'admin@example.com',
+        'manager.hr@example.com',
+        'director.finance@example.com',
+        'staff.it@example.com',
+    ];
+
+    /**
+     * Nama cek kesehatan tersimpan yang menjadi bagian kesiapan operasional.
+     *
+     * @var list<string>
+     */
+    private const OPERATIONAL_HEALTH_CHECKS = [
+        'backup',
+        'queue',
+        'scheduler',
+        'production_config',
+    ];
+
+    /**
+     * Nama perusahaan generik yang dianggap placeholder.
+     *
+     * @var list<string>
+     */
+    private const PLACEHOLDER_NAMES = [
+        'company',
+        'default company',
+        'pt. default company',
+        'pt default company',
+        'demo company',
+        'example company',
+        'test company',
+        'sample company',
+        'perusahaan',
+        'perusahaan contoh',
+    ];
+
+    /**
+     * @return array{
+     *     overall_status: 'ready'|'attention'|'blocked',
+     *     score: int,
+     *     max_score: int,
+     *     company_id: int,
+     *     checks: list<ReadinessCheck>
+     * }
+     */
+    public static function evaluate(int $companyId): array
+    {
+        return (new self)->evaluateCompany($companyId);
+    }
+
+    /**
+     * @return array{
+     *     overall_status: 'ready'|'attention'|'blocked',
+     *     score: int,
+     *     max_score: int,
+     *     company_id: int,
+     *     checks: list<ReadinessCheck>
+     * }
+     */
+    private function evaluateCompany(int $companyId): array
+    {
+        $checks = [
+            $this->companyProfileCheck($companyId),
+            $this->branchesAndWarehousesCheck($companyId),
+            $this->taxRulesCheck($companyId),
+            $this->cutoverMigrationCheck($companyId),
+            $this->fiscalYearCheck(),
+            $this->coaStructureCheck(),
+            $this->defaultCredentialsCheck(),
+            $this->operationalHealthCheck(),
+        ];
+
+        $score = 0;
+        $hasWarning = false;
+        $hasFailed = false;
+
+        foreach ($checks as $check) {
+            if ($check['status'] === 'ok') {
+                $score++;
+            } elseif ($check['status'] === 'warning') {
+                $hasWarning = true;
+            } else {
+                $hasFailed = true;
+            }
+        }
+
+        $overall = $hasFailed ? 'blocked' : ($hasWarning ? 'attention' : 'ready');
+
+        return [
+            'overall_status' => $overall,
+            'score' => $score,
+            'max_score' => count($checks),
+            'company_id' => $companyId,
+            'checks' => $checks,
+        ];
+    }
+
+    /**
+     * @return ReadinessCheck
+     */
+    private function companyProfileCheck(int $companyId): array
+    {
+        $company = Company::query()
+            ->whereKey($companyId)
+            ->where('is_active', true)
+            ->first();
+
+        if ($company === null) {
+            return $this->makeCheck(
+                'company_profile',
+                'company',
+                'failed',
+                'system_health.readiness.details.company_profile_not_found',
+                [],
+                '/companies',
+            );
+        }
+
+        $missing = [];
+
+        if ($this->isPlaceholderCompanyName((string) $company->name)) {
+            $missing[] = 'name';
+        }
+
+        if (trim((string) $company->tax_id) === '') {
+            $missing[] = 'tax_id';
+        }
+
+        if ($company->base_currency_id === null) {
+            $missing[] = 'base_currency';
+        }
+
+        if (! $this->companyHasLogo($company, $companyId)) {
+            $missing[] = 'logo';
+        }
+
+        if ($missing !== []) {
+            return $this->makeCheck(
+                'company_profile',
+                'company',
+                'failed',
+                'system_health.readiness.details.company_profile_incomplete',
+                ['fields' => implode(', ', $missing)],
+                '/companies',
+            );
+        }
+
+        return $this->makeCheck(
+            'company_profile',
+            'company',
+            'ok',
+            'system_health.readiness.details.company_profile_ok',
+            [],
+            '/companies',
+        );
+    }
+
+    /**
+     * @return ReadinessCheck
+     */
+    private function branchesAndWarehousesCheck(int $companyId): array
+    {
+        $branchQuery = Branch::query();
+        CompanyQueryScope::apply($branchQuery, $companyId);
+
+        $warehouseQuery = Warehouse::query();
+        CompanyQueryScope::apply($warehouseQuery, $companyId);
+
+        $branches = $branchQuery->count();
+        $warehouses = $warehouseQuery->count();
+
+        return $this->makeCheck(
+            'branches_and_warehouses',
+            'company',
+            $branches > 0 && $warehouses > 0 ? 'ok' : 'failed',
+            'system_health.readiness.details.branches_and_warehouses',
+            [
+                'branches' => (string) $branches,
+                'warehouses' => (string) $warehouses,
+            ],
+            '/branches',
+        );
+    }
+
+    /**
+     * @return ReadinessCheck
+     */
+    private function taxRulesCheck(int $companyId): array
+    {
+        $query = TaxRule::query()->where('is_active', true);
+        CompanyQueryScope::apply($query, $companyId);
+
+        $count = $query->count();
+
+        return $this->makeCheck(
+            'tax_rules',
+            'company',
+            $count > 0 ? 'ok' : 'failed',
+            'system_health.readiness.details.tax_rules',
+            ['count' => (string) $count],
+            '/tax-rules',
+        );
+    }
+
+    /**
+     * @return ReadinessCheck
+     */
+    private function cutoverMigrationCheck(int $companyId): array
+    {
+        $committed = MigrationBatch::query()
+            ->where('company_id', $companyId)
+            ->where('status', MigrationBatch::STATUS_COMMITTED)
+            ->exists();
+
+        if ($committed) {
+            return $this->makeCheck(
+                'cutover_migration',
+                'company',
+                'ok',
+                'system_health.readiness.details.cutover_migration_committed',
+                [],
+                '/settings/data-migration',
+            );
+        }
+
+        $hasBatch = MigrationBatch::query()
+            ->where('company_id', $companyId)
+            ->exists();
+
+        return $this->makeCheck(
+            'cutover_migration',
+            'company',
+            'warning',
+            $hasBatch
+                ? 'system_health.readiness.details.cutover_migration_pending'
+                : 'system_health.readiness.details.cutover_migration_not_used',
+            [],
+            '/settings/data-migration',
+        );
+    }
+
+    /**
+     * @return ReadinessCheck
+     */
+    private function fiscalYearCheck(): array
+    {
+        $today = now()->toDateString();
+
+        $covering = FiscalYear::query()
+            ->where('status', 'open')
+            ->where('start_date', '<=', $today)
+            ->where('end_date', '>=', $today)
+            ->orderByDesc('start_date')
+            ->first();
+
+        if ($covering !== null) {
+            return $this->makeCheck(
+                'fiscal_year',
+                'installation',
+                'ok',
+                'system_health.readiness.details.fiscal_year_ok',
+                ['name' => (string) $covering->name],
+                '/fiscal-years',
+            );
+        }
+
+        $hasOpenFiscalYear = FiscalYear::query()->where('status', 'open')->exists();
+
+        return $this->makeCheck(
+            'fiscal_year',
+            'installation',
+            'failed',
+            $hasOpenFiscalYear
+                ? 'system_health.readiness.details.fiscal_year_not_covering'
+                : 'system_health.readiness.details.fiscal_year_missing',
+            [],
+            '/fiscal-years',
+        );
+    }
+
+    /**
+     * @return ReadinessCheck
+     */
+    private function coaStructureCheck(): array
+    {
+        $activeVersions = CoaVersion::query()
+            ->where('status', 'active')
+            ->orderBy('id')
+            ->get();
+
+        if ($activeVersions->isEmpty()) {
+            return $this->makeCheck(
+                'coa_structure',
+                'installation',
+                'failed',
+                'system_health.readiness.details.coa_structure',
+                ['version' => '-', 'accounts' => '0'],
+                '/coa-versions',
+            );
+        }
+
+        $postableAccounts = Account::query()
+            ->whereIn('coa_version_id', $activeVersions->pluck('id'))
+            ->where('is_active', true)
+            ->whereDoesntHave('children')
+            ->count();
+
+        $versionName = (string) $activeVersions->first()->name;
+
+        return $this->makeCheck(
+            'coa_structure',
+            'installation',
+            $postableAccounts > 0 ? 'ok' : 'failed',
+            'system_health.readiness.details.coa_structure',
+            [
+                'version' => $versionName,
+                'accounts' => (string) $postableAccounts,
+            ],
+            '/coa-versions',
+        );
+    }
+
+    /**
+     * @return ReadinessCheck
+     */
+    private function defaultCredentialsCheck(): array
+    {
+        $users = User::query()
+            ->whereIn('email', self::DEMO_ACCOUNTS)
+            ->get(['id', 'email', 'password']);
+
+        $usingDefault = 0;
+
+        foreach ($users as $user) {
+            $hash = (string) $user->password;
+
+            if ($hash === '') {
+                continue;
+            }
+
+            $cacheKey = "readiness:default_pw:{$user->id}:" . hash('sha256', $hash);
+
+            $isDefault = Cache::remember(
+                $cacheKey,
+                3600,
+                fn (): bool => Hash::check('password', $hash),
+            );
+
+            if ($isDefault) {
+                $usingDefault++;
+            }
+        }
+
+        if ($usingDefault > 0) {
+            return $this->makeCheck(
+                'default_credentials',
+                'installation',
+                'warning',
+                'system_health.readiness.details.default_credentials_in_use',
+                ['count' => (string) $usingDefault],
+                '/users',
+            );
+        }
+
+        return $this->makeCheck(
+            'default_credentials',
+            'installation',
+            'ok',
+            'system_health.readiness.details.default_credentials_ok',
+            [],
+            '/users',
+        );
+    }
+
+    /**
+     * @return ReadinessCheck
+     */
+    private function operationalHealthCheck(): array
+    {
+        $latest = (new EloquentHealthResultStore)->latestResults();
+
+        if ($latest === null) {
+            return $this->makeCheck(
+                'operational_health',
+                'installation',
+                'warning',
+                'system_health.readiness.details.operational_health_never_checked',
+                [],
+                '/system-health',
+            );
+        }
+
+        /** @var array<string, StoredCheckResult> $stored */
+        $stored = [];
+
+        foreach ($latest->storedCheckResults as $result) {
+            $stored[$result->name] = $result;
+        }
+
+        $failed = null;
+        $warning = null;
+        $missing = [];
+
+        foreach (self::OPERATIONAL_HEALTH_CHECKS as $name) {
+            $result = $stored[$name] ?? null;
+
+            if ($result === null) {
+                $missing[] = $name;
+
+                continue;
+            }
+
+            $status = strtolower((string) $result->status);
+
+            if (in_array($status, ['failed', 'crashed'], true)) {
+                $failed ??= $result;
+            } elseif ($status !== 'ok') {
+                $warning ??= $result;
+            }
+        }
+
+        if ($failed !== null) {
+            return $this->makeCheck(
+                'operational_health',
+                'installation',
+                'failed',
+                'system_health.readiness.details.operational_health_failed',
+                ['detail' => $this->storedHealthDetail($failed)],
+                '/system-health',
+            );
+        }
+
+        if ($missing !== []) {
+            return $this->makeCheck(
+                'operational_health',
+                'installation',
+                'warning',
+                'system_health.readiness.details.operational_health_missing',
+                ['checks' => implode(', ', $missing)],
+                '/system-health',
+            );
+        }
+
+        if ($warning !== null) {
+            return $this->makeCheck(
+                'operational_health',
+                'installation',
+                'warning',
+                'system_health.readiness.details.operational_health_warning',
+                ['detail' => $this->storedHealthDetail($warning)],
+                '/system-health',
+            );
+        }
+
+        return $this->makeCheck(
+            'operational_health',
+            'installation',
+            'ok',
+            'system_health.readiness.details.operational_health_ok',
+            [],
+            '/system-health',
+        );
+    }
+
+    private function companyHasLogo(Company $company, int $companyId): bool
+    {
+        if (trim((string) $company->logo_path) !== '') {
+            return true;
+        }
+
+        $isDefaultCompany = $company->is_default
+            || $companyId === app(CompanyScopeResolver::class)->defaultCompanyId();
+
+        if (! $isDefaultCompany) {
+            return false;
+        }
+
+        return trim((string) Setting::get('company_logo_path', '')) !== '';
+    }
+
+    private function isPlaceholderCompanyName(string $name): bool
+    {
+        $normalized = strtolower(trim($name));
+
+        if ($normalized === '' || in_array($normalized, self::PLACEHOLDER_NAMES, true)) {
+            return true;
+        }
+
+        return preg_match(
+            '/\b(placeholder|dummy|sample|demo|contoh|default company|example company|test company)\b/i',
+            $normalized,
+        ) === 1;
+    }
+
+    private function storedHealthDetail(StoredCheckResult $result): string
+    {
+        $raw = trim((string) $result->notificationMessage);
+
+        if ($raw === '') {
+            $raw = trim((string) $result->shortSummary);
+        }
+
+        $clean = $this->sanitizeHealthDetail($raw);
+
+        return $clean !== '' ? $clean : $result->name;
+    }
+
+    private function sanitizeHealthDetail(string $detail): string
+    {
+        $clean = SystemHealthSanitizer::message($detail);
+        $clean = preg_replace('/\b[A-Z][A-Z0-9_]{2,}\s*=\s*\S+/', '[kredensial disembunyikan]', $clean) ?? $clean;
+        $clean = preg_replace('#(?:\b[A-Za-z]:\\\\|/)[^\s,;]+#', '[path disembunyikan]', $clean) ?? $clean;
+        $clean = preg_replace('/\s+/', ' ', trim($clean)) ?? trim($clean);
+
+        if (strlen($clean) > 200) {
+            $clean = rtrim(substr($clean, 0, 197)) . '...';
+        }
+
+        return $clean;
+    }
+
+    /**
+     * @param  'company'|'installation'  $scope
+     * @param  'ok'|'warning'|'failed'  $status
+     * @param  array<string, string>  $detailParams
+     * @return ReadinessCheck
+     */
+    private function makeCheck(
+        string $code,
+        string $scope,
+        string $status,
+        string $detailKey,
+        array $detailParams,
+        string $actionUrl,
+    ): array {
+        return [
+            'code' => $code,
+            'scope' => $scope,
+            'status' => $status,
+            'title_key' => "system_health.readiness.checks.{$code}.title",
+            'detail_key' => $detailKey,
+            'detail_params' => $detailParams,
+            'action_url' => $actionUrl,
+        ];
+    }
+}

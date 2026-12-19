@@ -1,0 +1,107 @@
+name: DR Backup & Restore Drill
+
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: '0 20 * * 0'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dr-backup-restore-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dr-drill:
+    name: Encrypted backup/restore drill
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: drill_root_password
+          MARIADB_DATABASE: erp_dr_source
+        ports:
+          - 3306:3306
+        options: --health-cmd="mariadb-admin ping --silent -u root -pdrill_root_password" --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Ensure MariaDB client tools
+        run: |
+          if ! command -v mariadb >/dev/null 2>&1 || ! command -v mariadb-dump >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends mariadb-client
+          fi
+          mariadb --version
+          mariadb-dump --version
+          openssl version
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@d59004228537ca90c8dca680592a08a675bf52b6 # v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_mysql, bcmath, intl, xml
+          tools: composer:v2
+
+      - name: Cache Composer packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/composer/files
+          key: ${{ runner.os }}-php-8.4-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-php-8.4-composer-
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare ephemeral environment and migrate
+        run: |
+          set -euo pipefail
+          cp .env.example .env
+          sed -i \
+            -e 's/^APP_ENV=.*/APP_ENV=testing/' \
+            -e 's/^DB_CONNECTION=.*/DB_CONNECTION=mysql/' \
+            -e 's/^DB_HOST=.*/DB_HOST=127.0.0.1/' \
+            -e 's/^DB_PORT=.*/DB_PORT=3306/' \
+            -e 's/^DB_DATABASE=.*/DB_DATABASE=erp_dr_source/' \
+            -e 's/^DB_USERNAME=.*/DB_USERNAME=root/' \
+            -e 's/^DB_PASSWORD=.*/DB_PASSWORD=drill_root_password/' \
+            .env
+          php artisan key:generate --force
+          php artisan migrate --force
+
+      - name: Run encrypted backup/restore drill
+        run: |
+          set -euo pipefail
+          DB_ROOT_PASSWORD=drill_root_password \
+          DRILL_ENC_PASS=ci-ephemeral-drill-2026-aes256 \
+          bash scripts/ops/backup-restore-drill.sh \
+            --host 127.0.0.1 \
+            --port 3306 \
+            --database erp_dr_source \
+            --user root \
+            --drill-db erp_dr_drill \
+            --encrypt
+
+      - name: Verify post-drill cleanup and source integrity
+        run: |
+          set -euo pipefail
+          export MYSQL_PWD=drill_root_password
+          drill_db="$(mariadb -h 127.0.0.1 -P 3306 -u root --batch --skip-column-names -e "SHOW DATABASES LIKE 'erp_dr_drill';")"
+          if [ -n "$drill_db" ]; then
+            echo "Drill database still exists after cleanup: $drill_db" >&2
+            exit 1
+          fi
+          tables="$(mariadb -h 127.0.0.1 -P 3306 -u root --batch --skip-column-names -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'erp_dr_source' AND table_type = 'BASE TABLE';")"
+          migrations="$(mariadb -h 127.0.0.1 -P 3306 -u root --batch --skip-column-names -e "SELECT COUNT(*) FROM \`erp_dr_source\`.\`migrations\`;")"
+          echo "Source database tables=$tables migrations=$migrations"
+          if [ "$tables" -lt 300 ] || [ "$migrations" -lt 370 ]; then
+            echo "Source database integrity check failed: tables=$tables migrations=$migrations" >&2
+            exit 1
+          fi
