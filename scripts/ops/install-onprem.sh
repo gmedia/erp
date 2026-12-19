@@ -13,12 +13,13 @@ INIT_REFERENCE=0
 
 usage() {
     cat <<'EOF'
-Usage: scripts/ops/install-onprem.sh [--init-reference]
+Usage: scripts/ops/install-onprem.sh [--env-file <path>] [--init-reference]
 
 Options:
-  --init-reference  Setelah migrasi, semai hanya data referensi:
-                    PermissionSeeder, MenuSeeder, CoaSeeder (idempoten).
-  --help            Tampilkan bantuan ini.
+  --env-file <path>  Berkas env produksi (default: <root>/.env.production).
+  --init-reference   Setelah migrasi, semai hanya data referensi:
+                     PermissionSeeder, MenuSeeder, CoaSeeder (idempoten).
+  --help             Tampilkan bantuan ini.
 
 Prasyarat:
   - Docker Engine dan Docker Compose v2.
@@ -38,8 +39,14 @@ fail() {
 
 while [ $# -gt 0 ]; do
     case "$1" in
+        --env-file)
+            [ $# -ge 2 ] || fail "Opsi --env-file membutuhkan nilai"
+            ENV_FILE="$2"
+            shift 2
+            ;;
         --init-reference)
             INIT_REFERENCE=1
+            shift
             ;;
         -h|--help)
             usage
@@ -49,13 +56,15 @@ while [ $# -gt 0 ]; do
             fail "Opsi tidak dikenal: $1"
             ;;
     esac
-    shift
 done
 
 command -v docker >/dev/null 2>&1 || fail "docker tidak ditemukan"
 docker compose version >/dev/null 2>&1 || fail "docker compose v2 tidak tersedia"
 [ -f "$COMPOSE_FILE" ] || fail "Compose file tidak ditemukan: $COMPOSE_FILE"
-[ -f "$ENV_FILE" ] || fail ".env.production tidak ditemukan di root repo; salin dari .env.production.example"
+[ -f "$ENV_FILE" ] || fail "Berkas env tidak ditemukan: $ENV_FILE; salin dari .env.production.example"
+ENV_FILE_DIR="$(cd -- "$(dirname -- "$ENV_FILE")" && pwd)"
+ENV_FILE="$ENV_FILE_DIR/$(basename -- "$ENV_FILE")"
+export ERP_ENV_FILE="$ENV_FILE"
 
 env_value() {
     local key="$1"
@@ -120,7 +129,6 @@ fi
 
 require_present DB_DATABASE
 require_present DB_USERNAME
-require_present AWS_BUCKET
 require_present AWS_ACCESS_KEY_ID
 require_secret DB_PASSWORD
 require_secret DB_ROOT_PASSWORD
@@ -133,11 +141,20 @@ if ! [[ "$DB_DATABASE_VALUE" =~ ^[a-zA-Z0-9_]+$ ]]; then
     fail "DB_DATABASE hanya boleh berisi huruf, angka, dan underscore"
 fi
 
-PRIVATE_BUCKET="$(env_value AWS_BUCKET)"
+PRIVATE_BUCKET="$(env_value AWS_PRIVATE_BUCKET)"
+if [ -z "$PRIVATE_BUCKET" ]; then
+    PRIVATE_BUCKET="$(env_value AWS_BUCKET)"
+fi
+if [ -z "$PRIVATE_BUCKET" ]; then
+    fail "AWS_PRIVATE_BUCKET atau AWS_BUCKET wajib diisi di .env.production"
+fi
+if is_placeholder "$PRIVATE_BUCKET"; then
+    fail "AWS_PRIVATE_BUCKET atau AWS_BUCKET masih berisi placeholder CHANGE_ME"
+fi
 PUBLIC_BUCKET="$(env_value AWS_PUBLIC_BUCKET)"
 bucket_pattern='^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$'
 if ! [[ "$PRIVATE_BUCKET" =~ $bucket_pattern ]]; then
-    fail "AWS_BUCKET tidak valid (3-63 karakter, huruf kecil/angka/titik/strip)"
+    fail "AWS_PRIVATE_BUCKET/AWS_BUCKET tidak valid (3-63 karakter, huruf kecil/angka/titik/strip)"
 fi
 if [ -n "$PUBLIC_BUCKET" ] && ! [[ "$PUBLIC_BUCKET" =~ $bucket_pattern ]]; then
     fail "AWS_PUBLIC_BUCKET tidak valid"
@@ -181,8 +198,17 @@ if [ -n "$PUBLIC_BUCKET" ] && [ "$PUBLIC_BUCKET" != "$PRIVATE_BUCKET" ]; then
     log "Bucket publik '$PUBLIC_BUCKET' siap (unduh publik)."
 fi
 
-log "Menarik image aplikasi..."
-compose pull app-1
+app_image="$(env_value APP_IMAGE)"
+if [ -n "$app_image" ] && docker image inspect "$app_image" >/dev/null 2>&1; then
+    log "Image aplikasi '$app_image' tersedia lokal; pull dilewati."
+else
+    if [ -n "$app_image" ]; then
+        log "Menarik image aplikasi '$app_image'..."
+    else
+        log "Menarik image aplikasi..."
+    fi
+    compose pull app-1
+fi
 
 if [ -z "$current_app_key" ]; then
     log "APP_KEY kosong; membuat kunci aplikasi..."
@@ -223,8 +249,50 @@ fi
 log "Menyalakan seluruh layanan produksi..."
 compose up -d --wait --wait-timeout 240
 
+doctor_check_is_ok() {
+    local check_code="$1"
+    local report="$2"
+    printf '%s\n' "$report" | awk -v code="$check_code" '
+        index($0, "\"code\": \"" code "\"") { found = 1; next }
+        found && index($0, "\"status\": \"ok\"") { ok = 1; exit }
+        found && index($0, "\"status\":") { exit }
+        END { exit ok ? 0 : 1 }
+    '
+}
+
+bootstrap_queue_heartbeat() {
+    log "Memicu heartbeat antrean dan menunggu worker memprosesnya (maks 30 detik)..."
+    compose exec -T app-1 php artisan health:queue-check-heartbeat
+
+    local report
+    for _ in $(seq 1 15); do
+        report="$(compose exec -T app-1 php artisan erp:doctor --json 2>/dev/null || true)"
+        if doctor_check_is_ok queue_heartbeat "$report"; then
+            log "Heartbeat antrean aktif."
+            return 0
+        fi
+        sleep 2
+    done
+
+    fail "Heartbeat antrean tidak diproses worker dalam 30 detik"
+}
+
+bootstrap_scheduler_heartbeat() {
+    compose exec -T scheduler php artisan health:schedule-check-heartbeat
+    log "Heartbeat scheduler diisi."
+}
+
+bootstrap_initial_backup() {
+    log "Menjalankan backup database perdana (terenkripsi ke bucket privat)..."
+    compose exec -T scheduler php artisan backup:run --only-db --no-interaction
+    log "Backup database perdana selesai."
+}
+
 available_commands="$(compose exec -T app-1 php artisan list --raw 2>/dev/null || true)"
 if printf '%s\n' "$available_commands" | awk '$1 == "erp:doctor" { found = 1 } END { exit found ? 0 : 1 }'; then
+    bootstrap_queue_heartbeat
+    bootstrap_scheduler_heartbeat
+    bootstrap_initial_backup
     log "Menjalankan erp:doctor --strict..."
     compose exec -T app-1 php artisan erp:doctor --strict
 else

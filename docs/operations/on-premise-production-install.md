@@ -42,6 +42,12 @@ Isi minimal yang wajib disesuaikan:
 bash scripts/ops/install-onprem.sh
 ```
 
+Untuk memakai berkas env di luar lokasi default (`<root>/.env.production`), tambahkan `--env-file <path>`:
+
+```bash
+bash scripts/ops/install-onprem.sh --env-file /path/to/.env.production
+```
+
 Untuk instalasi baru yang juga membutuhkan data referensi (hak akses, menu, dan COA), jalankan sekali:
 
 ```bash
@@ -51,10 +57,36 @@ bash scripts/ops/install-onprem.sh --init-reference
 Installer bersifat idempoten dan melakukan:
 
 1. Validasi `.env.production` (keberadaan file, `APP_ENV=production`, `APP_DEBUG=false`, rahasia tidak kosong/placeholder, bucket valid).
-2. Pull dan nyalakan data tier (`mariadb`, `valkey`, `minio`) hingga sehat, lalu memastikan bucket privat MinIO tanpa akses anonim (dan bucket publik bila dikonfigurasi).
+2. Pull dan nyalakan data tier (`mariadb`, `valkey`, `minio`) hingga sehat, lalu memastikan bucket privat MinIO tanpa akses anonim (memakai `AWS_PRIVATE_BUCKET`, fallback ke `AWS_BUCKET`; dan bucket publik bila dikonfigurasi).
 3. Pull image aplikasi dan membuat `APP_KEY` bila masih kosong (nilai tidak dicetak).
 4. Menjalankan `php artisan migrate --force` sekali. Installer tidak pernah memakai seed demo; dengan `--init-reference` hanya `PermissionSeeder`, `MenuSeeder`, dan `CoaSeeder` yang dijalankan.
-5. Menyalakan seluruh service, menjalankan `php artisan erp:doctor --strict` bila command tersedia, lalu memeriksa endpoint `/up` melalui nginx.
+5. Menyalakan seluruh service, lalu menjalankan bootstrap kesiapan operasional hari pertama: memicu `health:queue-check-heartbeat` dan menunggu worker `queue` memprosesnya (maks 30 detik), mengisi `health:schedule-check-heartbeat` lewat service `scheduler`, dan menjalankan `backup:run --only-db --no-interaction` (dump database terenkripsi ke bucket privat).
+6. Menjalankan `php artisan erp:doctor --strict` (12/12 OK) bila command tersedia, lalu memeriksa endpoint `/up` melalui nginx.
+
+### Bootstrap Hari Pertama (Manual)
+
+Installer sudah menjalankan langkah berikut secara otomatis. Untuk verifikasi ulang atau instalasi manual:
+
+```bash
+docker compose --env-file .env.production -f docker/compose/docker-compose.prod.yml exec -T app-1 php artisan health:queue-check-heartbeat
+docker compose --env-file .env.production -f docker/compose/docker-compose.prod.yml exec -T scheduler php artisan health:schedule-check-heartbeat
+docker compose --env-file .env.production -f docker/compose/docker-compose.prod.yml exec -T scheduler php artisan backup:run --only-db --no-interaction
+docker compose --env-file .env.production -f docker/compose/docker-compose.prod.yml exec -T app-1 php artisan erp:doctor --strict
+```
+
+Hasil yang diharapkan: `erp:doctor --strict` melaporkan `12 ok, 0 warning, 0 failed` (heartbeat antrean, heartbeat scheduler, dan backup terbaru sehat).
+
+> Bootstrap membutuhkan klien MariaDB (`mariadb-dump`) di dalam image aplikasi; image produksi resmi sudah memasang paket `mariadb-client` di `docker/dist/base/Dockerfile`.
+
+### Verifikasi Empiris Greenfield
+
+Dry-run instalasi baru dari nol (volume kosong dan image produksi yang dibangun dari `docker/dist/base/Dockerfile` serta `docker/dist/http/Dockerfile`) memverifikasi:
+
+- `scripts/ops/install-onprem.sh` selesai dengan kode keluar `0`; `php artisan erp:doctor --strict` melaporkan `12/12` OK (termasuk heartbeat antrean, heartbeat scheduler, dan backup database terenkripsi perdana).
+- Endpoint `/up` dan `/login` melalui nginx mengembalikan HTTP `200`; tabel `users` berisi `0` baris (tanpa akun demo).
+- Hanya nginx yang mem-publish port host, terikat ke loopback; MariaDB, Valkey, MinIO, dan node aplikasi tidak membuka port host.
+- `scripts/ops/backup-restore-drill.sh --encrypt` dalam mode Compose lulus paritas jumlah tabel dan baris `migrations`.
+- `backup-restore-drill.sh --user <nama>` meneruskan user tersebut ke klien `mariadb`/`mariadb-dump` di dalam container sehingga autentikasi tidak jatuh ke `root`.
 
 ## 4. Terminasi TLS
 

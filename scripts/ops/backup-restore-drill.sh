@@ -253,7 +253,7 @@ db_shell() {
 sql_scalar() {
     local query="$1"
     if [ "$MODE" = "compose" ]; then
-        db_shell mariadb --batch --skip-column-names --default-character-set=utf8mb4 -e "$query"
+        db_shell mariadb --user="$DB_USER" --batch --skip-column-names --default-character-set=utf8mb4 -e "$query"
     else
         mariadb --protocol=TCP --host="$DIRECT_HOST" --port="$DIRECT_PORT" --user="$DB_USER" \
             --batch --skip-column-names --default-character-set=utf8mb4 -e "$query"
@@ -263,7 +263,7 @@ sql_scalar() {
 sql_exec() {
     local query="$1"
     if [ "$MODE" = "compose" ]; then
-        db_shell mariadb --default-character-set=utf8mb4 -e "$query"
+        db_shell mariadb --user="$DB_USER" --default-character-set=utf8mb4 -e "$query"
     else
         mariadb --protocol=TCP --host="$DIRECT_HOST" --port="$DIRECT_PORT" --user="$DB_USER" \
             --default-character-set=utf8mb4 -e "$query"
@@ -273,7 +273,7 @@ sql_exec() {
 dump_database() {
     local output="$1"
     if [ "$MODE" = "compose" ]; then
-        db_shell mariadb-dump --single-transaction --routines --triggers \
+        db_shell mariadb-dump --user="$DB_USER" --single-transaction --routines --triggers \
             --default-character-set=utf8mb4 "$SOURCE_DB" > "$output"
     else
         mariadb-dump --protocol=TCP --host="$DIRECT_HOST" --port="$DIRECT_PORT" --user="$DB_USER" \
@@ -285,7 +285,7 @@ dump_database() {
 restore_database() {
     local input="$1"
     if [ "$MODE" = "compose" ]; then
-        db_shell mariadb --default-character-set=utf8mb4 "$DRILL_DB" < "$input"
+        db_shell mariadb --user="$DB_USER" --default-character-set=utf8mb4 "$DRILL_DB" < "$input"
     else
         mariadb --protocol=TCP --host="$DIRECT_HOST" --port="$DIRECT_PORT" --user="$DB_USER" \
             --default-character-set=utf8mb4 "$DRILL_DB" < "$input"
