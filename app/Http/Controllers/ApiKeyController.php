@@ -10,17 +10,20 @@ use App\Http\Requests\ApiKeys\UpdateApiKeyRequest;
 use App\Http\Resources\ApiKeys\ApiKeyResource;
 use App\Http\Resources\ApiKeys\ApiKeyUsageLogResource;
 use App\Models\ApiKey;
+use App\Services\ApiKeys\ExternalApiPackExporter;
 use App\Support\Access\BranchScopeResolver;
 use App\Support\ApiKeys\ApiKeyAccess;
 use App\Support\ApiKeys\FieldAllowlistFilter;
 use Closure;
 use Dedoc\Scramble\Generator;
-use Dedoc\Scramble\Scramble;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -137,12 +140,38 @@ class ApiKeyController extends Controller
      */
     public function openApiSpec(Generator $generator): JsonResponse
     {
-        $config = Scramble::configure();
-
         return response()->json(
-            $generator->generate($config)->spec($config->openApiVersion()),
+            ExternalApiPackExporter::generateOpenApiSpec($generator),
             options: JSON_PRETTY_PRINT,
         );
+    }
+
+    /**
+     * Paket integrator API eksternal v1 (V31-PR5, #1775): OpenAPI 3.1, Postman v2.1, SDK TypeScript.
+     *
+     * Format divalidasi di controller agar format tidak valid dijawab 422 (bukan 404 dari `{apiKey}`).
+     */
+    public function integratorPack(
+        Request $request,
+        string $format,
+        Generator $generator,
+        ExternalApiPackExporter $exporter,
+    ): Response {
+        $rest = $request->route('rest');
+
+        Validator::make(['format' => $format, 'rest' => is_string($rest) ? $rest : null], [
+            'format' => ['required', 'string', Rule::in(ExternalApiPackExporter::FORMATS)],
+            'rest' => ['prohibited'],
+        ])->validate();
+
+        $pack = $exporter->export($format, ExternalApiPackExporter::generateOpenApiSpec($generator));
+
+        return response($pack['body'], 200, [
+            'Content-Type' => $pack['content_type'],
+            'Content-Disposition' => 'attachment; filename="' . $pack['filename'] . '"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     /**
