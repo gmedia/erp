@@ -15,6 +15,7 @@ use App\Services\Tax\CoretaxCsvExporter;
 use App\Services\Tax\CoretaxDigunggungDataset;
 use App\Services\Tax\CoretaxPayrollAccessGate;
 use App\Services\Tax\CoretaxXmlExporter;
+use App\Services\Tax\CoretaxXmlSchemaValidator;
 use App\Support\ExportStorage;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -94,6 +95,10 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
         $content = $isXml
             ? $xml->render($template, $records, $this->header($batch, $template))
             : $csv->render($template, $records);
+
+        if ($isXml) {
+            $this->assertXmlSchemaValid($batch, $template, $content);
+        }
 
         $extension = $isXml ? 'xml' : 'csv';
         $storagePath = sprintf(
@@ -383,6 +388,35 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
     private function isXmlType(string $exportType): bool
     {
         return str_ends_with($exportType, '_xml');
+    }
+
+    /**
+     * Validasi XML hasil render terhadap XSD kanonik Coretax v2026.1 sebelum berkas disimpan.
+     *
+     * Tipe CSV atau template dengan namespace kustom di luar peta kanonik menghasilkan
+     * `applicable = false` dan lolos apa adanya. Pelanggaran skema dilempar sebagai
+     * ApiErrorException agar failed() menulis pesan terlokalisasi yang sudah disanitasi.
+     */
+    private function assertXmlSchemaValid(CoretaxExportBatch $batch, CoretaxExportTemplate $template, string $xmlContent): void
+    {
+        $result = app(CoretaxXmlSchemaValidator::class)->validate(
+            $xmlContent,
+            (string) $batch->export_type,
+            $template->xml_namespace,
+        );
+
+        if (! $result['applicable'] || $result['valid']) {
+            return;
+        }
+
+        $summary = $result['errors'][0]['message'] ?? 'XML failed Coretax schema validation.';
+
+        throw ApiErrorException::translated(
+            422,
+            'coretax_export.xml_schema_invalid',
+            'coretax_export.xml_schema_invalid',
+            ['summary' => $summary],
+        );
     }
 
     /**

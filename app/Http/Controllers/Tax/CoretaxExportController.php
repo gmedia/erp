@@ -17,6 +17,7 @@ use App\Models\CoretaxExportBatch;
 use App\Models\CoretaxExportTemplate;
 use App\Services\Tax\CoretaxBatchDatasetResolver;
 use App\Services\Tax\CoretaxPayrollAccessGate;
+use App\Services\Tax\CoretaxXmlSchemaValidator;
 use App\Support\Company\CompanyQueryScope;
 use App\Support\ExportStorage;
 use Illuminate\Database\Eloquent\Builder;
@@ -43,6 +44,7 @@ class CoretaxExportController extends Controller
     public function __construct(
         private readonly CoretaxBatchDatasetResolver $resolver,
         private readonly CoretaxPayrollAccessGate $payrollGate,
+        private readonly CoretaxXmlSchemaValidator $schemaValidator,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -184,6 +186,57 @@ class CoretaxExportController extends Controller
             ],
             'attachment',
         );
+    }
+
+    /**
+     * Validasi ulang berkas XML batch yang tersimpan terhadap skema XSD Coretax v2026.1.
+     *
+     * Hanya untuk batch XML yang artefaknya sudah tersimpan di disk privat; batch CSV ditolak 422.
+     * Cakupan cabang, isolasi perusahaan (middleware), dan gerbang izin payroll ditegakkan
+     * sama seperti show/download.
+     */
+    public function validateSchema(Request $request, CoretaxExportBatch $coretaxExportBatch): JsonResponse
+    {
+        $this->ensureRecordInAllowedBranch($coretaxExportBatch->branch_id, $this->resolveBranchScope(null));
+        $this->abortUnlessCompanyInScope($request, $coretaxExportBatch->company_id);
+        $this->payrollGate->authorize($request->user(), $coretaxExportBatch->export_type);
+
+        if (str_ends_with((string) $coretaxExportBatch->export_type, '_csv')) {
+            throw ApiErrorException::translated(422, 'coretax_export.xml_validation_only', 'coretax_export.xml_validation_only');
+        }
+
+        if ($coretaxExportBatch->status !== CoretaxExportBatch::STATUS_COMPLETED || $coretaxExportBatch->storage_path === null) {
+            throw ApiErrorException::translated(422, 'coretax_export.artifact_not_ready', 'coretax_export.artifact_not_ready');
+        }
+
+        $disk = Storage::disk($coretaxExportBatch->storage_disk);
+
+        if (! $disk->exists($coretaxExportBatch->storage_path)) {
+            throw ApiErrorException::translated(422, 'coretax_export.artifact_not_ready', 'coretax_export.artifact_not_ready');
+        }
+
+        $xmlContent = $disk->get($coretaxExportBatch->storage_path);
+
+        if (! is_string($xmlContent)) {
+            throw ApiErrorException::translated(422, 'coretax_export.artifact_not_ready', 'coretax_export.artifact_not_ready');
+        }
+
+        $template = CoretaxExportTemplate::query()->findOrFail($coretaxExportBatch->coretax_export_template_id);
+        $result = $this->schemaValidator->validate(
+            $xmlContent,
+            (string) $coretaxExportBatch->export_type,
+            $template->xml_namespace,
+        );
+
+        return response()->json([
+            'data' => [
+                'valid' => $result['valid'],
+                'applicable' => $result['applicable'],
+                'schema' => $result['schema'],
+                'error_count' => count($result['errors']),
+                'errors' => $result['errors'],
+            ],
+        ]);
     }
 
     public function templates(Request $request): JsonResponse

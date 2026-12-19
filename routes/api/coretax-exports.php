@@ -9,6 +9,7 @@ Route::middleware('permission:coretax_export,true')->group(function () {
     Route::get('coretax-exports', [CoretaxExportController::class, 'index']);
     Route::get('coretax-exports/{coretax_export_batch}', [CoretaxExportController::class, 'show']);
     Route::get('coretax-exports/{coretax_export_batch}/download', [CoretaxExportController::class, 'download']);
+    Route::post('coretax-exports/{coretax_export_batch}/validate', [CoretaxExportController::class, 'validateSchema']);
 
     Route::post('coretax-exports', [CoretaxExportController::class, 'store'])
         ->middleware('permission:coretax_export.create,true');
