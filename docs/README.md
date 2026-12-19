@@ -6,12 +6,12 @@ Index for agents and developers. Prefer these paths over inventing new status do
 
 | Doc | Role |
 |-----|------|
-| [../CHANGELOG.md](../CHANGELOG.md) | Catatan rilis (`v3.0.0`, `v2.4.0`, `v2.3.0`, `v2.2.0`, `v2.1.1`, `v2.1.0`, `2026-12-19`; riwayat `v2.0.0`, `v1.10.0`, `v1.9.0`, `v1.8.0`), panduan upgrade on-premise per rilis (terbaru: [upgrade/v2.4-to-v3.0.md](./upgrade/v2.4-to-v3.0.md)) |
+| [../CHANGELOG.md](../CHANGELOG.md) | Catatan rilis (`v3.0.1`, `v3.0.0`, `v2.4.0`, `v2.3.0`, `v2.2.0`, `v2.1.1`, `v2.1.0`, `2026-12-19`; riwayat `v2.0.0`, `v1.10.0`, `v1.9.0`, `v1.8.0`), panduan upgrade on-premise per rilis (terbaru: [upgrade/v2.4-to-v3.0.md](./upgrade/v2.4-to-v3.0.md)) |
 | [development-patterns.md](./development-patterns.md) | Canonical implementation patterns (CRUD, reports, FY auto-select) |
 | [ui-design-rules.md](./ui-design-rules.md) | Aturan UI: page shell, toolbar, tabel, warna status, form, modal |
 | [api-error-codes.md](./api-error-codes.md) | Kode error API dan format respons |
 | [module-registry.md](./module-registry.md) | E2E + Pest registry — **counts = table/YAML rows** |
-| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Implementation status SSOT (baseline `v3.0.0`, `main @ f8c730e5b`: `160` route API, `207` menu, `635` izin, `97` panduan, `299` model, `372` migrasi, `135` seeder, `302` tabel, `1.151` test, `333` spec E2E aktif) |
+| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Implementation status SSOT (baseline `v3.0.1`, `main @ a957fcc36`: `160` route API, `207` menu, `635` izin, `97` panduan, `299` model, `373` migrasi, `135` seeder, `302` tabel, `1.158` test, `333` spec E2E aktif) |
 | [refactor-sonar-progress.md](./refactor-sonar-progress.md) | **FROZEN** Sonar batch A–G history |
 | [prompt-recommendations.md](./prompt-recommendations.md) | Template prompt untuk agent (create/refactor/test) |
 | `user-guide-*.md` | End-user guides served via `/api/user-guide` — indeks lengkap `97` panduan per domain di bagian [Panduan pengguna](#panduan-pengguna-user-guide-md) |
@@ -20,7 +20,7 @@ Index for agents and developers. Prefer these paths over inventing new status do
 
 | Dokumen | Peran |
 |---------|-------|
-| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Sumber kebenaran status implementasi aktual repositori (baseline `v3.0.0`, Phase 1–4 selesai `92/92` PR: baseline empiris & status seluruh modul) |
+| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Sumber kebenaran status implementasi aktual repositori (baseline `v3.0.1`, Phase 1–4 selesai `92/92` PR: baseline empiris & status seluruh modul) |
 | [roadmap/erp-competitive-analysis.md](./roadmap/erp-competitive-analysis.md) | Analisis kompetitif edisi `v3.0.0` (`main @ f8c730e5b`): metrik empiris, penutupan `G1–G6` serta `G7–G12` (seluruh knock-out gap tertutup; `G3` Android offline/iOS ditunda), matriks 12 domain vs 5 ERP pembanding (`[inferred]`), skor 8 dimensi `76/80`, kepatuhan 7 pilar regulasi Indonesia |
 | [roadmap/v2.3-v3.0-roadmap.md](./roadmap/v2.3-v3.0-roadmap.md) | Peta jalan strategis pasca-`v2.2.0`: **`v2.3.0` RELEASED (`2026-12-17`)**, **`v2.4.0` RELEASED (`2026-12-18`)**, **`v3.0.0` RELEASED (`2026-12-19`)** (Track 9A Multi-Book/PSAK 73/IC Elimination, 9B Finite CRP/MES/Co-By-Product/PLM-ECO, 9C Skala 50 Juta Baris/OpenTelemetry/ITGC); seluruh `G7–G12` tertutup penuh; memuat K1–K5, DAG 18 PR paralel 3 worker, 7 amandemen arsitektur mengikat `oracle`, dan Non-Goals |
 | [roadmap/v1.9-v2.0-roadmap.md](./roadmap/v1.9-v2.0-roadmap.md) | Peta jalan strategis pasca-`v1.8.0`: rilis `v1.9.0` (migrasi ULID 52 model, portal & payment gateway/bank H2H, WMS bin/wave, mobile offline/iOS, HA), `v2.0.0` (custom field & BI, manufaktur lanjutan, POS, HRM talent & biometrik), dan `v2.1.0` (CRM omnichannel, Field Sales GPS, marketplace), skor prioritas berbobot & DAG |
@@ -184,6 +184,13 @@ Seluruh `97` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna
 |-----|------|
 | [operations/scale-50m-architecture.md](./operations/scale-50m-architecture.md) | Arsitektur skala 50 juta baris GL & mutasi stok: indeks covering, rollup multi-buku, cursor keyset 3-tuple, tuning MariaDB, `erp:scale-benchmark` |
 | [operations/opentelemetry-observability.md](./operations/opentelemetry-observability.md) | Observability OpenTelemetry OTLP/HTTP JSON opsional: variabel `.env`, proteksi SSRF, redaksi, `/api/telemetry-status`, setup collector |
+
+## Audit
+
+| Doc | Role |
+|-----|------|
+| [audit/v2.3-v3.0-security-review-2026-12-19.md](./audit/v2.3-v3.0-security-review-2026-12-19.md) | Audit keamanan & integritas `v2.2.0..v3.0.0` (`299` file backend, `23/23` temuan ditutup di `v3.0.1`) + verifikasi `composer audit`, `npm audit`, `erp:scale-benchmark` |
+| [audit/track-6c-security-review-2026-12-15.md](./audit/track-6c-security-review-2026-12-15.md) | Audit keamanan Track 6C (CRM omnichannel, Field Sales GPS, Marketplace) |
 
 ## CI
 
