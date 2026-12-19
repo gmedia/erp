@@ -50,6 +50,13 @@ class Permission extends Model
         'parent_id',
     ];
 
+    protected static function booted(): void
+    {
+        static::deleted(static function (): void {
+            Menu::clearCatalogCache();
+        });
+    }
+
     public function employees(): BelongsToMany
     {
         return $this->belongsToMany(Employee::class);

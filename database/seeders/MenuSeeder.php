@@ -2365,6 +2365,7 @@ class MenuSeeder extends Seeder
         $menus = [...$menus, ...$this->modularDefinitions($this->modularMenusPath())];
         $this->assertUniqueNames($menus, 'menu');
         $this->createMenus($menus);
+        Menu::clearCatalogCache();
     }
 
     protected function modularMenusPath(): string

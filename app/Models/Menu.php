@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * @property int $id
@@ -46,6 +47,8 @@ class Menu extends Model
     /** @use HasFactory<MenuFactory> */
     use HasFactory;
 
+    public const CATALOG_CACHE_KEY = 'app.menus.catalog';
+
     /**
      * The attributes that are mass assignable.
      *
@@ -58,6 +61,71 @@ class Menu extends Model
         'icon',
         'url',
     ];
+
+    public static function clearCatalogCache(): void
+    {
+        Cache::forget(self::CATALOG_CACHE_KEY);
+    }
+
+    /**
+     * Lightweight raw menu catalog used to build the sidebar tree without hydrating
+     * Eloquent models on every request.
+     *
+     * @return list<array{
+     *     id: int,
+     *     parent_id: int|null,
+     *     name: string,
+     *     display_name: string,
+     *     icon: string,
+     *     url: string|null,
+     *     permission_ids: list<int>
+     * }>
+     */
+    public static function cachedCatalog(): array
+    {
+        /** @var list<array{id: int, parent_id: int|null, name: string, display_name: string, icon: string, url: string|null, permission_ids: list<int>}> $catalog */
+        $catalog = Cache::remember(
+            self::CATALOG_CACHE_KEY,
+            now()->addSeconds(300),
+            static function (): array {
+                $catalog = [];
+
+                foreach (static::query()->with('permissions:id')->orderBy('id')->get() as $menu) {
+                    /** @var list<int> $permissionIds */
+                    $permissionIds = $menu->permissions
+                        ->pluck('id')
+                        ->map(static fn (mixed $id): int => (int) $id)
+                        ->values()
+                        ->all();
+
+                    $catalog[] = [
+                        'id' => (int) $menu->id,
+                        'parent_id' => $menu->parent_id !== null ? (int) $menu->parent_id : null,
+                        'name' => (string) $menu->name,
+                        'display_name' => (string) $menu->display_name,
+                        'icon' => (string) $menu->icon,
+                        'url' => $menu->url !== null ? (string) $menu->url : null,
+                        'permission_ids' => $permissionIds,
+                    ];
+                }
+
+                return $catalog;
+            },
+        );
+
+        return $catalog;
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(static function (): void {
+            self::clearCatalogCache();
+        });
+
+        static::deleted(static function (): void {
+            self::clearCatalogCache();
+        });
+    }
 
     public function parent(): BelongsTo
     {
