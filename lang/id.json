@@ -5198,7 +5198,16 @@
             "description": "Faktur pemasok yang membentuk utang usaha.",
             "search_placeholder": "Cari no. tagihan, no. faktur pemasok, atau catatan...",
             "view_title": "Detail Tagihan Pemasok",
-            "view_description": "Lihat ringkasan dan item tagihan"
+            "view_description": "Lihat ringkasan dan item tagihan",
+            "delete_message": "Tindakan ini tidak dapat dibatalkan. Tagihan pemasok {number} akan dihapus.",
+            "cancelled": "Tagihan pemasok dibatalkan.",
+            "cancel_failed": "Gagal membatalkan tagihan pemasok.",
+            "action_cancel": "Batalkan Tagihan",
+            "cancel_title": "Batalkan tagihan ini?",
+            "cancel_description": "Tagihan :number akan dibatalkan dan jurnalnya dibalik.",
+            "cancel_yes": "Ya, batalkan",
+            "cancelling": "Membatalkan...",
+            "item_description": "item tagihan"
         },
         "ap_payments": {
             "title": "Pembayaran Utang",

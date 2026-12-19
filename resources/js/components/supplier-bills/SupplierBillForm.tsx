@@ -361,7 +361,7 @@ export const SupplierBillForm = memo<SupplierBillFormProps>(
                         locked={isLocked}
                     />
 
-                    <div className="rounded-md border">
+                    <div className="rounded-lg bg-secondary/30">
                         <Table>
                             <TableHeader>
                                 <TableRow>
@@ -374,16 +374,16 @@ export const SupplierBillForm = memo<SupplierBillFormProps>(
                                     <TableHead className="w-[140px]">
                                         {fl('column_account', 'Account')}
                                     </TableHead>
-                                    <TableHead className="w-[120px]">
+                                    <TableHead className="w-[120px] text-right tabular-nums">
                                         {fl('column_qty', 'Qty')}
                                     </TableHead>
-                                    <TableHead className="w-[140px]">
+                                    <TableHead className="w-[140px] text-right tabular-nums">
                                         {fl('column_unit_price', 'Unit Price')}
                                     </TableHead>
-                                    <TableHead className="w-[130px]">
+                                    <TableHead className="w-[130px] text-right tabular-nums">
                                         {fl('column_disc_percent', 'Disc %')}
                                     </TableHead>
-                                    <TableHead className="w-[130px]">
+                                    <TableHead className="w-[130px] text-right tabular-nums">
                                         {fl('column_tax_percent', 'Tax %')}
                                     </TableHead>
                                     <TableHead>
@@ -414,7 +414,7 @@ export const SupplierBillForm = memo<SupplierBillFormProps>(
                                                     supplierBillItem.account_id,
                                                 )}
                                             </TableCell>
-                                            <TableCell>
+                                            <TableCell className="text-right tabular-nums">
                                                 {formatNumberByRegionalSettings(
                                                     supplierBillItem.quantity ??
                                                         0,
@@ -425,7 +425,7 @@ export const SupplierBillForm = memo<SupplierBillFormProps>(
                                                     },
                                                 )}
                                             </TableCell>
-                                            <TableCell>
+                                            <TableCell className="text-right tabular-nums">
                                                 {formatCurrencyByRegionalSettings(
                                                     supplierBillItem.unit_price ??
                                                         0,
@@ -439,7 +439,7 @@ export const SupplierBillForm = memo<SupplierBillFormProps>(
                                                     },
                                                 )}
                                             </TableCell>
-                                            <TableCell>
+                                            <TableCell className="text-right tabular-nums">
                                                 {formatNumberByRegionalSettings(
                                                     supplierBillItem.discount_percent ??
                                                         0,
@@ -450,7 +450,7 @@ export const SupplierBillForm = memo<SupplierBillFormProps>(
                                                     },
                                                 )}
                                             </TableCell>
-                                            <TableCell>
+                                            <TableCell className="text-right tabular-nums">
                                                 {formatNumberByRegionalSettings(
                                                     supplierBillItem.tax_percent ??
                                                         0,

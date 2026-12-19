@@ -3,6 +3,7 @@ import { createSupplierBillFilterFields } from '@/components/supplier-bills/Supp
 import { SupplierBillForm } from '@/components/supplier-bills/SupplierBillForm';
 import { SupplierBillViewModal } from '@/components/supplier-bills/SupplierBillViewModal';
 import { type SupplierBill } from '@/types/supplier-bill';
+import { translateRegistered } from '@/utils/errorHandling';
 import { createComplexEntityConfig } from './shared';
 
 export const supplierBillConfig = createComplexEntityConfig<SupplierBill>({
@@ -45,7 +46,11 @@ export const supplierBillConfig = createComplexEntityConfig<SupplierBill>({
     entityNameForSearch: 'supplier bill',
     viewModalComponent: SupplierBillViewModal,
     getDeleteMessage: (bill: { bill_number?: string | null }) =>
-        `This action cannot be undone. This will delete supplier bill ${bill.bill_number || ''}.`,
+        translateRegistered(
+            'page.supplier_bills.delete_message',
+            'This action cannot be undone. This will delete supplier bill {number}.',
+            { number: bill.bill_number || '' },
+        ),
     permissionPrefix: 'supplier_bill',
     identifierKey: 'ulid',
 });

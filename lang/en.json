@@ -5198,7 +5198,16 @@
             "description": "Supplier invoices that create accounts payable.",
             "search_placeholder": "Search bill number, supplier invoice number, or notes...",
             "view_title": "Supplier Bill Details",
-            "view_description": "View bill summary and items"
+            "view_description": "View bill summary and items",
+            "delete_message": "This action cannot be undone. This will delete supplier bill {number}.",
+            "cancelled": "Bill cancelled.",
+            "cancel_failed": "Failed to cancel bill.",
+            "action_cancel": "Cancel Bill",
+            "cancel_title": "Cancel this bill?",
+            "cancel_description": "Bill :number will be cancelled and its journal reversed.",
+            "cancel_yes": "Yes, cancel",
+            "cancelling": "Cancelling...",
+            "item_description": "bill item"
         },
         "ap_payments": {
             "title": "AP Payments",

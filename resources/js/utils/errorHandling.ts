@@ -1,6 +1,6 @@
 import { toast } from 'sonner';
 
-type ErrorTranslator = (key: string) => string;
+type ErrorTranslator = (key: string, params?: Record<string, string>) => string;
 
 let translateKey: ErrorTranslator | null = null;
 
@@ -12,8 +12,12 @@ function localizedError(key: string, fallback: string): string {
     return translateRegistered(`api_error.${key}`, fallback);
 }
 
-export function translateRegistered(key: string, fallback: string): string {
-    const translated = translateKey?.(key);
+export function translateRegistered(
+    key: string,
+    fallback: string,
+    params?: Record<string, string>,
+): string {
+    const translated = translateKey?.(key, params);
 
     return translated && translated !== key ? translated : fallback;
 }

@@ -40,7 +40,7 @@ export const supplierBillColumns: ColumnDef<SupplierBill>[] = [
             accessorKey: 'grand_total',
             label: { key: 'column.grand_total', fallback: 'Grand Total' },
             render: (row) => (
-                <div className="text-right">
+                <div className="text-right tabular-nums">
                     {formatCurrencyByRegionalSettings(row.grand_total, {
                         locale: FORMAT_LOCALE,
                         currency: row.currency || undefined,
@@ -62,7 +62,7 @@ export const supplierBillColumns: ColumnDef<SupplierBill>[] = [
 
                     return (
                         <div
-                            className={`text-right ${Number(row.amount_due) < 0 ? 'text-destructive' : ''}`}
+                            className={`text-right tabular-nums ${Number(row.amount_due) < 0 ? 'text-destructive-foreground' : ''}`}
                         >
                             {hasNoDue
                                 ? '-'
