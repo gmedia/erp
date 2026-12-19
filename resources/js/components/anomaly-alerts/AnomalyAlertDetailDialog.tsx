@@ -72,19 +72,43 @@ const RESOLUTION_STATUSES: Array<AnomalyResolutionPayload['status']> = [
 ];
 
 export function anomalyStatusVariant(status: string): BadgeVariant {
-    if (status === 'open') return 'destructive';
-    if (status === 'acknowledged') return 'default';
-    if (status === 'resolved') return 'secondary';
+    if (status === 'open') return 'destructive-soft';
+    if (status === 'acknowledged') return 'info';
+    if (status === 'resolved') return 'success';
+    if (status === 'dismissed') return 'neutral';
 
-    return 'outline';
+    return 'neutral';
 }
 
 export function anomalySeverityVariant(severity: string): BadgeVariant {
-    if (severity === 'critical') return 'destructive';
-    if (severity === 'high') return 'default';
-    if (severity === 'medium') return 'secondary';
+    if (severity === 'critical') return 'destructive-soft';
+    if (severity === 'high') return 'warning';
+    if (severity === 'medium') return 'info';
+    if (severity === 'low') return 'neutral';
 
-    return 'outline';
+    return 'neutral';
+}
+
+export function anomalySubjectTypeLabel(t: T, subjectType: string): string {
+    const key = `anomaly_alert.subject_type.${subjectType}`;
+    const translated = t(key);
+
+    if (translated !== key) {
+        return translated;
+    }
+
+    const humanized = subjectType
+        .replace(/^.*\\/, '')
+        .replace(/[_-]+/g, ' ')
+        .trim();
+
+    if (humanized === '') {
+        return '—';
+    }
+
+    const withAcronyms = humanized.replace(/\bap\b/gi, 'AP');
+
+    return withAcronyms.charAt(0).toUpperCase() + withAcronyms.slice(1);
 }
 
 function formatEvidenceValue(value: unknown, t: T): string {
@@ -192,7 +216,8 @@ export function AnomalyAlertDetailDialog({
                                 {alert.subject_reference ?? '—'}
                             </p>
                             <p className="text-xs text-muted-foreground">
-                                {alert.subject_type} #{alert.subject_id}
+                                {anomalySubjectTypeLabel(t, alert.subject_type)}{' '}
+                                #{alert.subject_id}
                             </p>
                         </DetailItem>
                         <DetailItem

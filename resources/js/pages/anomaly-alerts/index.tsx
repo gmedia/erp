@@ -4,10 +4,12 @@ import {
     AnomalyAlertDetailDialog,
     anomalySeverityVariant,
     anomalyStatusVariant,
+    anomalySubjectTypeLabel,
     type AnomalyAlert,
     type AnomalyResolutionPayload,
 } from '@/components/anomaly-alerts/AnomalyAlertDetailDialog';
 import { DataTable } from '@/components/common/DataTableCore';
+import { KpiCard } from '@/components/common/KpiCard';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -28,6 +30,7 @@ import { handleApiError } from '@/utils/errorHandling';
 import { formatDateTime } from '@/utils/formatters';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
+import { AlertTriangle, CheckCircle2, Clock, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
@@ -72,24 +75,6 @@ async function fetchAlertTotal(
     });
 
     return (response.data as { meta?: { total?: number } }).meta?.total ?? 0;
-}
-
-function KpiCard({
-    label,
-    value,
-    testId,
-}: Readonly<{ label: string; value: string; testId: string }>) {
-    return (
-        <div className="min-w-0 rounded-xl bg-card p-4" data-testid={testId}>
-            <p className="text-sm text-muted-foreground">{label}</p>
-            <p
-                className="mt-1 text-3xl font-semibold tabular-nums"
-                data-testid={`${testId}-value`}
-            >
-                {value}
-            </p>
-        </div>
-    );
 }
 
 function countText(value: number | undefined): string {
@@ -256,7 +241,10 @@ export default function AnomalyAlertsPage() {
                         <p className="font-medium">
                             {t(`anomaly_alert.rule.${alert.rule_code}`)}
                         </p>
-                        <p className="line-clamp-2 max-w-md text-xs text-muted-foreground">
+                        <p
+                            className="max-w-md truncate text-xs text-muted-foreground"
+                            title={alert.summary}
+                        >
                             {alert.summary}
                         </p>
                     </div>
@@ -270,7 +258,7 @@ export default function AnomalyAlertsPage() {
             cell: ({ row }) => (
                 <span className="text-sm">
                     {row.original.subject_reference ??
-                        row.original.subject_type}
+                        anomalySubjectTypeLabel(t, row.original.subject_type)}
                 </span>
             ),
             meta: { mobile: 'subtitle' },
@@ -352,19 +340,26 @@ export default function AnomalyAlertsPage() {
                         actions={
                             can('anomaly_alert.scan') ? (
                                 <div className="flex items-center gap-2">
-                                    <Input
-                                        id="anomaly-lookback"
-                                        type="number"
-                                        min={1}
-                                        max={90}
-                                        value={lookbackDays}
-                                        onChange={(event) =>
-                                            setLookbackDays(event.target.value)
-                                        }
-                                        aria-label={ui(t, 'lookback_label')}
-                                        className="w-24"
-                                        data-testid="anomaly-lookback"
-                                    />
+                                    <div className="flex items-center gap-1.5">
+                                        <Input
+                                            id="anomaly-lookback"
+                                            type="number"
+                                            min={1}
+                                            max={90}
+                                            value={lookbackDays}
+                                            onChange={(event) =>
+                                                setLookbackDays(
+                                                    event.target.value,
+                                                )
+                                            }
+                                            aria-label={ui(t, 'lookback_label')}
+                                            className="w-20"
+                                            data-testid="anomaly-lookback"
+                                        />
+                                        <span className="text-sm text-muted-foreground">
+                                            {t('common.days')}
+                                        </span>
+                                    </div>
                                     <Button
                                         onClick={handleScan}
                                         disabled={scanMutation.isPending}
@@ -384,23 +379,31 @@ export default function AnomalyAlertsPage() {
 
                     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                         <KpiCard
-                            label={ui(t, 'kpi.open')}
-                            value={countText(openCount.data)}
+                            title={ui(t, 'kpi.open')}
+                            icon={AlertTriangle}
+                            iconColor="text-destructive-foreground"
+                            formattedValue={countText(openCount.data)}
                             testId="anomaly-kpi-open"
                         />
                         <KpiCard
-                            label={ui(t, 'kpi.high_critical')}
-                            value={countText(highCritical)}
+                            title={ui(t, 'kpi.high_critical')}
+                            icon={ShieldAlert}
+                            iconColor="text-warning"
+                            formattedValue={countText(highCritical)}
                             testId="anomaly-kpi-high-critical"
                         />
                         <KpiCard
-                            label={ui(t, 'kpi.acknowledged')}
-                            value={countText(acknowledgedCount.data)}
+                            title={ui(t, 'kpi.acknowledged')}
+                            icon={Clock}
+                            iconColor="text-info"
+                            formattedValue={countText(acknowledgedCount.data)}
                             testId="anomaly-kpi-acknowledged"
                         />
                         <KpiCard
-                            label={ui(t, 'kpi.resolved')}
-                            value={countText(resolvedCount.data)}
+                            title={ui(t, 'kpi.resolved')}
+                            icon={CheckCircle2}
+                            iconColor="text-success"
+                            formattedValue={countText(resolvedCount.data)}
                             testId="anomaly-kpi-resolved"
                         />
                     </div>

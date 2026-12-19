@@ -1287,6 +1287,7 @@
         "stocktake_adjustment_draft": "Stock Adjustment Draft",
         "stocktake_adjustment_none": "-",
         "pick_date": "Pick a date",
+        "days": "days",
         "no_items_added": "No items added yet.",
         "no_items_added_hint": "No items added yet. Click 'Add Item' to start."
     },
@@ -7813,6 +7814,7 @@
             "memory_warning": "Container memory used {percent}% (warning limit {warning_at}%).",
             "memory_failed": "Container memory used {percent}% (failure limit {failed_at}%).",
             "cpu_summary": "CPU {cores} vCPU · 1m load {load}",
+            "memory_summary": "{percent}% memory",
             "memory_ok_unlimited": "Container is unlimited; measured against host capacity. Container memory used {percent}%.",
             "memory_warning_unlimited": "Container is unlimited; measured against host capacity. Container memory used {percent}% (warning limit {warning_at}%).",
             "memory_failed_unlimited": "Container is unlimited; measured against host capacity. Container memory used {percent}% (failure limit {failed_at}%)."
@@ -7829,6 +7831,25 @@
             "ok": "Valkey/Redis responded to ping.",
             "unreachable": "Valkey/Redis is unreachable ({exception}).",
             "no_ping": "Valkey/Redis did not respond to ping."
+        },
+        "telemetry": {
+            "title": "OpenTelemetry Observability",
+            "enabled": "Enabled",
+            "disabled": "Disabled (Zero Overhead)",
+            "loading": "Loading",
+            "unavailable": "Telemetry status is unavailable.",
+            "service": "Service",
+            "protocol": "Protocol",
+            "endpoint": "Endpoint",
+            "not_configured": "Not configured",
+            "max_spans_per_batch": "Max spans per batch",
+            "timeouts": "Timeouts",
+            "timeouts_value": "{connect}s / {timeout}s",
+            "sample_rate": "Sample rate",
+            "octane_safe": "Octane-safe",
+            "no": "No",
+            "configured_headers": "Configured headers",
+            "loading_status": "Loading telemetry status..."
         }
     },
     "system_health.backup.age": ":hours hours ago",

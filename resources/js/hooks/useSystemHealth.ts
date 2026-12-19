@@ -84,6 +84,36 @@ export interface BackupArchiveList {
 
 const BACKUPS_QUERY_KEY = ['system-health', 'backups'];
 
+export interface TelemetryStatusData {
+    enabled: boolean;
+    service_name: string;
+    exporter_protocol: string;
+    endpoint_configured: boolean;
+    endpoint_host: string | null;
+    allow_private_network: boolean;
+    sample_rate: number;
+    max_spans_per_batch: number;
+    connect_timeout_seconds: number;
+    timeout_seconds: number;
+    configured_header_names: string[];
+    octane_safe: boolean;
+    redaction_rules: string[];
+}
+
+const TELEMETRY_STATUS_QUERY_KEY = ['telemetry-status'];
+
+export function useTelemetryStatus() {
+    return useQuery<TelemetryStatusData>({
+        queryKey: TELEMETRY_STATUS_QUERY_KEY,
+        queryFn: async () => {
+            const response = await axios.get('/api/telemetry-status');
+            return response.data;
+        },
+        staleTime: 30_000,
+        retry: false,
+    });
+}
+
 export function useBackupArchives(enabled = true) {
     return useQuery<BackupArchiveList>({
         queryKey: BACKUPS_QUERY_KEY,
