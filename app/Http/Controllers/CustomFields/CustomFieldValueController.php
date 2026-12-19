@@ -100,8 +100,6 @@ class CustomFieldValueController extends Controller
             throw ApiErrorException::translated(422, 'custom_field.entity_unsupported', 'custom_fields.entity_unsupported');
         }
 
-        $records = $locator->visibleRecords($entity, $companyId, $request->user(), $entityId, CustomFieldSpreadsheet::MAX_EXPORT_ROWS);
-
         $definitions = CustomFieldDefinition::query()
             ->where('company_id', $companyId)
             ->where('entity', $entity)
@@ -109,6 +107,10 @@ class CustomFieldValueController extends Controller
             ->orderBy('sort_order')
             ->orderBy('id')
             ->get();
+
+        $values->assertDerivedModuleAccess($entity, $definitions, $request->user());
+
+        $records = $locator->visibleRecords($entity, $companyId, $request->user(), $entityId, CustomFieldSpreadsheet::MAX_EXPORT_ROWS);
 
         $filename = 'custom_field_values_' . $entity . '_export_' . now()->format('Y-m-d_H-i-s') . '.xlsx';
         $filePath = 'exports/' . $filename;
@@ -163,6 +165,14 @@ class CustomFieldValueController extends Controller
         $perPage = min(max((int) $request->query('per_page', 15), 1), 100);
         $user = $request->user();
         $values = app(CustomFieldValueService::class);
+
+        $entityDefinitions = CustomFieldDefinition::query()
+            ->where('company_id', $companyId)
+            ->where('entity', $customField->entity)
+            ->where('is_active', true)
+            ->get();
+
+        $values->assertDerivedModuleAccess($customField->entity, $entityDefinitions, $user);
 
         $rows = CustomFieldValue::query()
             ->where('custom_field_definition_id', $customField->id)

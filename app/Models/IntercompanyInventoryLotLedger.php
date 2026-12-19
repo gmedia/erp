@@ -60,7 +60,6 @@ class IntercompanyInventoryLotLedger extends Model
         'seller_unit_cost_functional',
         'buyer_unit_cost_functional',
         'notes',
-        'locked_consolidation_run_id',
         'created_by',
     ];
 

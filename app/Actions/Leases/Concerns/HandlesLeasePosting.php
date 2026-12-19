@@ -43,12 +43,9 @@ trait HandlesLeasePosting
             'company_id' => $contract->company_id,
             'branch_id' => $contract->branch_id,
             'entry_number_prefix' => $entryNumberPrefix,
+            'book_code' => $bookCode ?? AccountingBook::CODE_STATUTORY,
             'lines' => $lines,
         ]);
-
-        if ($bookCode !== null && $journal->book_code !== $bookCode) {
-            $journal->forceFill(['book_code' => $bookCode])->saveQuietly();
-        }
 
         return $journal;
     }

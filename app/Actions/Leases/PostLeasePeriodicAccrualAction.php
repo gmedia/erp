@@ -10,7 +10,9 @@ use App\Models\AccountingBook;
 use App\Models\LeaseContract;
 use App\Models\LeaseSchedule;
 use App\Models\LeaseScheduleJournal;
+use App\Support\Accounting\BcMath;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Posting akrual periodik sewa PSAK 73 / IFRS 16 (T9A-PR7, #1682).
@@ -56,6 +58,8 @@ class PostLeasePeriodicAccrualAction
                 $fxGainLossAccountId = (int) $fxOption;
             }
         }
+
+        $settlementExchangeRate = $this->normalizeSettlementExchangeRate($settlementExchangeRate);
 
         return DB::transaction(function () use ($schedule, $settlementExchangeRate, $fxGainLossAccountId): LeaseSchedule {
             /** @var LeaseSchedule $locked */
@@ -232,5 +236,30 @@ class PostLeasePeriodicAccrualAction
     private function periodMemo(LeaseContract $contract, LeaseSchedule $schedule): string
     {
         return 'Lease periodic accrual ' . $contract->contract_number . ' period ' . $schedule->period_number;
+    }
+
+    private function normalizeSettlementExchangeRate(?string $rate): ?string
+    {
+        if ($rate === null) {
+            return null;
+        }
+
+        $trimmed = trim($rate);
+
+        if ($trimmed === '') {
+            return null;
+        }
+
+        $normalized = BcMath::normalizeDecimalString($trimmed);
+
+        if ($normalized === null || bccomp($normalized, '0', 6) <= 0) {
+            throw ValidationException::withMessages([
+                'settlement_exchange_rate' => [
+                    __('company.invalid_decimal', ['attribute' => 'settlement exchange rate']),
+                ],
+            ]);
+        }
+
+        return $normalized;
     }
 }

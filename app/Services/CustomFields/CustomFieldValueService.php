@@ -6,6 +6,7 @@ use App\Exceptions\ApiErrorException;
 use App\Models\CustomFieldDefinition;
 use App\Models\CustomFieldValue;
 use App\Models\User;
+use App\Support\Accounting\BcMath;
 use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
@@ -63,6 +64,8 @@ final class CustomFieldValueService
             ->orderBy('id')
             ->get()
             ->keyBy('code');
+
+        $this->assertDerivedModuleAccess($entity, $definitions, $user);
 
         $stored = CustomFieldValue::query()
             ->where('entity', $entity)
@@ -159,6 +162,8 @@ final class CustomFieldValueService
             ->orderBy('id')
             ->get();
 
+        $this->assertDerivedModuleAccess($entity, $definitions, $user);
+
         $stored = CustomFieldValue::query()
             ->where('entity', $entity)
             ->where('entity_id', $entityId)
@@ -199,6 +204,68 @@ final class CustomFieldValueService
     }
 
     /**
+     * Guard RBAC field turunan: lookup/calculated yang mengekspos atribut finansial host/target
+     * mewajibkan izin modul entity terkait. Dipanggil controller sebelum baca/ekspor.
+     *
+     * @param  iterable<CustomFieldDefinition>  $definitions
+     */
+    public function assertDerivedModuleAccess(string $entity, iterable $definitions, ?User $user): void
+    {
+        $list = [];
+
+        foreach ($definitions as $definition) {
+            $list[] = $definition;
+        }
+
+        $byCode = [];
+
+        foreach ($list as $definition) {
+            $byCode[$definition->code] = $definition;
+        }
+
+        foreach ($list as $definition) {
+            if ($definition->type === CustomFieldDefinition::TYPE_LOOKUP) {
+                $options = is_array($definition->options) ? $definition->options : [];
+                $sourceCode = $options['source_field_code'] ?? null;
+                $attribute = $options['target_attribute'] ?? null;
+                $source = is_string($sourceCode) ? ($byCode[$sourceCode] ?? null) : null;
+
+                if (! $source instanceof CustomFieldDefinition
+                    || $source->type !== CustomFieldDefinition::TYPE_RELATION) {
+                    continue;
+                }
+
+                $targetEntity = is_array($source->options) ? ($source->options['entity'] ?? null) : null;
+
+                if (is_string($targetEntity)
+                    && is_string($attribute)
+                    && CustomFieldEntityLocator::requiresModulePermissionForLookup($targetEntity, $attribute)) {
+                    $this->assertModulePermission($user, $targetEntity);
+                }
+
+                continue;
+            }
+
+            if ($definition->type !== CustomFieldDefinition::TYPE_CALCULATED) {
+                continue;
+            }
+
+            $options = is_array($definition->options) ? $definition->options : [];
+            $formula = is_string($options['formula'] ?? null) ? $options['formula'] : '';
+            $numericAttributes = CustomFieldEntityLocator::numericAttributes($entity);
+
+            foreach ($this->formulaEvaluator()->referencedFields($formula) as $reference) {
+                if (in_array($reference, $numericAttributes, true)
+                    && CustomFieldEntityLocator::requiresModulePermissionForNumeric($entity, $reference)) {
+                    $this->assertModulePermission($user, $entity);
+
+                    break;
+                }
+            }
+        }
+    }
+
+    /**
      * Apakah definisi masih punya nilai tersimpan. Dipakai guard hapus definisi (422) agar data pengguna
      * tidak hilang diam-diam; FK RESTRICT tetap menjadi pengaman terakhir.
      */
@@ -207,6 +274,23 @@ final class CustomFieldValueService
         return CustomFieldValue::query()
             ->where('custom_field_definition_id', $definitionId)
             ->exists();
+    }
+
+    private function assertModulePermission(?User $user, string $entity): void
+    {
+        $permission = CustomFieldEntityLocator::modulePermission($entity);
+
+        if ($permission === null) {
+            return;
+        }
+
+        if ($user?->employee?->hasPermission($permission) !== true) {
+            throw ApiErrorException::translated(
+                403,
+                'permission.denied',
+                'You do not have permission to perform this action.',
+            );
+        }
     }
 
     /**
@@ -886,11 +970,11 @@ final class CustomFieldValueService
     {
         $bound = $rules[$key] ?? null;
 
-        if ((! is_int($bound) && ! is_float($bound) && ! is_string($bound)) || ! is_numeric($bound)) {
+        if (! is_int($bound) && ! is_float($bound) && ! is_string($bound)) {
             return null;
         }
 
-        return (string) $bound;
+        return BcMath::normalizeDecimalString($bound);
     }
 
     /**
