@@ -20,6 +20,12 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -38,14 +44,20 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useTranslation } from '@/contexts/i18n-context';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
 import { toDateInputValue } from '@/utils/date-format';
 import { handleApiError } from '@/utils/errorHandling';
-import { formatDateTime } from '@/utils/formatters';
+import {
+    formatDate,
+    formatDateTime,
+    formatNumber,
+    formatPercent,
+} from '@/utils/formatters';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, RefreshCw } from 'lucide-react';
+import { CalendarClock, MoreHorizontal, RefreshCw } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
@@ -186,7 +198,10 @@ function decimalText(
 
     if (!Number.isFinite(numeric)) return `${value}${suffix}`;
 
-    return `${numeric.toFixed(2)}${suffix}`;
+    return `${formatNumber(numeric, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    })}${suffix}`;
 }
 
 function horizonText(
@@ -194,7 +209,10 @@ function horizonText(
 ): string {
     if (!run.horizon_start_date && !run.horizon_end_date) return '—';
 
-    return `${run.horizon_start_date ?? '—'} – ${run.horizon_end_date ?? '—'}`;
+    return `${formatDate(run.horizon_start_date, { fallback: '—' })} – ${formatDate(
+        run.horizon_end_date,
+        { fallback: '—' },
+    )}`;
 }
 
 function KpiCard({
@@ -394,6 +412,7 @@ function RunDetailDialog({
     const { t } = useTranslation();
     const ui = (key: string, params?: Record<string, string>) =>
         t(`finite_crp.ui.${key}`, params);
+    const isMobile = useIsMobile();
     const data = detail ?? run;
     const summary = data?.summary_json ?? null;
     const operations = detail?.operations ?? [];
@@ -512,8 +531,107 @@ function RunDetailDialog({
                                 <p className="text-sm text-muted-foreground">
                                     {ui('detail.no_operations')}
                                 </p>
+                            ) : isMobile ? (
+                                <div
+                                    className="min-w-0 space-y-2 md:hidden"
+                                    data-testid="finite-crp-detail-table"
+                                >
+                                    {operations.map((operation) => (
+                                        <article
+                                            key={operation.ulid}
+                                            className="min-w-0 rounded-xl bg-card p-3"
+                                        >
+                                            <div className="flex items-start justify-between gap-2">
+                                                <div className="min-w-0 space-y-0.5">
+                                                    <p className="font-medium tabular-nums">
+                                                        {formatDate(
+                                                            operation.scheduled_date,
+                                                            { fallback: '—' },
+                                                        )}
+                                                    </p>
+                                                    <p
+                                                        className="truncate text-sm text-muted-foreground"
+                                                        title={
+                                                            operation.work_center_name ??
+                                                            '—'
+                                                        }
+                                                    >
+                                                        {operation.work_center_name ??
+                                                            '—'}{' '}
+                                                        ·{' '}
+                                                        {operation.work_center_code ??
+                                                            '—'}
+                                                    </p>
+                                                    <p className="text-xs text-muted-foreground tabular-nums">
+                                                        {ui(
+                                                            'detail.column.production_order',
+                                                        )}
+                                                        :{' '}
+                                                        {operation.order_number ??
+                                                            '—'}
+                                                    </p>
+                                                </div>
+                                                <Badge
+                                                    variant="outline"
+                                                    className="tabular-nums"
+                                                >
+                                                    {ui(
+                                                        'detail.column.operation_sequence',
+                                                    )}{' '}
+                                                    {
+                                                        operation.operation_sequence
+                                                    }{' '}
+                                                    ·{' '}
+                                                    {ui(
+                                                        'detail.column.segment_index',
+                                                    )}{' '}
+                                                    {operation.segment_index}
+                                                </Badge>
+                                            </div>
+                                            <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
+                                                <div className="min-w-0 rounded-lg bg-secondary/60 p-2">
+                                                    <p className="text-muted-foreground">
+                                                        {ui(
+                                                            'detail.column.allocated_minutes',
+                                                        )}
+                                                    </p>
+                                                    <p className="text-right font-medium tabular-nums">
+                                                        {decimalText(
+                                                            operation.allocated_minutes,
+                                                        )}
+                                                    </p>
+                                                </div>
+                                                <div className="min-w-0 rounded-lg bg-secondary/60 p-2">
+                                                    <p className="text-muted-foreground">
+                                                        {ui(
+                                                            'detail.column.capacity_minutes',
+                                                        )}
+                                                    </p>
+                                                    <p className="text-right font-medium tabular-nums">
+                                                        {decimalText(
+                                                            operation.work_center_daily_capacity_minutes,
+                                                        )}
+                                                    </p>
+                                                </div>
+                                                <div className="col-span-2 flex items-center justify-between gap-2 rounded-lg bg-secondary/60 p-2 text-xs">
+                                                    <span className="text-muted-foreground">
+                                                        {ui(
+                                                            'detail.column.utilization_pct',
+                                                        )}
+                                                    </span>
+                                                    <span className="font-medium tabular-nums">
+                                                        {decimalText(
+                                                            operation.daily_utilization_pct,
+                                                            '%',
+                                                        )}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </article>
+                                    ))}
+                                </div>
                             ) : (
-                                <div className="min-w-0 rounded-xl bg-card p-2">
+                                <div className="hidden min-w-0 rounded-xl bg-card p-2 md:block">
                                     <Table data-testid="finite-crp-detail-table">
                                         <TableHeader>
                                             <TableRow>
@@ -563,9 +681,10 @@ function RunDetailDialog({
                                             {operations.map((operation) => (
                                                 <TableRow key={operation.ulid}>
                                                     <TableCell className="tabular-nums">
-                                                        {
-                                                            operation.scheduled_date
-                                                        }
+                                                        {formatDate(
+                                                            operation.scheduled_date,
+                                                            { fallback: '—' },
+                                                        )}
                                                     </TableCell>
                                                     <TableCell>
                                                         <div className="min-w-0 space-y-0.5">
@@ -656,6 +775,7 @@ export default function FiniteCrpPage() {
     const { t } = useTranslation();
     const { can } = usePermissions();
     const queryClient = useQueryClient();
+    const isMobile = useIsMobile();
     const canView = can('finite_crp');
     const canCreate = can('finite_crp.create');
     const canApply = can('finite_crp.apply');
@@ -812,7 +932,10 @@ export default function FiniteCrpPage() {
     }, 0);
     const maxUtilizationText =
         dailyUtilization.length > 0
-            ? `${Math.min(100, maxUtilization).toFixed(2)}%`
+            ? formatPercent(Math.min(100, maxUtilization), {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+              })
             : ui('not_set');
     const selectedRun = detailUlid
         ? (rows.find((run) => run.ulid === detailUlid) ?? null)
@@ -825,6 +948,35 @@ export default function FiniteCrpPage() {
             setDeleteTarget(target);
         }
     };
+
+    const runStatusLabel = (status: string) =>
+        status === 'simulated'
+            ? ui('status.simulated')
+            : status === 'applied'
+              ? ui('status.applied')
+              : status;
+
+    const renderRunActions = (run: ScheduleRun) => (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-8 text-muted-foreground hover:text-foreground max-md:size-11"
+                    aria-label={ui('column.actions')}
+                    data-testid="finite-crp-view-button"
+                >
+                    <MoreHorizontal className="size-4" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => setDetailUlid(run.ulid)}>
+                    {ui('view')}
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
 
     return (
         <>
@@ -923,129 +1075,146 @@ export default function FiniteCrpPage() {
                                     </p>
                                 </KpiCard>
                             </div>
-                            <div className="min-w-0 rounded-xl bg-card p-2">
-                                <Table data-testid="finite-crp-runs-table">
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead>
-                                                {ui('column.run_number')}
-                                            </TableHead>
-                                            <TableHead>
-                                                {ui('column.horizon')}
-                                            </TableHead>
-                                            <TableHead>
-                                                {ui('column.status')}
-                                            </TableHead>
-                                            <TableHead className="text-right">
-                                                {ui('column.orders')}
-                                            </TableHead>
-                                            <TableHead className="text-right">
-                                                {ui('column.segments')}
-                                            </TableHead>
-                                            <TableHead className="text-right">
-                                                {ui('column.allocated_minutes')}
-                                            </TableHead>
-                                            <TableHead>
-                                                {ui('column.created_at')}
-                                            </TableHead>
-                                            <TableHead className="sticky right-0 bg-card text-right">
-                                                {ui('column.actions')}
-                                            </TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {runsQuery.isLoading ? (
-                                            <TableRow>
-                                                <TableCell
-                                                    colSpan={8}
-                                                    className="h-24 text-center text-muted-foreground"
-                                                >
-                                                    {ui('loading')}
-                                                </TableCell>
-                                            </TableRow>
-                                        ) : runsQuery.isError ? (
-                                            <TableRow>
-                                                <TableCell
-                                                    colSpan={8}
-                                                    className="h-24 text-center text-destructive-foreground"
-                                                >
-                                                    {ui('load_error')}
-                                                </TableCell>
-                                            </TableRow>
-                                        ) : rows.length === 0 ? (
-                                            <TableRow>
-                                                <TableCell
-                                                    colSpan={8}
-                                                    className="h-24 text-center text-muted-foreground"
-                                                >
-                                                    {ui('empty')}
-                                                </TableCell>
-                                            </TableRow>
-                                        ) : (
-                                            rows.map((run) => {
-                                                const summary =
-                                                    run.summary_json ?? null;
-                                                const segments =
-                                                    run.operations_count ??
-                                                    summary?.total_segments ??
-                                                    0;
+                            {isMobile ? (
+                                <div
+                                    className="min-w-0 space-y-2 md:hidden"
+                                    data-testid="finite-crp-runs-table"
+                                >
+                                    <div className="sr-only">
+                                        <table>
+                                            <thead>
+                                                <tr>
+                                                    <th scope="col">
+                                                        {ui(
+                                                            'column.run_number',
+                                                        )}
+                                                    </th>
+                                                    <th scope="col">
+                                                        {ui('column.horizon')}
+                                                    </th>
+                                                    <th scope="col">
+                                                        {ui('column.status')}
+                                                    </th>
+                                                    <th scope="col">
+                                                        {ui('column.orders')}
+                                                    </th>
+                                                    <th scope="col">
+                                                        {ui('column.segments')}
+                                                    </th>
+                                                    <th scope="col">
+                                                        {ui(
+                                                            'column.allocated_minutes',
+                                                        )}
+                                                    </th>
+                                                    <th scope="col">
+                                                        {ui(
+                                                            'column.created_at',
+                                                        )}
+                                                    </th>
+                                                    <th scope="col">
+                                                        {ui('column.actions')}
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                        </table>
+                                    </div>
+                                    {runsQuery.isLoading ? (
+                                        <div className="rounded-xl bg-card p-6 text-center text-sm text-muted-foreground">
+                                            {ui('loading')}
+                                        </div>
+                                    ) : runsQuery.isError ? (
+                                        <div className="rounded-xl bg-card p-6 text-center text-sm text-destructive-foreground">
+                                            {ui('load_error')}
+                                        </div>
+                                    ) : rows.length === 0 ? (
+                                        <div className="rounded-xl bg-card p-6 text-center text-sm text-muted-foreground">
+                                            {ui('empty')}
+                                        </div>
+                                    ) : (
+                                        rows.map((run) => {
+                                            const summary =
+                                                run.summary_json ?? null;
+                                            const segments =
+                                                run.operations_count ??
+                                                summary?.total_segments ??
+                                                0;
 
-                                                return (
-                                                    <TableRow
-                                                        key={run.ulid}
-                                                        data-testid="finite-crp-run-row"
-                                                    >
-                                                        <TableCell>
-                                                            <div className="min-w-0 space-y-0.5">
-                                                                <p className="font-medium tabular-nums">
-                                                                    {
-                                                                        run.run_number
-                                                                    }
-                                                                </p>
-                                                                <p className="text-xs text-muted-foreground">
-                                                                    {run.branch
-                                                                        ?.name ??
-                                                                        ui(
-                                                                            'detail.no_branch',
-                                                                        )}
-                                                                </p>
-                                                            </div>
-                                                        </TableCell>
-                                                        <TableCell className="tabular-nums">
-                                                            {horizonText(run)}
-                                                        </TableCell>
-                                                        <TableCell>
-                                                            <Badge
-                                                                variant={statusVariant(
-                                                                    run.status,
-                                                                )}
-                                                            >
-                                                                {run.status ===
-                                                                'simulated'
-                                                                    ? ui(
-                                                                          'status.simulated',
-                                                                      )
-                                                                    : run.status ===
-                                                                        'applied'
-                                                                      ? ui(
-                                                                            'status.applied',
-                                                                        )
-                                                                      : run.status}
-                                                            </Badge>
-                                                        </TableCell>
-                                                        <TableCell className="text-right tabular-nums">
-                                                            {summary?.total_orders ??
-                                                                0}
-                                                        </TableCell>
-                                                        <TableCell className="text-right tabular-nums">
-                                                            {segments}
-                                                        </TableCell>
-                                                        <TableCell className="text-right tabular-nums">
-                                                            {decimalText(
-                                                                summary?.total_allocated_minutes,
+                                            return (
+                                                <article
+                                                    key={run.ulid}
+                                                    data-testid="finite-crp-run-row"
+                                                    className="min-w-0 rounded-xl bg-card p-3"
+                                                >
+                                                    <div className="flex items-start justify-between gap-2">
+                                                        <div className="min-w-0 space-y-0.5">
+                                                            <p className="font-medium tabular-nums">
+                                                                {run.run_number}
+                                                            </p>
+                                                            <p className="truncate text-xs text-muted-foreground">
+                                                                {run.branch
+                                                                    ?.name ??
+                                                                    ui(
+                                                                        'detail.no_branch',
+                                                                    )}
+                                                            </p>
+                                                        </div>
+                                                        <Badge
+                                                            variant={statusVariant(
+                                                                run.status,
                                                             )}
-                                                        </TableCell>
-                                                        <TableCell className="text-muted-foreground tabular-nums">
+                                                        >
+                                                            {runStatusLabel(
+                                                                run.status,
+                                                            )}
+                                                        </Badge>
+                                                    </div>
+                                                    <div className="mt-2 flex flex-wrap items-baseline gap-1.5 text-xs">
+                                                        <span className="text-muted-foreground">
+                                                            {ui(
+                                                                'column.horizon',
+                                                            )}
+                                                        </span>
+                                                        <span className="font-medium tabular-nums">
+                                                            {horizonText(run)}
+                                                        </span>
+                                                    </div>
+                                                    <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
+                                                        <div className="min-w-0 rounded-lg bg-secondary/60 p-2">
+                                                            <p className="text-muted-foreground">
+                                                                {ui(
+                                                                    'column.orders',
+                                                                )}
+                                                            </p>
+                                                            <p className="text-right font-medium tabular-nums">
+                                                                {summary?.total_orders ??
+                                                                    0}
+                                                            </p>
+                                                        </div>
+                                                        <div className="min-w-0 rounded-lg bg-secondary/60 p-2">
+                                                            <p className="text-muted-foreground">
+                                                                {ui(
+                                                                    'column.segments',
+                                                                )}
+                                                            </p>
+                                                            <p className="text-right font-medium tabular-nums">
+                                                                {segments}
+                                                            </p>
+                                                        </div>
+                                                        <div className="min-w-0 rounded-lg bg-secondary/60 p-2">
+                                                            <p className="text-muted-foreground">
+                                                                {ui(
+                                                                    'column.allocated_minutes',
+                                                                )}
+                                                            </p>
+                                                            <p className="text-right font-medium tabular-nums">
+                                                                {decimalText(
+                                                                    summary?.total_allocated_minutes,
+                                                                )}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                    <div className="mt-2 flex items-center justify-between gap-2">
+                                                        <p className="text-xs text-muted-foreground tabular-nums">
                                                             {formatDateTime(
                                                                 run.created_at,
                                                                 {
@@ -1053,39 +1222,171 @@ export default function FiniteCrpPage() {
                                                                         '—',
                                                                 },
                                                             )}
-                                                        </TableCell>
-                                                        <TableCell className="sticky right-0 bg-card text-right">
-                                                            <Button
-                                                                variant="secondary"
-                                                                size="sm"
-                                                                onClick={() =>
-                                                                    setDetailUlid(
-                                                                        run.ulid,
-                                                                    )
-                                                                }
-                                                                data-testid="finite-crp-view-button"
-                                                            >
-                                                                {ui('view')}
-                                                            </Button>
-                                                        </TableCell>
-                                                    </TableRow>
-                                                );
-                                            })
-                                        )}
-                                    </TableBody>
-                                </Table>
-                                {rows.length > 0 ? (
-                                    <DataTablePagination
-                                        pagination={pagination}
-                                        onPageChange={setPage}
-                                        onPageSizeChange={(size) => {
-                                            setPerPage(size);
-                                            setPage(1);
-                                        }}
-                                        disabled={runsQuery.isFetching}
-                                    />
-                                ) : null}
-                            </div>
+                                                        </p>
+                                                        {renderRunActions(run)}
+                                                    </div>
+                                                </article>
+                                            );
+                                        })
+                                    )}
+                                </div>
+                            ) : (
+                                <div
+                                    className="hidden min-w-0 rounded-xl bg-card p-2 md:block"
+                                    data-testid="finite-crp-runs-table"
+                                >
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead>
+                                                    {ui('column.run_number')}
+                                                </TableHead>
+                                                <TableHead>
+                                                    {ui('column.horizon')}
+                                                </TableHead>
+                                                <TableHead>
+                                                    {ui('column.status')}
+                                                </TableHead>
+                                                <TableHead className="text-right">
+                                                    {ui('column.orders')}
+                                                </TableHead>
+                                                <TableHead className="text-right">
+                                                    {ui('column.segments')}
+                                                </TableHead>
+                                                <TableHead className="text-right">
+                                                    {ui(
+                                                        'column.allocated_minutes',
+                                                    )}
+                                                </TableHead>
+                                                <TableHead>
+                                                    {ui('column.created_at')}
+                                                </TableHead>
+                                                <TableHead className="sticky right-0 bg-card text-right">
+                                                    {ui('column.actions')}
+                                                </TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {runsQuery.isLoading ? (
+                                                <TableRow>
+                                                    <TableCell
+                                                        colSpan={8}
+                                                        className="h-24 text-center text-muted-foreground"
+                                                    >
+                                                        {ui('loading')}
+                                                    </TableCell>
+                                                </TableRow>
+                                            ) : runsQuery.isError ? (
+                                                <TableRow>
+                                                    <TableCell
+                                                        colSpan={8}
+                                                        className="h-24 text-center text-destructive-foreground"
+                                                    >
+                                                        {ui('load_error')}
+                                                    </TableCell>
+                                                </TableRow>
+                                            ) : rows.length === 0 ? (
+                                                <TableRow>
+                                                    <TableCell
+                                                        colSpan={8}
+                                                        className="h-24 text-center text-muted-foreground"
+                                                    >
+                                                        {ui('empty')}
+                                                    </TableCell>
+                                                </TableRow>
+                                            ) : (
+                                                rows.map((run) => {
+                                                    const summary =
+                                                        run.summary_json ??
+                                                        null;
+                                                    const segments =
+                                                        run.operations_count ??
+                                                        summary?.total_segments ??
+                                                        0;
+
+                                                    return (
+                                                        <TableRow
+                                                            key={run.ulid}
+                                                            data-testid="finite-crp-run-row"
+                                                        >
+                                                            <TableCell>
+                                                                <div className="min-w-0 space-y-0.5">
+                                                                    <p className="font-medium tabular-nums">
+                                                                        {
+                                                                            run.run_number
+                                                                        }
+                                                                    </p>
+                                                                    <p className="text-xs text-muted-foreground">
+                                                                        {run
+                                                                            .branch
+                                                                            ?.name ??
+                                                                            ui(
+                                                                                'detail.no_branch',
+                                                                            )}
+                                                                    </p>
+                                                                </div>
+                                                            </TableCell>
+                                                            <TableCell className="tabular-nums">
+                                                                {horizonText(
+                                                                    run,
+                                                                )}
+                                                            </TableCell>
+                                                            <TableCell>
+                                                                <Badge
+                                                                    variant={statusVariant(
+                                                                        run.status,
+                                                                    )}
+                                                                >
+                                                                    {runStatusLabel(
+                                                                        run.status,
+                                                                    )}
+                                                                </Badge>
+                                                            </TableCell>
+                                                            <TableCell className="text-right tabular-nums">
+                                                                {summary?.total_orders ??
+                                                                    0}
+                                                            </TableCell>
+                                                            <TableCell className="text-right tabular-nums">
+                                                                {segments}
+                                                            </TableCell>
+                                                            <TableCell className="text-right tabular-nums">
+                                                                {decimalText(
+                                                                    summary?.total_allocated_minutes,
+                                                                )}
+                                                            </TableCell>
+                                                            <TableCell className="text-muted-foreground tabular-nums">
+                                                                {formatDateTime(
+                                                                    run.created_at,
+                                                                    {
+                                                                        fallback:
+                                                                            '—',
+                                                                    },
+                                                                )}
+                                                            </TableCell>
+                                                            <TableCell className="sticky right-0 bg-card text-right">
+                                                                {renderRunActions(
+                                                                    run,
+                                                                )}
+                                                            </TableCell>
+                                                        </TableRow>
+                                                    );
+                                                })
+                                            )}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                            )}
+                            {rows.length > 0 ? (
+                                <DataTablePagination
+                                    pagination={pagination}
+                                    onPageChange={setPage}
+                                    onPageSizeChange={(size) => {
+                                        setPerPage(size);
+                                        setPage(1);
+                                    }}
+                                    disabled={runsQuery.isFetching}
+                                />
+                            ) : null}
                         </>
                     )}
                 </div>
