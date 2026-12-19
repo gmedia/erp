@@ -47,6 +47,7 @@ const ATTESTATION_GLOBAL_GUARD_GROUPS = [
     'migrations',
     'demo-integrity',
     'sample-data-seeders',
+    'sales-o2c-demo-seeder',
     'ulid',
     'uploads',
     'security',
@@ -1198,6 +1199,7 @@ function verifyAttestation(array $options, array $env, ?int $now = null): array
             }
             $touchesSeeder = static function (array $entries): bool {
                 foreach ($entries as $entry) {
+                    // Root Demo*Seeder.php and drop-in database/seeders/demo/*.php count as seeder drift.
                     if (preg_match('#^database/seeders/(?!permissions/|menus/)#', $entry['path']) === 1) {
                         return true;
                     }
@@ -3575,6 +3577,34 @@ function runVerifySelfTest(): int
                 return $checkVerify($result, false, $reason);
             });
         }
+
+        $assert('drift seeder_drift_overlap includes drop-in demo seeders', function () use ($tmpRoot, $runV2Verify, $checkVerify): true|string {
+            $repo = verifySelfTestCreateRepo(
+                $tmpRoot . '/repo-drift-dropin-demo-seeder',
+                [
+                    'app/Actions/Accounts/WidgetAction.php' => "<?php\nnamespace App\\Actions\\Accounts;\nclass WidgetAction {}\n",
+                    'database/seeders/demo/widget.php' => "<?php\nreturn new class extends \\Illuminate\\Database\\Seeder {};\n",
+                ],
+                [
+                    'app/Actions/BusinessHealthCheck/OtherAction.php' => "<?php\nnamespace App\\Actions\\BusinessHealthCheck;\nclass OtherAction {}\n",
+                    'database/seeders/demo/other.php' => "<?php\nreturn new class extends \\Illuminate\\Database\\Seeder {};\n",
+                ],
+            );
+            $payload = verifySelfTestPayloadV2($repo, [
+                'tier' => 'core_additive',
+                'pest_groups' => ['accounts', 'architecture', 'demo-integrity', 'locale', 'permissions', 'sales-o2c-demo-seeder', 'sample-data-seeders'],
+                'e2e_dirs' => ['accounts'],
+                'specs_executed' => [
+                    'tests/e2e/accounts/account.spec.ts',
+                    'tests/e2e/misc/login-dashboard.spec.ts',
+                    'tests/e2e/misc/i18n-shell-id.spec.ts',
+                ],
+                'quality_overrides' => ['migrate_fresh_seed' => 'pass'],
+            ]);
+            $result = $runV2Verify($repo, $payload);
+
+            return $checkVerify($result, false, 'seeder_drift_overlap');
+        });
 
         $assert('v2 core_full main distance >5 rejected', function () use ($tmpRoot, $runV2Verify, $checkVerify, $validKey): true|string {
             $repo = verifySelfTestCreateRepo(
