@@ -11,6 +11,7 @@ export interface KpiCardProps {
     iconColor: string;
     valueClassName?: string;
     hint?: string;
+    testId?: string;
     children?: ReactNode;
 }
 
@@ -21,10 +22,11 @@ export function KpiCard({
     iconColor,
     valueClassName,
     hint,
+    testId,
     children,
 }: Readonly<KpiCardProps>) {
     return (
-        <Card className="gap-2 overflow-hidden">
+        <Card className="gap-2 overflow-hidden" data-testid={testId}>
             <CardHeader className="flex flex-row items-center justify-between pt-4 pb-2">
                 <CardTitle className="text-sm font-medium text-muted-foreground">
                     {hint ? (
@@ -41,6 +43,7 @@ export function KpiCard({
             <CardContent className="min-w-0">
                 <div
                     title={formattedValue}
+                    data-testid={testId ? `${testId}-value` : undefined}
                     className={cn(
                         'min-w-0 text-xl font-semibold break-normal tabular-nums min-[1400px]:text-2xl',
                         valueClassName,

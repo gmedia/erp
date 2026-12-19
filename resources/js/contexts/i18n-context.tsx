@@ -292,11 +292,16 @@ export function I18nProvider({
                 value = flat;
             }
 
-            // Interpolate parameters
+            // Interpolate parameters. Frontend keys use `{name}` while Laravel-style
+            // JSON keys (e.g. system_health.backup.stale) use `:name`.
             if (params) {
                 return Object.entries(params).reduce(
                     (str, [paramKey, paramValue]) => {
-                        return str.replaceAll(`{${paramKey}}`, paramValue);
+                        const replacement = String(paramValue);
+
+                        return str
+                            .replaceAll(`{${paramKey}}`, replacement)
+                            .replaceAll(`:${paramKey}`, replacement);
                     },
                     value,
                 );

@@ -50,7 +50,7 @@ import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
 import { cn } from '@/lib/utils';
 import { handleApiError } from '@/utils/errorHandling';
-import { formatDateTime } from '@/utils/formatters';
+import { formatDate, formatDateTime, formatNumber } from '@/utils/formatters';
 
 const API = '/api/mes';
 const PENDING_EVENT_KEY = 'mes.pending-event';
@@ -239,9 +239,26 @@ function formatQuantity(value: string | number | null | undefined): string {
         return '0';
     }
 
-    return Number.isInteger(numeric)
-        ? String(numeric)
-        : String(Number(numeric.toFixed(4)));
+    return formatNumber(Number(numeric.toFixed(4)), {
+        maximumFractionDigits: 4,
+    });
+}
+
+function formatDateOnly(value: string | null | undefined): string {
+    if (!value) {
+        return '—';
+    }
+
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+
+    if (!match) {
+        return formatDate(value, { fallback: '—' });
+    }
+
+    return formatDate(
+        new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])),
+        { fallback: '—' },
+    );
 }
 
 function formatMinutes(seconds: number): number {
@@ -394,12 +411,12 @@ function StatBlock({
     numeric = false,
 }: Readonly<{ label: string; value: string; numeric?: boolean }>) {
     return (
-        <div className="min-w-0">
+        <div className="min-w-0 space-y-0.5">
             <p className="text-xs text-muted-foreground">{label}</p>
             <p
                 className={cn(
                     'text-sm font-medium break-words',
-                    numeric && 'text-right tabular-nums',
+                    numeric && 'tabular-nums',
                 )}
             >
                 {value}
@@ -554,8 +571,18 @@ export default function ShopFloorMesPage() {
         openSessionsForOrder,
     ]);
 
-    const stationOrder =
-        stationSession?.production_order ?? effectiveOrder ?? null;
+    const stationOrder = useMemo(() => {
+        const order =
+            stationSession?.production_order ?? effectiveOrder ?? null;
+
+        if (!order || order.product) {
+            return order;
+        }
+
+        const product = orders.find((item) => item.id === order.id)?.product;
+
+        return product ? { ...order, product } : order;
+    }, [stationSession, effectiveOrder, orders]);
 
     const stationWorkCenter = useMemo(() => {
         if (stationSession?.work_center) {
@@ -1127,7 +1154,7 @@ export default function ShopFloorMesPage() {
                                     </Button>
                                     <Button
                                         type="button"
-                                        variant="outline"
+                                        variant="secondary"
                                         className="min-h-14 w-full sm:w-auto"
                                         onClick={() => setScanValue('')}
                                         disabled={scanValue === ''}
@@ -1189,17 +1216,16 @@ export default function ShopFloorMesPage() {
                                             />
                                             <Gs1Field
                                                 label={t('mes.ui.gs1_expiry')}
-                                                value={
-                                                    parsedScan.expiry_date ??
-                                                    '—'
-                                                }
+                                                value={formatDateOnly(
+                                                    parsedScan.expiry_date,
+                                                )}
                                                 testId="mes-gs1-expiry"
                                             />
                                             <Gs1Field
                                                 label={t('mes.ui.gs1_quantity')}
                                                 value={
                                                     parsedScan.quantity !== null
-                                                        ? String(
+                                                        ? formatQuantity(
                                                               parsedScan.quantity,
                                                           )
                                                         : '—'
@@ -1448,8 +1474,11 @@ export default function ShopFloorMesPage() {
                                                                             type="button"
                                                                             variant={
                                                                                 selected
-                                                                                    ? 'default'
+                                                                                    ? 'secondary'
                                                                                     : 'outline'
+                                                                            }
+                                                                            aria-pressed={
+                                                                                selected
                                                                             }
                                                                             className="min-h-14"
                                                                             onClick={() => {
@@ -1557,8 +1586,11 @@ export default function ShopFloorMesPage() {
                                                                 type="button"
                                                                 variant={
                                                                     selected
-                                                                        ? 'default'
+                                                                        ? 'secondary'
                                                                         : 'outline'
+                                                                }
+                                                                aria-pressed={
+                                                                    selected
                                                                 }
                                                                 className="min-h-14 w-full"
                                                                 onClick={() => {
@@ -1639,37 +1671,37 @@ export default function ShopFloorMesPage() {
                                                 </Badge>
                                             </div>
                                             <div className="grid grid-cols-3 gap-2 text-sm">
-                                                <div className="min-w-0">
+                                                <div className="min-w-0 space-y-0.5">
                                                     <p className="text-xs text-muted-foreground">
                                                         {t(
                                                             'mes.ui.column_quantity',
                                                         )}
                                                     </p>
-                                                    <p className="text-right font-medium tabular-nums">
+                                                    <p className="font-medium tabular-nums">
                                                         {formatQuantity(
                                                             stationOrder.quantity,
                                                         )}
                                                     </p>
                                                 </div>
-                                                <div className="min-w-0">
+                                                <div className="min-w-0 space-y-0.5">
                                                     <p className="text-xs text-muted-foreground">
                                                         {t(
                                                             'mes.ui.column_completed',
                                                         )}
                                                     </p>
-                                                    <p className="text-right font-medium tabular-nums">
+                                                    <p className="font-medium tabular-nums">
                                                         {formatQuantity(
                                                             stationOrder.quantity_completed,
                                                         )}
                                                     </p>
                                                 </div>
-                                                <div className="min-w-0">
+                                                <div className="min-w-0 space-y-0.5">
                                                     <p className="text-xs text-muted-foreground">
                                                         {t(
                                                             'mes.ui.column_scrapped',
                                                         )}
                                                     </p>
-                                                    <p className="text-right font-medium tabular-nums">
+                                                    <p className="font-medium tabular-nums">
                                                         {formatQuantity(
                                                             stationOrder.quantity_scrapped,
                                                         )}
@@ -1690,12 +1722,24 @@ export default function ShopFloorMesPage() {
                                         >
                                             <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
                                                 <div className="min-w-0 space-y-0.5">
-                                                    <p className="text-xs text-muted-foreground">
-                                                        {t('mes.ui.session')}
+                                                    <p className="font-medium">
+                                                        {t('mes.ui.session')} #
+                                                        {stationSession.id}
+                                                        {stationWorkCenter
+                                                            ? ` · ${stationWorkCenter.code}`
+                                                            : ''}
                                                     </p>
-                                                    <code className="block text-xs font-medium break-all">
-                                                        {stationSession.ulid}
-                                                    </code>
+                                                    <p
+                                                        className="font-mono text-xs break-all text-muted-foreground"
+                                                        title={
+                                                            stationSession.ulid
+                                                        }
+                                                    >
+                                                        #
+                                                        {stationSession.ulid.slice(
+                                                            -8,
+                                                        )}
+                                                    </p>
                                                 </div>
                                                 <Badge
                                                     variant={sessionStatusVariant(

@@ -1287,6 +1287,7 @@
         "stocktake_adjustment_draft": "Draf Penyesuaian Stok",
         "stocktake_adjustment_none": "-",
         "pick_date": "Pilih tanggal",
+        "days": "hari",
         "no_items_added": "Belum ada item ditambahkan.",
         "no_items_added_hint": "Belum ada item ditambahkan. Klik 'Tambah Item' untuk mulai."
     },
@@ -7813,6 +7814,7 @@
             "memory_warning": "Memori kontainer terpakai {percent}% (batas peringatan {warning_at}%).",
             "memory_failed": "Memori kontainer terpakai {percent}% (batas gagal {failed_at}%).",
             "cpu_summary": "CPU {cores} vCPU · beban 1 mnt {load}",
+            "memory_summary": "{percent}% memori",
             "memory_ok_unlimited": "Kontainer tanpa batas (host). Memori {percent}%.",
             "memory_warning_unlimited": "Kontainer tanpa batas (host). Memori {percent}% (peringatan {warning_at}%).",
             "memory_failed_unlimited": "Kontainer tanpa batas (host). Memori {percent}% (gagal {failed_at}%)."
@@ -7829,6 +7831,25 @@
             "ok": "Valkey/Redis merespons ping.",
             "unreachable": "Valkey/Redis tidak dapat diakses ({exception}).",
             "no_ping": "Valkey/Redis tidak merespons ping."
+        },
+        "telemetry": {
+            "title": "Observabilitas OpenTelemetry",
+            "enabled": "Aktif",
+            "disabled": "Nonaktif (Zero Overhead)",
+            "loading": "Memuat",
+            "unavailable": "Status telemetri tidak tersedia.",
+            "service": "Layanan",
+            "protocol": "Protokol",
+            "endpoint": "Endpoint",
+            "not_configured": "Belum dikonfigurasi",
+            "max_spans_per_batch": "Maks. span per batch",
+            "timeouts": "Batas waktu",
+            "timeouts_value": "{connect} dtk / {timeout} dtk",
+            "sample_rate": "Rasio sampel",
+            "octane_safe": "Aman Octane",
+            "no": "Tidak",
+            "configured_headers": "Header terkonfigurasi",
+            "loading_status": "Memuat status telemetri..."
         }
     },
     "system_health.backup.age": ":hours jam lalu",

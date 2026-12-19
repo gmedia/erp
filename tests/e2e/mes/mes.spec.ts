@@ -111,7 +111,7 @@ async function expectGs1Preview(page: Page): Promise<void> {
         'LOT-BUSA-2612',
     );
     await expect(page.getByTestId('mes-gs1-expiry')).toContainText(
-        '2027-02-28',
+        '28/02/2027',
     );
     await expect(page.getByTestId('mes-gs1-quantity')).toContainText('24');
 }
