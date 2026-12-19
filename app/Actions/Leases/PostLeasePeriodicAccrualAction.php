@@ -254,7 +254,9 @@ class PostLeasePeriodicAccrualAction
 
         if ($normalized === null || bccomp($normalized, '0', 6) <= 0) {
             throw ValidationException::withMessages([
-                'settlement_exchange_rate' => [__('company.invalid_decimal', ['attribute' => 'settlement exchange rate'])],
+                'settlement_exchange_rate' => [
+                    __('company.invalid_decimal', ['attribute' => 'settlement exchange rate']),
+                ],
             ]);
         }
 

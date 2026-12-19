@@ -230,7 +230,8 @@ final class CustomFieldValueService
                 $attribute = $options['target_attribute'] ?? null;
                 $source = is_string($sourceCode) ? ($byCode[$sourceCode] ?? null) : null;
 
-                if (! $source instanceof CustomFieldDefinition || $source->type !== CustomFieldDefinition::TYPE_RELATION) {
+                if (! $source instanceof CustomFieldDefinition
+                    || $source->type !== CustomFieldDefinition::TYPE_RELATION) {
                     continue;
                 }
 
@@ -284,7 +285,11 @@ final class CustomFieldValueService
         }
 
         if ($user?->employee?->hasPermission($permission) !== true) {
-            throw ApiErrorException::translated(403, 'permission.denied', 'You do not have permission to perform this action.');
+            throw ApiErrorException::translated(
+                403,
+                'permission.denied',
+                'You do not have permission to perform this action.',
+            );
         }
     }
 

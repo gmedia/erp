@@ -164,41 +164,6 @@ final class CustomFieldEntityLocator
         'journal_entries',
     ];
 
-    /**
-     * Atribut finansial host/target yang wajib izin modul saat diekspos lewat lookup/calculated.
-     *
-     * @var array<string, list<string>>
-     */
-    private const SENSITIVE_ATTRIBUTES = [
-        'customers' => ['credit_limit', 'payment_terms_days'],
-        'products' => ['cost', 'selling_price'],
-        'assets' => [
-            'purchase_cost', 'exchange_rate', 'base_purchase_cost', 'useful_life_months',
-            'salvage_value', 'accumulated_depreciation', 'book_value',
-        ],
-        'goods_receipts' => ['exchange_rate', 'base_total_cost', 'subcontract_conversion_cost'],
-        'purchase_orders' => [
-            'subtotal', 'tax_amount', 'discount_amount', 'grand_total', 'exchange_rate',
-            'base_subtotal', 'base_tax_amount', 'base_grand_total',
-        ],
-        'sales_orders' => [
-            'subtotal', 'discount_amount', 'tax_amount', 'grand_total', 'exchange_rate',
-            'base_subtotal', 'base_tax_amount', 'base_grand_total', 'billed_amount',
-        ],
-        'customer_invoices' => [
-            'subtotal', 'tax_amount', 'discount_amount', 'grand_total', 'exchange_rate',
-            'base_subtotal', 'base_tax_amount', 'base_grand_total', 'amount_received',
-            'credit_note_amount', 'amount_due',
-        ],
-        'supplier_bills' => [
-            'subtotal', 'tax_amount', 'discount_amount', 'grand_total', 'exchange_rate',
-            'base_subtotal', 'base_tax_amount', 'base_grand_total', 'amount_paid', 'amount_due',
-        ],
-        'projects' => ['contract_value', 'budget_amount'],
-        'production_orders' => ['material_cost', 'overhead_cost', 'variance_cost', 'total_cost'],
-        'crm_leads' => ['estimated_value'],
-    ];
-
     public function __construct(
         private readonly BranchScopeResolver $branches,
         private readonly CompanyScopeResolver $companies,
@@ -233,12 +198,37 @@ final class CustomFieldEntityLocator
     public static function requiresModulePermissionForLookup(string $targetEntity, string $attribute): bool
     {
         return in_array($targetEntity, self::FINANCIAL_DOCUMENT_ENTITIES, true)
-            || in_array($attribute, self::SENSITIVE_ATTRIBUTES[$targetEntity] ?? [], true);
+            || in_array($attribute, self::sensitiveAttributes($targetEntity), true);
     }
 
     public static function requiresModulePermissionForNumeric(string $entity, string $attribute): bool
     {
-        return in_array($attribute, self::SENSITIVE_ATTRIBUTES[$entity] ?? [], true);
+        return in_array($attribute, self::sensitiveAttributes($entity), true);
+    }
+
+    /**
+     * Atribut finansial host/target yang wajib izin modul saat diekspos lewat lookup/calculated.
+     *
+     * Daftar yang identik dengan atribut numerik merujuk ke `NUMERIC_ATTRIBUTES` agar tidak terduplikasi.
+     *
+     * @return list<string>
+     */
+    private static function sensitiveAttributes(string $entity): array
+    {
+        return match ($entity) {
+            'customers' => self::NUMERIC_ATTRIBUTES['customers'],
+            'products' => ['cost', 'selling_price'],
+            'assets' => self::NUMERIC_ATTRIBUTES['assets'],
+            'goods_receipts' => self::NUMERIC_ATTRIBUTES['goods_receipts'],
+            'purchase_orders' => self::NUMERIC_ATTRIBUTES['purchase_orders'],
+            'sales_orders' => self::NUMERIC_ATTRIBUTES['sales_orders'],
+            'customer_invoices' => self::NUMERIC_ATTRIBUTES['customer_invoices'],
+            'supplier_bills' => self::NUMERIC_ATTRIBUTES['supplier_bills'],
+            'projects' => self::NUMERIC_ATTRIBUTES['projects'],
+            'production_orders' => ['material_cost', 'overhead_cost', 'variance_cost', 'total_cost'],
+            'crm_leads' => self::NUMERIC_ATTRIBUTES['crm_leads'],
+            default => [],
+        };
     }
 
     /**
@@ -374,7 +364,9 @@ final class CustomFieldEntityLocator
 
             $query->whereHas('warehouse', function (Builder $warehouse) use ($branchIds, $viewAll): void {
                 if ($viewAll) {
-                    $warehouse->where(fn (Builder $inner) => $inner->whereIn('branch_id', $branchIds)->orWhereNull('branch_id'));
+                    $warehouse->where(fn (Builder $inner) => $inner
+                        ->whereIn('branch_id', $branchIds)
+                        ->orWhereNull('branch_id'));
 
                     return;
                 }
