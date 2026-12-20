@@ -73,11 +73,14 @@ function templateFilename(
     entityType: MigrationEntityType,
     format: MigrationTemplateFormat,
 ): string {
-    const value = Array.isArray(header)
-        ? header[0]
-        : typeof header === 'string'
-          ? header
-          : '';
+    let value = '';
+
+    if (Array.isArray(header)) {
+        value = header[0];
+    } else if (typeof header === 'string') {
+        value = header;
+    }
+
     const match = TEMPLATE_FILENAME_PATTERN.exec(value);
 
     return match?.[1] || `cutover-${sourceSystem}-${entityType}.${format}`;

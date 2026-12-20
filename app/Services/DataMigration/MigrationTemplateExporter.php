@@ -65,112 +65,19 @@ final class MigrationTemplateExporter
     /**
      * Satu baris contoh netral per entity (tanpa placeholder terlarang).
      * `branch_code` sengaja kosong karena harus cocok dengan id/nama/ULID cabang nyata.
+     * Tiap entity disimpan sebagai spesifikasi `key=value` dipisah `|` agar ringkas.
      *
-     * @var array<string, array<string, string>>
+     * @var array<string, string>
      */
     private const SAMPLE_ROWS = [
-        'customers' => [
-            'customer_code' => 'CUST-0001',
-            'name' => 'PT Sinar Mandiri',
-            'email' => 'keuangan@example.com',
-            'phone' => '081234567890',
-            'address' => 'Jl. Jenderal Sudirman No. 45',
-            'city' => 'Jakarta Selatan',
-            'tax_id' => '01.234.567.8-901.000',
-            'branch_code' => '',
-            'credit_limit' => '50000000.00',
-            'is_active' => '1',
-        ],
-        'suppliers' => [
-            'supplier_code' => 'SUPP-0001',
-            'name' => 'CV Karya Pratama',
-            'email' => 'pengadaan@example.com',
-            'phone' => '081298765432',
-            'address' => 'Jl. Ahmad Yani No. 18',
-            'city' => 'Bandung',
-            'tax_id' => '02.345.678.9-012.000',
-            'branch_code' => '',
-            'is_active' => '1',
-        ],
-        'products' => [
-            'product_code' => 'PRD-0001',
-            'name' => 'Kertas A4 80gsm',
-            'category_name' => 'Alat Tulis Kantor',
-            'unit_name' => 'Rim',
-            'barcode' => '8991234567890',
-            'cost_price' => '45000.00',
-            'selling_price' => '55000.00',
-            'tax_rate' => '11.00',
-            'is_active' => '1',
-            'branch_code' => '',
-        ],
-        'gl_opening_balances' => [
-            'account_code' => '11110',
-            'account_name' => 'Kas dan Bank',
-            'debit' => '1500000.00',
-            'credit' => '0.00',
-            'balance' => '1500000.00',
-            'branch_code' => '',
-            'currency_code' => 'IDR',
-            'opening_date' => '2026-01-31',
-        ],
-        'open_ar_invoices' => [
-            'invoice_number' => 'INV-2026-0001',
-            'customer_code' => 'CUST-0001',
-            'customer_name' => 'PT Sinar Mandiri',
-            'invoice_date' => '2026-01-15',
-            'due_date' => '2026-02-14',
-            'total_amount' => '1500000.00',
-            'outstanding_amount' => '1500000.00',
-            'paid_amount' => '0.00',
-            'currency_code' => 'IDR',
-            'branch_code' => '',
-            'description' => 'Penjualan barang dagang',
-            'tax_invoice_number' => '010.000-26.00000001',
-            'exchange_rate' => '1.000000',
-        ],
-        'open_ap_bills' => [
-            'bill_number' => 'BILL-2026-0001',
-            'supplier_code' => 'SUPP-0001',
-            'supplier_name' => 'CV Karya Pratama',
-            'bill_date' => '2026-01-20',
-            'due_date' => '2026-02-19',
-            'total_amount' => '2250000.00',
-            'outstanding_amount' => '2250000.00',
-            'paid_amount' => '0.00',
-            'currency_code' => 'IDR',
-            'branch_code' => '',
-            'description' => 'Pembelian bahan baku',
-            'tax_invoice_number' => '010.000-26.00000002',
-            'exchange_rate' => '1.000000',
-        ],
-        'opening_inventory' => [
-            'product_code' => 'PRD-0001',
-            'warehouse_code' => 'GD-UTAMA',
-            'bin_code' => '',
-            'lot_number' => '',
-            'serial_number' => '',
-            'quantity' => '25',
-            'unit_cost' => '45000.00',
-            'total_cost' => '1125000.00',
-            'unit_name' => 'Rim',
-            'branch_code' => '',
-            'expiry_date' => '2027-01-31',
-            'currency_code' => 'IDR',
-        ],
-        'fixed_assets' => [
-            'asset_code' => 'AST-0001',
-            'name' => 'Laptop Operasional 14 Inci',
-            'category_name' => 'Peralatan Kantor',
-            'acquisition_date' => '2025-06-15',
-            'acquisition_cost' => '12500000.00',
-            'accumulated_depreciation' => '1500000.00',
-            'useful_life_months' => '48',
-            'salvage_value' => '500000.00',
-            'branch_code' => '',
-            'location' => 'Kantor Pusat',
-            'status' => 'active',
-        ],
+        'customers' => 'customer_code=CUST-0001|name=PT Sinar Mandiri|email=keuangan@example.com|phone=081234567890|address=Jl. Jenderal Sudirman No. 45|city=Jakarta Selatan|tax_id=01.234.567.8-901.000|branch_code=|credit_limit=50000000.00|is_active=1',
+        'suppliers' => 'supplier_code=SUPP-0001|name=CV Karya Pratama|email=pengadaan@example.com|phone=081298765432|address=Jl. Ahmad Yani No. 18|city=Bandung|tax_id=02.345.678.9-012.000|branch_code=|is_active=1',
+        'products' => 'product_code=PRD-0001|name=Kertas A4 80gsm|category_name=Alat Tulis Kantor|unit_name=Rim|barcode=8991234567890|cost_price=45000.00|selling_price=55000.00|tax_rate=11.00|is_active=1|branch_code=',
+        'gl_opening_balances' => 'account_code=11110|account_name=Kas dan Bank|debit=1500000.00|credit=0.00|balance=1500000.00|branch_code=|currency_code=IDR|opening_date=2026-01-31',
+        'open_ar_invoices' => 'invoice_number=INV-2026-0001|customer_code=CUST-0001|customer_name=PT Sinar Mandiri|invoice_date=2026-01-15|due_date=2026-02-14|total_amount=1500000.00|outstanding_amount=1500000.00|paid_amount=0.00|currency_code=IDR|branch_code=|description=Penjualan barang dagang|tax_invoice_number=010.000-26.00000001|exchange_rate=1.000000',
+        'open_ap_bills' => 'bill_number=BILL-2026-0001|supplier_code=SUPP-0001|supplier_name=CV Karya Pratama|bill_date=2026-01-20|due_date=2026-02-19|total_amount=2250000.00|outstanding_amount=2250000.00|paid_amount=0.00|currency_code=IDR|branch_code=|description=Pembelian bahan baku|tax_invoice_number=010.000-26.00000002|exchange_rate=1.000000',
+        'opening_inventory' => 'product_code=PRD-0001|warehouse_code=GD-UTAMA|bin_code=|lot_number=|serial_number=|quantity=25|unit_cost=45000.00|total_cost=1125000.00|unit_name=Rim|branch_code=|expiry_date=2027-01-31|currency_code=IDR',
+        'fixed_assets' => 'asset_code=AST-0001|name=Laptop Operasional 14 Inci|category_name=Peralatan Kantor|acquisition_date=2025-06-15|acquisition_cost=12500000.00|accumulated_depreciation=1500000.00|useful_life_months=48|salvage_value=500000.00|branch_code=|location=Kantor Pusat|status=active',
     ];
 
     public function __construct(private readonly MigrationPresetRegistry $registry) {}
@@ -299,7 +206,7 @@ final class MigrationTemplateExporter
      */
     private function sampleRowValues(string $entityType): array
     {
-        $samples = self::SAMPLE_ROWS[$entityType] ?? [];
+        $samples = $this->parseSampleRow($entityType);
         $values = [];
 
         foreach ($this->registry->schemaFor($entityType) as $field) {
@@ -307,6 +214,27 @@ final class MigrationTemplateExporter
         }
 
         return $values;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function parseSampleRow(string $entityType): array
+    {
+        $spec = self::SAMPLE_ROWS[$entityType] ?? '';
+        $samples = [];
+
+        foreach ($spec === '' ? [] : explode('|', $spec) as $pair) {
+            $parts = explode('=', $pair, 2);
+
+            if (count($parts) !== 2) {
+                continue;
+            }
+
+            $samples[$parts[0]] = $parts[1];
+        }
+
+        return $samples;
     }
 
     /**
