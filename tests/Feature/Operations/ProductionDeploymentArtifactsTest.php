@@ -235,7 +235,7 @@ test('script ops lolos bash -n serta mematuhi aturan migrasi, seed, dan rahasia'
         'backup:run --only-db',
         'PermissionSeeder',
         'MenuSeeder',
-        'CoaSeeder',
+        'erp:bootstrap-company',
         'erp:doctor --strict',
         '/up',
     ] as $needle) {
@@ -247,6 +247,11 @@ test('script ops lolos bash -n serta mematuhi aturan migrasi, seed, dan rahasia'
     }
 
     expect($install)->not->toContain('cat "$ENV_FILE"');
+
+    expect($install)
+        ->toContain('for seeder in PermissionSeeder MenuSeeder; do')
+        ->not->toContain('CoaSeeder')
+        ->toContain('php artisan erp:bootstrap-company');
 
     $drill = File::get($drillPath);
 

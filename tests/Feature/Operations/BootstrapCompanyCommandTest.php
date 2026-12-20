@@ -259,6 +259,11 @@ test('bootstrap supports every industry preset with 2027 fiscal year and USD cur
 
     expect($accounts->pluck('code')->unique()->count())->toBe($accounts->count());
 
+    if ($industry === 'trading') {
+        expect($byCode->has('41900'))->toBeTrue()
+            ->and($byCode->has('41510'))->toBeFalse();
+    }
+
     foreach ([
         '10000', '11000', '12000', '20000', '21000', '22000', '30000', '40000', '50000', '51400', '70000', '80000',
         '11110', '11120', '11200', '11300', '11400', '11410', '11500', '11900', '12100', '12200', '12500', '12510',
@@ -296,7 +301,7 @@ test('bootstrap supports every industry preset with 2027 fiscal year and USD cur
     }
 })->with([
     'general' => ['general', 'General', []],
-    'trading' => ['trading', 'Trading', ['41500', '41510', '52400', '52410']],
+    'trading' => ['trading', 'Trading', ['41500', '52400', '52410']],
     'services' => ['services', 'Services', ['11420', '41400', '41410', '52420']],
     'manufacturing' => ['manufacturing', 'Manufacturing', ['11330', '11340', '52140', '52440', '51440']],
 ]);

@@ -224,7 +224,6 @@ final class CoaIndustryPresetCatalog
         $specs = match ($industry) {
             'trading' => [
                 'leaf|41500|40000|Sales Returns & Allowances|revenue|debit|2||0',
-                'leaf|41510|40000|Sales Discounts|revenue|debit|2||0',
                 'leaf|52400|50000|Freight-Out & Distribution Expense|expense|debit|2||0',
                 'leaf|52410|50000|Warehousing & Order Fulfillment Expense|expense|debit|2||0',
             ],
