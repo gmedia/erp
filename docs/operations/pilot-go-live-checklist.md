@@ -17,8 +17,8 @@ Berkas terkait:
 - [ ] `.env.production` dibuat dari `.env.production.example`, di-`chmod 600`, disimpan di vault/secret manager, dan tidak pernah di-commit.
 - [ ] Semua placeholder `CHANGE_ME_*` diganti rahasia acak (database, root database, Valkey, MinIO, `BACKUP_ARCHIVE_PASSWORD`); installer menolak placeholder, nilai lemah, dan `APP_DEBUG=true`.
 - [ ] `APP_ENV=production`, `APP_DEBUG=false`, `RUN_MIGRATIONS=false`, `HOST_IP=127.0.0.1`, `QUEUE_CONNECTION=redis`, `SESSION_DRIVER=redis`, `CACHE_STORE=redis`, `FILESYSTEM_DISK=s3`, `EXPORT_DISK=s3`, dan `OTEL_ENABLED=false` sesuai contoh.
-- [ ] `APP_URL` dan `FRONTEND_URL` memakai domain HTTPS perusahaan (mis. `https://erp.example.com`); `APP_KEY=` dibiarkan kosong untuk instalasi pertama agar installer membuatnya sekali.
-- [ ] Rencana terminasi TLS/reverse proxy siap (`X-Forwarded-Proto: https`, `X-Forwarded-For`); hanya nginx yang mem-publish port host dan terikat ke loopback.
+- [ ] `APP_URL` dan `FRONTEND_URL` memakai domain HTTPS perusahaan (mis. `https://erp.example.com`); `APP_KEY=` dibiarkan kosong untuk instalasi pertama agar installer membuatnya sekali. Pada `APP_ENV=production`, `erp:doctor --strict` sengaja mewajibkan `APP_URL` berskema `https://`, sehingga rehearsal lokal HTTP-only melaporkan `11/12` sampai berada di belakang terminasi TLS atau `APP_URL` disetel HTTPS.
+- [ ] Rencana terminasi TLS/reverse proxy siap (`X-Forwarded-Proto: https`, `X-Forwarded-For`); hanya nginx yang mem-publish port host dan terikat ke loopback. `HTTPS_PORT` di `.env.production` disediakan untuk operator yang menambahkan terminasi TLS langsung di `nginx-prod.conf`; stack Compose default hanya mem-publish port HTTP `80` loopback-only di belakang reverse proxy TLS host.
 - [ ] Rencana cutover disepakati: sumber data lama, penanggung jawab, jendela cutover, dan salinan data pembanding.
 
 ## 2. Instalasi Stack & `PermissionSeeder`/`MenuSeeder`
@@ -29,7 +29,7 @@ Berkas terkait:
     bash scripts/ops/install-onprem.sh --env-file .env.production --init-reference
     ```
 
-    Installer memvalidasi env, menyalakan data tier dan bucket privat, membuat `APP_KEY`, menjalankan `migrate --force` sekali, lalu bila `--init-reference` diberikan, menyemai hanya `PermissionSeeder` dan `MenuSeeder` (tanpa `CoaSeeder`). Installer kemudian menyalakan stack, memicu heartbeat antrean/scheduler dan backup awal, lalu menjalankan `erp:doctor --strict` (`12/12` OK) serta cek `/up`.
+    Installer memvalidasi env, menyalakan data tier dan bucket privat, membuat `APP_KEY`, menjalankan `migrate --force` sekali, lalu bila `--init-reference` diberikan, menyemai hanya `PermissionSeeder` dan `MenuSeeder` (tanpa `CoaSeeder`). Installer kemudian menyalakan stack, memicu heartbeat antrean/scheduler, menjalankan backup awal, dan menjalankan `system-health:run` agar hasil pemeriksaan kesehatan tersimpan langsung tersedia sehingga cek `operational_health` mulai `ok` tanpa menunggu jadwal 5 menit, lalu menjalankan `erp:doctor --strict` (`12/12` OK) serta cek `/up`.
 
 - [ ] `--init-reference` aman dipakai sebelum `php artisan erp:bootstrap-company` karena tidak menjalankan `CoaSeeder`; `CoaSeeder` mem-posting jurnal modal pembukaan fiktif (Rp 1 miliar) dan meng-hardcode tahun fiskal 2025/2026 sehingga tidak dipakai untuk pilot/produksi baru.
 - [ ] Alternatif tanpa `--init-reference`: semai hanya izin dan menu (idempoten) sebelum bootstrap perusahaan:
@@ -121,6 +121,7 @@ Berkas terkait:
     DRILL_ENC_PASS="$(cat /run/secrets/drill_enc_pass)" bash scripts/ops/backup-restore-drill.sh --encrypt
     ```
 
+- [ ] Bila memakai `--user <nama>`, pastikan user tersebut memiliki hak `CREATE`/`DROP` pada `DRILL_DB` (default `root`); user aplikasi biasanya tidak memiliki `CREATE DATABASE` dan gagal dengan `ERROR 1044`.
 - [ ] Simpan hasil drill dan checksum arsip di tiket operasi; lihat [Runbook Disaster Recovery](./disaster-recovery-runbook.md).
 - [ ] Uji rencana upgrade tanpa mutasi (validasi `.env.production`, image target, dan rencana tersensor):
 
@@ -134,6 +135,7 @@ Berkas terkait:
 - [ ] Pastikan jalur rollback image siap (`--rollback-to <image-ref>`); migrasi skema database tidak di-rollback otomatis, dan bila skema tidak kompatibel pulihkan arsip backup terenkripsi.
 - [ ] Catat image saat ini (`APP_IMAGE`) dan pahami state file `PREV_IMAGE` di `~/.local/state/erp/last-upgrade-prev-image` (mode `0600`). Jangan memakai `--skip-backup` di produksi; opsi itu hanya untuk lab/upgrade legacy pra-`v3.1.1` setelah dump manual.
 - [ ] Verifikasi pemahaman mekanisme upgrade: backup-first, migrasi sekali via `--entrypoint php`, dua kali `nginx -s reload` setelah `app-1` dan `app-2` sehat, `assistant-queue` ikut bila aktif, `queue_heartbeat` + `erp:doctor --strict`, persist atomik `APP_IMAGE`, dan **jangan** menjalankan `optimize:clear` saat upgrade.
+- [ ] Bila `upgrade-onprem.sh` gagal pada `erp:doctor --strict` setelah container di-recreate, script mencetak `SPLIT-BRAIN WARNING`: container yang berjalan mungkin sudah memakai image target sedangkan `APP_IMAGE` di `.env.production` masih menunjuk image sebelumnya (`PREV_IMAGE`). Jalankan perintah rollback eksplisit `--rollback-to "<PREV_IMAGE>" --skip-backup` yang dicetak script; bila kegagalan hanya konfigurasi non-image, perbaiki konfigurasi lalu jalankan ulang upgrade atau verifikasi/perbarui `APP_IMAGE` agar sesuai container yang berjalan.
 
 ## 8. Validasi Operasional Berkelanjutan
 

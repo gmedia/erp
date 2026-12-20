@@ -126,11 +126,17 @@ test('script upgrade memuat validasi ketat, rolling zero-downtime, heartbeat, da
         'mv "$tmp_env" "$ENV_FILE"',
         'PREV_IMAGE',
         'TARGET_IMAGE',
+        'CONTAINERS_UPDATED=0',
+        'APP_IMAGE_PERSISTED=0',
+        'CONTAINERS_UPDATED=1',
+        'APP_IMAGE_PERSISTED=1',
+        'SPLIT-BRAIN WARNING',
     ] as $needle) {
         expect($script)->toContain($needle);
     }
 
-    expect(substr_count($script, 'nginx -s reload'))->toBeGreaterThanOrEqual(2);
+    expect($script)->toContain("log \"Rolling recreate app-1...\"\nCONTAINERS_UPDATED=1\ncompose_target up -d --no-deps --wait --wait-timeout 180 app-1")
+        ->and(substr_count($script, 'nginx -s reload'))->toBeGreaterThanOrEqual(2);
 
     foreach ([
         'optimize:clear',
@@ -177,6 +183,116 @@ test('script upgrade menjaga urutan backup, pull, migrasi, rolling app-1/app-2, 
         ->and($positions['queue_heartbeat'])->toBeLessThan($positions['scheduler_heartbeat'])
         ->and($positions['scheduler_heartbeat'])->toBeLessThan($positions['doctor'])
         ->and($positions['doctor'])->toBeLessThan($positions['persist']);
+});
+
+test('script upgrade mencetak SPLIT-BRAIN WARNING dan tidak menimpa APP_IMAGE saat erp:doctor --strict gagal setelah recreate', function () {
+    $bash = upgradeOnpremBashBinary();
+
+    if ($bash === null) {
+        $this->markTestSkipped('bash tidak tersedia di environment ini.');
+    }
+
+    $tmp = sys_get_temp_dir() . '/erp-upgrade-split-brain-' . bin2hex(random_bytes(6));
+    File::makeDirectory($tmp . '/bin', 0755, true);
+    File::makeDirectory($tmp . '/state', 0700, true);
+
+    $envPath = $tmp . '/production.env';
+    $prevImage = 'registry.example.com/erp/app:v1.0.0';
+    $targetImage = 'registry.example.com/erp/app:v2.0.0';
+
+    File::put($envPath, implode("\n", [
+        'APP_ENV=production',
+        'APP_DEBUG=false',
+        'RUN_MIGRATIONS=false',
+        'DB_DATABASE=erp_test',
+        'DB_USERNAME=erp_user',
+        'DB_PASSWORD=strong-db-password-123',
+        'DB_ROOT_PASSWORD=strong-root-password-123',
+        'REDIS_PASSWORD=strong-redis-password-123',
+        'AWS_ACCESS_KEY_ID=access-key-id',
+        'AWS_SECRET_ACCESS_KEY=strong-secret-key-123',
+        'APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+        'APP_IMAGE=' . $prevImage,
+        '',
+    ]));
+    chmod($envPath, 0600);
+
+    $stub = <<<'BASH'
+#!/usr/bin/env bash
+case " $* " in
+  *" erp:doctor --strict "*)
+    echo 'doctor strict failed' >&2
+    exit 1
+    ;;
+  *" erp:doctor --json "*)
+    printf '{\n  "code": "queue_heartbeat",\n  "status": "ok"\n}\n'
+    exit 0
+    ;;
+  *" image inspect "*)
+    exit 0
+    ;;
+  *)
+    exit 0
+    ;;
+esac
+BASH;
+
+    $stubPath = $tmp . '/bin/docker';
+    File::put($stubPath, $stub);
+    chmod($stubPath, 0755);
+
+    try {
+        $process = new Process(
+            [$bash, upgradeOnpremScriptPath(), '--to', $targetImage, '--env-file', $envPath, '--skip-backup', '--allow-local'],
+            base_path(),
+            [
+                'PATH' => $tmp . '/bin' . PATH_SEPARATOR . (string) getenv('PATH'),
+                'XDG_STATE_HOME' => $tmp . '/state',
+            ],
+        );
+        $process->run();
+
+        expect($process->getExitCode())->toBe(1)
+            ->and($process->getErrorOutput())->toContain('SPLIT-BRAIN WARNING')
+            ->and($process->getErrorOutput())->toContain($targetImage)
+            ->and($process->getErrorOutput())->toContain($prevImage)
+            ->and($process->getErrorOutput())->toContain('--rollback-to "' . $prevImage . '"')
+            ->and($process->getErrorOutput())->toContain('APP_IMAGE');
+
+        $envContents = File::get($envPath);
+
+        expect($envContents)->toContain('APP_IMAGE=' . $prevImage)
+            ->and($envContents)->not->toContain('APP_IMAGE=' . $targetImage);
+    } finally {
+        File::deleteDirectory($tmp);
+    }
+});
+
+test('checklist pilot go-live mendokumentasikan catatan operasional dan split-brain warning', function () {
+    $path = base_path('docs/operations/pilot-go-live-checklist.md');
+
+    expect(File::exists($path))->toBeTrue();
+
+    $contents = File::get($path);
+
+    foreach ([
+        'system-health:run',
+        'https://',
+        '11/12',
+        'HTTPS_PORT',
+        '`CREATE`/`DROP`',
+        'ERROR 1044',
+        'SPLIT-BRAIN WARNING',
+        '--rollback-to',
+        'APP_IMAGE',
+        'PREV_IMAGE',
+    ] as $needle) {
+        expect($contents)->toContain($needle);
+    }
+
+    foreach (['g' . 'media', 'dok' . 'fin', 'dok' . 'pos'] as $brand) {
+        expect(stripos($contents, $brand))->toBeFalse("Forbidden brand string found: {$brand}");
+    }
 });
 
 test('script upgrade netral tanpa hardcode brand perusahaan', function () {

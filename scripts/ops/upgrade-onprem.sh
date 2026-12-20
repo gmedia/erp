@@ -29,6 +29,8 @@ ALLOW_LOCAL=0
 DRY_RUN=0
 HAS_ASSISTANT=0
 PREV_IMAGE=""
+CONTAINERS_UPDATED=0
+APP_IMAGE_PERSISTED=0
 
 usage() {
     cat <<'EOF'
@@ -69,6 +71,11 @@ on_error() {
     trap - ERR
     set +e
     printf 'ERROR: Proses upgrade/rollback gagal (exit %s).\n' "$exit_code" >&2
+    if [ "${CONTAINERS_UPDATED:-0}" -eq 1 ] && [ "${APP_IMAGE_PERSISTED:-0}" -eq 0 ]; then
+        printf 'SPLIT-BRAIN WARNING: container aplikasi/worker mungkin sudah memakai image target "%s", sementara APP_IMAGE di %s belum diperbarui dan masih menunjuk ke "%s".\n' "$TARGET_IMAGE" "$ENV_FILE" "$PREV_IMAGE" >&2
+        printf 'SPLIT-BRAIN WARNING: rollback image eksplisit: bash scripts/ops/upgrade-onprem.sh --rollback-to "%s" --env-file "%s" --skip-backup\n' "$PREV_IMAGE" "$ENV_FILE" >&2
+        printf 'SPLIT-BRAIN WARNING: bila kegagalan hanya konfigurasi non-image, perbaiki konfigurasi lalu jalankan ulang upgrade atau verifikasi/perbarui APP_IMAGE di %s agar sesuai container yang berjalan.\n' "$ENV_FILE" >&2
+    fi
     if [ -n "${PREV_IMAGE:-}" ]; then
         printf 'Rollback non-destruktif ke image sebelumnya:\n' >&2
         printf '  bash scripts/ops/upgrade-onprem.sh --rollback-to "%s" --env-file "%s" --skip-backup\n' "$PREV_IMAGE" "$ENV_FILE" >&2
@@ -413,6 +420,7 @@ else
 fi
 
 log "Rolling recreate app-1..."
+CONTAINERS_UPDATED=1
 compose_target up -d --no-deps --wait --wait-timeout 180 app-1
 log "Memverifikasi /up pada app-1..."
 if compose exec -T app-1 sh -c 'command -v curl >/dev/null 2>&1'; then
@@ -486,6 +494,7 @@ if ! APP_IMAGE_VALUE="$TARGET_IMAGE" awk '
 fi
 mv "$tmp_env" "$ENV_FILE"
 chmod 600 "$ENV_FILE"
+APP_IMAGE_PERSISTED=1
 log "APP_IMAGE=$TARGET_IMAGE tersimpan di $ENV_FILE."
 
 if [ "$ROLLBACK" -eq 1 ]; then

@@ -289,11 +289,18 @@ bootstrap_initial_backup() {
     log "Backup database perdana selesai."
 }
 
+bootstrap_system_health() {
+    log "Menyimpan hasil pemeriksaan kesehatan sistem perdana (system-health:run)..."
+    compose exec -T app-1 php artisan system-health:run
+    log "Hasil pemeriksaan kesehatan sistem tersimpan."
+}
+
 available_commands="$(compose exec -T app-1 php artisan list --raw 2>/dev/null || true)"
 if printf '%s\n' "$available_commands" | awk '$1 == "erp:doctor" { found = 1 } END { exit found ? 0 : 1 }'; then
     bootstrap_queue_heartbeat
     bootstrap_scheduler_heartbeat
     bootstrap_initial_backup
+    bootstrap_system_health
     log "Menjalankan erp:doctor --strict..."
     compose exec -T app-1 php artisan erp:doctor --strict
 else

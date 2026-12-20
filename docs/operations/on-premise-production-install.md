@@ -59,8 +59,10 @@ Installer bersifat idempoten dan melakukan:
 2. Pull dan nyalakan data tier (`mariadb`, `valkey`, `minio`) hingga sehat, lalu memastikan bucket privat MinIO tanpa akses anonim (memakai `AWS_PRIVATE_BUCKET`, fallback ke `AWS_BUCKET`; dan bucket publik bila dikonfigurasi).
 3. Pull image aplikasi dan membuat `APP_KEY` bila masih kosong (nilai tidak dicetak).
 4. Menjalankan `php artisan migrate --force` sekali. Installer tidak pernah memakai seed demo; opsi `--init-reference` hanya menjalankan `PermissionSeeder` dan `MenuSeeder` (tanpa `CoaSeeder`).
-5. Menyalakan seluruh service, lalu menjalankan bootstrap kesiapan operasional hari pertama: memicu `health:queue-check-heartbeat` dan menunggu worker `queue` memprosesnya (maks 30 detik), mengisi `health:schedule-check-heartbeat` lewat service `scheduler`, dan menjalankan `backup:run --only-db --no-interaction` (dump database terenkripsi ke bucket privat).
+5. Menyalakan seluruh service, lalu menjalankan bootstrap kesiapan operasional hari pertama: memicu `health:queue-check-heartbeat` dan menunggu worker `queue` memprosesnya (maks 30 detik), mengisi `health:schedule-check-heartbeat` lewat service `scheduler`, menjalankan `backup:run --only-db --no-interaction` (dump database terenkripsi ke bucket privat), lalu menjalankan `system-health:run` agar hasil pemeriksaan kesehatan Spatie tersimpan langsung tersedia sehingga cek `operational_health` pada Go-Live Readiness mulai `ok` tanpa menunggu jadwal 5 menit.
 6. Menjalankan `php artisan erp:doctor --strict` (12/12 OK) bila command tersedia, lalu memeriksa endpoint `/up` melalui nginx.
+
+> Pada `APP_ENV=production`, `erp:doctor --strict` sengaja mewajibkan `APP_URL` memakai skema `https://`. Rehearsal lokal yang hanya berjalan lewat HTTP (tanpa terminasi TLS) akan melaporkan `11/12` sampai berada di belakang TLS atau `APP_URL` disetel HTTPS.
 
 ### Bootstrap Perusahaan Pertama (Pilot/Produksi Baru)
 
@@ -143,6 +145,7 @@ Installer sudah menjalankan langkah berikut secara otomatis. Untuk verifikasi ul
 docker compose --env-file .env.production -f docker/compose/docker-compose.prod.yml exec -T app-1 php artisan health:queue-check-heartbeat
 docker compose --env-file .env.production -f docker/compose/docker-compose.prod.yml exec -T scheduler php artisan health:schedule-check-heartbeat
 docker compose --env-file .env.production -f docker/compose/docker-compose.prod.yml exec -T scheduler php artisan backup:run --only-db --no-interaction
+docker compose --env-file .env.production -f docker/compose/docker-compose.prod.yml exec -T app-1 php artisan system-health:run
 docker compose --env-file .env.production -f docker/compose/docker-compose.prod.yml exec -T app-1 php artisan erp:doctor --strict
 ```
 
@@ -164,7 +167,7 @@ Dry-run instalasi baru dari nol (volume kosong dan image produksi yang dibangun 
 
 Opsi yang disarankan: terminasi TLS di reverse proxy host (mis. Caddy, nginx, atau Traefik) yang mendengarkan `443` dan meneruskan ke `http://127.0.0.1:8080`. Proxy harus mengirim `X-Forwarded-Proto: https` dan `X-Forwarded-For`; `nginx-prod.conf` meneruskan header tersebut ke Octane. Pastikan `APP_URL`/`FRONTEND_URL` memakai `https://`.
 
-Alternatif: terminasi TLS langsung di container nginx dengan me-mount sertifikat dan menambahkan blok `listen 443 ssl` pada `nginx-prod.conf`, lalu mem-publish port `443` hanya ke `${HOST_IP:-127.0.0.1}:${HTTPS_PORT:-8443}:443`. Jangan pernah mem-publish port MariaDB, Valkey, MinIO, atau Octane.
+Alternatif: terminasi TLS langsung di container nginx dengan me-mount sertifikat dan menambahkan blok `listen 443 ssl` pada `nginx-prod.conf`, lalu mem-publish port `443` hanya ke `${HOST_IP:-127.0.0.1}:${HTTPS_PORT:-8443}:443`. `HTTPS_PORT` di `.env.production` disediakan untuk operator yang menambahkan terminasi TLS langsung tersebut; stack Compose default hanya mem-publish port HTTP `80` loopback-only di belakang reverse proxy TLS host. Jangan pernah mem-publish port MariaDB, Valkey, MinIO, atau Octane.
 
 Verifikasi setelah TLS aktif:
 
@@ -187,6 +190,7 @@ Contoh cron harian pukul 03:00 (rahasia diambil dari vault, bukan ditulis di cro
 Aturan keamanan script:
 
 - Password database hanya diteruskan lewat environment `MYSQL_PWD` (mode TCP) atau environment container (mode Compose), tidak pernah lewat argumen CLI dan tidak pernah dicetak.
+- `--user` (default `root`) wajib memiliki hak `CREATE`/`DROP` pada `DRILL_DB`; user aplikasi biasanya tidak memiliki `CREATE DATABASE` dan gagal dengan `ERROR 1044`. Gunakan user admin/root atau berikan hak tersebut secara eksplisit.
 - `DRILL_DB` wajib cocok `^[a-zA-Z0-9_]+$`, tidak boleh nama schema sistem, dan wajib berbeda dari `DB_DATABASE`.
 - Mode default memakai container `mariadb` lewat Compose. Untuk CI (mis. GitHub Actions `services: mariadb`), gunakan mode TCP langsung: `MYSQL_HOST=127.0.0.1 MYSQL_USER=root ... bash scripts/ops/backup-restore-drill.sh --host 127.0.0.1 --port 3306 --database <db> --drill-db erp_restore_drill`.
 
@@ -232,4 +236,4 @@ Mekanisme yang dijalankan script:
 
 **Jangan menjalankan `php artisan optimize:clear` saat upgrade.** Entrypoint image sudah menjalankan `php artisan optimize` pada setiap boot; `optimize:clear` memanggil `cache:clear` yang menghapus cache, lock, dan heartbeat bersama di Redis/Valkey.
 
-Bila upgrade gagal, trap script mencetak perintah rollback non-destruktif (`--rollback-to <PREV_IMAGE> --skip-backup`). Migrasi skema database tidak di-rollback otomatis; bila skema tidak kompatibel, pulihkan arsip backup terenkripsi sesuai [Runbook Disaster Recovery](./disaster-recovery-runbook.md). Detail lengkap opsi, urutan, dan bukti dry-run ada di [Upgrade Rolling dan Rollback On-Premise](./on-premise-upgrade-rollback.md); daftar periksa pilot ada di [Checklist Pilot Go-Live](./pilot-go-live-checklist.md).
+Bila upgrade gagal, trap script mencetak perintah rollback non-destruktif (`--rollback-to <PREV_IMAGE> --skip-backup`). Bila kegagalan terjadi setelah container di-recreate tetapi sebelum `APP_IMAGE` dipersist (mis. `erp:doctor --strict` gagal), script juga mencetak `SPLIT-BRAIN WARNING`: container yang berjalan mungkin sudah memakai image target sedangkan `APP_IMAGE` di `.env.production` masih menunjuk image sebelumnya. Migrasi skema database tidak di-rollback otomatis; bila skema tidak kompatibel, pulihkan arsip backup terenkripsi sesuai [Runbook Disaster Recovery](./disaster-recovery-runbook.md). Detail lengkap opsi, urutan, dan bukti dry-run ada di [Upgrade Rolling dan Rollback On-Premise](./on-premise-upgrade-rollback.md); daftar periksa pilot ada di [Checklist Pilot Go-Live](./pilot-go-live-checklist.md).

@@ -151,6 +151,7 @@ test('konfigurasi nginx produksi aman dan tidak membocorkan upstream internal', 
         'server app-1:80',
         'server app-2:80',
         'server_tokens off;',
+        'proxy_hide_header X-Content-Type-Options;',
         'add_header X-Content-Type-Options "nosniff" always;',
         'add_header X-Frame-Options "DENY" always;',
         'add_header Referrer-Policy "strict-origin-when-cross-origin" always;',
@@ -166,6 +167,13 @@ test('konfigurasi nginx produksi aman dan tidak membocorkan upstream internal', 
 
     expect($contents)->not->toContain('X-Octane-Upstream')
         ->and($contents)->not->toMatch('/add_header\s+Content-Security-Policy/i');
+
+    $hideHeaderAt = strpos($contents, 'proxy_hide_header X-Content-Type-Options;');
+    $addHeaderAt = strpos($contents, 'add_header X-Content-Type-Options "nosniff" always;');
+
+    expect($hideHeaderAt)->not->toBeFalse()
+        ->and($addHeaderAt)->not->toBeFalse()
+        ->and($hideHeaderAt)->toBeLessThan($addHeaderAt);
 });
 
 test('.env.production.example netral dan memuat konfigurasi produksi wajib', function () {
@@ -216,6 +224,14 @@ test('script ops lolos bash -n serta mematuhi aturan migrasi, seed, dan rahasia'
     $process->run();
 
     expect($process->getExitCode())->toBe(0, $process->getErrorOutput() . $process->getOutput());
+
+    $drillHelp = new Process([$bash, $drillPath, '--help']);
+    $drillHelp->run();
+
+    expect($drillHelp->getExitCode())->toBe(0)
+        ->and($drillHelp->getOutput())->toContain('--user')
+        ->and($drillHelp->getOutput())->toContain('CREATE/DROP')
+        ->and($drillHelp->getOutput())->toContain('ERROR 1044');
 
     $install = File::get($installPath);
 
@@ -271,6 +287,9 @@ test('script ops lolos bash -n serta mematuhi aturan migrasi, seed, dan rahasia'
         'INT',
         'TERM',
         '--host',
+        '--user',
+        'CREATE/DROP',
+        'ERROR 1044',
         'MYSQL_HOST',
         'information_schema.tables',
         'migrations',
@@ -311,15 +330,23 @@ test('installer produksi memprioritaskan AWS_PRIVATE_BUCKET dan menjalankan boot
     $doctorAt = strpos($install, 'php artisan erp:doctor --strict');
     $queueBootstrapAt = strpos($install, 'bootstrap_queue_heartbeat');
     $backupBootstrapAt = strpos($install, 'php artisan backup:run --only-db --no-interaction');
+    $systemHealthAt = strpos($install, 'php artisan system-health:run');
+    preg_match_all('/^\s*bootstrap_system_health\s*$/m', $install, $systemHealthCalls, PREG_OFFSET_CAPTURE);
+    $systemHealthCallAt = $systemHealthCalls[0][0][1] ?? false;
 
     expect($privateBucketAt)->not->toBeFalse()
         ->and($fallbackBucketAt)->not->toBeFalse()
         ->and($privateBucketAt)->toBeLessThan($fallbackBucketAt)
         ->and($queueBootstrapAt)->not->toBeFalse()
         ->and($backupBootstrapAt)->not->toBeFalse()
+        ->and($systemHealthAt)->not->toBeFalse()
+        ->and($systemHealthCallAt)->not->toBeFalse()
         ->and($doctorAt)->not->toBeFalse()
         ->and($queueBootstrapAt)->toBeLessThan($doctorAt)
         ->and($backupBootstrapAt)->toBeLessThan($doctorAt)
+        ->and($backupBootstrapAt)->toBeLessThan($systemHealthAt)
+        ->and($systemHealthAt)->toBeLessThan($doctorAt)
+        ->and($systemHealthCallAt)->toBeLessThan($doctorAt)
         ->and($install)->toContain('health:queue-check-heartbeat')
         ->and($install)->toContain('health:schedule-check-heartbeat')
         ->and($install)->toContain('--env-file')
@@ -352,6 +379,11 @@ test('dokumen instalasi produksi on-premise lengkap, netral, dan semua tautan va
         'migrate --force',
         'APP_IMAGE',
         'erp.example.com',
+        'system-health:run',
+        'HTTPS_PORT',
+        '`CREATE`/`DROP`',
+        'ERROR 1044',
+        '11/12',
     ] as $needle) {
         expect($contents)->toContain($needle);
     }
