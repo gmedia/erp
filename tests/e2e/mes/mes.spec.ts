@@ -70,6 +70,15 @@ async function expectSeededQueueAndSession(page: Page): Promise<void> {
         await expect(queueList).toContainText(orderNumber);
     }
 
+    const selectableOrder = queueList
+        .locator(
+            'tr:visible, [data-slot="card"]:not([data-testid="mes-queue-list"]):visible',
+        )
+        .filter({ hasText: 'PRD-2026-0002' });
+
+    await expect(selectableOrder).toBeVisible();
+    await selectableOrder.getByRole('button').click();
+
     await expect(page.getByTestId('mes-operator-station')).toContainText(
         'PRD-2026-0002',
     );

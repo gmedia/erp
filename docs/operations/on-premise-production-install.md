@@ -8,7 +8,10 @@ Berkas terkait:
 - [docker/compose/nginx-prod.conf](../../docker/compose/nginx-prod.conf)
 - [.env.production.example](../../.env.production.example)
 - [scripts/ops/install-onprem.sh](../../scripts/ops/install-onprem.sh)
+- [scripts/ops/upgrade-onprem.sh](../../scripts/ops/upgrade-onprem.sh)
 - [scripts/ops/backup-restore-drill.sh](../../scripts/ops/backup-restore-drill.sh)
+- [Upgrade Rolling dan Rollback On-Premise](./on-premise-upgrade-rollback.md)
+- [Checklist Pilot Go-Live](./pilot-go-live-checklist.md)
 - [Runbook Disaster Recovery](./disaster-recovery-runbook.md)
 
 ## 1. Prasyarat
@@ -48,20 +51,89 @@ Untuk memakai berkas env di luar lokasi default (`<root>/.env.production`), tamb
 bash scripts/ops/install-onprem.sh --env-file /path/to/.env.production
 ```
 
-Untuk instalasi baru yang juga membutuhkan data referensi (hak akses, menu, dan COA), jalankan sekali:
-
-```bash
-bash scripts/ops/install-onprem.sh --init-reference
-```
+Installer menyediakan opsi `--init-reference` untuk pengembangan/lama yang memang membutuhkan `CoaSeeder` (menjalankan `PermissionSeeder`, `MenuSeeder`, dan `CoaSeeder`). **Untuk instalasi pilot/produksi baru, jangan memakai `CoaSeeder::run()`**: seeder tersebut mem-posting jurnal modal pembukaan fiktif (Rp 1 miliar) dan meng-hardcode tahun fiskal 2025/2026. Jalankan installer tanpa `--init-reference`, semai hanya `PermissionSeeder` dan `MenuSeeder`, lalu bootstrap perusahaan dengan `php artisan erp:bootstrap-company` (lihat [Bootstrap Perusahaan Pertama](#bootstrap-perusahaan-pertama-pilotproduksi-baru)).
 
 Installer bersifat idempoten dan melakukan:
 
 1. Validasi `.env.production` (keberadaan file, `APP_ENV=production`, `APP_DEBUG=false`, rahasia tidak kosong/placeholder, bucket valid).
 2. Pull dan nyalakan data tier (`mariadb`, `valkey`, `minio`) hingga sehat, lalu memastikan bucket privat MinIO tanpa akses anonim (memakai `AWS_PRIVATE_BUCKET`, fallback ke `AWS_BUCKET`; dan bucket publik bila dikonfigurasi).
 3. Pull image aplikasi dan membuat `APP_KEY` bila masih kosong (nilai tidak dicetak).
-4. Menjalankan `php artisan migrate --force` sekali. Installer tidak pernah memakai seed demo; dengan `--init-reference` hanya `PermissionSeeder`, `MenuSeeder`, dan `CoaSeeder` yang dijalankan.
+4. Menjalankan `php artisan migrate --force` sekali. Installer tidak pernah memakai seed demo; opsi `--init-reference` (khusus pengembangan/lama) menjalankan `PermissionSeeder`, `MenuSeeder`, dan `CoaSeeder`.
 5. Menyalakan seluruh service, lalu menjalankan bootstrap kesiapan operasional hari pertama: memicu `health:queue-check-heartbeat` dan menunggu worker `queue` memprosesnya (maks 30 detik), mengisi `health:schedule-check-heartbeat` lewat service `scheduler`, dan menjalankan `backup:run --only-db --no-interaction` (dump database terenkripsi ke bucket privat).
 6. Menjalankan `php artisan erp:doctor --strict` (12/12 OK) bila command tersedia, lalu memeriksa endpoint `/up` melalui nginx.
+
+### Bootstrap Perusahaan Pertama (Pilot/Produksi Baru)
+
+Setelah `PermissionSeeder` dan `MenuSeeder` dijalankan (tanpa `CoaSeeder`), buat perusahaan pertama dengan command zero-migration dan idempoten:
+
+```bash
+docker compose --env-file .env.production -f docker/compose/docker-compose.prod.yml exec -T app-1 \
+  php artisan erp:bootstrap-company \
+  --name="PT Nusantara Sejahtera" \
+  --tax-id="01.234.567.8-901.000" \
+  --currency=IDR \
+  --branch-name="Kantor Pusat" \
+  --warehouse-name="Gudang Utama" \
+  --warehouse-code=WH-MAIN \
+  --industry=general \
+  --fiscal-year=2026 \
+  --admin-email="owner@example.com" \
+  --admin-name="Administrator" \
+  --password-stdin --json --force < /run/secrets/erp_admin_password
+```
+
+> Ganti nilai contoh dengan data perusahaan nyata. `--fiscal-year` mengikuti tahun berjalan (4 digit), password minimal 12 karakter dan tidak boleh ditulis di argumen CLI. Gunakan `--password-stdin` atau `--password-env=<VAR>` (tidak boleh keduanya), atau prompt TTY interaktif. Pada `APP_ENV=production` non-interaktif, `--force` wajib. Tidak ada opsi `--branch-code`; idempotensi cabang memakai `(company_id, name)`.
+
+Opsi utama:
+
+| Opsi                                        | Keterangan                                                                                                                       |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `--name=`                                   | Nama legal perusahaan (wajib; menolak nama placeholder seperti `PT. Default Company`, `demo`, `sample`, `dummy`, `contoh`, dll.) |
+| `--tax-id=`                                 | NPWP/nomor identitas pajak (wajib, maks. 50 karakter)                                                                            |
+| `--currency=IDR`                            | Kode mata uang ISO 3 huruf kapital                                                                                               |
+| `--branch-name="Kantor Pusat"`              | Nama cabang pusat                                                                                                                |
+| `--warehouse-name="Gudang Utama"`           | Nama gudang utama                                                                                                                |
+| `--warehouse-code=WH-MAIN`                  | Kode gudang utama                                                                                                                |
+| `--industry=general`                        | Preset COA industri: `general`, `trading`, `services`, atau `manufacturing`                                                      |
+| `--fiscal-year=<4-digit>`                   | Tahun fiskal (default tahun berjalan)                                                                                            |
+| `--admin-email=`                            | Email administrator pertama (wajib; peringatan bila memakai email akun demo bawaan)                                              |
+| `--admin-name=Administrator`                | Nama administrator pertama                                                                                                       |
+| `--password-stdin` / `--password-env=<VAR>` | Sumber password administrator (min. 12 karakter; saling eksklusif)                                                               |
+| `--skip-tax-rules`                          | Lewati pembuatan TaxGroup/TaxRule bawaan                                                                                         |
+| `--json`                                    | Ringkasan JSON tanpa rahasia                                                                                                     |
+| `--force`                                   | Konfirmasi bootstrap pada `production` non-interaktif                                                                            |
+
+Command ini membuat/menyelaraskan: Currency, Company (`is_default=true`), setting `company_name` (fill-if-empty), Branch, Warehouse, `AccountingBook` statutory, FiscalYear open, CoaVersion aktif + preset akun industri (tanpa jurnal pembukaan), setting akun fill-if-empty (termasuk `39900` clearing dan akun pajak), TaxGroup/TaxRule company-scoped (kecuali `--skip-tax-rules`), User + Employee + Employment aktif (`is_current=true`), serta menyinkronkan seluruh permission ke admin pertama. Bootstrap menolak jika sudah ada pengguna lain.
+
+Ekspektasi 8 cek `GoLiveReadinessService` setelah bootstrap:
+
+| Kode cek                  | Status    | Catatan                                                                                                                  |
+| ------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `company_profile`         | `failed`  | Hanya menunggu unggah logo perusahaan melalui UI Pengaturan (`/companies`); nama, NPWP, dan mata uang dasar sudah terisi |
+| `branches_and_warehouses` | `ok`      | Minimal satu cabang dan satu gudang                                                                                      |
+| `tax_rules`               | `ok`      | Aturan pajak aktif company-scoped (kecuali memakai `--skip-tax-rules`)                                                   |
+| `cutover_migration`       | `warning` | Opsional; belum ada batch cutover yang di-commit                                                                         |
+| `fiscal_year`             | `ok`      | Tahun fiskal open mencakup tanggal hari ini                                                                              |
+| `coa_structure`           | `ok`      | CoaVersion aktif memiliki akun daun postable                                                                             |
+| `default_credentials`     | `ok`      | Tidak ada akun demo bawaan berpassword `password`                                                                        |
+| `operational_health`      | `ok`      | Bila heartbeat antrean/scheduler dan backup awal sehat                                                                   |
+
+Setelah bootstrap status keseluruhan `blocked` sampai logo diunggah. Setelah logo diunggah, `company_profile` menjadi `ok` dan status keseluruhan `attention` karena `cutover_migration` masih `warning`. Setelah cutover di-commit, seluruh 8 cek `ok` dan status keseluruhan `ready`.
+
+### Template Cutover CSV/XLSX
+
+Wizard migrasi data (`/settings/data-migration`) menyediakan tombol **Unduh CSV** dan **Unduh XLSX** pada langkah unggah (`PresetUploadStep`). Operator juga dapat mengunduh langsung melalui endpoint terautentikasi (izin `data_migration`):
+
+```http
+GET /api/data-migration/templates/{sourceSystem}/{entityType}?format=csv|xlsx&sample=0|1
+```
+
+- `format=csv` (default) atau `format=xlsx`; `sample=1` menambahkan satu baris contoh netral, `sample=0` (default) hanya header.
+- Sumber yang didukung: `accurate`, `jurnal`, `odoo`, dan `excel_standard`; jenis data mengikuti wizard.
+- Respons memakai header `X-Content-Type-Options: nosniff` dan `Cache-Control: no-store`.
+- Kolom identifier disimpan sebagai teks pada XLSX agar nol di depan tidak hilang.
+- `branch_code` pada baris contoh sengaja dikosongkan; isi dengan id, nama, atau ULID cabang nyata.
+- Contoh: `GET /api/data-migration/templates/accurate/customers?format=xlsx&sample=1`.
 
 ### Bootstrap Hari Pertama (Manual)
 
@@ -122,28 +194,42 @@ Simpan hasil drill dan checksum arsip di tiket operasi sesuai [Runbook Disaster 
 
 ## 6. Upgrade Tanpa Downtime
 
-1. Jalankan backup dan drill terlebih dahulu; pastikan lulus.
-2. Perbarui tag image di `APP_IMAGE` pada `.env.production` (atau environment shell).
-3. Pull image baru:
+Gunakan script rolling upgrade yang mengotomasi backup-first, migrasi, reload nginx, verifikasi, dan persist `APP_IMAGE`:
 
-   ```bash
-   docker compose --env-file .env.production -f docker/compose/docker-compose.prod.yml pull app-1 app-2 queue scheduler
-   ```
+```bash
+bash scripts/ops/upgrade-onprem.sh \
+  --to registry.example.com/erp/app:vX.Y.Z \
+  --env-file .env.production
+```
 
-4. Jalankan migrasi sekali dari container sekali pakai (tanpa seed):
+Validasi rencana tanpa mengubah container, database, atau `.env.production` terlebih dahulu:
 
-   ```bash
-   docker compose --env-file .env.production -f docker/compose/docker-compose.prod.yml run --rm --no-deps --entrypoint php app-1 artisan migrate --force
-   ```
+```bash
+bash scripts/ops/upgrade-onprem.sh \
+  --to registry.example.com/erp/app:vX.Y.Z \
+  --env-file .env.production \
+  --dry-run
+```
 
-5. Recreate node aplikasi satu per satu; nginx tetap melayani lewat node lain selama satu node sehat:
+Opsi utama:
 
-   ```bash
-   docker compose --env-file .env.production -f docker/compose/docker-compose.prod.yml up -d --no-deps --wait app-1
-   docker compose --env-file .env.production -f docker/compose/docker-compose.prod.yml up -d --no-deps --wait app-2
-   docker compose --env-file .env.production -f docker/compose/docker-compose.prod.yml up -d --no-deps --wait queue scheduler
-   ```
+- `--to <image-ref>`: image OCI target upgrade.
+- `--rollback-to <image-ref>`: rollback layanan aplikasi ke image sebelumnya; tidak menjalankan migrasi database dan mencetak peringatan kompatibilitas skema.
+- `--env-file <path>`: berkas env produksi (default `<root>/.env.production`).
+- `--skip-backup`: melewati backup database pra-upgrade; **hanya** untuk lab atau upgrade legacy pra-`v3.1.1` setelah dump manual. Default backup wajib.
+- `--dry-run`: validasi dan cetak rencana tersensor tanpa mutasi.
+- `--allow-local`: lewati `docker compose pull` bila image target sudah ada lokal.
 
-   Bila profil `assistant` aktif, sertakan `assistant-queue` pada langkah terakhir. Jika konfigurasi nginx berubah, muat ulang dengan `docker compose ... exec -T nginx nginx -s reload`.
+Mekanisme yang dijalankan script:
 
-6. Verifikasi `/up`, `/nginx-health`, dan `php artisan erp:doctor --strict` (bila tersedia), lalu pantau kesehatan sistem minimal 24 jam. `scheduler` harus selalu satu replika agar tugas terjadwal tidak berjalan ganda.
+1. **Backup-first**: menjalankan `backup:run --only-db --no-interaction` dari `scheduler` (arsip terenkripsi ke bucket privat) sebelum pull/migrasi.
+2. **Migrasi sekali** dari image target memakai `--entrypoint php`: `artisan migrate --force --no-interaction` (dilewati pada mode rollback).
+3. **Rolling recreate `app-1` lalu `app-2`** satu per satu, verifikasi `/up` di dalam container, dan **dua kali `nginx -s reload`** (setelah masing-masing node sehat) agar upstream IP container baru terbaca.
+4. **Worker**: recreate `queue` dan `scheduler` (tetap satu replika); `assistant-queue` ikut di-recreate dengan profil `assistant` bila sedang aktif.
+5. **Heartbeat**: memicu `health:queue-check-heartbeat`, menunggu `queue_heartbeat` berstatus `ok` (maks. 30 detik), lalu mengisi `health:schedule-check-heartbeat`.
+6. **Gate akhir**: `php artisan erp:doctor --strict` harus exit `0` (`12/12` OK).
+7. **Persist atomik**: menulis `APP_IMAGE` image target ke `.env.production` lewat berkas sementara mode `600` dan `mv` atomik.
+
+**Jangan menjalankan `php artisan optimize:clear` saat upgrade.** Entrypoint image sudah menjalankan `php artisan optimize` pada setiap boot; `optimize:clear` memanggil `cache:clear` yang menghapus cache, lock, dan heartbeat bersama di Redis/Valkey.
+
+Bila upgrade gagal, trap script mencetak perintah rollback non-destruktif (`--rollback-to <PREV_IMAGE> --skip-backup`). Migrasi skema database tidak di-rollback otomatis; bila skema tidak kompatibel, pulihkan arsip backup terenkripsi sesuai [Runbook Disaster Recovery](./disaster-recovery-runbook.md). Detail lengkap opsi, urutan, dan bukti dry-run ada di [Upgrade Rolling dan Rollback On-Premise](./on-premise-upgrade-rollback.md); daftar periksa pilot ada di [Checklist Pilot Go-Live](./pilot-go-live-checklist.md).

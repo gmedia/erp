@@ -1,0 +1,263 @@
+<?php
+
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\File;
+use Symfony\Component\Process\ExecutableFinder;
+use Symfony\Component\Process\Process;
+
+uses()->group('operations');
+
+const UPGRADE_SCRIPT_RELATIVE_PATH = 'scripts/ops/upgrade-onprem.sh';
+const UPGRADE_RUNBOOK_RELATIVE_PATH = 'docs/operations/on-premise-upgrade-rollback.md';
+
+function upgradeOnpremScriptPath(): string
+{
+    return base_path(UPGRADE_SCRIPT_RELATIVE_PATH);
+}
+
+function upgradeOnpremRunbookPath(): string
+{
+    return base_path(UPGRADE_RUNBOOK_RELATIVE_PATH);
+}
+
+function upgradeOnpremBashBinary(): ?string
+{
+    return (new ExecutableFinder)->find('bash');
+}
+
+test('script upgrade on-premise ada, executable, lolos bash -n, dan menolak argumen tidak valid', function () {
+    $path = upgradeOnpremScriptPath();
+
+    expect(File::exists($path))->toBeTrue()
+        ->and(is_executable($path))->toBeTrue('Script tidak executable: ' . $path);
+
+    $bash = upgradeOnpremBashBinary();
+
+    if ($bash === null) {
+        $this->markTestSkipped('bash tidak tersedia di environment ini.');
+    }
+
+    $syntax = new Process([$bash, '-n', $path]);
+    $syntax->run();
+
+    expect($syntax->getExitCode())->toBe(0, $syntax->getErrorOutput() . $syntax->getOutput());
+
+    $help = new Process([$bash, $path, '--help']);
+    $help->run();
+
+    expect($help->getExitCode())->toBe(0)
+        ->and($help->getOutput())->toContain('--to')
+        ->and($help->getOutput())->toContain('--rollback-to')
+        ->and($help->getOutput())->toContain('--env-file')
+        ->and($help->getOutput())->toContain('--skip-backup')
+        ->and($help->getOutput())->toContain('--allow-local')
+        ->and($help->getOutput())->toContain('--dry-run');
+
+    $missing = new Process([$bash, $path]);
+    $missing->run();
+
+    expect($missing->getExitCode())->toBe(1)
+        ->and($missing->getErrorOutput())->toContain('--to');
+
+    $both = new Process([
+        $bash,
+        $path,
+        '--to',
+        'registry.example.com/erp/app:v1.0.0',
+        '--rollback-to',
+        'registry.example.com/erp/app:v0.9.0',
+    ]);
+    $both->run();
+
+    expect($both->getExitCode())->toBe(1)
+        ->and($both->getErrorOutput())->toContain('saling eksklusif');
+});
+
+test('script upgrade memuat validasi ketat, rolling zero-downtime, heartbeat, dan rollback non-destruktif', function () {
+    $script = File::get(upgradeOnpremScriptPath());
+
+    foreach ([
+        'set -euo pipefail',
+        'umask 077',
+        '--to',
+        '--rollback-to',
+        '--env-file',
+        '--skip-backup',
+        '--allow-local',
+        '--dry-run',
+        '-h|--help',
+        'export ERP_ENV_FILE="$ENV_FILE"',
+        '^[a-zA-Z0-9][a-zA-Z0-9._/:@-]{0,254}$',
+        '*..*',
+        'APP_ENV',
+        'APP_DEBUG',
+        'RUN_MIGRATIONS',
+        'CHANGE_ME',
+        'BACKUP_ARCHIVE_PASSWORD',
+        'docker inspect --format \'{{.Config.Image}}\'',
+        'last-upgrade-prev-image',
+        'chmod 600',
+        'trap \'on_error $?\' ERR',
+        'on_error',
+        '--rollback-to',
+        '--skip-backup',
+        'scripts/ops/backup-restore-drill.sh',
+        'compose_target()',
+        'APP_IMAGE="$TARGET_IMAGE" docker compose',
+        'compose ps --services --status running',
+        'assistant-queue',
+        '--profile assistant',
+        'backup:run --only-db --no-interaction',
+        'migrate --force --no-interaction',
+        'up -d --no-deps --wait --wait-timeout 180 app-1',
+        'nginx -s reload',
+        'up -d --no-deps --wait --wait-timeout 180 app-2',
+        'up -d --no-deps --wait --wait-timeout 120 queue scheduler',
+        '--profile assistant up -d --no-deps --wait --wait-timeout 120 assistant-queue',
+        'health:queue-check-heartbeat',
+        'erp:doctor --json',
+        'doctor_check_is_ok queue_heartbeat',
+        'health:schedule-check-heartbeat',
+        'erp:doctor --strict',
+        'curl -sf http://127.0.0.1/up',
+        'file_get_contents("http://127.0.0.1/up")',
+        'APP_IMAGE=',
+        'mktemp "${ENV_FILE}.XXXXXX"',
+        'mv "$tmp_env" "$ENV_FILE"',
+        'PREV_IMAGE',
+        'TARGET_IMAGE',
+    ] as $needle) {
+        expect($script)->toContain($needle);
+    }
+
+    expect(substr_count($script, 'nginx -s reload'))->toBeGreaterThanOrEqual(2);
+
+    foreach ([
+        'optimize:clear',
+        'migrate:fresh',
+        'DatabaseSeeder',
+        '--seed',
+        'set -x',
+        'cat "$ENV_FILE"',
+        'migrate:rollback',
+    ] as $forbidden) {
+        expect($script)->not->toContain($forbidden);
+    }
+});
+
+test('script upgrade menjaga urutan backup, pull, migrasi, rolling app-1/app-2, worker, heartbeat, doctor, dan persist APP_IMAGE', function () {
+    $script = File::get(upgradeOnpremScriptPath());
+
+    $positions = [];
+
+    foreach ([
+        'backup' => 'backup:run --only-db --no-interaction',
+        'pull' => 'compose_target pull app-1',
+        'migrate' => 'artisan migrate --force --no-interaction',
+        'app1' => 'up -d --no-deps --wait --wait-timeout 180 app-1',
+        'app2' => 'up -d --no-deps --wait --wait-timeout 180 app-2',
+        'workers' => 'up -d --no-deps --wait --wait-timeout 120 queue scheduler',
+        'queue_heartbeat' => 'health:queue-check-heartbeat',
+        'scheduler_heartbeat' => 'health:schedule-check-heartbeat',
+        'doctor' => 'erp:doctor --strict',
+        'persist' => 'mv "$tmp_env" "$ENV_FILE"',
+    ] as $label => $needle) {
+        $position = strpos($script, $needle);
+
+        expect($position)->not->toBeFalse("Token tidak ditemukan: {$needle}");
+        $positions[$label] = $position;
+    }
+
+    expect($positions['backup'])->toBeLessThan($positions['pull'])
+        ->and($positions['pull'])->toBeLessThan($positions['migrate'])
+        ->and($positions['migrate'])->toBeLessThan($positions['app1'])
+        ->and($positions['app1'])->toBeLessThan($positions['app2'])
+        ->and($positions['app2'])->toBeLessThan($positions['workers'])
+        ->and($positions['workers'])->toBeLessThan($positions['queue_heartbeat'])
+        ->and($positions['queue_heartbeat'])->toBeLessThan($positions['scheduler_heartbeat'])
+        ->and($positions['scheduler_heartbeat'])->toBeLessThan($positions['doctor'])
+        ->and($positions['doctor'])->toBeLessThan($positions['persist']);
+});
+
+test('script upgrade netral tanpa hardcode brand perusahaan', function () {
+    $script = File::get(upgradeOnpremScriptPath());
+
+    foreach (['g' . 'media', 'dok' . 'fin', 'dok' . 'pos'] as $brand) {
+        expect(stripos($script, $brand))->toBeFalse("Forbidden brand string found: {$brand}");
+    }
+});
+
+test('runbook upgrade/rollback lengkap, netral, tautan valid, dan perintah artisan terdaftar', function () {
+    $path = upgradeOnpremRunbookPath();
+
+    expect(File::exists($path))->toBeTrue();
+
+    $contents = File::get($path);
+
+    foreach ([
+        'scripts/ops/upgrade-onprem.sh',
+        '--to',
+        '--rollback-to',
+        '--env-file',
+        '--skip-backup',
+        '--allow-local',
+        '--dry-run',
+        'APP_IMAGE',
+        'PREV_IMAGE',
+        'last-upgrade-prev-image',
+        'nginx -s reload',
+        'upstream',
+        'backup:run --only-db --no-interaction',
+        'migrate --force --no-interaction',
+        'health:queue-check-heartbeat',
+        'health:schedule-check-heartbeat',
+        'erp:doctor --strict',
+        'optimize:clear',
+        'start-container.sh',
+        'scripts/ops/backup-restore-drill.sh',
+        'assistant-queue',
+        '--profile assistant',
+        'APP_ENV',
+        'APP_DEBUG',
+        'RUN_MIGRATIONS',
+        'BACKUP_ARCHIVE_PASSWORD',
+        'rollback',
+        'skema database',
+        'erp.example.com',
+    ] as $needle) {
+        expect($contents)->toContain($needle);
+    }
+
+    foreach (['g' . 'media', 'dok' . 'fin', 'dok' . 'pos'] as $brand) {
+        expect(stripos($contents, $brand))->toBeFalse("Forbidden brand string found: {$brand}");
+    }
+
+    preg_match_all('/(?<!!)\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/', $contents, $matches);
+
+    $base = dirname($path);
+    $missing = [];
+
+    foreach (array_unique($matches[1]) as $target) {
+        if (preg_match('~^(https?:|mailto:|#)~i', $target) === 1) {
+            continue;
+        }
+
+        $relative = rawurldecode((string) parse_url($target, PHP_URL_PATH));
+
+        if ($relative === '') {
+            continue;
+        }
+
+        if (! File::exists($base . DIRECTORY_SEPARATOR . $relative)) {
+            $missing[] = $target;
+        }
+    }
+
+    expect($missing)->toBe([]);
+
+    preg_match_all('/php artisan ([a-z][a-z0-9:_-]*)/i', $contents, $commands);
+
+    foreach (array_unique($commands[1]) as $command) {
+        expect(Artisan::all())->toHaveKey($command);
+    }
+});
