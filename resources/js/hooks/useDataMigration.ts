@@ -63,6 +63,63 @@ export function useMigrationPresets() {
     });
 }
 
+export type MigrationTemplateFormat = 'csv' | 'xlsx';
+
+const TEMPLATE_FILENAME_PATTERN = /filename="([^"]+)"/i;
+
+function templateFilename(
+    header: unknown,
+    sourceSystem: MigrationSourceSystem,
+    entityType: MigrationEntityType,
+    format: MigrationTemplateFormat,
+): string {
+    let value = '';
+
+    if (Array.isArray(header)) {
+        value = header[0];
+    } else if (typeof header === 'string') {
+        value = header;
+    }
+
+    const match = TEMPLATE_FILENAME_PATTERN.exec(value);
+
+    return match?.[1] || `cutover-${sourceSystem}-${entityType}.${format}`;
+}
+
+/**
+ * Mengunduh template cutover CSV/XLSX lewat request terautentikasi lalu memicu unduhan browser.
+ */
+export async function downloadMigrationTemplate(
+    sourceSystem: MigrationSourceSystem,
+    entityType: MigrationEntityType,
+    format: MigrationTemplateFormat,
+    includeSample = false,
+): Promise<string> {
+    const response = await axios.get<Blob>(
+        `${API}/templates/${sourceSystem}/${entityType}`,
+        {
+            params: { format, sample: includeSample ? 1 : 0 },
+            responseType: 'blob',
+        },
+    );
+    const filename = templateFilename(
+        response.headers['content-disposition'],
+        sourceSystem,
+        entityType,
+        format,
+    );
+    const url = window.URL.createObjectURL(response.data);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.URL.revokeObjectURL(url);
+
+    return filename;
+}
+
 export function useMigrationBatches(params: MigrationBatchListParams) {
     return useQuery<PaginatedResponse<MigrationBatch>>({
         queryKey: [MIGRATION_BATCHES_KEY, params],

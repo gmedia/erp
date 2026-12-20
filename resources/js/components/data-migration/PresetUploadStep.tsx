@@ -17,8 +17,10 @@ import {
 import { useTranslation } from '@/contexts/i18n-context';
 import type { ChunkedUploadResult } from '@/hooks/useChunkedUpload';
 import {
+    downloadMigrationTemplate,
     useCreateMigrationBatch,
     useMigrationPresets,
+    type MigrationTemplateFormat,
 } from '@/hooks/useDataMigration';
 import { cn } from '@/lib/utils';
 import type {
@@ -28,6 +30,7 @@ import type {
 } from '@/types/data-migration';
 import { formatDateTime } from '@/utils/formatters';
 import { useState, type ReactNode } from 'react';
+import { toast } from 'sonner';
 import { useDataMigrationLabels } from './DataMigrationBadges';
 import { FINANCIAL_ENTITY_TYPES } from './data-migration-helpers';
 
@@ -82,6 +85,8 @@ export function PresetUploadStep({
     const [entity, setEntity] = useState<MigrationEntityType | ''>('');
     const [name, setName] = useState('');
     const [upload, setUpload] = useState<ChunkedUploadResult | null>(null);
+    const [downloadingFormat, setDownloadingFormat] =
+        useState<MigrationTemplateFormat | null>(null);
 
     if (batch) {
         return (
@@ -152,6 +157,22 @@ export function PresetUploadStep({
             },
             { onSuccess: onCreated },
         );
+    };
+
+    const downloadTemplate = async (format: MigrationTemplateFormat) => {
+        if (entity === '') {
+            return;
+        }
+
+        setDownloadingFormat(format);
+
+        try {
+            await downloadMigrationTemplate(source, entity, format, false);
+        } catch {
+            toast.error(t('data_migration.ui.upload.download_failed'));
+        } finally {
+            setDownloadingFormat(null);
+        }
     };
 
     return (
@@ -247,25 +268,59 @@ export function PresetUploadStep({
             </div>
 
             {selectedEntity && (
-                <div
-                    className="space-y-2 rounded-xl bg-card p-4"
-                    data-testid="template-headers"
-                >
-                    <p className="text-sm font-medium">
-                        {t('data_migration.ui.upload.template_headers')}
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                        {templateHeaders.map((header) => (
-                            <Badge key={header} variant="outline">
-                                {header}
-                            </Badge>
-                        ))}
+                <div className="rounded-xl bg-card p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div
+                            className="min-w-0 flex-1 space-y-2"
+                            data-testid="template-headers"
+                        >
+                            <p className="text-sm font-medium">
+                                {t('data_migration.ui.upload.template_headers')}
+                            </p>
+                            <div className="flex flex-wrap gap-1.5">
+                                {templateHeaders.map((header) => (
+                                    <Badge key={header} variant="outline">
+                                        {header}
+                                    </Badge>
+                                ))}
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                                {t('data_migration.ui.upload.required_fields', {
+                                    fields: [...required].join(', '),
+                                })}
+                            </p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => void downloadTemplate('csv')}
+                                disabled={downloadingFormat !== null}
+                                data-testid="download-template-csv"
+                            >
+                                {downloadingFormat === 'csv'
+                                    ? t('data_migration.ui.upload.downloading')
+                                    : t(
+                                          'data_migration.ui.upload.download_csv',
+                                      )}
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => void downloadTemplate('xlsx')}
+                                disabled={downloadingFormat !== null}
+                                data-testid="download-template-xlsx"
+                            >
+                                {downloadingFormat === 'xlsx'
+                                    ? t('data_migration.ui.upload.downloading')
+                                    : t(
+                                          'data_migration.ui.upload.download_xlsx',
+                                      )}
+                            </Button>
+                        </div>
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                        {t('data_migration.ui.upload.required_fields', {
-                            fields: [...required].join(', '),
-                        })}
-                    </p>
                 </div>
             )}
 

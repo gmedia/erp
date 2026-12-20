@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Route;
 // Berkas spreadsheet hanya lewat token chunk upload (`migration_cutover_spreadsheet`).
 Route::middleware('permission:data_migration,true')->group(function () {
     Route::get('data-migration/presets', [MigrationBatchController::class, 'presets']);
+    Route::get('data-migration/templates/{sourceSystem}/{entityType}', [MigrationBatchController::class, 'downloadTemplate']);
     Route::get('data-migration/batches', [MigrationBatchController::class, 'index']);
     Route::get('data-migration/batches/{migrationBatch}', [MigrationBatchController::class, 'show']);
     Route::get('data-migration/batches/{migrationBatch}/rows', [MigrationBatchController::class, 'rows']);
