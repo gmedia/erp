@@ -278,7 +278,7 @@ test.describe('System Health', () => {
         await expect(card).toBeVisible();
         await expect(
             card.getByText(
-                'Lengkapi field profil perusahaan yang wajib: nama perusahaan, NPWP, mata uang dasar, logo perusahaan.',
+                'Lengkapi kolom profil perusahaan yang wajib: nama perusahaan, NPWP, mata uang dasar, logo perusahaan.',
             ),
         ).toBeVisible();
         await expect(

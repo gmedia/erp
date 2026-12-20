@@ -545,3 +545,25 @@ test('installation checks are not filtered by active company', function () {
         ->and($checks['coa_structure']['status'])->toBe('ok')
         ->and($checks['operational_health']['status'])->toBe('ok');
 });
+
+test('indonesian readiness details avoid borrowed english terms and preserve placeholders', function () {
+    $details = [];
+
+    foreach (translationsAll('id') as $key => $value) {
+        if (str_starts_with($key, 'system_health.readiness.details.') && is_string($value)) {
+            $details[$key] = $value;
+        }
+    }
+
+    expect($details)->not->toBeEmpty();
+
+    foreach ($details as $value) {
+        expect($value)->not->toMatch('/\b(field|advisory|batch|postable)\b/i');
+    }
+
+    expect($details['system_health.readiness.details.company_profile_incomplete'] ?? '')
+        ->toContain(':fields')
+        ->and($details['system_health.readiness.details.coa_structure'] ?? '')
+        ->toContain(':version')
+        ->toContain(':accounts');
+});

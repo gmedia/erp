@@ -1,0 +1,143 @@
+# Checklist Pilot Go-Live On-Premise (`v3.2.0`)
+
+Checklist operasional ringkas untuk instalasi pilot/produksi baru ERP on-premise. Berlaku untuk pilot go-live sejak rilis target `v3.2.0` (status tag mengikuti proses rilis; checklist ini tidak mengandaikan tag sudah tersedia). Jalankan berurutan dan simpan bukti (keluaran perintah, tangkapan layar, atau checksum) di tiket operasi.
+
+> Jangan pernah menyalin isi `.env.production` atau rahasia apa pun ke tiket, log, atau repositori.
+
+Berkas terkait:
+
+- [Instalasi Produksi On-Premise](./on-premise-production-install.md)
+- [Upgrade Rolling dan Rollback On-Premise](./on-premise-upgrade-rollback.md)
+- [Runbook Disaster Recovery](./disaster-recovery-runbook.md)
+- [Panduan Migrasi Data (Cutover Terpandu)](../user-guide-data-migration.md)
+
+## 1. Pra-Instalasi & Rahasia
+
+- [ ] Docker Engine dan Docker Compose v2 tersedia; kapasitas disk untuk `mariadb_data`, `valkey_data`, dan `minio_data` memadai.
+- [ ] `.env.production` dibuat dari `.env.production.example`, di-`chmod 600`, disimpan di vault/secret manager, dan tidak pernah di-commit.
+- [ ] Semua placeholder `CHANGE_ME_*` diganti rahasia acak (database, root database, Valkey, MinIO, `BACKUP_ARCHIVE_PASSWORD`); installer menolak placeholder, nilai lemah, dan `APP_DEBUG=true`.
+- [ ] `APP_ENV=production`, `APP_DEBUG=false`, `RUN_MIGRATIONS=false`, `HOST_IP=127.0.0.1`, `QUEUE_CONNECTION=redis`, `SESSION_DRIVER=redis`, `CACHE_STORE=redis`, `FILESYSTEM_DISK=s3`, `EXPORT_DISK=s3`, dan `OTEL_ENABLED=false` sesuai contoh.
+- [ ] `APP_URL` dan `FRONTEND_URL` memakai domain HTTPS perusahaan (mis. `https://erp.example.com`); `APP_KEY=` dibiarkan kosong untuk instalasi pertama agar installer membuatnya sekali.
+- [ ] Rencana terminasi TLS/reverse proxy siap (`X-Forwarded-Proto: https`, `X-Forwarded-For`); hanya nginx yang mem-publish port host dan terikat ke loopback.
+- [ ] Rencana cutover disepakati: sumber data lama, penanggung jawab, jendela cutover, dan salinan data pembanding.
+
+## 2. Instalasi Stack & `PermissionSeeder`/`MenuSeeder`
+
+- [ ] Jalankan installer tanpa `--init-reference` untuk pilot/produksi baru:
+
+    ```bash
+    bash scripts/ops/install-onprem.sh --env-file .env.production
+    ```
+
+    Installer memvalidasi env, menyalakan data tier dan bucket privat, membuat `APP_KEY`, menjalankan `migrate --force` sekali, menyalakan stack, memicu heartbeat antrean/scheduler dan backup awal, lalu menjalankan `erp:doctor --strict` (`12/12` OK) serta cek `/up`.
+
+- [ ] **Jangan memakai `--init-reference`/`CoaSeeder::run()` untuk pilot/produksi baru.** Opsi `--init-reference` hanya untuk pengembangan/lama; `CoaSeeder` mem-posting jurnal modal pembukaan fiktif (Rp 1 miliar) dan meng-hardcode tahun fiskal 2025/2026.
+- [ ] Semai hanya izin dan menu (idempoten) sebelum bootstrap perusahaan:
+
+    ```bash
+    docker compose --env-file .env.production -f docker/compose/docker-compose.prod.yml exec -T app-1 \
+      php artisan db:seed --class=PermissionSeeder --force --no-interaction
+
+    docker compose --env-file .env.production -f docker/compose/docker-compose.prod.yml exec -T app-1 \
+      php artisan db:seed --class=MenuSeeder --force --no-interaction
+    ```
+
+- [ ] Verifikasi `/up`, `/nginx-health`, `php artisan erp:doctor --strict`, dan tidak ada port internal yang terbuka ke host.
+- [ ] Pastikan image yang berjalan dan `APP_IMAGE` di `.env.production` sesuai rilis target.
+
+## 3. Bootstrap Perusahaan (`erp:bootstrap-company`)
+
+- [ ] Siapkan data perusahaan nyata: nama legal (bukan placeholder), NPWP/tax id, mata uang ISO, cabang pusat, gudang utama + kode, industri (`general|trading|services|manufacturing`), tahun fiskal 4 digit, email/nama admin, dan password admin minimal 12 karakter dari vault.
+- [ ] Pastikan `PermissionSeeder` sudah berjalan dan belum ada pengguna lain. Jalankan bootstrap (zero-migration, idempoten, tanpa data demo/jurnal saldo awal palsu):
+
+    ```bash
+    docker compose --env-file .env.production -f docker/compose/docker-compose.prod.yml exec -T app-1 \
+      php artisan erp:bootstrap-company \
+      --name="PT Nusantara Sejahtera" \
+      --tax-id="01.234.567.8-901.000" \
+      --currency=IDR \
+      --branch-name="Kantor Pusat" \
+      --warehouse-name="Gudang Utama" \
+      --warehouse-code=WH-MAIN \
+      --industry=general \
+      --fiscal-year=2026 \
+      --admin-email="owner@example.com" \
+      --admin-name="Administrator" \
+      --password-stdin --json --force < /run/secrets/erp_admin_password
+    ```
+
+- [ ] Sesuaikan `--fiscal-year` dengan tahun berjalan. Password hanya lewat `--password-stdin` atau `--password-env=<VAR>` (saling eksklusif) atau prompt TTY interaktif; jangan menulis password di argumen CLI. Pada `APP_ENV=production` non-interaktif, `--force` wajib. Tidak ada opsi `--branch-code`; idempotensi cabang memakai `(company_id, name)`.
+- [ ] Periksa ringkasan `--json` (tanpa rahasia): Currency, Company (`is_default=true`), setting `company_name` (fill-if-empty), Branch, Warehouse, `AccountingBook` statutory, FiscalYear open, CoaVersion aktif + preset akun industri tanpa jurnal pembukaan, setting akun fill-if-empty (termasuk `39900` clearing dan akun pajak), TaxGroup/TaxRule company-scoped (kecuali `--skip-tax-rules`), User + Employee + Employment aktif (`is_current=true`), dan seluruh permission tersinkron ke admin pertama.
+- [ ] Verifikasi guard: nama placeholder (`PT. Default Company`, `demo`, `sample`, `dummy`, `contoh`, dll.) ditolak, instalasi yang sudah memiliki pengguna lain ditolak, dan email akun demo bawaan memunculkan peringatan.
+
+## 4. Logo Perusahaan & Pengaturan Wajib
+
+- [ ] Login sebagai admin pertama; pastikan tidak memakai akun demo bawaan atau password `password`.
+- [ ] Unggah logo perusahaan melalui UI Pengaturan (`/companies`) agar cek `company_profile` berubah dari `failed` menjadi `ok`.
+- [ ] Verifikasi profil perusahaan: nama legal, NPWP, mata uang dasar, cabang, gudang, tahun fiskal terbuka, CoaVersion aktif, dan aturan pajak company-scoped.
+- [ ] Tinjau pengguna, role, dan permission; lengkapi pengaturan wajib lain (SMTP/notifikasi, backup bucket, profil `assistant` bila dipakai).
+- [ ] Bila bootstrap dijalankan dengan `--skip-tax-rules`, buat aturan pajak manual sebelum sign-off.
+
+## 5. Migrasi Cutover (Unduh CSV/XLSX, Staging, Rekonsiliasi Dry-Run, Commit)
+
+- [ ] Buka wizard `/settings/data-migration` (izin `data_migration`), pilih sistem sumber (`accurate`, `jurnal`, `odoo`, atau `excel_standard`) dan jenis data.
+- [ ] Unduh template melalui tombol **Unduh CSV** atau **Unduh XLSX** di langkah unggah (`PresetUploadStep`), atau endpoint terautentikasi:
+
+    ```http
+    GET /api/data-migration/templates/{sourceSystem}/{entityType}?format=csv|xlsx&sample=0|1
+    ```
+
+    Respons memakai `X-Content-Type-Options: nosniff` dan `Cache-Control: no-store`. Kolom identifier disimpan sebagai teks pada XLSX untuk menjaga nol di depan; `sample=1` berisi satu baris contoh netral, `sample=0` hanya header; `branch_code` pada baris contoh sengaja kosong agar diisi sesuai id/nama/ULID cabang nyata.
+
+- [ ] Isi data sesuai template, unggah, tinjau pemetaan kolom, lalu staging; perbaiki baris tidak valid dan staging ulang bila perlu.
+- [ ] Jalankan **Dry-run** untuk batch keuangan (sertakan batch keuangan terkait); pastikan jurnal seimbang (Dr = Cr) di setiap cabang, akun `39900` = `0,00` di setiap cabang, tahun fiskal/periode terbuka, dan status **Siap di-commit**. Periksa rekonsiliasi subledger.
+- [ ] Klik **Commit cutover** (izin `data_migration.commit`), tunggu status **Sudah di-commit**, lalu verifikasi jurnal saldo awal dan master hasil migrasi.
+- [ ] Siapkan rencana rollback cutover dua tingkat (izin `data_migration.rollback`) sebelum periode ditutup.
+
+## 6. Sign-Off `Go-Live Readiness` (Seluruh 8 Cek)
+
+- [ ] Buka halaman Kesehatan Sistem / Go-Live Readiness (`/system-health`). Pahami status keseluruhan: `ready` bila semua cek `ok`, `attention` bila ada `warning` tanpa `failed`, dan `blocked` bila ada `failed`.
+
+| Kode cek                  | Scope        | Ekspektasi setelah bootstrap          | Arti status                                                                                                                                                                             |
+| ------------------------- | ------------ | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `company_profile`         | company      | `failed` → `ok` setelah logo diunggah | `failed` bila nama placeholder/kosong, `tax_id` kosong, mata uang dasar kosong, atau logo belum ada                                                                                     |
+| `branches_and_warehouses` | company      | `ok`                                  | `ok` bila minimal ada satu cabang dan satu gudang; selain itu `failed`                                                                                                                  |
+| `tax_rules`               | company      | `ok`                                  | `ok` bila ada aturan pajak aktif company-scoped; `failed` bila kosong (mis. `--skip-tax-rules`)                                                                                         |
+| `cutover_migration`       | company      | `warning`                             | `ok` bila ada batch cutover berstatus committed; `warning` bila belum dipakai atau batch belum committed (opsional)                                                                     |
+| `fiscal_year`             | installation | `ok`                                  | `ok` bila tahun fiskal `open` mencakup tanggal hari ini; `failed` bila tidak ada                                                                                                        |
+| `coa_structure`           | installation | `ok`                                  | `ok` bila CoaVersion aktif memiliki akun daun postable; `failed` bila tidak ada                                                                                                         |
+| `default_credentials`     | installation | `ok`                                  | `warning` bila akun demo bawaan masih memakai password `password`; `ok` bila tidak                                                                                                      |
+| `operational_health`      | installation | `ok`                                  | `ok` bila hasil tersimpan `backup`, `queue`, `scheduler`, dan `production_config` semuanya `ok`; `warning` bila belum pernah dicek/hilang/warning; `failed` bila ada `failed`/`crashed` |
+
+- [ ] Konfirmasi urutan transisi: setelah bootstrap → `blocked` (`company_profile` failed, `cutover_migration` warning, sisanya `ok`); setelah logo diunggah → `attention`; setelah cutover di-commit → `ready` (8/8 `ok`).
+- [ ] Catat sign-off di tiket operasi: tanggal, penanggung jawab, status keseluruhan, skor (`x/8`), dan alasan bila ada `warning` yang diterima (mis. cutover tidak dipakai).
+
+## 7. Backup/Restore Drill & Kesiapan Rollback
+
+- [ ] Pastikan backup harian berjalan dan arsip awal tersedia di bucket privat.
+- [ ] Jalankan drill non-destruktif terenkripsi (AES-256-CBC + PBKDF2 600000 iterasi, restore ke database drill terisolasi, bandingkan jumlah tabel dan baris `migrations`):
+
+    ```bash
+    DRILL_ENC_PASS="$(cat /run/secrets/drill_enc_pass)" bash scripts/ops/backup-restore-drill.sh --encrypt
+    ```
+
+- [ ] Simpan hasil drill dan checksum arsip di tiket operasi; lihat [Runbook Disaster Recovery](./disaster-recovery-runbook.md).
+- [ ] Uji rencana upgrade tanpa mutasi (validasi `.env.production`, image target, dan rencana tersensor):
+
+    ```bash
+    bash scripts/ops/upgrade-onprem.sh \
+      --to registry.example.com/erp/app:vX.Y.Z \
+      --env-file .env.production \
+      --dry-run
+    ```
+
+- [ ] Pastikan jalur rollback image siap (`--rollback-to <image-ref>`); migrasi skema database tidak di-rollback otomatis, dan bila skema tidak kompatibel pulihkan arsip backup terenkripsi.
+- [ ] Catat image saat ini (`APP_IMAGE`) dan pahami state file `PREV_IMAGE` di `~/.local/state/erp/last-upgrade-prev-image` (mode `0600`). Jangan memakai `--skip-backup` di produksi; opsi itu hanya untuk lab/upgrade legacy pra-`v3.1.1` setelah dump manual.
+- [ ] Verifikasi pemahaman mekanisme upgrade: backup-first, migrasi sekali via `--entrypoint php`, dua kali `nginx -s reload` setelah `app-1` dan `app-2` sehat, `assistant-queue` ikut bila aktif, `queue_heartbeat` + `erp:doctor --strict`, persist atomik `APP_IMAGE`, dan **jangan** menjalankan `optimize:clear` saat upgrade.
+
+## 8. Validasi Operasional Berkelanjutan
+
+- [ ] Nightly full suite (`.github/workflows/nightly.yml`, harian 18:00 UTC): Pest penuh 6 shard dan Playwright E2E penuh 6 shard, plus spec karantina non-blocking. Aset dibangun dengan `VITE_E2E=1` agar seam `window.__erpOffline` tersedia; langkah E2E memakai `PLAYWRIGHT_SKIP_BUILD=1` dan mengunggah laporan dari `e2e/playwright-report/`.
+- [ ] E2E Octane mingguan (`.github/workflows/e2e-octane.yml`, Minggu 19:00 UTC, 6 shard): dua node Octane stateless di belakang LB Nginx round-robin berbagi MariaDB/Valkey/MinIO, aset dibangun dengan `VITE_E2E=1`; bersifat non-blocking.
+- [ ] Pantau `/system-health`, `/up`, `/nginx-health`, `php artisan erp:doctor --strict`, dan log minimal 24 jam pasca go-live; `scheduler` harus tetap satu replika.
+- [ ] Tinjau kegagalan Nightly/Octane mingguan dan daftar karantina; buka tindak lanjut sebelum cakupan pilot diperluas.
