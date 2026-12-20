@@ -1,6 +1,7 @@
 'use client';
 
 import axiosInstance from '@/lib/axios';
+import { getOfflineNamespace } from '@/lib/offline/db';
 import {
     discardRecord,
     enqueueMutation,
@@ -14,6 +15,11 @@ import {
     subscribeReplay,
     type ReplayEvent,
 } from '@/lib/offline/replay';
+import {
+    isOfflineNamespaceMissingError,
+    isSameOfflineNamespace,
+    subscribeOfflineNamespaceChanged,
+} from '@/lib/offline/session';
 import { ulid } from '@/lib/offline/ulid';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
@@ -52,6 +58,14 @@ export interface OfflineQueueStatus {
 }
 
 export const OFFLINE_QUEUE_CHANGED_EVENT = 'erp:offline-queue-changed';
+
+const EMPTY_QUEUE_STATUS: OfflineQueueStatus = {
+    pending: 0,
+    conflict: 0,
+    failed: 0,
+    records: [],
+    lastEvent: null,
+};
 
 export function notifyOfflineQueueChanged(): void {
     if (typeof window !== 'undefined') {
@@ -134,41 +148,69 @@ export function useOfflineMutation<T = unknown>() {
 
 /** Status antrean untuk UI (badge/banner). Diperbarui saat replay mengirim event. */
 export function useOfflineQueueStatus(): OfflineQueueStatus {
-    const [status, setStatus] = useState<OfflineQueueStatus>({
-        pending: 0,
-        conflict: 0,
-        failed: 0,
-        records: [],
-        lastEvent: null,
-    });
+    const [status, setStatus] =
+        useState<OfflineQueueStatus>(EMPTY_QUEUE_STATUS);
 
     useEffect(() => {
         let active = true;
+        let requestSeq = 0;
 
-        const refresh = async (lastEvent: ReplayEvent | null) => {
-            const records: QueueRecord[] = await listQueueRecords();
-            if (!active) {
+        const refresh = (lastEvent: ReplayEvent | null) => {
+            const seq = ++requestSeq;
+            const ns = getOfflineNamespace();
+            if (!ns) {
+                if (active) {
+                    setStatus(EMPTY_QUEUE_STATUS);
+                }
                 return;
             }
-            setStatus({
-                pending: records.filter(
-                    (r) => r.status === 'pending' || r.status === 'syncing',
-                ).length,
-                conflict: records.filter((r) => r.status === 'conflict').length,
-                failed: records.filter((r) => r.status === 'failed').length,
-                records,
-                lastEvent,
-            });
+
+            void listQueueRecords()
+                .then((records) => {
+                    if (
+                        !active ||
+                        seq !== requestSeq ||
+                        !isSameOfflineNamespace(getOfflineNamespace(), ns)
+                    ) {
+                        return;
+                    }
+                    setStatus({
+                        pending: records.filter(
+                            (r) =>
+                                r.status === 'pending' ||
+                                r.status === 'syncing',
+                        ).length,
+                        conflict: records.filter((r) => r.status === 'conflict')
+                            .length,
+                        failed: records.filter((r) => r.status === 'failed')
+                            .length,
+                        records,
+                        lastEvent,
+                    });
+                })
+                .catch((error: unknown) => {
+                    if (!active || seq !== requestSeq) {
+                        return;
+                    }
+                    if (isOfflineNamespaceMissingError(error)) {
+                        setStatus(EMPTY_QUEUE_STATUS);
+                        return;
+                    }
+                    console.warn('Failed to read offline queue status', error);
+                });
         };
 
-        void refresh(null);
+        refresh(null);
         const unsubscribe = subscribeReplay((event) => {
             if (event.type === 'flush-end') {
-                void refresh(event);
+                refresh(event);
             }
         });
-        const onQueueChanged = () => void refresh(null);
+        const onQueueChanged = () => refresh(null);
         window.addEventListener(OFFLINE_QUEUE_CHANGED_EVENT, onQueueChanged);
+        const unsubscribeNamespace = subscribeOfflineNamespaceChanged(() =>
+            refresh(null),
+        );
 
         return () => {
             active = false;
@@ -177,6 +219,7 @@ export function useOfflineQueueStatus(): OfflineQueueStatus {
                 OFFLINE_QUEUE_CHANGED_EVENT,
                 onQueueChanged,
             );
+            unsubscribeNamespace();
         };
     }, []);
 

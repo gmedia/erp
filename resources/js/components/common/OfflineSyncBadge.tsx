@@ -3,12 +3,18 @@
 import { Badge } from '@/components/ui/badge';
 import { useOptionalTranslation } from '@/contexts/i18n-context';
 import { OFFLINE_QUEUE_CHANGED_EVENT } from '@/hooks/useOfflineMutation';
+import { getOfflineNamespace } from '@/lib/offline/db';
 import {
     summarizeSyncState,
     type OfflineSyncState,
 } from '@/lib/offline/operations';
 import { listQueueRecords } from '@/lib/offline/queue';
 import { subscribeReplay } from '@/lib/offline/replay';
+import {
+    isOfflineNamespaceMissingError,
+    isSameOfflineNamespace,
+    subscribeOfflineNamespaceChanged,
+} from '@/lib/offline/session';
 import { translateOr } from '@/utils/i18nFallback';
 import { useEffect, useState } from 'react';
 
@@ -33,13 +39,39 @@ export function OfflineSyncBadge({ url }: { url: string }) {
 
     useEffect(() => {
         let active = true;
+        let requestSeq = 0;
 
         const refresh = () => {
-            void listQueueRecords().then((records) => {
+            const seq = ++requestSeq;
+            const ns = getOfflineNamespace();
+            if (!ns) {
                 if (active) {
-                    setState(summarizeSyncState(records, url));
+                    setState('none');
                 }
-            });
+                return;
+            }
+
+            void listQueueRecords()
+                .then((records) => {
+                    if (
+                        !active ||
+                        seq !== requestSeq ||
+                        !isSameOfflineNamespace(getOfflineNamespace(), ns)
+                    ) {
+                        return;
+                    }
+                    setState(summarizeSyncState(records, url));
+                })
+                .catch((error: unknown) => {
+                    if (!active || seq !== requestSeq) {
+                        return;
+                    }
+                    if (isOfflineNamespaceMissingError(error)) {
+                        setState('none');
+                        return;
+                    }
+                    console.warn('Failed to read offline queue state', error);
+                });
         };
 
         refresh();
@@ -50,6 +82,7 @@ export function OfflineSyncBadge({ url }: { url: string }) {
         });
         const onQueueChanged = () => refresh();
         window.addEventListener(OFFLINE_QUEUE_CHANGED_EVENT, onQueueChanged);
+        const unsubscribeNamespace = subscribeOfflineNamespaceChanged(refresh);
 
         return () => {
             active = false;
@@ -58,6 +91,7 @@ export function OfflineSyncBadge({ url }: { url: string }) {
                 OFFLINE_QUEUE_CHANGED_EVENT,
                 onQueueChanged,
             );
+            unsubscribeNamespace();
         };
     }, [url]);
 
