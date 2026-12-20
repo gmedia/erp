@@ -23,16 +23,16 @@ Berkas terkait:
 
 ## 2. Instalasi Stack & `PermissionSeeder`/`MenuSeeder`
 
-- [ ] Jalankan installer tanpa `--init-reference` untuk pilot/produksi baru:
+- [ ] Jalankan installer untuk pilot/produksi baru (opsional tambahkan `--init-reference` untuk menyemai `PermissionSeeder` dan `MenuSeeder` sekaligus):
 
     ```bash
-    bash scripts/ops/install-onprem.sh --env-file .env.production
+    bash scripts/ops/install-onprem.sh --env-file .env.production --init-reference
     ```
 
-    Installer memvalidasi env, menyalakan data tier dan bucket privat, membuat `APP_KEY`, menjalankan `migrate --force` sekali, menyalakan stack, memicu heartbeat antrean/scheduler dan backup awal, lalu menjalankan `erp:doctor --strict` (`12/12` OK) serta cek `/up`.
+    Installer memvalidasi env, menyalakan data tier dan bucket privat, membuat `APP_KEY`, menjalankan `migrate --force` sekali, lalu bila `--init-reference` diberikan, menyemai hanya `PermissionSeeder` dan `MenuSeeder` (tanpa `CoaSeeder`). Installer kemudian menyalakan stack, memicu heartbeat antrean/scheduler dan backup awal, lalu menjalankan `erp:doctor --strict` (`12/12` OK) serta cek `/up`.
 
-- [ ] **Jangan memakai `--init-reference`/`CoaSeeder::run()` untuk pilot/produksi baru.** Opsi `--init-reference` hanya untuk pengembangan/lama; `CoaSeeder` mem-posting jurnal modal pembukaan fiktif (Rp 1 miliar) dan meng-hardcode tahun fiskal 2025/2026.
-- [ ] Semai hanya izin dan menu (idempoten) sebelum bootstrap perusahaan:
+- [ ] `--init-reference` aman dipakai sebelum `php artisan erp:bootstrap-company` karena tidak menjalankan `CoaSeeder`; `CoaSeeder` mem-posting jurnal modal pembukaan fiktif (Rp 1 miliar) dan meng-hardcode tahun fiskal 2025/2026 sehingga tidak dipakai untuk pilot/produksi baru.
+- [ ] Alternatif tanpa `--init-reference`: semai hanya izin dan menu (idempoten) sebelum bootstrap perusahaan:
 
     ```bash
     docker compose --env-file .env.production -f docker/compose/docker-compose.prod.yml exec -T app-1 \
