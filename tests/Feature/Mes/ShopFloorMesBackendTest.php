@@ -387,6 +387,53 @@ test('complete_order event via events endpoint requires mes.complete permission'
         ->and(StockMovement::query()->where('movement_type', 'production_output')->count())->toBe(1);
 });
 
+test('queue prioritizes in-progress orders and active sessions over released and paused regardless of planned date', function () {
+    $world = mesWorld();
+    $releasedEarlier = mesOrder($world, [
+        'order_number' => 'PRD-2026-0009',
+        'status' => ProductionOrder::STATUS_RELEASED,
+        'planned_start_date' => '2026-12-01',
+    ]);
+    $inProgressLater = mesOrder($world, [
+        'order_number' => 'PRD-2026-0002',
+        'status' => ProductionOrder::STATUS_IN_PROGRESS,
+        'planned_start_date' => '2026-12-10',
+    ]);
+
+    $activeSession = MesWorkSession::query()->create([
+        'company_id' => $world['company']->id,
+        'branch_id' => $world['branch']->id,
+        'production_order_id' => $inProgressLater->id,
+        'work_center_id' => $world['workCenter']->id,
+        'status' => MesWorkSession::STATUS_ACTIVE,
+        'started_at' => now()->subHour(),
+        'accumulated_active_seconds' => 0,
+        'reported_good_qty' => '0.0000',
+        'reported_scrap_qty' => '0.0000',
+        'created_by' => $world['user']->id,
+    ]);
+    $pausedSession = MesWorkSession::query()->create([
+        'company_id' => $world['company']->id,
+        'branch_id' => $world['branch']->id,
+        'production_order_id' => $releasedEarlier->id,
+        'work_center_id' => $world['workCenter']->id,
+        'status' => MesWorkSession::STATUS_PAUSED,
+        'started_at' => now()->subHours(3),
+        'paused_at' => now()->subHour(),
+        'accumulated_active_seconds' => 0,
+        'reported_good_qty' => '0.0000',
+        'reported_scrap_qty' => '0.0000',
+        'created_by' => $world['user']->id,
+    ]);
+
+    $queue = getJson('/api/mes')->assertOk();
+
+    expect(collect($queue->json('data.orders'))->pluck('id')->all())
+        ->toBe([$inProgressLater->id, $releasedEarlier->id])
+        ->and(collect($queue->json('data.sessions'))->pluck('id')->all())
+        ->toBe([$activeSession->id, $pausedSession->id]);
+});
+
 test('mes endpoints enforce company and branch scope isolation', function () {
     $world = mesWorld();
     $order = mesOrder($world);

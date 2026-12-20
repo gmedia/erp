@@ -47,6 +47,10 @@ class MesController extends Controller
         $orderQuery = ProductionOrder::query()
             ->with(['product:id,code,name,tracking_mode', 'unit:id,name,symbol', 'branch:id,name'])
             ->whereIn('status', [ProductionOrder::STATUS_RELEASED, ProductionOrder::STATUS_IN_PROGRESS])
+            ->orderByRaw(
+                'CASE WHEN status = ? THEN 0 ELSE 1 END',
+                [ProductionOrder::STATUS_IN_PROGRESS],
+            )
             ->orderBy('planned_start_date')
             ->orderBy('id');
         CompanyQueryScope::apply($orderQuery, $companyId);
@@ -59,6 +63,10 @@ class MesController extends Controller
                 'operator:id,employee_id,name',
             ])
             ->whereIn('status', [MesWorkSession::STATUS_ACTIVE, MesWorkSession::STATUS_PAUSED])
+            ->orderByRaw(
+                'CASE WHEN status = ? THEN 0 ELSE 1 END',
+                [MesWorkSession::STATUS_ACTIVE],
+            )
             ->orderByDesc('id');
         CompanyQueryScope::apply($sessionQuery, $companyId);
         $this->applyBranchFilter($sessionQuery, $allowedBranchIds, $scopedBranchId);
