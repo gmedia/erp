@@ -637,7 +637,11 @@ final class CompanyBootstrapService
         $code = $baseCode;
         $existing = TaxGroup::query()->where('code', $code)->first();
 
-        if ($existing !== null && $existing->company_id !== null && (int) $existing->company_id !== (int) $company->id) {
+        if (
+            $existing !== null
+            && $existing->company_id !== null
+            && (int) $existing->company_id !== (int) $company->id
+        ) {
             $code = $baseCode . '-C' . $company->id;
             $existing = TaxGroup::query()->where('code', $code)->first();
         }

@@ -30,6 +30,32 @@ class BootstrapCompanyCommand extends Command
         'staff.it@example.com',
     ];
 
+    /**
+     * @var list<array{0: string, 1: list<list<string>>}>
+     */
+    private const SUMMARY_LINES = [
+        ['Company: %s (%s)', [['company', 'name'], ['company', 'ulid']]],
+        ['Branch: %s (%s)', [['branch', 'name'], ['branch', 'ulid']]],
+        ['Warehouse: %s [%s] (%s)', [
+            ['warehouse', 'name'],
+            ['warehouse', 'code'],
+            ['warehouse', 'ulid'],
+        ]],
+        ['Fiscal year: %s (%s)', [['fiscal_year', 'name'], ['fiscal_year', 'status']]],
+        ['COA version: %s [%s] (%s accounts)', [
+            ['coa_version', 'name'],
+            ['coa_version', 'status'],
+            ['account_count'],
+        ]],
+        ['Tax rules: %s', [['tax_rule_count']]],
+        ['Administrator: %s (%s permissions)', [['admin_email'], ['permission_count']]],
+        ['Go-Live Readiness: %s (%s/%s)', [
+            ['go_live_readiness', 'overall_status'],
+            ['go_live_readiness', 'score'],
+            ['go_live_readiness', 'max_score'],
+        ]],
+    ];
+
     protected $signature = 'erp:bootstrap-company
         {--name= : Nama legal perusahaan}
         {--tax-id= : NPWP atau nomor identitas pajak}
@@ -193,7 +219,8 @@ class BootstrapCompanyCommand extends Command
             $password = $first;
         } else {
             throw new InvalidArgumentException(
-                'Password administrator wajib diberikan melalui --password-stdin, --password-env, atau prompt interaktif.',
+                'Password administrator wajib diberikan melalui --password-stdin, '
+                . '--password-env, atau prompt interaktif.',
             );
         }
 
@@ -258,7 +285,8 @@ class BootstrapCompanyCommand extends Command
     {
         if (in_array(strtolower(trim($email)), self::DEMO_ACCOUNTS, true)) {
             return [
-                'Email administrator cocok dengan akun demo bawaan (default credentials). Segera ganti password setelah login.',
+                'Email administrator cocok dengan akun demo bawaan (default credentials). '
+                . 'Segera ganti password setelah login.',
             ];
         }
 
@@ -269,7 +297,8 @@ class BootstrapCompanyCommand extends Command
     {
         if (Permission::query()->count() === 0) {
             throw new InvalidArgumentException(
-                'Master izin kosong. Jalankan PermissionSeeder terlebih dahulu (php artisan db:seed --class=PermissionSeeder).',
+                'Master izin kosong. Jalankan PermissionSeeder terlebih dahulu '
+                . '(php artisan db:seed --class=PermissionSeeder).',
             );
         }
     }
@@ -294,7 +323,8 @@ class BootstrapCompanyCommand extends Command
 
         if ($others->isNotEmpty()) {
             throw new InvalidArgumentException(
-                'Instalasi sudah memiliki pengguna aktif lain; bootstrap dibatalkan untuk mencegah penimpaan data produksi.',
+                'Instalasi sudah memiliki pengguna aktif lain; bootstrap dibatalkan '
+                . 'untuk mencegah penimpaan data produksi.',
             );
         }
     }
@@ -339,48 +369,16 @@ class BootstrapCompanyCommand extends Command
     private function renderTextSummary(array $summary, array $warnings): void
     {
         $this->info('Company bootstrap selesai.');
-        $this->line(sprintf(
-            'Company: %s (%s)',
-            $this->scalarText($summary, ['company', 'name']),
-            $this->scalarText($summary, ['company', 'ulid']),
-        ));
-        $this->line(sprintf(
-            'Branch: %s (%s)',
-            $this->scalarText($summary, ['branch', 'name']),
-            $this->scalarText($summary, ['branch', 'ulid']),
-        ));
-        $this->line(sprintf(
-            'Warehouse: %s [%s] (%s)',
-            $this->scalarText($summary, ['warehouse', 'name']),
-            $this->scalarText($summary, ['warehouse', 'code']),
-            $this->scalarText($summary, ['warehouse', 'ulid']),
-        ));
-        $this->line(sprintf(
-            'Fiscal year: %s (%s)',
-            $this->scalarText($summary, ['fiscal_year', 'name']),
-            $this->scalarText($summary, ['fiscal_year', 'status']),
-        ));
-        $this->line(sprintf(
-            'COA version: %s [%s] (%s accounts)',
-            $this->scalarText($summary, ['coa_version', 'name']),
-            $this->scalarText($summary, ['coa_version', 'status']),
-            $this->scalarText($summary, ['account_count']),
-        ));
-        $this->line(sprintf(
-            'Tax rules: %s',
-            $this->scalarText($summary, ['tax_rule_count']),
-        ));
-        $this->line(sprintf(
-            'Administrator: %s (%s permissions)',
-            $this->scalarText($summary, ['admin_email']),
-            $this->scalarText($summary, ['permission_count']),
-        ));
-        $this->line(sprintf(
-            'Go-Live Readiness: %s (%s/%s)',
-            $this->scalarText($summary, ['go_live_readiness', 'overall_status']),
-            $this->scalarText($summary, ['go_live_readiness', 'score']),
-            $this->scalarText($summary, ['go_live_readiness', 'max_score']),
-        ));
+
+        foreach (self::SUMMARY_LINES as [$format, $paths]) {
+            $values = [];
+
+            foreach ($paths as $path) {
+                $values[] = $this->scalarText($summary, $path);
+            }
+
+            $this->line(vsprintf($format, $values));
+        }
 
         foreach ($warnings as $warning) {
             $this->warn($warning);
