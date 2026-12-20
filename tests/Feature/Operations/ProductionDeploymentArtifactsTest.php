@@ -64,7 +64,7 @@ test('compose produksi mem-parse dan memuat seluruh service dengan image yang di
 
     expect($services['assistant-queue']['profiles'] ?? null)->toBe(['assistant']);
 
-    $appImage = '${APP_IMAGE:-ghcr.io/' . 'gmedia/erp/app:v3.2.0}';
+    $appImage = '${APP_IMAGE:-ghcr.io/' . 'gmedia/erp/app:v3.2.1}';
 
     foreach (['app-1', 'app-2', 'queue', 'scheduler', 'assistant-queue'] as $appService) {
         expect($services[$appService]['image'] ?? null)->toBe($appImage, $appService);
