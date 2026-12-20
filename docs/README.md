@@ -6,12 +6,12 @@ Index for agents and developers. Prefer these paths over inventing new status do
 
 | Doc | Role |
 |-----|------|
-| [../CHANGELOG.md](../CHANGELOG.md) | Catatan rilis (`v3.2.0`, `v3.1.1`, `v3.1.0`, `v3.0.1`, `v3.0.0`, `v2.4.0`, `v2.3.0`, `v2.2.0`, `v2.1.1`, `v2.1.0`, `2026-12-19`; riwayat `v2.0.0`, `v1.10.0`, `v1.9.0`, `v1.8.0`), panduan upgrade on-premise per rilis (terbaru: [upgrade/v3.1-to-v3.2.md](./upgrade/v3.1-to-v3.2.md); `v3.2.0` drop-in dari `v3.1.1`/`v3.1.0` tanpa migrasi) |
+| [../CHANGELOG.md](../CHANGELOG.md) | Catatan rilis (`v3.2.1`, `v3.2.0`, `v3.1.1`, `v3.1.0`, `v3.0.1`, `v3.0.0`, `v2.4.0`, `v2.3.0`, `v2.2.0`, `v2.1.1`, `v2.1.0`, `2026-12-19`; riwayat `v2.0.0`, `v1.10.0`, `v1.9.0`, `v1.8.0`), panduan upgrade on-premise per rilis (terbaru: [upgrade/v3.1-to-v3.2.md](./upgrade/v3.1-to-v3.2.md); `v3.2.1` drop-in patch dari `v3.2.0`/`v3.1.1`/`v3.1.0` tanpa migrasi) |
 | [development-patterns.md](./development-patterns.md) | Canonical implementation patterns (CRUD, reports, FY auto-select) |
 | [ui-design-rules.md](./ui-design-rules.md) | Aturan UI: page shell, toolbar, tabel, warna status, form, modal |
 | [api-error-codes.md](./api-error-codes.md) | Kode error API dan format respons |
 | [module-registry.md](./module-registry.md) | E2E + Pest registry — **counts = table/YAML rows** |
-| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Implementation status SSOT (baseline `v3.2.0`, `main @ 8bf8d8fc1`: `160` route API, `207` menu, `635` izin, `97` panduan, `299` model, `373` migrasi [`0` baru vs `v3.1.1`], `135` seeder, `302` tabel, `1.168` test, `19` unit test frontend, `333` spec E2E aktif, `6` XSD Coretax, `3` skenario `k6`, `0` advisory npm/composer) |
+| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Implementation status SSOT (baseline `v3.2.1`, `main @ 14255762f`: `160` route API, `207` menu, `635` izin, `97` panduan, `299` model, `373` migrasi [`0` baru vs `v3.2.0`], `135` seeder, `302` tabel, `1.168` test, `19` unit test frontend, `333` spec E2E aktif, `6` XSD Coretax, `3` skenario `k6`, `0` advisory npm/composer) |
 | [refactor-sonar-progress.md](./refactor-sonar-progress.md) | **FROZEN** Sonar batch A–G history |
 | [prompt-recommendations.md](./prompt-recommendations.md) | Template prompt untuk agent (create/refactor/test) |
 | `user-guide-*.md` | End-user guides served via `/api/user-guide` — indeks lengkap `97` panduan per domain di bagian [Panduan pengguna](#panduan-pengguna-user-guide-md) |
@@ -20,7 +20,7 @@ Index for agents and developers. Prefer these paths over inventing new status do
 
 | Dokumen | Peran |
 |---------|-------|
-| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Sumber kebenaran status implementasi aktual repositori (baseline `v3.2.0`, Phase 1–4 selesai `92/92` PR: baseline empiris & status seluruh modul) |
+| [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Sumber kebenaran status implementasi aktual repositori (baseline `v3.2.1`, Phase 1–4 selesai `92/92` PR: baseline empiris & status seluruh modul) |
 | [roadmap/erp-competitive-analysis.md](./roadmap/erp-competitive-analysis.md) | Analisis kompetitif edisi `v3.1.0` (`main @ a63328dfd`): metrik empiris, penutupan `G1–G6` serta `G7–G12` (seluruh knock-out gap tertutup; `G3` Android offline/iOS ditunda), matriks 12 domain vs 5 ERP pembanding (`[inferred]`), skor indikatif 8 dimensi `76/80` (baseline `v3.0.0`), kepatuhan 7 pilar regulasi Indonesia, serta bukti kesiapan produksi `v3.0.1`–`v3.1.1` (turnkey prod stack + verifikasi greenfield `12/12` `erp:doctor --strict`, live CI DR drill `50484085022`, `erp:doctor`, Go-Live Readiness, CoreTax XSD `v2026.1`, Integrator Pack, benchmark Octane HA `k6` `v3.1.1`) |
 | [roadmap/v2.3-v3.0-roadmap.md](./roadmap/v2.3-v3.0-roadmap.md) | Peta jalan strategis pasca-`v2.2.0`: **`v2.3.0` RELEASED (`2026-12-17`)**, **`v2.4.0` RELEASED (`2026-12-18`)**, **`v3.0.0` RELEASED (`2026-12-19`)** (Track 9A Multi-Book/PSAK 73/IC Elimination, 9B Finite CRP/MES/Co-By-Product/PLM-ECO, 9C Skala 50 Juta Baris/OpenTelemetry/ITGC); seluruh `G7–G12` tertutup penuh; memuat K1–K5, DAG 18 PR paralel 3 worker, 7 amandemen arsitektur mengikat `oracle`, dan Non-Goals |
 | [roadmap/v1.9-v2.0-roadmap.md](./roadmap/v1.9-v2.0-roadmap.md) | Peta jalan strategis pasca-`v1.8.0`: rilis `v1.9.0` (migrasi ULID 52 model, portal & payment gateway/bank H2H, WMS bin/wave, mobile offline/iOS, HA), `v2.0.0` (custom field & BI, manufaktur lanjutan, POS, HRM talent & biometrik), dan `v2.1.0` (CRM omnichannel, Field Sales GPS, marketplace), skor prioritas berbobot & DAG |
