@@ -179,6 +179,48 @@ test.describe('Guided cutover wizard (desktop)', () => {
         await expect(page.getByTestId('step-commit')).toBeDisabled();
     });
 
+    test('downloads CSV and XLSX cutover templates from the upload step', async ({
+        page,
+    }) => {
+        await page.goto(`${PAGE_URL}?new=1`);
+        await expect(page.getByTestId('preset-upload-step')).toBeVisible();
+
+        await page.getByTestId('entity-select').click();
+        await page
+            .getByRole('option', { name: 'Customers', exact: true })
+            .click();
+
+        const templateHeaders = page.getByTestId('template-headers');
+        await expect(templateHeaders).toContainText('Kode Pelanggan');
+        const headersText = await templateHeaders.innerText();
+
+        for (const format of ['csv', 'xlsx'] as const) {
+            const button = page.getByTestId(`download-template-${format}`);
+            await expect(button).toBeEnabled();
+
+            const downloadResponse = page.waitForResponse((response) => {
+                const url = new URL(response.url());
+
+                return (
+                    url.pathname ===
+                        '/api/data-migration/templates/accurate/customers' &&
+                    url.searchParams.get('format') === format &&
+                    response.request().method() === 'GET'
+                );
+            });
+
+            await button.click();
+            const response = await downloadResponse;
+
+            expect(response.status()).toBe(200);
+            expect(response.headers()['content-disposition']).toContain(
+                `cutover-accurate-customers.${format}`,
+            );
+        }
+
+        expect(await templateHeaders.innerText()).toBe(headersText);
+    });
+
     test('staging viewer lists row-level validation errors', async ({
         page,
     }) => {
@@ -481,6 +523,18 @@ for (const scheme of ['light', 'dark'] as const) {
 
             await page.goto(`${PAGE_URL}?new=1`);
             await expect(page.getByTestId('preset-upload-step')).toBeVisible();
+            await expectNoHorizontalOverflow(page);
+
+            await page.getByTestId('entity-select').click();
+            await page
+                .getByRole('option', { name: 'Customers', exact: true })
+                .click();
+            await expect(
+                page.getByTestId('download-template-csv'),
+            ).toBeVisible();
+            await expect(
+                page.getByTestId('download-template-xlsx'),
+            ).toBeVisible();
             await expectNoHorizontalOverflow(page);
 
             const steps: Array<[string, string]> = [

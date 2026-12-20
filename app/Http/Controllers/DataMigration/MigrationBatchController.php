@@ -16,10 +16,14 @@ use App\Models\MigrationBatch;
 use App\Models\MigrationStagingRow;
 use App\Services\DataMigration\CutoverDryRunReconciliationService;
 use App\Services\DataMigration\MigrationPresetRegistry;
+use App\Services\DataMigration\MigrationTemplateExporter;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 /**
  * API guided cutover migrasi data (T7A-PR2, #1588).
@@ -40,6 +44,44 @@ class MigrationBatchController extends Controller
     public function presets(MigrationPresetRegistry $registry): JsonResponse
     {
         return response()->json(['data' => $registry->catalog()]);
+    }
+
+    public function downloadTemplate(
+        Request $request,
+        string $sourceSystem,
+        string $entityType,
+        MigrationTemplateExporter $exporter,
+    ): Response {
+        $format = $request->query->has('format')
+            ? $request->query->get('format')
+            : MigrationTemplateExporter::FORMAT_CSV;
+        $sample = $request->query->has('sample')
+            ? $request->query->get('sample')
+            : false;
+        $validated = Validator::make([
+            'source_system' => $sourceSystem,
+            'entity_type' => $entityType,
+            'format' => $format,
+            'sample' => $sample,
+        ], [
+            'source_system' => ['required', 'string', Rule::in(MigrationPresetRegistry::SOURCE_SYSTEMS)],
+            'entity_type' => ['required', 'string', Rule::in(MigrationPresetRegistry::ENTITY_TYPES)],
+            'format' => ['required', 'string', Rule::in(MigrationTemplateExporter::FORMATS)],
+            'sample' => ['boolean'],
+        ])->validate();
+
+        $format = is_string($validated['format'])
+            ? $validated['format']
+            : MigrationTemplateExporter::FORMAT_CSV;
+        $sample = (bool) filter_var($validated['sample'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $export = $exporter->export($sourceSystem, $entityType, $format, $sample);
+
+        return response($export['body'], 200, [
+            'Content-Type' => $export['content_type'],
+            'Content-Disposition' => 'attachment; filename="' . $export['filename'] . '"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'no-store',
+        ]);
     }
 
     public function index(Request $request): JsonResponse
