@@ -43,7 +43,10 @@ Options:
   --env-file F       File env untuk mode container [default: .env.production]
   --service NAME     Nama service MariaDB di compose [default: mariadb]
   --database NAME    Database sumber [env: DB_DATABASE, MYSQL_DATABASE]
-  --user USER        User MariaDB [env: MYSQL_USER] (default root)
+  --user USER        User MariaDB [env: MYSQL_USER] (default root).
+                     Wajib memiliki hak CREATE/DROP pada DRILL_DB; user
+                     aplikasi biasanya tidak punya CREATE DATABASE dan
+                     gagal dengan ERROR 1044.
   --drill-db NAME    Database drill terisolasi [env: DRILL_DB]
                      (default erp_restore_drill; wajib berbeda dari database sumber)
   --encrypt          Enkripsi dump sebelum dekripsi/restore (butuh DRILL_ENC_PASS)
