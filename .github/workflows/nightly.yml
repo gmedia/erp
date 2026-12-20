@@ -178,6 +178,12 @@ jobs:
       - name: Install npm dependencies on runner
         run: npm ci --prefer-offline --no-audit --fund=false
 
+      # Seam test (window.__erpOffline) hanya dipasang bila VITE_E2E=1; build produksi tidak memuatnya.
+      - name: Build E2E assets (VITE_E2E=1)
+        env:
+          VITE_E2E: '1'
+        run: npm run build
+
       - name: Generate application key
         run: ./vendor/bin/sail artisan key:generate
 
@@ -202,6 +208,11 @@ jobs:
           if [ "$N" -eq 0 ]; then echo "::error::nightly E2E selection is empty"; exit 1; fi
 
       - name: Run Playwright E2E shard
+        env:
+          # Assets sudah dibangun dengan VITE_E2E=1 di atas; jangan biarkan
+          # global-setup membangun ulang lewat Sail tanpa VITE_E2E.
+          PLAYWRIGHT_SKIP_BUILD: '1'
+          VITE_E2E: '1'
         run: |
           mapfile -t SPECS < /tmp/e2e-specs.txt
           npx playwright test "${SPECS[@]}" --shard=${{ matrix.shard }}/6 --reporter=line --retries=1
@@ -211,7 +222,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nightly-playwright-report-shard-${{ matrix.shard }}
-          path: playwright-report/
+          path: e2e/playwright-report/
           retention-days: 7
 
       - name: Stop Sail
@@ -299,6 +310,13 @@ jobs:
         if: steps.select.outputs.count != '0'
         run: npm ci --prefer-offline --no-audit --fund=false
 
+      # Seam test (window.__erpOffline) hanya dipasang bila VITE_E2E=1; build produksi tidak memuatnya.
+      - name: Build E2E assets (VITE_E2E=1)
+        if: steps.select.outputs.count != '0'
+        env:
+          VITE_E2E: '1'
+        run: npm run build
+
       - name: Generate application key
         if: steps.select.outputs.count != '0'
         run: ./vendor/bin/sail artisan key:generate
@@ -320,6 +338,11 @@ jobs:
 
       - name: Run quarantined specs
         if: steps.select.outputs.count != '0'
+        env:
+          # Assets sudah dibangun dengan VITE_E2E=1 di atas; jangan biarkan
+          # global-setup membangun ulang lewat Sail tanpa VITE_E2E.
+          PLAYWRIGHT_SKIP_BUILD: '1'
+          VITE_E2E: '1'
         run: |
           mapfile -t SPECS < /tmp/quarantine-specs.txt
           npx playwright test "${SPECS[@]}" --reporter=line --retries=1
