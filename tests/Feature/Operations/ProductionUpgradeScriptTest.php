@@ -268,6 +268,214 @@ BASH;
     }
 });
 
+test('script upgrade mencetak INFO tanpa SPLIT-BRAIN WARNING saat rollback gagal pasca-abort', function () {
+    $bash = upgradeOnpremBashBinary();
+
+    if ($bash === null) {
+        $this->markTestSkipped('bash tidak tersedia di environment ini.');
+    }
+
+    $tmp = sys_get_temp_dir() . '/erp-upgrade-rollback-abort-' . bin2hex(random_bytes(6));
+    File::makeDirectory($tmp . '/bin', 0755, true);
+    File::makeDirectory($tmp . '/state', 0700, true);
+
+    $envPath = $tmp . '/production.env';
+    $prevRunningImage = 'registry.example.com/erp/app:v2.0.0';
+    $rollbackImage = 'registry.example.com/erp/app:v1.0.0';
+
+    File::put($envPath, implode("\n", [
+        'APP_ENV=production',
+        'APP_DEBUG=false',
+        'RUN_MIGRATIONS=false',
+        'DB_DATABASE=erp_test',
+        'DB_USERNAME=erp_user',
+        'DB_PASSWORD=strong-db-password-123',
+        'DB_ROOT_PASSWORD=strong-root-password-123',
+        'REDIS_PASSWORD=strong-redis-password-123',
+        'AWS_ACCESS_KEY_ID=access-key-id',
+        'AWS_SECRET_ACCESS_KEY=strong-secret-key-123',
+        'APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+        'APP_IMAGE=' . $rollbackImage,
+        '',
+    ]));
+    chmod($envPath, 0600);
+
+    $stub = <<<'BASH'
+#!/usr/bin/env bash
+case " $* " in
+  *" image inspect "*)
+    exit 0
+    ;;
+  *" ps -q app-1 "*)
+    echo 'container-app-1'
+    exit 0
+    ;;
+  *" inspect "*)
+    echo 'registry.example.com/erp/app:v2.0.0'
+    exit 0
+    ;;
+  *" erp:doctor --strict "*)
+    echo 'doctor strict failed' >&2
+    exit 1
+    ;;
+  *" erp:doctor --json "*)
+    printf '{\n  "code": "queue_heartbeat",\n  "status": "ok"\n}\n'
+    exit 0
+    ;;
+  *)
+    exit 0
+    ;;
+esac
+BASH;
+
+    $stubPath = $tmp . '/bin/docker';
+    File::put($stubPath, $stub);
+    chmod($stubPath, 0755);
+
+    try {
+        $process = new Process(
+            [
+                $bash,
+                upgradeOnpremScriptPath(),
+                '--rollback-to',
+                $rollbackImage,
+                '--env-file',
+                $envPath,
+                '--skip-backup',
+                '--allow-local',
+            ],
+            base_path(),
+            [
+                'PATH' => $tmp . '/bin' . PATH_SEPARATOR . (string) getenv('PATH'),
+                'XDG_STATE_HOME' => $tmp . '/state',
+            ],
+        );
+        $process->run();
+
+        $errorOutput = $process->getErrorOutput();
+
+        expect($process->getExitCode())->toBe(1)
+            ->and($errorOutput)->toContain('INFO:')
+            ->and($errorOutput)->not->toContain('SPLIT-BRAIN WARNING')
+            ->and($errorOutput)->toContain('APP_IMAGE')
+            ->and($errorOutput)->toContain('sudah cocok')
+            ->and($errorOutput)->toContain($rollbackImage)
+            ->and($errorOutput)->toContain('langkah "doctor"')
+            ->and($errorOutput)->not->toContain('--rollback-to "' . $rollbackImage . '"');
+
+        $envContents = File::get($envPath);
+
+        expect($envContents)->toContain('APP_IMAGE=' . $rollbackImage)
+            ->and($envContents)->not->toContain('APP_IMAGE=' . $prevRunningImage);
+    } finally {
+        File::deleteDirectory($tmp);
+    }
+});
+
+test('script upgrade mencetak SPLIT-BRAIN WARNING dengan APP_IMAGE aktual saat doctor gagal', function () {
+    $bash = upgradeOnpremBashBinary();
+
+    if ($bash === null) {
+        $this->markTestSkipped('bash tidak tersedia di environment ini.');
+    }
+
+    $tmp = sys_get_temp_dir() . '/erp-upgrade-true-split-brain-' . bin2hex(random_bytes(6));
+    File::makeDirectory($tmp . '/bin', 0755, true);
+    File::makeDirectory($tmp . '/state', 0700, true);
+
+    $envPath = $tmp . '/production.env';
+    $prevImage = 'registry.example.com/erp/app:v1.0.0';
+    $targetImage = 'registry.example.com/erp/app:v2.0.0';
+
+    File::put($envPath, implode("\n", [
+        'APP_ENV=production',
+        'APP_DEBUG=false',
+        'RUN_MIGRATIONS=false',
+        'DB_DATABASE=erp_test',
+        'DB_USERNAME=erp_user',
+        'DB_PASSWORD=strong-db-password-123',
+        'DB_ROOT_PASSWORD=strong-root-password-123',
+        'REDIS_PASSWORD=strong-redis-password-123',
+        'AWS_ACCESS_KEY_ID=access-key-id',
+        'AWS_SECRET_ACCESS_KEY=strong-secret-key-123',
+        'APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+        'APP_IMAGE=' . $prevImage,
+        '',
+    ]));
+    chmod($envPath, 0600);
+
+    $stub = <<<'BASH'
+#!/usr/bin/env bash
+case " $* " in
+  *" image inspect "*)
+    exit 0
+    ;;
+  *" ps -q app-1 "*)
+    echo 'container-app-1'
+    exit 0
+    ;;
+  *" inspect "*)
+    echo 'registry.example.com/erp/app:v1.0.0'
+    exit 0
+    ;;
+  *" erp:doctor --strict "*)
+    echo 'doctor strict failed' >&2
+    exit 1
+    ;;
+  *" erp:doctor --json "*)
+    printf '{\n  "code": "queue_heartbeat",\n  "status": "ok"\n}\n'
+    exit 0
+    ;;
+  *)
+    exit 0
+    ;;
+esac
+BASH;
+
+    $stubPath = $tmp . '/bin/docker';
+    File::put($stubPath, $stub);
+    chmod($stubPath, 0755);
+
+    try {
+        $process = new Process(
+            [
+                $bash,
+                upgradeOnpremScriptPath(),
+                '--to',
+                $targetImage,
+                '--env-file',
+                $envPath,
+                '--skip-backup',
+                '--allow-local',
+            ],
+            base_path(),
+            [
+                'PATH' => $tmp . '/bin' . PATH_SEPARATOR . (string) getenv('PATH'),
+                'XDG_STATE_HOME' => $tmp . '/state',
+            ],
+        );
+        $process->run();
+
+        $errorOutput = $process->getErrorOutput();
+
+        expect($process->getExitCode())->toBe(1)
+            ->and($errorOutput)->toContain('SPLIT-BRAIN WARNING')
+            ->and($errorOutput)->toContain('langkah "doctor"')
+            ->and($errorOutput)->toContain('APP_IMAGE')
+            ->and($errorOutput)->toContain('masih bernilai "' . $prevImage . '"')
+            ->and($errorOutput)->toContain('PREV_IMAGE="' . $prevImage . '"')
+            ->and($errorOutput)->toContain($targetImage)
+            ->and($errorOutput)->toContain('--rollback-to "' . $prevImage . '"');
+
+        $envContents = File::get($envPath);
+
+        expect($envContents)->toContain('APP_IMAGE=' . $prevImage)
+            ->and($envContents)->not->toContain('APP_IMAGE=' . $targetImage);
+    } finally {
+        File::deleteDirectory($tmp);
+    }
+});
+
 test('checklist pilot go-live mendokumentasikan catatan operasional dan split-brain warning', function () {
     $path = base_path('docs/operations/pilot-go-live-checklist.md');
 

@@ -31,6 +31,7 @@ HAS_ASSISTANT=0
 PREV_IMAGE=""
 CONTAINERS_UPDATED=0
 APP_IMAGE_PERSISTED=0
+CURRENT_STEP="init"
 
 usage() {
     cat <<'EOF'
@@ -72,9 +73,21 @@ on_error() {
     set +e
     printf 'ERROR: Proses upgrade/rollback gagal (exit %s).\n' "$exit_code" >&2
     if [ "${CONTAINERS_UPDATED:-0}" -eq 1 ] && [ "${APP_IMAGE_PERSISTED:-0}" -eq 0 ]; then
-        printf 'SPLIT-BRAIN WARNING: container aplikasi/worker mungkin sudah memakai image target "%s", sementara APP_IMAGE di %s belum diperbarui dan masih menunjuk ke "%s".\n' "$TARGET_IMAGE" "$ENV_FILE" "$PREV_IMAGE" >&2
-        printf 'SPLIT-BRAIN WARNING: rollback image eksplisit: bash scripts/ops/upgrade-onprem.sh --rollback-to "%s" --env-file "%s" --skip-backup\n' "$PREV_IMAGE" "$ENV_FILE" >&2
-        printf 'SPLIT-BRAIN WARNING: bila kegagalan hanya konfigurasi non-image, perbaiki konfigurasi lalu jalankan ulang upgrade atau verifikasi/perbarui APP_IMAGE di %s agar sesuai container yang berjalan.\n' "$ENV_FILE" >&2
+        local current_env_image=""
+        if declare -F env_value >/dev/null 2>&1; then
+            current_env_image="$(env_value APP_IMAGE 2>/dev/null || true)"
+        fi
+        if [ "$current_env_image" != "${TARGET_IMAGE:-}" ]; then
+            printf 'SPLIT-BRAIN WARNING: proses gagal pada langkah "%s"; container aplikasi/worker mungkin sudah memakai image target "%s" (sebelumnya PREV_IMAGE="%s"), sementara APP_IMAGE di %s masih bernilai "%s".\n' "${CURRENT_STEP:-init}" "$TARGET_IMAGE" "$PREV_IMAGE" "$ENV_FILE" "${current_env_image:-(tidak diset)}" >&2
+            if [ -n "${PREV_IMAGE:-}" ]; then
+                printf 'SPLIT-BRAIN WARNING: rollback image eksplisit: bash scripts/ops/upgrade-onprem.sh --rollback-to "%s" --env-file "%s" --skip-backup\n' "$PREV_IMAGE" "$ENV_FILE" >&2
+            fi
+            printf 'SPLIT-BRAIN WARNING: bila kegagalan hanya konfigurasi non-image, perbaiki konfigurasi lalu jalankan ulang upgrade atau verifikasi/perbarui APP_IMAGE di %s agar sesuai container yang berjalan.\n' "$ENV_FILE" >&2
+        elif [ "${ROLLBACK:-0}" -eq 1 ]; then
+            printf 'INFO: proses rollback gagal pada langkah "%s"; APP_IMAGE di %s sudah cocok dengan image target rollback "%s". Perbaiki penyebab kegagalan lalu jalankan ulang rollback, atau pulihkan image sebelumnya melalui perintah rollback di bawah bila diperlukan.\n' "${CURRENT_STEP:-init}" "$ENV_FILE" "$TARGET_IMAGE" >&2
+        else
+            printf 'INFO: proses upgrade gagal pada langkah "%s"; APP_IMAGE di %s sudah cocok dengan image target "%s". Perbaiki penyebab kegagalan lalu jalankan ulang upgrade atau verifikasi container yang berjalan.\n' "${CURRENT_STEP:-init}" "$ENV_FILE" "$TARGET_IMAGE" >&2
+        fi
     fi
     if [ -n "${PREV_IMAGE:-}" ]; then
         printf 'Rollback non-destruktif ke image sebelumnya:\n' >&2
@@ -218,6 +231,7 @@ validate_image_ref() {
     esac
 }
 
+CURRENT_STEP="preflight"
 log "Memvalidasi $ENV_FILE..."
 [ "$(env_value APP_ENV)" = "production" ] || fail "APP_ENV harus production"
 if is_truthy "$(env_value APP_DEBUG)"; then
@@ -404,6 +418,7 @@ else
     log "Backup database pra-upgrade dilewati (--skip-backup)."
 fi
 
+CURRENT_STEP="pull"
 if [ "$ALLOW_LOCAL" -eq 1 ] && docker image inspect "$TARGET_IMAGE" >/dev/null 2>&1; then
     log "Image target '$TARGET_IMAGE' tersedia lokal; pull dilewati (--allow-local)."
 else
@@ -411,6 +426,7 @@ else
     compose_target pull app-1
 fi
 
+CURRENT_STEP="migrate"
 if [ "$ROLLBACK" -eq 1 ]; then
     log "Mode rollback: migrasi database dilewati (tidak dijalankan dan tidak di-rollback otomatis)."
     log "PERINGATAN: pastikan skema database kompatibel dengan image '$TARGET_IMAGE'; jika tidak, pulihkan arsip backup terenkripsi (lihat scripts/ops/backup-restore-drill.sh)."
@@ -419,6 +435,7 @@ else
     compose_target run --rm --no-deps --entrypoint php app-1 artisan migrate --force --no-interaction
 fi
 
+CURRENT_STEP="rolling-recreate"
 log "Rolling recreate app-1..."
 CONTAINERS_UPDATED=1
 compose_target up -d --no-deps --wait --wait-timeout 180 app-1
@@ -470,9 +487,11 @@ log "Heartbeat antrean aktif."
 compose exec -T scheduler php artisan health:schedule-check-heartbeat
 log "Heartbeat scheduler diisi."
 
+CURRENT_STEP="doctor"
 log "Menjalankan erp:doctor --strict..."
 compose exec -T app-1 php artisan erp:doctor --strict || runtime_fail "erp:doctor --strict gagal"
 
+CURRENT_STEP="persist-env"
 log "Memperbarui APP_IMAGE di $ENV_FILE secara atomik..."
 tmp_env="$(mktemp "${ENV_FILE}.XXXXXX")"
 chmod 600 "$tmp_env"
@@ -495,6 +514,7 @@ fi
 mv "$tmp_env" "$ENV_FILE"
 chmod 600 "$ENV_FILE"
 APP_IMAGE_PERSISTED=1
+CURRENT_STEP="done"
 log "APP_IMAGE=$TARGET_IMAGE tersimpan di $ENV_FILE."
 
 if [ "$ROLLBACK" -eq 1 ]; then
