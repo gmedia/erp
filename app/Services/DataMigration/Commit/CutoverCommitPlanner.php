@@ -24,7 +24,7 @@ final class CutoverCommitPlanner
     /**
      * @var list<string>
      */
-    private const ENTITY_ORDER = [
+    public const ENTITY_ORDER = [
         MigrationPresetRegistry::ENTITY_CUSTOMERS,
         MigrationPresetRegistry::ENTITY_SUPPLIERS,
         MigrationPresetRegistry::ENTITY_PRODUCTS,

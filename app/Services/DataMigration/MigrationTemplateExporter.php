@@ -9,6 +9,7 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use RuntimeException;
+use ZipArchive;
 
 /**
  * Ekspor template cutover CSV/XLSX (T7A-PR6, #1815).
@@ -29,6 +30,8 @@ final class MigrationTemplateExporter
      */
     public const FORMATS = [self::FORMAT_CSV, self::FORMAT_XLSX];
 
+    public const BUNDLE_README = 'README.txt';
+
     /**
      * @var array<string, string>
      */
@@ -36,6 +39,40 @@ final class MigrationTemplateExporter
         self::FORMAT_CSV => 'text/csv; charset=UTF-8',
         self::FORMAT_XLSX => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     ];
+
+    private const BUNDLE_README_TEXT = <<<'TXT'
+CUTOVER MIGRATION TEMPLATE BUNDLE
+=================================
+
+Import the 8 templates strictly in this order:
+  01-customers
+  02-suppliers
+  03-products
+  04-gl_opening_balances
+  05-open_ar_invoices
+  06-open_ap_bills
+  07-opening_inventory
+  08-fixed_assets
+
+Import 04-gl_opening_balances before 05-open_ar_invoices, 06-open_ap_bills,
+07-opening_inventory, and 08-fixed_assets.
+
+BRANCH REFERENCES
+-----------------
+- branch_code is optional for master entities 01..03 (customers, suppliers, products).
+- branch_code is REQUIRED for all 5 financial entities 04..08 (gl_opening_balances,
+  open_ar_invoices, open_ap_bills, opening_inventory, fixed_assets).
+- branch_code accepts the branch id, name, or ulid. Prefer ulid or id when branch names collide.
+- Load valid values from GET /api/data-migration/references or the References panel in the
+  cutover UI.
+
+PLACEHOLDERS TO REPLACE
+-----------------------
+- The sample warehouse_code=GD-UTAMA in 07-opening_inventory is a placeholder; replace it with
+  a real warehouse code from GET /api/data-migration/references.
+- Blank branch_code values in the sample rows are placeholders; replace them with real branch
+  references for financial entities 04..08 (and optionally for master entities 01..03).
+TXT;
 
     /**
      * Field identifier yang wajib ditulis sebagai teks eksplisit di XLSX.
@@ -106,6 +143,73 @@ final class MigrationTemplateExporter
             'content_type' => self::CONTENT_TYPES[$format],
             'body' => $body,
         ];
+    }
+
+    /**
+     * Ekspor bundel ZIP berisi 8 template terurut + README.txt.
+     *
+     * @return string Path berkas ZIP sementara; pemanggil wajib menghapusnya.
+     */
+    public function exportBundle(
+        string $sourceSystem,
+        string $format = self::FORMAT_CSV,
+        bool $includeSample = false,
+    ): string {
+        $this->assertValidSourceSystem($sourceSystem);
+        $this->assertValidFormat($format);
+
+        $path = tempnam(sys_get_temp_dir(), 'migration-bundle-');
+
+        if ($path === false) {
+            throw new RuntimeException('Unable to allocate bundle temp file.');
+        }
+
+        $zip = new ZipArchive;
+        $opened = $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+
+        if ($opened !== true) {
+            @unlink($path);
+
+            throw new RuntimeException('Unable to create template bundle archive.');
+        }
+
+        $completed = false;
+
+        try {
+            foreach (MigrationPresetRegistry::ENTITY_TYPES as $index => $entityType) {
+                $export = $this->export($sourceSystem, $entityType, $format, $includeSample);
+                $entry = sprintf('%02d-%s.%s', $index + 1, $entityType, $format);
+
+                if (! $zip->addFromString($entry, $export['body'])) {
+                    throw new RuntimeException('Unable to add bundle entry: ' . $entry);
+                }
+            }
+
+            if (! $zip->addFromString(self::BUNDLE_README, self::BUNDLE_README_TEXT)) {
+                throw new RuntimeException('Unable to add bundle README.');
+            }
+
+            if (! $zip->close()) {
+                throw new RuntimeException('Unable to finalize template bundle archive.');
+            }
+
+            $completed = true;
+        } finally {
+            if (! $completed) {
+                @$zip->close();
+                @unlink($path);
+            }
+        }
+
+        return $path;
+    }
+
+    public function bundleFilename(string $sourceSystem, string $format): string
+    {
+        $this->assertValidSourceSystem($sourceSystem);
+        $this->assertValidFormat($format);
+
+        return sprintf('cutover-%s-bundle-%s.zip', $sourceSystem, $format);
     }
 
     /**

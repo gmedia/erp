@@ -313,8 +313,7 @@ it('validates template parameters and enforces data_migration permission', funct
         ->assertStatus(422)
         ->assertJsonValidationErrors('source_system');
     getJson('/api/data-migration/templates/accurate/unknown?format=csv')
-        ->assertStatus(422)
-        ->assertJsonValidationErrors('entity_type');
+        ->assertNotFound();
     getJson('/api/data-migration/templates/accurate/customers?format=csv&sample=1')
         ->assertOk();
 
