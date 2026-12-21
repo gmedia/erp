@@ -1,0 +1,34 @@
+# Secrets & VCS
+.git
+.github
+.githooks
+.omo
+.env*
+!.env.example
+
+# Local dependencies & build artifacts
+node_modules
+vendor
+public/build
+public/hot
+
+# Tests & mobile apps
+tests
+e2e
+android
+ios
+
+# Runtime data & caches (directory skeletons are created in the Dockerfile)
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/app/private/*
+storage/app/public/*
+bootstrap/cache/*.php
+
+# Local artifacts
+coverage*
+*.log
+.DS_Store
+tmp

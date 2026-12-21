@@ -3,7 +3,9 @@ ARG BASE_IMAGE=ghcr.io/gmedia/erp/base:8.4
 # Stage 0: Composer dependencies
 FROM ${BASE_IMAGE} AS composer
 WORKDIR /app
-COPY artisan composer.json composer.lock package.json package-lock.json tsconfig.json vite.config.ts components.json ./
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction
+COPY artisan ./
 COPY app ./app
 COPY bootstrap ./bootstrap
 COPY config ./config
@@ -14,15 +16,21 @@ COPY public ./public
 COPY resources ./resources
 COPY routes ./routes
 COPY storage ./storage
-RUN composer install --no-dev --optimize-autoloader --no-interaction
+RUN mkdir -p storage/app/private storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+    && composer dump-autoload --optimize --no-dev --no-interaction
 
 # Stage 1: Build assets
 FROM ${BASE_IMAGE} AS asset-builder
 # Install Node.js and NPM
 RUN apk add --no-cache nodejs npm
 WORKDIR /app
-COPY --from=composer /app /app
-RUN npm ci
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --fund=false
+COPY tsconfig.json vite.config.ts components.json ./
+COPY resources ./resources
+COPY lang ./lang
+COPY public ./public
+COPY --from=composer /app/vendor/laravel/framework/src/Illuminate/Pagination/resources/views ./vendor/laravel/framework/src/Illuminate/Pagination/resources/views
 RUN npm run build
 
 # Stage 2: Production image
