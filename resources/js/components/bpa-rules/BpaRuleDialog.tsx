@@ -223,4 +223,4 @@ export function BpaRuleDialog({ entity, catalog, isSaving, onClose, onSubmit }: 
             </DialogContent>
         </Dialog>
     );
-};
+}
