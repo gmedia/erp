@@ -18,9 +18,13 @@ use App\Models\SupplierBill;
 use App\Models\SupplierBillItem;
 use App\Models\User;
 use App\Models\Warehouse;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
+use Tests\Concerns\RefreshDatabaseSeededOnce;
 
-uses(RefreshDatabase::class)->group('demo-integrity');
+uses(RefreshDatabaseSeededOnce::class)->group('demo-integrity');
+
+// Seed is shared across this file's tests; reset migration state so the next file re-migrates.
+afterAll(fn () => RefreshDatabaseState::$migrated = false);
 
 /**
  * Bill yang diposting wajib punya item; factory item memakai akun COA dari
@@ -53,8 +57,6 @@ function userBillItem(SupplierBill $bill): void
  * movements and their journals must survive untouched (issue #357).
  */
 test('re-running demo seeders keeps user-created bill, journal and stock movements intact', function () {
-    test()->seed();
-
     $fiscalYear = FiscalYear::query()->where('status', 'open')->firstOrFail();
     $branch = Branch::query()->firstOrFail();
     $supplier = Supplier::query()->firstOrFail();
@@ -95,8 +97,6 @@ test('re-running demo seeders keeps user-created bill, journal and stock movemen
 });
 
 test('re-running demo seeders does not delete journals of user-created documents', function () {
-    test()->seed();
-
     $fiscalYear = FiscalYear::query()->where('status', 'open')->firstOrFail();
     $bill = SupplierBill::factory()->confirmed()->create([
         'fiscal_year_id' => $fiscalYear->id,
@@ -115,8 +115,6 @@ test('re-running demo seeders does not delete journals of user-created documents
 });
 
 test('re-running demo seeders keeps user stocktakes whose number matches legacy demo pattern', function () {
-    test()->seed();
-
     $warehouse = Warehouse::query()->firstOrFail();
     $adminId = User::query()->orderBy('id')->value('id');
 
@@ -136,8 +134,6 @@ test('re-running demo seeders keeps user stocktakes whose number matches legacy 
 });
 
 test('re-running demo seeders does not touch user-created assets or their depreciation runs', function () {
-    test()->seed();
-
     $fiscalYear = FiscalYear::query()->where('status', 'open')->firstOrFail();
     $branch = Branch::query()->firstOrFail();
 
@@ -179,8 +175,6 @@ test('re-running demo seeders does not touch user-created assets or their deprec
 // Issue #357 (PR #384): pembayaran pengguna yang dialokasikan ke tagihan demo harus
 // tetap utuh setelah db:seed kedua. Seeder hanya boleh membangun ulang alokasi demo.
 test('re-running demo seeders keeps user payment allocations on demo bills', function () {
-    test()->seed();
-
     $fiscalYear = FiscalYear::query()->where('status', 'open')->firstOrFail();
     $supplier = Supplier::query()->firstOrFail();
     $bill = SupplierBill::query()
