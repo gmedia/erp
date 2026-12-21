@@ -15,6 +15,7 @@
         "check:formatters": "node scripts/check-formatters.mjs",
         "check:duplication": "node scripts/check-duplication.mjs",
         "check:filter-labels": "node scripts/check-filter-labels.mjs",
+        "check:data-migration-wording": "node scripts/check-data-migration-wording.mjs",
         "lint": "eslint . --fix",
         "lint:check": "eslint . --max-warnings=0",
         "types": "tsc --noEmit",

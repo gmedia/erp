@@ -475,6 +475,10 @@ jobs:
         if: steps.autofix.outputs.changed != 'true'
         run: ./vendor/bin/sail npm run check:filter-labels
 
+      - name: Check data-migration wording
+        if: steps.autofix.outputs.changed != 'true'
+        run: ./vendor/bin/sail npm run check:data-migration-wording
+
       - name: Build assets
         if: steps.autofix.outputs.changed != 'true'
         run: ./vendor/bin/sail npm run build

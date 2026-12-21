@@ -113,7 +113,7 @@ coverage_statements_total() {
 
 is_global_guard_group() {
   case "$1" in
-    architecture|locale|permissions|route-permission-scan|migrations|demo-integrity|sample-data-seeders|ulid|uploads|security|exports|export-number-format) return 0 ;;
+    architecture|locale|permissions|route-permission-scan|migrations|demo-integrity|sample-data-seeders|sales-o2c-demo-seeder|ulid|uploads|security|exports|export-number-format) return 0 ;;
     *) return 1 ;;
   esac
 }
