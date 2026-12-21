@@ -3,18 +3,20 @@
 namespace Tests\Feature\Reports;
 
 use App\Models\FiscalYear;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Maatwebsite\Excel\Facades\Excel;
+use Tests\Concerns\RefreshDatabaseSeededOnce;
 
-use function Pest\Laravel\seed;
+uses(RefreshDatabaseSeededOnce::class)->group('reports');
 
-uses(RefreshDatabase::class)->group('reports');
+// Seed is shared across this file's tests; reset migration state so the next file re-migrates.
+afterAll(fn () => RefreshDatabaseState::$migrated = false);
 
 beforeEach(function () {
-    seed();
+    // Dataset demo di-seed sekali per proses oleh RefreshDatabaseSeededOnce.
 
     $this->fiscalYear = FiscalYear::where('status', 'open')->firstOrFail();
     $this->user = createTestUserWithPermissions(['balance_sheet_report']);

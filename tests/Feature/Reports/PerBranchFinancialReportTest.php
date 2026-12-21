@@ -10,15 +10,17 @@ use App\Models\JournalEntry;
 use App\Models\JournalEntryLine;
 use App\Models\User;
 use App\Services\FinancialReportService;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\RefreshDatabaseSeededOnce;
 
-use function Pest\Laravel\seed;
+uses(RefreshDatabaseSeededOnce::class)->group('reports');
 
-uses(RefreshDatabase::class)->group('reports');
+// Seed is shared across this file's tests; reset migration state so the next file re-migrates.
+afterAll(fn () => RefreshDatabaseState::$migrated = false);
 
 beforeEach(function () {
-    seed();
+    // Dataset demo di-seed sekali per proses oleh RefreshDatabaseSeededOnce.
 
     $this->fiscalYear = FiscalYear::where('status', 'open')->firstOrFail();
     /** @var CoaVersion $coaVersion */
