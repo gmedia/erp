@@ -1,6 +1,6 @@
-# Checklist Pilot Go-Live On-Premise (`v3.2.0`)
+# Checklist Pilot Go-Live On-Premise (`v3.3.0`)
 
-Checklist operasional ringkas untuk instalasi pilot/produksi baru ERP on-premise. Berlaku untuk pilot go-live sejak rilis target `v3.2.0` (status tag mengikuti proses rilis; checklist ini tidak mengandaikan tag sudah tersedia). Jalankan berurutan dan simpan bukti (keluaran perintah, tangkapan layar, atau checksum) di tiket operasi.
+Checklist operasional ringkas untuk instalasi pilot/produksi baru ERP on-premise. Berlaku untuk pilot go-live sejak rilis target `v3.3.0` (status tag mengikuti proses rilis; checklist ini tidak mengandaikan tag sudah tersedia). Jalankan berurutan dan simpan bukti (keluaran perintah, tangkapan layar, atau checksum) di tiket operasi.
 
 > Jangan pernah menyalin isi `.env.production` atau rahasia apa pun ke tiket, log, atau repositori.
 
@@ -8,8 +8,10 @@ Berkas terkait:
 
 - [Instalasi Produksi On-Premise](./on-premise-production-install.md)
 - [Upgrade Rolling dan Rollback On-Premise](./on-premise-upgrade-rollback.md)
+- [Panduan Upgrade v3.2 → v3.3](../upgrade/v3.2-to-v3.3.md)
 - [Runbook Disaster Recovery](./disaster-recovery-runbook.md)
 - [Panduan Migrasi Data (Cutover Terpandu)](../user-guide-data-migration.md)
+- [Panduan Kesehatan Sistem](../user-guide-system-health.md)
 
 ## 1. Pra-Instalasi & Rahasia
 
@@ -78,17 +80,20 @@ Berkas terkait:
 - [ ] Tinjau pengguna, role, dan permission; lengkapi pengaturan wajib lain (SMTP/notifikasi, backup bucket, profil `assistant` bila dipakai).
 - [ ] Bila bootstrap dijalankan dengan `--skip-tax-rules`, buat aturan pajak manual sebelum sign-off.
 
-## 5. Migrasi Cutover (Unduh CSV/XLSX, Staging, Rekonsiliasi Dry-Run, Commit)
+## 5. Migrasi Cutover (Unduh CSV/XLSX & Paket ZIP, Referensi, Staging, Rekonsiliasi Dry-Run, Commit)
 
 - [ ] Buka wizard `/settings/data-migration` (izin `data_migration`), pilih sistem sumber (`accurate`, `jurnal`, `odoo`, atau `excel_standard`) dan jenis data.
-- [ ] Unduh template melalui tombol **Unduh CSV** atau **Unduh XLSX** di langkah unggah (`PresetUploadStep`), atau endpoint terautentikasi:
+- [ ] Unduh template melalui tombol **Unduh CSV** atau **Unduh XLSX** untuk templat tunggal, atau tombol **Unduh Paket ZIP (CSV)** / **Unduh Paket ZIP (XLSX)** untuk paket delapan templat. Switch **Sertakan baris ilustrasi** (default nonaktif) menambahkan satu baris ilustrasi netral ke templat tunggal maupun paket ZIP. Tombol ZIP tersedia sebelum jenis data dipilih dan berada di luar blok `template-headers`. Endpoint terautentikasi:
 
     ```http
     GET /api/data-migration/templates/{sourceSystem}/{entityType}?format=csv|xlsx&sample=0|1
+    GET /api/data-migration/templates/{sourceSystem}/bundle?format=csv|xlsx&sample=0|1
+    GET /api/data-migration/references
     ```
 
-    Respons memakai `X-Content-Type-Options: nosniff` dan `Cache-Control: no-store`. Kolom identifier disimpan sebagai teks pada XLSX untuk menjaga nol di depan; `sample=1` berisi satu baris contoh netral, `sample=0` hanya header; `branch_code` pada baris contoh sengaja kosong agar diisi sesuai id/nama/ULID cabang nyata.
+    Respons templat tunggal memakai `X-Content-Type-Options: nosniff` dan `Cache-Control: no-store`. Kolom identifier disimpan sebagai teks pada XLSX untuk menjaga nol di depan; `sample=1` berisi satu baris ilustrasi netral, `sample=0` hanya header; `branch_code` pada baris ilustrasi sengaja kosong agar diisi sesuai id/nama/ULID cabang nyata. Paket ZIP (`application/zip`, `cutover-{sourceSystem}-bundle-{format}.zip`) berisi delapan templat berurutan `01-customers`, `02-suppliers`, `03-products`, `04-gl_opening_balances`, `05-open_ar_invoices`, `06-open_ap_bills`, `07-opening_inventory`, `08-fixed_assets`, ditambah `README.txt`; impor `04-gl_opening_balances` sebelum `05`–`08`.
 
+- [ ] Buka panel **Referensi Cabang & Gudang** di langkah unggah untuk melihat cabang dan gudang yang dapat diakses pada perusahaan aktif (data dimuat lazy saat panel dibuka). Gunakan tombol salin untuk menyalin ULID/ID cabang ke `branch_code` dan kode gudang ke `warehouse_code`; gudang tanpa kode ditandai **Kode belum diisi**. `branch_code` wajib untuk entitas keuangan `04`–`08` dan opsional untuk master `01`–`03`.
 - [ ] Isi data sesuai template, unggah, tinjau pemetaan kolom, lalu staging; perbaiki baris tidak valid dan staging ulang bila perlu.
 - [ ] Jalankan **Dry-run** untuk batch keuangan (sertakan batch keuangan terkait); pastikan jurnal seimbang (Dr = Cr) di setiap cabang, akun `39900` = `0,00` di setiap cabang, tahun fiskal/periode terbuka, dan status **Siap di-commit**. Periksa rekonsiliasi subledger.
 - [ ] Klik **Commit cutover** (izin `data_migration.commit`), tunggu status **Sudah di-commit**, lalu verifikasi jurnal saldo awal dan master hasil migrasi.
@@ -111,6 +116,8 @@ Berkas terkait:
 
 - [ ] Konfirmasi urutan transisi: setelah bootstrap → `blocked` (`company_profile` failed, `cutover_migration` warning, sisanya `ok`); setelah logo diunggah → `attention`; setelah cutover di-commit → `ready` (8/8 `ok`).
 - [ ] Catat sign-off di tiket operasi: tanggal, penanggung jawab, status keseluruhan, skor (`x/8`), dan alasan bila ada `warning` yang diterima (mis. cutover tidak dipakai).
+- [ ] Opsional, aktifkan webhook peringatan HTTPS eksternal lewat env `SYSTEM_HEALTH_ALERT_WEBHOOK_URL`, `SYSTEM_HEALTH_ALERT_WEBHOOK_SECRET`, dan `SYSTEM_HEALTH_ALERT_WEBHOOK_TIMEOUT_SECONDS` (default `10`, rentang `1–10`). URL wajib publik, berskema `HTTPS`, port `443`, tanpa kredensial; guard SSRF menolak loopback, RFC1918, link-local/metadata cloud, dan port lain. Webhook hanya dikirim saat transisi status melalui antrean `default` dan kegagalannya tidak menghalangi notifikasi in-app/email; cek backup memakai nama `backup` dan `SystemHealthBackupFailureNotifier` tetap menangani kegagalan backup terjadwal.
+- [ ] Pasang monitor eksternal di luar server ERP (mis. Uptime Kuma) yang memeriksa `/up` secara berkala dan mengirim peringatan bila aplikasi tidak merespons; webhook kesehatan sistem tidak dapat mengirim peringatan bila aplikasi, antrean, scheduler, atau MariaDB mati.
 
 ## 7. Backup/Restore Drill & Kesiapan Rollback
 
@@ -135,7 +142,7 @@ Berkas terkait:
 - [ ] Pastikan jalur rollback image siap (`--rollback-to <image-ref>`); migrasi skema database tidak di-rollback otomatis, dan bila skema tidak kompatibel pulihkan arsip backup terenkripsi.
 - [ ] Catat image saat ini (`APP_IMAGE`) dan pahami state file `PREV_IMAGE` di `~/.local/state/erp/last-upgrade-prev-image` (mode `0600`). Jangan memakai `--skip-backup` di produksi; opsi itu hanya untuk lab/upgrade legacy pra-`v3.1.1` setelah dump manual.
 - [ ] Verifikasi pemahaman mekanisme upgrade: backup-first, migrasi sekali via `--entrypoint php`, dua kali `nginx -s reload` setelah `app-1` dan `app-2` sehat, `assistant-queue` ikut bila aktif, `queue_heartbeat` + `erp:doctor --strict`, persist atomik `APP_IMAGE`, dan **jangan** menjalankan `optimize:clear` saat upgrade.
-- [ ] Bila `upgrade-onprem.sh` gagal pada `erp:doctor --strict` setelah container di-recreate, script mencetak `SPLIT-BRAIN WARNING`: container yang berjalan mungkin sudah memakai image target sedangkan `APP_IMAGE` di `.env.production` masih menunjuk image sebelumnya (`PREV_IMAGE`). Jalankan perintah rollback eksplisit `--rollback-to "<PREV_IMAGE>" --skip-backup` yang dicetak script; bila kegagalan hanya konfigurasi non-image, perbaiki konfigurasi lalu jalankan ulang upgrade atau verifikasi/perbarui `APP_IMAGE` agar sesuai container yang berjalan.
+- [ ] Bila `upgrade-onprem.sh` gagal setelah container di-recreate, script melacak `CURRENT_STEP` dan membaca `APP_IMAGE` aktual dari `.env.production`: bila env belum cocok dengan image target, script mencetak `SPLIT-BRAIN WARNING` berisi langkah gagal, image target, `PREV_IMAGE`, dan nilai `APP_IMAGE` aktual; bila env sudah cocok dengan target, script mencetak `INFO:` (bukan `SPLIT-BRAIN WARNING`) agar operator tidak salah mengira terjadi split-brain. Jalankan perintah rollback eksplisit `--rollback-to "<PREV_IMAGE>" --skip-backup` yang dicetak script bila tersedia; bila kegagalan hanya konfigurasi non-image, perbaiki konfigurasi lalu jalankan ulang upgrade atau verifikasi/perbarui `APP_IMAGE` agar sesuai container yang berjalan.
 
 ## 8. Validasi Operasional Berkelanjutan
 
