@@ -191,7 +191,7 @@ function column(
 }
 
 // prettier-ignore
-export default function EmeteraiPage() {
+function EmeteraiPage() {
     const { t } = useTranslation();
     const { can } = usePermissions();
     const queryClient = useQueryClient();
@@ -312,3 +312,5 @@ export default function EmeteraiPage() {
         </>
     );
 }
+
+export default EmeteraiPage;

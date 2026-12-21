@@ -181,7 +181,7 @@ function ExecutionsSheet({ entity, onClose }: Readonly<{ entity: BpaRule; onClos
 }
 
 // prettier-ignore
-export default function BpaRulesPage() {
+function BpaRulesPage() {
     const { t } = useTranslation();
     const ui = (key: string, params?: Record<string, string>) => bpaText(t, key, params);
     const { can } = usePermissions();
@@ -299,3 +299,5 @@ export default function BpaRulesPage() {
         </>
     );
 }
+
+export default BpaRulesPage;
