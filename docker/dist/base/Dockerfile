@@ -1,7 +1,5 @@
 FROM php:8.4-cli-alpine
 
-LABEL maintainer="GMEDIA"
-
 # Set working directory
 WORKDIR /var/www/html
 
