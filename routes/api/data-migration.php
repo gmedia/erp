@@ -2,13 +2,22 @@
 
 use App\Http\Controllers\DataMigration\CutoverCommitController;
 use App\Http\Controllers\DataMigration\MigrationBatchController;
+use App\Services\DataMigration\MigrationPresetRegistry;
 use Illuminate\Support\Facades\Route;
 
 // Guided cutover migrasi data (T7A-PR2, #1588). URL publik batch memakai ULID.
 // Berkas spreadsheet hanya lewat token chunk upload (`migration_cutover_spreadsheet`).
 Route::middleware('permission:data_migration,true')->group(function () {
     Route::get('data-migration/presets', [MigrationBatchController::class, 'presets']);
-    Route::get('data-migration/templates/{sourceSystem}/{entityType}', [MigrationBatchController::class, 'downloadTemplate']);
+    Route::get('data-migration/references', [MigrationBatchController::class, 'references']);
+    Route::get('data-migration/templates/{sourceSystem}/bundle', [
+        MigrationBatchController::class,
+        'downloadTemplateBundle',
+    ]);
+    Route::get('data-migration/templates/{sourceSystem}/{entityType}', [
+        MigrationBatchController::class,
+        'downloadTemplate',
+    ])->whereIn('entityType', MigrationPresetRegistry::ENTITY_TYPES);
     Route::get('data-migration/batches', [MigrationBatchController::class, 'index']);
     Route::get('data-migration/batches/{migrationBatch}', [MigrationBatchController::class, 'show']);
     Route::get('data-migration/batches/{migrationBatch}/rows', [MigrationBatchController::class, 'rows']);
