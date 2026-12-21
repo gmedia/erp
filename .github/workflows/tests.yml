@@ -371,7 +371,9 @@ jobs:
         with:
           path: ${{ runner.temp }}/lint-cache
           key: ${{ runner.os }}-lint-${{ hashFiles('composer.lock', 'phpstan.neon', 'pint.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ${{ runner.os }}-lint-${{ hashFiles('composer.lock', 'phpstan.neon', 'pint.json') }}-
+          restore-keys: |
+            ${{ runner.os }}-lint-${{ hashFiles('composer.lock', 'phpstan.neon', 'pint.json') }}-
+            ${{ runner.os }}-lint-
 
       - name: Load lint caches into Sail
         continue-on-error: true
@@ -382,7 +384,91 @@ jobs:
           docker exec -u root erp-laravel.test-1 sh -c 'chmod 1777 /tmp; find /tmp -mindepth 1 -maxdepth 1 -exec chown -R sail {} +'
 
       - name: Run Duster
-        run: ./vendor/bin/sail bin duster fix --no-interaction
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          FORCE_FULL: ${{ vars.CI_FORCE_FULL }}
+        run: |
+          set -uo pipefail
+
+          run_full_duster() {
+            echo "Run Duster: $1; running full Duster"
+            ./vendor/bin/sail bin duster fix --no-interaction
+          }
+
+          if [ "${FORCE_FULL:-}" = "1" ]; then
+            run_full_duster "CI_FORCE_FULL=1"
+            exit 0
+          fi
+          if [ "${EVENT_NAME:-}" = "workflow_dispatch" ]; then
+            run_full_duster "workflow_dispatch event"
+            exit 0
+          fi
+          case "${EVENT_NAME:-}" in
+            pull_request|push) ;;
+            *)
+              run_full_duster "unsupported event '${EVENT_NAME:-}'"
+              exit 0
+              ;;
+          esac
+          if [ -z "${BASE_SHA:-}" ] || [ -z "${HEAD_SHA:-}" ]; then
+            run_full_duster "missing base/head SHA"
+            exit 0
+          fi
+          if [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            run_full_duster "zero base SHA"
+            exit 0
+          fi
+          if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            git fetch --no-tags --quiet origin "$BASE_SHA" || true
+          fi
+          if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            run_full_duster "base SHA ${BASE_SHA} is not a valid local commit"
+            exit 0
+          fi
+          if ! git cat-file -e "${HEAD_SHA}^{commit}" 2>/dev/null; then
+            run_full_duster "head SHA ${HEAD_SHA} is not a valid local commit"
+            exit 0
+          fi
+          if [ "$EVENT_NAME" = "push" ]; then
+            if ! git merge-base --is-ancestor "$BASE_SHA" "$HEAD_SHA" 2>/dev/null; then
+              run_full_duster "base SHA is not an ancestor of head SHA"
+              exit 0
+            fi
+            DIFF_RANGE="${BASE_SHA}..${HEAD_SHA}"
+          else
+            if ! git merge-base "$BASE_SHA" "$HEAD_SHA" >/dev/null 2>&1; then
+              run_full_duster "no merge-base between base and head SHA"
+              exit 0
+            fi
+            DIFF_RANGE="${BASE_SHA}...${HEAD_SHA}"
+          fi
+          if ! git diff --name-only --no-renames "$DIFF_RANGE" >/dev/null 2>&1; then
+            run_full_duster "git diff failed for ${DIFF_RANGE}"
+            exit 0
+          fi
+          mapfile -d '' -t CHANGED_FILES < <(git diff --name-only --no-renames -z "$DIFF_RANGE")
+          for file in "${CHANGED_FILES[@]}"; do
+            case "$(basename "$file")" in
+              duster.json|pint.json|tlint.json|phpcs.xml|phpcs.xml.dist|.php-cs-fixer*)
+                run_full_duster "style config changed: ${file}"
+                exit 0
+                ;;
+            esac
+          done
+          mapfile -d '' -t CHANGED_PHP < <(git diff --name-only -z --diff-filter=ACMR "$DIFF_RANGE" -- '*.php')
+          if [ "${#CHANGED_PHP[@]}" -eq 0 ]; then
+            echo "Run Duster: no changed PHP files; skipping"
+            exit 0
+          fi
+          if [ "${#CHANGED_PHP[@]}" -gt 200 ]; then
+            run_full_duster "${#CHANGED_PHP[@]} changed PHP files exceeds 200"
+            exit 0
+          fi
+          echo "Run Duster: ${#CHANGED_PHP[@]} changed PHP file(s)"
+          ./vendor/bin/sail bin duster fix --no-interaction "${CHANGED_PHP[@]}"
 
       - name: Format Blade templates
         run: ./vendor/bin/sail npm run blade:formatter
