@@ -4,12 +4,19 @@ on:
   push:
     tags:
       - 'v*'
+  schedule:
+    - cron: '0 3 * * 0' # Weekly base image refresh (Sunday 03:00 UTC)
   workflow_dispatch:
     inputs:
       image_tag:
         description: Container image tag to publish
         required: false
         type: string
+      rebuild_base:
+        description: Force rebuild and push of the base image
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -55,8 +62,12 @@ jobs:
             image_tag="sha-${GITHUB_SHA::12}"
           fi
 
+          week_salt="$(date -u +%GW%V)"
+          dockerfile_hash="$(sha256sum docker/dist/base/Dockerfile | cut -c1-12)"
+
           echo "image_tag=${image_tag}" >> "$GITHUB_OUTPUT"
-          echo "base_image=${REGISTRY}/${IMAGE_REPOSITORY}/base:${BASE_IMAGE_TAG}" >> "$GITHUB_OUTPUT"
+          echo "base_image=${REGISTRY}/${IMAGE_REPOSITORY}/base:${BASE_IMAGE_TAG}-${week_salt}-${dockerfile_hash}" >> "$GITHUB_OUTPUT"
+          echo "base_image_latest=${REGISTRY}/${IMAGE_REPOSITORY}/base:${BASE_IMAGE_TAG}" >> "$GITHUB_OUTPUT"
           echo "app_image=${REGISTRY}/${IMAGE_REPOSITORY}/app:${image_tag}" >> "$GITHUB_OUTPUT"
 
       - name: Log in to the Container registry
@@ -65,6 +76,29 @@ jobs:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check if base image exists in GHCR
+        id: check_base
+        shell: bash
+        env:
+          BASE_IMAGE: ${{ steps.prepare.outputs.base_image }}
+          EVENT_NAME: ${{ github.event_name }}
+          REBUILD_BASE: ${{ inputs.rebuild_base }}
+        run: |
+          skip_base_build=false
+
+          if [[ "${EVENT_NAME}" != "schedule" && "${REBUILD_BASE}" != "true" ]]; then
+            if docker buildx imagetools inspect "${BASE_IMAGE}" >/dev/null 2>&1; then
+              skip_base_build=true
+              echo "Base image ${BASE_IMAGE} already exists in GHCR; skipping base image rebuild."
+            else
+              echo "Base image ${BASE_IMAGE} not found in GHCR or manifest probe failed; rebuilding base image."
+            fi
+          else
+            echo "Base image rebuild forced (event=${EVENT_NAME}, rebuild_base=${REBUILD_BASE}); rebuilding base image."
+          fi
+
+          echo "skip_base_build=${skip_base_build}" >> "$GITHUB_OUTPUT"
 
       - name: Extract metadata for app image
         id: meta
@@ -80,16 +114,20 @@ jobs:
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
       - name: Build and push base image
+        if: steps.check_base.outputs.skip_base_build != 'true'
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           file: docker/dist/base/Dockerfile
           push: true
-          tags: ${{ steps.prepare.outputs.base_image }}
+          tags: |
+            ${{ steps.prepare.outputs.base_image }}
+            ${{ steps.prepare.outputs.base_image_latest }}
           cache-from: type=gha,scope=base-image
           cache-to: type=gha,mode=max,scope=base-image
 
       - name: Build and push app image
+        if: github.event_name != 'schedule'
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
