@@ -2,6 +2,7 @@
 
 namespace App\Health;
 
+use App\Jobs\DispatchSystemHealthWebhookJob;
 use App\Models\Permission;
 use App\Models\User;
 use App\Notifiables\SystemHealthStatusEvent;
@@ -11,6 +12,7 @@ use App\Support\LocaleJsonTranslator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Spatie\Health\Checks\Result;
 use Spatie\Health\Enums\Status;
 use Spatie\Health\ResultStores\EloquentHealthResultStore;
@@ -43,7 +45,10 @@ class SystemHealthNotifier
 
         $transitions = $results
             ->filter(fn (Result $result): bool => (string) $result->status !== 'skipped')
-            ->map(fn (Result $result): ?array => $this->transitionFor($result, $previous[$result->check->getName()] ?? null))
+            ->map(fn (Result $result): ?array => $this->transitionFor(
+                $result,
+                $previous[$result->check->getName()] ?? null,
+            ))
             ->filter()
             ->values();
 
@@ -144,6 +149,43 @@ class SystemHealthNotifier
             report($exception);
             Log::warning('System health notification failed.', ['check' => $transition['name']]);
         }
+
+        try {
+            $this->dispatchWebhookAlert($transition, $title, (string) $payload['body']);
+        } catch (Throwable $exception) {
+            Log::warning('System health webhook dispatch failed.', [
+                'check' => $transition['name'],
+                'current_status' => $transition['to'],
+                'exception' => $exception::class,
+            ]);
+        }
+    }
+
+    /**
+     * @param  Transition  $transition
+     */
+    private function dispatchWebhookAlert(array $transition, string $title, string $message): void
+    {
+        $url = trim((string) config('system_health.alert_webhook_url', ''));
+        $secret = trim((string) config('system_health.alert_webhook_secret', ''));
+
+        if ($url === '' || $secret === '') {
+            return;
+        }
+
+        $now = now();
+
+        DispatchSystemHealthWebhookJob::dispatch(
+            event: DispatchSystemHealthWebhookJob::EVENT,
+            deliveryId: (string) Str::uuid(),
+            timestamp: $now->getTimestamp(),
+            check: $transition['name'],
+            previousStatus: $transition['from'],
+            currentStatus: $transition['to'],
+            title: SystemHealthSanitizer::alertText($title, 500),
+            message: SystemHealthSanitizer::alertText($message, 500),
+            occurredAt: $now->toIso8601String(),
+        );
     }
 
     /**
