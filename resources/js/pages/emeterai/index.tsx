@@ -311,4 +311,4 @@ export default function EmeteraiPage() {
             ) : null}
         </>
     );
-}
+};

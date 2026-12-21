@@ -298,4 +298,4 @@ export default function BpaRulesPage() {
             <DeleteConfirmationDialog<BpaRule> open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)} item={deleteTarget} onConfirm={() => { if (deleteTarget) remove.mutate(deleteTarget.ulid); }} isLoading={remove.isPending} title={ui('delete.title')} getDeleteMessage={(rule) => ui('delete.message', { name: rule.name })} />
         </>
     );
-}
+};
