@@ -26,6 +26,7 @@
 - Related edits sequential; independent edits may be parallel if non-overlapping.
 - Never run two Pest processes simultaneously on the same host (shared `testing` DB).
 - After an interrupt, resume from the claimed issue checkpoint (`gh issue view N --comments`, marker `<!-- checkpoint -->`; fallback: `gh api repos/gmedia/erp/issues/N/comments --jq '.[] | .body'`) + `git status`.
+- **Non-demo rented dev/CI workers: MariaDB `tmpfs` (WAJIB, #1877).** Every **non-demo** rented dev/CI worker MUST mount MariaDB `/var/lib/mysql` on `tmpfs` (`rw,size=1536m`) with the relaxed InnoDB flags from `docker/ci/compose.tmpfs.yml` (`--innodb-doublewrite=0`, `--innodb-flush-log-at-trx-commit=0`, `--sync-binlog=0`, `--innodb-buffer-pool-size=384M`), applied via a local `docker-compose.override.yml` listed in `.git/info/exclude` so `git status` stays clean and it is never committed. **Live-demo, paused-demo (when demo data must be preserved), and production servers MUST NEVER enable `tmpfs`** — container recreation wipes database data.
 
 History: earlier unbounded fan-out killed OpenCode mid-T5; it is now mitigated at config level (`opencode.json` / `omo.jsonc`), so this section is guidance, not a hard cap.
 
