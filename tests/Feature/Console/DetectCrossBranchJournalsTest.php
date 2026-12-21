@@ -8,19 +8,19 @@ use App\Models\Branch;
 use App\Models\CoaVersion;
 use App\Models\FiscalYear;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Sentry\ClientInterface;
 use Sentry\SentrySdk;
+use Tests\Concerns\RefreshDatabaseSeededOnce;
 
-use function Pest\Laravel\seed;
+uses(RefreshDatabaseSeededOnce::class)->group('inter-branch-clearing');
 
-uses(RefreshDatabase::class)->group('inter-branch-clearing');
+// Seed dibagi antar test di berkas ini; reset agar berkas berikutnya memigrasi ulang.
+afterAll(fn () => RefreshDatabaseState::$migrated = false);
 
 beforeEach(function () {
-    seed();
-
     // Bersihkan jurnal multi-cabang sisa (mis. "Annual closing entry" dari
     // DemoPeriodClosingSeeder) agar setiap tes mandiri dan tidak bergantung
     // pada urutan kelas lain di proses yang sama. Hanya di dalam transaksi tes.
