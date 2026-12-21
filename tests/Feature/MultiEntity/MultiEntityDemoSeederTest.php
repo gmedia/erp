@@ -8,15 +8,16 @@ use App\Models\ExchangeRate;
 use App\Models\IntercompanyEliminationRule;
 use App\Models\IntercompanyTransaction;
 use App\Models\JournalEntry;
-use Database\Seeders\CoaSeeder;
-use Database\Seeders\CurrencySeeder;
-use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\MultiEntityDemoSeeder;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Tests\Concerns\RefreshDatabaseSeededOnce;
 
-uses(RefreshDatabase::class)->group('multi-entity');
+uses(RefreshDatabaseSeededOnce::class)->group('multi-entity');
+
+// Seed is shared across this file's tests; reset migration state so the next file re-migrates.
+afterAll(fn () => RefreshDatabaseState::$migrated = false);
 
 /**
  * Snapshot jumlah baris seluruh tabel yang disentuh seeder, untuk membuktikan seed ulang tidak menambah apa pun.
@@ -39,16 +40,8 @@ function meSeederCounts(): array
     ];
 }
 
-function meSeedBaseline(): void
-{
-    test()->seed(CurrencySeeder::class);
-    test()->seed(CoaSeeder::class);
-}
-
 describe('MultiEntityDemoSeeder opt-in', function () {
     it('DatabaseSeeder bawaan tetap satu perusahaan dan tidak memanggil MultiEntityDemoSeeder', function () {
-        $this->seed(DatabaseSeeder::class);
-
         expect(Company::query()->count())->toBe(1)
             ->and(IntercompanyTransaction::query()->count())->toBe(0)
             ->and(ConsolidationRun::query()->count())->toBe(0);
@@ -58,8 +51,6 @@ describe('MultiEntityDemoSeeder opt-in', function () {
     });
 
     it('membuat grup tiga entitas dengan kepemilikan, mata uang fungsional, dan cabang yang realistis', function () {
-        meSeedBaseline();
-        $this->seed(DatabaseSeeder::class);
         $before = Company::query()->count();
 
         $this->seed(MultiEntityDemoSeeder::class);
@@ -89,8 +80,6 @@ describe('MultiEntityDemoSeeder opt-in', function () {
     });
 
     it('idempoten: dua kali berturut-turut tidak menambah baris apa pun', function () {
-        meSeedBaseline();
-
         $this->seed(MultiEntityDemoSeeder::class);
         $first = meSeederCounts();
         $firstNumbers = IntercompanyTransaction::query()->orderBy('id')->pluck('transaction_number')->all();
@@ -107,7 +96,6 @@ describe('MultiEntityDemoSeeder opt-in', function () {
     });
 
     it('transaksi antar perusahaan berpasangan: jurnal cermin posted seimbang per entitas', function () {
-        meSeedBaseline();
         $this->seed(MultiEntityDemoSeeder::class);
 
         $transactions = IntercompanyTransaction::query()->orderBy('id')->get();
@@ -141,7 +129,6 @@ describe('MultiEntityDemoSeeder opt-in', function () {
     });
 
     it('aturan eliminasi aktif dan satu eliminasi manual pada run', function () {
-        meSeedBaseline();
         $this->seed(MultiEntityDemoSeeder::class);
 
         expect(IntercompanyEliminationRule::query()->where('is_active', true)->pluck('rule_type')->sort()->values()->all())
@@ -157,7 +144,6 @@ describe('MultiEntityDemoSeeder opt-in', function () {
     });
 
     it('run konsolidasi membekukan snapshot kurs dan persamaan neraca seimbang dengan NCI 34000', function () {
-        meSeedBaseline();
         $this->seed(MultiEntityDemoSeeder::class);
 
         $run = ConsolidationRun::query()->whereDate('as_of_date', '2026-06-30')->firstOrFail();
@@ -188,7 +174,6 @@ describe('MultiEntityDemoSeeder opt-in', function () {
     });
 
     it('data demo tidak memuat penanda sample, dummy, test, contoh, atau lorem dan tanpa brand hardcode', function () {
-        meSeedBaseline();
         $this->seed(MultiEntityDemoSeeder::class);
 
         $visible = collect()
