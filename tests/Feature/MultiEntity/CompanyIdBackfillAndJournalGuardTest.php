@@ -7,6 +7,7 @@ use App\Models\Account;
 use App\Models\AccountBalance;
 use App\Models\Asset;
 use App\Models\Branch;
+use App\Models\CoaVersion;
 use App\Models\Company;
 use App\Models\Customer;
 use App\Models\CustomerInvoice;
@@ -27,8 +28,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-
-use function Pest\Laravel\seed;
 
 uses(RefreshDatabase::class)->group('multi-entity');
 
@@ -254,10 +253,29 @@ describe('Unique per perusahaan', function () {
 
 describe('Guard jurnal satu perusahaan', function () {
     beforeEach(function () {
-        seed();
+        $fiscalYear = FiscalYear::factory()->create([
+            'name' => '2026',
+            'start_date' => '2026-01-01',
+            'end_date' => '2026-12-31',
+            'status' => 'open',
+        ]);
+        $coaVersion = CoaVersion::factory()->create([
+            'fiscal_year_id' => $fiscalYear->id,
+            'name' => 'COA 2026 Guard',
+            'status' => 'active',
+        ]);
 
-        $fiscalYear = FiscalYear::where('status', 'open')->firstOrFail();
-        $coaVersion = $fiscalYear->coaVersions()->where('status', 'active')->firstOrFail();
+        foreach ([
+            ['code' => '11110', 'name' => 'Cash in Bank', 'type' => 'asset', 'normal_balance' => 'debit'],
+            ['code' => '52000', 'name' => 'General & Admin Expense', 'type' => 'expense', 'normal_balance' => 'debit'],
+            ['code' => '1999-IBC', 'name' => 'Inter-Branch Clearing', 'type' => 'asset', 'normal_balance' => 'debit'],
+        ] as $account) {
+            Account::factory()->create($account + [
+                'coa_version_id' => $coaVersion->id,
+                'is_active' => true,
+            ]);
+        }
+
         $this->accounts = Account::where('coa_version_id', $coaVersion->id)->pluck('id', 'code')->toArray();
 
         $this->companyB = Company::factory()->create();
