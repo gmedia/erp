@@ -1,5 +1,6 @@
 <?php
 
+use App\Health\SystemHealthBackupFailureNotifier;
 use App\Health\SystemHealthRunner;
 use App\Health\SystemHealthSanitizer;
 use App\Health\SystemHealthThresholds;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
+use Spatie\Backup\Events\BackupHasFailed;
 use Spatie\Health\Checks\Check;
 use Spatie\Health\Checks\Result;
 use Spatie\Health\Facades\Health;
@@ -619,4 +621,190 @@ it('throws a sanitized runtime exception on connection failures', function () {
             && ! str_contains($encoded, 'query-secret-123')
             && ! str_contains($encoded, $secret);
     });
+});
+
+it('dispatches a backup failure webhook job without serializing the url or secret', function () {
+    Queue::fake();
+    $secret = 'whsec_backup_failure_secret';
+    $url = 'https://hooks.example.com/hook?token=query-secret-123';
+    config([
+        'system_health.alert_webhook_url' => $url,
+        'system_health.alert_webhook_secret' => $secret,
+    ]);
+
+    app(SystemHealthBackupFailureNotifier::class)->notify(
+        new BackupHasFailed(new RuntimeException('mysqldump -p rahasia /var/www/erp/.env')),
+    );
+
+    $jobs = Queue::pushed(DispatchSystemHealthWebhookJob::class);
+    expect($jobs)->toHaveCount(1);
+    $job = $jobs->first();
+    expect($job)->toBeInstanceOf(DispatchSystemHealthWebhookJob::class);
+    if (! $job instanceof DispatchSystemHealthWebhookJob) {
+        $this->fail('Expected a backup failure webhook job.');
+    }
+
+    expect($job->event)->toBe('system_health.backup.failed')
+        ->and($job->check)->toBe('backup')
+        ->and($job->previousStatus)->toBeNull()
+        ->and($job->currentStatus)->toBe('failed')
+        ->and($job->queue)->toBe('default')
+        ->and($job->afterCommit)->toBeTrue()
+        ->and($job->title)->toBe('Backup gagal')
+        ->and($job->message)->toBe(
+            'Backup database terjadwal gagal (RuntimeException). Periksa Kesehatan Sistem.',
+        );
+
+    $serialized = serialize($job);
+    expect($serialized)->not->toContain($url)
+        ->not->toContain($secret)
+        ->not->toContain('query-secret-123')
+        ->not->toContain('hooks.example.com')
+        ->not->toContain('rahasia')
+        ->not->toContain('/var/www');
+});
+
+it('does not dispatch a backup webhook job when url or secret is empty', function (string $url, string $secret) {
+    Queue::fake();
+    config([
+        'system_health.alert_webhook_url' => $url,
+        'system_health.alert_webhook_secret' => $secret,
+    ]);
+
+    app(SystemHealthBackupFailureNotifier::class)->notify(
+        new BackupHasFailed(new RuntimeException('dump gagal')),
+    );
+
+    Queue::assertNotPushed(DispatchSystemHealthWebhookJob::class);
+})->with([
+    'both empty' => ['', ''],
+    'url only' => ['https://hooks.example.com/hook', ''],
+    'secret only' => ['', 'whsec_secret'],
+]);
+
+it('does not let backup webhook dispatch failure block in-app or email notifications', function () {
+    $user = createTestUserWithPermissions(['system_health']);
+    Setting::set(SystemHealthThresholds::ALERT_EMAIL, 'it-admin@example.com');
+    Log::spy();
+    config([
+        'system_health.alert_webhook_url' => 'https://hooks.example.com/hook?token=query-secret-123',
+        'system_health.alert_webhook_secret' => 'whsec_backup_dispatch_secret',
+    ]);
+
+    app()->instance(BusDispatcher::class, new class implements BusDispatcher
+    {
+        public function dispatch($command)
+        {
+            throw new RuntimeException('queue down at https://hooks.example.com/hook?token=query-secret-123');
+        }
+
+        public function dispatchSync($command, $handler = null)
+        {
+            throw new RuntimeException('queue down');
+        }
+
+        public function dispatchNow($command, $handler = null)
+        {
+            throw new RuntimeException('queue down');
+        }
+
+        public function hasCommandHandler($command)
+        {
+            return false;
+        }
+
+        public function getCommandHandler($command)
+        {
+            return null;
+        }
+
+        public function pipeThrough(array $pipes)
+        {
+            return $this;
+        }
+
+        public function map(array $map)
+        {
+            return $this;
+        }
+    });
+
+    app(SystemHealthBackupFailureNotifier::class)->notify(
+        new BackupHasFailed(new RuntimeException('dump gagal')),
+    );
+
+    expect(shwInAppNotificationsFor($user->id))->toHaveCount(1);
+    Mail::assertQueued(GenericAppNotification::class, function ($mail) {
+        return $mail->eventKey === 'system_health.backup.failed'
+            && $mail->recipientEmail === 'it-admin@example.com';
+    });
+
+    Log::shouldHaveReceived('warning')->once()->withArgs(function (string $message, array $context) {
+        $encoded = shwEncodedContext($context);
+
+        return $message === 'System health webhook dispatch failed.'
+            && shwSortedKeys($context) === ['check', 'current_status', 'exception']
+            && ($context['check'] ?? null) === 'backup'
+            && ($context['current_status'] ?? null) === 'failed'
+            && ($context['exception'] ?? null) === RuntimeException::class
+            && ! str_contains($encoded, 'hooks.example.com')
+            && ! str_contains($encoded, 'query-secret-123')
+            && ! str_contains($encoded, 'whsec_backup_dispatch_secret');
+    });
+});
+
+it('delivers a backup failure webhook with the backup event and valid signature', function () {
+    $secret = 'whsec_backup_delivery_secret';
+    shwConfigureWebhook('https://hooks.example.com/hook', $secret, 30);
+    Queue::fake();
+
+    app(SystemHealthBackupFailureNotifier::class)->notify(
+        new BackupHasFailed(new RuntimeException('dump gagal')),
+    );
+
+    $jobs = Queue::pushed(DispatchSystemHealthWebhookJob::class);
+    expect($jobs)->toHaveCount(1);
+    $job = $jobs->first();
+    expect($job)->toBeInstanceOf(DispatchSystemHealthWebhookJob::class);
+    if (! $job instanceof DispatchSystemHealthWebhookJob) {
+        $this->fail('Expected a backup failure webhook job.');
+    }
+
+    $sentRequest = null;
+    Http::fake(function (Request $request) use (&$sentRequest) {
+        $sentRequest = $request;
+
+        return Http::response('', 200);
+    });
+
+    shwRunJob($job);
+
+    expect($sentRequest)->toBeInstanceOf(Request::class);
+    if (! $sentRequest instanceof Request) {
+        $this->fail('Expected backup failure webhook request was not sent.');
+    }
+
+    $body = $sentRequest->body();
+    $payload = json_decode($body, true);
+    $signedPayload = $job->timestamp . '.' . $body;
+    $expectedSignature = 't=' . $job->timestamp . ',v1=' . hash_hmac('sha256', $signedPayload, $secret);
+
+    expect($sentRequest->method())->toBe('POST')
+        ->and($sentRequest->url())->toBe('https://hooks.example.com/hook')
+        ->and($sentRequest->header('X-ERP-Event')[0] ?? null)->toBe('system_health.backup.failed')
+        ->and($sentRequest->header('X-ERP-Delivery-Id')[0] ?? null)->toBe($job->deliveryId)
+        ->and($sentRequest->header('X-ERP-Timestamp')[0] ?? null)->toBe((string) $job->timestamp)
+        ->and($sentRequest->header('X-ERP-Signature')[0] ?? null)->toBe($expectedSignature);
+
+    expect($payload)->toBe([
+        'event' => 'system_health.backup.failed',
+        'delivery_id' => $job->deliveryId,
+        'timestamp' => $job->timestamp,
+        'check' => 'backup',
+        'previous_status' => null,
+        'current_status' => 'failed',
+        'title' => 'Backup gagal',
+        'message' => 'Backup database terjadwal gagal (RuntimeException). Periksa Kesehatan Sistem.',
+        'occurred_at' => $job->occurredAt,
+    ]);
 });

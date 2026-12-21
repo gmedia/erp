@@ -2,6 +2,7 @@
 
 namespace App\Health;
 
+use App\Jobs\DispatchSystemHealthWebhookJob;
 use App\Models\Permission;
 use App\Models\User;
 use App\Notifiables\SystemHealthBackupFailedEvent;
@@ -16,11 +17,14 @@ use Throwable;
 
 /**
  * Mengirim notifikasi ketika backup terjadwal gagal: in-app ke pengguna ber-permission
- * system_health dan email ke alamat admin IT dari Pengaturan. Pesan tidak menyertakan
- * path, host, atau kredensial: hanya nama kelas exception.
+ * system_health, email ke alamat admin IT dari Pengaturan, dan webhook HTTPS eksternal
+ * bila dikonfigurasi. Pesan tidak menyertakan path, host, atau kredensial: hanya nama
+ * kelas exception.
  */
 class SystemHealthBackupFailureNotifier
 {
+    private const EVENT_BACKUP_FAILED = 'system_health.backup.failed';
+
     public function __construct(private readonly NotificationService $notifications)
     {
         // Intentionally empty. Dependencies are assigned via promoted properties.
@@ -57,6 +61,40 @@ class SystemHealthBackupFailureNotifier
             report($exception);
             Log::warning('Backup failure notification could not be sent.');
         }
+
+        try {
+            $this->dispatchWebhookAlert($payload['title'], $payload['body']);
+        } catch (Throwable $exception) {
+            Log::warning('System health webhook dispatch failed.', [
+                'check' => 'backup',
+                'current_status' => 'failed',
+                'exception' => $exception::class,
+            ]);
+        }
+    }
+
+    private function dispatchWebhookAlert(string $title, string $message): void
+    {
+        $url = trim((string) config('system_health.alert_webhook_url', ''));
+        $secret = trim((string) config('system_health.alert_webhook_secret', ''));
+
+        if ($url === '' || $secret === '') {
+            return;
+        }
+
+        $now = now();
+
+        DispatchSystemHealthWebhookJob::dispatch(
+            event: self::EVENT_BACKUP_FAILED,
+            deliveryId: (string) Str::uuid(),
+            timestamp: $now->getTimestamp(),
+            check: 'backup',
+            previousStatus: null,
+            currentStatus: 'failed',
+            title: SystemHealthSanitizer::alertText($title, 500),
+            message: SystemHealthSanitizer::alertText($message, 500),
+            occurredAt: $now->toIso8601String(),
+        );
     }
 
     /**

@@ -88,9 +88,9 @@ Notifikasi dikirim dalam tiga bentuk:
 
 ## Webhook peringatan HTTPS eksternal
 
-Transisi status komponen dapat dikirim ke endpoint webhook HTTPS milik perusahaan. Fitur ini
-dikonfigurasi lewat variabel lingkungan, bukan lewat Pengaturan Admin, dan tidak menambah baris
-`settings` maupun migrasi database.
+Transisi status komponen dan kegagalan backup terjadwal dapat dikirim ke endpoint webhook HTTPS
+milik perusahaan. Fitur ini dikonfigurasi lewat variabel lingkungan, bukan lewat Pengaturan Admin,
+dan tidak menambah baris `settings` maupun migrasi database.
 
 | Variabel lingkungan                           | Arti                                        | Bawaan |
 | --------------------------------------------- | ------------------------------------------- | ------ |
@@ -98,24 +98,57 @@ dikonfigurasi lewat variabel lingkungan, bukan lewat Pengaturan Admin, dan tidak
 | `SYSTEM_HEALTH_ALERT_WEBHOOK_SECRET`          | Secret HMAC-SHA256; kosong berarti nonaktif | kosong |
 | `SYSTEM_HEALTH_ALERT_WEBHOOK_TIMEOUT_SECONDS` | Batas waktu kirim, dikunci 1–10 detik       | `10`   |
 
-- Webhook hanya dikirim saat status komponen berubah (memburuk atau pulih), sama seperti notifikasi
-  dalam aplikasi dan email. Status yang tidak berubah tidak dikirim ulang.
+- Webhook status komponen hanya dikirim saat status komponen berubah (memburuk atau pulih), sama
+  seperti notifikasi dalam aplikasi dan email. Status yang tidak berubah tidak dikirim ulang.
+- Kegagalan backup terjadwal dikirim terpisah oleh `SystemHealthBackupFailureNotifier` sebagai event
+  `system_health.backup.failed` setiap kali backup gagal, selama URL dan secret webhook diisi.
+  Event ini terpisah dari `system_health.status.changed`.
 - Pengiriman berjalan di antrean `default` setelah transaksi database selesai. Kegagalan 5xx atau
   koneksi dicoba ulang secara terbatas; kegagalan 4xx tidak dicoba ulang. Kegagalan webhook tidak
   menghalangi notifikasi dalam aplikasi atau email.
 - URL wajib publik, memakai skema **HTTPS** pada port **443**, dan tanpa kredensial di URL. Guard
   SSRF menolak alamat loopback, RFC1918, link-local/metadata cloud, serta port lain. Pengalihan
   (redirect) tidak diikuti dan protokol dikunci ke HTTPS.
-- Header yang dikirim: `Content-Type: application/json`, `X-ERP-Event: system_health.status.changed`,
-  `X-ERP-Delivery-Id`, `X-ERP-Timestamp`, dan `X-ERP-Signature: t=<timestamp>,v1=<hmac-sha256>`.
-  Tanda tangan dihitung atas `"<timestamp>.<body JSON>"` memakai
-  `SYSTEM_HEALTH_ALERT_WEBHOOK_SECRET`. Penerima wajib memverifikasi HMAC secara constant-time dan
-  menolak timestamp yang sudah usang.
+- Header yang dikirim: `Content-Type: application/json`, `X-ERP-Event` (`system_health.status.changed`
+  atau `system_health.backup.failed`), `X-ERP-Delivery-Id`, `X-ERP-Timestamp`, dan
+  `X-ERP-Signature: t=<timestamp>,v1=<hmac-sha256>`. Tanda tangan dihitung atas
+  `"<timestamp>.<body JSON>"` memakai `SYSTEM_HEALTH_ALERT_WEBHOOK_SECRET`. Penerima wajib
+  memverifikasi HMAC secara constant-time dan menolak timestamp yang sudah usang.
 - Payload JSON berisi `event`, `delivery_id`, `timestamp`, `check`, `previous_status`,
   `current_status`, `title`, `message`, dan `occurred_at`. Judul dan pesan sudah disaring dari URL,
-  kredensial, path berkas, alamat IPv4, dan alamat IPv6.
+  kredensial, path berkas, alamat IPv4, dan alamat IPv6. Untuk `system_health.backup.failed`, nilai
+  `check` adalah `backup`, `previous_status` adalah `null`, dan `current_status` adalah `failed`.
 - Pemeriksaan backup memakai nama cek `backup`. Notifikasi kegagalan backup terjadwal tetap
-  ditangani oleh `SystemHealthBackupFailureNotifier` dan tidak diubah pada rilis ini.
+  ditangani oleh `SystemHealthBackupFailureNotifier`; bila webhook dikonfigurasi, notifier juga
+  mengirim event `system_health.backup.failed` tanpa mengubah notifikasi dalam aplikasi dan email.
+
+### Contoh Verifikasi Tanda Tangan Penerima
+
+Gunakan **badan permintaan mentah** (sebelum JSON di-parse), periksa `X-ERP-Timestamp` agar tidak
+lebih tua dari 300 detik, lalu bandingkan HMAC-SHA256 atas `"{timestamp}.{rawBody}"` secara
+constant-time:
+
+```php
+$secret    = (string) getenv('SYSTEM_HEALTH_ALERT_WEBHOOK_SECRET');
+$rawBody   = file_get_contents('php://input');
+$timestamp = (int) ($_SERVER['HTTP_X_ERP_TIMESTAMP'] ?? 0);
+$header    = (string) ($_SERVER['HTTP_X_ERP_SIGNATURE'] ?? '');
+
+preg_match('/^t=(\d+),v1=([a-f0-9]{64})$/', $header, $parts);
+$signedAt  = (int) ($parts[1] ?? 0);
+$provided  = $parts[2] ?? '';
+$expected  = hash_hmac('sha256', $timestamp . '.' . $rawBody, $secret);
+
+$fresh = $timestamp > 0 && abs(time() - $timestamp) <= 300;
+$valid = $fresh && $signedAt === $timestamp && hash_equals($expected, $provided);
+
+if (! $valid) {
+    http_response_code(401);
+    exit;
+}
+
+http_response_code(200); // jawab 2xx secepatnya, proses di antrean
+```
 
 ## Keamanan data
 
