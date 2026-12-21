@@ -106,6 +106,9 @@ const FULL_E2E = [
     '#^database/migrations/#',
     '#^tests/e2e/(helpers|shared-test-factories|global-setup)\.ts$#',
     '#^playwright\.config\.ts$#',
+    // Report route/controller fan out across many report E2E dirs; full E2E is safer.
+    '#^routes/api/reports\.php$#',
+    '#^app/Http/Controllers/ReportController\.php$#',
     // lib/ holds the shared registries too; those are handled by the post-pass (SHARED_FRONTEND_REGISTRY).
     // hooks/<module>/ subfolders map through MODULE_PATTERNS; top-level hooks stay full.
     '#^resources/js/(?:components/(?:common|ui)/|hooks/(?![a-z0-9-]+/)|layouts/|contexts/|types/)#',
@@ -148,6 +151,8 @@ const INFRA_PATTERNS = [
     '#^\.github/#',
     '#^scripts/#',
     '#^docker/#',
+    // Android native project config is mobile-build input, never attestable.
+    '#^android/#',
     '#^docker-compose.*\.ya?ml$#',
     '#^Dockerfile$#',
     '#^bootstrap/#',
@@ -226,6 +231,37 @@ const VERIFIED_FRONTEND_FILE_MAP = [
         'pest_groups' => ['tax', 'coretax-exports'],
         'e2e_dirs' => ['coretax-exports', 'tax-invoices', 'tax-master'],
     ],
+    // Data-migration hook/types are consumed only by data-migration UI and tests.
+    'resources/js/hooks/useDataMigration.ts' => [
+        'pest_groups' => ['data-migration'],
+        'e2e_dirs' => ['data-migration'],
+    ],
+    'resources/js/types/data-migration.ts' => [
+        'pest_groups' => ['data-migration'],
+        'e2e_dirs' => ['data-migration'],
+    ],
+];
+
+// Markdown docs read directly by Pest tests must map before IGNORE_PATTERNS drops docs/ and *.md.
+// Doc-only diffs keep e2e_mode=none.
+const VERIFIED_DOC_FILE_MAP = [
+    'docs/user-guide-data-migration.md' => [
+        'pest_groups' => ['data-migration'],
+        'e2e_dirs' => [],
+    ],
+    'docs/operations/high-availability-blueprint.md' => [
+        'pest_groups' => ['operations'],
+        'e2e_dirs' => [],
+    ],
+    'docs/operations/disaster-recovery-runbook.md' => [
+        'pest_groups' => ['operations'],
+        'e2e_dirs' => [],
+    ],
+];
+
+// Native config with no Pest/E2E coverage; still triggers mobile/native build jobs.
+const NATIVE_CONFIG_ONLY_PATHS = [
+    'android/app/build.gradle' => true,
 ];
 
 // Paths that can change the web/mobile bundle or its build/infra inputs.
@@ -236,6 +272,8 @@ const MODULE_PATTERNS = [
     '#^app/Actions/([A-Za-z0-9]+)/#',
     '#^app/Domain/([A-Za-z0-9]+)/#',
     '#^app/Services/([A-Za-z0-9]+)/#',
+    // Subfolder controllers map by folder name; Api/* keeps basename mapping.
+    '#^app/Http/Controllers/(?!Api/|Concerns/)([A-Za-z0-9]+)/[A-Za-z0-9/]+Controller\.php$#',
     '#^app/Http/Controllers/(?:[A-Za-z]+/)?([A-Za-z0-9]+)Controller\.php$#',
     '#^app/Http/Requests/([A-Za-z0-9]+)/#',
     '#^app/Http/Resources/([A-Za-z0-9]+)/#',
@@ -281,7 +319,8 @@ function slugAliases(string $slug): array
     // Aliases map a source slug to existing Pest groups and/or E2E dirs.
     // Keep entries conservative: only verified groups/E2E dirs belong here.
     $aliases = [
-        // dashboards -> dashboard; recruitment-ui (lang/en/recruitment-ui.json) -> recruitment (same module).
+        // dashboard <-> dashboards; recruitment-ui (lang/en/recruitment-ui.json) -> recruitment (same module).
+        'dashboard' => ['dashboards'],
         'dashboards' => ['dashboard'],
         'recruitment-ui' => ['recruitment'],
         // Banking touches bank reconciliation imports and AP disbursement hardening.
@@ -297,13 +336,19 @@ function slugAliases(string $slug): array
         // PJAP submission is part of Coretax export.
         'pjap' => ['coretax-export', 'coretax-exports', 'portal-banking-hardening'],
         // Customer invoice numbering is shared by sales orders, projects, subscriptions, invoices.
-        'sales' => ['sales-orders', 'projects', 'subscriptions', 'customer-invoices'],
+        'sales' => [
+            'sales-orders', 'projects', 'subscriptions', 'customer-invoices',
+            'sales-quotations', 'sales-returns',
+        ],
         // Treasury service/resources span cash flow forecast, petty cash, advances/claims.
         'treasury' => ['cash-flow-forecast', 'petty-cash', 'treasury-advances-claims'],
         // WMS services (lot/bin allocation, pick waves) are also used by stock flows and POS/manufacturing.
         'wms' => [
             'wms', 'manufacturing', 'goods-receipts', 'delivery-orders', 'pos',
-            'stock-movements', 'stock-transfers', 'stock-adjustments', 'sales-returns', 'supplier-returns',
+            'stock-movements', 'stock-transfers', 'stock-adjustments',
+            'sales-returns', 'supplier-returns',
+            'lot-serial', 'landed-costs', 'reorder-points',
+            'inventory-stocktakes', 'stock-monitor',
         ],
         // WMS barcode/label controllers and route file belong to the shared WMS module.
         'wms-barcode' => ['wms'],
@@ -320,8 +365,8 @@ function slugAliases(string $slug): array
         // Lease contract controller belongs to the Leases module.
         'lease-contract' => ['leases'],
         // GL scale (50M-row GL) route/controller/service and fixtures use the general-ledger group.
-        'accounting' => ['general-ledger'],
-        'gl-scale' => ['general-ledger'],
+        'accounting' => ['general-ledger', 'general-ledger-report'],
+        'gl-scale' => ['general-ledger', 'general-ledger-report'],
         'gl-scale-cursor' => ['general-ledger'],
         'scale' => ['general-ledger'],
         // Scoped API keys live under the Webhooks API Pest group and the admin E2E dir.
@@ -1983,6 +2028,7 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs, arr
     $considered = 0;
     $consideredPaths = [];
     $mobileBuildTouched = false;
+    $nativeConfigOnly = false;
     $aggregatorFiles = [];
     $seederFiles = [];
     $fullTriggerFiles = [];
@@ -1997,7 +2043,15 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs, arr
             continue;
         }
 
-        if (matchesAny($path, IGNORE_PATTERNS)) {
+        if (isset(NATIVE_CONFIG_ONLY_PATHS[$path])) {
+            $nativeConfigOnly = true;
+            $reasons[] = "native_config_only: {$path}";
+
+            continue;
+        }
+
+        $verifiedMap = VERIFIED_FRONTEND_FILE_MAP[$path] ?? VERIFIED_DOC_FILE_MAP[$path] ?? null;
+        if ($verifiedMap === null && matchesAny($path, IGNORE_PATTERNS)) {
             $ignored[] = $path;
 
             continue;
@@ -2029,7 +2083,6 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs, arr
             $mobileBuildTouched = true;
         }
 
-        $verifiedMap = VERIFIED_FRONTEND_FILE_MAP[$path] ?? null;
         $both = matchesAny($path, FULL_BOTH);
         $isFullPest = $both || matchesAny($path, FULL_PEST);
         $isFullE2e = $both || ($verifiedMap === null && matchesAny($path, FULL_E2E));
@@ -2203,8 +2256,16 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs, arr
     sort($pestGroups);
     sort($e2eDirsSelected);
 
-    $tier = tierOf($fullPest, $fullE2e, $pestGroups, $e2eDirsSelected, $mobileBuildTouched, $moduleScoped);
-    $mobileNeeded = $tier !== 'docs' && ($considered === 0 || $mobileBuildTouched);
+    $tier = tierOf(
+        $fullPest,
+        $fullE2e,
+        $pestGroups,
+        $e2eDirsSelected,
+        $mobileBuildTouched,
+        $moduleScoped,
+        $nativeConfigOnly,
+    );
+    $mobileNeeded = $tier !== 'docs' && ($considered === 0 || $mobileBuildTouched || $nativeConfigOnly);
 
     $infra = false;
     foreach ($files as $rawPath) {
@@ -2216,7 +2277,7 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs, arr
         }
     }
 
-    $androidNativeNeeded = false;
+    $androidNativeNeeded = $nativeConfigOnly;
     foreach ($consideredPaths as $consideredPath) {
         if (preg_match(ANDROID_NATIVE_NEEDED_PATTERN, $consideredPath) === 1) {
             $androidNativeNeeded = true;
@@ -2288,15 +2349,26 @@ function mapFiles(string $root, array $files, array $groups, array $e2eDirs, arr
  *  - docs:   nothing resolves to a Pest group or E2E dir (docs, excluded dirs, non-code files)
  *  - module: only affected Pest groups and E2E dirs
  */
-function tierOf(bool $fullPest, bool $fullE2e, array $pestGroups, array $e2eDirs, bool $mobileBuildTouched = false, bool $moduleScoped = false): string
-{
+function tierOf(
+    bool $fullPest,
+    bool $fullE2e,
+    array $pestGroups,
+    array $e2eDirs,
+    bool $mobileBuildTouched = false,
+    bool $moduleScoped = false,
+    bool $nativeConfigOnly = false,
+): string {
     if ($fullPest || $fullE2e) {
         return 'core';
     }
-    if ($pestGroups === [] && $e2eDirs === []) {
+    if ($pestGroups === [] && $e2eDirs === [] && ! $nativeConfigOnly) {
         return 'docs';
     }
     if ($e2eDirs === []) {
+        // Native-only config (no Pest/E2E coverage) stays on the module fast path.
+        if ($nativeConfigOnly && $pestGroups === []) {
+            return 'module';
+        }
         // Pure backend module diffs stay on the fast path (e2e_mode=none).
         if (! $mobileBuildTouched && $moduleScoped && $pestGroups !== []) {
             return 'module';
@@ -2488,6 +2560,58 @@ function runSelfTest(string $root): int
         ],
         ['app/Actions/Accounts/CreateAccount.php', ['pest_has' => 'accounts', 'e2e_has' => 'accounts']],
         ['app/Http/Controllers/SupplierBillController.php', ['pest_has' => 'supplier-bills', 'e2e_has' => 'supplier-bills']],
+        // Subfolder controllers map by folder; Api/* keeps basename mapping.
+        ['app/Http/Controllers/DataMigration/MigrationBatchController.php', [
+            'full_pest' => false,
+            'full_e2e' => false,
+            'tier' => 'module',
+            'attest_tier' => 'module',
+            'e2e_mode' => 'selective',
+            'pest_has' => 'data-migration',
+            'e2e_has' => 'data-migration',
+        ]],
+        ['app/Http/Controllers/DataMigration/CutoverCommitController.php', [
+            'full_pest' => false,
+            'full_e2e' => false,
+            'tier' => 'module',
+            'e2e_mode' => 'selective',
+            'pest_has' => 'data-migration',
+            'e2e_has' => 'data-migration',
+        ]],
+        ['app/Http/Controllers/Api/AuthController.php', [
+            'full_pest' => false,
+            'full_e2e' => false,
+            'tier' => 'module',
+            'e2e_mode' => 'none',
+            'pest_has' => 'auth',
+            'e2e_dirs_empty' => true,
+        ]],
+        // Report route/controller escalate to full E2E while keeping reports Pest group.
+        ['routes/api/reports.php', [
+            'full_pest' => false,
+            'full_e2e' => true,
+            'tier' => 'core',
+            'attest_tier' => 'core_full',
+            'e2e_mode' => 'full',
+            'pest_has' => 'reports',
+        ]],
+        ['app/Http/Controllers/ReportController.php', [
+            'full_pest' => false,
+            'full_e2e' => true,
+            'tier' => 'core',
+            'attest_tier' => 'core_full',
+            'e2e_mode' => 'full',
+            'pest_has' => 'reports',
+        ]],
+        // Backend DashboardController triggers dashboards E2E via bidirectional alias.
+        ['app/Http/Controllers/DashboardController.php', [
+            'full_pest' => false,
+            'full_e2e' => false,
+            'tier' => 'module',
+            'e2e_mode' => 'selective',
+            'pest_has' => 'dashboard',
+            'e2e_has' => 'dashboards',
+        ]],
         ['app/Actions/Reports/SalesReportAction.php', ['full_pest' => true, 'full_e2e' => true]],
         ['app/Actions/AccountingPosting/PostJournal.php', ['full_pest' => true, 'full_e2e' => true]],
         ['app/Actions/Concerns/InteractsWithExportableQuery.php', ['full_pest' => true, 'full_e2e' => true]],
@@ -2533,6 +2657,27 @@ function runSelfTest(string $root): int
         ['resources/js/hooks/useApproveCoretaxTemplateU6.ts', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'pest_has' => 'tax']],
         ['resources/js/hooks/useCoretaxExportTemplates.ts', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'pest_has' => 'tax']],
         ['resources/js/types/tax.ts', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'selective', 'pest_has_all' => ['tax', 'coretax-exports'], 'e2e_has_all' => ['coretax-exports', 'tax-invoices', 'tax-master']]],
+        // Data-migration hook/types map narrowly to data-migration.
+        ['resources/js/hooks/useDataMigration.ts', [
+            'full_pest' => false,
+            'full_e2e' => false,
+            'tier' => 'module',
+            'attest_tier' => 'module',
+            'e2e_mode' => 'selective',
+            'pest_has' => 'data-migration',
+            'e2e_has' => 'data-migration',
+            'mobile_needed' => true,
+        ]],
+        ['resources/js/types/data-migration.ts', [
+            'full_pest' => false,
+            'full_e2e' => false,
+            'tier' => 'module',
+            'attest_tier' => 'module',
+            'e2e_mode' => 'selective',
+            'pest_has' => 'data-migration',
+            'e2e_has' => 'data-migration',
+            'mobile_needed' => true,
+        ]],
         ['resources/js/hooks/useCrudPage.ts', ['full_pest' => false, 'full_e2e' => true, 'tier' => 'core', 'attest_tier' => 'core_full']],
         ['resources/js/types/user.ts', ['full_pest' => false, 'full_e2e' => true, 'tier' => 'core', 'attest_tier' => 'core_full']],
         // Dedicated module-scoped hook subfolders map like components/<module>/.
@@ -2545,10 +2690,68 @@ function runSelfTest(string $root): int
         ['resources/js/route-modules/modules/billing.tsx', ['full_pest' => true, 'full_e2e' => true]],
         ['tests/e2e/misc/i18n-shell-id.spec.ts', ['full_pest' => false, 'full_e2e' => false, 'e2e_has' => 'misc']],
         ['resources/js/pages/dashboards/index.tsx', ['pest_has' => 'dashboard', 'e2e_has' => 'dashboards']],
+        // Sales alias includes quotations and returns.
+        ['app/Actions/Sales/CreateSalesOrder.php', [
+            'full_pest' => false,
+            'full_e2e' => false,
+            'tier' => 'module',
+            'e2e_mode' => 'selective',
+            'pest_has_all' => ['sales-quotations', 'sales-returns'],
+            'e2e_has_all' => ['sales-quotations', 'sales-returns'],
+        ]],
+        // WMS alias includes lot/serial, landed cost, reorder point, stocktake, stock monitor.
+        ['app/Services/Wms/PlanWarehousePickTasksService.php', [
+            'e2e_has_all' => [
+                'lot-serial', 'landed-costs', 'reorder-points',
+                'inventory-stocktakes', 'stock-monitor',
+            ],
+            'pest_has_all' => ['inventory-stocktakes', 'stock-monitor'],
+        ]],
+        // android/app/build.gradle is native-only: no Pest/E2E, but mobile/native build runs.
+        ['android/app/build.gradle', [
+            'full_pest' => false,
+            'full_e2e' => false,
+            'tier' => 'module',
+            'attest_tier' => 'infra',
+            'attest_e2e_mode' => 'none',
+            'e2e_mode' => 'none',
+            'mobile_needed' => true,
+            'android_native_needed' => true,
+            'pest_groups_exact' => [],
+            'e2e_dirs_empty' => true,
+        ]],
         ['tests/e2e/social-login/x.spec.ts', ['full_e2e' => false]],
         ['app/Console/Commands/Foo.php', ['full_pest' => true, 'full_e2e' => true]],
         // Tier summary (issue #827): docs / module / core.
         ['docs/ci/x.md', ['tier' => 'docs', 'e2e_mode' => 'none', 'mobile_needed' => false]],
+        // Pest-checked markdown docs map to their Pest groups before ignore; E2E stays none.
+        ['docs/user-guide-data-migration.md', [
+            'full_pest' => false,
+            'full_e2e' => false,
+            'tier' => 'module',
+            'e2e_mode' => 'none',
+            'mobile_needed' => false,
+            'pest_has' => 'data-migration',
+            'e2e_dirs_empty' => true,
+        ]],
+        ['docs/operations/high-availability-blueprint.md', [
+            'full_pest' => false,
+            'full_e2e' => false,
+            'tier' => 'module',
+            'e2e_mode' => 'none',
+            'mobile_needed' => false,
+            'pest_has' => 'operations',
+            'e2e_dirs_empty' => true,
+        ]],
+        ['docs/operations/disaster-recovery-runbook.md', [
+            'full_pest' => false,
+            'full_e2e' => false,
+            'tier' => 'module',
+            'e2e_mode' => 'none',
+            'mobile_needed' => false,
+            'pest_has' => 'operations',
+            'e2e_dirs_empty' => true,
+        ]],
         ['app/Actions/Accounts/CreateAccount.php', ['tier' => 'module', 'e2e_mode' => 'selective']],
         ['app/Support/Foo.php', ['tier' => 'core', 'e2e_mode' => 'full']],
         // Code change that resolves to no E2E dir escalates to core (conservative).
@@ -2589,12 +2792,52 @@ function runSelfTest(string $root): int
         ['app/Http/Controllers/TelemetryStatus/TelemetryStatusController.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'none', 'pest_has' => 'telemetry-status', 'e2e_dirs_empty' => true]],
         // Telemetry exporter config stays core_full (not additive).
         ['config/opentelemetry.php', ['full_pest' => true, 'full_e2e' => true, 'tier' => 'core', 'attest_tier' => 'core_full']],
-        // Scale / gl-scale maps to the existing general-ledger group (pure backend fast path).
-        ['routes/api/gl-scale.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'none', 'pest_has' => 'general-ledger', 'e2e_dirs_empty' => true]],
-        ['app/Http/Controllers/Accounting/GlScaleCursorController.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'none', 'pest_has' => 'general-ledger', 'e2e_dirs_empty' => true]],
-        ['app/Services/Accounting/GlPeriodicBalanceRollupService.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'none', 'pest_has' => 'general-ledger', 'e2e_dirs_empty' => true]],
-        ['tests/Feature/Scale/GlPeriodicRollupAndKeysetCursorTest.php', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'none', 'pest_has' => 'general-ledger', 'e2e_dirs_empty' => true]],
-        ['tests/Fixtures/Scale/sample.json', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'none', 'pest_has' => 'general-ledger', 'e2e_dirs_empty' => true]],
+        // Scale / gl-scale maps to general-ledger + general-ledger-report E2E.
+        ['routes/api/gl-scale.php', [
+            'full_pest' => false,
+            'full_e2e' => false,
+            'tier' => 'module',
+            'attest_tier' => 'module',
+            'e2e_mode' => 'selective',
+            'pest_has' => 'general-ledger',
+            'e2e_has' => 'general-ledger-report',
+        ]],
+        ['app/Http/Controllers/Accounting/GlScaleCursorController.php', [
+            'full_pest' => false,
+            'full_e2e' => false,
+            'tier' => 'module',
+            'attest_tier' => 'module',
+            'e2e_mode' => 'selective',
+            'pest_has' => 'general-ledger',
+            'e2e_has' => 'general-ledger-report',
+        ]],
+        ['app/Services/Accounting/GlPeriodicBalanceRollupService.php', [
+            'full_pest' => false,
+            'full_e2e' => false,
+            'tier' => 'module',
+            'attest_tier' => 'module',
+            'e2e_mode' => 'selective',
+            'pest_has' => 'general-ledger',
+            'e2e_has' => 'general-ledger-report',
+        ]],
+        ['tests/Feature/Scale/GlPeriodicRollupAndKeysetCursorTest.php', [
+            'full_pest' => false,
+            'full_e2e' => false,
+            'tier' => 'module',
+            'attest_tier' => 'module',
+            'e2e_mode' => 'none',
+            'pest_has' => 'general-ledger',
+            'e2e_dirs_empty' => true,
+        ]],
+        ['tests/Fixtures/Scale/sample.json', [
+            'full_pest' => false,
+            'full_e2e' => false,
+            'tier' => 'module',
+            'attest_tier' => 'module',
+            'e2e_mode' => 'none',
+            'pest_has' => 'general-ledger',
+            'e2e_dirs_empty' => true,
+        ]],
         // Manufacturing subfolders, outputs lang file, and drop-in demo seeders map to manufacturing.
         ['lang/en/manufacturing-outputs.json', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'manufacturing', 'e2e_has' => 'manufacturing']],
         ['lang/id/manufacturing-outputs.json', ['full_pest' => false, 'full_e2e' => false, 'tier' => 'module', 'attest_tier' => 'module', 'e2e_mode' => 'selective', 'pest_has' => 'manufacturing', 'e2e_has' => 'manufacturing']],
@@ -2931,7 +3174,19 @@ PHP;
     $addRepoCase('attest infra compose', ['docker-compose.yml'], ['docker-compose.yml' => 'M'], $validHead, ['attest_tier' => 'infra']);
     $addRepoCase('attest infra testcase', ['tests/TestCase.php'], ['tests/TestCase.php' => 'M'], $validHead, ['attest_tier' => 'infra']);
     $addRepoCase('attest module backend', [$moduleAction], [$moduleAction => 'M'], $validHead, ['tier' => 'module', 'attest_tier' => 'module', 'attest_e2e_mode' => 'selective', 'android_native_needed' => false]);
-    $addRepoCase('android native manifest needs native', ['android/app/src/main/AndroidManifest.xml'], ['android/app/src/main/AndroidManifest.xml' => 'M'], $validHead, ['android_native_needed' => true, 'attest_tier' => 'core_full']);
+    $addRepoCase(
+        'android native manifest needs native',
+        ['android/app/src/main/AndroidManifest.xml'],
+        ['android/app/src/main/AndroidManifest.xml' => 'M'],
+        $validHead,
+        [
+            'android_native_needed' => true,
+            'attest_tier' => 'infra',
+            'full_pest' => true,
+            'full_e2e' => true,
+            'tier' => 'core',
+        ],
+    );
     $addRepoCase('package json infra and native', ['package.json'], ['package.json' => 'M'], $validHead, ['attest_tier' => 'infra', 'android_native_needed' => true]);
     $addRepoCase('core additive new table migration', [$moduleAction, 'database/migrations/2027_05_01_000001_create_self_test_widgets_table.php'], [$moduleAction => 'A', 'database/migrations/2027_05_01_000001_create_self_test_widgets_table.php' => 'A'], $validHead, ['tier' => 'core', 'attest_tier' => 'core_additive', 'attest_e2e_mode' => 'selective', 'pest_has' => 'migrations', 'pest_has_all' => ['migrations', 'ulid', 'demo-integrity']]);
     $addRepoCase('core additive requires explicit name-status', [$moduleAction, 'database/migrations/2027_05_01_000001_create_self_test_widgets_table.php'], [$moduleAction => 'A', 'database/migrations/2027_05_01_000001_create_self_test_widgets_table.php' => 'A'], $validHead, ['attest_tier' => 'core_full'], ['name_status_provided' => false]);
