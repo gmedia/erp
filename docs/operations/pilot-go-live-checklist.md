@@ -1,6 +1,6 @@
-# Checklist Pilot Go-Live On-Premise (`v3.3.0`)
+# Checklist Pilot Go-Live On-Premise (`v3.4.0`)
 
-Checklist operasional ringkas untuk instalasi pilot/produksi baru ERP on-premise. Berlaku untuk pilot go-live sejak rilis target `v3.3.0` (status tag mengikuti proses rilis; checklist ini tidak mengandaikan tag sudah tersedia). Jalankan berurutan dan simpan bukti (keluaran perintah, tangkapan layar, atau checksum) di tiket operasi.
+Checklist operasional ringkas untuk instalasi pilot/produksi baru ERP on-premise. Berlaku untuk pilot go-live sejak rilis target `v3.4.0` (status tag mengikuti proses rilis; checklist ini tidak mengandaikan tag sudah tersedia). Jalankan berurutan dan simpan bukti (keluaran perintah, tangkapan layar, atau checksum) di tiket operasi.
 
 > Jangan pernah menyalin isi `.env.production` atau rahasia apa pun ke tiket, log, atau repositori.
 
@@ -8,6 +8,7 @@ Berkas terkait:
 
 - [Instalasi Produksi On-Premise](./on-premise-production-install.md)
 - [Upgrade Rolling dan Rollback On-Premise](./on-premise-upgrade-rollback.md)
+- [Panduan Upgrade v3.3 → v3.4](../upgrade/v3.3-to-v3.4.md)
 - [Panduan Upgrade v3.2 → v3.3](../upgrade/v3.2-to-v3.3.md)
 - [Runbook Disaster Recovery](./disaster-recovery-runbook.md)
 - [Panduan Migrasi Data (Cutover Terpandu)](../user-guide-data-migration.md)
@@ -116,7 +117,7 @@ Berkas terkait:
 
 - [ ] Konfirmasi urutan transisi: setelah bootstrap → `blocked` (`company_profile` failed, `cutover_migration` warning, sisanya `ok`); setelah logo diunggah → `attention`; setelah cutover di-commit → `ready` (8/8 `ok`).
 - [ ] Catat sign-off di tiket operasi: tanggal, penanggung jawab, status keseluruhan, skor (`x/8`), dan alasan bila ada `warning` yang diterima (mis. cutover tidak dipakai).
-- [ ] Opsional, aktifkan webhook peringatan HTTPS eksternal lewat env `SYSTEM_HEALTH_ALERT_WEBHOOK_URL`, `SYSTEM_HEALTH_ALERT_WEBHOOK_SECRET`, dan `SYSTEM_HEALTH_ALERT_WEBHOOK_TIMEOUT_SECONDS` (default `10`, rentang `1–10`). URL wajib publik, berskema `HTTPS`, port `443`, tanpa kredensial; guard SSRF menolak loopback, RFC1918, link-local/metadata cloud, dan port lain. Webhook hanya dikirim saat transisi status melalui antrean `default` dan kegagalannya tidak menghalangi notifikasi in-app/email; cek backup memakai nama `backup` dan `SystemHealthBackupFailureNotifier` tetap menangani kegagalan backup terjadwal.
+- [ ] Opsional, aktifkan webhook peringatan HTTPS eksternal lewat env `SYSTEM_HEALTH_ALERT_WEBHOOK_URL`, `SYSTEM_HEALTH_ALERT_WEBHOOK_SECRET`, dan `SYSTEM_HEALTH_ALERT_WEBHOOK_TIMEOUT_SECONDS` (default `10`, rentang `1–10`). URL wajib publik, berskema `HTTPS`, port `443`, tanpa kredensial; guard SSRF menolak loopback, RFC1918, link-local/metadata cloud, dan port lain. Webhook status komponen dikirim saat transisi status melalui antrean `default`; kegagalan backup terjadwal juga mengirim event `system_health.backup.failed` bila URL dan secret diisi (lihat [panduan upgrade v3.3 → v3.4](../upgrade/v3.3-to-v3.4.md)); kegagalannya tidak menghalangi notifikasi in-app/email. Cek backup memakai nama `backup`. Verifikasi tanda tangan HMAC-SHA256 `X-ERP-Signature` di penerima; contoh PHP ada di [panduan kesehatan sistem](../user-guide-system-health.md).
 - [ ] Pasang monitor eksternal di luar server ERP (mis. Uptime Kuma) yang memeriksa `/up` secara berkala dan mengirim peringatan bila aplikasi tidak merespons; webhook kesehatan sistem tidak dapat mengirim peringatan bila aplikasi, antrean, scheduler, atau MariaDB mati.
 
 ## 7. Backup/Restore Drill & Kesiapan Rollback
