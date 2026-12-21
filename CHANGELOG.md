@@ -7,6 +7,40 @@ Semua perubahan penting pada produk ERP ini dicatat di berkas ini. Format mengik
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-21
+
+Rilis minor `v3.4.0` menggabungkan patch keamanan `phpseclib/phpseclib` `4.0.5`, webhook kegagalan backup terjadwal `system_health.backup.failed`, kebersihan build kontainer (`.dockerignore` + layer Dockerfile lebih ramping), pembersihan drift Prettier, dan percepatan CI/test. **Tanpa migrasi database baru dari `v3.3.0`**: `373` migrasi tetap (`0` migrasi baru), tanpa route/controller/model/menu/izin/seeder/factory/panduan baru — upgrade drop-in dari `v3.3.0`. Baseline empiris: `160` berkas route API, `305` controller, `299` model (`288` tingkat atas), `212` kelas model ber-ULID (`213` berkas termasuk trait), `135` seeder, `180` factory, `207` entri menu, `635` izin, `97` panduan pengguna, `224` halaman React (`228` berkas total), `302` tabel aktif hasil seed, `6` skema XSD Coretax `v2026.1`, `3` skenario `k6`, `1.171` berkas `*Test.php` (`+0` sejak `v3.3.0`; `1.179` berkas PHP di `tests/Feature` + `tests/Unit`, `12` shard), `19` berkas unit test frontend, dan `333` spec Playwright web aktif CI (`163` direktori aktif dari `164`; `335` berkas spec total; `10` shard time-balanced). Baseline `main @ ee9426635` (`19` berkas, `+2.503 / -1.574` sejak `v3.3.0` `b94ba4776`). Audit dependensi: `npm audit --audit-level=low` `0 vulnerabilities`; `composer audit --locked` `0` advisory. Panduan upgrade: [docs/upgrade/v3.3-to-v3.4.md](./docs/upgrade/v3.3-to-v3.4.md). Issue rilis: [#1870](https://github.com/gmedia/erp/issues/1870).
+
+### Security
+
+- **Patch `phpseclib/phpseclib` `4.0.4 → 4.0.5`** ([#1866](https://github.com/gmedia/erp/pull/1866)): menutup `5` advisory keamanan termasuk HIGH `GHSA-r4vx-8c4x-f5m8`; `composer.lock` diperbarui, tanpa perubahan kode aplikasi.
+
+### Added
+
+- **Webhook kegagalan backup terjadwal `system_health.backup.failed`** ([#1862](https://github.com/gmedia/erp/pull/1862)): `SystemHealthBackupFailureNotifier` mengirim `DispatchSystemHealthWebhookJob` (`event='system_health.backup.failed'`, cek `backup`, `previous_status=null`, `current_status=failed`) bila `SYSTEM_HEALTH_ALERT_WEBHOOK_URL` dan `SYSTEM_HEALTH_ALERT_WEBHOOK_SECRET` diisi; pengiriman di antrean `default`, `try/catch` terisolasi, URL/secret tidak diserialisasi; contoh verifikasi HMAC-SHA256 PHP di [docs/user-guide-system-health.md](./docs/user-guide-system-health.md); `SystemHealthWebhookTest` diperluas.
+
+### Changed / Operations
+
+- **Kebersihan kontainer** ([#1864](https://github.com/gmedia/erp/pull/1864)): root `.dockerignore` baru, layer `docker/dist/http/Dockerfile` dioptimalkan (dependency Composer/npm terpisah + cache), label `maintainer` bermerek dihapus dari `docker/dist/base/Dockerfile`.
+- **Pembersihan drift Prettier** ([#1863](https://github.com/gmedia/erp/pull/1863)): format `BpaRuleDialog.tsx`, `pages/bpa-rules/index.tsx`, dan `pages/emeterai/index.tsx` diselaraskan tanpa perubahan perilaku.
+- **Percepatan CI & test:**
+  - `release.yml` melewati rebuild base image bila hash ber-salt mingguan + Dockerfile sudah ada di GHCR; rebuild mingguan tetap berjalan dan `rebuild_base=true` memaksa rebuild (`#1849`).
+  - Mapping `scripts/ci/affected-tests.php` dipersempit dan shard E2E kosong diperbaiki (`#1850`).
+  - `RefreshDatabaseSeededOnce` pada tiga test laporan keuangan (`PerBranchFinancialReportTest` `797.77s → 42.34s` di CI) dan `MultiEntityDemoSeederTest` (`599.28s → 413.72s` lokal) (`#1852`, `#1867`).
+  - Guard cepat `check:data-migration-wording` diekstrak ke `scripts/check-data-migration-wording.mjs` dan `worker-attest.sh` disinkronkan (`#1853`).
+  - Refresh `tests/.pest/shards.json` (`1.171/1.171` kelas, LPT max `830.36s → 450.42s`, `-45.8%`) (`#1855`) dan `tests/.e2e/shards.json` (`333/333` spec, stddev `28.3s → 0.4s`) (`#1861`).
+  - `Run Duster` dibatasi ke berkas PHP yang berubah + fallback cache lint; `Quality checks via Sail` turun `18m53s → 3m21s` pada `#1869` (`#1869`).
+- **Android**: `android/app/build.gradle` `versionCode 19`, `versionName "3.4.0"`.
+- **Image produksi**: default `APP_IMAGE` pada `docker/compose/docker-compose.prod.yml` (5 service aplikasi) naik ke `ghcr.io/gmedia/erp/app:v3.4.0`; `.env.production.example` memakai placeholder netral `registry.example.com/erp/app:v3.4.0`.
+
+### Upgrade Notes
+
+- **Drop-in dari `v3.3.0`:** `0` migrasi database baru (`373` migrasi tetap), `0` perubahan `.env` wajib, dan `0` izin/menu/model/controller/route/seeder baru. `php artisan migrate --force` aman dijalankan (no-op). `SYSTEM_HEALTH_ALERT_WEBHOOK_*` tidak berubah dari `v3.3.0`.
+- **Jalur yang disarankan (stack produksi Docker Compose):** `bash scripts/ops/upgrade-onprem.sh --to registry.example.com/erp/app:v3.4.0 --env-file .env.production` (tambahkan `--dry-run` untuk validasi tanpa mutasi).
+- **Build aset wajib diulang** (`npm ci && npm run build`) mengikuti lockfile; tidak ada perubahan fungsional UI pada rilis ini.
+- **Webhook kegagalan backup (opsional):** bila `SYSTEM_HEALTH_ALERT_WEBHOOK_URL`/`SYSTEM_HEALTH_ALERT_WEBHOOK_SECRET` sudah diisi sejak `v3.3.0`, kegagalan backup terjadwal kini mengirim event `system_health.backup.failed`; tidak ada env baru.
+- **Panduan lengkap:** [docs/upgrade/v3.3-to-v3.4.md](./docs/upgrade/v3.3-to-v3.4.md).
+
 ## [3.3.0] - 2026-12-21
 
 Rilis minor `v3.3.0` adalah **Faster Cutover & Unattended Ops**: menggabungkan paket ZIP templat cutover dan API referensi cabang/gudang, switch baris ilustrasi serta panel Referensi Cabang & Gudang di wizard cutover, webhook peringatan HTTPS eksternal untuk kesehatan sistem, dan peringatan split-brain upgrade yang melaporkan `APP_IMAGE` aktual. **Tanpa migrasi database baru dari `v3.2.1` maupun `v3.2.0`**: `373` migrasi tetap (`0` migrasi baru), tanpa berkas route/controller/model/menu/izin/seeder/factory/panduan baru — upgrade drop-in dari `v3.2.1` atau `v3.2.0`. Dua endpoint baru ditambahkan di dalam `routes/api/data-migration.php` (`GET /api/data-migration/templates/{sourceSystem}/bundle` dan `GET /api/data-migration/references`), sehingga tetap `160` berkas route API. Baseline empiris: `305` controller, `299` model (`288` tingkat atas), `212` kelas model ber-ULID (`213` berkas termasuk trait), `135` seeder, `180` factory, `207` entri menu, `635` izin, `97` panduan pengguna, `224` halaman React (`228` berkas total), `302` tabel aktif hasil seed, `6` skema XSD Coretax `v2026.1`, `3` skenario `k6`, `1.171` berkas `*Test.php` (`+3`: `CutoverTemplateBundleAndReferencesTest.php`, `SystemHealthWebhookTest.php`, `CutoverEntityOrderParityTest.php`; `1.179` berkas PHP di `tests/Feature` + `tests/Unit`, `12` shard), `19` berkas unit test frontend, dan `333` spec Playwright web aktif CI (`163` direktori aktif dari `164`; `335` berkas spec total; `10` shard time-balanced). Baseline `main @ 75189b162` (`25` berkas, `+2.641 / -126` sejak `v3.2.1` `febec754f`). Audit dependensi: `npm audit --audit-level=low` `0 vulnerabilities`; `composer audit --locked` `0` advisory. Panduan upgrade: [docs/upgrade/v3.2-to-v3.3.md](./docs/upgrade/v3.2-to-v3.3.md). Issue rilis: [#1844](https://github.com/gmedia/erp/issues/1844).
