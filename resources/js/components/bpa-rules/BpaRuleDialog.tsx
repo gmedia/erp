@@ -96,7 +96,7 @@ type ConditionRow = { field: string; operator: string; value: string };
 interface BpaRuleDialogProps { entity: BpaRule | null; catalog: BpaCatalog; isSaving: boolean; onClose: () => void; onSubmit: (payload: BpaRulePayload) => void; }
 
 // prettier-ignore
-export function BpaRuleDialog({ entity, catalog, isSaving, onClose, onSubmit }: Readonly<BpaRuleDialogProps>) {
+function BpaRuleDialog({ entity, catalog, isSaving, onClose, onSubmit }: Readonly<BpaRuleDialogProps>) {
     const { t } = useTranslation();
     const ui = (key: string, params?: Record<string, string>) => bpaText(t, key, params);
     const root = entity?.conditions_json;
@@ -224,3 +224,5 @@ export function BpaRuleDialog({ entity, catalog, isSaving, onClose, onSubmit }: 
         </Dialog>
     );
 }
+
+export { BpaRuleDialog };
