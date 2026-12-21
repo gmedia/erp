@@ -71,6 +71,25 @@ export interface MigrationPresetCatalog {
     entity_types: MigrationEntityOption[];
 }
 
+export interface MigrationBranchReference {
+    id: number;
+    ulid: string;
+    name: string;
+}
+
+export interface MigrationWarehouseReference {
+    id: number;
+    ulid: string;
+    code: string | null;
+    name: string;
+    branch_id: number | null;
+}
+
+export interface MigrationReferencesResponse {
+    branches: MigrationBranchReference[];
+    warehouses: MigrationWarehouseReference[];
+}
+
 export interface MigrationAutoMap {
     mapping: Record<string, string>;
     unmapped_headers: string[];
