@@ -29,12 +29,12 @@ dan hanya mengizinkan commit bila semua baris valid, jurnal seimbang (Dr = Cr) d
 
 ## Akses & Izin
 
-| Izin | Fungsi |
-|---|---|
-| `data_migration` | Membuka halaman, melihat daftar batch, baris staging, dan laporan dry-run |
-| `data_migration.create` | Membuat batch, mengubah pemetaan, staging, dan menjalankan dry-run |
-| `data_migration.commit` | Melakukan commit cutover |
-| `data_migration.rollback` | Melakukan rollback cutover |
+| Izin                      | Fungsi                                                                    |
+| ------------------------- | ------------------------------------------------------------------------- |
+| `data_migration`          | Membuka halaman, melihat daftar batch, baris staging, dan laporan dry-run |
+| `data_migration.create`   | Membuat batch, mengubah pemetaan, staging, dan menjalankan dry-run        |
+| `data_migration.commit`   | Melakukan commit cutover                                                  |
+| `data_migration.rollback` | Melakukan rollback cutover                                                |
 
 Semua endpoint membatasi data pada **perusahaan aktif**. Batch milik perusahaan lain tidak muncul di daftar dan
 ditolak dengan 403 `company.scope_forbidden` bila diakses lewat URL. URL batch memakai ULID, bukan nomor urut.
@@ -43,8 +43,8 @@ ditolak dengan 403 `company.scope_forbidden` bila diakses lewat URL. URL batch m
 
 ## Menu & Navigasi
 
-| Menu | URL | Fungsi |
-|---|---|---|
+| Menu         | URL                        | Fungsi                                   |
+| ------------ | -------------------------- | ---------------------------------------- |
 | Migrasi Data | `/settings/data-migration` | Daftar batch dan wizard cutover terpandu |
 
 Membuka batch menambahkan parameter `?batch=<ULID>` pada URL sehingga tautan dapat dibagikan ke rekan kerja yang
@@ -54,21 +54,21 @@ memiliki izin dan perusahaan aktif yang sama.
 
 ## Sistem Sumber & Jenis Data
 
-| Sistem sumber | Keterangan |
-|---|---|
-| Accurate Online / Accurate 5 | Ekspor master, saldo awal, dan dokumen terbuka dari Accurate |
-| Mekari Jurnal | Ekspor kontak, akun, dan saldo awal dari Mekari Jurnal |
-| Odoo 16-18 | Ekspor standar partner, produk, akun, dan persediaan |
-| Excel / CSV standar | Templat kolom baku untuk spreadsheet yang Anda siapkan sendiri |
+| Sistem sumber                | Keterangan                                                     |
+| ---------------------------- | -------------------------------------------------------------- |
+| Accurate Online / Accurate 5 | Ekspor master, saldo awal, dan dokumen terbuka dari Accurate   |
+| Mekari Jurnal                | Ekspor kontak, akun, dan saldo awal dari Mekari Jurnal         |
+| Odoo 16-18                   | Ekspor standar partner, produk, akun, dan persediaan           |
+| Excel / CSV standar          | Templat kolom baku untuk spreadsheet yang Anda siapkan sendiri |
 
-| Jenis data | Kelompok | Catatan |
-|---|---|---|
-| Pelanggan, Pemasok, Produk | Data master | Di-commit per batch; tanpa dampak buku besar |
-| Saldo awal buku besar | Keuangan | Satu baris per akun dan cabang (debit/kredit) |
-| Faktur piutang terbuka | Keuangan | Satu dokumen per baris dengan sisa tagihan |
-| Tagihan utang terbuka | Keuangan | Satu dokumen per baris dengan sisa tagihan |
-| Persediaan awal | Keuangan | Per produk, gudang, jumlah, dan biaya satuan |
-| Aset tetap | Keuangan | Register aset dengan biaya perolehan dan akumulasi penyusutan |
+| Jenis data                 | Kelompok    | Catatan                                                       |
+| -------------------------- | ----------- | ------------------------------------------------------------- |
+| Pelanggan, Pemasok, Produk | Data master | Di-commit per batch; tanpa dampak buku besar                  |
+| Saldo awal buku besar      | Keuangan    | Satu baris per akun dan cabang (debit/kredit)                 |
+| Faktur piutang terbuka     | Keuangan    | Satu dokumen per baris dengan sisa tagihan                    |
+| Tagihan utang terbuka      | Keuangan    | Satu dokumen per baris dengan sisa tagihan                    |
+| Persediaan awal            | Keuangan    | Per produk, gudang, jumlah, dan biaya satuan                  |
+| Aset tetap                 | Keuangan    | Register aset dengan biaya perolehan dan akumulasi penyusutan |
 
 Setiap preset mengenali judul kolom berbahasa Indonesia maupun Inggris. Kolom yang tidak dikenali tetap bisa
 dipetakan manual pada langkah **Pemetaan**.
@@ -80,9 +80,9 @@ dipetakan manual pada langkah **Pemetaan**.
 1. Pilih **Sistem sumber** pada daftar pilihan tunggal.
 2. Pilih **Data yang dimigrasikan**. Pratinjau menampilkan kolom yang dikenali dan field wajibnya.
 3. Siapkan templat bila perlu:
-   - **Sertakan baris contoh** (switch, default nonaktif) menambahkan satu baris contoh netral ke unduhan templat tunggal maupun paket ZIP. Matikan untuk berkas header saja.
-   - Setelah jenis data dipilih, klik **Unduh CSV** atau **Unduh XLSX** untuk templat tunggal.
-   - Klik **Unduh Paket ZIP (CSV)** atau **Unduh Paket ZIP (XLSX)** kapan saja, bahkan sebelum jenis data dipilih. Paket berisi delapan templat berurutan `01`–`08` beserta `README.txt`; impor `04-gl_opening_balances` sebelum `05`–`08`.
+    - **Sertakan baris ilustrasi** (switch, default nonaktif) menambahkan satu baris ilustrasi netral ke unduhan templat tunggal maupun paket ZIP. Matikan untuk berkas header saja.
+    - Setelah jenis data dipilih, klik **Unduh CSV** atau **Unduh XLSX** untuk templat tunggal.
+    - Klik **Unduh Paket ZIP (CSV)** atau **Unduh Paket ZIP (XLSX)** kapan saja, bahkan sebelum jenis data dipilih. Paket berisi delapan templat berurutan `01`–`08` beserta `README.txt`; impor `04-gl_opening_balances` sebelum `05`–`08`.
 4. Buka panel **Referensi Cabang & Gudang** untuk melihat cabang dan gudang yang dapat diakses pada perusahaan aktif. Gunakan tombol salin untuk menyalin **ULID** atau **ID** cabang dan **kode gudang** ke `branch_code`/`warehouse_code`. Gudang tanpa kode ditandai **Kode belum diisi**.
 5. Isi **Nama batch** (opsional) agar mudah dikenali di daftar.
 6. Klik **Pilih spreadsheet**. Berkas diunggah per potongan ke server; progres terlihat selama pengunggahan.
@@ -103,10 +103,10 @@ lain atau **Tidak dipetakan**. Field **Wajib** yang belum dipetakan menahan tomb
 Staging membaca berkas per 1.000 baris, menormalkan nilai, dan memvalidasi setiap baris. Rumus pada sel
 (`=`, `+`, `-`, `@`) dinetralkan dan tidak pernah dievaluasi. Hasilnya:
 
-| Indikator | Arti |
-|---|---|
-| Total baris | Seluruh baris data pada berkas |
-| Baris valid | Lolos validasi dan siap direkonsiliasi |
+| Indikator         | Arti                                                                        |
+| ----------------- | --------------------------------------------------------------------------- |
+| Total baris       | Seluruh baris data pada berkas                                              |
+| Baris valid       | Lolos validasi dan siap direkonsiliasi                                      |
 | Baris tidak valid | Memiliki kesalahan; ditampilkan per field pada tabel **Kesalahan validasi** |
 
 Gunakan filter **Semua / Valid / Tidak valid** untuk menelusuri baris. Perbaiki berkas sumber, lalu pilih
@@ -128,14 +128,14 @@ antara buku besar dengan subledger.
 
 ### Gerbang commit
 
-| Syarat | Alasan pemblokiran bila gagal |
-|---|---|
-| Tidak ada baris bermasalah | `batch_validation_failed` |
+| Syarat                                          | Alasan pemblokiran bila gagal                                |
+| ----------------------------------------------- | ------------------------------------------------------------ |
+| Tidak ada baris bermasalah                      | `batch_validation_failed`                                    |
 | Tahun fiskal terbuka dan periode tidak terkunci | `fiscal_year_closed`, `period_locked`, `fiscal_year_missing` |
-| Jurnal seimbang (Dr = Cr) di setiap cabang | `unbalanced`, `unbalanced_branch` |
-| 39900 bernilai 0,00 di setiap cabang | `clearing_39900_nonzero` |
-| Saldo buku besar sama dengan subledger | `subledger_tie_out_mismatch` |
-| Akun kontrol dan akun 39900 terkonfigurasi | `control_account_missing`, `clearing_account_missing` |
+| Jurnal seimbang (Dr = Cr) di setiap cabang      | `unbalanced`, `unbalanced_branch`                            |
+| 39900 bernilai 0,00 di setiap cabang            | `clearing_39900_nonzero`                                     |
+| Saldo buku besar sama dengan subledger          | `subledger_tie_out_mismatch`                                 |
+| Akun kontrol dan akun 39900 terkonfigurasi      | `control_account_missing`, `clearing_account_missing`        |
 
 Selesaikan alasan pemblokiran, staging ulang berkas yang sudah diperbaiki, lalu jalankan dry-run lagi.
 
@@ -157,9 +157,9 @@ dibalik otomatis dan batch berstatus **Gagal**; buat batch baru untuk mengulang.
 
 Rollback tersedia untuk batch berstatus **Sudah di-commit** dan memerlukan izin `data_migration.rollback`.
 
-| Tingkat | Yang terjadi |
-|---|---|
-| Tingkat 1: pemeriksaan keamanan | Ditolak (422) bila periode fiskal yang memuat jurnal saldo awal sudah ditutup, atau dokumen hasil cutover sudah memiliki pelunasan, pembayaran, mutasi stok, atau penyusutan |
+| Tingkat                          | Yang terjadi                                                                                                                                                                                                                      |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tingkat 1: pemeriksaan keamanan  | Ditolak (422) bila periode fiskal yang memuat jurnal saldo awal sudah ditutup, atau dokumen hasil cutover sudah memiliki pelunasan, pembayaran, mutasi stok, atau penyusutan                                                      |
 | Tingkat 2: pembalikan kompensasi | Jurnal terposting **tidak pernah dihapus**: jurnal pembalik bertanggal sama diposting, faktur dan tagihan dibatalkan (void), mutasi stok dibalik, data master hasil migrasi dihapus bila belum dipakai (selain itu dinonaktifkan) |
 
 Pilih cakupan **Semua batch yang di-commit bersamaan** atau **Batch ini saja**, centang pernyataan konfirmasi,
@@ -169,16 +169,16 @@ lalu klik **Rollback cutover**. Seluruh grup dibalik secara atomik dalam satu tr
 
 ## Status Batch
 
-| Status | Arti |
-|---|---|
-| `draft` | Berkas sudah diunggah; baris belum di-staging |
-| `staged` | Baris sudah di-staging dan divalidasi |
-| `validated` | Dry-run lolos; siap di-commit |
-| `dry_run_failed` | Dry-run menemukan alasan pemblokiran |
-| `committing` | Commit berjalan di latar belakang |
-| `committed` | Commit selesai dan 39900 = 0,00 di setiap cabang |
-| `rolled_back` | Dibalik dengan jurnal kompensasi |
-| `failed` | Commit gagal dan sudah dikompensasi otomatis |
+| Status           | Arti                                             |
+| ---------------- | ------------------------------------------------ |
+| `draft`          | Berkas sudah diunggah; baris belum di-staging    |
+| `staged`         | Baris sudah di-staging dan divalidasi            |
+| `validated`      | Dry-run lolos; siap di-commit                    |
+| `dry_run_failed` | Dry-run menemukan alasan pemblokiran             |
+| `committing`     | Commit berjalan di latar belakang                |
+| `committed`      | Commit selesai dan 39900 = 0,00 di setiap cabang |
+| `rolled_back`    | Dibalik dengan jurnal kompensasi                 |
+| `failed`         | Commit gagal dan sudah dikompensasi otomatis     |
 
 Batch yang sudah `committing`, `committed`, atau `rolled_back` terkunci: pemetaan dan staging tidak dapat diubah.
 
@@ -186,34 +186,35 @@ Batch yang sudah `committing`, `committed`, atau `rolled_back` terkunci: pemetaa
 
 ## Templat Cutover, Paket ZIP, dan Referensi
 
-- **Sertakan baris contoh** (switch, default nonaktif): menambahkan satu baris contoh netral ke unduhan templat tunggal maupun paket ZIP. Nilai `branch_code` pada baris contoh sengaja kosong; ganti dengan referensi cabang nyata.
+- **Sertakan baris ilustrasi** (switch, default nonaktif): menambahkan satu baris ilustrasi netral ke unduhan templat tunggal maupun paket ZIP. Nilai `branch_code` pada baris ilustrasi sengaja kosong; ganti dengan referensi cabang nyata.
 - **Templat tunggal**: tombol **Unduh CSV** dan **Unduh XLSX** muncul setelah jenis data dipilih. Header mengikuti preset sistem sumber.
 - **Paket ZIP**: tombol **Unduh Paket ZIP (CSV)** dan **Unduh Paket ZIP (XLSX)** tersedia sebelum jenis data dipilih. Paket berisi delapan templat dengan urutan impor:
-  1. `01-customers`
-  2. `02-suppliers`
-  3. `03-products`
-  4. `04-gl_opening_balances`
-  5. `05-open_ar_invoices`
-  6. `06-open_ap_bills`
-  7. `07-opening_inventory`
-  8. `08-fixed_assets`
+    1. `01-customers`
+    2. `02-suppliers`
+    3. `03-products`
+    4. `04-gl_opening_balances`
+    5. `05-open_ar_invoices`
+    6. `06-open_ap_bills`
+    7. `07-opening_inventory`
+    8. `08-fixed_assets`
 
-  Paket juga menyertakan `README.txt`. Impor `04-gl_opening_balances` sebelum `05`–`08`.
+    Paket juga menyertakan `README.txt`. Impor `04-gl_opening_balances` sebelum `05`–`08`.
+
 - **Referensi Cabang & Gudang**: panel lipat yang hanya memuat data saat dibuka, dibatasi pada cabang dan gudang yang dapat diakses di perusahaan aktif. Salin **ULID cabang** atau **ID cabang** untuk `branch_code` (wajib untuk entitas keuangan `04`–`08`, opsional untuk master `01`–`03`) dan **kode gudang** untuk `warehouse_code`. Gudang dengan kode kosong ditandai **Kode belum diisi**.
 
 ---
 
 ## Pesan Kesalahan Umum
 
-| Kode | HTTP | Penyebab dan tindakan |
-|---|---|---|
-| `data_migration.not_commit_ready` | 422 | Dry-run belum lolos; buka langkah **Dry-run** dan selesaikan alasan pemblokiran |
-| `data_migration.commit_duplicate_documents` | 422 | Nomor faktur atau tagihan sudah ada atau ganda; ganti nomor pada berkas sumber |
-| `data_migration.commit_requires_group` | 422 | Batch keuangan wajib di-commit bersama lewat commit set, bukan per batch |
-| `data_migration.commit_invalid_status` | 422 | Batch tidak berada pada status yang boleh di-commit |
-| `data_migration.rollback_period_closed` | 422 | Periode fiskal jurnal saldo awal sudah ditutup; buka kembali periode sesuai kebijakan |
-| `data_migration.rollback_downstream_activity` | 422 | Dokumen hasil cutover sudah dipakai transaksi lain |
-| `data_migration.cutover_in_progress` | 409 | Cutover lain sedang berjalan; coba lagi setelah selesai |
+| Kode                                          | HTTP | Penyebab dan tindakan                                                                 |
+| --------------------------------------------- | ---- | ------------------------------------------------------------------------------------- |
+| `data_migration.not_commit_ready`             | 422  | Dry-run belum lolos; buka langkah **Dry-run** dan selesaikan alasan pemblokiran       |
+| `data_migration.commit_duplicate_documents`   | 422  | Nomor faktur atau tagihan sudah ada atau ganda; ganti nomor pada berkas sumber        |
+| `data_migration.commit_requires_group`        | 422  | Batch keuangan wajib di-commit bersama lewat commit set, bukan per batch              |
+| `data_migration.commit_invalid_status`        | 422  | Batch tidak berada pada status yang boleh di-commit                                   |
+| `data_migration.rollback_period_closed`       | 422  | Periode fiskal jurnal saldo awal sudah ditutup; buka kembali periode sesuai kebijakan |
+| `data_migration.rollback_downstream_activity` | 422  | Dokumen hasil cutover sudah dipakai transaksi lain                                    |
+| `data_migration.cutover_in_progress`          | 409  | Cutover lain sedang berjalan; coba lagi setelah selesai                               |
 
 Rincian lengkap kode galat ada di `docs/api-error-codes.md`.
 

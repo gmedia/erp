@@ -124,7 +124,7 @@ Setelah bootstrap status keseluruhan `blocked` sampai logo diunggah. Setelah log
 
 ### Template Cutover CSV/XLSX, Paket ZIP, dan Referensi
 
-Wizard migrasi data (`/settings/data-migration`) menyediakan tombol **Unduh CSV** dan **Unduh XLSX** untuk templat tunggal, tombol **Unduh Paket ZIP (CSV)** dan **Unduh Paket ZIP (XLSX)** untuk paket delapan templat, switch **Sertakan baris contoh** (default nonaktif), serta panel **Referensi Cabang & Gudang** pada langkah unggah (`PresetUploadStep`). Operator juga dapat mengunduh langsung melalui endpoint terautentikasi (izin `data_migration`):
+Wizard migrasi data (`/settings/data-migration`) menyediakan tombol **Unduh CSV** dan **Unduh XLSX** untuk templat tunggal, tombol **Unduh Paket ZIP (CSV)** dan **Unduh Paket ZIP (XLSX)** untuk paket delapan templat, switch **Sertakan baris ilustrasi** (default nonaktif), serta panel **Referensi Cabang & Gudang** pada langkah unggah (`PresetUploadStep`). Operator juga dapat mengunduh langsung melalui endpoint terautentikasi (izin `data_migration`):
 
 ```http
 GET /api/data-migration/templates/{sourceSystem}/{entityType}?format=csv|xlsx&sample=0|1
@@ -132,12 +132,12 @@ GET /api/data-migration/templates/{sourceSystem}/bundle?format=csv|xlsx&sample=0
 GET /api/data-migration/references
 ```
 
-- `format=csv` (default) atau `format=xlsx`; `sample=1` menambahkan satu baris contoh netral, `sample=0` (default) hanya header. Switch **Sertakan baris contoh** di wizard berlaku untuk templat tunggal maupun paket ZIP.
+- `format=csv` (default) atau `format=xlsx`; `sample=1` menambahkan satu baris ilustrasi netral, `sample=0` (default) hanya header. Switch **Sertakan baris ilustrasi** di wizard berlaku untuk templat tunggal maupun paket ZIP.
 - Sumber yang didukung: `accurate`, `jurnal`, `odoo`, dan `excel_standard`; jenis data mengikuti wizard.
 - Templat tunggal mengembalikan CSV/XLSX dengan header `X-Content-Type-Options: nosniff` dan `Cache-Control: no-store`. Kolom identifier disimpan sebagai teks pada XLSX agar nol di depan tidak hilang.
 - Paket ZIP mengembalikan `application/zip` dengan nama berkas `cutover-{sourceSystem}-bundle-{format}.zip`, berisi delapan templat berurutan `01-customers`, `02-suppliers`, `03-products`, `04-gl_opening_balances`, `05-open_ar_invoices`, `06-open_ap_bills`, `07-opening_inventory`, `08-fixed_assets`, dan `README.txt`. Impor `04-gl_opening_balances` sebelum `05`–`08`.
 - `GET /api/data-migration/references` mengembalikan cabang dan gudang yang dapat diakses pada perusahaan aktif. `warehouse.code` dapat bernilai `null`; wizard menandainya dengan label **Kode belum diisi** (`Code not set`) dan menyediakan tombol salin untuk ULID/ID cabang serta kode gudang.
-- `branch_code` pada baris contoh sengaja dikosongkan; isi dengan id, nama, atau ULID cabang nyata dari endpoint referensi atau panel **Referensi Cabang & Gudang**.
+- `branch_code` pada baris ilustrasi sengaja dikosongkan; isi dengan id, nama, atau ULID cabang nyata dari endpoint referensi atau panel **Referensi Cabang & Gudang**.
 - Contoh: `GET /api/data-migration/templates/accurate/customers?format=xlsx&sample=1` dan `GET /api/data-migration/templates/accurate/bundle?format=csv&sample=0`.
 
 ### Bootstrap Hari Pertama (Manual)
