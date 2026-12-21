@@ -145,12 +145,45 @@ jobs:
             $e2eShards = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
             $e2eShardTotal = 10;
             if ($e2eMode === "selective") {
+              $excluded = [];
+              if (is_file(".github/ci/e2e-excluded.txt")) {
+                $lines = file(".github/ci/e2e-excluded.txt", FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+                foreach ($lines as $line) {
+                  $line = trim($line);
+                  if ($line !== "") { $excluded[$line] = true; }
+                }
+              }
+              $quarantine = [];
+              if (is_file(".github/ci/e2e-quarantine.txt")) {
+                $lines = file(".github/ci/e2e-quarantine.txt", FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+                foreach ($lines as $line) {
+                  $line = preg_replace("/#.*$/", "", $line) ?? "";
+                  $line = rtrim($line, " \t\r\n");
+                  if ($line !== "") { $quarantine[$line] = true; }
+                }
+              }
+              $specs = [];
+              foreach ($e2eDirs as $dir) {
+                if (! is_string($dir) || $dir === "" || isset($excluded[$dir])) { continue; }
+                $base = "tests/e2e/" . $dir;
+                if (! is_dir($base)) { continue; }
+                $specFiles = new RecursiveIteratorIterator(
+                  new RecursiveDirectoryIterator($base, FilesystemIterator::SKIP_DOTS)
+                );
+                foreach ($specFiles as $file) {
+                  if (! $file->isFile() || ! str_ends_with($file->getFilename(), ".spec.ts")) { continue; }
+                  $rel = str_replace("\\", "/", $file->getPathname());
+                  if (str_starts_with($rel, "./")) { $rel = substr($rel, 2); }
+                  if (! isset($quarantine[$rel])) { $specs[$rel] = true; }
+                }
+              }
+              $specCount = count($specs);
               if (count($e2eDirs) <= 3) {
                 $e2eShards = [1];
                 $e2eShardTotal = 1;
               } else {
-                $e2eShards = [1, 2, 3, 4];
-                $e2eShardTotal = 4;
+                $e2eShardTotal = min(4, max(1, $specCount));
+                $e2eShards = range(1, $e2eShardTotal);
               }
             }
             echo "tier=" . $tier . "\n";
@@ -941,7 +974,7 @@ jobs:
             -Dsonar.cpd.exclusions=app/Models/**,tests/**,database/seeders/**,database/factories/**,docs/**
 
   e2e:
-    name: Playwright E2E via Sail (shard ${{ matrix.shard }}/10)
+    name: Playwright E2E via Sail (shard ${{ matrix.shard }}/${{ needs.changes.outputs.e2e_shard_total || 10 }})
     needs: changes
     # Runs for full/selective modes. docs tier (e2e_mode=none) skips E2E entirely.
     # Quarantine (issue #827) is per spec and is excluded here, see quarantine job.
