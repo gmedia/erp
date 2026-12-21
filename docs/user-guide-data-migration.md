@@ -79,9 +79,14 @@ dipetakan manual pada langkah **Pemetaan**.
 
 1. Pilih **Sistem sumber** pada daftar pilihan tunggal.
 2. Pilih **Data yang dimigrasikan**. Pratinjau menampilkan kolom yang dikenali dan field wajibnya.
-3. Isi **Nama batch** (opsional) agar mudah dikenali di daftar.
-4. Klik **Pilih spreadsheet**. Berkas diunggah per potongan ke server; progres terlihat selama pengunggahan.
-5. Klik **Unggah dan lanjutkan**. Berkas diperiksa keamanannya (arsip berbahaya ditolak) dan judul kolom dibaca.
+3. Siapkan templat bila perlu:
+   - **Sertakan baris contoh** (switch, default nonaktif) menambahkan satu baris contoh netral ke unduhan templat tunggal maupun paket ZIP. Matikan untuk berkas header saja.
+   - Setelah jenis data dipilih, klik **Unduh CSV** atau **Unduh XLSX** untuk templat tunggal.
+   - Klik **Unduh Paket ZIP (CSV)** atau **Unduh Paket ZIP (XLSX)** kapan saja, bahkan sebelum jenis data dipilih. Paket berisi delapan templat berurutan `01`–`08` beserta `README.txt`; impor `04-gl_opening_balances` sebelum `05`–`08`.
+4. Buka panel **Referensi Cabang & Gudang** untuk melihat cabang dan gudang yang dapat diakses pada perusahaan aktif. Gunakan tombol salin untuk menyalin **ULID** atau **ID** cabang dan **kode gudang** ke `branch_code`/`warehouse_code`. Gudang tanpa kode ditandai **Kode belum diisi**.
+5. Isi **Nama batch** (opsional) agar mudah dikenali di daftar.
+6. Klik **Pilih spreadsheet**. Berkas diunggah per potongan ke server; progres terlihat selama pengunggahan.
+7. Klik **Unggah dan lanjutkan**. Berkas diperiksa keamanannya (arsip berbahaya ditolak) dan judul kolom dibaca.
 
 Baris pertama berkas wajib berisi judul kolom. Format `.xls` lama tidak diterima; simpan ulang sebagai XLSX atau CSV.
 
@@ -176,6 +181,25 @@ lalu klik **Rollback cutover**. Seluruh grup dibalik secara atomik dalam satu tr
 | `failed` | Commit gagal dan sudah dikompensasi otomatis |
 
 Batch yang sudah `committing`, `committed`, atau `rolled_back` terkunci: pemetaan dan staging tidak dapat diubah.
+
+---
+
+## Templat Cutover, Paket ZIP, dan Referensi
+
+- **Sertakan baris contoh** (switch, default nonaktif): menambahkan satu baris contoh netral ke unduhan templat tunggal maupun paket ZIP. Nilai `branch_code` pada baris contoh sengaja kosong; ganti dengan referensi cabang nyata.
+- **Templat tunggal**: tombol **Unduh CSV** dan **Unduh XLSX** muncul setelah jenis data dipilih. Header mengikuti preset sistem sumber.
+- **Paket ZIP**: tombol **Unduh Paket ZIP (CSV)** dan **Unduh Paket ZIP (XLSX)** tersedia sebelum jenis data dipilih. Paket berisi delapan templat dengan urutan impor:
+  1. `01-customers`
+  2. `02-suppliers`
+  3. `03-products`
+  4. `04-gl_opening_balances`
+  5. `05-open_ar_invoices`
+  6. `06-open_ap_bills`
+  7. `07-opening_inventory`
+  8. `08-fixed_assets`
+
+  Paket juga menyertakan `README.txt`. Impor `04-gl_opening_balances` sebelum `05`–`08`.
+- **Referensi Cabang & Gudang**: panel lipat yang hanya memuat data saat dibuka, dibatasi pada cabang dan gudang yang dapat diakses di perusahaan aktif. Salin **ULID cabang** atau **ID cabang** untuk `branch_code` (wajib untuk entitas keuangan `04`–`08`, opsional untuk master `01`–`03`) dan **kode gudang** untuk `warehouse_code`. Gudang dengan kode kosong ditandai **Kode belum diisi**.
 
 ---
 

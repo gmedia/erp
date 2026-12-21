@@ -221,6 +221,203 @@ test.describe('Guided cutover wizard (desktop)', () => {
         expect(await templateHeaders.innerText()).toBe(headersText);
     });
 
+    test('sample row switch defaults off and applies to template and ZIP bundle downloads without changing template headers', async ({
+        page,
+    }) => {
+        await page.goto(`${PAGE_URL}?new=1`);
+        await expect(page.getByTestId('preset-upload-step')).toBeVisible();
+
+        const sampleSwitch = page.getByTestId('include-sample-switch');
+        await expect(sampleSwitch).toBeVisible();
+        await expect(sampleSwitch).toHaveAttribute('aria-checked', 'false');
+        await expect(
+            page.getByTestId('download-template-bundle-csv'),
+        ).toBeVisible();
+        await expect(
+            page.getByTestId('download-template-bundle-xlsx'),
+        ).toBeVisible();
+
+        const defaultBundle = page.waitForResponse((response) => {
+            const url = new URL(response.url());
+
+            return (
+                url.pathname ===
+                    '/api/data-migration/templates/accurate/bundle' &&
+                url.searchParams.get('format') === 'csv' &&
+                url.searchParams.get('sample') === '0' &&
+                response.request().method() === 'GET'
+            );
+        });
+        await page.getByTestId('download-template-bundle-csv').click();
+        const defaultBundleResponse = await defaultBundle;
+        expect(defaultBundleResponse.status()).toBe(200);
+        expect(defaultBundleResponse.headers()['content-type']).toContain(
+            'application/zip',
+        );
+        expect(
+            defaultBundleResponse.headers()['content-disposition'],
+        ).toContain('cutover-accurate-bundle-csv.zip');
+
+        await page.getByTestId('entity-select').click();
+        await page
+            .getByRole('option', { name: 'Customers', exact: true })
+            .click();
+
+        const templateHeaders = page.getByTestId('template-headers');
+        await expect(templateHeaders).toContainText('Kode Pelanggan');
+        const headersText = await templateHeaders.innerText();
+
+        const defaultTemplate = page.waitForResponse((response) => {
+            const url = new URL(response.url());
+
+            return (
+                url.pathname ===
+                    '/api/data-migration/templates/accurate/customers' &&
+                url.searchParams.get('format') === 'csv' &&
+                url.searchParams.get('sample') === '0' &&
+                response.request().method() === 'GET'
+            );
+        });
+        await page.getByTestId('download-template-csv').click();
+        expect((await defaultTemplate).status()).toBe(200);
+
+        await sampleSwitch.click();
+        await expect(sampleSwitch).toHaveAttribute('aria-checked', 'true');
+
+        const sampledTemplate = page.waitForResponse((response) => {
+            const url = new URL(response.url());
+
+            return (
+                url.pathname ===
+                    '/api/data-migration/templates/accurate/customers' &&
+                url.searchParams.get('format') === 'xlsx' &&
+                url.searchParams.get('sample') === '1' &&
+                response.request().method() === 'GET'
+            );
+        });
+        await page.getByTestId('download-template-xlsx').click();
+        expect((await sampledTemplate).status()).toBe(200);
+
+        for (const format of ['csv', 'xlsx'] as const) {
+            const bundle = page.waitForResponse((response) => {
+                const url = new URL(response.url());
+
+                return (
+                    url.pathname ===
+                        '/api/data-migration/templates/accurate/bundle' &&
+                    url.searchParams.get('format') === format &&
+                    url.searchParams.get('sample') === '1' &&
+                    response.request().method() === 'GET'
+                );
+            });
+
+            await page
+                .getByTestId(`download-template-bundle-${format}`)
+                .click();
+            const response = await bundle;
+
+            expect(response.status()).toBe(200);
+            expect(response.headers()['content-type']).toContain(
+                'application/zip',
+            );
+            expect(response.headers()['content-disposition']).toContain(
+                `cutover-accurate-bundle-${format}.zip`,
+            );
+        }
+
+        expect(await templateHeaders.innerText()).toBe(headersText);
+    });
+
+    test('references panel loads scoped branches and warehouses on demand and supports copy feedback', async ({
+        page,
+    }) => {
+        const [branch] = await pickBranches(page);
+        const warehouses = await apiJson<
+            Array<{
+                id: number;
+                ulid: string;
+                code: string | null;
+                name: string;
+                branch_id: number | null;
+            }>
+        >(page, 'get', '/api/warehouses?per_page=50');
+        expect(warehouses.length).toBeGreaterThan(0);
+        const warehouse = warehouses[0];
+
+        const referenceRequests: string[] = [];
+        page.on('request', (request) => {
+            if (pathOf(request.url()) === '/api/data-migration/references') {
+                referenceRequests.push(request.url());
+            }
+        });
+
+        await page.goto(`${PAGE_URL}?new=1`);
+        await expect(page.getByTestId('preset-upload-step')).toBeVisible();
+        await expect(
+            page.getByTestId('cutover-references-toggle'),
+        ).toBeVisible();
+        await expect(page.getByTestId('cutover-references-panel')).toHaveCount(
+            0,
+        );
+        expect(referenceRequests).toHaveLength(0);
+
+        const references = page.waitForResponse(
+            (response) =>
+                pathOf(response.url()) === '/api/data-migration/references' &&
+                response.request().method() === 'GET',
+        );
+        await page.getByTestId('cutover-references-toggle').click();
+        expect((await references).status()).toBe(200);
+
+        const panel = page.getByTestId('cutover-references-panel');
+        await expect(panel).toBeVisible();
+        await expect(panel).toContainText(branch.name);
+        await expect(panel).toContainText(branch.ulid);
+        await expect(panel).toContainText(warehouse.name);
+        await expect(panel).toContainText(warehouse.code ?? 'Code not set');
+
+        const surface = await panel.evaluate((element) => {
+            const style = getComputedStyle(element);
+
+            return {
+                shadow: style.boxShadow,
+                border: style.borderTopWidth,
+            };
+        });
+        expect(surface).toEqual({ shadow: 'none', border: '0px' });
+
+        await page
+            .context()
+            .grantPermissions(['clipboard-read', 'clipboard-write']);
+        await panel.getByTestId(`copy-branch-ulid-${branch.id}`).click();
+        await expect(
+            page.getByText('Copied to the clipboard.').first(),
+        ).toBeVisible();
+        await expect
+            .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+            .toBe(branch.ulid);
+
+        if (warehouse.code) {
+            await panel
+                .getByTestId(`copy-warehouse-code-${warehouse.id}`)
+                .click();
+            await expect
+                .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+                .toBe(warehouse.code);
+        }
+
+        await page.evaluate(() => {
+            Object.defineProperty(navigator, 'clipboard', {
+                configurable: true,
+                value: undefined,
+            });
+        });
+        await panel.getByTestId(`copy-branch-id-${branch.id}`).click();
+        await expect(
+            page.getByText('Could not copy to the clipboard.').first(),
+        ).toBeVisible();
+    });
+
     test('staging viewer lists row-level validation errors', async ({
         page,
     }) => {
@@ -523,6 +720,28 @@ for (const scheme of ['light', 'dark'] as const) {
 
             await page.goto(`${PAGE_URL}?new=1`);
             await expect(page.getByTestId('preset-upload-step')).toBeVisible();
+            await expect(
+                page.getByTestId('include-sample-switch'),
+            ).toBeVisible();
+            await expect(
+                page.getByTestId('download-template-bundle-csv'),
+            ).toBeVisible();
+            await expectNoHorizontalOverflow(page);
+
+            const references = page.waitForResponse(
+                (response) =>
+                    pathOf(response.url()) ===
+                        '/api/data-migration/references' &&
+                    response.request().method() === 'GET',
+            );
+            await page.getByTestId('cutover-references-toggle').click();
+            expect((await references).status()).toBe(200);
+            await expect(
+                page.getByTestId('cutover-references-panel'),
+            ).toBeVisible();
+            await expect(
+                page.getByTestId('cutover-references-panel'),
+            ).toContainText(first.name);
             await expectNoHorizontalOverflow(page);
 
             await page.getByTestId('entity-select').click();

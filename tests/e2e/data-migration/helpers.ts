@@ -11,6 +11,7 @@ export const ULID_PATTERN = /[0-9a-hjkmnp-tv-z]{26}/i;
 
 export interface Branch {
     id: number;
+    ulid: string;
     name: string;
 }
 

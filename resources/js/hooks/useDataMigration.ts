@@ -13,6 +13,7 @@ import type {
     MigrationBatch,
     MigrationEntityType,
     MigrationPresetCatalog,
+    MigrationReferencesResponse,
     MigrationRowStatus,
     MigrationSourceSystem,
     MigrationStagingRow,
@@ -30,6 +31,7 @@ import { toast } from 'sonner';
 const API = '/api/data-migration';
 
 export const MIGRATION_PRESETS_KEY = 'data-migration-presets';
+export const MIGRATION_REFERENCES_KEY = 'data-migration-references';
 export const MIGRATION_BATCHES_KEY = 'data-migration-batches';
 export const MIGRATION_BATCH_KEY = 'data-migration-batch';
 export const MIGRATION_ROWS_KEY = 'data-migration-rows';
@@ -63,27 +65,49 @@ export function useMigrationPresets() {
     });
 }
 
+export function useMigrationReferences(
+    enabled: boolean,
+    companyScopeKey?: string | number | null,
+) {
+    return useQuery<MigrationReferencesResponse>({
+        queryKey: [MIGRATION_REFERENCES_KEY, companyScopeKey ?? 'active'],
+        enabled,
+        staleTime: 5 * 60_000,
+        queryFn: async () => {
+            const { data } = await axios.get(`${API}/references`);
+
+            return (data as { data: MigrationReferencesResponse }).data;
+        },
+    });
+}
+
 export type MigrationTemplateFormat = 'csv' | 'xlsx';
 
 const TEMPLATE_FILENAME_PATTERN = /filename="([^"]+)"/i;
 
-function templateFilename(
-    header: unknown,
-    sourceSystem: MigrationSourceSystem,
-    entityType: MigrationEntityType,
-    format: MigrationTemplateFormat,
-): string {
+function templateFilename(header: unknown, fallbackFilename: string): string {
     let value = '';
 
     if (Array.isArray(header)) {
-        value = header[0];
+        value = typeof header[0] === 'string' ? header[0] : '';
     } else if (typeof header === 'string') {
         value = header;
     }
 
     const match = TEMPLATE_FILENAME_PATTERN.exec(value);
 
-    return match?.[1] || `cutover-${sourceSystem}-${entityType}.${format}`;
+    return match?.[1] || fallbackFilename;
+}
+
+function triggerBlobDownload(blob: Blob, filename: string): void {
+    const url = window.URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.URL.revokeObjectURL(url);
 }
 
 /**
@@ -104,18 +128,33 @@ export async function downloadMigrationTemplate(
     );
     const filename = templateFilename(
         response.headers['content-disposition'],
-        sourceSystem,
-        entityType,
-        format,
+        `cutover-${sourceSystem}-${entityType}.${format}`,
     );
-    const url = window.URL.createObjectURL(response.data);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = filename;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    window.URL.revokeObjectURL(url);
+    triggerBlobDownload(response.data, filename);
+
+    return filename;
+}
+
+/**
+ * Mengunduh paket ZIP seluruh template cutover untuk sistem sumber terpilih.
+ */
+export async function downloadMigrationTemplateBundle(
+    sourceSystem: MigrationSourceSystem,
+    format: MigrationTemplateFormat,
+    includeSample = false,
+): Promise<string> {
+    const response = await axios.get<Blob>(
+        `${API}/templates/${sourceSystem}/bundle`,
+        {
+            params: { format, sample: includeSample ? 1 : 0 },
+            responseType: 'blob',
+        },
+    );
+    const filename = templateFilename(
+        response.headers['content-disposition'],
+        `cutover-${sourceSystem}-bundle-${format}.zip`,
+    );
+    triggerBlobDownload(response.data, filename);
 
     return filename;
 }
