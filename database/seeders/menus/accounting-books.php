@@ -16,7 +16,7 @@ return [
             'accounting_book.delete',
         ],
         'icon' => 'BookOpen',
-        'url' => '/accounting-books',
+        'url' => 'accounting-books',
         'child' => [],
     ],
 ];

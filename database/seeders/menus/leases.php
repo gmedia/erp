@@ -11,7 +11,7 @@ return [
         'display_name' => 'PSAK 73 Leases',
         'permissions' => ['lease', 'lease.create', 'lease.edit', 'lease.delete', 'lease.post', 'lease.remeasure'],
         'icon' => 'FileSignature',
-        'url' => '/leases',
+        'url' => 'leases',
         'child' => [],
     ],
 ];

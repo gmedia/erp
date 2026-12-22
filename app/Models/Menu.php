@@ -68,6 +68,20 @@ class Menu extends Model
     }
 
     /**
+     * Normalize a menu URL to a single leading slash, or null when empty.
+     */
+    public static function normalizeUrl(?string $url): ?string
+    {
+        if ($url === null) {
+            return null;
+        }
+
+        $normalized = ltrim(trim($url), '/');
+
+        return $normalized !== '' ? "/{$normalized}" : null;
+    }
+
+    /**
      * Lightweight raw menu catalog used to build the sidebar tree without hydrating
      * Eloquent models on every request.
      *

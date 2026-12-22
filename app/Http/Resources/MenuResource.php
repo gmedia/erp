@@ -22,7 +22,7 @@ class MenuResource extends JsonResource
             'name' => $this->name,
             'display_name' => $this->display_name,
             'icon' => $this->icon,
-            'url' => $this->url ? "/{$this->url}" : null,
+            'url' => Menu::normalizeUrl($this->url),
             'children' => $this->relationLoaded('children')
                 ? $this->children
                     ->map(fn (Menu $child): array => (new self($child))->toArray($request))
