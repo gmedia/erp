@@ -47,6 +47,13 @@ export interface ChunkedFileInputProps {
     onChange: (result: ChunkedUploadResult | null) => void;
     /** Berkas yang dipilih, sebelum diunggah. Dipakai bila pemanggil perlu mengunggah ulang. */
     onFileSelect?: (file: File) => void;
+    /**
+     * Pemeriksaan opsional sebelum unggahan dimulai. Kembalikan pesan galat untuk
+     * memblokir berkas, atau `null` untuk melanjutkan unggahan.
+     */
+    validateFile?: (file: File) => string | null;
+    /** Dipanggil saat `validateFile` memblokir berkas; unggahan tidak dijalankan. */
+    onFileRejected?: (file: File, reason: string) => void;
     /** Token saat ini untuk menampilkan status; dikosongkan oleh parent. */
     value?: ChunkedUploadResult | null;
     accept?: string;
@@ -69,6 +76,8 @@ export const ChunkedFileInput = memo<ChunkedFileInputProps>(
         client,
         onChange,
         onFileSelect,
+        validateFile,
+        onFileRejected,
         value,
         accept,
         buttonLabel,
@@ -103,6 +112,18 @@ export const ChunkedFileInput = memo<ChunkedFileInputProps>(
                 clearInput();
                 onChange(null);
                 setTooLarge(true);
+
+                return;
+            }
+
+            const rejection = validateFile?.(file) ?? null;
+            if (rejection !== null) {
+                reset();
+                clearInput();
+                onChange(null);
+                setTooLarge(false);
+                setCameraFailure(null);
+                onFileRejected?.(file, rejection);
 
                 return;
             }

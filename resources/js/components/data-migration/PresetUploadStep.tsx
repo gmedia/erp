@@ -1,6 +1,7 @@
 'use client';
 
 import { ChunkedFileInput } from '@/components/common/ChunkedFileInput';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -41,13 +42,28 @@ import type {
     MigrationSourceSystem,
 } from '@/types/data-migration';
 import { formatDateTime } from '@/utils/formatters';
-import { ChevronDown, Copy } from 'lucide-react';
+import { AlertTriangle, ChevronDown, Copy } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { useDataMigrationLabels } from './DataMigrationBadges';
+import {
+    inspectCsvHeaders,
+    parseCsvHeaderLine,
+    validateCutoverFileMeta,
+    type CutoverFileIssueCode,
+} from './cutover-preupload-validation';
 import { FINANCIAL_ENTITY_TYPES } from './data-migration-helpers';
 
 export const MIGRATION_UPLOAD_PURPOSE = 'migration_cutover_spreadsheet';
+
+const HEADER_PEEK_BYTES = 64 * 1024;
+
+const CUTOVER_FILE_ISSUE_KEYS: Record<CutoverFileIssueCode, string> = {
+    empty_file: 'data_migration.ui.upload.preupload.empty_file',
+    legacy_xls: 'data_migration.ui.upload.preupload.legacy_xls',
+    unsupported_extension:
+        'data_migration.ui.upload.preupload.unsupported_extension',
+};
 
 const FALLBACK_SOURCES: MigrationSourceSystem[] = [
     'accurate',
@@ -144,6 +160,9 @@ export function PresetUploadStep({
     const [entity, setEntity] = useState<MigrationEntityType | ''>('');
     const [name, setName] = useState('');
     const [upload, setUpload] = useState<ChunkedUploadResult | null>(null);
+    const [selectedFile, setSelectedFile] = useState<File | null>(null);
+    const [csvHeaders, setCsvHeaders] = useState<string[] | null>(null);
+    const [fileRejection, setFileRejection] = useState<string | null>(null);
     const [downloadingFormat, setDownloadingFormat] =
         useState<MigrationTemplateFormat | null>(null);
     const [downloadingBundleFormat, setDownloadingBundleFormat] =
@@ -165,6 +184,38 @@ export function PresetUploadStep({
         return () =>
             window.removeEventListener(ACTIVE_COMPANY_CHANGED_EVENT, sync);
     }, []);
+
+    useEffect(() => {
+        if (selectedFile === null) {
+            return;
+        }
+
+        const { extension } = validateCutoverFileMeta(selectedFile);
+
+        if (extension !== 'csv' && extension !== 'txt') {
+            return;
+        }
+
+        let cancelled = false;
+
+        void selectedFile
+            .slice(0, HEADER_PEEK_BYTES)
+            .text()
+            .then((text) => {
+                if (!cancelled) {
+                    setCsvHeaders(parseCsvHeaderLine(text).headers);
+                }
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setCsvHeaders(null);
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [selectedFile]);
 
     if (batch) {
         return (
@@ -203,6 +254,52 @@ export function PresetUploadStep({
     const selectedEntity = entities.find((item) => item.key === entity);
     const templateHeaders = selectedEntity?.template_headers[source] ?? [];
     const required = new Set(selectedEntity?.required_fields ?? []);
+    const requiredHeaderNames =
+        selectedEntity?.required_fields
+            .map((field) => {
+                const index = selectedEntity.fields.findIndex(
+                    (item) => item.field === field,
+                );
+
+                return index >= 0 ? templateHeaders[index] : undefined;
+            })
+            .filter((header): header is string => Boolean(header)) ?? [];
+    const headerInspection =
+        selectedEntity && csvHeaders !== null
+            ? inspectCsvHeaders(
+                  csvHeaders,
+                  templateHeaders,
+                  requiredHeaderNames,
+              )
+            : null;
+    const missingRequiredKeys = new Set(
+        (headerInspection?.missingRequired ?? []).map((header) =>
+            header.trim().toLowerCase(),
+        ),
+    );
+    const otherMissingHeaders =
+        headerInspection?.missingHeaders.filter(
+            (header) => !missingRequiredKeys.has(header.trim().toLowerCase()),
+        ) ?? [];
+    const headerWarningLines = headerInspection
+        ? [
+              headerInspection.missingRequired.length > 0
+                  ? t('data_migration.ui.upload.preupload.missing_required', {
+                        fields: headerInspection.missingRequired.join(', '),
+                    })
+                  : null,
+              otherMissingHeaders.length > 0
+                  ? t('data_migration.ui.upload.preupload.missing_headers', {
+                        headers: otherMissingHeaders.join(', '),
+                    })
+                  : null,
+              headerInspection.unknownHeaders.length > 0
+                  ? t('data_migration.ui.upload.preupload.unknown_headers', {
+                        headers: headerInspection.unknownHeaders.join(', '),
+                    })
+                  : null,
+          ].filter((line): line is string => line !== null)
+        : [];
     const canSubmit = canCreate && entity !== '' && upload !== null;
     const isDownloading =
         downloadingFormat !== null || downloadingBundleFormat !== null;
@@ -226,6 +323,36 @@ export function PresetUploadStep({
                 ))}
         </SelectGroup>
     );
+
+    const handleUploadChange = (result: ChunkedUploadResult | null) => {
+        setUpload(result);
+
+        if (result === null) {
+            setSelectedFile(null);
+            setCsvHeaders(null);
+            setFileRejection(null);
+        }
+    };
+
+    const validateSelectedFile = (file: File): string | null => {
+        const result = validateCutoverFileMeta(file);
+
+        return result.code === null
+            ? null
+            : t(CUTOVER_FILE_ISSUE_KEYS[result.code]);
+    };
+
+    const handleFileSelect = (file: File) => {
+        setFileRejection(null);
+        setCsvHeaders(null);
+        setSelectedFile(file);
+    };
+
+    const handleFileRejected = (_file: File, reason: string) => {
+        setSelectedFile(null);
+        setCsvHeaders(null);
+        setFileRejection(reason);
+    };
 
     const submit = () => {
         if (entity === '' || upload === null) {
@@ -722,11 +849,52 @@ export function PresetUploadStep({
                     accept=".xlsx,.csv,.txt"
                     maxMb={50}
                     value={upload}
-                    onChange={setUpload}
+                    onChange={handleUploadChange}
+                    onFileSelect={handleFileSelect}
+                    validateFile={validateSelectedFile}
+                    onFileRejected={handleFileRejected}
                     disabled={create.isPending}
                     buttonLabel={t('data_migration.ui.upload.file_button')}
                     hint={t('data_migration.ui.upload.file_hint')}
                 />
+                {fileRejection && (
+                    <Alert
+                        variant="destructive"
+                        className="border-destructive/30 bg-destructive-soft"
+                        data-testid="cutover-file-rejected"
+                    >
+                        <AlertTriangle />
+                        <AlertTitle>
+                            {t(
+                                'data_migration.ui.upload.preupload.rejected_title',
+                            )}
+                        </AlertTitle>
+                        <AlertDescription>{fileRejection}</AlertDescription>
+                    </Alert>
+                )}
+                {headerWarningLines.length > 0 && (
+                    <Alert
+                        className="border-warning bg-warning-soft text-foreground"
+                        data-testid="cutover-header-warning"
+                    >
+                        <AlertTriangle className="text-warning" />
+                        <AlertTitle>
+                            {t(
+                                'data_migration.ui.upload.preupload.header_warning_title',
+                            )}
+                        </AlertTitle>
+                        <AlertDescription className="space-y-1 text-current/80">
+                            <p>
+                                {t(
+                                    'data_migration.ui.upload.preupload.header_warning_body',
+                                )}
+                            </p>
+                            {headerWarningLines.map((line) => (
+                                <p key={line}>{line}</p>
+                            ))}
+                        </AlertDescription>
+                    </Alert>
+                )}
             </Field>
 
             <div className="flex justify-end">
