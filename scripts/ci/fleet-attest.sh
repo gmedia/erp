@@ -191,7 +191,7 @@ stop_unfinished_workers() {
     fi
     wait "$pid" 2>/dev/null || true
   done
-  cleanup_inner="docker exec erp-laravel.test-1 pkill -TERM -f '[v]endor/pestphp/pest/bin/pest' >/dev/null 2>&1 || true; docker exec erp-laravel.test-1 pkill -TERM -f '[a]rtisan test' >/dev/null 2>&1 || true; docker exec erp-laravel.test-1 rm -rf /tmp/pest-s1 /tmp/pest-s2 /tmp/pest-s3 >/dev/null 2>&1 || true"
+  cleanup_inner="docker exec erp-laravel.test-1 pkill -TERM -f '[v]endor/pestphp/pest/bin/pest' >/dev/null 2>&1 || true; docker exec erp-laravel.test-1 pkill -TERM -f '[a]rtisan test' >/dev/null 2>&1 || true; sleep 1; docker exec erp-laravel.test-1 pkill -KILL -f '[v]endor/pestphp/pest/bin/pest' >/dev/null 2>&1 || true; docker exec erp-laravel.test-1 pkill -KILL -f '[a]rtisan test' >/dev/null 2>&1 || true; docker exec erp-laravel.test-1 rm -rf /tmp/pest-s1 /tmp/pest-s2 /tmp/pest-s3 >/dev/null 2>&1 || true"
   remote_cmd="if docker info >/dev/null 2>&1; then $cleanup_inner; elif command -v sg >/dev/null 2>&1; then sg docker -c $(printf '%q' "$cleanup_inner"); fi"
   for n in "${unfinished[@]}"; do
     target="$(cat "$log_dir/worker-${n}.target" 2>/dev/null || true)"
@@ -369,10 +369,15 @@ terminate_pest_shards() {
   fi
   run_docker_cmd docker exec "$APP_CONTAINER" pkill -TERM -f '[v]endor/pestphp/pest/bin/pest' >/dev/null 2>&1 || true
   run_docker_cmd docker exec "$APP_CONTAINER" pkill -TERM -f '[a]rtisan test' >/dev/null 2>&1 || true
+  sleep 1
+  run_docker_cmd docker exec "$APP_CONTAINER" pkill -KILL -f '[v]endor/pestphp/pest/bin/pest' >/dev/null 2>&1 || true
+  run_docker_cmd docker exec "$APP_CONTAINER" pkill -KILL -f '[a]rtisan test' >/dev/null 2>&1 || true
+  run_docker_cmd docker exec "$APP_CONTAINER" rm -rf /tmp/pest-s1 /tmp/pest-s2 /tmp/pest-s3 >/dev/null 2>&1 || true
 }
 restore_worker() {
   terminate_pest_shards
   run_docker_cmd docker exec "$APP_CONTAINER" rm -rf /tmp/pest-s1 /tmp/pest-s2 /tmp/pest-s3 >/dev/null 2>&1 || true
+  git checkout -- android/app/capacitor.build.gradle android/capacitor.settings.gradle 2>/dev/null || true
   if [ -n "$ORIG_REF" ]; then
     git checkout -q "$ORIG_REF" 2>/dev/null || true
   else
@@ -425,6 +430,11 @@ if [ "$HAS_QUALITY" = "1" ]; then
   sail_cmd npm run build || exit 1
   if [ "$MOBILE_NEEDED" = "true" ]; then
     sail_cmd npm run mobile:sync || exit 1
+    MOBILE_SYNC_DRIFT="$(git status --porcelain -- android/app/capacitor.build.gradle android/capacitor.settings.gradle 2>/dev/null || true)"
+    if [ -n "$MOBILE_SYNC_DRIFT" ]; then
+      echo "RESTORING_MOBILE_SYNC_GRADLE_DRIFT: $MOBILE_SYNC_DRIFT" >&2
+      git checkout -- android/app/capacitor.build.gradle android/capacitor.settings.gradle 2>/dev/null || true
+    fi
     require_clean_git || exit 1
   fi
 fi
@@ -936,6 +946,8 @@ run_self_test() {
     '--do-not-cache-result'
     'sg docker'
     '[v]endor/pestphp/pest/bin/pest'
+    "pkill -KILL -f '[v]endor/pestphp/pest/bin/pest'"
+    'git checkout -- android/app/capacitor.build.gradle android/capacitor.settings.gradle'
     'PEST_CONCURRENCY=3'
     '$HOME/.erp-live-demo'
   )
@@ -945,6 +957,10 @@ run_self_test() {
       fail=1
     fi
   done
+  if ! declare -f stop_unfinished_workers | grep -qF -- 'pkill -KILL'; then
+    err "self-test: stop_unfinished_workers missing pkill -KILL fallback"
+    fail=1
+  fi
   rm -rf "$tmp"
   self_test_fail_fast || fail=1
   self_test_stop_setsid || fail=1
