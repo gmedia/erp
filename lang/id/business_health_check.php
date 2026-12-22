@@ -377,7 +377,7 @@ return [
         'dimensions' => 'Skor per dimensi',
         'dimension' => 'Dimensi',
         'score' => 'Skor',
-        'grade' => 'Grade',
+        'grade' => 'Peringkat',
         'weight' => 'Bobot',
         'not_scored' => 'Dikecualikan',
         'indicators' => 'Rincian indikator',
@@ -390,6 +390,6 @@ return [
         'recommendation' => 'Rekomendasi',
         'no_recommendations' => 'Tidak ada rekomendasi prioritas pada periode ini.',
         'page' => 'Halaman',
-        'footer' => 'Dokumen ini dihasilkan otomatis dari data buku besar dan sub-ledger; skor dihitung deterministik.',
+        'footer' => 'Dokumen ini dihasilkan otomatis dari data buku besar dan buku pembantu; skor dihitung deterministik.',
     ],
 ];

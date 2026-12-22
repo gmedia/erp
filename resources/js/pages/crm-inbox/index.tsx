@@ -19,6 +19,8 @@ import {
     useUpdateOmnichannelConversation,
 } from '@/hooks/useOmnichannel';
 import { usePermissions } from '@/hooks/usePermissions';
+import { cn } from '@/lib/utils';
+import { Inbox } from 'lucide-react';
 
 export default function CrmInboxPage() {
     const { t } = useTranslation();
@@ -139,7 +141,12 @@ export default function CrmInboxPage() {
             }
         >
             <div className="grid min-h-[70vh] gap-3 lg:grid-cols-[24rem_minmax(0,1fr)]">
-                <section className="flex min-h-0 min-w-0 flex-col rounded-xl bg-card p-3">
+                <section
+                    className={cn(
+                        'min-h-0 min-w-0 flex-col rounded-xl bg-card p-3',
+                        selectedConversation ? 'hidden lg:flex' : 'flex',
+                    )}
+                >
                     <ConversationList
                         conversations={conversations}
                         meta={meta}
@@ -163,7 +170,12 @@ export default function CrmInboxPage() {
                     />
                 </section>
 
-                <section className="flex min-h-0 min-w-0 flex-col rounded-xl bg-card p-4">
+                <section
+                    className={cn(
+                        'min-h-0 min-w-0 flex-col rounded-xl bg-card p-4',
+                        selectedConversation ? 'flex' : 'hidden lg:flex',
+                    )}
+                >
                     {selectedConversation ? (
                         <ConversationThread
                             conversation={selectedConversation}
@@ -179,11 +191,19 @@ export default function CrmInboxPage() {
                             onSend={handleSend}
                             onOpenLink={() => setLinkOpen(true)}
                             onRetryMessages={() => void messagesQuery.refetch()}
+                            onBack={() => setSelectedUlid(null)}
                         />
                     ) : (
-                        <div className="flex h-full min-h-[20rem] items-center justify-center p-6 text-center">
-                            <p className="text-sm text-muted-foreground">
+                        <div className="flex h-full min-h-[20rem] flex-col items-center justify-center gap-2 p-6 text-center">
+                            <Inbox
+                                className="size-8 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                            <p className="text-sm font-medium">
                                 {t('page.omnichannel_inbox.empty_thread')}
+                            </p>
+                            <p className="max-w-md text-xs text-muted-foreground">
+                                {t('page.omnichannel_inbox.empty_thread_hint')}
                             </p>
                         </div>
                     )}

@@ -189,21 +189,20 @@ function ComponentCard({
     const message = component.message_code
         ? t(component.message_code, component.message_params)
         : component.message;
+    const headline = summary ?? t(`system_health.status.${component.status}`);
 
     return (
         <Card className="gap-3 bg-card p-5" data-testid="system-health-card">
-            <CardHeader className="flex flex-row items-start justify-between gap-2 p-0">
+            <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 p-0">
                 <CardTitle className="text-base font-semibold">
                     {title}
                 </CardTitle>
                 <StatusLabel status={component.status} />
             </CardHeader>
             <CardContent className="space-y-1 p-0">
-                {summary && (
-                    <p className="text-2xl font-semibold tabular-nums">
-                        {summary}
-                    </p>
-                )}
+                <p className="text-2xl font-semibold tabular-nums">
+                    {headline}
+                </p>
                 {cpu && (
                     <p className="text-sm text-muted-foreground tabular-nums">
                         {cpu}
@@ -232,7 +231,7 @@ function TelemetryStatusCard() {
             className="gap-3 bg-card p-5"
             data-testid="system-health-otel-card"
         >
-            <CardHeader className="flex flex-row items-start justify-between gap-2 p-0">
+            <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 p-0">
                 <CardTitle className="text-base font-semibold">
                     {t('system_health.telemetry.title')}
                 </CardTitle>

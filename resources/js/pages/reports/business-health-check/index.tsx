@@ -413,10 +413,10 @@ export default function BusinessHealthCheckIndexPage() {
                                 <colgroup>
                                     <col />
                                     <col className="w-[190px]" />
-                                    <col className="w-[76px]" />
+                                    <col className="w-[68px]" />
                                     <col className="w-[128px]" />
-                                    <col className="w-[96px]" />
-                                    <col className="w-[116px]" />
+                                    <col className="w-[88px]" />
+                                    <col className="w-[108px]" />
                                     <col className="w-[56px]" />
                                 </colgroup>
                                 <TableHeader>

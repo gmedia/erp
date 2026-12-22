@@ -705,7 +705,7 @@
     },
     "business_health_check": {
         "title": "Business Health Check",
-        "description": "Diagnosis kesehatan bisnis dari data buku besar dan sub-ledger: skor 0-100, 6 dimensi, 24 indikator, dan rekomendasi prioritas.",
+        "description": "Diagnosis kesehatan bisnis dari data buku besar dan buku pembantu: skor 0-100, 6 dimensi, 24 indikator, dan rekomendasi prioritas.",
         "new_check": "Buat Diagnosis Baru",
         "new_check_description": "Pilih periode, cakupan, dan profil tolok ukur industri. Skor dihitung secara deterministik dari data yang sudah tercatat.",
         "create_failed": "Gagal membuat diagnosis kesehatan bisnis.",
@@ -716,8 +716,8 @@
         "filters": {
             "scope": "Cakupan",
             "all_scopes": "Semua cakupan",
-            "grade": "Grade",
-            "all_grades": "Semua grade",
+            "grade": "Peringkat",
+            "all_grades": "Semua peringkat",
             "reset": "Reset filter"
         },
         "list": {
@@ -730,7 +730,7 @@
             "scope": "Cakupan",
             "profile": "Profil industri",
             "score": "Skor",
-            "grade": "Grade",
+            "grade": "Peringkat",
             "delta": "Perubahan",
             "completeness": "Kelengkapan"
         },
