@@ -54,12 +54,12 @@ const WAREHOUSE_LABEL: TranslatableLabel = {
     fallback: 'Warehouse',
 };
 const DEVICE_LABEL: TranslatableLabel = {
-    key: 'page.pos_terminals.device_bound',
-    fallback: 'Device bound',
+    key: 'page.pos_terminals.device',
+    fallback: 'Device',
 };
 const STATUS_LABEL: TranslatableLabel = {
-    key: 'page.pos_terminals.is_active',
-    fallback: 'Active',
+    key: 'column.status',
+    fallback: 'Status',
 };
 
 export default function PosTerminalsPage() {

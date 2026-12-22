@@ -97,7 +97,7 @@ function MobileSortControl<T>({ table }: Readonly<{ table: Table<T> }>) {
 
     // Urutan awal dari backend bisa memakai kolom yang tidak ditampilkan
     // (mis. `created_at`). Nilai itu tidak punya opsi di pemilih, sehingga
-    // Radix Select menampilkan teks kosong. Anggap sebagai "Urutan default"
+    // Radix Select menampilkan teks kosong. Anggap sebagai "Urutan bawaan"
     // agar pemilih selalu punya label.
     const activeId = sortableColumns.some((column) => column.id === current?.id)
         ? current?.id

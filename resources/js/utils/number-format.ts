@@ -151,16 +151,16 @@ function toNumber(value: string | number): number | null {
     return Number.isFinite(parsed) ? parsed : null;
 }
 
+type FractionDigits = {
+    minimumFractionDigits?: number;
+    maximumFractionDigits?: number;
+};
+
 function resolveFractionDigits(
     hideDecimal: boolean,
     minimumFractionDigits?: number,
     maximumFractionDigits?: number,
-):
-    | Pick<
-          Intl.NumberFormatOptions,
-          'minimumFractionDigits' | 'maximumFractionDigits'
-      >
-    | Record<string, never> {
+): FractionDigits {
     if (hideDecimal) {
         return {
             minimumFractionDigits: 0,
@@ -182,6 +182,27 @@ function resolveFractionDigits(
         minimumFractionDigits: min,
         maximumFractionDigits: max,
     };
+}
+
+function resolveCurrencyFractionDigits(
+    value: number,
+    fractionDigits: FractionDigits,
+): FractionDigits {
+    if (
+        fractionDigits.minimumFractionDigits === 0 &&
+        fractionDigits.maximumFractionDigits === 2
+    ) {
+        const rounded = Math.round(value * 100) / 100;
+
+        if (!Number.isInteger(rounded)) {
+            return {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+            };
+        }
+    }
+
+    return fractionDigits;
 }
 
 function applyRegionalSeparators(
@@ -291,17 +312,19 @@ export function formatCurrencyByRegionalSettings(
 
     const settings = getRegionalNumberFormatSettings();
     const resolvedCurrency = resolveCurrencyCode(settings, currency);
-    const fractionDigits = resolveFractionDigits(
-        settings.number_format_hide_decimal,
-        minimumFractionDigits,
-        maximumFractionDigits,
+    const fractionDigits = resolveCurrencyFractionDigits(
+        numberValue,
+        resolveFractionDigits(
+            settings.number_format_hide_decimal,
+            minimumFractionDigits,
+            maximumFractionDigits,
+        ),
     );
 
     if (!resolvedCurrency) {
         return formatNumberByRegionalSettings(numberValue, {
             locale,
-            minimumFractionDigits,
-            maximumFractionDigits,
+            ...fractionDigits,
             useGrouping,
         });
     }
