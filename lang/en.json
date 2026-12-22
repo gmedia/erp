@@ -6401,6 +6401,7 @@
             "receipt_header": "Receipt header",
             "receipt_footer": "Receipt footer",
             "is_active": "Active",
+            "device": "Device",
             "device_bound": "Device bound",
             "device_unbound": "No device",
             "active": "Active",
