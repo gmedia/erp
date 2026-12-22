@@ -107,7 +107,9 @@ class PostStockAdjustmentJournalAction
             $journalEntry = $this->createJournalEntry->execute([
                 'entry_date' => $entryDate,
                 'reference' => $stockAdjustment->adjustment_number,
-                'description' => "Stock Adjustment {$stockAdjustment->adjustment_number}",
+                'description' => __('accounting_posting.journal_description_stock_adjustment', [
+                    'number' => $stockAdjustment->adjustment_number,
+                ]),
                 'status' => 'posted',
                 'journal_type' => 'system',
                 'source_type' => StockAdjustment::class,

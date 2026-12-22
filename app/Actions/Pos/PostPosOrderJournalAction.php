@@ -81,7 +81,9 @@ class PostPosOrderJournalAction
             $salesJournal = $this->createJournalEntry->execute([
                 'entry_date' => $entryDate,
                 'reference' => $order->order_number,
-                'description' => "POS Order {$order->order_number}",
+                'description' => __('accounting_posting.journal_description_pos_order', [
+                    'number' => $order->order_number,
+                ]),
                 'status' => 'posted',
                 'journal_type' => 'system',
                 'source_type' => PosOrder::class,
@@ -100,7 +102,9 @@ class PostPosOrderJournalAction
                 $cogsJournal = $this->createJournalEntry->execute([
                     'entry_date' => $entryDate,
                     'reference' => $order->order_number,
-                    'description' => "POS Cost of Goods Sold {$order->order_number}",
+                    'description' => __('accounting_posting.journal_description_pos_cogs', [
+                        'number' => $order->order_number,
+                    ]),
                     'status' => 'posted',
                     'journal_type' => 'system',
                     'source_type' => PosOrder::class,

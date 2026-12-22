@@ -28,6 +28,18 @@
     "accounting_posting.in_transit_account_missing": "Akun persediaan dalam perjalanan belum diatur atau tidak aktif di versi COA. Atur di Admin Settings > Accounting.",
     "accounting_posting.line_account_outside_coa": "Akun baris jurnal :code bukan bagian dari versi COA yang dipakai untuk :date.",
     "accounting_posting.line_group_account_not_reducing": "Akun kelompok :code hanya boleh menerima baris yang memperkecil saldo posted-nya. Pilih akun detail (akun daun).",
+    "accounting_posting.journal_description_pos_cogs": "HPP POS :number",
+    "accounting_posting.journal_description_pos_order": "Pesanan POS :number",
+    "accounting_posting.journal_description_pos_provisional_cogs": "HPP Sementara POS :number",
+    "accounting_posting.journal_description_pos_refund": "Refund POS :number",
+    "accounting_posting.journal_description_pos_stock_variance_replenishment": "Pengisian Ulang Selisih Stok POS :number",
+    "accounting_posting.journal_description_pos_stock_variance_stocktake_absorption": "Penyerapan Stok Opname Selisih Stok POS :number",
+    "accounting_posting.journal_description_pos_void": "Pembatalan POS :number",
+    "accounting_posting.journal_description_pos_void_cogs": "Pembatalan HPP POS :number",
+    "accounting_posting.journal_description_pos_void_inventory_clearing": "Pembatalan Kliring Persediaan POS :number",
+    "accounting_posting.journal_description_stock_adjustment": "Penyesuaian Stok :number",
+    "accounting_posting.journal_description_supplier_return": "Retur Supplier :number",
+    "accounting_posting.reversal_description": "Pembalik :description",
     "accounts": {
         "searchPlaceholder": "Cari kode atau nama..."
     },

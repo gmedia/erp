@@ -116,7 +116,9 @@ class VoidPosOrderAction
             $this->reverseDocumentJournal->execute(
                 $locked,
                 $locked->order_number,
-                "POS Void {$locked->order_number}",
+                __('accounting_posting.journal_description_pos_void', [
+                    'number' => $locked->order_number,
+                ]),
                 $postingDate,
                 journalEntryId: $locked->sales_journal_entry_id,
             );
@@ -125,7 +127,9 @@ class VoidPosOrderAction
                 ? $this->reverseDocumentJournal->execute(
                     $locked,
                     $locked->order_number,
-                    "POS Void COGS {$locked->order_number}",
+                    __('accounting_posting.journal_description_pos_void_cogs', [
+                        'number' => $locked->order_number,
+                    ]),
                     $postingDate,
                     journalEntryId: $locked->cogs_journal_entry_id,
                 )
@@ -272,7 +276,9 @@ class VoidPosOrderAction
             $journal = $this->createJournalEntry->execute([
                 'entry_date' => $postingDate,
                 'reference' => $order->order_number,
-                'description' => "POS Void Inventory Clearing {$order->order_number}",
+                'description' => __('accounting_posting.journal_description_pos_void_inventory_clearing', [
+                    'number' => $order->order_number,
+                ]),
                 'status' => 'posted',
                 'journal_type' => 'system',
                 'source_type' => PosOrder::class,

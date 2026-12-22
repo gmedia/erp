@@ -28,6 +28,18 @@
     "accounting_posting.in_transit_account_missing": "The inventory in-transit account is not set or is not active in the COA version. Set it in Admin Settings > Accounting.",
     "accounting_posting.line_account_outside_coa": "Journal line account :code does not belong to the COA version used for :date.",
     "accounting_posting.line_group_account_not_reducing": "Group account :code can only receive lines that reduce its posted balance. Choose a detail (leaf) account.",
+    "accounting_posting.journal_description_pos_cogs": "POS Cost of Goods Sold :number",
+    "accounting_posting.journal_description_pos_order": "POS Order :number",
+    "accounting_posting.journal_description_pos_provisional_cogs": "POS Provisional Cost of Goods Sold :number",
+    "accounting_posting.journal_description_pos_refund": "POS Refund :number",
+    "accounting_posting.journal_description_pos_stock_variance_replenishment": "POS Stock Variance Replenishment :number",
+    "accounting_posting.journal_description_pos_stock_variance_stocktake_absorption": "POS Stock Variance Stocktake Absorption :number",
+    "accounting_posting.journal_description_pos_void": "POS Void :number",
+    "accounting_posting.journal_description_pos_void_cogs": "POS Void COGS :number",
+    "accounting_posting.journal_description_pos_void_inventory_clearing": "POS Void Inventory Clearing :number",
+    "accounting_posting.journal_description_stock_adjustment": "Stock Adjustment :number",
+    "accounting_posting.journal_description_supplier_return": "Supplier Return :number",
+    "accounting_posting.reversal_description": "Reversal :description",
     "accounts": {
         "searchPlaceholder": "Search code or name..."
     },
