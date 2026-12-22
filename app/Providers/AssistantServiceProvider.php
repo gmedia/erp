@@ -16,6 +16,7 @@ use App\Services\Assistant\Tools\DraftSalesOrderTool;
 use App\Services\Assistant\Tools\DraftSalesQuotationTool;
 use App\Services\Assistant\Tools\DraftVehicleLoanTool;
 use App\Services\Assistant\Tools\ManufacturingSummaryTool;
+use App\Services\Assistant\Tools\MonthEndCloseReadinessTool;
 use App\Services\Assistant\Tools\MyPendingApprovalsTool;
 use App\Services\Assistant\Tools\MyVehicleLoansTool;
 use App\Services\Assistant\Tools\PayrollSummaryTool;
@@ -61,6 +62,7 @@ class AssistantServiceProvider extends ServiceProvider
         ManufacturingSummaryTool::class,
         ConsolidationSummaryTool::class,
         BusinessHealthSummaryTool::class,
+        MonthEndCloseReadinessTool::class,
     ];
 
     /**

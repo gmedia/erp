@@ -12,6 +12,7 @@ use App\Models\CustomerInvoice;
 use App\Models\CustomerSubscription;
 use App\Models\Employee;
 use App\Models\Employment;
+use App\Models\JournalEntry;
 use App\Models\PayrollRun;
 use App\Models\Permission;
 use App\Models\ProductionOrder;
@@ -78,6 +79,8 @@ function matrixFixtures(): array
         'consolidation_summary' => ['perm' => 'consolidation_report', 'args' => [], 'extra' => ['view_all_companies']],
         // BHC-PR5 (#1222): skor kesehatan; konsolidasi perusahaan hanya untuk view_all_branches (diuji di BhcAiEnricherAndToolSecurityTest).
         'business_health_summary' => ['perm' => 'business_health_check.view', 'args' => []],
+        // v3.5.0 (#1888): kesiapan tutup buku read-only; agregat per cabang.
+        'month_end_close_readiness' => ['perm' => 'period_closing', 'args' => ['period' => '2026-01']],
         // F2 draft (T2D-PR4, #1010): izin create sesuai menu/form, argumen minimal (semua opsional).
         'draft_vehicle_loan' => ['perm' => 'vehicle_loan.request', 'args' => []],
         'draft_purchase_request' => ['perm' => 'purchase_request.create', 'args' => []],
@@ -106,6 +109,7 @@ function matrixToolsWithScope(string $mode): array
             'sales_order_status', 'tax_compliance_summary', 'crm_pipeline_summary', 'cash_flow_forecast', 'payroll_summary', 'project_profitability',
             'subscription_mrr_summary',
             'manufacturing_summary',
+            'month_end_close_readiness',
         ],
         'owner' => ['my_pending_approvals', 'my_vehicle_loans'],
         'none' => ['report_link', 'search_user_guide', 'consolidation_summary', 'business_health_summary'],
@@ -153,6 +157,8 @@ function matrixProbe(string $tool): array
         'subscription_mrr_summary' => ['a' => '3333301.00', 'b' => '3333302.00'],
         // Agregat manufaktur: biaya bahan perintah produksi berjalan unik per cabang.
         'manufacturing_summary' => ['a' => '3333301.00', 'b' => '4444402.00'],
+        // Agregat kesiapan tutup buku: jumlah jurnal draft unik per cabang (A=1, B=2).
+        'month_end_close_readiness' => ['a' => '"draft_journal_entries":1', 'b' => '"draft_journal_entries":2'],
         default => ['a' => 'Mitra Cabang A', 'b' => 'Mitra Cabang B'],
     };
 }
@@ -288,6 +294,23 @@ function matrixTwoBranches(): array
             'material_cost' => $label === 'A' ? '3333301.00' : '4444402.00',
         ]);
 
+        // Jurnal draft untuk kesiapan tutup buku: A=1, B=2 (lihat matrixProbe month_end_close_readiness).
+        JournalEntry::factory()->create([
+            'company_id' => $branch->company_id,
+            'branch_id' => $branch->id,
+            'entry_date' => '2026-01-15',
+            'status' => 'draft',
+        ]);
+
+        if ($label === 'B') {
+            JournalEntry::factory()->create([
+                'company_id' => $branch->company_id,
+                'branch_id' => $branch->id,
+                'entry_date' => '2026-01-15',
+                'status' => 'draft',
+            ]);
+        }
+
         // Tanggal tetap sebelum as_of_date fixture agar pasti masuk perhitungan aging.
         CustomerInvoice::factory()->create([
             'branch_id' => $branch->id,
@@ -339,7 +362,7 @@ test('registri berisi tepat tool F1 sesuai fixture matriks', function () {
     sort($registered);
     sort($expected);
 
-    expect($registered)->toBe($expected)->and($registered)->toHaveCount(25);
+    expect($registered)->toBe($expected)->and($registered)->toHaveCount(26);
 });
 
 test('setiap tool punya scopeMode valid dan izin atau auth-only', function (string $name) {
@@ -444,8 +467,8 @@ test('tool branch: view_all_branches sukses lintas cabang walau tanpa Employment
     expect(matrixOutput($name, $user))->toContain($probe['a'])->toContain($probe['b']);
 })->with(array_values(array_filter(
     matrixToolsWithScope('branch'),
-    // Agregat pajak/arus kas/payroll/proyek/langganan/manufaktur digabung lintas cabang (bukan penanda per cabang); diuji di test khusus tool.
-    fn (array $row): bool => ! in_array($row[0], ['tax_compliance_summary', 'cash_flow_forecast', 'payroll_summary', 'project_profitability', 'subscription_mrr_summary', 'manufacturing_summary'], true),
+    // Agregat pajak/arus kas/payroll/proyek/langganan/manufaktur/kesiapan tutup buku digabung lintas cabang (bukan penanda per cabang); diuji di test khusus tool.
+    fn (array $row): bool => ! in_array($row[0], ['tax_compliance_summary', 'cash_flow_forecast', 'payroll_summary', 'project_profitability', 'subscription_mrr_summary', 'manufacturing_summary', 'month_end_close_readiness'], true),
 )));
 
 // ---------------------------------------------------------------------------
