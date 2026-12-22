@@ -27,7 +27,7 @@
             "shard_manifest_sha256": "6d4cf2fbac944cdb9a74dcdcab0385498ffca4d7cb0050a9cf213ce178616c57",
             "tests_passed": 1401,
             "tests_failed": 0,
-            "signature": "7d415cb33b63cfff6b11bc531a4f516ec1b6e8132643832303cd525676ee2907"
+            "signature": "21e8a9125c07ebcac4d9374fd2d322a891a941173dbd26772e2be90c46cc5be5"
         },
         {
             "repository": "gmedia/erp",
@@ -40,7 +40,7 @@
             "shard_manifest_sha256": "6d4cf2fbac944cdb9a74dcdcab0385498ffca4d7cb0050a9cf213ce178616c57",
             "tests_passed": 1178,
             "tests_failed": 0,
-            "signature": "9ba264a42c699e8a30173457e67b20384670112e1779c4411f456d5a4e9ba89e"
+            "signature": "9bced36909f3621008ce9c66037291e640a1b14150d113a1c4418320fbcecd70"
         },
         {
             "repository": "gmedia/erp",
@@ -53,7 +53,7 @@
             "shard_manifest_sha256": "6d4cf2fbac944cdb9a74dcdcab0385498ffca4d7cb0050a9cf213ce178616c57",
             "tests_passed": 1158,
             "tests_failed": 0,
-            "signature": "4a5326a70488c5a7f7c10cb269612909a1e5cf499c6c6cde9da0842950c77a83"
+            "signature": "370962344dcd360e347a2cce25653d89cb5c85d81956f4c75627ff70716c8b07"
         },
         {
             "repository": "gmedia/erp",
@@ -66,7 +66,7 @@
             "shard_manifest_sha256": "6d4cf2fbac944cdb9a74dcdcab0385498ffca4d7cb0050a9cf213ce178616c57",
             "tests_passed": 1192,
             "tests_failed": 0,
-            "signature": "c7af8ea15d6eb1f1719ebbe851f339c357173fca8c5fd70278f80d6407c01283"
+            "signature": "07778b592c9dd8f7f3fa0fb5e6d6399aeb0558c5d50c6ed90575b0f96e02dac3"
         },
         {
             "repository": "gmedia/erp",
@@ -79,7 +79,7 @@
             "shard_manifest_sha256": "6d4cf2fbac944cdb9a74dcdcab0385498ffca4d7cb0050a9cf213ce178616c57",
             "tests_passed": 1245,
             "tests_failed": 0,
-            "signature": "66a19ac4ecc291b51edd52d82d5adc76e6d5839b440c9578cd8dc2c27a941566"
+            "signature": "c2c3cf13c6e2c87bea72cfcf8ccdcdd932e42bb4259afbf19baa4cd02d0bdbc5"
         },
         {
             "repository": "gmedia/erp",
@@ -92,7 +92,7 @@
             "shard_manifest_sha256": "6d4cf2fbac944cdb9a74dcdcab0385498ffca4d7cb0050a9cf213ce178616c57",
             "tests_passed": 965,
             "tests_failed": 0,
-            "signature": "1ac7f7cc7a03c546fc7ad3f890819a2f557ab1f19d8715730c2b6634d5940c10"
+            "signature": "6d407c02397f34ae4ee36a1618c084089a3a77071cd0a5b31f569d1267fcb67f"
         },
         {
             "repository": "gmedia/erp",
@@ -105,7 +105,7 @@
             "shard_manifest_sha256": "6d4cf2fbac944cdb9a74dcdcab0385498ffca4d7cb0050a9cf213ce178616c57",
             "tests_passed": 1209,
             "tests_failed": 0,
-            "signature": "8ef9473c2c3ed6cfb845486a9641264aab05b92ae4f68dc4df7d2d8c42db19f7"
+            "signature": "900e071e75a14704174d374108228101f6642411160061e37f431b2cdbd3e351"
         },
         {
             "repository": "gmedia/erp",
@@ -118,7 +118,7 @@
             "shard_manifest_sha256": "6d4cf2fbac944cdb9a74dcdcab0385498ffca4d7cb0050a9cf213ce178616c57",
             "tests_passed": 1097,
             "tests_failed": 0,
-            "signature": "069bdbfc500215ac75f6d647d6dcc2a1d59431e5a60e0a8bd8eac3038d48809f"
+            "signature": "4bfd927d292cf6aa324cf3a83529739fc82fdcf7e5ed91042f87a95c94c8625e"
         },
         {
             "repository": "gmedia/erp",
@@ -131,7 +131,7 @@
             "shard_manifest_sha256": "6d4cf2fbac944cdb9a74dcdcab0385498ffca4d7cb0050a9cf213ce178616c57",
             "tests_passed": 1182,
             "tests_failed": 0,
-            "signature": "961df854559ec944f0d0e1e4c4fe736aa59ab479f86b078646d6dc9701ab2120"
+            "signature": "10398abca39cb9b752969b0b90056abbbd4ea00bf8670a2ae08ab02a6a902d8a"
         },
         {
             "repository": "gmedia/erp",
@@ -144,7 +144,7 @@
             "shard_manifest_sha256": "6d4cf2fbac944cdb9a74dcdcab0385498ffca4d7cb0050a9cf213ce178616c57",
             "tests_passed": 1092,
             "tests_failed": 0,
-            "signature": "303ad34b20c7f4be0767e1e37eba882e0a5c53a44bf6678a78b770da91a33d4c"
+            "signature": "137c91a9a3332f21ba35832ca69fdba4ab2c0a6479bd45cf58f974232ac41831"
         },
         {
             "repository": "gmedia/erp",
@@ -207,7 +207,7 @@
                 "tests/e2e/vehicle-loans/reject-assignment.spec.ts",
                 "tests/e2e/vehicle-loans/submit-navigate-850.spec.ts"
             ],
-            "signature": "70d7f5bad6754873d043f135e15432cd15a0e67126671c206dbd531b79039285"
+            "signature": "c787b9c7cf3f6298eaceffc1e50c1576972ebe84b29282e4f7c90b836b83374f"
         },
         {
             "repository": "gmedia/erp",
@@ -270,7 +270,7 @@
                 "tests/e2e/vehicle-loans/security-key-handover.spec.ts",
                 "tests/e2e/visual-440/visual-440.spec.ts"
             ],
-            "signature": "c8e21740e2bc1c28b77bc11901782de9c5b921360601019cd1abd4e10a576fc7"
+            "signature": "7be1707f4f1a485b673355d49f5d2cf29968c307fae8883f520c5d3d2782ba30"
         },
         {
             "repository": "gmedia/erp",
@@ -333,7 +333,7 @@
                 "tests/e2e/visual-363/visual-363.spec.ts",
                 "tests/e2e/wms/wms-locations-waves.spec.ts"
             ],
-            "signature": "10ef2b810a802c62b1d9ab340d6689f4a48c56c5b87ad066d5450d06dba1834e"
+            "signature": "1cf601473daef29f111d2892a383f7ea61e220999aa3e01a31333bcbf1c94a85"
         },
         {
             "repository": "gmedia/erp",
@@ -397,7 +397,7 @@
                 "tests/e2e/users/users.spec.ts",
                 "tests/e2e/vehicle-loans/return-validation-toast-809.spec.ts"
             ],
-            "signature": "1f1e6a1dba840cbe8e0fc5565085c8c48dc5cf8eae5cb530a16a50dd305d6e29"
+            "signature": "44e6cc6f1618f96770596c58c653f98a3a9a891db89a259a0f2a8f9e1bfcd34a"
         },
         {
             "repository": "gmedia/erp",
@@ -461,7 +461,7 @@
                 "tests/e2e/vehicle-loans/ui-polish-i569-step2.spec.ts",
                 "tests/e2e/warehouses/warehouse.spec.ts"
             ],
-            "signature": "0b8aa8fa299e2bf9910f00f905737125dcd7359dce862b684c9a01d854c0f20b"
+            "signature": "5f93e6aea704ccc73cf64550b9e6638ad80ef8b177ddfcd0642ae3e270e1c05f"
         },
         {
             "repository": "gmedia/erp",
@@ -525,7 +525,7 @@
                 "tests/e2e/vehicle-loans/return-chunked-photo-826.spec.ts",
                 "tests/e2e/vehicle-loans/ui-polish-i569.spec.ts"
             ],
-            "signature": "006c36c0f51767d17c4cfdb1ad751595bafb7bb6c7eda0823e0683442c4eae60"
+            "signature": "4046ae6113a426db78221fb8fb54c714772292075adaec1fe32e8339195bd8a5"
         },
         {
             "repository": "gmedia/erp",
@@ -589,7 +589,7 @@
                 "tests/e2e/vehicle-loans/vehicle-loan-draft-resume.spec.ts",
                 "tests/e2e/wms/wms-offline-rf.spec.ts"
             ],
-            "signature": "41b899f2a16212e719ceac9a2ff8da0ca5a778afae1fd4408845d299b8d2ad9d"
+            "signature": "c5e2d0122258dd0aff703396c5c55635b1e627bfd3470df0b9de7f99502e9931"
         }
     ],
     "gates": {
