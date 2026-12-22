@@ -1074,7 +1074,9 @@ class SyncOfflinePosOrderAction
         $this->createJournalEntry->execute([
             'entry_date' => $entryDate,
             'reference' => $order->order_number,
-            'description' => "POS Provisional Cost of Goods Sold {$order->order_number}",
+            'description' => __('accounting_posting.journal_description_pos_provisional_cogs', [
+                'number' => $order->order_number,
+            ]),
             'status' => 'posted',
             'journal_type' => 'system',
             'source_type' => PosOrder::class,

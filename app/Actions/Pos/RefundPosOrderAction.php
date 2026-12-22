@@ -732,7 +732,9 @@ class RefundPosOrderAction
         $journal = $this->createJournalEntry->execute([
             'entry_date' => $postingDate,
             'reference' => $refund->refund_number,
-            'description' => "POS Refund {$order->order_number}",
+            'description' => __('accounting_posting.journal_description_pos_refund', [
+                'number' => $order->order_number,
+            ]),
             'status' => 'posted',
             'journal_type' => 'system',
             'source_type' => PosRefund::class,

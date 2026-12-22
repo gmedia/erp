@@ -480,7 +480,9 @@ class ReconcilePosStockVarianceAction
             $order,
             $entryDate,
             $lines,
-            "POS Stock Variance Replenishment {$order->order_number}",
+            __('accounting_posting.journal_description_pos_stock_variance_replenishment', [
+                'number' => $order->order_number,
+            ]),
         );
     }
 
@@ -510,7 +512,9 @@ class ReconcilePosStockVarianceAction
                 [$clearing, $provisional, '0.00'],
                 [$counter, '0.00', $provisional],
             ],
-            "POS Stock Variance Stocktake Absorption {$order->order_number}",
+            __('accounting_posting.journal_description_pos_stock_variance_stocktake_absorption', [
+                'number' => $order->order_number,
+            ]),
         );
     }
 

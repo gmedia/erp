@@ -93,7 +93,9 @@ class PostSupplierReturnJournalAction
             $journalEntry = $this->createJournalEntry->execute([
                 'entry_date' => $entryDate,
                 'reference' => $supplierReturn->return_number,
-                'description' => "Supplier Return {$supplierReturn->return_number}",
+                'description' => __('accounting_posting.journal_description_supplier_return', [
+                    'number' => $supplierReturn->return_number,
+                ]),
                 'status' => 'posted',
                 'journal_type' => 'system',
                 'source_type' => SupplierReturn::class,

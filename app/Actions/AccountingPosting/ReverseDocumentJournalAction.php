@@ -76,7 +76,9 @@ class ReverseDocumentJournalAction
             return $this->createJournalEntry->execute([
                 'entry_date' => $entryDate ?? now()->format('Y-m-d'),
                 'reference' => $reference,
-                'description' => "Reversal {$label} {$reference}",
+                'description' => __('accounting_posting.reversal_description', [
+                    'description' => "{$label} {$reference}",
+                ]),
                 'status' => 'posted',
                 'journal_type' => $journalType ?? 'system',
                 'source_type' => $document->getMorphClass(),
