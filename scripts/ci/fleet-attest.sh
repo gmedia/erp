@@ -285,6 +285,7 @@ if [ "$HAS_QUALITY" = "1" ]; then
   ./vendor/bin/sail npm run check:backend-lang-keys || exit 1
   ./vendor/bin/sail npm run check:filter-labels || exit 1
   ./vendor/bin/sail npm run check:duplication || exit 1
+  ./vendor/bin/sail npm run check:data-migration-wording || exit 1
   ./vendor/bin/sail npm run build || exit 1
   if [ "$MOBILE_NEEDED" = "true" ]; then
     ./vendor/bin/sail npm run mobile:sync || exit 1
@@ -810,7 +811,7 @@ run_main() {
       "duster_lint", "date_schemas", "composer_validate", "blade_formatter",
       "format_check", "lint", "phpstan", "types", "check_menu_icons",
       "check_raw_colors", "check_formatters", "check_backend_lang_keys",
-      "check_filter_labels", "check_duplication", "npm_build",
+      "check_filter_labels", "check_duplication", "check_data_migration_wording", "npm_build",
     ] as $check) { $quality[$check] = "pass"; }
     $quality["mobile_sync"] = (string) getenv("FLEET_MOBILE_STATUS");
     $quality["migrate_fresh_seed"] = (string) getenv("FLEET_MIGRATE_STATUS");

@@ -736,7 +736,7 @@ run_main() {
     exit 1
   }
 
-  # --- 15 non-mutating quality gates ---
+  # --- 16 non-mutating quality gates ---
   mapfile -t CHANGED_PHP < <(git diff --name-only --diff-filter=ACMR "${MERGE_BASE_SHA}...${HEAD_SHA}" -- '*.php' | grep -v '^$' || true)
   if [ "${#CHANGED_PHP[@]}" -gt 0 ]; then
     run_gate duster_lint ./vendor/bin/sail bin duster lint --no-interaction "${CHANGED_PHP[@]}"
@@ -762,6 +762,7 @@ run_main() {
   run_gate check_backend_lang_keys ./vendor/bin/sail npm run check:backend-lang-keys
   run_gate check_filter_labels ./vendor/bin/sail npm run check:filter-labels
   run_gate check_duplication ./vendor/bin/sail npm run check:duplication
+  run_gate check_data_migration_wording ./vendor/bin/sail npm run check:data-migration-wording
   run_gate npm_build ./vendor/bin/sail npm run build
   local MOBILE_SYNC_STATUS="skip"
   if [ "$MOBILE_NEEDED" = "true" ]; then
@@ -965,7 +966,7 @@ run_main() {
       "duster_lint", "date_schemas", "composer_validate", "blade_formatter",
       "format_check", "lint", "phpstan", "types", "check_menu_icons",
       "check_raw_colors", "check_formatters", "check_backend_lang_keys",
-      "check_filter_labels", "check_duplication", "npm_build",
+      "check_filter_labels", "check_duplication", "check_data_migration_wording", "npm_build",
     ] as $check) { $quality[$check] = "pass"; }
     $quality["mobile_sync"] = (string) getenv("ATT_MOBILE_SYNC");
     $quality["migrate_fresh_seed"] = (string) getenv("ATT_MIGRATE_FRESH_SEED");

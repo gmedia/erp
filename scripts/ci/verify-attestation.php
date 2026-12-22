@@ -80,6 +80,7 @@ const ATTESTATION_QUALITY_CHECKS = [
     'check_backend_lang_keys',
     'check_filter_labels',
     'check_duplication',
+    'check_data_migration_wording',
     'npm_build',
 ];
 
