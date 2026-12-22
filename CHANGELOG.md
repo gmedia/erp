@@ -7,6 +7,45 @@ Semua perubahan penting pada produk ERP ini dicatat di berkas ini. Format mengik
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-22
+
+Rilis minor `v3.5.0` adalah rilis zero-migration yang menggabungkan patch keamanan `plist` `5.0.1` dan `league/commonmark` `2.11.1`, tool Asisten AI read-only `MonthEndCloseReadinessTool` beserta 2 prompt ringkasan eksekutif EN/ID, validasi klien pra-unggah migrasi data, perbaikan audit visual 4-mode, serta kebersihan E2E/CI/test. **Tanpa migrasi database baru dari `v3.4.0`**: `373` migrasi tetap (`0` migrasi baru), tanpa route/controller/model/menu/izin/seeder/factory/panduan baru — upgrade drop-in dari `v3.4.0`. Baseline empiris: `160` berkas route API, `305` controller, `299` model (`288` tingkat atas), `212` kelas model ber-ULID (`213` berkas termasuk trait), `135` seeder, `180` factory, `207` entri menu, `635` izin, `97` panduan pengguna, `224` halaman React (`228` berkas total), `302` tabel aktif hasil seed, `6` skema XSD Coretax `v2026.1`, `3` skenario `k6`, `74` berkas layanan & `26` tool Asisten AI, `1.172` berkas `*Test.php` (`+1` sejak `v3.4.0`; `1.180` berkas PHP di `tests/Feature` + `tests/Unit`, `10` shard), `20` berkas unit test frontend (`+1`), dan `333` spec Playwright web aktif CI (`163` direktori aktif dari `164`; `335` berkas spec total; `7` shard time-balanced). Baseline `main @ 16a91f793` (`43` berkas, `+2.750 / -1.289` sejak `v3.4.0` `0c49be8b5`). Audit dependensi: `npm audit --audit-level=low` `0 vulnerabilities`; `composer audit --locked` `0` advisory. Panduan upgrade: [docs/upgrade/v3.4-to-v3.5.md](./docs/upgrade/v3.4-to-v3.5.md). Issue rilis: [#1904](https://github.com/gmedia/erp/issues/1904).
+
+### Security
+
+- **Patch `plist` `5.0.1`** ([#1886](https://github.com/gmedia/erp/pull/1886)): override `plist` di `package.json` + `package-lock.json` menutup `GHSA-rwwr-mcmf-whxp`; `npm audit --audit-level=low` kembali `0 vulnerabilities`.
+- **Patch `league/commonmark` `2.10.15 → 2.11.1`** ([#1899](https://github.com/gmedia/erp/pull/1899)): `composer.lock` diperbarui menutup `GHSA-3jp3-hwvj-8g9p`; `composer audit --locked` kembali `0` advisory, tanpa perubahan kode aplikasi.
+
+### Added
+
+- **Tool Asisten AI read-only `MonthEndCloseReadinessTool` + 2 prompt ringkasan eksekutif EN/ID** ([#1891](https://github.com/gmedia/erp/pull/1891)): tool `month_end_close_readiness` memeriksa kesiapan tutup buku bulanan (`YYYY-MM`, default bulan kalender sebelumnya) — status tahun fiskal, period closing (`closed`/`open`/`reopened`), jumlah jurnal draft/posted dalam perusahaan aktif dan cabang berizin, flag `ready_to_close`, dan blocker terlokalisasi EN/ID. Tool terkunci `CompanyQueryScope` + `BranchScopeResolver`, read-only, tidak memanggil LLM, dan tidak memproyeksikan identitas/nomor dokumen. Terdaftar di `ToolRegistry`, `AssistantStatusService` (prompt `month_end_close_readiness` dan `executive_cash_aging_digest`), serta `ContextualToolSelector`; `MonthEndCloseReadinessToolTest`, `AssistantToolPermissionMatrixTest`, dan `BhcAiEnricherAndToolSecurityTest` diperbarui; terjemahan `lang/{en,id}/assistant.json`.
+- **Validasi klien pra-unggah berkas & header CSV Migrasi Data** ([#1893](https://github.com/gmedia/erp/pull/1893)): `PresetUploadStep`/`ChunkedFileInput` menolak file kosong, `.xls` legacy, dan ekstensi di luar `csv`/`xlsx`/`txt` sebelum unggah chunk; deteksi delimiter `,`/`;`/tab dan peringatan header CSV (header wajib hilang, header template hilang, header tidak dikenal) dengan pesan EN/ID; modul murni `cutover-preupload-validation.ts`; `data-migration-preupload.test.mjs` dan E2E `data-migration.spec.ts` diperluas.
+
+### Fixed
+
+- **Audit visual 4-mode `bpa-rules`, `emeterai`, `system-health`** ([#1895](https://github.com/gmedia/erp/pull/1895)): `bpa-rules` memakai permukaan sticky `bg-card` (`DataTableCore` `stickySurface="card"`) dan tinggi sel mobile; `emeterai` tab mobile nowrap + scroll horizontal dan nominal mobile rata kanan; `system-health` copy bahasa Indonesia (`Nonaktif (tanpa beban tambahan)`, `Terisolasi per permintaan`, `penyimpanan objek`) serta format desimal timeout sesuai locale.
+- **Kontras `Switch`/`RadioGroup` & stepper mobile `data-migration`** ([#1897](https://github.com/gmedia/erp/pull/1897)): token semantik untuk track unchecked, border, dan thumb terang di light mode; stepper wizard `data-migration` membungkus 3+2 di mobile dan subtitle membungkus penuh (`break-words`).
+- **E2E `stock-movement.spec.ts` deterministik** ([#1894](https://github.com/gmedia/erp/pull/1894)): drill-down stok dibuat deterministik untuk menghilangkan flake Nightly.
+
+### Changed / Operations
+
+- **Penyelarasan Prettier `3.10.2`/`3.10.3`** ([#1880](https://github.com/gmedia/erp/pull/1880)): 3 berkas TSX (`BpaRuleDialog.tsx`, `pages/bpa-rules/index.tsx`, `pages/emeterai/index.tsx`) diselaraskan dengan Prettier dan ESLint tanpa perubahan perilaku.
+- **Percepatan Pest**:
+  - `CompanyIdBackfillAndJournalGuardTest` menghilangkan pemanggilan `DatabaseSeeder` berulang ([#1878](https://github.com/gmedia/erp/pull/1878)).
+  - `DetectCrossBranchJournalsTest` dan `DemoSeederPreservesUserDataTest` memakai `RefreshDatabaseSeededOnce` ([#1881](https://github.com/gmedia/erp/pull/1881), [#1883](https://github.com/gmedia/erp/pull/1883)).
+- **Kebijakan `tmpfs` MariaDB untuk worker sewaan non-demo** ([#1882](https://github.com/gmedia/erp/pull/1882)): aturan wajib `tmpfs` (`rw,size=1536m`) + flag InnoDB dari `docker/ci/compose.tmpfs.yml` didokumentasikan di `AGENTS.md`; live-demo/paused-demo/produksi dilarang memakai `tmpfs`.
+- **Right-sizing shard CI** ([#1901](https://github.com/gmedia/erp/pull/1901)): matrix turun dari `12` Pest + `10` E2E menjadi `10` Pest + `7` E2E di `.github/workflows/tests.yml` dan skrip/attestation terkait; `tests/.pest/shards.json` di-refresh dari run CI ([#1873](https://github.com/gmedia/erp/pull/1873), [#1887](https://github.com/gmedia/erp/pull/1887)); penyeimbangan ulang lanjutan (#1903) masih menunggu merge.
+- **Android**: `android/app/build.gradle` `versionCode 20`, `versionName "3.5.0"`.
+- **Image produksi**: default `APP_IMAGE` pada `docker/compose/docker-compose.prod.yml` (5 service aplikasi) naik ke `ghcr.io/gmedia/erp/app:v3.5.0`; `.env.production.example` memakai placeholder netral `registry.example.com/erp/app:v3.5.0`.
+
+### Upgrade Notes
+
+- **Drop-in dari `v3.4.0`:** `0` migrasi database baru (`373` migrasi tetap), `0` perubahan `.env` wajib, dan `0` izin/menu/model/controller/route/seeder/factory/panduan baru. `php artisan migrate --force` aman dijalankan (no-op).
+- **Jalur yang disarankan (stack produksi Docker Compose):** `bash scripts/ops/upgrade-onprem.sh --to registry.example.com/erp/app:v3.5.0 --env-file .env.production` (tambahkan `--dry-run` untuk validasi tanpa mutasi).
+- **Build aset wajib diulang** (`npm ci && npm run build`) karena ada perubahan UI (validasi pra-unggah, perbaikan audit visual, stepper mobile).
+- **Tool Asisten & validasi baru bersifat aditif:** tidak ada permission/menu baru; tool `month_end_close_readiness` mengikuti permission yang ada (`period_closing`, `journal_entry`, `business_health_check.view`). Validasi migrasi data berjalan di klien sebelum unggah.
+- **Panduan lengkap:** [docs/upgrade/v3.4-to-v3.5.md](./docs/upgrade/v3.4-to-v3.5.md).
+
 ## [3.4.0] - 2026-12-21
 
 Rilis minor `v3.4.0` menggabungkan patch keamanan `phpseclib/phpseclib` `4.0.5`, webhook kegagalan backup terjadwal `system_health.backup.failed`, kebersihan build kontainer (`.dockerignore` + layer Dockerfile lebih ramping), pembersihan drift Prettier, dan percepatan CI/test. **Tanpa migrasi database baru dari `v3.3.0`**: `373` migrasi tetap (`0` migrasi baru), tanpa route/controller/model/menu/izin/seeder/factory/panduan baru — upgrade drop-in dari `v3.3.0`. Baseline empiris: `160` berkas route API, `305` controller, `299` model (`288` tingkat atas), `212` kelas model ber-ULID (`213` berkas termasuk trait), `135` seeder, `180` factory, `207` entri menu, `635` izin, `97` panduan pengguna, `224` halaman React (`228` berkas total), `302` tabel aktif hasil seed, `6` skema XSD Coretax `v2026.1`, `3` skenario `k6`, `1.171` berkas `*Test.php` (`+0` sejak `v3.3.0`; `1.179` berkas PHP di `tests/Feature` + `tests/Unit`, `12` shard), `19` berkas unit test frontend, dan `333` spec Playwright web aktif CI (`163` direktori aktif dari `164`; `335` berkas spec total; `10` shard time-balanced). Baseline `main @ ee9426635` (`19` berkas, `+2.503 / -1.574` sejak `v3.3.0` `b94ba4776`). Audit dependensi: `npm audit --audit-level=low` `0 vulnerabilities`; `composer audit --locked` `0` advisory. Panduan upgrade: [docs/upgrade/v3.3-to-v3.4.md](./docs/upgrade/v3.3-to-v3.4.md). Issue rilis: [#1870](https://github.com/gmedia/erp/issues/1870).

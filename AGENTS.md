@@ -271,8 +271,8 @@ ERP ini dipasang di banyak perusahaan berbeda (on premise). Kode, UI, dan dokume
 
 # PROJECT KNOWLEDGE BASE
 
-**Generated:** 2026-12-08 (refreshed for baseline `v3.4.0`, 2026-12-21)
-**Commit:** `main @ ee9426635` (counts: see `docs/database/IMPLEMENTATION_STATUS.md`)
+**Generated:** 2026-12-08 (refreshed for baseline `v3.5.0`, 2026-12-22)
+**Commit:** `main @ 16a91f793` (counts: see `docs/database/IMPLEMENTATION_STATUS.md`)
 **Branch:** main
 
 ## OVERVIEW
@@ -418,9 +418,9 @@ sail artisan ide-helper:models -RW    # Model PHPDoc
 
 ## NOTES
 
-- **Large codebase** — lihat `docs/database/IMPLEMENTATION_STATUS.md` untuk baseline `v3.4.0` (`main @ ee9426635`).
+- **Large codebase** — lihat `docs/database/IMPLEMENTATION_STATUS.md` untuk baseline `v3.5.0` (`main @ 16a91f793`).
 - **160 API route files** (`routes/api/*.php`, auto-loaded via sorted glob in `routes/api.php` kecuali berkas publik/khusus) — `sail artisan route:list --path=api`.
-- **299 models** (`288` tingkat atas), **373 migrations**, **180 factories**, **135 seeders**, **207 menu entries** (`MenuSeeder.php` + drop-in `database/seeders/menus/*.php`, termasuk child), **635 permissions**, **25 AI tools**, **1.171 Pest tests** (`10` shard), **E2E specs** (cakupan direktori aktif ditemukan otomatis oleh CI; pengecualian di `.github/ci/e2e-excluded.txt`; `7` shard time-balanced — jumlah direktori/spec tidak ditulis tetap di dokumen ini), **224 React pages**, **97 user guides**.
+- **299 models** (`288` tingkat atas), **373 migrations**, **180 factories**, **135 seeders**, **207 menu entries** (`MenuSeeder.php` + drop-in `database/seeders/menus/*.php`, termasuk child), **635 permissions**, **26 AI tools**, **1.172 Pest tests** (`10` shard), **E2E specs** (cakupan direktori aktif ditemukan otomatis oleh CI; pengecualian di `.github/ci/e2e-excluded.txt`; `7` shard time-balanced — jumlah direktori/spec tidak ditulis tetap di dokumen ini), **224 React pages**, **97 user guides**.
 - **Backend** terstruktur per modul: `app/Actions/{Module}/`, filter domain di `app/Domain/`, dan DTO di `app/DTOs/`.
 - **Frontend** terstruktur per modul: `resources/js/pages/{slug}/` dan `resources/js/components/{slug}/`.
 - **Pest** (Feature/Unit) memakai `->group('{module-slug}')`; **Playwright E2E** ditemukan otomatis oleh CI per direktori `tests/e2e/*`, dengan pengecualian di `.github/ci/e2e-excluded.txt` (tanpa angka direktori/spec tetap).
