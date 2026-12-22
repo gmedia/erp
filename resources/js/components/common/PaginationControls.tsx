@@ -87,7 +87,7 @@ export function PaginationControls({
                             className={
                                 'max-md:h-11 max-md:min-w-11 ' +
                                 (disabled || pagination.page <= 1
-                                    ? 'pointer-events-none opacity-50'
+                                    ? 'pointer-events-none text-muted-foreground opacity-60 dark:opacity-70'
                                     : '')
                             }
                         />
@@ -113,7 +113,7 @@ export function PaginationControls({
                                 'max-md:h-11 max-md:min-w-11 ' +
                                 (disabled ||
                                 pagination.page >= pagination.last_page
-                                    ? 'pointer-events-none opacity-50'
+                                    ? 'pointer-events-none text-muted-foreground opacity-60 dark:opacity-70'
                                     : '')
                             }
                         />

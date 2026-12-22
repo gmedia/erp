@@ -242,7 +242,12 @@ function NavSubItems({
 
 // Item aktif di bawah area fade harus ikut terlihat (W5-12), tanpa tertutup
 // header logo (#504 butir 5). Dipakai saat rute berubah dan saat sheet ponsel
-// dibuka (#679 butir 5).
+// dibuka (#679 butir 5). Sisakan napas 8px di atas dan hormati fade bawah 12px
+// agar item aktif tidak menempel pada header/footer (#1913).
+const SIDEBAR_TOP_FADE_PX = 24;
+const SIDEBAR_TOP_PADDING_PX = 8;
+const SIDEBAR_BOTTOM_FADE_PX = 12;
+
 function scrollActiveNavIntoView(): void {
     const active = document.querySelector<HTMLElement>(
         '[data-slot="sidebar-content"] [data-active="true"]',
@@ -257,12 +262,13 @@ function scrollActiveNavIntoView(): void {
 
     const activeRect = active.getBoundingClientRect();
     const containerRect = container.getBoundingClientRect();
-    const fadeTop = container.dataset.scrolledTop === 'true' ? 24 : 0;
-    const safeTop = Math.max(
-        containerRect.top + fadeTop,
-        header.getBoundingClientRect().bottom,
-    );
-    const safeBottom = containerRect.bottom;
+    const fadeTop = container.scrollTop > 0 ? SIDEBAR_TOP_FADE_PX : 0;
+    const safeTop =
+        Math.max(
+            containerRect.top + fadeTop,
+            header.getBoundingClientRect().bottom,
+        ) + SIDEBAR_TOP_PADDING_PX;
+    const safeBottom = containerRect.bottom - SIDEBAR_BOTTOM_FADE_PX;
     if (activeRect.top >= safeTop && activeRect.bottom <= safeBottom) {
         return;
     }
@@ -340,7 +346,7 @@ export function NavMain({
     }, [isMobile, openMobile, activeGroupTitle]);
 
     return (
-        <SidebarGroup className="px-2 py-0">
+        <SidebarGroup className="px-2 py-2">
             <SidebarGroupLabel>
                 {isSearching ? t('shell.search_results') : t('nav.platform')}
             </SidebarGroupLabel>
