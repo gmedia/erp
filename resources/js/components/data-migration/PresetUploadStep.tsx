@@ -475,6 +475,7 @@ export function PresetUploadStep({
                         <SelectTrigger
                             id="cutover-entity"
                             data-testid="entity-select"
+                            className="dark:border-muted-foreground/40"
                         >
                             <span className="flex-1 truncate text-left">
                                 {entity === ''
@@ -508,6 +509,7 @@ export function PresetUploadStep({
                         placeholder={t(
                             'data_migration.ui.upload.name_placeholder',
                         )}
+                        className="dark:border-muted-foreground/40"
                     />
                 </Field>
             </div>
