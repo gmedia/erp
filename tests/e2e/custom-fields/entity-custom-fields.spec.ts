@@ -224,14 +224,17 @@ function ensureViewerWithoutCustomFieldRead(): void {
     );
 }
 
-function createForeignCompanyDefinition(code: string): string {
+function createForeignCompanyDefinition(code: string): {
+    ulid: string;
+    companyId: number;
+} {
     const output = runTinker(
         [
             `$other = \\App\\Models\\Company::factory()->create();`,
             `$def = \\App\\Models\\CustomFieldDefinition::create(['company_id' => $other->id, 'entity' => 'customers',`,
             `    'code' => '${code}', 'label' => 'Rahasia ${code}', 'type' => 'text', 'required' => false,`,
             `    'is_active' => true, 'sort_order' => 1]);`,
-            `echo json_encode(['ulid' => $def->ulid]);`,
+            `echo json_encode(['ulid' => $def->ulid, 'company_id' => $other->id]);`,
         ].join('\n'),
     );
     const line = output
@@ -244,7 +247,26 @@ function createForeignCompanyDefinition(code: string): string {
             `Foreign definition not created. Output: ${output.slice(0, 800)}`,
         );
 
-    return (JSON.parse(line) as { ulid: string }).ulid;
+    const parsed = JSON.parse(line) as { ulid: string; company_id: number };
+    return { ulid: parsed.ulid, companyId: Number(parsed.company_id) };
+}
+
+function cleanupForeignCompanyDefinition(
+    companyId: number,
+    definitionUlid: string,
+): void {
+    const id = Math.trunc(companyId);
+    if (!Number.isFinite(id) || id < 1 || !ULID.test(definitionUlid))
+        throw new Error(
+            `Invalid foreign company cleanup input: company=${companyId}, definition=${definitionUlid}`,
+        );
+
+    runTinker(
+        [
+            `\\App\\Models\\CustomFieldDefinition::where('ulid', '${definitionUlid}')->delete();`,
+            `\\App\\Models\\Company::where('id', ${id})->where('is_default', false)->delete();`,
+        ].join('\n'),
+    );
 }
 
 test('form pelanggan menampilkan field kustom dan mengirim nilainya', async ({
@@ -309,24 +331,28 @@ test('guard multi-perusahaan: definisi perusahaan lain tidak pernah tampil', asy
     page,
 }) => {
     const code = `asing_${suffix()}`.slice(0, 60);
-    const foreignUlid = createForeignCompanyDefinition(code);
+    const foreign = createForeignCompanyDefinition(code);
 
-    await ensureAppOrigin(page);
-    const showResponse = await page.request.fetch(
-        `/api/custom-field-definitions/${foreignUlid}`,
-        {
-            headers: await authHeaders(page),
-        },
-    );
-    expect(showResponse.status()).toBe(404);
+    try {
+        await ensureAppOrigin(page);
+        const showResponse = await page.request.fetch(
+            `/api/custom-field-definitions/${foreign.ulid}`,
+            {
+                headers: await authHeaders(page),
+            },
+        );
+        expect(showResponse.status()).toBe(404);
 
-    await openCustomers(page);
-    await expect(
-        page.getByRole('columnheader', {
-            name: `Rahasia ${code}`,
-            exact: false,
-        }),
-    ).toHaveCount(0);
+        await openCustomers(page);
+        await expect(
+            page.getByRole('columnheader', {
+                name: `Rahasia ${code}`,
+                exact: false,
+            }),
+        ).toHaveCount(0);
+    } finally {
+        cleanupForeignCompanyDefinition(foreign.companyId, foreign.ulid);
+    }
 });
 
 test('pengguna tanpa permission custom_field tidak melihat bagian field kustom', async ({
