@@ -8,7 +8,7 @@
     "bpa_rules.ui.add": "Aturan Baru",
     "bpa_rules.ui.refresh": "Muat Ulang",
     "bpa_rules.ui.banner.title": "Otomasi yang aman",
-    "bpa_rules.ui.banner.body": "Aturan hanya menjalankan empat aksi aman, tidak pernah memposting jurnal, dan melewati peristiwa berantai melalui penjaga kedalaman hop.",
+    "bpa_rules.ui.banner.body": "Aturan hanya menjalankan empat aksi aman, tidak pernah memposting jurnal, dan melewati peristiwa berantai dengan batas kedalaman rantai.",
     "bpa_rules.ui.tab.ledger": "Daftar Aturan",
     "bpa_rules.ui.loading": "Memuat aturan BPA...",
     "bpa_rules.ui.load_error": "Gagal memuat aturan BPA.",

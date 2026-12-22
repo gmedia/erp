@@ -92,9 +92,13 @@ function backupFilename(archive: BackupArchive): string {
     );
 }
 
-function formatLocaleDecimal(value: number, locale: string): string {
+function formatLocaleDecimal(
+    value: number,
+    locale: string,
+    maximumFractionDigits = 1,
+): string {
     return new Intl.NumberFormat(locale === 'id' ? 'id-ID' : 'en-US', {
-        maximumFractionDigits: 1,
+        maximumFractionDigits,
     }).format(value);
 }
 
@@ -218,7 +222,7 @@ function ComponentCard({
 }
 
 function TelemetryStatusCard() {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const telemetry = useTelemetryStatus();
     const status = telemetry.data;
     const enabled = status?.enabled === true;
@@ -279,8 +283,16 @@ function TelemetryStatusCard() {
                         </dt>
                         <dd className="tabular-nums">
                             {t('system_health.telemetry.timeouts_value', {
-                                connect: String(status.connect_timeout_seconds),
-                                timeout: String(status.timeout_seconds),
+                                connect: formatLocaleDecimal(
+                                    status.connect_timeout_seconds,
+                                    locale,
+                                    2,
+                                ),
+                                timeout: formatLocaleDecimal(
+                                    status.timeout_seconds,
+                                    locale,
+                                    2,
+                                ),
                             })}
                         </dd>
                         <dt className="text-muted-foreground">
@@ -296,7 +308,7 @@ function TelemetryStatusCard() {
                         </dt>
                         <dd>
                             {status.octane_safe
-                                ? '$app->scoped'
+                                ? t('system_health.telemetry.octane_scoped')
                                 : t('system_health.telemetry.no')}
                         </dd>
                         {status.configured_header_names.length > 0 && (

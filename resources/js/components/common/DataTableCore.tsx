@@ -43,11 +43,18 @@ const STICKY_EDGE_SHADOW =
 // <tr>, sehingga teks kolom lain tembus saat tabel di-scroll horizontal.
 // `min-w-14` = offset `right-14` kolom total sticky: tanpa lebar minimum ini kolom aksi
 // bisa lebih sempit dari offset dan kolom total menimpa header kolom sebelumnya.
+type StickySurface = 'background' | 'card';
+
+const STICKY_SURFACE_CLASS: Record<StickySurface, string> = {
+    background: 'bg-background',
+    card: 'bg-card',
+};
+
 const STICKY_ACTIONS_CELL = [
-    'sticky right-0 z-20 min-w-14 bg-background',
+    'sticky right-0 z-20 min-w-14',
     'group-hover:bg-muted group-data-[state=selected]:bg-muted',
 ].join(' ');
-const STICKY_ACTIONS_HEAD = `sticky right-0 z-30 min-w-14 bg-background`;
+const STICKY_ACTIONS_HEAD = 'sticky right-0 z-30 min-w-14';
 const STICKY_GRAND_TOTAL_CELL = `lg:sticky lg:right-14 lg:z-10 min-w-28 bg-background whitespace-nowrap ${STICKY_EDGE_SHADOW}`;
 const STICKY_GRAND_TOTAL_HEAD = `lg:sticky lg:right-14 lg:z-20 min-w-28 bg-background whitespace-nowrap ${STICKY_EDGE_SHADOW}`;
 // Butir 4: kolom identitas (kolom data pertama setelah checkbox) menempel di
@@ -122,10 +129,11 @@ function stickyCellClass(
     columnId: string,
     hasGrandTotal: boolean,
     identityColumnId: string | undefined,
+    stickySurface: StickySurface,
     isBeforeActions = false,
 ): string | false {
     if (isActionsColumn(columnId)) {
-        return STICKY_ACTIONS_CELL;
+        return `${STICKY_ACTIONS_CELL} ${STICKY_SURFACE_CLASS[stickySurface]}`;
     }
     if (columnId === 'grand_total' && hasGrandTotal) {
         return STICKY_GRAND_TOTAL_CELL;
@@ -165,9 +173,10 @@ function stickyHeadClass(
     columnId: string,
     hasGrandTotal: boolean,
     identityColumnId: string | undefined,
+    stickySurface: StickySurface,
 ): string | false {
     if (isActionsColumn(columnId)) {
-        return STICKY_ACTIONS_HEAD;
+        return `${STICKY_ACTIONS_HEAD} ${STICKY_SURFACE_CLASS[stickySurface]}`;
     }
     if (columnId === 'grand_total' && hasGrandTotal) {
         return STICKY_GRAND_TOTAL_HEAD;
@@ -335,6 +344,8 @@ export interface DataTableProps<T> {
      * halaman laporan agar tetap berupa tabel di ponsel.
      */
     mobileLayout?: 'cards' | 'table';
+    /** Latar kolom aksi sticky; `card` untuk tabel di dalam panel `bg-card`. */
+    stickySurface?: StickySurface;
 }
 
 /**
@@ -383,6 +394,7 @@ export function DataTable<T>({
     mobileSummary,
     summaryRow,
     mobileLayout = 'cards',
+    stickySurface = 'background',
     edgeFade = true,
 }: Readonly<DataTableProps<T>>) {
     const { t } = useTranslation();
@@ -644,6 +656,7 @@ export function DataTable<T>({
                                     columnKey,
                                     hasStickyGrandTotal,
                                     identityColumnId,
+                                    stickySurface,
                                 ),
                             )}
                         >
@@ -703,6 +716,7 @@ export function DataTable<T>({
                                     cell.column.id,
                                     hasStickyGrandTotal,
                                     identityColumnId,
+                                    stickySurface,
                                     isActionsColumn(
                                         cells[index + 1]?.column.id ?? '',
                                     ),
@@ -896,6 +910,7 @@ export function DataTable<T>({
                                                         header.column.id,
                                                         hasStickyGrandTotal,
                                                         identityColumnId,
+                                                        stickySurface,
                                                     ),
                                                     isActionsColumn(
                                                         headers[index + 1]

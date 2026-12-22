@@ -7844,7 +7844,7 @@
         "telemetry": {
             "title": "Observabilitas OpenTelemetry",
             "enabled": "Aktif",
-            "disabled": "Nonaktif (Zero Overhead)",
+            "disabled": "Nonaktif (tanpa beban tambahan)",
             "loading": "Memuat",
             "unavailable": "Status telemetri tidak tersedia.",
             "service": "Layanan",
@@ -7856,6 +7856,7 @@
             "timeouts_value": "{connect} dtk / {timeout} dtk",
             "sample_rate": "Rasio sampel",
             "octane_safe": "Aman Octane",
+            "octane_scoped": "Terisolasi per permintaan",
             "no": "Tidak",
             "configured_headers": "Header terkonfigurasi",
             "loading_status": "Memuat status telemetri..."
@@ -7873,7 +7874,7 @@
     "system_health.backups.actions": "Aksi",
     "system_health.backups.count": "{count} arsip",
     "system_health.backups.date": "Tanggal",
-    "system_health.backups.description": "Arsip backup database disimpan di object storage utama aplikasi.",
+    "system_health.backups.description": "Arsip backup database disimpan di penyimpanan objek utama aplikasi.",
     "system_health.backups.download": "Unduh",
     "system_health.backups.download_failed": "Gagal mengunduh arsip backup.",
     "system_health.backups.empty": "Belum ada arsip backup.",
