@@ -355,7 +355,7 @@ class AuthController extends Controller
                         'name' => $menu['name'],
                         'display_name' => $menu['display_name'],
                         'icon' => $menu['icon'],
-                        'url' => $menu['url'] ? "/{$menu['url']}" : null,
+                        'url' => Menu::normalizeUrl($menu['url']),
                         'children' => $buildTree((int) $menu['id']),
                     ];
                 }

@@ -16,7 +16,7 @@ return [
             'itgc_audit.delete',
         ],
         'icon' => 'ShieldCheck',
-        'url' => '/itgc-audit',
+        'url' => 'itgc-audit',
         'child' => [],
     ],
 ];
