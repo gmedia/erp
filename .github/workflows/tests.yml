@@ -33,6 +33,7 @@ jobs:
       e2e_dirs: ${{ steps.affected.outputs.e2e_dirs }}
       pest_mode: ${{ steps.affected.outputs.pest_mode }}
       pest_shards: ${{ steps.affected.outputs.pest_shards }}
+      pest_shard_total: ${{ steps.affected.outputs.pest_shard_total }}
       tier: ${{ steps.affected.outputs.tier }}
       attest_tier: ${{ steps.attest.outputs.attest_tier || steps.affected.outputs.attest_tier || 'infra' }}
       e2e_mode: ${{ steps.affected.outputs.e2e_mode }}
@@ -77,6 +78,22 @@ jobs:
         run: |
           set -uo pipefail
           out() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
+          shard_total() {
+            php -r '
+              $d = json_decode((string) @file_get_contents(".github/ci/shards.config.json"), true);
+              $v = is_array($d) ? ($d[$argv[1]] ?? null) : null;
+              if (! is_int($v) || $v < 1) { exit(1); }
+              echo $v;
+            ' "$1" 2>/dev/null || true
+          }
+          PEST_SHARD_TOTAL="$(shard_total pest)"
+          E2E_SHARD_TOTAL="$(shard_total e2e)"
+          if [[ ! "$PEST_SHARD_TOTAL" =~ ^[1-9][0-9]*$ ]] || [[ ! "$E2E_SHARD_TOTAL" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::missing or invalid .github/ci/shards.config.json shard counts"
+            exit 1
+          fi
+          PEST_SHARDS_JSON="$(php -r 'echo json_encode(range(1, (int) $argv[1]));' "$PEST_SHARD_TOTAL")"
+          E2E_SHARDS_JSON="$(php -r 'echo json_encode(range(1, (int) $argv[1]));' "$E2E_SHARD_TOTAL")"
           # Even in full mode, skip the quarantine runner when no specs are listed.
           quarantine_available() {
             if bash scripts/ci/e2e-select.sh --mode quarantine | grep -q .; then
@@ -87,13 +104,15 @@ jobs:
           }
           # Default to full so a failed/empty mapper step can never silently skip Pest or E2E.
           out full_pest true; out full_e2e true; out pest_groups '[]'; out e2e_dirs '[]'; out pest_mode full
-          out tier core; out attest_tier infra; out e2e_mode full; out pest_shards '[1,2,3,4,5,6,7,8,9,10]'
-          out e2e_shards '[1,2,3,4,5,6,7]'; out e2e_shard_total 7
+          out tier core; out attest_tier infra; out e2e_mode full; out pest_shards "$PEST_SHARDS_JSON"
+          out pest_shard_total "$PEST_SHARD_TOTAL"
+          out e2e_shards "$E2E_SHARDS_JSON"; out e2e_shard_total "$E2E_SHARD_TOTAL"
           out has_quarantine true; out mobile_needed true; out android_native_needed true
           out attested false; out attest_coverage_xml_sha256 ''; out attest_coverage_gz_sha256 ''; out attest_coverage_statements ''
           full() {
-            out full_pest true; out full_e2e true; out pest_mode full; out tier core; out attest_tier infra; out e2e_mode full; out pest_shards '[1,2,3,4,5,6,7,8,9,10]'
-            out e2e_shards '[1,2,3,4,5,6,7]'; out e2e_shard_total 7
+            out full_pest true; out full_e2e true; out pest_mode full; out tier core; out attest_tier infra; out e2e_mode full; out pest_shards "$PEST_SHARDS_JSON"
+            out pest_shard_total "$PEST_SHARD_TOTAL"
+            out e2e_shards "$E2E_SHARDS_JSON"; out e2e_shard_total "$E2E_SHARD_TOTAL"
             out has_quarantine true; out mobile_needed true; out android_native_needed true
             out attested false; out attest_coverage_xml_sha256 ''; out attest_coverage_gz_sha256 ''; out attest_coverage_statements ''
             out has_quarantine "$(quarantine_available)"
@@ -111,6 +130,13 @@ jobs:
           php -r '
             $d = json_decode((string) file_get_contents("/tmp/affected.json"), true);
             if (! is_array($d)) { $d = ["full_pest" => true]; }
+            $shardConfig = json_decode((string) @file_get_contents(".github/ci/shards.config.json"), true);
+            $pestShardTotal = is_array($shardConfig) ? ($shardConfig["pest"] ?? null) : null;
+            $e2eShardTotal = is_array($shardConfig) ? ($shardConfig["e2e"] ?? null) : null;
+            if (! is_int($pestShardTotal) || $pestShardTotal < 1 || ! is_int($e2eShardTotal) || $e2eShardTotal < 1) {
+              fwrite(STDERR, "invalid .github/ci/shards.config.json\n");
+              exit(1);
+            }
             $labels = array_filter(array_map("trim", explode(",", (string) getenv("PR_LABELS"))));
             $forceLabel = in_array("ci:full-pest", $labels, true);
             $fullPest = (bool) ($d["full_pest"] ?? true) || $forceLabel;
@@ -141,9 +167,8 @@ jobs:
             echo "e2e_dirs=" . json_encode($e2eDirs) . "\n";
             echo "pest_mode=" . $mode . "\n";
             // Only shard 1 runs in none/affected modes (see pest job strategy.matrix).
-            echo "pest_shards=" . json_encode($mode === "full" ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] : [1]) . "\n";
-            $e2eShards = [1, 2, 3, 4, 5, 6, 7];
-            $e2eShardTotal = 7;
+            echo "pest_shards=" . json_encode($mode === "full" ? range(1, $pestShardTotal) : [1]) . "\n";
+            $e2eShards = range(1, $e2eShardTotal);
             if ($e2eMode === "selective") {
               $excluded = [];
               if (is_file(".github/ci/e2e-excluded.txt")) {
@@ -191,6 +216,7 @@ jobs:
             echo "e2e_mode=" . $e2eMode . "\n";
             echo "e2e_shards=" . json_encode($e2eShards) . "\n";
             echo "e2e_shard_total=" . $e2eShardTotal . "\n";
+            echo "pest_shard_total=" . $pestShardTotal . "\n";
             echo "mobile_needed=" . ($mobileNeeded ? "true" : "false") . "\n";
             echo "android_native_needed=" . ($androidNativeNeeded ? "true" : "false") . "\n";
           ' | tee /tmp/affected-output.txt >> "$GITHUB_OUTPUT"
@@ -585,7 +611,7 @@ jobs:
           fi
 
   pest:
-    name: Pest shard ${{ matrix.shard }}/10 via Sail
+    name: Pest shard ${{ matrix.shard }}/${{ needs.changes.outputs.pest_shard_total || 10 }} via Sail
     needs: changes
     # Fall back to full when `changes` output is empty/failed; skip when attested fast-path.
     if: ${{ !cancelled() && needs.changes.outputs.attested != 'true' }}
@@ -725,12 +751,13 @@ jobs:
         env:
           PEST_MODE: ${{ needs.changes.outputs.pest_mode }}
           PEST_GROUPS: ${{ needs.changes.outputs.pest_groups }}
+          PEST_SHARD_TOTAL: ${{ needs.changes.outputs.pest_shard_total || 10 }}
           SHARD: ${{ matrix.shard }}
         run: |
           set +e
           set -uo pipefail
           ARGS=(--colors=always --coverage-php="coverage-shard-${SHARD}.cov")
-          if [ "${PEST_MODE:-full}" = "full" ]; then ARGS+=(--shard="${SHARD}/10"); fi
+          if [ "${PEST_MODE:-full}" = "full" ]; then ARGS+=(--shard="${SHARD}/${PEST_SHARD_TOTAL:-10}"); fi
           AFFECTED=0
           if [ "${PEST_MODE:-}" = "affected" ]; then
             AFFECTED=1
@@ -778,12 +805,13 @@ jobs:
         env:
           PEST_MODE: ${{ needs.changes.outputs.pest_mode }}
           PEST_GROUPS: ${{ needs.changes.outputs.pest_groups }}
+          PEST_SHARD_TOTAL: ${{ needs.changes.outputs.pest_shard_total || 10 }}
           SHARD: ${{ matrix.shard }}
         run: |
           set +e
           set -uo pipefail
           ARGS=(--colors=always)
-          if [ "${PEST_MODE:-full}" = "full" ]; then ARGS+=(--shard="${SHARD}/10"); fi
+          if [ "${PEST_MODE:-full}" = "full" ]; then ARGS+=(--shard="${SHARD}/${PEST_SHARD_TOTAL:-10}"); fi
           AFFECTED=0
           if [ "${PEST_MODE:-}" = "affected" ]; then
             AFFECTED=1
