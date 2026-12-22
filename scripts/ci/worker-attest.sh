@@ -736,7 +736,7 @@ run_main() {
     exit 1
   }
 
-  # --- 15 non-mutating quality gates ---
+  # --- 16 non-mutating quality gates ---
   mapfile -t CHANGED_PHP < <(git diff --name-only --diff-filter=ACMR "${MERGE_BASE_SHA}...${HEAD_SHA}" -- '*.php' | grep -v '^$' || true)
   if [ "${#CHANGED_PHP[@]}" -gt 0 ]; then
     run_gate duster_lint ./vendor/bin/sail bin duster lint --no-interaction "${CHANGED_PHP[@]}"
