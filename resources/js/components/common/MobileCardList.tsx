@@ -27,6 +27,8 @@ interface MobileCardListProps<T> {
     renderActions: (item: T) => React.ReactNode;
     // Konten selebar kartu di bawah detail (mis. checksum panjang utuh). Opsional.
     renderExtra?: (item: T) => React.ReactNode;
+    /** Batas baris detail kartu; default 3 agar kartu tetap ringkas. */
+    detailLimit?: number;
 }
 
 function getMobileRole<T>(
@@ -78,6 +80,7 @@ export function MobileCardList<T>({
     viewPath,
     renderActions,
     renderExtra,
+    detailLimit = DETAIL_LIMIT,
 }: Readonly<MobileCardListProps<T>>) {
     const { t } = useTranslation();
     const navigate = useNavigate();
@@ -104,7 +107,7 @@ export function MobileCardList<T>({
     );
     const detailColumns = columns
         .filter((column) => getMobileRole(column) === 'detail')
-        .slice(0, DETAIL_LIMIT);
+        .slice(0, detailLimit);
 
     // Samakan dengan aksi "Lihat": bila baris punya halaman profil
     // (`viewPath`, mis. Aset), ketuk kartu membuka halaman itu; jika tidak,

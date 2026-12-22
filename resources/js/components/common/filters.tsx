@@ -283,6 +283,19 @@ export const stockMovementTypeOptions = translatedOptions('filter.movement_', [
     ['production_output', 'Production Output'],
     ['sales', 'Sales'],
     ['sales_return', 'Sales Return'],
+    ['goods_receipt_reversal', 'Goods Receipt Reversal'],
+    ['supplier_return_reversal', 'Supplier Return Reversal'],
+    ['adjustment_reversal', 'Adjustment Reversal'],
+    ['transfer_out_reversal', 'Transfer Out Reversal'],
+    ['transfer_in_reversal', 'Transfer In Reversal'],
+    ['sales_reversal', 'Sales Reversal'],
+    ['sales_return_reversal', 'Sales Return Reversal'],
+    ['landed_cost_adjustment', 'Landed Cost Adjustment'],
+    ['landed_cost_reversal', 'Landed Cost Reversal'],
+    ['production_consume_reversal', 'Production Consume Reversal'],
+    ['production_output_reversal', 'Production Output Reversal'],
+    ['pos_return', 'POS Return'],
+    ['subcontract_issue', 'Subcontract Issue'],
 ]);
 
 export const assetStocktakeVarianceResultOptions = translatedOptions(

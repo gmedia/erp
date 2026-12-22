@@ -31,7 +31,6 @@ export const journalEntryConfig = createComplexEntityConfig<JournalEntry>({
     formType: 'complex',
     entityNameForSearch: 'journal entry',
     viewModalComponent: JournalEntryViewModal,
-    defaultColumnVisibility: { reference: false, total_debit: false },
     getDeleteMessage: (item: JournalEntry) =>
         `This action cannot be undone. This will permanently delete Journal Entry ${item.entry_number}.`,
 });

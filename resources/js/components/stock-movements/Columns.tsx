@@ -15,7 +15,7 @@ import {
     createNumberColumn,
     createSortingHeader,
 } from '@/utils/columns';
-import { formatDateTimeOrDateByRegionalSettings } from '@/utils/date-format';
+import { formatDateTimeByRegionalSettings } from '@/utils/date-format';
 import { mobileCardMeta } from '@/utils/mobile-card-meta';
 import type { ColumnDef } from '@tanstack/react-table';
 
@@ -68,7 +68,7 @@ function formatMovementType(value: string | null | undefined): string {
 }
 
 function formatDateTime(value: string | null | undefined): string {
-    return formatDateTimeOrDateByRegionalSettings(value);
+    return formatDateTimeByRegionalSettings(value);
 }
 
 function getReferenceUrl(referenceNumber: string | null): string | undefined {
@@ -155,9 +155,24 @@ export function createStockMovementsColumns(): ColumnDef<StockMovementItem>[] {
                 key: 'column.movement_type',
                 fallback: 'Movement Type',
             }),
-            cell: ({ row }) => (
-                <div>{formatMovementType(row.original.movement_type)}</div>
-            ),
+            cell: ({ row }) => {
+                const movementType = row.original.movement_type;
+
+                if (!movementType) {
+                    return <div>-</div>;
+                }
+
+                return (
+                    <div>
+                        <LabelText
+                            label={{
+                                key: `filter.movement_${movementType}`,
+                                fallback: formatMovementType(movementType),
+                            }}
+                        />
+                    </div>
+                );
+            },
         },
         {
             accessorKey: 'reference_number',
@@ -198,7 +213,7 @@ export function createStockMovementsColumns(): ColumnDef<StockMovementItem>[] {
                 key: 'column.qty_out',
                 fallback: 'Qty Out',
             },
-            'hidden',
+            'detail',
         ),
         createStockMovementNumberColumn(
             'balance_after',
@@ -206,13 +221,13 @@ export function createStockMovementsColumns(): ColumnDef<StockMovementItem>[] {
                 key: 'column.balance',
                 fallback: 'Balance',
             },
-            'amount',
+            'detail',
         ),
         createCurrencyColumn<StockMovementItem>({
             accessorKey: 'unit_cost',
             label: { key: 'column.unit_cost', fallback: 'Unit Cost' },
             maximumFractionDigits: 0,
-            mobile: 'hidden',
+            mobile: 'detail',
         }),
         createCurrencyColumn<StockMovementItem>({
             accessorKey: 'average_cost_after',
