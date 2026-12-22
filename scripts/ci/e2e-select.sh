@@ -220,11 +220,11 @@ self_test() {
   fi
 
   : > "$tmp/union.txt"
-  for k in $(seq 1 10); do
-    bash "$SELF" --root "$ROOT" --mode full --shard "$k/10" > "$tmp/full-$k.txt"
+  for k in $(seq 1 7); do
+    bash "$SELF" --root "$ROOT" --mode full --shard "$k/7" > "$tmp/full-$k.txt"
     count="$(grep -c . "$tmp/full-$k.txt" || true)"
     if [ "$count" -eq 0 ]; then
-      echo "FAIL: full shard $k/10 is empty" >&2
+      echo "FAIL: full shard $k/7 is empty" >&2
       fail=1
     fi
     cat "$tmp/full-$k.txt" >> "$tmp/union.txt"

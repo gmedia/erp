@@ -28,7 +28,7 @@ use `attest_e2e_mode`.
   demo seeder, additive `config/uploads.php`, `routes/console.php`,
   `DatabaseSeeder.php`, or root `lang/{en,id}.json`). Requires explicit
   `--name-status` and at least one non-guard module Pest group.
-- `core_full`: full 12-shard Pest (+ 10-shard E2E when `full_e2e=true`) run by
+- `core_full`: full 10-shard Pest (+ 7-shard E2E when `full_e2e=true`) run by
   the fleet producer.
 - `infra`: `.github/`, `scripts/`, Docker, bootstrap, env, dependency manifests,
   PHPUnit/Pest config and test infrastructure; never attestable.
@@ -64,7 +64,7 @@ collision gates:
 6. `api_route_collision`
 
 `core_full` requires signed `shard_receipts` (`erp-ci-shard-receipt-v2\n`) for
-Pest shards `1..12` (and E2E shards `1..10` when `full_e2e=true`), matching
+Pest shards `1..10` (and E2E shards `1..7` when `full_e2e=true`), matching
 repository/head/tree/merge-base, identical `shard_manifest_sha256` per kind,
 passing tests on every shard, and the full E2E spec union from the base
 `e2e-select.sh`.
@@ -114,7 +114,7 @@ config file.
 Each worker holds `flock -n /tmp/erp-worker-attest.lock` (one active Sail job per
 host; Pest and E2E never run simultaneously on the same host), restores the
 original branch/ref and clears config on `trap EXIT`, and verifies detached
-`HEAD_SHA`/`TREE_SHA`. The fleet distributes 12 Pest shards and 10 E2E shards,
+`HEAD_SHA`/`TREE_SHA`. The fleet distributes 10 Pest shards and 7 E2E shards,
 merges Clover shards, signs shard receipts and the v2 attestation, pushes the note
 ref, and verifies `git ls-remote`.
 
