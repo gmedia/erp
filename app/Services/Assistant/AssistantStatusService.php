@@ -113,6 +113,8 @@ class AssistantStatusService
         $candidates = [
             ['guide', 'guide', 'Bagaimana cara memakai ERP ini?', 'How do I use this ERP?', null],
             ['my_approvals', 'approval', 'Apa saja persetujuan saya yang menunggu?', 'What approvals are waiting for me?', null],
+            ['month_end_close_readiness', 'finance', 'Apakah periode ini siap ditutup? Tampilkan kesiapan tutup buku.', 'Is this month ready to close? Show the month-end close readiness briefing.', 'period_closing'],
+            ['executive_cash_aging_digest', 'finance', 'Berikan ringkasan eksekutif kas serta aging piutang dan utang.', 'Give an executive digest of cash and AR/AP aging.', 'aging_dashboard'],
             ['my_vehicle_loans', 'vehicle_loan', 'Bagaimana status peminjaman kendaraan saya?', 'What is the status of my vehicle loans?', 'vehicle_loan'],
             ['stock_on_hand', 'stock', 'Berapa stok barang yang tersedia saat ini?', 'How much stock is currently on hand?', 'stock_monitor'],
             ['aging_summary', 'finance', 'Tampilkan ringkasan aging piutang dan utang.', 'Show the AR and AP aging summary.', 'aging_dashboard'],

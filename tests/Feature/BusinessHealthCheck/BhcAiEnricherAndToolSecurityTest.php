@@ -311,10 +311,10 @@ test('panggilan LLM dibatasi timeout total 15 detik tanpa retry', function () {
 // Tool: registrasi
 // ---------------------------------------------------------------------------
 
-test('BusinessHealthSummaryTool terdaftar sebagai tool ke-25 di F1_TOOLS dan registry', function () {
+test('BusinessHealthSummaryTool terdaftar di F1_TOOLS dan registry (26 tool total)', function () {
     expect(AssistantServiceProvider::F1_TOOLS)->toContain(BusinessHealthSummaryTool::class)
-        ->and(AssistantServiceProvider::F1_TOOLS)->toHaveCount(21)
-        ->and(app(ToolRegistry::class)->all())->toHaveCount(25)
+        ->and(AssistantServiceProvider::F1_TOOLS)->toHaveCount(22)
+        ->and(app(ToolRegistry::class)->all())->toHaveCount(26)
         ->and(app(ToolRegistry::class)->get('business_health_summary'))->toBeInstanceOf(BusinessHealthSummaryTool::class);
 });
 

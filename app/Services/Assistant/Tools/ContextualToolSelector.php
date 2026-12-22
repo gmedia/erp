@@ -73,6 +73,7 @@ final class ContextualToolSelector
         'manufacturing_summary' => ['produksi', 'manufaktur', 'manufacturing', 'production', 'bom', 'mrp', 'resep', 'kekurangan', 'shortage', 'material', 'bahan'],
         'consolidation_summary' => ['konsolidasi', 'konsolidasian', 'consolidation', 'consolidated', 'intercompany', 'eliminasi', 'elimination', 'eliminations', 'nci', 'cta', 'entitas', 'entity', 'entities', 'subsidiary', 'subsidiaries', 'induk', 'grup'],
         'business_health_summary' => ['kesehatan', 'health', 'skor', 'score', 'bhc', 'diagnostik', 'diagnostic', 'direksi'],
+        'month_end_close_readiness' => ['tutup', 'ditutup', 'penutupan', 'kesiapan', 'readiness', 'closing', 'close', 'periode', 'period', 'fiskal', 'fiscal', 'buku', 'book', 'jurnal', 'journal', 'draft', 'posting'],
         'crm_pipeline_summary' => ['crm', 'pipeline', 'peluang', 'opportunity', 'opportunities', 'prospek', 'lead', 'leads', 'funnel', 'deal', 'deals'],
     ];
 
@@ -168,6 +169,10 @@ final class ContextualToolSelector
         'companies' => ['consolidation_summary'],
         // Business Health Check (rute SPA didaftarkan bersama UI BHC-PR7)
         'business-health-check' => ['business_health_summary'],
+        // Kesiapan tutup buku (rute SPA: resources/js/app-routes.tsx)
+        'period-closings' => ['month_end_close_readiness'],
+        'fiscal-years' => ['month_end_close_readiness'],
+        'journal-entries' => ['month_end_close_readiness'],
     ];
 
     /**
