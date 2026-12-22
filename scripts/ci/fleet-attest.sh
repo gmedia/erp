@@ -297,7 +297,7 @@ if [ "${#PEST_SHARDS[@]}" -gt 0 ]; then
   for shard in "${PEST_SHARDS[@]}"; do
     log_file="$ART_DIR/pest-${shard}.log"
     ./vendor/bin/sail php -d pcov.directory=app artisan test --colors=never \
-      --shard="${shard}/12" \
+      --shard="${shard}/10" \
       --coverage-clover="/var/www/html/coverage-pest-shard-${shard}.xml" 2>&1 | tee "$log_file"
     status=${PIPESTATUS[0]}
     [ "$status" -eq 0 ] || exit 1
@@ -323,7 +323,7 @@ if [ "${#E2E_SHARDS[@]}" -gt 0 ]; then
   ./vendor/bin/sail artisan config:clear >/dev/null 2>&1 || true
   rm -f bootstrap/cache/config.php
   for shard in "${E2E_SHARDS[@]}"; do
-    mapfile -t SPECS < <(bash scripts/ci/e2e-select.sh --root "$ROOT_DIR" --mode full --shard "${shard}/10" | grep -v '^$' || true)
+    mapfile -t SPECS < <(bash scripts/ci/e2e-select.sh --root "$ROOT_DIR" --mode full --shard "${shard}/7" | grep -v '^$' || true)
     if [ "${#SPECS[@]}" -eq 0 ]; then
       echo "EMPTY_E2E_SHARD_${shard}" >&2
       exit 1
@@ -448,15 +448,15 @@ run_self_test() {
     err "self-test: raw IPv4 literal found in fleet-attest.sh"
     fail=1
   fi
-  local all12 all10
-  all12="$(for w in 0 1 2 3 4; do shards_for_worker 12 5 "$w"; done | sort -n | tr '\n' ' ')"
-  if [ "$all12" != "1 2 3 4 5 6 7 8 9 10 11 12 " ]; then
-    err "self-test: 12-shard partition mismatch: $all12"
-    fail=1
-  fi
+  local all10 all7
   all10="$(for w in 0 1 2 3 4; do shards_for_worker 10 5 "$w"; done | sort -n | tr '\n' ' ')"
   if [ "$all10" != "1 2 3 4 5 6 7 8 9 10 " ]; then
     err "self-test: 10-shard partition mismatch: $all10"
+    fail=1
+  fi
+  all7="$(for w in 0 1 2 3 4; do shards_for_worker 7 5 "$w"; done | sort -n | tr '\n' ' ')"
+  if [ "$all7" != "1 2 3 4 5 6 7 " ]; then
+    err "self-test: 7-shard partition mismatch: $all7"
     fail=1
   fi
   tmp="$(mktemp -d)"
@@ -488,7 +488,7 @@ run_self_test() {
     err "self-test: worker script does not start with live-demo guard"
     fail=1
   fi
-  for needle in 'flock -n 9' 'trap restore_worker EXIT' '--shard="${shard}/12"' '--coverage-clover=' 'migrate:fresh --seed --force' 'e2e-select.sh --root "$ROOT_DIR" --mode full --shard "${shard}/10"' 'e2e-full.sh "${SPECS[@]}" --reporter=line'; do
+  for needle in 'flock -n 9' 'trap restore_worker EXIT' '--shard="${shard}/10"' '--coverage-clover=' 'migrate:fresh --seed --force' 'e2e-select.sh --root "$ROOT_DIR" --mode full --shard "${shard}/7"' 'e2e-full.sh "${SPECS[@]}" --reporter=line'; do
     if ! printf '%s' "$script" | grep -qF -- "$needle"; then
       err "self-test: worker script missing '$needle'"
       fail=1
@@ -541,8 +541,8 @@ run_dry_run_plan() {
   local count="${#WORKERS[@]}" idx pest e2e
   log "dry-run: workers=$count"
   for ((idx = 0; idx < count; idx++)); do
-    pest="$(shards_for_worker 12 "$count" "$idx" | tr '\n' ' ')"
-    e2e="$(shards_for_worker 10 "$count" "$idx" | tr '\n' ' ')"
+    pest="$(shards_for_worker 10 "$count" "$idx" | tr '\n' ' ')"
+    e2e="$(shards_for_worker 7 "$count" "$idx" | tr '\n' ' ')"
     log "dry-run: worker#$((idx + 1)) pest=[${pest% }] e2e=[${e2e% }]"
   done
 }
@@ -622,8 +622,8 @@ run_main() {
   local idx pest_csv e2e_csv script log_file status_file
   local pids=()
   for ((idx = 0; idx < W; idx++)); do
-    pest_csv="$(shards_for_worker 12 "$W" "$idx" | tr '\n' ' ' | sed 's/ $//')"
-    e2e_csv="$(shards_for_worker 10 "$W" "$idx" | tr '\n' ' ' | sed 's/ $//')"
+    pest_csv="$(shards_for_worker 10 "$W" "$idx" | tr '\n' ' ' | sed 's/ $//')"
+    e2e_csv="$(shards_for_worker 7 "$W" "$idx" | tr '\n' ' ' | sed 's/ $//')"
     if [ "$FULL_E2E" != "true" ]; then
       e2e_csv=""
     fi
@@ -676,18 +676,18 @@ run_main() {
   local pest_count e2e_count
   pest_count="$(find "$LOCAL_ART" -maxdepth 1 -name 'result-pest-*.json' | wc -l | tr -d ' ')"
   e2e_count="$(find "$LOCAL_ART" -maxdepth 1 -name 'result-e2e-*.json' | wc -l | tr -d ' ')"
-  if [ "$pest_count" -ne 12 ]; then
-    err "expected 12 pest shard results, got $pest_count"
+  if [ "$pest_count" -ne 10 ]; then
+    err "expected 10 pest shard results, got $pest_count"
     exit 1
   fi
-  if [ "$FULL_E2E" = "true" ] && [ "$e2e_count" -ne 10 ]; then
-    err "expected 10 e2e shard results, got $e2e_count"
+  if [ "$FULL_E2E" = "true" ] && [ "$e2e_count" -ne 7 ]; then
+    err "expected 7 e2e shard results, got $e2e_count"
     exit 1
   fi
   shopt -s nullglob
   local coverage_shards=("$LOCAL_ART"/coverage-pest-shard-*.xml)
-  if [ "${#coverage_shards[@]}" -ne 12 ]; then
-    err "expected 12 clover shard files, got ${#coverage_shards[@]}"
+  if [ "${#coverage_shards[@]}" -ne 10 ]; then
+    err "expected 10 clover shard files, got ${#coverage_shards[@]}"
     exit 1
   fi
   php scripts/ci/verify-attestation.php --merge-clover --out "$LOCAL_ART/coverage.xml" "${coverage_shards[@]}" || {
@@ -743,7 +743,7 @@ run_main() {
     ];
     $receipts = [];
     $pestPassed = 0;
-    for ($n = 1; $n <= 12; $n++) {
+    for ($n = 1; $n <= 10; $n++) {
       $file = $art . "/result-pest-" . $n . ".json";
       if (! is_file($file)) { fwrite(STDERR, "missing pest result $n\n"); exit(1); }
       $r = json_decode((string) file_get_contents($file), true);
@@ -751,7 +751,7 @@ run_main() {
       $receipt = array_merge($common, [
         "kind" => "pest",
         "shard" => $n,
-        "total_shards" => 12,
+        "total_shards" => 10,
         "shard_manifest_sha256" => (string) getenv("FLEET_PEST_MANIFEST_SHA"),
         "tests_passed" => (int) ($r["tests_passed"] ?? 0),
         "tests_failed" => (int) ($r["tests_failed"] ?? 0),
@@ -766,7 +766,7 @@ run_main() {
     $e2eFlaky = 0;
     $e2eSpecs = [];
     if ($fullE2e) {
-      for ($n = 1; $n <= 10; $n++) {
+      for ($n = 1; $n <= 7; $n++) {
         $file = $art . "/result-e2e-" . $n . ".json";
         if (! is_file($file)) { fwrite(STDERR, "missing e2e result $n\n"); exit(1); }
         $r = json_decode((string) file_get_contents($file), true);
@@ -775,7 +775,7 @@ run_main() {
         $receipt = array_merge($common, [
           "kind" => "e2e",
           "shard" => $n,
-          "total_shards" => 10,
+          "total_shards" => 7,
           "shard_manifest_sha256" => (string) getenv("FLEET_E2E_MANIFEST_SHA"),
           "tests_passed" => (int) ($r["tests_passed"] ?? 0),
           "tests_failed" => (int) ($r["tests_failed"] ?? 0),
@@ -838,14 +838,14 @@ run_main() {
         "quality" => $quality,
         "pest" => [
           "mode" => "full",
-          "shards_executed" => range(1, 12),
+          "shards_executed" => range(1, 10),
           "tests_passed" => $pestPassed,
           "tests_failed" => 0,
           "coverage_statements_total" => $statements,
         ],
         "e2e" => [
           "mode" => $fullE2e ? "full" : "none",
-          "shards_executed" => $fullE2e ? range(1, 10) : [],
+          "shards_executed" => $fullE2e ? range(1, 7) : [],
           "specs_executed" => $fullE2e ? $e2eSpecsList : [],
           "tests_passed" => $fullE2e ? $e2ePassed : 0,
           "tests_failed" => $fullE2e ? $e2eFailed : 0,

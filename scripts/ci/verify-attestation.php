@@ -1345,7 +1345,7 @@ function verifyAttestation(array $options, array $env, ?int $now = null): array
             if (($pestGates['mode'] ?? null) !== 'full') {
                 return $fail('pest_full_mode');
             }
-            if (! isIntList($pestGates['shards_executed'] ?? null, range(1, 12))) {
+            if (! isIntList($pestGates['shards_executed'] ?? null, range(1, 10))) {
                 return $fail('pest_shards_executed');
             }
             $expectedFields = [
@@ -1357,7 +1357,7 @@ function verifyAttestation(array $options, array $env, ?int $now = null): array
             $pestReceiptResult = validateShardReceipts(
                 collectShardReceipts($payload, $gates, 'pest'),
                 'pest',
-                12,
+                10,
                 $expectedFields,
                 $keys,
             );
@@ -1386,13 +1386,13 @@ function verifyAttestation(array $options, array $env, ?int $now = null): array
                 if (($e2eGates['mode'] ?? null) !== 'full') {
                     return $fail('e2e_full_mode');
                 }
-                if (! isIntList($e2eGates['shards_executed'] ?? null, range(1, 10))) {
+                if (! isIntList($e2eGates['shards_executed'] ?? null, range(1, 7))) {
                     return $fail('e2e_shards_executed');
                 }
                 $e2eReceiptResult = validateShardReceipts(
                     collectShardReceipts($payload, $gates, 'e2e'),
                     'e2e',
-                    10,
+                    7,
                     $expectedFields,
                     $keys,
                 );
@@ -2558,7 +2558,7 @@ function verifySelfTestCoreFullPayload(array $repo, string $keyHex, bool $fullE2
 {
     $repository = 'example/erp';
     $minTests = max(1, countTestFiles($repo['workspace']));
-    $perShard = max(1, (int) ceil($minTests / 12));
+    $perShard = max(1, (int) ceil($minTests / 10));
     $common = [
         'repository' => $repository,
         'head_sha' => $repo['head_sha'],
@@ -2566,11 +2566,11 @@ function verifySelfTestCoreFullPayload(array $repo, string $keyHex, bool $fullE2
         'merge_base_sha' => $repo['merge_base_sha'],
     ];
     $pestReceipts = [];
-    for ($i = 1; $i <= 12; $i++) {
+    for ($i = 1; $i <= 10; $i++) {
         $pestReceipts[] = verifySelfTestReceipt($common + [
             'kind' => 'pest',
             'shard' => $i,
-            'total_shards' => 12,
+            'total_shards' => 10,
             'shard_manifest_sha256' => str_repeat('a', 64),
             'tests_passed' => $perShard,
             'tests_failed' => 0,
@@ -2583,11 +2583,11 @@ function verifySelfTestCoreFullPayload(array $repo, string $keyHex, bool $fullE2
         'tests/e2e/misc/i18n-shell-id.spec.ts',
     ];
     $e2eReceipts = [];
-    for ($i = 1; $i <= 10; $i++) {
+    for ($i = 1; $i <= 7; $i++) {
         $e2eReceipts[] = verifySelfTestReceipt($common + [
             'kind' => 'e2e',
             'shard' => $i,
-            'total_shards' => 10,
+            'total_shards' => 7,
             'shard_manifest_sha256' => str_repeat('b', 64),
             'tests_passed' => 1,
             'tests_failed' => 0,
@@ -2619,17 +2619,17 @@ function verifySelfTestCoreFullPayload(array $repo, string $keyHex, bool $fullE2
             'quality' => $quality,
             'pest' => [
                 'mode' => 'full',
-                'shards_executed' => range(1, 12),
+                'shards_executed' => range(1, 10),
                 'groups_executed' => ['architecture', 'locale', 'permissions'],
-                'tests_passed' => $perShard * 12,
+                'tests_passed' => $perShard * 10,
                 'tests_failed' => 0,
                 'coverage_statements_total' => 100,
             ],
             'e2e' => [
                 'mode' => $fullE2e ? 'full' : 'none',
-                'shards_executed' => $fullE2e ? range(1, 10) : [],
+                'shards_executed' => $fullE2e ? range(1, 7) : [],
                 'specs_executed' => $fullE2e ? $fullSpecs : [],
-                'tests_passed' => $fullE2e ? 10 : 0,
+                'tests_passed' => $fullE2e ? 7 : 0,
                 'tests_failed' => 0,
             ],
         ],
@@ -3594,7 +3594,7 @@ function runVerifySelfTest(): int
                 $payload['shard_receipts'][$index]['tests_passed'] = 1;
             }
             $resignReceipts($payload, $validKey);
-            $payload['gates']['pest']['tests_passed'] = 12;
+            $payload['gates']['pest']['tests_passed'] = 10;
             $result = $runV2Verify($repo, $payload);
 
             return $checkVerify($result, false, 'pest_tests_below_test_files');
