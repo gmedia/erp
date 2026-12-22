@@ -137,3 +137,38 @@ bash scripts/ci/fleet-attest.sh --self-test
 ```
 
 The `quality` job runs these blocking self-tests before the rest of CI.
+
+## Fleet parallel Pest slots (issue #1920)
+
+`scripts/ci/fleet-attest.sh` runs up to `FLEET_PEST_CONCURRENCY` (default `3`,
+validated integer `1..3`, fail closed) Pest shards concurrently per worker with
+isolated slots:
+
+- `DB_DATABASE=testing_${slot}`
+- `LARAVEL_STORAGE_PATH=/tmp/pest-s${slot}/storage`
+- `BACKUP_LOCAL_ROOT=/tmp/pest-s${slot}/backups`
+- `TMPDIR=/tmp/pest-s${slot}/tmp`
+- `REDIS_PREFIX=erp_pest_s${slot}_`
+- `--do-not-cache-result`
+- `--coverage-clover=/tmp/pest-s${slot}/coverage-pest-shard-${shard}.xml`
+
+Before running parallel slots, the worker checks MariaDB `/var/lib/mysql` size
+inside `erp-mariadb-1`. A `2048m` `tmpfs` is required for parallel runs; if the
+size is missing or below `1900` MB, the script warns and caps concurrency to
+`1`. Track 3A measured `2.81×` speedup (`-64.4%` wall time; 3 parallel shards
+`1311s` vs `3×` serial `3684s`) with `tmpfs 2048m`.
+
+Other fleet hardening:
+
+- `HAS_QUALITY=1` is assigned to `worker#2` when there are at least 2 workers
+  (`worker#1` when only one) so quality gates overlap with the heavier
+  shard-remainder worker.
+- Remote worker launchers run under `setsid`; fail-fast kills the whole local
+  process group and performs best-effort remote cleanup (`pkill -TERM -f` for
+  Pest/`artisan test` inside `erp-laravel.test-1`, plus `/tmp/pest-s*`).
+  `restore_worker` terminates active `PEST_PIDS`, cleans container slots, then
+  restores the branch and clears config.
+- `sg docker` fallback runs Docker/Sail commands via `printf '%q '` quoting when
+  the SSH shell lacks the active `docker` group.
+- Live-demo guards also reject `bang-6`, `$HOME/.erp-live-demo`, and
+  `$HOME/.erp-live-demo.paused`.

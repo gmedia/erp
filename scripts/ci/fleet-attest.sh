@@ -24,6 +24,7 @@ LOCAL_ONLY=0
 WORKERS=()
 PEST_TOTAL=""
 E2E_TOTAL=""
+PEST_CONCURRENCY="${FLEET_PEST_CONCURRENCY-3}"
 
 log() { printf '[fleet-attest] %s\n' "$*"; }
 err() { printf '[fleet-attest] ERROR: %s\n' "$*" >&2; }
@@ -81,8 +82,15 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
+validate_pest_concurrency() {
+  case "${1-}" in
+    1|2|3) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 live_demo_guard_command() {
-  printf '%s' '[ "$(hostname -s)" != "bang-2" ] && [ ! -e /etc/erp-live-demo ] && [ "${ERP_ROLE:-}" != "live-demo" ] || exit 99'
+  printf '%s' '[ "$(hostname -s)" != "bang-2" ] && [ "$(hostname -s)" != "bang-6" ] && [ ! -e /etc/erp-live-demo ] && [ ! -e "$HOME/.erp-live-demo" ] && [ ! -e "$HOME/.erp-live-demo.paused" ] && [ "${ERP_ROLE:-}" != "live-demo" ] || exit 99'
 }
 
 validate_worker_target() {
@@ -93,7 +101,7 @@ validate_worker_target() {
   if [[ ! "$target" =~ ^[A-Za-z0-9][A-Za-z0-9._@-]*$ ]]; then
     return 1
   fi
-  if printf '%s' "$target" | grep -Eiq '(^|[@.-])(bang-2|demo|prod)([.-]|$)'; then
+  if printf '%s' "$target" | grep -Eiq '(^|[@.-])(bang-2|bang-6|demo|prod)([.-]|$)'; then
     return 99
   fi
   return 0
@@ -140,16 +148,26 @@ shards_for_worker() {
   done
 }
 
-# Stop workers that have not recorded success (plus the scp/ssh child each subshell blocks on)
+quality_worker_index() {
+  local workers="${1:-1}"
+  if [ "$workers" -ge 2 ] 2>/dev/null; then
+    printf '1'
+  else
+    printf '0'
+  fi
+}
+
+# Stop workers that have not recorded success (plus the child processes they own)
 # and reap them. Succeeded workers are skipped: their PID may have been recycled.
 # Usage: stop_unfinished_workers LOG_DIR PID...   (PID n belongs to worker#n)
 stop_unfinished_workers() {
-  local log_dir="$1" i pid
+  local log_dir="$1" i pid target pgid n remote_cmd cleanup_inner
   shift
-  local -a all=("$@") targets=()
+  local -a all=("$@") targets=() unfinished=()
   for ((i = 0; i < ${#all[@]}; i++)); do
     if [ "$(cat "$log_dir/worker-$((i + 1)).status" 2>/dev/null)" != "0" ]; then
       targets+=("${all[$i]}")
+      unfinished+=("$((i + 1))")
     fi
   done
   if [ "${#targets[@]}" -eq 0 ]; then
@@ -157,12 +175,33 @@ stop_unfinished_workers() {
   fi
   log "fail-fast: stopping ${#targets[@]} unfinished worker(s)"
   for pid in "${targets[@]}"; do
-    # Freeze the subshell first so it cannot print "Terminated" for its killed child;
-    # SIGKILL also ends a stopped process.
-    kill -STOP "$pid" 2>/dev/null || true
-    pkill -TERM -P "$pid" 2>/dev/null || true
-    kill -KILL "$pid" 2>/dev/null || true
+    pgid="$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d '[:space:]' || true)"
+    if [ -n "$pgid" ] && [ "$pgid" = "$pid" ]; then
+      # Worker was launched via setsid: terminate the whole process group.
+      kill -TERM -- "-$pid" 2>/dev/null || true
+      sleep 0.1 2>/dev/null || true
+      kill -KILL -- "-$pid" 2>/dev/null || true
+    else
+      # Freeze the subshell first so it cannot print "Terminated" for its killed child;
+      # SIGKILL also ends a stopped process.
+      kill -STOP "$pid" 2>/dev/null || true
+      pkill -TERM -P "$pid" 2>/dev/null || true
+      kill -TERM "$pid" 2>/dev/null || true
+      kill -KILL "$pid" 2>/dev/null || true
+    fi
     wait "$pid" 2>/dev/null || true
+  done
+  cleanup_inner="docker exec erp-laravel.test-1 pkill -TERM -f '[v]endor/pestphp/pest/bin/pest' >/dev/null 2>&1 || true; docker exec erp-laravel.test-1 pkill -TERM -f '[a]rtisan test' >/dev/null 2>&1 || true; docker exec erp-laravel.test-1 rm -rf /tmp/pest-s1 /tmp/pest-s2 /tmp/pest-s3 >/dev/null 2>&1 || true"
+  remote_cmd="if docker info >/dev/null 2>&1; then $cleanup_inner; elif command -v sg >/dev/null 2>&1; then sg docker -c $(printf '%q' "$cleanup_inner"); fi"
+  for n in "${unfinished[@]}"; do
+    target="$(cat "$log_dir/worker-${n}.target" 2>/dev/null || true)"
+    if [ -n "$target" ] && [ "$target" != "local" ]; then
+      if command -v timeout >/dev/null 2>&1; then
+        timeout 10 ssh -o BatchMode=yes -o ConnectTimeout=5 "$target" "$remote_cmd" >/dev/null 2>&1 || true
+      else
+        ssh -o BatchMode=yes -o ConnectTimeout=5 "$target" "$remote_cmd" >/dev/null 2>&1 || true
+      fi
+    fi
   done
 }
 
@@ -247,6 +286,7 @@ require_clean_git() {
 build_worker_script() {
   local worker_index="$1" pest_csv="$2" e2e_csv="$3" has_quality="$4" mobile_needed="$5"
   local art_dir="$6" head_sha="$7" tree_sha="$8" merge_base_sha="$9" repository="${10}" base_ref="${11}"
+  local pest_concurrency="${12:-$PEST_CONCURRENCY}"
   if [ -z "$PEST_TOTAL" ] || [ -z "$E2E_TOTAL" ]; then
     err "shard totals not loaded"
     return 1
@@ -255,7 +295,7 @@ build_worker_script() {
   guard="$(live_demo_guard_command)"
   printf '#!/usr/bin/env bash\n'
   printf 'set -uo pipefail\n'
-  printf '%s || exit 99\n' "$guard"
+  printf '%s\n' "$guard"
   printf 'export PATH="$HOME/.local/bin:$PATH"\n'
   printf 'exec </dev/null\n'
   printf 'WORKER_INDEX=%q\n' "$worker_index"
@@ -272,20 +312,73 @@ build_worker_script() {
   printf 'E2E_TOTAL=%q\n' "$E2E_TOTAL"
   printf 'HAS_QUALITY=%q\n' "$has_quality"
   printf 'MOBILE_NEEDED=%q\n' "$mobile_needed"
+  printf 'PEST_CONCURRENCY=%q\n' "$pest_concurrency"
   cat <<'WORKER_SCRIPT'
 cd "$REMOTE_DIR" || exit 1
 ROOT_DIR="$REMOTE_DIR"
 exec 9>/tmp/erp-worker-attest.lock
 flock -n 9 || { echo "LOCK_BUSY" >&2; exit 1; }
+
+APP_SERVICE="laravel.test"
+APP_CONTAINER="erp-laravel.test-1"
+DB_CONTAINER="erp-mariadb-1"
+PEST_PIDS=()
+
+case "$PEST_CONCURRENCY" in
+  1|2|3) ;;
+  *) echo "INVALID_PEST_CONCURRENCY_${PEST_CONCURRENCY}" >&2; exit 1 ;;
+esac
+
+USE_SG_DOCKER=0
+if ! docker info >/dev/null 2>&1; then
+  if command -v sg >/dev/null 2>&1 && sg docker -c 'docker info >/dev/null 2>&1'; then
+    USE_SG_DOCKER=1
+    echo "using sg docker fallback" >&2
+  fi
+fi
+run_docker_cmd() {
+  if [ "$USE_SG_DOCKER" = "1" ]; then
+    local cmd="" arg
+    for arg in "$@"; do
+      cmd+="$(printf '%q ' "$arg")"
+    done
+    sg docker -c "$cmd"
+  else
+    "$@"
+  fi
+}
+sail_cmd() {
+  run_docker_cmd ./vendor/bin/sail "$@"
+}
+
 ORIG_REF="$(git symbolic-ref -q --short HEAD || true)"
 ORIG_HEAD="$(git rev-parse HEAD)"
+terminate_pest_shards() {
+  local pid
+  if [ "${#PEST_PIDS[@]}" -gt 0 ]; then
+    for pid in "${PEST_PIDS[@]}"; do
+      kill -STOP "$pid" 2>/dev/null || true
+      pkill -TERM -P "$pid" 2>/dev/null || true
+      kill -TERM "$pid" 2>/dev/null || true
+    done
+    for pid in "${PEST_PIDS[@]}"; do
+      kill -KILL "$pid" 2>/dev/null || true
+      wait "$pid" 2>/dev/null || true
+    done
+    PEST_PIDS=()
+  fi
+  run_docker_cmd docker exec "$APP_CONTAINER" pkill -TERM -f '[v]endor/pestphp/pest/bin/pest' >/dev/null 2>&1 || true
+  run_docker_cmd docker exec "$APP_CONTAINER" pkill -TERM -f '[a]rtisan test' >/dev/null 2>&1 || true
+}
 restore_worker() {
+  terminate_pest_shards
+  run_docker_cmd docker exec "$APP_CONTAINER" rm -rf /tmp/pest-s1 /tmp/pest-s2 /tmp/pest-s3 >/dev/null 2>&1 || true
   if [ -n "$ORIG_REF" ]; then
     git checkout -q "$ORIG_REF" 2>/dev/null || true
   else
     git checkout -q --detach "$ORIG_HEAD" 2>/dev/null || true
   fi
-  ./vendor/bin/sail artisan config:clear >/dev/null 2>&1 || true
+  sail_cmd artisan config:clear >/dev/null 2>&1 || true
   rm -f bootstrap/cache/config.php
 }
 trap restore_worker EXIT
@@ -304,67 +397,235 @@ require_clean_git || exit 1
 mkdir -p "$ART_DIR"
 chmod 700 "$ART_DIR"
 rm -f "$ART_DIR"/result-pest-*.json "$ART_DIR"/result-e2e-*.json "$ART_DIR"/coverage-pest-shard-*.xml "$ART_DIR"/pest-*.log "$ART_DIR"/e2e-*.log
-./vendor/bin/sail artisan config:clear >/dev/null 2>&1 || true
+sail_cmd artisan config:clear >/dev/null 2>&1 || true
 rm -f bootstrap/cache/config.php
 if [ "$HAS_QUALITY" = "1" ]; then
   mapfile -t CHANGED_PHP < <(git diff --name-only --no-renames --diff-filter=ACMR "${MERGE_BASE_SHA}...${HEAD_SHA}" -- '*.php' | grep -v '^$' || true)
   if [ "${#CHANGED_PHP[@]}" -gt 0 ]; then
-    ./vendor/bin/sail bin duster lint --no-interaction "${CHANGED_PHP[@]}" || exit 1
+    sail_cmd bin duster lint --no-interaction "${CHANGED_PHP[@]}" || exit 1
   fi
   bash scripts/check-date-schemas.sh || exit 1
   if command -v composer >/dev/null 2>&1; then
     composer validate --strict || exit 1
   else
-    ./vendor/bin/sail composer validate --strict || exit 1
+    sail_cmd composer validate --strict || exit 1
   fi
-  ./vendor/bin/sail npx blade-formatter --check-formatted 'resources/**/*.blade.php' || exit 1
-  ./vendor/bin/sail npm run format:check || exit 1
-  ./vendor/bin/sail npm run lint:check || exit 1
-  ./vendor/bin/sail bin phpstan analyze || exit 1
-  ./vendor/bin/sail npm run types || exit 1
-  ./vendor/bin/sail npm run check:menu-icons || exit 1
-  ./vendor/bin/sail npm run check:raw-colors || exit 1
-  ./vendor/bin/sail npm run check:formatters || exit 1
-  ./vendor/bin/sail npm run check:backend-lang-keys || exit 1
-  ./vendor/bin/sail npm run check:filter-labels || exit 1
-  ./vendor/bin/sail npm run check:duplication || exit 1
-  ./vendor/bin/sail npm run check:data-migration-wording || exit 1
-  ./vendor/bin/sail npm run build || exit 1
+  sail_cmd npx blade-formatter --check-formatted 'resources/**/*.blade.php' || exit 1
+  sail_cmd npm run format:check || exit 1
+  sail_cmd npm run lint:check || exit 1
+  sail_cmd bin phpstan analyze || exit 1
+  sail_cmd npm run types || exit 1
+  sail_cmd npm run check:menu-icons || exit 1
+  sail_cmd npm run check:raw-colors || exit 1
+  sail_cmd npm run check:formatters || exit 1
+  sail_cmd npm run check:backend-lang-keys || exit 1
+  sail_cmd npm run check:filter-labels || exit 1
+  sail_cmd npm run check:duplication || exit 1
+  sail_cmd npm run check:data-migration-wording || exit 1
+  sail_cmd npm run build || exit 1
   if [ "$MOBILE_NEEDED" = "true" ]; then
-    ./vendor/bin/sail npm run mobile:sync || exit 1
+    sail_cmd npm run mobile:sync || exit 1
     require_clean_git || exit 1
   fi
 fi
-if [ "${#PEST_SHARDS[@]}" -gt 0 ]; then
-  ./vendor/bin/sail artisan config:clear >/dev/null 2>&1 || true
-  rm -f bootstrap/cache/config.php
-  for shard in "${PEST_SHARDS[@]}"; do
-    log_file="$ART_DIR/pest-${shard}.log"
-    ./vendor/bin/sail php -d pcov.directory=app artisan test --colors=never \
-      --shard="${shard}/${PEST_TOTAL}" \
-      --coverage-clover="/var/www/html/coverage-pest-shard-${shard}.xml" 2>&1 | tee "$log_file"
-    status=${PIPESTATUS[0]}
-    [ "$status" -eq 0 ] || exit 1
-    host_cov="$ROOT_DIR/coverage-pest-shard-${shard}.xml"
-    [ -s "$host_cov" ] || { echo "MISSING_COVERAGE_SHARD_${shard}" >&2; exit 1; }
-    mv "$host_cov" "$ART_DIR/coverage-pest-shard-${shard}.xml"
-    sed -i 's#/var/www/html/app/#app/#g' "$ART_DIR/coverage-pest-shard-${shard}.xml"
-    passed="$(php -r '
-      $raw = (string) @file_get_contents($argv[1]);
-      $plain = preg_replace("/\x1B\[[0-9;]*[A-Za-z]/", "", $raw);
-      if (preg_match_all("/^[[:space:]]*Tests:.*$/m", (string) $plain, $m) === 0) { exit(1); }
-      $line = end($m[0]);
-      if (preg_match_all("/([0-9]+)[[:space:]]+passed/", $line, $p) === 0) { exit(1); }
-      echo (int) end($p[1]);
-    ' "$log_file" 2>/dev/null || true)"
-    [[ "$passed" =~ ^[0-9]+$ ]] && [ "$passed" -ge 1 ] || { echo "PEST_PASSED_INVALID_${shard}" >&2; exit 1; }
-    printf '{"kind":"pest","shard":%d,"tests_passed":%d,"tests_failed":0,"coverage_xml":"coverage-pest-shard-%d.xml"}\n' \
-      "$shard" "$passed" "$shard" > "$ART_DIR/result-pest-${shard}.json"
+prepare_pest_slot() {
+  local slot="$1" base="/tmp/pest-s${slot}"
+  run_docker_cmd docker exec -u sail "$APP_CONTAINER" rm -rf "$base" >/dev/null 2>&1 || true
+  run_docker_cmd docker exec -u sail "$APP_CONTAINER" mkdir -p \
+    "$base/storage/framework/cache/data" \
+    "$base/storage/framework/sessions" \
+    "$base/storage/framework/testing/disks/local" \
+    "$base/storage/framework/views" \
+    "$base/storage/logs" \
+    "$base/backups" \
+    "$base/tmp" >/dev/null 2>&1 || { echo "PEST_SLOT_PREPARE_FAILED_${slot}" >&2; return 1; }
+}
+cleanup_pest_slot() {
+  local slot="$1"
+  run_docker_cmd docker exec "$APP_CONTAINER" rm -rf "/tmp/pest-s${slot}" >/dev/null 2>&1 || true
+}
+prepare_pest_databases() {
+  local concurrency="$1" slot resolved slots=""
+  for ((slot = 1; slot <= concurrency; slot++)); do
+    slots+="${slot} "
   done
+  slots="${slots% }"
+  run_docker_cmd docker exec -i "$DB_CONTAINER" sh -s -- "$slots" <<'DB_SETUP'
+set -eu
+if root_pw="$(printenv MYSQL_ROOT_PASSWORD 2>/dev/null)"; then
+  :
+elif root_pw="$(printenv MARIADB_ROOT_PASSWORD 2>/dev/null)"; then
+  :
+else
+  echo "PEST_DB_ROOT_PASSWORD_MISSING" >&2
+  exit 1
+fi
+if app_user="$(printenv MYSQL_USER 2>/dev/null)"; then
+  :
+elif app_user="$(printenv MARIADB_USER 2>/dev/null)"; then
+  :
+else
+  echo "PEST_DB_USER_MISSING" >&2
+  exit 1
+fi
+if [ -z "$app_user" ]; then
+  echo "PEST_DB_USER_EMPTY" >&2
+  exit 1
+fi
+slots="$1"
+{
+  for slot in $slots; do
+    printf 'CREATE DATABASE IF NOT EXISTS `testing_%s`;\n' "$slot"
+  done
+  printf 'GRANT ALL PRIVILEGES ON `testing%%`.* TO '\''%s'\''@'\''%%'\''; FLUSH PRIVILEGES;\n' "$app_user"
+} | MYSQL_PWD="$root_pw" mariadb --user=root
+DB_SETUP
+  if [ "$?" -ne 0 ]; then
+    echo "PEST_DB_PREPARE_FAILED" >&2
+    return 1
+  fi
+  for slot in $slots; do
+    resolved="$(sail_cmd exec -u sail -T -e "APP_ENV=testing" -e "DB_DATABASE=testing_${slot}" "$APP_SERVICE" php -r 'require "/var/www/html/vendor/autoload.php"; $app = require "/var/www/html/bootstrap/app.php"; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); echo (string) config("database.connections." . config("database.default") . ".database");' 2>/dev/null || true)"
+    if [ "$resolved" != "testing_${slot}" ]; then
+      echo "PEST_DB_RESOLUTION_MISMATCH_SLOT_${slot}: got '${resolved}'" >&2
+      return 1
+    fi
+  done
+  return 0
+}
+run_pest_shard_slot() {
+  local shard="$1" slot="$2"
+  local log_file="$ART_DIR/pest-${shard}.log"
+  local cov_container="/tmp/pest-s${slot}/coverage-pest-shard-${shard}.xml"
+  local cov_host="$ART_DIR/coverage-pest-shard-${shard}.xml"
+  local status passed rc=0
+  sail_cmd exec -u sail -T \
+    -e "DB_DATABASE=testing_${slot}" \
+    -e "LARAVEL_STORAGE_PATH=/tmp/pest-s${slot}/storage" \
+    -e "BACKUP_LOCAL_ROOT=/tmp/pest-s${slot}/backups" \
+    -e "TMPDIR=/tmp/pest-s${slot}/tmp" \
+    -e "REDIS_PREFIX=erp_pest_s${slot}_" \
+    "$APP_SERVICE" php -d pcov.directory=app artisan test --colors=never \
+    --do-not-cache-result \
+    --shard="${shard}/${PEST_TOTAL}" \
+    --coverage-clover="$cov_container" 2>&1 | tee "$log_file"
+  status="${PIPESTATUS[0]}"
+  if [ "$status" -ne 0 ]; then
+    cleanup_pest_slot "$slot"
+    return "$status"
+  fi
+  run_docker_cmd docker exec "$APP_CONTAINER" cat "$cov_container" > "$cov_host" 2>/dev/null || rc=1
+  cleanup_pest_slot "$slot"
+  if [ "$rc" -ne 0 ] || [ ! -s "$cov_host" ]; then
+    echo "MISSING_COVERAGE_SHARD_${shard}" >&2
+    return 1
+  fi
+  sed -i 's#/var/www/html/app/#app/#g' "$cov_host"
+  passed="$(php -r '
+    $raw = (string) @file_get_contents($argv[1]);
+    $plain = preg_replace("/\x1B\[[0-9;]*[A-Za-z]/", "", $raw);
+    if (preg_match_all("/^[[:space:]]*Tests:.*$/m", (string) $plain, $m) === 0) { exit(1); }
+    $line = end($m[0]);
+    if (preg_match_all("/([0-9]+)[[:space:]]+passed/", $line, $p) === 0) { exit(1); }
+    echo (int) end($p[1]);
+  ' "$log_file" 2>/dev/null || true)"
+  if [[ ! "$passed" =~ ^[0-9]+$ ]] || [ "$passed" -lt 1 ]; then
+    echo "PEST_PASSED_INVALID_${shard}" >&2
+    return 1
+  fi
+  printf '{"kind":"pest","shard":%d,"tests_passed":%d,"tests_failed":0,"coverage_xml":"coverage-pest-shard-%d.xml"}\n' \
+    "$shard" "$passed" "$shard" > "$ART_DIR/result-pest-${shard}.json"
+}
+run_pest_shards() {
+  local concurrency="$1"
+  local -a pending=("${PEST_SHARDS[@]}")
+  local -a slot_pid=() slot_shard=() active=() new_pids=()
+  local slot shard pid finished_pid finished_slot rc
+  for ((slot = 1; slot <= concurrency; slot++)); do
+    slot_pid[$slot]=""
+    slot_shard[$slot]=""
+  done
+  while :; do
+    for ((slot = 1; slot <= concurrency; slot++)); do
+      if [ -z "${slot_pid[$slot]}" ] && [ "${#pending[@]}" -gt 0 ]; then
+        shard="${pending[0]}"
+        pending=("${pending[@]:1}")
+        if ! prepare_pest_slot "$slot"; then
+          terminate_pest_shards
+          return 1
+        fi
+        ( run_pest_shard_slot "$shard" "$slot" ) &
+        pid=$!
+        PEST_PIDS+=("$pid")
+        slot_pid[$slot]="$pid"
+        slot_shard[$slot]="$shard"
+      fi
+    done
+    active=()
+    for ((slot = 1; slot <= concurrency; slot++)); do
+      if [ -n "${slot_pid[$slot]}" ]; then
+        active+=("${slot_pid[$slot]}")
+      fi
+    done
+    if [ "${#active[@]}" -eq 0 ]; then
+      if [ "${#pending[@]}" -eq 0 ]; then
+        return 0
+      fi
+      continue
+    fi
+    finished_pid=""
+    wait -n -p finished_pid "${active[@]}"
+    rc=$?
+    finished_slot=""
+    for ((slot = 1; slot <= concurrency; slot++)); do
+      if [ "${slot_pid[$slot]}" = "$finished_pid" ]; then
+        finished_slot="$slot"
+        break
+      fi
+    done
+    if [ -z "$finished_slot" ]; then
+      echo "PEST_POOL_STATE_ERROR" >&2
+      terminate_pest_shards
+      return 1
+    fi
+    shard="${slot_shard[$finished_slot]}"
+    slot_pid[$finished_slot]=""
+    slot_shard[$finished_slot]=""
+    new_pids=()
+    for pid in "${PEST_PIDS[@]}"; do
+      if [ "$pid" != "$finished_pid" ]; then
+        new_pids+=("$pid")
+      fi
+    done
+    if [ "${#new_pids[@]}" -gt 0 ]; then
+      PEST_PIDS=("${new_pids[@]}")
+    else
+      PEST_PIDS=()
+    fi
+    if [ "$rc" -ne 0 ]; then
+      echo "PEST_SHARD_FAILED_${shard} (rc=${rc})" >&2
+      terminate_pest_shards
+      return 1
+    fi
+  done
+}
+if [ "${#PEST_SHARDS[@]}" -gt 0 ]; then
+  sail_cmd artisan config:clear >/dev/null 2>&1 || true
+  rm -f bootstrap/cache/config.php
+  EFFECTIVE_CONCURRENCY="$PEST_CONCURRENCY"
+  if [ "$EFFECTIVE_CONCURRENCY" -gt 1 ]; then
+    DB_SIZE_MB="$(run_docker_cmd docker exec "$DB_CONTAINER" df -P -m /var/lib/mysql 2>/dev/null | awk 'NR==2 {print $2}' | tr -d '[:space:]' || true)"
+    if [[ ! "$DB_SIZE_MB" =~ ^[0-9]+$ ]] || [ "$DB_SIZE_MB" -lt 1900 ]; then
+      echo "WARNING: MariaDB /var/lib/mysql size is ${DB_SIZE_MB:-unknown} MB (< 1900 MB; 2048m tmpfs recommended for parallel Pest); capping PEST_CONCURRENCY=${PEST_CONCURRENCY} to 1" >&2
+      EFFECTIVE_CONCURRENCY=1
+    fi
+  fi
+  prepare_pest_databases "$EFFECTIVE_CONCURRENCY" || exit 1
+  run_pest_shards "$EFFECTIVE_CONCURRENCY" || exit 1
 fi
 if [ "${#E2E_SHARDS[@]}" -gt 0 ]; then
-  ./vendor/bin/sail artisan migrate:fresh --seed --force || exit 1
-  ./vendor/bin/sail artisan config:clear >/dev/null 2>&1 || true
+  sail_cmd artisan migrate:fresh --seed --force || exit 1
+  sail_cmd artisan config:clear >/dev/null 2>&1 || true
   rm -f bootstrap/cache/config.php
   for shard in "${E2E_SHARDS[@]}"; do
     mapfile -t SPECS < <(bash scripts/ci/e2e-select.sh --root "$ROOT_DIR" --mode full --shard "${shard}/${E2E_TOTAL}" | grep -v '^$' || true)
@@ -466,13 +727,63 @@ self_test_fail_fast() {
   return "$fail"
 }
 
+self_test_stop_setsid() {
+  local fail=0 dir worker child tries=0
+  dir="$(mktemp -d)"
+  setsid bash -c 'sleep 60 & echo $! > "$1"; wait' _ "$dir/child.pid" &
+  worker=$!
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    if [ -s "$dir/child.pid" ]; then break; fi
+    sleep 0.1
+  done
+  child="$(cat "$dir/child.pid" 2>/dev/null || true)"
+  printf 'local\n' > "$dir/worker-1.target"
+  stop_unfinished_workers "$dir" "$worker" >/dev/null 2>&1 || true
+  if kill -0 "$worker" 2>/dev/null; then
+    err "self-test: stop_unfinished_workers left setsid worker running"
+    kill -KILL -- "-$worker" 2>/dev/null || true
+    fail=1
+  fi
+  if [ -n "$child" ]; then
+    while kill -0 "$child" 2>/dev/null && [ "$tries" -lt 20 ]; do
+      sleep 0.1
+      tries=$((tries + 1))
+    done
+    if kill -0 "$child" 2>/dev/null; then
+      err "self-test: stop_unfinished_workers left setsid worker child running"
+      kill -KILL "$child" 2>/dev/null || true
+      fail=1
+    fi
+  fi
+  rm -rf "$dir"
+  return "$fail"
+}
+
 run_self_test() {
-  local fail=0 tmp rc
+  local fail=0 tmp rc qidx guard_rc dry_out
   if ! load_shard_totals; then
     echo 'fleet-attest self-test: FAILED' >&2
     return 1
   fi
-  for bad in 'bang-2' 'user@bang-2.example.internal' 'demo' 'prod-worker' 'worker.demo.internal' 'worker-1@prod.example.internal'; do
+  if ! validate_pest_concurrency 1 || ! validate_pest_concurrency 2 || ! validate_pest_concurrency 3; then
+    err "self-test: validate_pest_concurrency rejected a valid value (1..3)"
+    fail=1
+  fi
+  local bad_conc
+  for bad_conc in 0 4 -1 abc ''; do
+    if validate_pest_concurrency "$bad_conc"; then
+      err "self-test: validate_pest_concurrency accepted invalid value: '$bad_conc'"
+      fail=1
+    fi
+  done
+  tmp="$(mktemp -d)"
+  local rc_bang6=0
+  validate_worker_target 'bang-6' 2>/dev/null || rc_bang6=$?
+  if [ "$rc_bang6" -ne 99 ]; then
+    err "self-test: bang-6 target must be rejected with rc=99 (got $rc_bang6)"
+    fail=1
+  fi
+  for bad in 'bang-2' 'bang-6' 'user@bang-2.example.internal' 'user@bang-6.example.internal' 'worker.bang-6.internal' 'demo' 'prod-worker' 'worker.demo.internal' 'worker-1@prod.example.internal'; do
     if validate_worker_target "$bad" 2>/dev/null; then
       err "self-test: forbidden worker target accepted: $bad"
       fail=1
@@ -486,12 +797,51 @@ run_self_test() {
   done
   local guard
   guard="$(live_demo_guard_command)"
-  for needle in 'hostname -s' 'bang-2' '/etc/erp-live-demo' 'ERP_ROLE' 'live-demo' 'exit 99'; do
+  for needle in 'hostname -s' 'bang-2' 'bang-6' '/etc/erp-live-demo' '$HOME/.erp-live-demo' '$HOME/.erp-live-demo.paused' 'ERP_ROLE' 'live-demo' 'exit 99'; do
     if ! printf '%s' "$guard" | grep -qF "$needle"; then
       err "self-test: live-demo guard missing '$needle'"
       fail=1
     fi
   done
+  mkdir -p "$tmp/fakebin" "$tmp/guard-home"
+  printf '#!/bin/sh\necho bang-6\n' > "$tmp/fakebin/hostname"
+  chmod +x "$tmp/fakebin/hostname"
+  guard_rc=0
+  PATH="$tmp/fakebin:$PATH" bash -c "$guard" >/dev/null 2>&1 || guard_rc=$?
+  if [ "$guard_rc" -ne 99 ]; then
+    err "self-test: live-demo guard did not reject hostname bang-6 with exit 99 (got $guard_rc)"
+    fail=1
+  fi
+  touch "$tmp/guard-home/.erp-live-demo"
+  guard_rc=0
+  HOME="$tmp/guard-home" bash -c "$guard" >/dev/null 2>&1 || guard_rc=$?
+  if [ "$guard_rc" -ne 99 ]; then
+    err "self-test: live-demo guard did not reject \$HOME/.erp-live-demo (got $guard_rc)"
+    fail=1
+  fi
+  rm -f "$tmp/guard-home/.erp-live-demo"
+  touch "$tmp/guard-home/.erp-live-demo.paused"
+  guard_rc=0
+  HOME="$tmp/guard-home" bash -c "$guard" >/dev/null 2>&1 || guard_rc=$?
+  if [ "$guard_rc" -ne 99 ]; then
+    err "self-test: live-demo guard did not reject \$HOME/.erp-live-demo.paused (got $guard_rc)"
+    fail=1
+  fi
+  qidx="$(quality_worker_index 1)"
+  if [ "$qidx" != "0" ]; then
+    err "self-test: quality_worker_index 1 expected 0, got $qidx"
+    fail=1
+  fi
+  qidx="$(quality_worker_index 2)"
+  if [ "$qidx" != "1" ]; then
+    err "self-test: quality_worker_index 2 expected 1, got $qidx"
+    fail=1
+  fi
+  qidx="$(quality_worker_index 3)"
+  if [ "$qidx" != "1" ]; then
+    err "self-test: quality_worker_index 3 expected 1, got $qidx"
+    fail=1
+  fi
   if grep -Eq '([0-9]{1,3}\.){3}[0-9]{1,3}' "$SELF_PATH"; then
     err "self-test: raw IPv4 literal found in fleet-attest.sh"
     fail=1
@@ -520,7 +870,22 @@ run_self_test() {
     err "self-test: configured e2e shard partition mismatch: $all_e2e"
     fail=1
   fi
-  tmp="$(mktemp -d)"
+  WORKERS=("worker-1" "worker-2")
+  dry_out="$(run_dry_run_plan 2>&1 || true)"
+  if ! printf '%s\n' "$dry_out" | grep -Eq 'worker#1 .*quality=0'; then
+    err "self-test: dry-run did not assign quality=0 to worker#1 with 2 workers"
+    fail=1
+  fi
+  if ! printf '%s\n' "$dry_out" | grep -Eq 'worker#2 .*quality=1'; then
+    err "self-test: dry-run did not assign quality=1 to worker#2 with 2 workers"
+    fail=1
+  fi
+  WORKERS=("worker-1")
+  dry_out="$(run_dry_run_plan 2>&1 || true)"
+  if ! printf '%s\n' "$dry_out" | grep -Eq 'worker#1 .*quality=1'; then
+    err "self-test: dry-run did not assign quality=1 to worker#1 with 1 worker"
+    fail=1
+  fi
   printf 'worker-1\nworker-2\n' > "$tmp/workers"
   WORKERS_FILE="$tmp/workers"
   LOCAL_ONLY=0
@@ -538,11 +903,16 @@ run_self_test() {
     fail=1
   fi
   local script
-  script="$(build_worker_script 0 '1 2 3' '1 2' 1 true '/tmp/erp-fleet-test' '1111111111111111111111111111111111111111' '2222222222222222222222222222222222222222' '3333333333333333333333333333333333333333' 'example/erp' 'refs/heads/main')"
+  script="$(build_worker_script 0 '1 2 3' '1 2' 1 true '/tmp/erp-fleet-test' '1111111111111111111111111111111111111111' '2222222222222222222222222222222222222222' '3333333333333333333333333333333333333333' 'example/erp' 'refs/heads/main' 3)"
   local first_line
   first_line="$(printf '%s\n' "$script" | head -n 1)"
   if [ "$first_line" != '#!/usr/bin/env bash' ]; then
     err "self-test: worker script header missing"
+    fail=1
+  fi
+  printf '%s\n' "$script" > "$tmp/worker.sh"
+  if ! bash -n "$tmp/worker.sh" 2>/dev/null; then
+    err "self-test: generated worker script has syntax errors"
     fail=1
   fi
   if ! printf '%s\n' "$script" | sed -n '2,4p' | grep -qF 'exit 99'; then
@@ -559,6 +929,15 @@ run_self_test() {
     'e2e-full.sh "${SPECS[@]}" --reporter=line'
     "PEST_TOTAL=${PEST_TOTAL}"
     "E2E_TOTAL=${E2E_TOTAL}"
+    'LARAVEL_STORAGE_PATH'
+    'BACKUP_LOCAL_ROOT'
+    'REDIS_PREFIX'
+    'TMPDIR'
+    '--do-not-cache-result'
+    'sg docker'
+    '[v]endor/pestphp/pest/bin/pest'
+    'PEST_CONCURRENCY=3'
+    '$HOME/.erp-live-demo'
   )
   for needle in "${needles[@]}"; do
     if ! printf '%s' "$script" | grep -qF -- "$needle"; then
@@ -568,6 +947,7 @@ run_self_test() {
   done
   rm -rf "$tmp"
   self_test_fail_fast || fail=1
+  self_test_stop_setsid || fail=1
   if [ "$fail" -eq 0 ]; then
     echo 'fleet-attest self-test: OK'
     return 0
@@ -611,16 +991,23 @@ build_note_commit() {
 
 run_dry_run_plan() {
   load_shard_totals || return 1
-  local count="${#WORKERS[@]}" idx pest e2e
-  log "dry-run: workers=$count"
+  local count="${#WORKERS[@]}" idx pest e2e quality_idx has_quality
+  quality_idx="$(quality_worker_index "$count")"
+  log "dry-run: workers=$count pest_concurrency=$PEST_CONCURRENCY"
   for ((idx = 0; idx < count; idx++)); do
     pest="$(shards_for_worker "$PEST_TOTAL" "$count" "$idx" | tr '\n' ' ')"
     e2e="$(shards_for_worker "$E2E_TOTAL" "$count" "$idx" | tr '\n' ' ')"
-    log "dry-run: worker#$((idx + 1)) pest=[${pest% }] e2e=[${e2e% }]"
+    has_quality=0
+    if [ "$idx" -eq "$quality_idx" ]; then has_quality=1; fi
+    log "dry-run: worker#$((idx + 1)) pest=[${pest% }] e2e=[${e2e% }] quality=${has_quality}"
   done
 }
 
 run_main() {
+  if ! validate_pest_concurrency "$PEST_CONCURRENCY"; then
+    err "invalid FLEET_PEST_CONCURRENCY: '${PEST_CONCURRENCY}' (expected integer 1..3)"
+    exit 2
+  fi
   load_shard_totals || exit 1
   load_workers || exit 1
   if [ "$DRY_RUN" -eq 1 ]; then
@@ -638,6 +1025,10 @@ run_main() {
   fi
   if ! command -v flock >/dev/null 2>&1; then
     err "flock not found"
+    exit 1
+  fi
+  if [ "$LOCAL_ONLY" -ne 1 ] && ! command -v setsid >/dev/null 2>&1; then
+    err "setsid not found"
     exit 1
   fi
   ensure_key_file "$KEY_FILE" || exit 1
@@ -693,7 +1084,8 @@ run_main() {
   if [ -f tests/.pest/shards.json ]; then pest_manifest_sha="$(sha256sum tests/.pest/shards.json | awk '{print $1}')"; else pest_manifest_sha="$(printf 'pest' | sha256sum | awk '{print $1}')"; fi
   if [ -f tests/.e2e/shards.json ]; then e2e_manifest_sha="$(sha256sum tests/.e2e/shards.json | awk '{print $1}')"; else e2e_manifest_sha="$(printf 'e2e' | sha256sum | awk '{print $1}')"; fi
 
-  local idx pest_csv e2e_csv script log_file status_file
+  local idx pest_csv e2e_csv script log_file status_file target_file quality_idx
+  quality_idx="$(quality_worker_index "$W")"
   local pids=()
   for ((idx = 0; idx < W; idx++)); do
     pest_csv="$(shards_for_worker "$PEST_TOTAL" "$W" "$idx" | tr '\n' ' ' | sed 's/ $//')"
@@ -702,36 +1094,52 @@ run_main() {
       e2e_csv=""
     fi
     local has_quality=0
-    if [ "$idx" -eq 0 ]; then has_quality=1; fi
+    if [ "$idx" -eq "$quality_idx" ]; then has_quality=1; fi
     local worker_art="$LOCAL_ART"
     if [ "$LOCAL_ONLY" -ne 1 ]; then worker_art="$REMOTE_ART"; fi
-    script="$(build_worker_script "$idx" "$pest_csv" "$e2e_csv" "$has_quality" "$MOBILE_NEEDED" "$worker_art" "$HEAD_SHA" "$TREE_SHA" "$MERGE_BASE_SHA" "$REPOSITORY" "$BASE_REF")"
+    script="$(build_worker_script "$idx" "$pest_csv" "$e2e_csv" "$has_quality" "$MOBILE_NEEDED" "$worker_art" "$HEAD_SHA" "$TREE_SHA" "$MERGE_BASE_SHA" "$REPOSITORY" "$BASE_REF" "$PEST_CONCURRENCY")"
     log_file="$LOG_DIR/worker-$((idx + 1)).log"
     status_file="$LOG_DIR/worker-$((idx + 1)).status"
+    target_file="$LOG_DIR/worker-$((idx + 1)).target"
     if [ "$LOCAL_ONLY" -eq 1 ]; then
+      printf 'local\n' > "$target_file"
       bash -c "$script" > "$log_file" 2>&1
       rc=$?
       echo "$rc" > "$status_file"
     else
-      local target="${WORKERS[$idx]}" guard remote_script tmp_script
+      local target="${WORKERS[$idx]}" guard remote_script tmp_script launcher
       guard="$(live_demo_guard_command)"
       remote_script="/tmp/erp-fleet-worker-${HEAD_SHA}-${idx}.sh"
       tmp_script="$LOCAL_ART/worker-$((idx + 1)).sh"
+      launcher="$LOCAL_ART/worker-$((idx + 1)).launcher.sh"
       printf '%s\n' "$script" > "$tmp_script"
       chmod 700 "$tmp_script"
-      (
-        if scp -q -o BatchMode=yes "$tmp_script" "$target:$remote_script" > "$log_file" 2>&1 \
-          && ssh -o BatchMode=yes "$target" "$guard || exit 99; trap 'rm -f \"$remote_script\"' EXIT; bash \"$remote_script\" </dev/null" >> "$log_file" 2>&1; then
-          if ! scp -q -r "$target:$REMOTE_ART/." "$LOCAL_ART/" >> "$log_file" 2>&1; then
-            echo 1 > "$status_file"
-            exit 1
-          fi
-          echo 0 > "$status_file"
-        else
-          echo 1 > "$status_file"
-          exit 1
-        fi
-      ) &
+      printf '%s\n' "$target" > "$target_file"
+      cat > "$launcher" <<'LAUNCHER'
+#!/usr/bin/env bash
+set -uo pipefail
+target="$1"
+tmp_script="$2"
+remote_script="$3"
+guard="$4"
+log_file="$5"
+status_file="$6"
+remote_art="$7"
+local_art="$8"
+if scp -q -o BatchMode=yes "$tmp_script" "$target:$remote_script" > "$log_file" 2>&1 \
+  && ssh -o BatchMode=yes "$target" "$guard || exit 99; trap 'rm -f \"$remote_script\"' EXIT; bash \"$remote_script\" </dev/null" >> "$log_file" 2>&1; then
+  if ! scp -q -r "$target:$remote_art/." "$local_art/" >> "$log_file" 2>&1; then
+    echo 1 > "$status_file"
+    exit 1
+  fi
+  echo 0 > "$status_file"
+else
+  echo 1 > "$status_file"
+  exit 1
+fi
+LAUNCHER
+      chmod 700 "$launcher"
+      setsid bash "$launcher" "$target" "$tmp_script" "$remote_script" "$guard" "$log_file" "$status_file" "$REMOTE_ART" "$LOCAL_ART" &
       pids+=("$!")
     fi
   done
