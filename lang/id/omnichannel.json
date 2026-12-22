@@ -17,6 +17,7 @@
     "page.omnichannel_inbox.unassigned": "Belum ditugaskan",
     "page.omnichannel_inbox.empty_list": "Tidak ada percakapan.",
     "page.omnichannel_inbox.empty_thread": "Pilih percakapan untuk melihat pesan.",
+    "page.omnichannel_inbox.empty_thread_hint": "Pilih percakapan dari daftar untuk membaca pesan dan membalas.",
     "page.omnichannel_inbox.no_messages": "Belum ada pesan.",
     "page.omnichannel_inbox.reply_placeholder": "Tulis balasan...",
     "page.omnichannel_inbox.send": "Kirim Balasan",

@@ -100,7 +100,7 @@ export default function GoLiveReadinessCard({
             className="gap-3 bg-card p-5"
             data-testid="system-health-readiness"
         >
-            <CardHeader className="flex flex-row items-start justify-between gap-2 p-0">
+            <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 p-0">
                 <div className="min-w-0 space-y-1">
                     <CardTitle className="text-base font-semibold">
                         {t('system_health.readiness.title')}

@@ -19,6 +19,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/contexts/i18n-context';
 import { cn } from '@/lib/utils';
 import { formatDateTime } from '@/utils/formatters';
+import { ArrowLeft } from 'lucide-react';
 
 import {
     conversationDisplayName,
@@ -49,6 +50,7 @@ type ConversationThreadProps = {
     onSend: (body: string) => Promise<boolean>;
     onOpenLink: () => void;
     onRetryMessages?: () => void;
+    onBack?: () => void;
 };
 
 export function ConversationThread({
@@ -65,6 +67,7 @@ export function ConversationThread({
     onSend,
     onOpenLink,
     onRetryMessages,
+    onBack,
 }: Readonly<ConversationThreadProps>) {
     const { t } = useTranslation();
     const [replyBody, setReplyBody] = useState('');
@@ -121,6 +124,19 @@ export function ConversationThread({
 
     return (
         <div className="flex min-h-[28rem] min-w-0 flex-1 flex-col gap-3">
+            {onBack && (
+                <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="gap-1.5 self-start lg:hidden"
+                    onClick={onBack}
+                    data-testid="omnichannel-thread-back"
+                >
+                    <ArrowLeft className="size-3.5" />
+                    {t('common.back')}
+                </Button>
+            )}
             <div className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 space-y-1">

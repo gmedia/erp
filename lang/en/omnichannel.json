@@ -17,6 +17,7 @@
     "page.omnichannel_inbox.unassigned": "Unassigned",
     "page.omnichannel_inbox.empty_list": "No conversations found.",
     "page.omnichannel_inbox.empty_thread": "Select a conversation to view messages.",
+    "page.omnichannel_inbox.empty_thread_hint": "Pick a conversation from the list to read the messages and reply.",
     "page.omnichannel_inbox.no_messages": "No messages yet.",
     "page.omnichannel_inbox.reply_placeholder": "Write a reply...",
     "page.omnichannel_inbox.send": "Send Reply",
