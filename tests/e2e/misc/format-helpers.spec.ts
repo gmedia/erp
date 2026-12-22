@@ -6,15 +6,12 @@ type NumberFormat = typeof import('../../../resources/js/utils/number-format');
 type DateFormat = typeof import('../../../resources/js/utils/date-format');
 
 async function loadModules() {
-    const formatters: Formatters = await import(
-        '../../../resources/js/utils/formatters'
-    );
-    const numberFormat: NumberFormat = await import(
-        '../../../resources/js/utils/number-format'
-    );
-    const dateFormat: DateFormat = await import(
-        '../../../resources/js/utils/date-format'
-    );
+    const formatters: Formatters =
+        await import('../../../resources/js/utils/formatters');
+    const numberFormat: NumberFormat =
+        await import('../../../resources/js/utils/number-format');
+    const dateFormat: DateFormat =
+        await import('../../../resources/js/utils/date-format');
 
     return { formatters, numberFormat, dateFormat };
 }
@@ -133,6 +130,18 @@ test.describe('format helpers - pengaturan regional perusahaan', () => {
         );
     });
 
+    test('formatCurrency memakai 0 atau 2 digit pecahan secara konsisten', async () => {
+        const { formatters, numberFormat, dateFormat } = await loadModules();
+        applyCompanySettings(numberFormat, dateFormat, { currency: 'IDR' });
+
+        expect(normalizeSpaces(formatters.formatCurrency(9358687.5))).toBe(
+            'Rp 9.358.687,50',
+        );
+        expect(normalizeSpaces(formatters.formatCurrency(2000000))).toBe(
+            'Rp 2.000.000',
+        );
+    });
+
     test('nilai kosong atau tidak valid menjadi "-"', async () => {
         const { formatters, numberFormat, dateFormat } = await loadModules();
         applyCompanySettings(numberFormat, dateFormat);
@@ -147,19 +156,25 @@ test.describe('format helpers - pengaturan regional perusahaan', () => {
 
     test('formatDate memakai pola date_format dari Setting', async () => {
         const { formatters, numberFormat, dateFormat } = await loadModules();
-        applyCompanySettings(numberFormat, dateFormat, { date_format: 'd/m/Y' });
+        applyCompanySettings(numberFormat, dateFormat, {
+            date_format: 'd/m/Y',
+        });
         setUiLocale('en');
 
         const date = new Date(2026, 10, 26);
         expect(formatters.formatDate(date)).toBe('26/11/2026');
 
-        applyCompanySettings(numberFormat, dateFormat, { date_format: 'Y-m-d' });
+        applyCompanySettings(numberFormat, dateFormat, {
+            date_format: 'Y-m-d',
+        });
         expect(formatters.formatDate(date)).toBe('2026-11-26');
     });
 
     test('formatDate: nama bulan mengikuti locale UI, pola tetap dari Setting', async () => {
         const { formatters, numberFormat, dateFormat } = await loadModules();
-        applyCompanySettings(numberFormat, dateFormat, { date_format: 'd M Y' });
+        applyCompanySettings(numberFormat, dateFormat, {
+            date_format: 'd M Y',
+        });
         const date = new Date(2026, 10, 26);
 
         setUiLocale('en');
@@ -209,10 +224,16 @@ test.describe('format helpers - pengaturan regional perusahaan', () => {
         const inIndonesian = formatters.formatMonth(date);
 
         expect(inEnglish).toBe(
-            new Intl.DateTimeFormat('en', { month: 'short', year: 'numeric' }).format(date),
+            new Intl.DateTimeFormat('en', {
+                month: 'short',
+                year: 'numeric',
+            }).format(date),
         );
         expect(inIndonesian).toBe(
-            new Intl.DateTimeFormat('id', { month: 'short', year: 'numeric' }).format(date),
+            new Intl.DateTimeFormat('id', {
+                month: 'short',
+                year: 'numeric',
+            }).format(date),
         );
         expect(inIndonesian).not.toBe(inEnglish);
     });
@@ -222,11 +243,17 @@ test.describe('format helpers - pengaturan regional perusahaan', () => {
         applyCompanySettings(numberFormat, dateFormat, { currency: 'IDR' });
 
         setUiLocale('en');
-        expect(normalizeSpaces(formatters.formatRupiah(2000))).toBe('Rp 2.000,00');
-        expect(normalizeSpaces(formatters.formatRupiah('1500.5'))).toBe('Rp 1.500,50');
+        expect(normalizeSpaces(formatters.formatRupiah(2000))).toBe(
+            'Rp 2.000,00',
+        );
+        expect(normalizeSpaces(formatters.formatRupiah('1500.5'))).toBe(
+            'Rp 1.500,50',
+        );
 
         setUiLocale('id');
-        expect(normalizeSpaces(formatters.formatRupiah(2000))).toBe('Rp 2.000,00');
+        expect(normalizeSpaces(formatters.formatRupiah(2000))).toBe(
+            'Rp 2.000,00',
+        );
     });
 
     test('formatRupiah tetap mengikuti Setting currency perusahaan', async () => {
