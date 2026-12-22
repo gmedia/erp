@@ -235,7 +235,11 @@ function EmeteraiPage() {
 
     const columns: ColumnDef<DocumentStamp>[] = [
         createTextColumn<DocumentStamp>({ accessorKey: 'document_number', label: { key: 'emeterai.ui.column.document', fallback: 'Document' }, primary: true, mobile: 'title', enableSorting: false, description: (s) => `${ui(t, `type.${documentTypeKey(s.stampable_type)}`)} · ${formatDate(s.document_date, { fallback: '—' })}` }),
-        createCurrencyColumn<DocumentStamp>({ accessorKey: 'nominal_amount_idr', label: { key: 'emeterai.ui.column.nominal', fallback: 'Nominal' }, mobile: 'amount', enableSorting: false, numeric: true }),
+        column('nominal_amount_idr', <div className="text-right">{ui(t, 'column.nominal')}</div>, ({ row }) => (
+            <div className="text-right font-medium whitespace-nowrap tabular-nums max-md:min-w-[7.5rem]" data-testid="mobile-card-amount">
+                {formatCurrency(row.original.nominal_amount_idr)}
+            </div>
+        ), { headerLabel: { key: 'emeterai.ui.column.nominal', fallback: 'Nominal' }, align: 'right', mobile: 'detail', mobileLabel: { key: 'emeterai.ui.column.nominal', fallback: 'Nominal' }, mobileTruncate: false, numeric: true }),
         createCurrencyColumn<DocumentStamp>({ accessorKey: 'stamp_duty_amount_idr', label: { key: 'emeterai.ui.column.duty', fallback: 'Stamp duty' }, mobile: 'detail', enableSorting: false, numeric: true }),
         createTextColumn<DocumentStamp>({ accessorKey: 'serial_number', label: { key: 'emeterai.ui.column.serial', fallback: 'Serial' }, mobile: 'detail', enableSorting: false, getValue: (s) => serialDisplay(s.serial_number, ui(t, 'badge.serial_prefix')) }),
         column('status', ui(t, 'column.status'), ({ row }) => {
@@ -271,7 +275,7 @@ function EmeteraiPage() {
                     <PageHeader title={ui(t, 'title')} description={ui(t, 'description')} actions={can('emeterai.stamp') ? <Button onClick={() => openNew(null)}>{ui(t, 'new_stamp')}</Button> : undefined} />
                     <PageBanner tone="info" title={ui(t, 'banner.title')}>{ui(t, 'banner.body')}</PageBanner>
                     <Tabs defaultValue="ledger" className="min-w-0">
-                        <TabsList scrollHint className="flex h-auto w-full max-w-full flex-wrap justify-start gap-1 rounded-2xl p-1 group-data-[orientation=horizontal]/tabs:h-auto [&>[data-slot=tabs-trigger]]:h-auto [&>[data-slot=tabs-trigger]]:flex-none sm:inline-flex sm:w-fit sm:flex-nowrap sm:gap-0 sm:rounded-full sm:p-[3px] sm:[&>[data-slot=tabs-trigger]]:h-[calc(100%-1px)] sm:group-data-[orientation=horizontal]/tabs:h-8">
+                        <TabsList scrollHint className="flex h-auto w-full max-w-full flex-nowrap justify-start gap-1 overflow-x-auto rounded-2xl p-1 group-data-[orientation=horizontal]/tabs:h-auto [&>[data-slot=tabs-trigger]]:h-auto [&>[data-slot=tabs-trigger]]:flex-none [&>[data-slot=tabs-trigger]]:shrink-0 [&>[data-slot=tabs-trigger]]:whitespace-nowrap sm:inline-flex sm:w-fit sm:gap-0 sm:rounded-full sm:p-[3px] sm:[&>[data-slot=tabs-trigger]]:h-[calc(100%-1px)] sm:group-data-[orientation=horizontal]/tabs:h-8">
                             <TabsTrigger value="ledger">{ui(t, 'tab.ledger')}</TabsTrigger>
                             <TabsTrigger value="eligible">{ui(t, 'tab.eligible')}</TabsTrigger>
                             <TabsTrigger value="config">{ui(t, 'tab.config')}</TabsTrigger>

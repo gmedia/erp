@@ -7856,6 +7856,7 @@
             "timeouts_value": "{connect}s / {timeout}s",
             "sample_rate": "Sample rate",
             "octane_safe": "Octane-safe",
+            "octane_scoped": "Scoped per request",
             "no": "No",
             "configured_headers": "Configured headers",
             "loading_status": "Loading telemetry status..."

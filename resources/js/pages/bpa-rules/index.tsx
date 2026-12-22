@@ -240,7 +240,7 @@ function BpaRulesPage() {
             enableSorting: false,
             header: () => <span>{ui('column.name')}</span>,
             cell: ({ row }) => (
-                <div className="min-w-0 max-w-[32rem]">
+                <div className="min-w-0 max-w-[32rem] max-md:flex max-md:min-h-11 max-md:flex-col max-md:justify-center">
                     <div className="font-medium break-words whitespace-normal text-foreground">
                         {row.original.name}
                     </div>
@@ -286,7 +286,7 @@ function BpaRulesPage() {
                         <>
                             <Input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder={ui('search_placeholder')} aria-label={ui('search_placeholder')} className="max-w-sm rounded-lg" />
                             <div className="rounded-xl bg-card p-2">
-                                <DataTable<BpaRule> columns={columns} data={rows} pagination={pagination} onPageChange={setPage} onPageSizeChange={(size) => { setPerPage(size); setPage(1); }} onSearchChange={() => undefined} onFilterChange={() => undefined} onResetFilters={() => undefined} isLoading={rulesQuery.isLoading} hideToolbar emptyState={ui(rulesQuery.isLoading ? 'loading' : rulesQuery.isError ? 'load_error' : 'empty')} getExtraActionItems={extraActions} />
+                                <DataTable<BpaRule> columns={columns} data={rows} pagination={pagination} onPageChange={setPage} onPageSizeChange={(size) => { setPerPage(size); setPage(1); }} onSearchChange={() => undefined} onFilterChange={() => undefined} onResetFilters={() => undefined} isLoading={rulesQuery.isLoading} hideToolbar emptyState={ui(rulesQuery.isLoading ? 'loading' : rulesQuery.isError ? 'load_error' : 'empty')} getExtraActionItems={extraActions} stickySurface="card" />
                             </div>
                         </>
                     )}
