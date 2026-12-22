@@ -39,6 +39,7 @@ export default function StockMovementsPage() {
             queryKey={['stock-movements']}
             entityName="Stock Movement"
             exportEndpoint="/api/stock-movements/export"
+            mobileDetailLimit={5}
             defaultColumnVisibility={{
                 created_by: false,
                 warehouse_name: false,

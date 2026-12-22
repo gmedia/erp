@@ -49,7 +49,10 @@ export const journalEntryColumns: ColumnDef<JournalEntry>[] = [
         cell: ({ row }) => {
             const text = row.original.description || '-';
             return (
-                <div className="w-40 truncate sm:w-56" title={text}>
+                <div
+                    className="w-full max-w-[32rem] min-w-40 truncate"
+                    title={text}
+                >
                     {text}
                 </div>
             );

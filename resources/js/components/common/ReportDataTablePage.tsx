@@ -132,6 +132,8 @@ type ReportDataTablePageProps<
      * mengirim `table` secara eksplisit.
      */
     mobileLayout?: 'cards' | 'table';
+    /** Batas baris detail kartu ponsel; default 3. */
+    mobileDetailLimit?: number;
     /** Slot di atas tabel (mis. kartu KPI) yang menerima ringkasan server atas seluruh hasil filter. */
     renderSummary?: (
         summary: ReportSummary | undefined,
@@ -395,6 +397,7 @@ export function ReportDataTablePage<
     summaryColumns,
     summaryMobileOnly = false,
     mobileLayout = 'cards',
+    mobileDetailLimit,
     renderSummary,
     renderToolbarActions,
 }: Readonly<ReportDataTablePageProps<TData, TFilters>>) {
@@ -661,6 +664,7 @@ export function ReportDataTablePage<
                             controlsDisabled={!ready}
                             entityName={entityName}
                             mobileLayout={mobileLayout}
+                            mobileDetailLimit={mobileDetailLimit}
                             onView={onView}
                             defaultColumnVisibility={defaultColumnVisibility}
                             emptyState={ready ? undefined : ''}

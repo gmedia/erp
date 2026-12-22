@@ -344,6 +344,8 @@ export interface DataTableProps<T> {
      * halaman laporan agar tetap berupa tabel di ponsel.
      */
     mobileLayout?: 'cards' | 'table';
+    /** Batas baris detail kartu ponsel; default 3. */
+    mobileDetailLimit?: number;
     /** Latar kolom aksi sticky; `card` untuk tabel di dalam panel `bg-card`. */
     stickySurface?: StickySurface;
 }
@@ -394,6 +396,7 @@ export function DataTable<T>({
     mobileSummary,
     summaryRow,
     mobileLayout = 'cards',
+    mobileDetailLimit,
     stickySurface = 'background',
     edgeFade = true,
 }: Readonly<DataTableProps<T>>) {
@@ -839,6 +842,7 @@ export function DataTable<T>({
                     emptyState={emptyState}
                     onView={mobileOnView}
                     viewPath={viewPath}
+                    detailLimit={mobileDetailLimit}
                     renderActions={(item) => (
                         <GenericActions<T>
                             item={item}
