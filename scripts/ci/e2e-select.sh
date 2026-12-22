@@ -209,7 +209,19 @@ selected_specs() {
 }
 
 self_test() {
-  local tmp fail=0 k count union_count unique_count dup_count full_count sel_count
+  local tmp fail=0 k count union_count unique_count dup_count full_count sel_count shard_total
+  shard_total="$(php -r '
+    $raw = @file_get_contents($argv[1]);
+    if ($raw === false) { exit(1); }
+    try { $d = json_decode($raw, true, 8, JSON_THROW_ON_ERROR); } catch (Throwable $e) { exit(1); }
+    $v = is_array($d) ? ($d["e2e"] ?? null) : null;
+    if (! is_int($v) || $v < 1) { exit(1); }
+    echo $v;
+  ' "$ROOT/.github/ci/shards.config.json" 2>/dev/null || true)"
+  if [[ ! "$shard_total" =~ ^[1-9][0-9]*$ ]]; then
+    echo "FAIL: invalid or missing .github/ci/shards.config.json e2e shard count" >&2
+    return 1
+  fi
   tmp="$(mktemp -d)"
 
   bash "$SELF" --root "$ROOT" --mode full > "$tmp/full.txt"
@@ -220,11 +232,11 @@ self_test() {
   fi
 
   : > "$tmp/union.txt"
-  for k in $(seq 1 7); do
-    bash "$SELF" --root "$ROOT" --mode full --shard "$k/7" > "$tmp/full-$k.txt"
+  for k in $(seq 1 "$shard_total"); do
+    bash "$SELF" --root "$ROOT" --mode full --shard "$k/$shard_total" > "$tmp/full-$k.txt"
     count="$(grep -c . "$tmp/full-$k.txt" || true)"
     if [ "$count" -eq 0 ]; then
-      echo "FAIL: full shard $k/7 is empty" >&2
+      echo "FAIL: full shard $k/$shard_total is empty" >&2
       fail=1
     fi
     cat "$tmp/full-$k.txt" >> "$tmp/union.txt"

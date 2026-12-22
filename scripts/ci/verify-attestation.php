@@ -339,6 +339,36 @@ function countTestFiles(string $workspace): int
     return $count;
 }
 
+/**
+ * @return array{pest:int,e2e:int}|null
+ */
+function loadShardConfig(string $workspace): ?array
+{
+    $path = rtrim($workspace, '/') . '/.github/ci/shards.config.json';
+    if (! is_file($path) || is_link($path)) {
+        return null;
+    }
+    $raw = file_get_contents($path);
+    if ($raw === false) {
+        return null;
+    }
+    try {
+        $data = json_decode($raw, true, 8, JSON_THROW_ON_ERROR);
+    } catch (JsonException) {
+        return null;
+    }
+    if (! is_array($data)) {
+        return null;
+    }
+    $pest = $data['pest'] ?? null;
+    $e2e = $data['e2e'] ?? null;
+    if (! is_int($pest) || $pest < 1 || ! is_int($e2e) || $e2e < 1) {
+        return null;
+    }
+
+    return ['pest' => $pest, 'e2e' => $e2e];
+}
+
 function isIntList(mixed $value, ?array $expected = null): bool
 {
     if (! is_array($value) || ! array_is_list($value)) {
@@ -1026,6 +1056,13 @@ function verifyAttestation(array $options, array $env, ?int $now = null): array
     }
     $expectedBaseRef = str_starts_with($baseRefInput, 'refs/') ? $baseRefInput : 'refs/heads/' . $baseRefInput;
 
+    $shardConfig = loadShardConfig($workspace);
+    if ($shardConfig === null) {
+        return attestationFail('shard_config_invalid');
+    }
+    $pestShards = $shardConfig['pest'];
+    $e2eShards = $shardConfig['e2e'];
+
     $keys = attestationValidKeys($env);
     if ($keys === []) {
         return attestationFail('no_valid_hmac_key');
@@ -1346,7 +1383,7 @@ function verifyAttestation(array $options, array $env, ?int $now = null): array
             if (($pestGates['mode'] ?? null) !== 'full') {
                 return $fail('pest_full_mode');
             }
-            if (! isIntList($pestGates['shards_executed'] ?? null, range(1, 10))) {
+            if (! isIntList($pestGates['shards_executed'] ?? null, range(1, $pestShards))) {
                 return $fail('pest_shards_executed');
             }
             $expectedFields = [
@@ -1358,7 +1395,7 @@ function verifyAttestation(array $options, array $env, ?int $now = null): array
             $pestReceiptResult = validateShardReceipts(
                 collectShardReceipts($payload, $gates, 'pest'),
                 'pest',
-                10,
+                $pestShards,
                 $expectedFields,
                 $keys,
             );
@@ -1387,13 +1424,13 @@ function verifyAttestation(array $options, array $env, ?int $now = null): array
                 if (($e2eGates['mode'] ?? null) !== 'full') {
                     return $fail('e2e_full_mode');
                 }
-                if (! isIntList($e2eGates['shards_executed'] ?? null, range(1, 7))) {
+                if (! isIntList($e2eGates['shards_executed'] ?? null, range(1, $e2eShards))) {
                     return $fail('e2e_shards_executed');
                 }
                 $e2eReceiptResult = validateShardReceipts(
                     collectShardReceipts($payload, $gates, 'e2e'),
                     'e2e',
-                    7,
+                    $e2eShards,
                     $expectedFields,
                     $keys,
                 );
@@ -2340,6 +2377,7 @@ function verifySelfTestCreateRepo(string $dir, array $prChanges = [], array $mai
     $baseFiles = [
         'scripts/ci/affected-tests.php' => (string) file_get_contents(__DIR__ . '/affected-tests.php'),
         'scripts/ci/e2e-select.sh' => (string) file_get_contents(__DIR__ . '/e2e-select.sh'),
+        '.github/ci/shards.config.json' => (string) file_get_contents(__DIR__ . '/../../.github/ci/shards.config.json'),
         '.github/ci/e2e-excluded.txt' => "visual-audit\n",
         '.github/ci/e2e-quarantine.txt' => '',
         '.sonarcloud.properties' => "sonar.projectKey=example\n",
@@ -2558,8 +2596,14 @@ function verifySelfTestPayloadV2(array $repo, array $options = []): array
 function verifySelfTestCoreFullPayload(array $repo, string $keyHex, bool $fullE2e = true, array $overrides = []): array
 {
     $repository = 'example/erp';
+    $shardConfig = loadShardConfig($repo['workspace']);
+    if ($shardConfig === null) {
+        throw new RuntimeException('self-test shard config missing');
+    }
+    $pestShards = $shardConfig['pest'];
+    $e2eShards = $shardConfig['e2e'];
     $minTests = max(1, countTestFiles($repo['workspace']));
-    $perShard = max(1, (int) ceil($minTests / 10));
+    $perShard = max(1, (int) ceil($minTests / $pestShards));
     $common = [
         'repository' => $repository,
         'head_sha' => $repo['head_sha'],
@@ -2567,11 +2611,11 @@ function verifySelfTestCoreFullPayload(array $repo, string $keyHex, bool $fullE2
         'merge_base_sha' => $repo['merge_base_sha'],
     ];
     $pestReceipts = [];
-    for ($i = 1; $i <= 10; $i++) {
+    for ($i = 1; $i <= $pestShards; $i++) {
         $pestReceipts[] = verifySelfTestReceipt($common + [
             'kind' => 'pest',
             'shard' => $i,
-            'total_shards' => 10,
+            'total_shards' => $pestShards,
             'shard_manifest_sha256' => str_repeat('a', 64),
             'tests_passed' => $perShard,
             'tests_failed' => 0,
@@ -2584,11 +2628,11 @@ function verifySelfTestCoreFullPayload(array $repo, string $keyHex, bool $fullE2
         'tests/e2e/misc/i18n-shell-id.spec.ts',
     ];
     $e2eReceipts = [];
-    for ($i = 1; $i <= 7; $i++) {
+    for ($i = 1; $i <= $e2eShards; $i++) {
         $e2eReceipts[] = verifySelfTestReceipt($common + [
             'kind' => 'e2e',
             'shard' => $i,
-            'total_shards' => 7,
+            'total_shards' => $e2eShards,
             'shard_manifest_sha256' => str_repeat('b', 64),
             'tests_passed' => 1,
             'tests_failed' => 0,
@@ -2620,17 +2664,17 @@ function verifySelfTestCoreFullPayload(array $repo, string $keyHex, bool $fullE2
             'quality' => $quality,
             'pest' => [
                 'mode' => 'full',
-                'shards_executed' => range(1, 10),
+                'shards_executed' => range(1, $pestShards),
                 'groups_executed' => ['architecture', 'locale', 'permissions'],
-                'tests_passed' => $perShard * 10,
+                'tests_passed' => $perShard * $pestShards,
                 'tests_failed' => 0,
                 'coverage_statements_total' => 100,
             ],
             'e2e' => [
                 'mode' => $fullE2e ? 'full' : 'none',
-                'shards_executed' => $fullE2e ? range(1, 7) : [],
+                'shards_executed' => $fullE2e ? range(1, $e2eShards) : [],
                 'specs_executed' => $fullE2e ? $fullSpecs : [],
-                'tests_passed' => $fullE2e ? 7 : 0,
+                'tests_passed' => $fullE2e ? $e2eShards : 0,
                 'tests_failed' => 0,
             ],
         ],
@@ -2712,6 +2756,7 @@ function verifySelfTestCreateSymlinkRepo(string $dir): array
     file_put_contents($dir . '/app/Actions/Accounts/CreateAccount.php', "<?php\n// base\n");
     file_put_contents($dir . '/scripts/ci/affected-tests.php', (string) file_get_contents(__DIR__ . '/affected-tests.php'));
     file_put_contents($dir . '/scripts/ci/e2e-select.sh', (string) file_get_contents(__DIR__ . '/e2e-select.sh'));
+    file_put_contents($dir . '/.github/ci/shards.config.json', (string) file_get_contents(__DIR__ . '/../../.github/ci/shards.config.json'));
     file_put_contents($dir . '/.github/ci/e2e-excluded.txt', "visual-audit\n");
     file_put_contents($dir . '/.github/ci/e2e-quarantine.txt', '');
     file_put_contents($dir . '/tests/Feature/Accounts/AccountTest.php', "<?php\nit('accounts', fn () => expect(true)->toBeTrue())->group('accounts');\n");
@@ -3595,7 +3640,7 @@ function runVerifySelfTest(): int
                 $payload['shard_receipts'][$index]['tests_passed'] = 1;
             }
             $resignReceipts($payload, $validKey);
-            $payload['gates']['pest']['tests_passed'] = 10;
+            $payload['gates']['pest']['tests_passed'] = count($payload['gates']['pest']['shards_executed']);
             $result = $runV2Verify($repo, $payload);
 
             return $checkVerify($result, false, 'pest_tests_below_test_files');
