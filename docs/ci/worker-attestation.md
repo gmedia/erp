@@ -28,8 +28,10 @@ use `attest_e2e_mode`.
   demo seeder, additive `config/uploads.php`, `routes/console.php`,
   `DatabaseSeeder.php`, or root `lang/{en,id}.json`). Requires explicit
   `--name-status` and at least one non-guard module Pest group.
-- `core_full`: full 10-shard Pest (+ 7-shard E2E when `full_e2e=true`) run by
-  the fleet producer.
+- `core_full`: full Pest run over every configured shard (plus full E2E over
+  every configured shard when `full_e2e=true`) run by the fleet producer. When
+  the base mapper reports `full_pest=false`, `pest.mode=affected` is also
+  accepted (see Verification).
 - `infra`: `.github/`, `scripts/`, Docker, bootstrap, env, dependency manifests,
   PHPUnit/Pest config and test infrastructure; never attestable.
 
@@ -64,10 +66,25 @@ collision gates:
 6. `api_route_collision`
 
 `core_full` requires signed `shard_receipts` (`erp-ci-shard-receipt-v2\n`) for
-Pest shards `1..10` (and E2E shards `1..7` when `full_e2e=true`), matching
-repository/head/tree/merge-base, identical `shard_manifest_sha256` per kind,
-passing tests on every shard, and the full E2E spec union from the base
-`e2e-select.sh`.
+every configured Pest shard (and every configured E2E shard when
+`full_e2e=true`), matching repository/head/tree/merge-base, identical
+`shard_manifest_sha256` per kind, passing tests on every shard, and the full
+E2E spec union from the base `e2e-select.sh`.
+
+When the base SHA's `scripts/ci/affected-tests.php` reports `full_pest=false`
+for a `core_full` PR, the verifier also accepts `gates.pest.mode=affected`
+without Pest shard receipts. That path requires a non-empty required group
+list, `groups_executed` as a valid string list containing every required
+`pest_groups` entry (`pest_groups_invalid` / `missing_pest_groups` otherwise),
+`tests_passed >= 1`, explicit integer `tests_failed === 0`, and explicit
+integer `coverage_statements_total >= 1`. A `mode=full` attestation with valid
+signed receipts remains accepted for such PRs (monotonic). Any other mode, or
+`mode=affected` when `full_pest=true`, is rejected with `pest_full_mode`.
+Because `full_pest` and `pest_groups` come from the base SHA's
+`scripts/ci/affected-tests.php`, an untrusted PR cannot flip `full_pest` to
+`false`. The `full_e2e=true` E2E strictness is unchanged: full E2E mode,
+receipts for every configured E2E shard, and the full base spec union are still
+required.
 
 ## Coverage
 
@@ -114,8 +131,9 @@ config file.
 Each worker holds `flock -n /tmp/erp-worker-attest.lock` (one active Sail job per
 host; Pest and E2E never run simultaneously on the same host), restores the
 original branch/ref and clears config on `trap EXIT`, and verifies detached
-`HEAD_SHA`/`TREE_SHA`. The fleet distributes 10 Pest shards and 7 E2E shards,
-merges Clover shards, signs shard receipts and the v2 attestation, pushes the note
+`HEAD_SHA`/`TREE_SHA`. The fleet distributes all configured Pest and E2E shards
+(`.github/ci/shards.config.json`), merges Clover shards, signs shard receipts
+and the v2 attestation, pushes the note
 ref, and verifies `git ls-remote`.
 
 ### Live-demo host protection
