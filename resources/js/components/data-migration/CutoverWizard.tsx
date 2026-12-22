@@ -88,7 +88,7 @@ export function CutoverWizard({
                             ? batchDisplayName(batch)
                             : t('data_migration.ui.new_batch')}
                     </h2>
-                    <p className="truncate text-sm text-muted-foreground">
+                    <p className="text-sm break-words text-muted-foreground">
                         {batch
                             ? `${sourceLabel(batch.source_system)} - ${entityLabel(batch.entity_type)}`
                             : t('data_migration.ui.upload.description')}
@@ -101,8 +101,11 @@ export function CutoverWizard({
                 value={current}
                 onValueChange={(value) => onStepChange(value as WizardStep)}
             >
-                <div className="max-w-full overflow-x-auto">
-                    <TabsList data-testid="wizard-steps">
+                <div className="max-w-full">
+                    <TabsList
+                        data-testid="wizard-steps"
+                        className="flex h-auto max-w-full flex-wrap justify-start gap-1 group-data-[orientation=horizontal]/tabs:h-auto sm:inline-flex sm:flex-nowrap sm:gap-0 sm:group-data-[orientation=horizontal]/tabs:h-8"
+                    >
                         {WIZARD_STEPS.map((step, index) => (
                             <TabsTrigger
                                 key={step}

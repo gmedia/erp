@@ -728,6 +728,24 @@ for (const scheme of ['light', 'dark'] as const) {
             ).toBeVisible();
             await expectNoHorizontalOverflow(page);
 
+            for (const step of [
+                'upload',
+                'mapping',
+                'staging',
+                'dry_run',
+                'commit',
+            ]) {
+                const box = await page
+                    .getByTestId(`step-${step}`)
+                    .boundingBox();
+                expect(box, `step-${step} has a bounding box`).not.toBeNull();
+                if (!box) continue;
+                expect(
+                    box.x + box.width,
+                    `step-${step} fits inside the 390px viewport`,
+                ).toBeLessThanOrEqual(390);
+            }
+
             const references = page.waitForResponse(
                 (response) =>
                     pathOf(response.url()) ===
