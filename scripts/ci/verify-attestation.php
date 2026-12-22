@@ -1380,41 +1380,70 @@ function verifyAttestation(array $options, array $env, ?int $now = null): array
             if (! is_array($pestGates)) {
                 return $fail('pest_gates_missing');
             }
-            if (($pestGates['mode'] ?? null) !== 'full') {
-                return $fail('pest_full_mode');
-            }
-            if (! isIntList($pestGates['shards_executed'] ?? null, range(1, $pestShards))) {
-                return $fail('pest_shards_executed');
-            }
+            $pestMode = $pestGates['mode'] ?? null;
             $expectedFields = [
                 'repository' => $repository,
                 'head_sha' => $headSha,
                 'tree_sha' => $treeSha,
                 'merge_base_sha' => $mergeBaseSha,
             ];
-            $pestReceiptResult = validateShardReceipts(
-                collectShardReceipts($payload, $gates, 'pest'),
-                'pest',
-                $pestShards,
-                $expectedFields,
-                $keys,
-            );
-            if (! $pestReceiptResult['ok']) {
-                return $fail($pestReceiptResult['reason']);
-            }
-            $testsPassed = $pestGates['tests_passed'] ?? null;
-            if (! is_int($testsPassed) || $testsPassed < 1) {
-                return $fail('pest_tests_passed');
-            }
-            if ($pestReceiptResult['sum_passed'] !== $testsPassed) {
-                return $fail('shard_receipt_sum_mismatch');
-            }
-            if ($testsPassed < max(1, countTestFiles($workspace))) {
-                return $fail('pest_tests_below_test_files');
-            }
-            $statements = $pestGates['coverage_statements_total'] ?? null;
-            if ($statements !== null && (! is_int($statements) || $statements < 1)) {
-                return $fail('coverage_statements');
+            if ($prMapper['full_pest'] === false && $pestMode === 'affected') {
+                if ($requiredGroups === []) {
+                    return $fail('no_required_pest_groups');
+                }
+                $executedGroups = $pestGates['groups_executed'] ?? null;
+                if (! isStringList($executedGroups)) {
+                    return $fail('pest_groups_invalid');
+                }
+                if (array_diff($requiredGroups, $executedGroups) !== []) {
+                    return $fail('missing_pest_groups');
+                }
+                $testsPassed = $pestGates['tests_passed'] ?? null;
+                if (! is_int($testsPassed) || $testsPassed < 1) {
+                    return $fail('pest_tests_passed');
+                }
+                $testsFailed = $pestGates['tests_failed'] ?? null;
+                if (! is_int($testsFailed) || $testsFailed !== 0) {
+                    return $fail('pest_tests_failed');
+                }
+                $statements = $pestGates['coverage_statements_total'] ?? null;
+                if (! is_int($statements) || $statements < 1) {
+                    return $fail('coverage_statements');
+                }
+            } else {
+                if ($pestMode !== 'full') {
+                    return $fail('pest_full_mode');
+                }
+                if (! isIntList($pestGates['shards_executed'] ?? null, range(1, $pestShards))) {
+                    return $fail('pest_shards_executed');
+                }
+                $pestReceiptResult = validateShardReceipts(
+                    collectShardReceipts($payload, $gates, 'pest'),
+                    'pest',
+                    $pestShards,
+                    $expectedFields,
+                    $keys,
+                );
+                if (! $pestReceiptResult['ok']) {
+                    return $fail($pestReceiptResult['reason']);
+                }
+                $testsPassed = $pestGates['tests_passed'] ?? null;
+                if (! is_int($testsPassed) || $testsPassed < 1) {
+                    return $fail('pest_tests_passed');
+                }
+                if (array_key_exists('tests_failed', $pestGates) && $pestGates['tests_failed'] !== 0) {
+                    return $fail('pest_tests_failed');
+                }
+                if ($pestReceiptResult['sum_passed'] !== $testsPassed) {
+                    return $fail('shard_receipt_sum_mismatch');
+                }
+                if ($testsPassed < max(1, countTestFiles($workspace))) {
+                    return $fail('pest_tests_below_test_files');
+                }
+                $statements = $pestGates['coverage_statements_total'] ?? null;
+                if ($statements !== null && (! is_int($statements) || $statements < 1)) {
+                    return $fail('coverage_statements');
+                }
             }
             if ($prMapper['full_e2e'] === true) {
                 $e2eGates = $gates['e2e'] ?? null;
@@ -2686,6 +2715,24 @@ function verifySelfTestCoreFullPayload(array $repo, string $keyHex, bool $fullE2
     return $payload;
 }
 
+function verifySelfTestCoreFullAffectedPayload(array $repo, string $keyHex, bool $fullE2e = true): array
+{
+    $payload = verifySelfTestCoreFullPayload($repo, $keyHex, $fullE2e);
+    $payload['gates']['pest'] = [
+        'mode' => 'affected',
+        'groups_executed' => $payload['pest_groups'],
+        'tests_passed' => 1,
+        'tests_failed' => 0,
+        'coverage_statements_total' => 1,
+    ];
+    $payload['shard_receipts'] = array_values(array_filter(
+        $payload['shard_receipts'],
+        static fn (array $receipt): bool => ($receipt['kind'] ?? null) !== 'pest',
+    ));
+
+    return $payload;
+}
+
 function verifySelfTestCreateFeatureRepo(string $dir, array $baseFiles, array $prChanges): array
 {
     if (! mkdir($dir, 0700, true) && ! is_dir($dir)) {
@@ -3652,6 +3699,83 @@ function runVerifySelfTest(): int
             ]);
             $payload = verifySelfTestCoreFullPayload($repo, $validKey, true);
             $payload['gates']['pest']['mode'] = 'affected';
+            $result = $runV2Verify($repo, $payload);
+
+            return $checkVerify($result, false, 'pest_full_mode');
+        });
+
+        $coreFullAffectedRepo = verifySelfTestCreateRepo($tmpRoot . '/repo-v2-corefull-affected', [
+            'routes/api/reports.php' => "<?php\nreturn [];\n",
+        ]);
+
+        $assert('v2 core_full full_pest=false affected mode passes', function () use ($coreFullAffectedRepo, $runV2Verify, $checkVerify, $validKey): true|string {
+            $payload = verifySelfTestCoreFullAffectedPayload($coreFullAffectedRepo, $validKey, true);
+            $result = $runV2Verify($coreFullAffectedRepo, $payload);
+
+            return $checkVerify($result, true);
+        });
+
+        $assert('v2 core_full full_pest=false selective pest mode rejected', function () use ($coreFullAffectedRepo, $runV2Verify, $checkVerify, $validKey): true|string {
+            $payload = verifySelfTestCoreFullPayload($coreFullAffectedRepo, $validKey, true);
+            $payload['gates']['pest']['mode'] = 'selective';
+            $result = $runV2Verify($coreFullAffectedRepo, $payload);
+
+            return $checkVerify($result, false, 'pest_full_mode');
+        });
+
+        $assert('v2 core_full full_pest=false affected missing group rejected', function () use ($coreFullAffectedRepo, $runV2Verify, $checkVerify, $validKey): true|string {
+            $payload = verifySelfTestCoreFullAffectedPayload($coreFullAffectedRepo, $validKey, true);
+            $payload['gates']['pest']['groups_executed'] = ['architecture', 'locale'];
+            $result = $runV2Verify($coreFullAffectedRepo, $payload);
+
+            return $checkVerify($result, false, 'missing_pest_groups');
+        });
+
+        $assert('v2 core_full full_pest=false affected tests_failed rejected', function () use ($coreFullAffectedRepo, $runV2Verify, $checkVerify, $validKey): true|string {
+            $payload = verifySelfTestCoreFullAffectedPayload($coreFullAffectedRepo, $validKey, true);
+            $payload['gates']['pest']['tests_failed'] = 1;
+            $result = $runV2Verify($coreFullAffectedRepo, $payload);
+
+            return $checkVerify($result, false, 'pest_tests_failed');
+        });
+
+        $assert('v2 core_full full_pest=false affected missing tests_failed rejected', function () use ($coreFullAffectedRepo, $runV2Verify, $checkVerify, $validKey): true|string {
+            $payload = verifySelfTestCoreFullAffectedPayload($coreFullAffectedRepo, $validKey, true);
+            unset($payload['gates']['pest']['tests_failed']);
+            $result = $runV2Verify($coreFullAffectedRepo, $payload);
+
+            return $checkVerify($result, false, 'pest_tests_failed');
+        });
+
+        $assert('v2 core_full full_pest=false affected coverage statements required', function () use ($coreFullAffectedRepo, $runV2Verify, $checkVerify, $validKey): true|string {
+            foreach ([null, 0] as $value) {
+                $payload = verifySelfTestCoreFullAffectedPayload($coreFullAffectedRepo, $validKey, true);
+                if ($value === null) {
+                    unset($payload['gates']['pest']['coverage_statements_total']);
+                } else {
+                    $payload['gates']['pest']['coverage_statements_total'] = $value;
+                }
+                $check = $checkVerify($runV2Verify($coreFullAffectedRepo, $payload), false, 'coverage_statements');
+                if ($check !== true) {
+                    return 'value=' . var_export($value, true) . ': ' . $check;
+                }
+            }
+
+            return true;
+        });
+
+        $assert('v2 core_full full_pest=false full mode remains accepted', function () use ($coreFullAffectedRepo, $runV2Verify, $checkVerify, $validKey): true|string {
+            $payload = verifySelfTestCoreFullPayload($coreFullAffectedRepo, $validKey, true);
+            $result = $runV2Verify($coreFullAffectedRepo, $payload);
+
+            return $checkVerify($result, true);
+        });
+
+        $assert('v2 core_full full_pest=true affected mode rejected', function () use ($tmpRoot, $runV2Verify, $checkVerify, $validKey): true|string {
+            $repo = verifySelfTestCreateRepo($tmpRoot . '/repo-v2-corefull-fullpest-affected', [
+                'app/Support/CoreThing.php' => "<?php\nnamespace App\\Support;\nclass CoreThing {}\n",
+            ]);
+            $payload = verifySelfTestCoreFullAffectedPayload($repo, $validKey, true);
             $result = $runV2Verify($repo, $payload);
 
             return $checkVerify($result, false, 'pest_full_mode');
