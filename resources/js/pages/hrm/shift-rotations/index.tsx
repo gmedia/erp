@@ -106,9 +106,8 @@ export default function ShiftRotationsPage() {
     const employeesQuery = useQuery({
         queryKey: ['shift-rotations', 'employees', 'options'],
         queryFn: async () => {
-            const { data } = await axios.get<Paginated<EmployeeOption>>(
-                '/api/employees',
-                { params: { per_page: 100 } },
+            const { data } = await axios.get<{ data: EmployeeOption[] }>(
+                '/api/employees/options',
             );
 
             return data.data;

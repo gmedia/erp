@@ -31,6 +31,8 @@ Setiap entri jurnal memiliki:
 
 **Izin Akses**: Diperlukan izin akses `journal_entry` untuk mengakses modul ini.
 
+**Cabang**: Pengguna yang tercatat di satu cabang hanya melihat jurnal cabangnya, dan jurnal barunya selalu masuk ke cabang itu. Jurnal tanpa cabang berlaku untuk seluruh perusahaan, jadi tidak tampil baginya. Pemegang izin `view_all_branches` dan pengguna tanpa cabang melihat semua cabang di perusahaannya.
+
 ---
 
 ## 1. Melihat Daftar Entri Jurnal

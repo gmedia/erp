@@ -8,8 +8,9 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Karyawan pada route (`{employee}`) milik perusahaan lain dijawab 404 SEBELUM FormRequest divalidasi, sehingga
- * data, izin, dan akun loginnya tidak bisa dibaca atau diubah, dan 422 tidak membocorkan keberadaannya.
+ * Karyawan pada route (`{employee}`) di luar perusahaan atau cabang pengguna dijawab 404 SEBELUM FormRequest
+ * divalidasi, sehingga data, izin, dan akun loginnya tidak bisa dibaca atau diubah, dan 422 tidak membocorkan
+ * keberadaannya.
  */
 trait GuardsRouteEmployee
 {
@@ -30,7 +31,7 @@ trait GuardsRouteEmployee
                     $employee = $request->route('employee');
 
                     if ($employee instanceof Employee) {
-                        $this->abortUnlessEmployeeInTenantScope($request, $employee->getKey(), withBranch: false);
+                        $this->abortUnlessEmployeeInTenantScope($request, $employee->getKey());
                     }
 
                     return $next($request);

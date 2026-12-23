@@ -225,7 +225,7 @@ export function ProjectFormDialog({
             <div className="grid gap-3 sm:grid-cols-2">
                 <AsyncSelectField
                     name="project_manager_id"
-                    url="/api/employees"
+                    url="/api/employees/options"
                     initialLabel={entity?.project_manager?.name}
                     label={{
                         key: 'page.projects.form.project_manager',

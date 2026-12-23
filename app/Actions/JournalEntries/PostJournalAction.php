@@ -18,7 +18,7 @@ class PostJournalAction
      * @param  array<int>  $ids
      * @return array{success: int, failures: array<int, string>}
      */
-    public function execute(array $ids, ?int $companyId = null): array
+    public function execute(array $ids, ?int $companyId = null, ?int $branchId = null): array
     {
         $results = [
             'success' => 0,
@@ -27,8 +27,9 @@ class PostJournalAction
 
         $query = JournalEntry::whereIn('id', $ids)
             ->where('status', 'draft')
+            ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
             ->with('lines');
-        // T4D-PR3b (#1121): jurnal perusahaan lain diperlakukan seperti id tidak ditemukan (anti-oracle).
+        // T4D-PR3b (#1121): jurnal perusahaan atau cabang lain diperlakukan seperti id tidak ditemukan (anti-oracle).
         CompanyQueryScope::apply($query, $companyId);
         $entries = $query->get();
 

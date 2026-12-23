@@ -64,7 +64,7 @@ export function ProjectMemberFormDialog({
         >
             <AsyncSelectField
                 name="employee_id"
-                url="/api/employees"
+                url="/api/employees/options"
                 disabled={isEdit}
                 initialLabel={entity?.employee?.name}
                 label={{

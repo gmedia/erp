@@ -258,6 +258,7 @@ Seluruh `97` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna
 | [upgrade/v1.8-to-v1.9.md](./upgrade/v1.8-to-v1.9.md) | Panduan upgrade on-premise `v1.8.0 → v1.9.0` (backup, migrasi, backfill ULID, seeder, verifikasi, rollback) |
 | [upgrade-aging-as-of-journal-discount.md](./upgrade-aging-as-of-journal-discount.md) | Aging as-of, jurnal, dan diskon |
 | [upgrade-asset-disposal-journal.md](./upgrade-asset-disposal-journal.md) | Jurnal pelepasan aset |
+| [upgrade-branch-scoped-lists.md](./upgrade-branch-scoped-lists.md) | Delapan daftar mengikuti cabang pengguna; beri `view_all_branches` kepada staf pusat sebelum upgrade |
 | [upgrade-group-account-posting.md](./upgrade-group-account-posting.md) | Posting akun grup |
 | [upgrade-inventory-average-cost-in-transit.md](./upgrade-inventory-average-cost-in-transit.md) | Average cost & barang dalam perjalanan |
 | [upgrade-journal-failure-rollback.md](./upgrade-journal-failure-rollback.md) | Rollback kegagalan jurnal |

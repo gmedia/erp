@@ -40,6 +40,7 @@ export function createGoodsReceiptFilterFields(): FieldDescriptor[] {
                 key: 'filter_field.select_employee',
                 fallback: 'Select employee',
             },
+            '/api/employees/options',
         ),
         ...createDateFilterFields([
             {

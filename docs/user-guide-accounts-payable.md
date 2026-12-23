@@ -24,6 +24,9 @@ Modul Utang Usaha mengelola **siklus utang lengkap** — dari pencatatan tagihan
 Tombol **Ekspor** pada daftar Tagihan Pemasok dan Pembayaran Utang memakai izin akses tampilan
 masing-masing (`supplier_bill` / `ap_payment`), bukan izin akses terpisah.
 
+Pengguna yang tercatat di satu cabang hanya melihat tagihan dan pembayaran cabangnya. Dokumen barunya selalu masuk ke
+cabang itu. Pemegang izin `view_all_branches` dan pengguna tanpa cabang melihat semua cabang di perusahaannya.
+
 ## Menu & Navigasi
 
 | Menu | URL | Fungsi |

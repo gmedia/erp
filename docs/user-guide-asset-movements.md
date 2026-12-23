@@ -181,6 +181,12 @@ Klik kolom sekali untuk menaik (A-Z, 0-9), klik lagi untuk menurun (Z-A, 9-0).
 
 > **Catatan**: Pastikan pengguna memiliki izin akses yang sesuai untuk menjalankan fungsi yang diperlukan. Izin akses `asset_movement` minimal diperlukan untuk melihat daftar mutasi.
 
+### Batas Cabang
+
+- Pengguna yang tercatat di satu cabang melihat mutasi yang berasal dari atau menuju cabangnya. Mutasi antar cabang tampil di kedua cabang.
+- Ia hanya bisa memutasi aset cabangnya, tetapi boleh memilih cabang tujuan dan karyawan penerima dari cabang lain di perusahaan yang sama.
+- Pemegang izin `view_all_branches` dan pengguna tanpa cabang melihat semua cabang di perusahaannya.
+
 ---
 
 ## FAQ & Tips

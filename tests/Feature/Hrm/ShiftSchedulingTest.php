@@ -692,7 +692,7 @@ it('blocks deleting a branch that still has shift patterns (localized 422)', fun
 
 it('blocks deleting an employee that is referenced by a shift rotation (localized 422)', function () {
     $actor = shiftActor(['employee', 'employee.delete']);
-    $employee = shiftEmployeeIn($actor['company']);
+    $employee = shiftEmployeeIn($actor['company'], $actor['branch']);
     $pattern = ShiftPattern::factory()->create(['company_id' => $actor['company']->id]);
     ShiftRotation::factory()->create([
         'company_id' => $actor['company']->id,
@@ -930,7 +930,7 @@ it('blocks deleting a work shift referenced by a swap as requester (in-use 422)'
 
 it('blocks deleting an employee referenced by a swap request (localized 422)', function () {
     $actor = shiftActor(['employee', 'employee.delete']);
-    $employee = shiftEmployeeIn($actor['company']);
+    $employee = shiftEmployeeIn($actor['company'], $actor['branch']);
     $shift = WorkShift::factory()->create();
     ShiftSwapRequest::factory()->create([
         'company_id' => $actor['company']->id,

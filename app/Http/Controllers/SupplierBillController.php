@@ -54,6 +54,8 @@ class SupplierBillController extends Controller
 
     public function index(IndexSupplierBillRequest $request, IndexSupplierBillsAction $action): JsonResponse
     {
+        $this->applyBranchScopeToQuery($request);
+
         $supplierBills = $action->execute($request, $this->activeCompanyId($request));
 
         return (new SupplierBillCollection($supplierBills))->response();
@@ -67,6 +69,7 @@ class SupplierBillController extends Controller
     ): JsonResponse {
         $validated = $request->validated();
         $this->stampActiveCompany($request, $validated);
+        $this->enforceBranchOnStore($validated);
         $items = $validated['items'];
         unset($validated['items']);
 
@@ -106,6 +109,8 @@ class SupplierBillController extends Controller
 
     public function show(SupplierBill $supplierBill): JsonResponse
     {
+        $this->abortUnlessBranchInScope($supplierBill->branch_id);
+
         return (new SupplierBillResource($this->loadResourceRelations($supplierBill)))->response();
     }
 
@@ -117,7 +122,10 @@ class SupplierBillController extends Controller
         ReverseDocumentJournalAction $reverseJournal,
         ThreeWayMatchEvaluator $evaluator,
     ): JsonResponse {
+        $this->abortUnlessBranchInScope($supplierBill->branch_id);
+
         $validated = $request->validated();
+        $this->stripBranchIfScoped($validated);
         $items = $validated['items'] ?? null;
         unset($validated['items']);
 
@@ -216,6 +224,8 @@ class SupplierBillController extends Controller
 
     public function destroy(SupplierBill $supplierBill): JsonResponse
     {
+        $this->abortUnlessBranchInScope($supplierBill->branch_id);
+
         return $this->destroyDraftDocument($supplierBill);
     }
 

@@ -337,7 +337,7 @@ export const StockTransferForm = memo<StockTransferFormProps>(
                         name="requested_by"
                         label={fl('requested_by', 'Requested By (Employee)')}
                         selectLabel={fl('requested_by_select', 'Requested By')}
-                        url="/api/employees"
+                        url="/api/employees/options"
                         placeholder={fl(
                             'requested_by_placeholder',
                             'Select employee',

@@ -8,12 +8,16 @@ use Illuminate\Support\Facades\DB;
 
 class StoreBankReconciliationAction
 {
-    public function execute(StoreBankReconciliationRequest $request): BankReconciliation
+    /**
+     * @param  int|null  $branchId  cabang pengguna yang terikat satu cabang; null = rekonsiliasi tingkat perusahaan
+     */
+    public function execute(StoreBankReconciliationRequest $request, ?int $branchId = null): BankReconciliation
     {
         $data = $request->validated();
         $items = $data['items'] ?? [];
         unset($data['items']);
 
+        $data['branch_id'] = $branchId;
         $data['status'] ??= 'draft';
         $data['reconciled_balance'] ??= 0;
         $data['difference'] ??= (float) $data['statement_balance'] - (float) $data['book_balance'];

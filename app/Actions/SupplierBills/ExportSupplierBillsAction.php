@@ -3,10 +3,13 @@
 namespace App\Actions\SupplierBills;
 
 use App\Actions\Concerns\ConfiguredTransactionExportAction;
+use App\Actions\Concerns\ScopesTransactionExportByBranch;
 use App\Exports\SupplierBillExport;
 
 class ExportSupplierBillsAction extends ConfiguredTransactionExportAction
 {
+    use ScopesTransactionExportByBranch;
+
     /**
      * @return array<string, mixed>
      */

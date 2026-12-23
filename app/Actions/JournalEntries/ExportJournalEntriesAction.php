@@ -3,18 +3,12 @@
 namespace App\Actions\JournalEntries;
 
 use App\Actions\Concerns\ConfiguredXlsxExportAction;
+use App\Actions\Concerns\ScopesTransactionExportByBranch;
 use App\Exports\JournalEntryExport;
 
 class ExportJournalEntriesAction extends ConfiguredXlsxExportAction
 {
-    /**
-     * @param  array<string, mixed>  $validated
-     * @return array<string, mixed>
-     */
-    protected function buildFilters(array $validated): array
-    {
-        return $validated;
-    }
+    use ScopesTransactionExportByBranch;
 
     protected function filenamePrefix(): string
     {

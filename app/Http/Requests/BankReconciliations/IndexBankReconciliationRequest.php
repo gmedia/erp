@@ -14,6 +14,7 @@ class IndexBankReconciliationRequest extends BaseListingRequest
             [
                 'status' => ['nullable', Rule::in(['draft', 'in_progress', 'completed', 'cancelled'])],
                 'account_id' => ['nullable', 'integer', 'exists:accounts,id'],
+                'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
                 'fiscal_year_id' => ['nullable', 'integer', 'exists:fiscal_years,id'],
                 'date_from' => ['nullable', 'date'],
                 'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],

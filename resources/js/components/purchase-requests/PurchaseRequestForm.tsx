@@ -378,7 +378,7 @@ export const PurchaseRequestForm = memo<PurchaseRequestFormProps>(
                         <AsyncSelectField
                             name="requested_by"
                             label={fl('requested_by', 'Requested By')}
-                            url="/api/employees"
+                            url="/api/employees/options"
                             placeholder={fl(
                                 'requested_by_placeholder',
                                 'Select requester',

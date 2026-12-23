@@ -3,10 +3,13 @@
 namespace App\Actions\PurchaseRequests;
 
 use App\Actions\Concerns\ConfiguredTransactionExportAction;
+use App\Actions\Concerns\ScopesTransactionExportByBranch;
 use App\Exports\PurchaseRequestExport;
 
 class ExportPurchaseRequestsAction extends ConfiguredTransactionExportAction
 {
+    use ScopesTransactionExportByBranch;
+
     /**
      * @return array<string, mixed>
      */

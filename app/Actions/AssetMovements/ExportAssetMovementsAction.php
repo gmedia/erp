@@ -3,18 +3,12 @@
 namespace App\Actions\AssetMovements;
 
 use App\Actions\Concerns\ConfiguredXlsxExportAction;
+use App\Actions\Concerns\ScopesTransactionExportByBranch;
 use App\Exports\AssetMovementExport;
 
 class ExportAssetMovementsAction extends ConfiguredXlsxExportAction
 {
-    /**
-     * @param  array<string, mixed>  $validated
-     * @return array<string, mixed>
-     */
-    protected function buildFilters(array $validated): array
-    {
-        return array_filter($validated);
-    }
+    use ScopesTransactionExportByBranch;
 
     protected function filenameDelimiter(): string
     {

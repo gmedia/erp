@@ -33,11 +33,13 @@ class EmployeeImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
 
     /**
      * Baris hanya boleh merujuk cabang, perusahaan, dan karyawan milik `$companyId` (perusahaan aktif), kecuali
-     * `$allCompanies` (pemegang `view_all_companies`). `$companyId` null = tanpa batasan.
+     * `$allCompanies` (pemegang `view_all_companies`). `$companyId` null = tanpa batasan. `$branchId` terisi = baris
+     * juga hanya boleh merujuk cabang itu dan karyawannya.
      */
     public function __construct(
         private readonly ?int $companyId = null,
         private readonly bool $allCompanies = false,
+        private readonly ?int $branchId = null,
     ) {
         $lookupCompanyId = $allCompanies ? null : $companyId;
 
@@ -51,7 +53,10 @@ class EmployeeImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
             'positions' => ['model' => Position::class],
             'branches' => [
                 'model' => Branch::class,
-                'scope' => fn ($query) => CompanyQueryScope::apply($query, $lookupCompanyId),
+                'scope' => function ($query) use ($lookupCompanyId): void {
+                    CompanyQueryScope::apply($query, $lookupCompanyId);
+                    $query->when($this->branchId, fn ($q, int $id) => $q->whereKey($id));
+                },
             ],
             'companies' => [
                 'model' => Company::class,
@@ -106,7 +111,7 @@ class EmployeeImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
                 ],
             ],
             function (array $rowData, array $resolvedLookups): void {
-                $this->assertEmployeeInCompany($rowData);
+                $this->assertEmployeeInScope($rowData);
 
                 $companyId = $resolvedLookups['company_id'] ?? $this->companyId ?? $this->companies->first();
                 $branchId = $this->allCompanies
@@ -154,11 +159,11 @@ class EmployeeImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
     }
 
     /**
-     * Email dan NIK unik di semua perusahaan, jadi baris impor bisa menimpa karyawan perusahaan lain.
+     * Email dan NIK unik di semua perusahaan, jadi baris impor bisa menimpa karyawan perusahaan atau cabang lain.
      *
      * @param  array<string, mixed>  $rowData
      */
-    private function assertEmployeeInCompany(array $rowData): void
+    private function assertEmployeeInScope(array $rowData): void
     {
         if ($this->allCompanies || $this->companyId === null) {
             return;
@@ -166,7 +171,7 @@ class EmployeeImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
 
         foreach (['email', 'employee_id'] as $key) {
             $own = Employee::query()->where($key, $rowData[$key]);
-            EmployeeCompanyQueryScope::apply($own, $this->companyId);
+            EmployeeCompanyQueryScope::apply($own, $this->companyId, $this->branchId);
 
             if (! $own->exists() && Employee::query()->where($key, $rowData[$key])->exists()) {
                 throw new RuntimeException($key . " '" . $rowData[$key] . "' is already in use.");

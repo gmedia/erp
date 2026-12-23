@@ -34,7 +34,7 @@ class IndexBankReconciliationsAction
             $query,
             $this->filterService,
             ['notes'],
-            ['status', 'account_id', 'fiscal_year_id', 'date_from', 'date_to'],
+            ['status', 'account_id', 'branch_id', 'fiscal_year_id', 'date_from', 'date_to'],
             'reconciliation_date',
             [
                 'account_id',

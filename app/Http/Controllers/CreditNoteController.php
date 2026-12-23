@@ -11,6 +11,7 @@ use App\DTOs\CreditNotes\UpdateCreditNoteData;
 use App\Http\Controllers\Concerns\CancelsPostedDocuments;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
+use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\CreditNotes\ExportCreditNoteRequest;
@@ -34,11 +35,14 @@ class CreditNoteController extends Controller
     use CancelsPostedDocuments;
     use DeletesOnlyDraftDocuments;
     use LoadsResourceRelations;
+    use ResolvesBranchScope;
     use ResolvesCompanyScope;
     use StoresItemsInTransaction;
 
     public function index(IndexCreditNoteRequest $request, IndexCreditNotesAction $action): JsonResponse
     {
+        $this->applyBranchScopeToQuery($request);
+
         $creditNotes = $action->execute($request, $this->activeCompanyId($request));
 
         return (new CreditNoteCollection($creditNotes))->response();
@@ -51,6 +55,7 @@ class CreditNoteController extends Controller
     ): JsonResponse {
         $validated = $request->validated();
         $this->stampActiveCompany($request, $validated);
+        $this->enforceBranchOnStore($validated);
         $items = $validated['items'];
         unset($validated['items']);
 
@@ -89,6 +94,8 @@ class CreditNoteController extends Controller
 
     public function show(CreditNote $creditNote): JsonResponse
     {
+        $this->abortUnlessBranchInScope($creditNote->branch_id);
+
         return (new CreditNoteResource($this->loadResourceRelations($creditNote)))->response();
     }
 
@@ -99,7 +106,10 @@ class CreditNoteController extends Controller
         ApplyCreditNoteAction $applyAction,
         ReverseDocumentJournalAction $reverseJournal,
     ): JsonResponse {
+        $this->abortUnlessBranchInScope($creditNote->branch_id);
+
         $validated = $request->validated();
+        $this->stripBranchIfScoped($validated);
         $items = $validated['items'] ?? null;
         unset($validated['items']);
 
@@ -196,11 +206,15 @@ class CreditNoteController extends Controller
 
     public function destroy(CreditNote $creditNote): JsonResponse
     {
+        $this->abortUnlessBranchInScope($creditNote->branch_id);
+
         return $this->destroyDraftDocument($creditNote);
     }
 
     public function apply(CreditNote $creditNote, ApplyCreditNoteAction $action): JsonResponse
     {
+        $this->abortUnlessBranchInScope($creditNote->branch_id);
+
         try {
             $creditNote = $action->execute($creditNote);
 

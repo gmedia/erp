@@ -16,6 +16,7 @@ class JournalEntryFilterService
             $filters,
             [
                 'status' => 'status',
+                'branch_id' => 'branch_id',
             ],
             [
                 'entry_date' => ['from' => 'start_date', 'to' => 'end_date'],

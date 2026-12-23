@@ -21,7 +21,7 @@ export function createAssetFilterFields(): FieldDescriptor[] {
             ['asset_category_id', 'category', '/api/asset-categories'],
             ['asset_location_id', 'location', '/api/asset-locations'],
             ['department_id', 'department', '/api/departments'],
-            ['employee_id', 'employee', '/api/employees'],
+            ['employee_id', 'employee', '/api/employees/options'],
             ['supplier_id', 'supplier', '/api/suppliers'],
             ['branch_id', 'branch', '/api/branches'],
         ]),

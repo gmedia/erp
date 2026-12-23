@@ -3,10 +3,13 @@
 namespace App\Actions\BankReconciliations;
 
 use App\Actions\Concerns\ConfiguredTransactionExportAction;
+use App\Actions\Concerns\ScopesTransactionExportByBranch;
 use App\Exports\BankReconciliationExport;
 
 class ExportBankReconciliationsAction extends ConfiguredTransactionExportAction
 {
+    use ScopesTransactionExportByBranch;
+
     /**
      * @return array<string, mixed>
      */
@@ -16,6 +19,7 @@ class ExportBankReconciliationsAction extends ConfiguredTransactionExportAction
             'search' => null,
             'status' => null,
             'account_id' => null,
+            'branch_id' => null,
             'fiscal_year_id' => null,
             'date_from' => null,
             'date_to' => null,

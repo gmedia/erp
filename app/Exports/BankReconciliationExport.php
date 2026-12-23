@@ -22,7 +22,7 @@ class BankReconciliationExport extends BaseExport
             $query,
             Arr::except($this->filters, ['company_id']),
             ['notes'],
-            ['status' => 'status', 'account_id' => 'account_id', 'fiscal_year_id' => 'fiscal_year_id'],
+            ['status' => 'status', 'account_id' => 'account_id', 'branch_id' => 'branch_id', 'fiscal_year_id' => 'fiscal_year_id'],
             ['reconciliation_date' => ['from' => 'date_from', 'to' => 'date_to']],
         );
 

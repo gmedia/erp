@@ -3,6 +3,7 @@
 use App\Domain\Branch\BranchResolutionStrategy;
 use App\Domain\Branch\BranchResolverRegistry;
 use App\Models\ApPayment;
+use App\Models\BankReconciliation;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\GoodsReceipt;
@@ -22,6 +23,14 @@ it('resolves a direct-branch source via its own branch_id', function () {
     $payment = ApPayment::factory()->create();
 
     expect($this->registry->resolve($payment))->toBe($payment->branch_id);
+});
+
+it('resolves a bank reconciliation via its own branch_id', function () {
+    $branch = Branch::factory()->create();
+
+    expect($this->registry->resolve(BankReconciliation::factory()->create(['branch_id' => $branch->id])))->toBe($branch->id)
+        ->and($this->registry->resolve(BankReconciliation::factory()->create(['branch_id' => null])))->toBeNull()
+        ->and($this->registry->branchBearingTypes())->toContain(BankReconciliation::class);
 });
 
 it('resolves a warehouse-based source via warehouse branch_id', function () {

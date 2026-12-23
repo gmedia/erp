@@ -7,6 +7,10 @@ Semua perubahan penting pada produk ERP ini dicatat di berkas ini. Format mengik
 
 ## [Unreleased]
 
+### Changed
+
+- **Delapan daftar mengikuti cabang pengguna** (issue [#1941](https://github.com/gmedia/erp/issues/1941)): karyawan, faktur pelanggan, nota kredit, tagihan pemasok, permintaan pembelian, jurnal, rekonsiliasi bank, dan mutasi aset. **Sebelum upgrade, beri izin `view_all_branches` kepada staf kantor pusat yang tercatat di satu cabang**; tanpa izin itu mereka hanya melihat cabangnya. Rincian: [docs/upgrade-branch-scoped-lists.md](./docs/upgrade-branch-scoped-lists.md).
+
 ## [3.5.0] - 2026-12-22
 
 Rilis minor `v3.5.0` adalah rilis zero-migration yang menggabungkan patch keamanan `plist` `5.0.1` dan `league/commonmark` `2.11.1`, tool Asisten AI read-only `MonthEndCloseReadinessTool` beserta 2 prompt ringkasan eksekutif EN/ID, validasi klien pra-unggah migrasi data, perbaikan audit visual 4-mode, serta kebersihan E2E/CI/test. **Tanpa migrasi database baru dari `v3.4.0`**: `373` migrasi tetap (`0` migrasi baru), tanpa route/controller/model/menu/izin/seeder/factory/panduan baru — upgrade drop-in dari `v3.4.0`. Baseline empiris: `160` berkas route API, `305` controller, `299` model (`288` tingkat atas), `212` kelas model ber-ULID (`213` berkas termasuk trait), `135` seeder, `180` factory, `207` entri menu, `635` izin, `97` panduan pengguna, `224` halaman React (`228` berkas total), `302` tabel aktif hasil seed, `6` skema XSD Coretax `v2026.1`, `3` skenario `k6`, `74` berkas layanan & `26` tool Asisten AI, `1.172` berkas `*Test.php` (`+1` sejak `v3.4.0`; `1.180` berkas PHP di `tests/Feature` + `tests/Unit`, `10` shard), `20` berkas unit test frontend (`+1`), dan `333` spec Playwright web aktif CI (`163` direktori aktif dari `164`; `335` berkas spec total; `7` shard time-balanced). Baseline `main @ 16a91f793` (`43` berkas, `+2.750 / -1.289` sejak `v3.4.0` `0c49be8b5`). Audit dependensi: `npm audit --audit-level=low` `0 vulnerabilities`; `composer audit --locked` `0` advisory. Panduan upgrade: [docs/upgrade/v3.4-to-v3.5.md](./docs/upgrade/v3.4-to-v3.5.md). Issue rilis: [#1904](https://github.com/gmedia/erp/issues/1904).

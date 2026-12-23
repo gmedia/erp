@@ -19,6 +19,8 @@ class AssetMovementExport extends BaseExport
 
         $companyId = $this->filters['company_id'] ?? null;
         $query->forCompany(is_numeric($companyId) ? (int) $companyId : null);
+        $branchId = $this->filters['branch_id'] ?? null;
+        $query->involvingBranch(is_numeric($branchId) ? (int) $branchId : null);
 
         $filterService = app(AssetMovementFilterService::class);
 

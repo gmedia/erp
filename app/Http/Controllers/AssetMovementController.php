@@ -8,6 +8,7 @@ use App\Actions\AssetMovements\ExportAssetMovementsAction;
 use App\Actions\Uploads\PromoteChunkedUploadAction;
 use App\Domain\AssetMovements\AssetMovementFilterService;
 use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\AssetMovements\ExportAssetMovementRequest;
 use App\Http\Requests\AssetMovements\StoreAssetMovementRequest;
@@ -31,6 +32,7 @@ use Illuminate\Validation\ValidationException;
 
 class AssetMovementController extends Controller
 {
+    use ResolvesBranchScope;
     use ResolvesCompanyScope;
 
     public function __construct(
@@ -52,7 +54,9 @@ class AssetMovementController extends Controller
             'fromEmployee',
             'toEmployee',
             'createdBy',
-        ])->forCompany($this->activeCompanyId($request));
+        ])
+            ->forCompany($this->activeCompanyId($request))
+            ->involvingBranch($this->resolveBranchFromRequest($request));
 
         if ($request->filled('search')) {
             $filterService->applySearch($query, $request->search, ['reference', 'notes', 'asset_name', 'asset_code']);
@@ -79,6 +83,8 @@ class AssetMovementController extends Controller
         // bisa dipakai ulang (#834, pola #826).
         return DB::transaction(function () use ($request) {
             $asset = Asset::whereKey($request->asset_id)->lockForUpdate()->firstOrFail();
+            // Cabang asal mutasi adalah cabang aset; tujuannya boleh cabang lain.
+            $this->abortUnlessBranchInScope($asset->branch_id);
 
             $this->assertMovementAllowed($asset, (string) $request->movement_type);
 
@@ -130,6 +136,8 @@ class AssetMovementController extends Controller
 
     public function show(AssetMovement $asset_movement): JsonResponse
     {
+        $this->abortUnlessMovementInBranchScope($asset_movement);
+
         return response()->json([
             'data' => new AssetMovementResource($asset_movement->load([
                 'asset', 'fromBranch', 'toBranch', 'fromLocation', 'toLocation',
@@ -140,6 +148,8 @@ class AssetMovementController extends Controller
 
     public function update(UpdateAssetMovementRequest $request, AssetMovement $asset_movement): JsonResponse
     {
+        $this->abortUnlessMovementInBranchScope($asset_movement);
+
         $validated = $request->validated();
 
         // Aset dan tipe mutasi dikunci setelah dibuat: mengubahnya membuat status aset stale.
@@ -192,6 +202,8 @@ class AssetMovementController extends Controller
 
     public function destroy(AssetMovement $asset_movement): JsonResponse
     {
+        $this->abortUnlessMovementInBranchScope($asset_movement);
+
         return DB::transaction(function () use ($asset_movement) {
             $asset = $asset_movement->asset;
 
@@ -288,6 +300,18 @@ class AssetMovementController extends Controller
             'to_location_id' => AssetLocation::class,
             'to_employee_id' => Employee::class,
         ];
+    }
+
+    /**
+     * 404 bila mutasi tidak berasal dari maupun menuju cabang pengguna.
+     */
+    private function abortUnlessMovementInBranchScope(AssetMovement $movement): void
+    {
+        $branchId = $this->resolveBranchScope(null);
+
+        if ($branchId !== null && ! in_array($branchId, [$movement->from_branch_id, $movement->to_branch_id], true)) {
+            abort(404);
+        }
     }
 
     /**

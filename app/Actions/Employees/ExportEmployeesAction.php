@@ -3,6 +3,7 @@
 namespace App\Actions\Employees;
 
 use App\Actions\Concerns\ConfiguredTimestampExportAction;
+use App\Actions\Concerns\ScopesTransactionExportByBranch;
 use App\Exports\EmployeeExport;
 
 /**
@@ -10,6 +11,8 @@ use App\Exports\EmployeeExport;
  */
 class ExportEmployeesAction extends ConfiguredTimestampExportAction
 {
+    use ScopesTransactionExportByBranch;
+
     /**
      * @return array<string, mixed>
      */

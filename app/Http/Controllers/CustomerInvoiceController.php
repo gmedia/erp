@@ -11,6 +11,7 @@ use App\DTOs\CustomerInvoices\UpdateCustomerInvoiceData;
 use App\Http\Controllers\Concerns\CancelsPostedDocuments;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
+use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\CustomerInvoices\ExportCustomerInvoiceRequest;
@@ -31,11 +32,14 @@ class CustomerInvoiceController extends Controller
     use CancelsPostedDocuments;
     use DeletesOnlyDraftDocuments;
     use LoadsResourceRelations;
+    use ResolvesBranchScope;
     use ResolvesCompanyScope;
     use StoresItemsInTransaction;
 
     public function index(IndexCustomerInvoiceRequest $request, IndexCustomerInvoicesAction $action): JsonResponse
     {
+        $this->applyBranchScopeToQuery($request);
+
         $customerInvoices = $action->execute($request, $this->activeCompanyId($request));
 
         return (new CustomerInvoiceCollection($customerInvoices))->response();
@@ -48,6 +52,7 @@ class CustomerInvoiceController extends Controller
     ): JsonResponse {
         $validated = $request->validated();
         $this->stampActiveCompany($request, $validated);
+        $this->enforceBranchOnStore($validated);
         $items = $validated['items'];
         unset($validated['items']);
 
@@ -84,6 +89,8 @@ class CustomerInvoiceController extends Controller
 
     public function show(CustomerInvoice $customerInvoice): JsonResponse
     {
+        $this->abortUnlessBranchInScope($customerInvoice->branch_id);
+
         return (new CustomerInvoiceResource($this->loadResourceRelations($customerInvoice)))->response();
     }
 
@@ -94,7 +101,10 @@ class CustomerInvoiceController extends Controller
         PostCustomerInvoiceJournalAction $postJournal,
         ReverseDocumentJournalAction $reverseJournal,
     ): JsonResponse {
+        $this->abortUnlessBranchInScope($customerInvoice->branch_id);
+
         $validated = $request->validated();
+        $this->stripBranchIfScoped($validated);
         $items = $validated['items'] ?? null;
         unset($validated['items']);
 
@@ -175,6 +185,8 @@ class CustomerInvoiceController extends Controller
 
     public function destroy(CustomerInvoice $customerInvoice): JsonResponse
     {
+        $this->abortUnlessBranchInScope($customerInvoice->branch_id);
+
         return $this->destroyDraftDocument($customerInvoice);
     }
 
