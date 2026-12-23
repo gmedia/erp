@@ -9,15 +9,26 @@ use Illuminate\Database\Eloquent\Builder;
 
 trait InteractsWithApprovalDelegationQuery
 {
+    private const SORTABLE_FIELDS = [
+        'id',
+        'delegator_user_id',
+        'delegate_user_id',
+        'approvable_type',
+        'start_date',
+        'end_date',
+        'is_active',
+        'created_at',
+        'updated_at',
+    ];
+
     protected function buildFilteredQuery(
         ApprovalDelegationFilterService $filterService,
-        array $filters,
-        array $sortableFields
+        array $filters
     ): Builder {
         $query = ApprovalDelegation::query()
             ->with(['delegator:id,name', 'delegate:id,name']);
 
-        if (! empty($filters['search'])) {
+        if (filled($filters['search'] ?? null)) {
             $filterService->applySearch(
                 $query,
                 $filters['search'],
@@ -35,7 +46,7 @@ trait InteractsWithApprovalDelegationQuery
             $query,
             $filters['sort_by'] ?? 'created_at',
             $filters['sort_direction'] ?? 'desc',
-            $sortableFields,
+            self::SORTABLE_FIELDS,
         );
 
         return $query;

@@ -2,14 +2,7 @@
 
 namespace App\Http\Requests\GoodsReceipts;
 
-class ExportGoodsReceiptRequest extends AbstractGoodsReceiptListingRequest
+class ExportGoodsReceiptRequest extends IndexGoodsReceiptRequest
 {
-    public function rules(): array
-    {
-        return $this->goodsReceiptListingRules(
-            'gr_number,receipt_date,status,created_at',
-            'purchase_order_id',
-            'warehouse_id',
-        );
-    }
+    // Intentionally empty. Behavior is inherited from the base class.
 }

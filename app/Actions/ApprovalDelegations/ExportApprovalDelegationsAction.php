@@ -44,21 +44,6 @@ class ExportApprovalDelegationsAction extends ConfiguredTimestampExportAction
      */
     protected function makeExport(array $filters): object
     {
-        $query = $this->buildFilteredQuery(
-            $this->filterService,
-            $filters,
-            [
-                'id',
-                'delegator_user_id',
-                'delegate_user_id',
-                'approvable_type',
-                'start_date',
-                'end_date',
-                'is_active',
-                'created_at',
-            ],
-        );
-
-        return new ApprovalDelegationExport($query);
+        return new ApprovalDelegationExport($this->buildFilteredQuery($this->filterService, $filters));
     }
 }

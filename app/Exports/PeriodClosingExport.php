@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Domain\PeriodClosings\PeriodClosingFilterService;
 use App\Exports\Concerns\BaseExport;
 use App\Models\PeriodClosing;
 use Illuminate\Database\Eloquent\Builder;
@@ -12,20 +13,15 @@ class PeriodClosingExport extends BaseExport
     {
         $query = PeriodClosing::query()->with(['fiscalYear', 'closedBy', 'reopenedBy']);
 
-        $this->applyConfiguredFilters(
+        $this->applyListFilters(
             $query,
             $this->filters,
-            ['notes'],
-            [
-                'status' => 'status',
-                'closing_type' => 'closing_type',
-                'fiscal_year_id' => 'fiscal_year_id',
-                'period_year' => 'period_year',
-                'period_month' => 'period_month',
-            ],
+            app(PeriodClosingFilterService::class),
+            PeriodClosingFilterService::SEARCH_FIELDS,
+            PeriodClosingFilterService::SORTABLE_FIELDS,
         );
 
-        return $query->orderByDesc('period_year')->orderByDesc('period_month');
+        return $query;
     }
 
     protected function columns(): array

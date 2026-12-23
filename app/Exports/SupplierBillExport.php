@@ -2,7 +2,7 @@
 
 namespace App\Exports;
 
-use App\Exports\Concerns\AppliesNumericRangeFilters;
+use App\Domain\SupplierBills\SupplierBillFilterService;
 use App\Exports\Concerns\BaseExport;
 use App\Exports\Concerns\ExportsNumberFormats;
 use App\Models\SupplierBill;
@@ -11,7 +11,6 @@ use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 
 class SupplierBillExport extends BaseExport implements WithColumnFormatting
 {
-    use AppliesNumericRangeFilters;
     use ExportsNumberFormats;
 
     protected array $defaultSortColumns = ['bill_date', 'bill_number'];
@@ -20,37 +19,7 @@ class SupplierBillExport extends BaseExport implements WithColumnFormatting
     {
         $query = SupplierBill::query()->with(['supplier', 'branch', 'department']);
 
-        $this->applyConfiguredFilters(
-            $query,
-            $this->filters,
-            ['bill_number', 'supplier_invoice_number', 'payment_terms', 'notes'],
-            [
-                'supplier_id' => 'supplier_id',
-                'branch_id' => 'branch_id',
-                'fiscal_year_id' => 'fiscal_year_id',
-                'status' => 'status',
-                'currency' => 'currency',
-            ],
-            [
-                'bill_date' => ['from' => 'bill_date_from', 'to' => 'bill_date_to'],
-                'due_date' => ['from' => 'due_date_from', 'to' => 'due_date_to'],
-            ],
-            [
-                'bill_number',
-                'bill_date',
-                'due_date',
-                'currency',
-                'status',
-                'grand_total',
-                'amount_paid',
-                'amount_due',
-                'created_at',
-            ]
-        );
-        $this->applyNumericRangeFilters($query, $this->filters, [
-            'grand_total' => ['min' => 'grand_total_min', 'max' => 'grand_total_max'],
-            'amount_due' => ['min' => 'amount_due_min', 'max' => 'amount_due_max'],
-        ]);
+        $this->applyTransactionListFilters($query, $this->filters, app(SupplierBillFilterService::class), 'supplier_bills');
 
         return $query;
     }

@@ -19,6 +19,8 @@ class ExportRecurringJournalsAction extends ConfiguredTransactionExportAction
             'fiscal_year_id' => null,
             'next_run_from' => null,
             'next_run_to' => null,
+            'sort_by' => 'created_at',
+            'sort_direction' => 'desc',
         ];
     }
 
