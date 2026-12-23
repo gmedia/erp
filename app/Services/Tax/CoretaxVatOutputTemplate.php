@@ -49,8 +49,8 @@ final class CoretaxVatOutputTemplate
                 ],
                 // Dipakai hanya bila kode transaksi faktur kosong: 04 = DPP nilai lain, 01 = DPP penuh.
                 'default_transaction_codes' => ['other_tax_base' => '04', 'full_tax_base' => '01'],
-                'default_unit_code' => 'UM.0033',
-                'unit_codes' => self::unitCodes(),
+                'default_unit_code' => CoretaxUnitCodes::OTHER,
+                'unit_codes' => CoretaxUnitCodes::map(),
             ],
             'is_active' => true,
         ];
@@ -99,63 +99,5 @@ final class CoretaxVatOutputTemplate
                 ]],
             ]],
         ];
-    }
-
-    /**
-     * Nama atau simbol satuan ERP (huruf kecil) => kode satuan ukur DJP (referensi Faktur PK v1.6.1).
-     * Satuan yang tidak dikenal memakai `default_unit_code` (Lainnya), bukan tebakan.
-     *
-     * @return array<string, string>
-     */
-    private static function unitCodes(): array
-    {
-        $aliases = [
-            'UM.0001' => ['metrik ton', 'ton'],
-            'UM.0002' => ['wet ton', 'wmt'],
-            'UM.0003' => ['kilogram', 'kg'],
-            'UM.0004' => ['gram', 'gr'],
-            'UM.0005' => ['karat'],
-            'UM.0006' => ['kiloliter', 'kl'],
-            'UM.0007' => ['liter', 'ltr'],
-            'UM.0008' => ['barrel', 'bbl'],
-            'UM.0009' => ['mmbtu'],
-            'UM.0010' => ['ampere'],
-            'UM.0011' => ['sentimeter kubik', 'cm³', 'cm3'],
-            'UM.0012' => ['meter persegi', 'm²', 'm2'],
-            'UM.0013' => ['meter'],
-            'UM.0014' => ['inci', 'inch'],
-            'UM.0015' => ['sentimeter', 'cm'],
-            'UM.0016' => ['yard'],
-            'UM.0017' => ['lusin'],
-            'UM.0018' => ['unit'],
-            'UM.0019' => ['set', 'perangkat'],
-            'UM.0020' => ['lembar', 'lbr'],
-            'UM.0021' => ['piece', 'buah', 'pcs'],
-            'UM.0022' => ['boks', 'box', 'kotak'],
-            'UM.0023' => ['tahun'],
-            'UM.0024' => ['bulan'],
-            'UM.0025' => ['minggu'],
-            'UM.0026' => ['hari'],
-            'UM.0027' => ['jam'],
-            'UM.0028' => ['menit'],
-            'UM.0029' => ['persen', '%'],
-            'UM.0030' => ['kegiatan'],
-            'UM.0031' => ['laporan'],
-            'UM.0032' => ['bahan'],
-            'UM.0034' => ['meter kubik', 'm³', 'm3'],
-            'UM.0035' => ['sentimeter persegi', 'cm²', 'cm2'],
-            'UM.0036' => ['drum'],
-            'UM.0037' => ['karton'],
-            'UM.0038' => ['kwh'],
-            'UM.0039' => ['roll', 'rol'],
-        ];
-
-        $codes = [];
-
-        foreach ($aliases as $code => $labels) {
-            $codes += array_fill_keys($labels, $code);
-        }
-
-        return $codes;
     }
 }

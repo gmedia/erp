@@ -54,7 +54,7 @@ const EXPORT_TYPE_LABELS: Record<CoretaxExportType, Option['label']> = {
     },
     nota_retur_xml: {
         key: 'coretax_exports.type_nota_retur_xml',
-        fallback: 'Credit note (XML)',
+        fallback: 'Input tax invoice return (XML)',
     },
     withholding_bupot_xml: {
         key: 'coretax_exports.type_withholding_bupot_xml',

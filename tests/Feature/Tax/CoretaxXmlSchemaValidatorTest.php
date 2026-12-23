@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\CoretaxExportTemplate;
-use App\Models\TaxInvoice;
 use App\Services\Tax\CoretaxXmlExporter;
 use App\Services\Tax\CoretaxXmlSchemaValidator;
 use Database\Seeders\CoretaxExportTemplateSeeder;
@@ -12,20 +11,6 @@ uses(RefreshDatabase::class)->group('coretax-exports');
 beforeEach(function (): void {
     $this->seed(CoretaxExportTemplateSeeder::class);
 });
-
-function xsdValidatorTemplate(string $type): CoretaxExportTemplate
-{
-    return CoretaxExportTemplate::query()->where('export_type', $type)->firstOrFail();
-}
-
-function xsdValidatorSchemaFile(string $type): string
-{
-    return match ($type) {
-        CoretaxExportTemplate::TYPE_NOTA_RETUR_XML => 'nota_retur_xml.xsd',
-        CoretaxExportTemplate::TYPE_VAT_DIGUNGGUNG_XML => 'vat_digunggung_xml.xsd',
-        default => throw new InvalidArgumentException("Unexpected XML export type {$type}"),
-    };
-}
 
 /**
  * @return array<string, mixed>
@@ -43,126 +28,64 @@ function xsdValidatorHeader(bool $withIdentities, bool $simulation = false): arr
 }
 
 /**
- * @return list<TaxInvoice|array<string, mixed>>
+ * Digunggung adalah satu-satunya jenis XML yang masih memakai XSD v2026.1. Jenis lain memakai contoh resmi
+ * DJP dan diuji di CoretaxVatOutputXmlTest, CoretaxReturPmXmlTest, CoretaxBppuXmlTest, CoretaxBpmpXmlTest,
+ * dan CoretaxBpa1XmlTest.
+ *
+ * @param  array<string, mixed>  $header
  */
-function xsdValidatorRecords(string $type, bool $withIdentities): array
+function xsdValidatorXml(array $header, bool $withRow = true): string
 {
-    if ($type === CoretaxExportTemplate::TYPE_NOTA_RETUR_XML) {
-        $original = TaxInvoice::factory()->create([
-            'direction' => TaxInvoice::DIRECTION_OUTPUT,
-            'document_kind' => TaxInvoice::KIND_FAKTUR_PAJAK,
-            'tax_invoice_number' => '010-26.11112222',
-            'tax_date' => '2026-03-10',
-            'tax_period_month' => 3,
-            'tax_period_year' => 2026,
-            'status' => TaxInvoice::STATUS_READY_TO_EXPORT,
-        ]);
+    $template = CoretaxExportTemplate::query()->where('export_type', CoretaxExportTemplate::TYPE_VAT_DIGUNGGUNG_XML)->firstOrFail();
 
-        $nota = TaxInvoice::factory()->create([
-            'branch_id' => $original->branch_id,
-            'direction' => TaxInvoice::DIRECTION_OUTPUT,
-            'document_kind' => TaxInvoice::KIND_NOTA_RETUR,
-            'source_type' => $original->source_type,
-            'source_id' => $original->source_id,
-            'replaced_tax_invoice_id' => $original->id,
-            'tax_invoice_number' => '010-26.99990000',
-            'tax_date' => '2026-03-16',
-            'tax_period_month' => 3,
-            'tax_period_year' => 2026,
-            'counterparty_name' => 'PT Mitra Usaha Sejahtera',
-            'counterparty_npwp_16' => $withIdentities ? '0123456789012345' : null,
-            'counterparty_nitku_22' => null,
-            'dpp_idr' => '1000000.00',
-            'ppn_idr' => '110000.00',
-            'ppnbm_idr' => '0.00',
-            'status' => TaxInvoice::STATUS_READY_TO_EXPORT,
-        ]);
-        $nota->load('replacedTaxInvoice');
-
-        return [$nota];
-    }
-
-    if ($type === CoretaxExportTemplate::TYPE_VAT_DIGUNGGUNG_XML) {
-        return [[
-            'tax_rule_id' => 7,
-            'gross_dpp' => '100000.00',
-            'gross_vat' => '11000.00',
-            'net_dpp' => '100000.00',
-            'net_vat' => '11000.00',
-        ]];
-    }
-
-    throw new InvalidArgumentException("Unexpected XML export type {$type}");
+    return app(CoretaxXmlExporter::class)->render($template, $withRow ? [[
+        'tax_rule_id' => 7,
+        'gross_dpp' => '100000.00',
+        'gross_vat' => '11000.00',
+        'net_dpp' => '100000.00',
+        'net_vat' => '11000.00',
+    ]] : [], $header);
 }
 
-test('dua tipe XML yang belum memakai contoh resmi DJP tetap lolos XSD v2026.1 untuk baris terisi, field nullable kosong, dan simulasi 0 item', function (): void {
-    $validator = app(CoretaxXmlSchemaValidator::class);
-    $exporter = app(CoretaxXmlExporter::class);
-
-    // Faktur keluaran, BPPU, BPMP, dan BPA1 memakai contoh resmi DJP; diuji di CoretaxVatOutputXmlTest,
-    // CoretaxBppuXmlTest, CoretaxBpmpXmlTest, dan CoretaxBpa1XmlTest.
-    $xmlTypes = [
-        CoretaxExportTemplate::TYPE_NOTA_RETUR_XML,
+/**
+ * @return array{valid: bool, applicable: bool, schema: string|null, errors: list<array{line: int, code: int, message: string}>}
+ */
+function xsdValidatorResult(string $xml): array
+{
+    return app(CoretaxXmlSchemaValidator::class)->validate(
+        $xml,
         CoretaxExportTemplate::TYPE_VAT_DIGUNGGUNG_XML,
+        'urn:djp:coretax:faktur-digunggung:2026',
+    );
+}
+
+test('Digunggung tetap lolos XSD v2026.1 untuk baris terisi, field nullable kosong, dan simulasi 0 item', function (): void {
+    $documents = [
+        xsdValidatorXml(xsdValidatorHeader(true)),
+        xsdValidatorXml(xsdValidatorHeader(false)),
+        xsdValidatorXml(xsdValidatorHeader(false, true), withRow: false),
     ];
 
-    expect($xmlTypes)->toHaveCount(2);
-
-    foreach ($xmlTypes as $type) {
-        $template = xsdValidatorTemplate($type);
-        $schemaFile = xsdValidatorSchemaFile($type);
-
-        $populated = $exporter->render($template, xsdValidatorRecords($type, true), xsdValidatorHeader(true));
-        $result = $validator->validate($populated, $type, $template->xml_namespace);
-
-        expect($result)->toBe([
+    foreach ($documents as $xml) {
+        expect(xsdValidatorResult($xml))->toBe([
             'valid' => true,
             'applicable' => true,
-            'schema' => $schemaFile,
-            'errors' => [],
-        ]);
-
-        $nullable = $exporter->render($template, xsdValidatorRecords($type, false), xsdValidatorHeader(false));
-        $result = $validator->validate($nullable, $type, $template->xml_namespace);
-
-        expect($result)->toBe([
-            'valid' => true,
-            'applicable' => true,
-            'schema' => $schemaFile,
-            'errors' => [],
-        ]);
-
-        $emptySimulation = $exporter->render($template, [], xsdValidatorHeader(false, true));
-        $result = $validator->validate($emptySimulation, $type, $template->xml_namespace);
-
-        expect($result)->toBe([
-            'valid' => true,
-            'applicable' => true,
-            'schema' => $schemaFile,
+            'schema' => 'vat_digunggung_xml.xsd',
             'errors' => [],
         ]);
     }
 });
 
 test('XML rusak ditolak dengan error terstruktur dan nilai NIK/NPWP tersamarkan', function (): void {
-    $template = xsdValidatorTemplate(CoretaxExportTemplate::TYPE_NOTA_RETUR_XML);
-    $validator = app(CoretaxXmlSchemaValidator::class);
-    $exporter = app(CoretaxXmlExporter::class);
+    $valid = xsdValidatorXml(xsdValidatorHeader(true));
+    $missingElement = (string) preg_replace('#<DppBruto>[^<]*</DppBruto>#', '', $valid, 1);
+    expect($missingElement)->not->toBe($valid);
 
-    $valid = $exporter->render(
-        $template,
-        xsdValidatorRecords(CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, true),
-        xsdValidatorHeader(true),
-    );
-
-    $missingElement = preg_replace('#<Dpp>[^<]*</Dpp>#', '', $valid, 1);
-    expect($missingElement)->toBeString();
-
-    $result = $validator->validate((string) $missingElement, CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, $template->xml_namespace);
+    $result = xsdValidatorResult($missingElement);
 
     expect($result['valid'])->toBeFalse()
         ->and($result['applicable'])->toBeTrue()
-        ->and($result['schema'])->toBe('nota_retur_xml.xsd')
+        ->and($result['schema'])->toBe('vat_digunggung_xml.xsd')
         ->and($result['errors'])->not->toBeEmpty();
 
     foreach ($result['errors'] as $error) {
@@ -174,33 +97,19 @@ test('XML rusak ditolak dengan error terstruktur dan nilai NIK/NPWP tersamarkan'
 
     $sensitive = '3174012345678901';
 
-    $badDecimal = preg_replace('#<Dpp>[^<]*</Dpp>#', "<Dpp>{$sensitive},00</Dpp>", $valid, 1);
-    expect($badDecimal)->toBeString();
+    foreach (['DppBruto' => "{$sensitive},00", 'branch_npwp' => "{$sensitive}X"] as $element => $value) {
+        $tampered = (string) preg_replace("#<{$element}>[^<]*</{$element}>#", "<{$element}>{$value}</{$element}>", $valid, 1);
+        expect($tampered)->not->toBe($valid);
 
-    $result = $validator->validate((string) $badDecimal, CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, $template->xml_namespace);
-    $messages = implode(' ', array_column($result['errors'], 'message'));
+        $result = xsdValidatorResult($tampered);
+        $messages = implode(' ', array_column($result['errors'], 'message'));
 
-    expect($result['valid'])->toBeFalse()
-        ->and($messages)->toContain('[REDACTED]')
-        ->and($messages)->not->toContain($sensitive);
+        expect($result['valid'])->toBeFalse()
+            ->and($messages)->toContain('[REDACTED]')
+            ->and($messages)->not->toContain($sensitive);
+    }
 
-    $badIdentity = preg_replace('#<NpwpPembeli>[^<]*</NpwpPembeli>#', "<NpwpPembeli>{$sensitive}X</NpwpPembeli>", $valid, 1);
-    expect($badIdentity)->toBeString();
-
-    $result = $validator->validate((string) $badIdentity, CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, $template->xml_namespace);
-    $messages = implode(' ', array_column($result['errors'], 'message'));
-
-    expect($result['valid'])->toBeFalse()
-        ->and($messages)->toContain('[REDACTED]')
-        ->and($messages)->not->toContain($sensitive);
-
-    $wrongNamespace = str_replace(
-        'urn:djp:coretax:nota-retur:2026',
-        'urn:contoh:namespace:2026',
-        $valid,
-    );
-
-    $result = $validator->validate($wrongNamespace, CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, $template->xml_namespace);
+    $result = xsdValidatorResult(str_replace('urn:djp:coretax:faktur-digunggung:2026', 'urn:contoh:namespace:2026', $valid));
 
     expect($result['valid'])->toBeFalse()
         ->and($result['applicable'])->toBeTrue()
@@ -264,9 +173,10 @@ test('tipe CSV dan namespace kustom di luar peta kanonik v2026.1 tidak berlaku t
         [CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_XML, 'urn:djp:coretax:bupot-pph:2026'],
         [CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML, 'urn:djp:coretax:bupot-pph21-bulanan:2026'],
         [CoretaxExportTemplate::TYPE_BUPOT21_A1_XML, 'urn:djp:coretax:bupot-1721-a1:2026'],
-        [CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, null],
-        [CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, ''],
-        [CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, 'urn:djp:coretax:faktur-keluaran:2026'],
+        [CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, 'urn:djp:coretax:nota-retur:2026'],
+        [CoretaxExportTemplate::TYPE_VAT_DIGUNGGUNG_XML, null],
+        [CoretaxExportTemplate::TYPE_VAT_DIGUNGGUNG_XML, ''],
+        [CoretaxExportTemplate::TYPE_VAT_DIGUNGGUNG_XML, 'urn:djp:coretax:faktur-keluaran:2026'],
         ['custom_xml_type', 'urn:djp:coretax:faktur-keluaran:2026'],
     ] as [$type, $namespace]) {
         expect($validator->validate('<not-valid-xml', $type, $namespace))->toBe([

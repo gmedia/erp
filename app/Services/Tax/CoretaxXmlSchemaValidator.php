@@ -9,9 +9,9 @@ use LibXMLError;
 /**
  * Validator kontrak struktur XML Coretax (V31-PR4a, #1774; #1948).
  *
- * Faktur keluaran, bukti potong PPh (BPPU), PPh 21 bulanan (BPMP), dan 1721-A1 (BPA1) dibandingkan langsung
- * dengan berkas contoh resmi DJP. Nota retur dan Digunggung masih memakai XSD buatan sendiri v2026.1 sampai
- * PR lanjutan #1948 memindahkannya ke contoh resmi.
+ * Faktur keluaran, retur faktur masukan (Retur PM), bukti potong PPh (BPPU), PPh 21 bulanan (BPMP), dan
+ * 1721-A1 (BPA1) dibandingkan langsung dengan berkas contoh resmi DJP. Digunggung masih memakai XSD buatan
+ * sendiri v2026.1 sampai PR lanjutan #1948 memindahkannya ke contoh resmi.
  *
  * Stateless dan aman-Octane: hanya membaca berkas acuan allowlisted di
  * `resources/schemas/coretax` dan tidak menyimpan state permintaan. Dokumen yang
@@ -36,7 +36,7 @@ final class CoretaxXmlSchemaValidator
             '' => 'faktur_pk_v1_4.xml',
         ],
         CoretaxExportTemplate::TYPE_NOTA_RETUR_XML => [
-            'urn:djp:coretax:nota-retur:2026' => 'nota_retur_xml.xsd',
+            '' => 'retur_pm_v1_1.xml',
         ],
         CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_XML => [
             '' => 'bppu.xml',

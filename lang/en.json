@@ -1362,7 +1362,7 @@
     "coretax_exports.type_bupot_21_a1_xml": "Employee 1721-A1 annual (XML)",
     "coretax_exports.type_bupot_21_bulanan_csv": "Employee PPh 21 monthly (CSV)",
     "coretax_exports.type_bupot_21_bulanan_xml": "Employee PPh 21 monthly (XML)",
-    "coretax_exports.type_nota_retur_xml": "Credit note (XML)",
+    "coretax_exports.type_nota_retur_xml": "Input tax invoice return (XML)",
     "coretax_exports.type_vat_input_csv": "VAT input (CSV)",
     "coretax_exports.type_vat_output_xml": "VAT output (XML)",
     "coretax_exports.type_withholding_bupot_csv": "Withholding slip (CSV)",

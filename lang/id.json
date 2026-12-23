@@ -1362,7 +1362,7 @@
     "coretax_exports.type_bupot_21_a1_xml": "Bukti Potong 1721-A1 Tahunan (XML)",
     "coretax_exports.type_bupot_21_bulanan_csv": "Bukti Potong PPh 21 Bulanan (CSV)",
     "coretax_exports.type_bupot_21_bulanan_xml": "Bukti Potong PPh 21 Bulanan (XML)",
-    "coretax_exports.type_nota_retur_xml": "Nota retur (XML)",
+    "coretax_exports.type_nota_retur_xml": "Retur faktur pajak masukan (XML)",
     "coretax_exports.type_vat_input_csv": "PPN masukan (CSV)",
     "coretax_exports.type_vat_output_xml": "PPN keluaran (XML)",
     "coretax_exports.type_withholding_bupot_csv": "Bukti Potong PPh (CSV)",

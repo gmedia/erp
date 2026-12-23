@@ -9,12 +9,24 @@ use DOMElement;
  *
  * Contoh resmi adalah satu-satunya acuan: nama, urutan, dan tingkatan elemen harus sama persis, tanpa
  * skema buatan sendiri yang dapat menyimpang dari DJP. Isi elemen diperiksa terhadap format kolom
- * templat DJP (petunjuk pengisian Faktur PK, BPPU, BPMP, dan BPA1). Pesan tidak pernah memuat nilai (NPWP/NIK/NITKU).
+ * templat DJP (petunjuk pengisian Faktur PK, Retur PM, BPPU, BPMP, dan BPA1). Pesan tidak pernah memuat
+ * nilai (NPWP/NIK/NITKU).
  */
 final class CoretaxOfficialSampleComparator
 {
     /** Anak elemen berawalan ini berulang, mis. `ListOfTaxInvoice` berisi banyak `TaxInvoice`. */
     private const LIST_PREFIX = 'ListOf';
+
+    /**
+     * Elemen Retur PM yang anaknya berulang tanpa awalan `ListOf`. Anak lainnya tetap satu kali, mis.
+     * satu `FooterRow` setelah semua `Rows`.
+     *
+     * @var array<string, string>
+     */
+    private const REPEATED_CHILDREN = [
+        'InputReturnDataList' => 'InputReturnData',
+        'TransactionDetailsData' => 'Rows',
+    ];
 
     private const XSI_NAMESPACE = 'http://www.w3.org/2001/XMLSchema-instance';
 
@@ -32,6 +44,10 @@ final class CoretaxOfficialSampleComparator
 
     private const TAX_EXEMPTION_STATUS = '/\A(TK|K|HB)\/[0-3]\z/';
 
+    private const TIN = '/\A\d{16}\z/';
+
+    private const GOODS_OR_SERVICE = '/\A[AB]\z/';
+
     /**
      * Elemen tanpa entri boleh berisi teks apa pun. `TIN` kosong hanya terjadi pada simulasi tanpa
      * dokumen; begitu ada dokumen, dataset menolak cabang tanpa NPWP lebih dulu.
@@ -44,11 +60,11 @@ final class CoretaxOfficialSampleComparator
         'TaxInvoiceOpt' => '/\ANormal\z/',
         'TrxCode' => '/\A(0[1-9]|10)\z/',
         'SellerIDTKU' => self::IDTKU,
-        'BuyerTin' => '/\A\d{16}\z/',
+        'BuyerTin' => self::TIN,
         'BuyerDocument' => '/\A(TIN|National ID|Passport|Other ID)\z/',
         'BuyerCountry' => '/\A[A-Z]{2,3}\z/',
         'BuyerIDTKU' => '/\A(\d{22}|0{6})\z/',
-        'Opt' => '/\A[AB]\z/',
+        'Opt' => self::GOODS_OR_SERVICE,
         'Code' => '/\A(\d{6})?\z/',
         'Name' => self::FILLED,
         'Unit' => '/\AUM\.\d{4}\z/',
@@ -64,7 +80,7 @@ final class CoretaxOfficialSampleComparator
         'TaxPeriodMonth' => self::MONTH,
         'TaxPeriodYear' => '/\A\d{4}\z/',
         'CounterpartOpt' => '/\A(Resident|Foreign)\z/',
-        'CounterpartTin' => '/\A\d{16}\z/',
+        'CounterpartTin' => self::TIN,
         'StatusTaxExemption' => self::TAX_EXEMPTION_STATUS,
         'Position' => self::FILLED,
         'IDPlaceOfBusinessActivityOfIncomeRecipient' => self::IDTKU,
@@ -96,6 +112,23 @@ final class CoretaxOfficialSampleComparator
         'PensionContributionJhtThtFee' => self::AMOUNT,
         'Zakat' => self::AMOUNT,
         'Article21IncomeTax' => self::AMOUNT,
+        'InvoiceNumber' => '/\A\d{17}\z/',
+        'SellerTIN' => self::TIN,
+        'ReturnDate' => '/\A\d{2}-\d{2}-\d{4}\z/',
+        'Type' => self::GOODS_OR_SERVICE,
+        'Quantity' => self::AMOUNT,
+        'UnitPrice' => self::AMOUNT,
+        'ReturnQuantity' => self::AMOUNT,
+        'ReturnDiscount' => self::AMOUNT,
+        'ReturnTaxBase' => self::AMOUNT,
+        'ReturnOtherTaxBase' => self::AMOUNT,
+        'ReturnOtherTaxBaseCheck' => '/\A(true|false)\z/',
+        'ReturnVAT' => self::AMOUNT,
+        'ReturnSTLG' => self::AMOUNT,
+        'ReturnTaxBaseTotal' => self::AMOUNT,
+        'ReturnOtherTaxBaseTotal' => self::AMOUNT,
+        'ReturnVATTotal' => self::AMOUNT,
+        'ReturnSTLGTotal' => self::AMOUNT,
     ];
 
     /**
@@ -122,12 +155,18 @@ final class CoretaxOfficialSampleComparator
             return $this->checkValue($element, $sample, $path);
         }
 
-        $isList = str_starts_with($sample->nodeName, self::LIST_PREFIX);
+        $repeated = str_starts_with($sample->nodeName, self::LIST_PREFIX)
+            ? $expected[0]->nodeName
+            : self::REPEATED_CHILDREN[$sample->nodeName] ?? null;
 
-        if ($isList) {
+        if ($repeated !== null) {
+            $single = array_values(array_filter($expected, fn (DOMElement $child): bool => $child->nodeName !== $repeated));
             // Daftar dokumen (anak akar) boleh kosong pada simulasi; daftar di dalam dokumen minimal satu isi.
             $minimum = $depth === 1 ? 0 : 1;
-            $expected = array_fill(0, max($minimum, count($children)), $expected[0]);
+            $expected = [
+                ...array_fill(0, max($minimum, count($children) - count($single)), $expected[0]),
+                ...$single,
+            ];
         }
 
         for ($index = 0; $index < max(count($expected), count($children)); $index++) {
@@ -148,7 +187,7 @@ final class CoretaxOfficialSampleComparator
         $errors = [];
 
         foreach ($children as $index => $child) {
-            $childPath = $path . '/' . $child->nodeName . ($isList ? '[' . ($index + 1) . ']' : '');
+            $childPath = $path . '/' . $child->nodeName . ($child->nodeName === $repeated ? '[' . ($index + 1) . ']' : '');
             array_push($errors, ...$this->compareContent($child, $expected[$index], $childPath, $depth + 1));
         }
 

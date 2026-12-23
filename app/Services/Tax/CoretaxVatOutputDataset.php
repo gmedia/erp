@@ -11,7 +11,6 @@ use App\Models\PosOrderItem;
 use App\Models\Product;
 use App\Models\TaxDocumentLine;
 use App\Models\TaxInvoice;
-use App\Models\Unit;
 use App\Support\Accounting\BcMath;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
@@ -150,7 +149,7 @@ class CoretaxVatOutputDataset
             $lines[] = [
                 'opt' => $this->goodsOrService($item->product),
                 'name' => $this->itemName($item),
-                'unit' => $this->unitCode($item->unit, $config),
+                'unit' => CoretaxUnitCodes::resolve($item->unit, $config),
                 'price' => bcmul((string) $item->unit_price, $scale, 8),
                 'quantity' => (string) $item->quantity,
                 'discount' => bccomp($discount, '0', 2) === 1 ? bcmul($discount, $scale, 8) : '0',
@@ -434,22 +433,6 @@ class CoretaxVatOutputDataset
     private function goodsOrService(?Product $product): string
     {
         return $product?->isStockable() ? 'A' : 'B';
-    }
-
-    /**
-     * @param  array<string, mixed>  $config
-     */
-    private function unitCode(?Unit $unit, array $config): string
-    {
-        foreach ([$unit?->name, $unit?->symbol] as $label) {
-            $code = $config['unit_codes'][mb_strtolower(trim((string) $label))] ?? null;
-
-            if ($code !== null) {
-                return (string) $code;
-            }
-        }
-
-        return (string) $config['default_unit_code'];
     }
 
     private function toIdr(string $amount, string $exchangeRate): string
