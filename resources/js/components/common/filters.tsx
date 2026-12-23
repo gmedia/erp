@@ -1472,8 +1472,8 @@ export function createApReportCommonFilterFields(
             },
         ),
         ...createAsyncLookupFilterFields([
-            ['supplier_id', 'supplier', '/api/suppliers/select-options'],
-            ['branch_id', 'branch', '/api/branches/select-options'],
+            ['supplier_id', 'supplier', '/api/suppliers'],
+            ['branch_id', 'branch', '/api/branches'],
         ]),
     ];
 }
