@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\PurchaseOrders\ExportPurchaseOrdersAction;
 use App\Actions\PurchaseOrders\IndexPurchaseOrdersAction;
+use App\Actions\PurchaseOrders\ListBillablePurchaseOrderItemOptionsAction;
 use App\Actions\PurchaseOrders\ListPurchaseOrderItemOptionsAction;
 use App\Actions\PurchaseOrders\SyncPurchaseOrderItemsAction;
 use App\DTOs\PurchaseOrders\UpdatePurchaseOrderData;
@@ -119,14 +120,18 @@ class PurchaseOrderController extends Controller
     public function itemOptions(
         PurchaseOrder $purchaseOrder,
         ListPurchaseOrderItemOptionsAction $action,
+        ListBillablePurchaseOrderItemOptionsAction $billableAction,
         Request $request,
     ): JsonResponse {
-        return response()->json(['data' => $action->execute(
-            $purchaseOrder,
-            $request->string('search')->toString() ?: null,
-            $request->integer('current_line_id') ?: null,
-            $request->integer('goods_receipt_id') ?: null,
-        )]);
+        $search = $request->string('search')->toString() ?: null;
+        $currentLineId = $request->integer('current_line_id') ?: null;
+
+        // `for=supplier_bill`: sisa dihitung dari kuantitas yang belum ditagih (#1960).
+        $options = $request->string('for')->toString() === 'supplier_bill'
+            ? $billableAction->execute($purchaseOrder, $search, $currentLineId, $request->integer('supplier_bill_id') ?: null)
+            : $action->execute($purchaseOrder, $search, $currentLineId, $request->integer('goods_receipt_id') ?: null);
+
+        return response()->json(['data' => $options]);
     }
 
     public function export(ExportPurchaseOrderRequest $request, ExportPurchaseOrdersAction $action): JsonResponse
