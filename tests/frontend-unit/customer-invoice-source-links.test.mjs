@@ -1,4 +1,4 @@
-// Tautan pesanan dan surat jalan pada baris faktur pelanggan (#2006).
+// Tautan pesanan dan surat jalan (#2006) serta produk dan satuan (#2009) pada baris faktur pelanggan.
 //
 // Jalur yang diuji sama dengan form edit: respons detail -> baris form -> dialog baris -> schema Zod -> payload.
 //
@@ -46,8 +46,11 @@ before(async () => {
 
 after(() => rmSync(outDir, { recursive: true, force: true }));
 
+// Bentuk baris dari GET /api/customer-invoices/{ulid}: produk dan satuan selalu berupa objek bersarang.
 const detailItem = {
     id: 71,
+    product: { id: 31, name: 'Kabel Cat6 305 m' },
+    unit: { id: 4, name: 'Rol' },
     account_id: 12,
     account_name: 'Pendapatan Penjualan',
     description: 'Kabel jaringan Cat6',
@@ -119,6 +122,47 @@ describe('tautan pesanan dan surat jalan pada baris faktur', () => {
         assert.equal(added.quantity, 1);
         assert.deepEqual(formPayloadItems([added, manual]).map(links), [
             ['', ''],
+            ['', ''],
+        ]);
+    });
+});
+
+describe('produk dan satuan pada baris faktur', () => {
+    const productUnit = ({ product_id, unit_id }) => [product_id, unit_id];
+
+    it('ikut terkirim saat faktur disimpan tanpa membuka dialog baris', () => {
+        const row = invoiceItem.customerInvoiceItemToFormData(detailItem);
+
+        assert.equal(row.product_label, 'Kabel Cat6 305 m');
+        assert.equal(row.unit_label, 'Rol');
+        assert.deepEqual(formPayloadItems([row]).map(productUnit), [
+            ['31', '4'],
+        ]);
+    });
+
+    it('tetap ada setelah kuantitas diubah lewat dialog baris', () => {
+        const saved = schemas.customerInvoiceItemSchema.parse({
+            ...invoiceItem.getCustomerInvoiceItemDefaults(
+                invoiceItem.customerInvoiceItemToFormData(detailItem),
+            ),
+            quantity: 3,
+        });
+
+        assert.deepEqual(formPayloadItems([saved]).map(productUnit), [
+            ['31', '4'],
+        ]);
+    });
+
+    it('kosong untuk baris tanpa produk dan satuan', () => {
+        const manual = invoiceItem.customerInvoiceItemToFormData({
+            ...detailItem,
+            product: { id: null, name: null },
+            unit: { id: null, name: null },
+        });
+
+        assert.equal(manual.product_label, '');
+        assert.equal(manual.unit_label, '');
+        assert.deepEqual(formPayloadItems([manual]).map(productUnit), [
             ['', ''],
         ]);
     });
