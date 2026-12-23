@@ -10,13 +10,11 @@ use App\Models\CoretaxExportTemplate;
  * Satu sumber untuk migrasi dan seeder agar pemetaan tidak terduplikasi. Seluruh template dibuat
  * belum disetujui U6 (`consultant_approved_at = null`): produksi tertahan sampai konsultan pajak
  * menandatangani lewat endpoint approve-u6. Kunci `fields`/`field` merujuk kunci baris
- * {@see CoretaxBupot21Dataset}, bukan kolom tabel. XML bulanan mengikuti contoh resmi DJP
- * ({@see CoretaxBpmpTemplate}); CSV dan 1721-A1 masih memakai format datar ERP.
+ * {@see CoretaxBupot21Dataset}, bukan kolom tabel. XML bulanan dan 1721-A1 mengikuti contoh resmi DJP
+ * ({@see CoretaxBpmpTemplate}, {@see CoretaxBpa1Template}); CSV adalah rekap berformat ERP.
  */
 final class CoretaxBupot21Templates
 {
-    private const HEADER = ['schema_version', 'tax_period_month', 'tax_period_year', 'branch_npwp', 'branch_nitku', 'is_simulation'];
-
     /**
      * @return list<array<string, mixed>>
      */
@@ -52,34 +50,7 @@ final class CoretaxBupot21Templates
                 ],
                 'is_active' => true,
             ],
-            [
-                'code' => 'CTX-BUPOT21-A1-XML-2026',
-                'name' => 'Bukti Potong 1721-A1 Tahunan (XML)',
-                'export_type' => CoretaxExportTemplate::TYPE_BUPOT21_A1_XML,
-                'schema_version' => '2026.1',
-                'xml_namespace' => 'urn:djp:coretax:bupot-1721-a1:2026',
-                'mapping_config' => [
-                    'root_element' => 'DaftarBuktiPotong1721A1',
-                    'item_element' => 'BuktiPotong1721A1',
-                    'header' => self::HEADER,
-                    'fields' => [
-                        'NamaPenerima' => 'name',
-                        'Nik' => 'nik',
-                        'Npwp' => 'npwp',
-                        'StatusPtkp' => 'ptkp_status',
-                        'MasaPerolehanAwal' => 'period_start_month',
-                        'MasaPerolehanAkhir' => 'period_end_month',
-                        'TahunPajak' => 'period_year',
-                        'PenghasilanBrutoSetahun' => 'gross_income',
-                        'PenghasilanKenaPajak' => 'taxable_gross',
-                        'IuranJhtJpKaryawan' => 'employee_jht_jp',
-                        'Pph21DipotongSetahun' => 'pph21_withheld',
-                        'Pph21LebihBayar' => 'pph21_overpaid',
-                        'StatusPph21' => 'pph21_status',
-                    ],
-                ],
-                'is_active' => true,
-            ],
+            CoretaxBpa1Template::definition(),
         ];
     }
 }

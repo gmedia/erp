@@ -35,6 +35,7 @@ use Database\Seeders\PayrollComponentSeeder;
 use Database\Seeders\Pph21TerSeeder;
 use Database\Seeders\PurchasingPipelineSeeder;
 use Database\Seeders\UnitSeeder;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -692,17 +693,13 @@ final class CompanyBootstrapService
      */
     private function ensureTaxGroup(Company $company, string $baseCode, array $definition): TaxGroup
     {
-        $code = $baseCode;
-        $existing = TaxGroup::query()->where('code', $code)->first();
-
-        if (
-            $existing !== null
-            && $existing->company_id !== null
-            && (int) $existing->company_id !== (int) $company->id
-        ) {
-            $code = $baseCode . '-C' . $company->id;
-            $existing = TaxGroup::query()->where('code', $code)->first();
-        }
+        // Akhiran `-C{id}` dipakai instalasi lama, saat kode grup pajak masih harus unik di semua perusahaan.
+        $existing = TaxGroup::query()
+            ->whereIn('code', [$baseCode, $baseCode . '-C' . $company->id])
+            ->where(fn (Builder $query) => $query->where('company_id', $company->id)->orWhereNull('company_id'))
+            ->orderByRaw('company_id IS NULL')
+            ->orderByRaw('code = ? DESC', [$baseCode])
+            ->first();
 
         if ($existing !== null) {
             $updates = [];
@@ -724,7 +721,7 @@ final class CompanyBootstrapService
 
         return TaxGroup::query()->create([
             'company_id' => $company->id,
-            'code' => $code,
+            'code' => $baseCode,
             'name' => $definition['name'],
             'tax_category' => $definition['tax_category'],
             'description' => $definition['description'],

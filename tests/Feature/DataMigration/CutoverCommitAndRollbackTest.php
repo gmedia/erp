@@ -642,6 +642,23 @@ describe('pre-commit gate', function () {
             ->and(JournalEntry::query()->where('reference', 'like', 'CUTOVER-OB-%')->count())->toBe(0)
             ->and($batches[MigrationPresetRegistry::ENTITY_OPEN_AR_INVOICES]->fresh()->status)->toBe(MigrationBatch::STATUS_VALIDATED);
     });
+
+    it('rejects an asset code of the same company but accepts one used by another company', function () {
+        $world = ccrbWorld();
+        $batches = ccrbStage($world);
+        $foreign = Asset::factory()->create(['asset_code' => 'FA-001', 'company_id' => Company::factory()->create()->id]);
+        $own = Asset::factory()->create(['asset_code' => 'FA-001', 'company_id' => $world['company']->id]);
+        $own->delete();
+        Sanctum::actingAs($world['user']);
+
+        $response = ccrbCommit($batches)->assertStatus(422)->assertJsonPath('error_code', 'data_migration.commit_duplicate_documents');
+        expect($response->json('data.collisions'))->toBe([['column' => 'assets.asset_code', 'value' => 'FA-001', 'reason' => 'already_exists']]);
+
+        $own->forceDelete();
+        ccrbCommit($batches)->assertOk();
+        expect(Asset::query()->where('asset_code', 'FA-001')->orderBy('id')->pluck('company_id')->all())
+            ->toBe([$foreign->company_id, $world['company']->id]);
+    });
 });
 
 describe('failed commit compensation', function () {

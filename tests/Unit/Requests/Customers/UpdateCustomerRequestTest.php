@@ -3,7 +3,7 @@
 use App\Http\Requests\Customers\UpdateCustomerRequest;
 use App\Models\Customer;
 use Illuminate\Routing\Route;
-use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Unique;
 
 uses()->group('customers');
 
@@ -13,7 +13,7 @@ test('authorize returns true', function () {
 });
 
 test('rules returns correct validation rules', function () {
-    $customer = new Customer(['id' => 1]);
+    $customer = (new Customer)->forceFill(['id' => 1]);
 
     $request = new UpdateCustomerRequest;
 
@@ -22,13 +22,17 @@ test('rules returns correct validation rules', function () {
     $route->shouldReceive('parameter')->with('customer', null)->andReturn($customer);
     $request->setRouteResolver(fn () => $route);
 
-    expect($request->rules())->toEqual([
+    $rules = $request->rules();
+    $uniqueEmail = array_pop($rules['email']);
+
+    expect($uniqueEmail)->toBeInstanceOf(Unique::class)
+        ->and((string) $uniqueEmail)->toBe('unique:customers,email,"1",id');
+    expect($rules)->toEqual([
         'name' => 'sometimes|required|string|max:255',
         'email' => [
             'sometimes',
             'required',
             'email',
-            Rule::unique('customers', 'email')->ignore($customer->id),
         ],
         'phone' => 'nullable|string|max:20',
         'address' => 'nullable|string',

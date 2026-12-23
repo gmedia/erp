@@ -147,6 +147,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `coretax_export.vat_output_incomplete` | 422 | `POST /api/coretax-exports` (async `GenerateCoretaxExportBatchJob`) | Output tax invoices lack data required by the official DJP template (branch NPWP, buyer NPWP/NIK, or goods lines). |
 | `coretax_export.bppu_incomplete` | 422 | `POST /api/coretax-exports` (async `GenerateCoretaxExportBatchJob`) | Withholding slips lack data required by the official DJP BPPU template (branch NPWP, recipient NPWP/NIK, tax object code, supplier bill, or a slip date within the tax period). |
 | `coretax_export.bpmp_incomplete` | 422 | `POST /api/coretax-exports` (async `GenerateCoretaxExportBatchJob`) | Payroll data cannot be written to the official DJP BPMP template (branch NPWP, employee NIK/NPWP, position, intern status, December period, or PPh 21 that differs from the TER rate). |
+| `coretax_export.bpa1_incomplete` | 422 | `POST /api/coretax-exports` (async `GenerateCoretaxExportBatchJob`) | Payroll data cannot be written to the official DJP BPA1 (1721-A1) template (branch NPWP, employee NIK/NPWP, position, PTKP status, intern status, missing payroll months, or annual PPh 21 that differs from the Article 17 rate). |
 | `coretax_export.xml_validation_only` | 422 | `POST /api/coretax-exports/{coretax_export_batch}/validate` | Schema validation is only available for XML export batches. |
 | `coretax_export.artifact_not_ready` | 422 | `POST /api/coretax-exports/{coretax_export_batch}/validate` | The export artifact has not been generated yet. |
 | `tax.pjap_disabled` | 422 | `POST /api/coretax-exports/batches/{coretax_export_batch}/submit-pjap` | PJAP submission is not enabled for this company. |
@@ -396,6 +397,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `company.has_work_centers` | 422 | `DELETE /api/companies/{company}` | This company still has work centers and cannot be deleted. |
 | `company.has_bom_routings` | 422 | `DELETE /api/companies/{company}` | This company still has BOM routings and cannot be deleted. |
 | `company.has_depreciation_runs` | 422 | `DELETE /api/companies/{company}` | This company still has asset depreciation runs and cannot be deleted. |
+| `company.has_master_data` | 422 | `DELETE /api/companies/{company}` | This company still has products, assets, customers, suppliers, or tax groups and cannot be deleted. |
 | `asset_movements.asset_deleted` | 422 | `DELETE /api/asset-movements/{asset_movement}` (asetnya sudah dihapus) | The asset of this movement has been deleted, so its history cannot be deleted. |
 | `branch.has_work_centers` | 422 | `DELETE /api/branches/{branch}` | This branch still has work centers and cannot be deleted. |
 | `branch.has_shift_patterns` | 422 | `DELETE /api/branches/{branch}` | This branch still has shift patterns and cannot be deleted. |

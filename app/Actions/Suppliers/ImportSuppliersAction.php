@@ -11,7 +11,7 @@ class ImportSuppliersAction
     /**
      * Execute the import process.
      */
-    public function execute(UploadedFile $file, ?int $companyId = null): array
+    public function execute(UploadedFile $file, int $companyId): array
     {
         $importer = new SupplierImport($companyId);
 

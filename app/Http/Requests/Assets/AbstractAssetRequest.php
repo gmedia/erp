@@ -3,14 +3,15 @@
 namespace App\Http\Requests\Assets;
 
 use App\Http\Requests\AuthorizedFormRequest;
+use App\Http\Requests\Concerns\HasCompanyUniqueRules;
 use App\Http\Requests\Concerns\HasSometimesArrayRules;
 use App\Http\Requests\Concerns\HasSupportedCurrencyRules;
 use App\Http\Requests\Concerns\ValidatesCustomFields;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Unique;
 
 abstract class AbstractAssetRequest extends AuthorizedFormRequest
 {
+    use HasCompanyUniqueRules;
     use HasSometimesArrayRules;
     use HasSupportedCurrencyRules;
     use ValidatesCustomFields;
@@ -18,12 +19,12 @@ abstract class AbstractAssetRequest extends AuthorizedFormRequest
     public function rules(): array
     {
         return [
-            'asset_code' => $this->withSometimes(['required', 'string', 'max:255', $this->assetCodeUniqueRule()]),
+            'asset_code' => $this->withSometimes(['required', 'string', 'max:255', $this->uniqueAssetRule('asset_code')]),
             'name' => $this->withSometimes(['required', 'string', 'max:255']),
             'asset_category_id' => $this->withSometimes(['required', 'exists:asset_categories,id']),
             'asset_model_id' => $this->withSometimes(['nullable', 'exists:asset_models,id']),
             'serial_number' => $this->withSometimes(['nullable', 'string', 'max:255']),
-            'barcode' => $this->withSometimes(['nullable', 'string', 'max:255', $this->barcodeUniqueRule()]),
+            'barcode' => $this->withSometimes(['nullable', 'string', 'max:255', $this->uniqueAssetRule('barcode')]),
             'branch_id' => $this->withSometimes(['required', 'exists:branches,id']),
             'asset_location_id' => $this->withSometimes(['nullable', 'exists:asset_locations,id']),
             'department_id' => $this->withSometimes(['nullable', 'exists:departments,id']),
@@ -53,21 +54,8 @@ abstract class AbstractAssetRequest extends AuthorizedFormRequest
 
     abstract protected function usesSometimes(): bool;
 
-    private function assetCodeUniqueRule(): string|Unique
+    private function uniqueAssetRule(string $column): Unique
     {
-        if (! $this->usesSometimes()) {
-            return 'unique:assets,asset_code';
-        }
-
-        return Rule::unique('assets')->ignore($this->route('asset'));
-    }
-
-    private function barcodeUniqueRule(): string|Unique
-    {
-        if (! $this->usesSometimes()) {
-            return 'unique:assets,barcode';
-        }
-
-        return Rule::unique('assets')->ignore($this->route('asset'));
+        return $this->uniqueWithinCompany('assets', $column, $this->route('asset'));
     }
 }

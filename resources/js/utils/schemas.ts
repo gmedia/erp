@@ -1644,6 +1644,8 @@ export const supplierBillFormSchema = z.object({
                 unit_price: z.coerce.number().min(0),
                 discount_percent: percentField(),
                 tax_percent: percentField(),
+                purchase_order_item_id: z.string().optional(),
+                purchase_order_item_label: z.string().optional(),
                 goods_receipt_item_id: z.string().optional(),
                 notes: z.string().optional(),
             }),

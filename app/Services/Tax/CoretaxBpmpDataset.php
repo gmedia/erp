@@ -5,7 +5,6 @@ namespace App\Services\Tax;
 use App\Exceptions\ApiErrorException;
 use App\Models\Branch;
 use App\Services\Hr\Pph21TerCalculator;
-use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
@@ -13,21 +12,12 @@ use Illuminate\Support\Collection;
  * Baris ekspor PPh 21 bulanan pegawai tetap untuk templat resmi DJP BPMP (#1948).
  *
  * Satu baris per karyawan dan masa pajak, dari baris {@see CoretaxBupot21Dataset}. Data wajib yang kosong
- * menghentikan ekspor dengan pesan yang menyebut cabang, karyawan, atau payroll run-nya. Pesan tidak
- * pernah memuat NIK, NPWP, atau nominal gaji.
+ * menghentikan ekspor dengan pesan yang menyebut cabang, karyawan, atau payroll run-nya.
  */
-class CoretaxBpmpDataset
+class CoretaxBpmpDataset extends CoretaxEmployeeSlipDataset
 {
-    /** Akhiran NITKU kantor pusat: NPWP 16 digit + enam nol, seperti contoh resmi DJP. */
-    private const HEAD_OFFICE_SUFFIX = '000000';
-
     /** Desember selalu masa pajak terakhir, yang dilaporkan lewat BPA1 (PER-11/PJ/2025 Pasal 7). */
     private const LAST_TAX_PERIOD_MONTH = 12;
-
-    /** Payroll membulatkan PPh 21 ke rupiah penuh per run, sehingga selisih satu rupiah bukan kesalahan. */
-    private const ROUNDING_TOLERANCE = '1';
-
-    private const MAX_NAMES_IN_MESSAGE = 5;
 
     public function __construct(private readonly Pph21TerCalculator $pph21) {}
 
@@ -53,6 +43,11 @@ class CoretaxBpmpDataset
         return $employees->map(fn (array $employee): array => $this->row($branch, $employee));
     }
 
+    protected function errorCode(): string
+    {
+        return 'coretax_export.bpmp_incomplete';
+    }
+
     /**
      * @param  array<string, mixed>  $employee
      * @return array<string, mixed>
@@ -67,7 +62,7 @@ class CoretaxBpmpDataset
             'position' => $employee['position'],
             'gross' => $this->withoutTrailingZeros($employee['taxable_gross']),
             'rate' => $this->withoutTrailingZeros($employee['ter_rate']),
-            'withholder_idtku' => $branch->nitku_22 ?: $branch->npwp_16 . self::HEAD_OFFICE_SUFFIX,
+            'withholder_idtku' => $this->withholderIdtku($branch),
             'withholding_date' => $this->withholdingDate($employee),
         ];
     }
@@ -124,56 +119,11 @@ class CoretaxBpmpDataset
      */
     private function assertWithheldAtTer(Collection $employees): void
     {
-        $this->assertNone('coretax_export.bpmp_tax_mismatch', $employees->filter(function (array $employee): bool {
-            $withheld = bcsub($employee['pph21_withheld'], $employee['pph21_overpaid'], 2);
-            $difference = ltrim(bcsub($withheld, $employee['ter_pph21'], 2), '-');
+        $mismatched = $employees->filter(fn (array $employee): bool => $this->differsFromWithheld($employee, $employee['ter_pph21']));
 
-            return bccomp($difference, self::ROUNDING_TOLERANCE, 2) === 1;
-        }));
-    }
-
-    /**
-     * @param  Collection<int, array<string, mixed>>  $employees  karyawan yang melanggar pemeriksaan
-     */
-    private function assertNone(string $translationKey, Collection $employees): void
-    {
-        if ($employees->isEmpty()) {
-            return;
-        }
-
-        throw $this->incomplete($translationKey, [
-            'names' => $employees
-                ->take(self::MAX_NAMES_IN_MESSAGE)
-                ->map(fn (array $employee): string => "{$employee['name']} ({$employee['employee_code']})")
-                ->implode(', '),
-            'count' => $employees->count(),
-            'runs' => $employees->pluck('payroll_run_numbers')->flatten()->unique()->implode(', '),
+        $this->assertNone('coretax_export.bpmp_tax_mismatch', $mismatched, [
+            'runs' => $mismatched->pluck('payroll_run_numbers')->flatten()->unique()->implode(', '),
         ]);
-    }
-
-    /**
-     * @param  array<string, mixed>  $replace
-     */
-    private function incomplete(string $translationKey, array $replace): ApiErrorException
-    {
-        return ApiErrorException::translated(422, 'coretax_export.bpmp_incomplete', $translationKey, $replace);
-    }
-
-    /**
-     * Petunjuk DJP meminta NIK pegawai tetap; NPWP 16 digit hanya dipakai bila NIK kosong. NPWP lama 15 digit
-     * tidak diterima Coretax.
-     *
-     * @param  array<string, mixed>  $employee
-     */
-    private function tin(array $employee): ?string
-    {
-        foreach ([$employee['nik'], $employee['npwp']] as $identity) {
-            if (preg_match('/\A\d{16}\z/', $identity) === 1) {
-                return $identity;
-            }
-        }
-
-        return null;
     }
 
     /**
@@ -185,23 +135,5 @@ class CoretaxBpmpDataset
     private function taxExemptionStatus(array $employee): string
     {
         return str_replace('K/I/', 'K/', $employee['ptkp_status']);
-    }
-
-    /**
-     * PPh 21 dipotong pada akhir bulan pembayaran atau terutangnya penghasilan (PP 94/2010 Pasal 15).
-     *
-     * @param  array<string, mixed>  $employee
-     */
-    private function withholdingDate(array $employee): CarbonImmutable
-    {
-        return CarbonImmutable::createStrict($employee['period_year'], $employee['period_month'], 1)->endOfMonth();
-    }
-
-    /**
-     * Angka ditulis tanpa nol di belakang (mis. `40000000`, `0.25`) seperti contoh DJP.
-     */
-    private function withoutTrailingZeros(string $decimal): string
-    {
-        return rtrim(rtrim($decimal, '0'), '.');
     }
 }

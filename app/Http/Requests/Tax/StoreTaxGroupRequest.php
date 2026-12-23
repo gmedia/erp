@@ -3,13 +3,16 @@
 namespace App\Http\Requests\Tax;
 
 use App\Http\Requests\AuthorizedFormRequest;
+use App\Http\Requests\Concerns\HasCompanyUniqueRules;
 
 /**
  * Buat dan ubah grup pajak. Pada update, field memakai `sometimes` (partial PUT) dan kode tetap unik
- * terhadap diri sendiri.
+ * terhadap diri sendiri. Kode hanya perlu unik di dalam satu perusahaan.
  */
 class StoreTaxGroupRequest extends AuthorizedFormRequest
 {
+    use HasCompanyUniqueRules;
+
     /** @var list<string> */
     public const TAX_CATEGORIES = ['vat', 'withholding', 'composite'];
 
@@ -18,13 +21,11 @@ class StoreTaxGroupRequest extends AuthorizedFormRequest
      */
     public function rules(): array
     {
-        $group = $this->route('tax_group');
-        $ignoreId = $group?->id;
         $isUpdate = $this->isMethod('PUT') || $this->isMethod('PATCH');
         $presence = $isUpdate ? 'sometimes' : 'required';
 
         return [
-            'code' => [$presence, 'string', 'max:64', 'unique:tax_groups,code' . ($ignoreId ? ',' . $ignoreId : '')],
+            'code' => [$presence, 'string', 'max:64', $this->uniqueWithinCompany('tax_groups', 'code', $this->route('tax_group'))],
             'name' => [$presence, 'string', 'max:150'],
             'tax_category' => [$presence, 'string', 'in:' . implode(',', self::TAX_CATEGORIES)],
             'description' => ['nullable', 'string'],

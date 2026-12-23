@@ -59,6 +59,8 @@ terposting memakai jurnal pembalik agar jejak audit tetap lengkap.
    - **Mata Uang** — mata uang (default: IDR)
 3. Tambahkan item:
    - Klik **Tambah Item** untuk membuka dialog
+   - Bila tagihan ditautkan ke pesanan pembelian, pilih **Item PO**. Produk, kuantitas yang belum
+     ditagih, harga, diskon, dan pajak terisi dari pesanan, lalu dipakai untuk pencocokan tiga arah
    - Isi: Deskripsi, Akun (akun beban/persediaan), Kuantitas, Harga Satuan, Diskon %, Pajak %
    - Total baris dihitung otomatis
 4. Klik **Simpan** — tagihan dibuat dengan status `Draft` dan nomor otomatis (BILL-2026-000001)

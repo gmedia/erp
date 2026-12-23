@@ -87,6 +87,7 @@ class SupplierBillResource extends JsonResource
             ],
             'purchase_order' => $this->resource->purchase_order_id ? [
                 'id' => $this->resource->purchase_order_id,
+                'ulid' => $purchaseOrder?->ulid,
                 'po_number' => $purchaseOrder?->po_number,
             ] : null,
             'goods_receipt' => $this->resource->goods_receipt_id ? [

@@ -11,6 +11,10 @@ import {
     ItemFormDialogShell,
 } from '@/components/common/ItemFormDialog';
 import { ItemPricingFields } from '@/components/common/ItemPricingFields';
+import {
+    ItemSourceLineSelectField,
+    type SourceLineOption,
+} from '@/components/common/ItemSourceLineSelectField';
 import { TextareaField } from '@/components/common/TextareaField';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useResetFormOnDefaultValues } from '@/hooks/useResetFormOnDefaultValues';
@@ -29,17 +33,39 @@ const supplierBillItemSchema = z.object({
         message: 'validation.supplier_bill.description_required',
     }),
     ...transactionItemPricingSchema,
+    purchase_order_item_id: z.string().optional(),
+    purchase_order_item_label: z.string().optional(),
     goods_receipt_item_id: z.string().optional(),
     notes: z.string().optional(),
 });
 
 type SupplierBillItemFormData = SupplierBillFormData['items'][number];
 
+function buildPoItemOptionsUrl(
+    purchaseOrderUlid: string,
+    currentLineId?: string,
+    supplierBillId?: string,
+): string {
+    const params = new URLSearchParams({ for: 'supplier_bill' });
+
+    if (currentLineId) {
+        params.set('current_line_id', currentLineId);
+    }
+    if (supplierBillId) {
+        params.set('supplier_bill_id', supplierBillId);
+    }
+
+    return `/api/purchase-orders/${purchaseOrderUlid}/item-options?${params.toString()}`;
+}
+
 interface SupplierBillItemFormDialogProps {
     readonly open: boolean;
     readonly onOpenChange: (open: boolean) => void;
     readonly item: SupplierBillItemFormData | null;
     readonly onSave: (data: SupplierBillItemFormData) => void;
+    /** ULID publik PO (kunci route `item-options`); kosong = tagihan tanpa PO. */
+    readonly purchaseOrderUlid?: string;
+    readonly supplierBillId?: string;
 }
 
 export function SupplierBillItemFormDialog({
@@ -47,6 +73,8 @@ export function SupplierBillItemFormDialog({
     onOpenChange,
     item,
     onSave,
+    purchaseOrderUlid,
+    supplierBillId,
 }: SupplierBillItemFormDialogProps) {
     const { t } = useTranslation();
     const fl = (key: string, fallback: string) => {
@@ -67,6 +95,8 @@ export function SupplierBillItemFormDialog({
                 unit_price: 0,
                 discount_percent: 0,
                 tax_percent: 0,
+                purchase_order_item_id: '',
+                purchase_order_item_label: '',
                 goods_receipt_item_id: '',
                 notes: '',
             };
@@ -82,6 +112,8 @@ export function SupplierBillItemFormDialog({
             unit_price: Number(item.unit_price || 0),
             discount_percent: Number(item.discount_percent || 0),
             tax_percent: Number(item.tax_percent || 0),
+            purchase_order_item_id: item.purchase_order_item_id || '',
+            purchase_order_item_label: item.purchase_order_item_label || '',
             goods_receipt_item_id: item.goods_receipt_item_id || '',
             notes: item.notes || '',
         };
@@ -102,6 +134,30 @@ export function SupplierBillItemFormDialog({
 
     useResetFormOnDefaultValues(form, defaultValues, { enabled: open });
 
+    const applyPurchaseOrderLine = (line: SourceLineOption) => {
+        const { description, product_label: previousProduct } =
+            form.getValues();
+        const options = { shouldDirty: true };
+
+        // Deskripsi yang diketik pengguna tidak ditimpa.
+        if (!description || description === previousProduct) {
+            form.setValue('description', line.product_name ?? '', options);
+        }
+
+        const billable = Number(line.remaining_quantity ?? 0);
+        if (billable > 0) {
+            form.setValue('quantity', billable, options);
+        }
+        form.setValue(
+            'discount_percent',
+            Number(line.discount_percent ?? 0),
+            options,
+        );
+        form.setValue('tax_percent', Number(line.tax_percent ?? 0), options);
+        // Baris GR dialokasikan ulang oleh 3-way match sesuai baris PO yang baru.
+        form.setValue('goods_receipt_item_id', '', options);
+    };
+
     return (
         <ItemFormDialogShell
             open={open}
@@ -116,6 +172,30 @@ export function SupplierBillItemFormDialog({
             )}
         >
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {purchaseOrderUlid && (
+                    <div className="md:col-span-2">
+                        <ItemSourceLineSelectField<SupplierBillItemFormData>
+                            open={open}
+                            name="purchase_order_item_id"
+                            url={buildPoItemOptionsUrl(
+                                purchaseOrderUlid,
+                                item?.purchase_order_item_id,
+                                supplierBillId,
+                            )}
+                            label={t('supplier_bills.po_item')}
+                            placeholder={t(
+                                'supplier_bills.po_item_placeholder',
+                            )}
+                            emptyHint=""
+                            initialId={defaultValues.purchase_order_item_id}
+                            initialLabel={
+                                defaultValues.purchase_order_item_label
+                            }
+                            labelName="purchase_order_item_label"
+                            onLineSelect={applyPurchaseOrderLine}
+                        />
+                    </div>
+                )}
                 <InputField
                     name="description"
                     label={fl('item_description', 'Description')}

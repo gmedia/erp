@@ -273,8 +273,8 @@ Hal yang perlu diperhatikan:
 
 - **Masa pajak terakhir tidak memakai BPMP.** Untuk Desember dan bulan karyawan berhenti, DJP meminta
   BPA1 (1721-A1). Ekspor Desember gagal dengan pesan. Karyawan tetap yang berhenti bulan itu tidak
-  ditulis, sedangkan karyawan lain tetap diekspor. Format ekspor 1721-A1 di ERP belum mengikuti contoh
-  resmi DJP, jadi buat BPA1 langsung di Coretax.
+  ditulis, sedangkan karyawan lain tetap diekspor. Buat bukti potongnya lewat ekspor **Bukti Potong 1721-A1**,
+  yang dijelaskan di bagian berikutnya.
 - **PPh 21 dicocokkan dengan tarif TER.** Coretax menghitung PPh dari `Gross` x `Rate`. Bila hasilnya
   berbeda lebih dari Rp1 dari potongan di payroll, ekspor gagal dan menyebut karyawan serta nomor payroll
   run-nya. Penyebab yang umum: run THR atau bonus bulan itu belum disetujui, atau run lain bulan itu sudah
@@ -312,6 +312,102 @@ Yang perlu diperiksa konsultan sebelum menyetujui U6:
 - [ ] `WithholdingDate` di hari terakhir masa pajak diterima, termasuk bila berkas diimpor sebelum tanggal itu.
 - [ ] `K/I` yang ditulis sebagai `K` sesuai untuk karyawan tersebut.
 - [ ] `21-100-01`, `Resident`, dan `N/A` benar untuk semua karyawan di berkas.
+- [ ] Akhiran NITKU `000000` benar untuk cabang yang NITKU-nya kosong.
+
+### Bukti Potong 1721-A1: format resmi DJP (BPA1)
+
+Berkas **Bukti Potong 1721-A1 Tahunan (XML)** mengikuti susunan berkas contoh resmi DJP **BPA1** untuk
+impor bukti potong pegawai tetap pada masa pajak terakhirnya. Berkas ini **belum pernah diuji impor ke
+Coretax**. Uji impor satu berkas kecil bersama konsultan pajak sebelum dipakai rutin.
+
+Masa pajak ekspor menentukan siapa yang ditulis:
+
+- **Desember**: semua karyawan tetap yang digaji cabang itu pada bulan Desember.
+- **Bulan lain**: hanya karyawan yang berhenti pada bulan itu. Mereka tidak ditulis lagi di ekspor Desember.
+
+Setiap karyawan mendapat satu baris berisi penghasilan setahun dari payroll run berstatus **Disetujui**,
+**Diposting**, atau **Dibayar**. Bila karyawan pindah cabang, penghasilan dari cabang lama ikut dihitung
+selama NPWP kedua cabang sama. Ekspor ini tidak mengunci data payroll, jadi ekspor bulanan tetap bisa dibuat.
+
+| Elemen DJP | Diambil dari | Bila kosong |
+|---|---|---|
+| `TIN` | NPWP-16 Cabang | Ekspor gagal dan nama cabangnya disebutkan |
+| `WorkForSecondEmployer` | Nilai tetap `No` | Tidak berlaku |
+| `TaxPeriodMonthStart` | Bulan masuk kerja bila masuk tahun itu, selain itu `1` | Ekspor gagal bila ada bulan tanpa payroll setelah bulan itu |
+| `TaxPeriodMonthEnd`, `TaxPeriodYear` | Masa pajak ekspor | Selalu terisi |
+| `CounterpartOpt`, `CounterpartPassport` | Nilai tetap `Resident` dan kosong | Tidak berlaku |
+| `CounterpartTin` | NIK di profil HR, atau NPWP-16 | Ekspor gagal dan nama karyawannya disebutkan |
+| `TaxExemptOpt` | Status PTKP pada payroll terakhir | Ekspor gagal untuk `K/I` |
+| `StatusOfWithholding` | `FullYear` bila Januari sampai Desember, selain itu `PartialYear` | Selalu terisi |
+| `CounterpartPosition` | Jabatan karyawan | Ekspor gagal dan nama karyawannya disebutkan |
+| `TaxObjectCode` | Nilai tetap `21-100-01` (pegawai tetap) | Tidak berlaku |
+| `NumberOfMonths` | Nilai tetap `0`. DJP hanya memintanya untuk status disetahunkan | Tidak berlaku |
+| `SalaryPensionJhtTht` | Gaji pokok dikurangi potongan cuti tanpa gaji | `0` |
+| `GrossUpOpt` | `Yes` bila metode pajaknya gross-up dan tunjangan PPh sama dengan PPh setahun | `No` |
+| `IncomeTaxBenefit` | Tunjangan PPh gross-up di payroll | `0` |
+| `OtherBenefit` | Tunjangan kena pajak dan lembur | `0` |
+| `Honorarium` | Nilai tetap `0`. Komponen gaji untuk honorarium masuk ke `OtherBenefit` | Tidak berlaku |
+| `InsurancePaidByEmployer` | Premi JKK, JKM, dan JKN yang dibayar perusahaan | `0` |
+| `Natura` | Komponen gaji berjenis natura yang kena pajak | `0` |
+| `TantiemBonusThr` | THR dan bonus | `0` |
+| `PensionContributionJhtThtFee` | Iuran JHT dan JP yang dibayar karyawan | `0` |
+| `Zakat` | Nilai tetap `0` | Tidak berlaku |
+| `PrevWhTaxSlip` | Kosong | Tidak berlaku |
+| `TaxCertificate` | Nilai tetap `N/A` (tanpa fasilitas) | Tidak berlaku |
+| `Article21IncomeTax` | Nilai tetap `0` sesuai petunjuk DJP. Coretax mengisinya dari BPMP yang sudah terbit | Tidak berlaku |
+| `IDPlaceOfBusinessActivity` | NITKU-22 Cabang | NPWP cabang + `000000` (kantor pusat) |
+| `WithholdingDate` | Hari terakhir masa pajak, sesuai PP 94/2010 Pasal 15 | Selalu terisi |
+
+Tunjangan yang bukan objek pajak tidak ditulis di elemen mana pun.
+
+Hal yang perlu diperhatikan:
+
+- **PPh 21 dicocokkan dengan tarif Pasal 17.** Coretax menghitung PPh dari isi berkas. Bila hasilnya berbeda
+  lebih dari Rp1 dari potongan setahun di payroll, ekspor gagal dan menyebut karyawannya. Penyebab yang umum:
+  ada payroll run yang belum disetujui, atau tanggal berhenti baru diisi setelah payroll bulan itu dihitung.
+- **Payroll harus lengkap sejak bulan masuk.** Bila perusahaan mulai memakai ERP di tengah tahun, ekspor
+  tahun itu gagal dan menyebut bulan yang tidak ada. Hanya bulan masuk kerja yang boleh tanpa payroll, karena
+  karyawan yang masuk di akhir bulan sering baru digaji bulan berikutnya. Periksa sendiri bila bulan masuk itu
+  sebenarnya digaji di luar ERP.
+- **Status `K/I` ditolak.** DJP hanya menerima `TK`, `K`, dan `HB` di 1721-A1, sedangkan PTKP `K/I` lebih
+  besar sehingga PPh-nya akan berbeda. Perbaiki status di profil HR, lalu hitung ulang payroll masa pajak
+  terakhirnya.
+- **Gross-up yang lebih bayar ditulis `No`.** Dengan `Yes`, Coretax mengabaikan tunjangan PPh di berkas dan
+  menghitungnya sendiri. Bila tunjangan yang sudah dibayar tidak sama dengan PPh setahun, ERP menulis `No`
+  beserta tunjangannya supaya penghasilan bruto tetap sama dengan payroll.
+- **Peserta magang menggagalkan ekspor**, sama seperti BPMP, karena PPh 21-nya memakai BP21.
+- **Satu karyawan bermasalah menahan berkas seluruh cabang.** Bila datanya tidak bisa diperbaiki lagi, misalnya
+  payroll-nya sudah dibayar, buat BPA1 cabang itu di Coretax atau lewat konverter Excel BPA1 dari DJP.
+
+**Yang belum didukung.** ERP belum menyimpan data berikut, sehingga karyawan ini tetap tertulis dengan nilai
+bawaan. Hapus blok `<A1>` mereka dari berkas sebelum diimpor, lalu buat BPA1-nya langsung di Coretax:
+
+- PPh yang harus disetahunkan (`Annualized`): karyawan yang meninggal dunia, meninggalkan Indonesia untuk
+  selama-lamanya, atau warga negara asing yang baru menjadi wajib pajak dalam negeri tahun itu;
+- karyawan yang menggabungkan bukti potong dari pemberi kerja sebelumnya;
+- karyawan yang bekerja di lebih dari satu pemberi kerja, membayar zakat lewat perusahaan, atau memakai
+  fasilitas pajak;
+- karyawan yang berubah dari magang menjadi pegawai tetap di tengah tahun.
+
+Mengubah elemen-elemen itu di berkas XML tidak cukup, karena PPh 21 di payroll dihitung tanpa data tersebut.
+Untuk karyawan asing yang PPh-nya tidak disetahunkan, cukup ganti `CounterpartOpt` menjadi `Foreign` dan isi
+`CounterpartPassport`.
+
+Setelah pembaruan ke format resmi ini, persetujuan U6 template Bukti Potong 1721-A1 Tahunan (XML) harus
+diberikan ulang. Data persetujuan lama tersimpan di catatan U6 template dan tertimpa saat persetujuan baru
+diberikan. Salin dulu bila diperlukan untuk audit.
+
+Yang perlu diperiksa konsultan sebelum menyetujui U6:
+
+- [ ] Satu berkas percobaan berhasil diimpor ke Coretax tanpa galat.
+- [ ] Pengelompokan penghasilan sesuai, terutama premi BPJS di `InsurancePaidByEmployer` dan natura.
+- [ ] Nominal dengan angka desimal diterima. Contoh DJP hanya memuat angka bulat, sedangkan lembur dan
+      potongan cuti dapat menghasilkan dua desimal.
+- [ ] PPh setahun yang dihitung Coretax sama dengan payroll, termasuk untuk karyawan gross-up.
+- [ ] `Article21IncomeTax` bernilai `0` terisi otomatis dari BPMP Januari sampai masa pajak sebelumnya.
+- [ ] `PartialYear` benar untuk setiap karyawan yang bekerja kurang dari setahun.
+- [ ] `No`, `Resident`, `21-100-01`, `N/A`, dan zakat `0` benar untuk semua karyawan di berkas.
+- [ ] `WithholdingDate` di hari terakhir masa pajak diterima, termasuk bila berkas diimpor sebelum tanggal itu.
 - [ ] Akhiran NITKU `000000` benar untuk cabang yang NITKU-nya kosong.
 
 ### Gerbang U6

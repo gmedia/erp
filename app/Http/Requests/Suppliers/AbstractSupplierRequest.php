@@ -3,13 +3,15 @@
 namespace App\Http\Requests\Suppliers;
 
 use App\Http\Requests\AuthorizedFormRequest;
+use App\Http\Requests\Concerns\HasCompanyUniqueRules;
 use App\Http\Requests\Concerns\HasSometimesStringRules;
 use App\Http\Requests\Concerns\ValidatesCustomFields;
 use App\Http\Requests\Concerns\ValidatesPartyTaxIdentity;
-use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Unique;
 
 abstract class AbstractSupplierRequest extends AuthorizedFormRequest
 {
+    use HasCompanyUniqueRules;
     use HasSometimesStringRules;
     use ValidatesCustomFields;
     use ValidatesPartyTaxIdentity;
@@ -40,18 +42,14 @@ abstract class AbstractSupplierRequest extends AuthorizedFormRequest
     abstract protected function usesSometimes(): bool;
 
     /**
-     * @return array<int, string|Rule>|string
+     * @return array<int, string|Unique>
      */
-    private function emailRules(): array|string
+    private function emailRules(): array
     {
-        if (! $this->usesSometimes()) {
-            return 'nullable|email|unique:suppliers,email';
-        }
-
         return [
             'nullable',
             'email',
-            Rule::unique('suppliers', 'email')->ignore($this->route('supplier')->id),
+            $this->uniqueWithinCompany('suppliers', 'email', $this->route('supplier')),
         ];
     }
 }

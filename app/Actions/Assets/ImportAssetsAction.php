@@ -8,7 +8,7 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class ImportAssetsAction
 {
-    public function execute(UploadedFile $file, ?int $companyId = null): array
+    public function execute(UploadedFile $file, int $companyId): array
     {
         $importer = new AssetImport($companyId);
 
