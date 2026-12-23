@@ -16,6 +16,8 @@ use App\Http\Resources\SalesOrderResource;
 use App\Models\DeliveryOrder;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderBillingMilestone;
+use App\Models\TaxGroup;
+use App\Models\TaxRule;
 use App\Support\Company\CompanyQueryScope;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -261,6 +263,17 @@ class SalesOrderController extends Controller
             ],
             'sales_order' => (new SalesOrderResource($sales_order->refresh()->load(SalesOrderResource::RELATIONS)))->resolve(),
         ], 201);
+    }
+
+    /**
+     * Pelanggan, penawaran, produk, dan gudang diperiksa StoreSalesOrderRequest.
+     */
+    protected function payloadReferences(): array
+    {
+        return [
+            'items.*.tax_group_id' => TaxGroup::class,
+            'items.*.tax_rule_id' => TaxRule::class,
+        ];
     }
 
     /**

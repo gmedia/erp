@@ -17,6 +17,8 @@ use App\Http\Resources\SalesQuotationResource;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\SalesQuotation;
+use App\Models\TaxGroup;
+use App\Models\TaxRule;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -211,6 +213,8 @@ class SalesQuotationController extends Controller
         return [
             'customer_id' => Customer::class,
             'items.*.product_id' => Product::class,
+            'items.*.tax_group_id' => TaxGroup::class,
+            'items.*.tax_rule_id' => TaxRule::class,
         ];
     }
 

@@ -167,7 +167,7 @@ function TaxRuleField({ initialLabel }: Readonly<{ initialLabel?: string }>) {
         <AsyncSelectField<NamedOption>
             name="tax_rule_id"
             label={ft('tax_rule', 'Withholding tax rule')}
-            url="/api/tax-rules?is_withholding=1"
+            url="/api/tax-rules?owned=1&is_active=1&is_withholding=1"
             placeholder={ft('tax_rule_placeholder', 'Select a tax rule')}
             labelFn={(item) => String(item.name ?? item.id)}
             initialLabel={initialLabel}

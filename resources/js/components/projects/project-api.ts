@@ -196,6 +196,10 @@ export function useTaxGroups(enabled: boolean) {
     return useQuery<TaxGroupOption[]>({
         queryKey: ['tax-groups', 'options'],
         enabled,
-        queryFn: () => fetchAllPages<TaxGroupOption>('/api/tax-groups'),
+        queryFn: () =>
+            fetchAllPages<TaxGroupOption>('/api/tax-groups', {
+                owned: 1,
+                is_active: 1,
+            }),
     });
 }

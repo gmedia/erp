@@ -14,7 +14,7 @@ use function Pest\Laravel\postJson;
 use function Pest\Laravel\putJson;
 
 /*
- * Tarif pajak boleh dibaca semua perusahaan karena perusahaan baru memakai grup pajak yang sudah ada, tetapi hanya
+ * Tarif pajak boleh dibaca semua perusahaan karena dokumen lama bisa merujuk pajak perusahaan lain, tetapi hanya
  * perusahaan pemiliknya yang boleh mengubah, menghapus, atau menyetujuinya.
  */
 uses(RefreshDatabase::class)->group('tax-master');
@@ -107,8 +107,16 @@ test('kode aturan pajak hanya perlu unik di dalam satu perusahaan', function () 
         ->assertUnprocessable()->assertJsonValidationErrors('code');
 });
 
-test('pilihan grup pada formulir aturan hanya memuat grup perusahaan aktif', function () {
-    Sanctum::actingAs(createCompanyUser($this->companyA, TMCS_PERMISSIONS));
+test('pilihan pajak pada formulir hanya memuat milik perusahaan aktif', function () {
+    $ids = fn (string $url): array => collect(getJson($url)->assertOk()->json('data'))->pluck('id')->all();
 
-    expect(collect(getJson('/api/tax-groups?owned=1')->assertOk()->json('data'))->pluck('id')->all())->toBe([$this->groupA->id]);
+    foreach ([[$this->companyA, $this->groupA, $this->ruleA], [$this->companyB, $this->groupB, $this->ruleB]] as [$company, $group, $rule]) {
+        Sanctum::actingAs(createCompanyUser($company, TMCS_PERMISSIONS));
+
+        expect($ids('/api/tax-groups?owned=1'))->toBe([$group->id])
+            ->and($ids('/api/tax-rules?owned=1'))->toBe([$rule->id]);
+    }
+
+    $this->groupB->update(['is_active' => false]);
+    expect($ids('/api/tax-groups?owned=1&is_active=1'))->toBe([]);
 });

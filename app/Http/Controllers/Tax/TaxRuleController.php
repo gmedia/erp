@@ -23,7 +23,8 @@ use Illuminate\Support\Arr;
  * - Persetujuan hanya lewat approveU6().
  * - Mengubah parameter kalkulasi/GL/tanggal efektif mereset persetujuan U6.
  *
- * Semua perusahaan boleh membaca; hanya perusahaan pemilik yang boleh mengubah, menghapus, atau menyetujui.
+ * Semua perusahaan boleh membaca; hanya perusahaan pemilik yang boleh mengubah, menghapus, menyetujui, atau memakainya di
+ * dokumen baru.
  */
 class TaxRuleController extends Controller
 {
@@ -67,6 +68,7 @@ class TaxRuleController extends Controller
             ),
             $request,
         );
+        $this->applyTaxMasterOwnedFilter($query, $request);
 
         if ($request->filled('is_withholding') && is_scalar($request->query('is_withholding'))) {
             $query->where('is_withholding', $request->boolean('is_withholding'));

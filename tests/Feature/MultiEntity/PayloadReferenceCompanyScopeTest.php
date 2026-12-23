@@ -20,6 +20,7 @@ use App\Models\JournalEntryLine;
 use App\Models\Product;
 use App\Models\Project;
 use App\Models\PurchaseOrder;
+use App\Models\PurchaseOrderItem;
 use App\Models\PurchaseRequest;
 use App\Models\PurchaseRequestItem;
 use App\Models\StockAdjustment;
@@ -28,6 +29,7 @@ use App\Models\SubscriptionPlan;
 use App\Models\Supplier;
 use App\Models\SupplierBill;
 use App\Models\TaxGroup;
+use App\Models\TaxRule;
 use App\Models\Warehouse;
 use App\Models\WorkCenter;
 use Illuminate\Database\Eloquent\Model;
@@ -54,6 +56,7 @@ uses(RefreshDatabase::class)->group('multi-entity');
 function prcsReferences(): array
 {
     $product = ['items.*.product_id' => Product::class];
+    $lineTaxes = ['items.*.tax_group_id' => TaxGroup::class, 'items.*.tax_rule_id' => TaxRule::class];
 
     return [
         'ap-payments' => ['supplier_id' => Supplier::class, 'allocations.*.supplier_bill_id' => SupplierBill::class],
@@ -78,12 +81,13 @@ function prcsReferences(): array
         ],
         'purchase-requests' => ['requested_by' => Employee::class, ...$product],
         'recurring-journals' => ['lines.*.branch_id' => Branch::class],
-        'sales-quotations' => ['customer_id' => Customer::class, ...$product],
+        'sales-orders' => $lineTaxes,
+        'sales-quotations' => ['customer_id' => Customer::class, ...$product, ...$lineTaxes],
         'stock-adjustments' => ['inventory_stocktake_id' => InventoryStocktake::class, ...$product],
         'stock-adjustments/{' . StockAdjustment::class . '}/items' => $product,
         'stock-transfers' => ['requested_by' => Employee::class, ...$product],
         'stock-transfers/{' . StockTransfer::class . '}/items' => $product,
-        'subscription-plans' => ['product_id' => Product::class],
+        'subscription-plans' => ['product_id' => Product::class, 'tax_group_id' => TaxGroup::class],
         'subscriptions' => ['subscription_plan_id' => SubscriptionPlan::class],
         'supplier-bills' => [
             'supplier_id' => Supplier::class,
@@ -100,6 +104,7 @@ function prcsReferences(): array
             ...$product,
         ],
         'tax-rules' => ['tax_group_id' => TaxGroup::class],
+        'withholding-tax-slips' => ['tax_rule_id' => TaxRule::class],
         'warehouse-reorder-points' => ['product_id' => Product::class, 'preferred_supplier_id' => Supplier::class],
     ];
 }
@@ -156,7 +161,7 @@ function prcsRecord(string $model, Branch $branch): Model
         JournalEntryLine::class => $model::factory()->create(['journal_entry_id' => prcsRecord(JournalEntry::class, $branch)]),
         PurchaseRequestItem::class => $model::factory()->create(['purchase_request_id' => prcsRecord(PurchaseRequest::class, $branch)]),
         StockTransfer::class => $model::factory()->create(['from_warehouse_id' => $warehouse(), 'to_warehouse_id' => $warehouse()]),
-        SubscriptionPlan::class, TaxGroup::class => $model::factory()->create(['company_id' => $branch->company_id]),
+        SubscriptionPlan::class, TaxGroup::class, TaxRule::class => $model::factory()->create(['company_id' => $branch->company_id]),
         default => $model::factory()->create(['branch_id' => $branch->id]),
     };
 }
@@ -235,6 +240,19 @@ test('aset yang pemegangnya sudah pindah perusahaan tetap bisa diubah', function
 
     expect($asset->fresh()->notes)->toBe('Dicat ulang')
         ->and($asset->fresh()->employee_id)->toBe($moved->id);
+});
+
+test('produk pada baris dokumen lama yang sudah milik perusahaan lain tetap bisa dikirim ulang', function () {
+    $order = prcsRecord(PurchaseOrder::class, $this->branchA);
+    $moved = prcsRecord(Product::class, $this->branchB);
+    PurchaseOrderItem::factory()->create(['purchase_order_id' => $order->id, 'product_id' => $moved->id]);
+    $url = "/api/purchase-orders/{$order->getRouteKey()}";
+    Sanctum::actingAs(createCompanyUser($this->companyA, ['purchase_order', 'purchase_order.edit']));
+
+    expect(putJson($url, prcsPayload('items.*.product_id', $moved->id))->status())->not->toBe(403);
+    putJson($url, prcsPayload('items.*.product_id', prcsRecord(Product::class, $this->branchB)->id))->assertForbidden();
+    // Tersimpan di baris bukan berarti boleh dipakai di kolom lain.
+    putJson($url, prcsPayload('items.*.purchase_request_item_id', prcsRecord(PurchaseRequestItem::class, $this->branchB)->id))->assertForbidden();
 });
 
 test('pemegang view_all_companies memakai data perusahaan yang dipilih', function () {

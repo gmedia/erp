@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Tax\Concerns;
 
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
@@ -12,6 +13,8 @@ use Illuminate\Http\Request;
  */
 trait AppliesTaxMasterIndexFilters
 {
+    abstract protected function activeCompanyId(Request $request): int;
+
     /**
      * @template TModel of \Illuminate\Database\Eloquent\Model
      *
@@ -46,6 +49,21 @@ trait AppliesTaxMasterIndexFilters
         }
 
         return $query->where('is_active', $request->boolean('is_active'));
+    }
+
+    /**
+     * `?owned=1`: hanya milik perusahaan aktif. Dipakai pilihan pajak di formulir, karena pajak perusahaan lain ditolak saat
+     * disimpan.
+     *
+     * @template TModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  Builder<TModel>  $query
+     */
+    protected function applyTaxMasterOwnedFilter(Builder $query, Request $request): void
+    {
+        if ($request->boolean('owned')) {
+            CompanyQueryScope::apply($query, $this->activeCompanyId($request));
+        }
     }
 
     /**

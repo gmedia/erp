@@ -21,6 +21,7 @@ use App\Models\IntercompanyEliminationRule;
 use App\Models\IntercompanyTransaction;
 use App\Models\JournalEntry;
 use App\Models\User;
+use App\Services\Operations\CompanyBootstrapService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -79,6 +80,7 @@ class MultiEntityDemoSeeder extends Seeder
         private readonly ReverseIntercompanyTransactionAction $reverseTransaction,
         private readonly RunConsolidationAction $runConsolidation,
         private readonly RecomputeConsolidationAction $recompute,
+        private readonly CompanyBootstrapService $bootstrap,
     ) {}
 
     public function run(): void
@@ -217,6 +219,7 @@ class MultiEntityDemoSeeder extends Seeder
             );
 
             $this->companies[$code] = $company;
+            $this->bootstrap->provisionTaxRules($company);
 
             foreach ($definition['branches'] as $index => $branchName) {
                 $branch = Branch::query()->firstOrCreate(

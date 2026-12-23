@@ -13,6 +13,7 @@ use App\Http\Resources\Subscriptions\SubscriptionPlanResource;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\SubscriptionPlan;
+use App\Models\TaxGroup;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -137,6 +138,7 @@ class SubscriptionPlanController extends Controller
         return [
             'customer_id' => Customer::class,
             'product_id' => Product::class,
+            'tax_group_id' => TaxGroup::class,
         ];
     }
 
