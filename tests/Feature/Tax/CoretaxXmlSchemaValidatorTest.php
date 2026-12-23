@@ -23,7 +23,6 @@ function xsdValidatorTemplate(string $type): CoretaxExportTemplate
 function xsdValidatorSchemaFile(string $type): string
 {
     return match ($type) {
-        CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML => 'vat_output_xml.xsd',
         CoretaxExportTemplate::TYPE_NOTA_RETUR_XML => 'nota_retur_xml.xsd',
         CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_XML => 'withholding_bupot_xml.xsd',
         CoretaxExportTemplate::TYPE_VAT_DIGUNGGUNG_XML => 'vat_digunggung_xml.xsd',
@@ -53,25 +52,6 @@ function xsdValidatorHeader(bool $withIdentities, bool $simulation = false): arr
  */
 function xsdValidatorRecords(string $type, bool $withIdentities): array
 {
-    if ($type === CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML) {
-        return [TaxInvoice::factory()->create([
-            'direction' => TaxInvoice::DIRECTION_OUTPUT,
-            'document_kind' => TaxInvoice::KIND_FAKTUR_PAJAK,
-            'tax_invoice_number' => '010-26.00000001',
-            'transaction_code' => $withIdentities ? '010' : null,
-            'tax_date' => '2026-03-15',
-            'tax_period_month' => 3,
-            'tax_period_year' => 2026,
-            'counterparty_name' => 'PT Mitra Usaha Sejahtera',
-            'counterparty_npwp_16' => $withIdentities ? '0123456789012345' : null,
-            'counterparty_nitku_22' => $withIdentities ? '0123456789012345678901' : null,
-            'dpp_idr' => '10000000.00',
-            'ppn_idr' => '1100000.00',
-            'ppnbm_idr' => '0.00',
-            'status' => TaxInvoice::STATUS_READY_TO_EXPORT,
-        ])];
-    }
-
     if ($type === CoretaxExportTemplate::TYPE_NOTA_RETUR_XML) {
         $original = TaxInvoice::factory()->create([
             'direction' => TaxInvoice::DIRECTION_OUTPUT,
@@ -176,12 +156,12 @@ function xsdValidatorRecords(string $type, bool $withIdentities): array
     throw new InvalidArgumentException("Unexpected XML export type {$type}");
 }
 
-test('semua enam tipe XML CoreTax v2026.1 lolos XSD untuk baris terisi, field nullable kosong, dan simulasi 0 item', function (): void {
+test('lima tipe XML selain faktur keluaran tetap lolos XSD v2026.1 untuk baris terisi, field nullable kosong, dan simulasi 0 item', function (): void {
     $validator = app(CoretaxXmlSchemaValidator::class);
     $exporter = app(CoretaxXmlExporter::class);
 
+    // Faktur keluaran memakai contoh resmi DJP dan diuji di CoretaxVatOutputXmlTest.
     $xmlTypes = [
-        CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML,
         CoretaxExportTemplate::TYPE_NOTA_RETUR_XML,
         CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_XML,
         CoretaxExportTemplate::TYPE_VAT_DIGUNGGUNG_XML,
@@ -189,7 +169,7 @@ test('semua enam tipe XML CoreTax v2026.1 lolos XSD untuk baris terisi, field nu
         CoretaxExportTemplate::TYPE_BUPOT21_A1_XML,
     ];
 
-    expect($xmlTypes)->toHaveCount(6);
+    expect($xmlTypes)->toHaveCount(5);
 
     foreach ($xmlTypes as $type) {
         $template = xsdValidatorTemplate($type);
@@ -228,24 +208,24 @@ test('semua enam tipe XML CoreTax v2026.1 lolos XSD untuk baris terisi, field nu
 });
 
 test('XML rusak ditolak dengan error terstruktur dan nilai NIK/NPWP tersamarkan', function (): void {
-    $template = xsdValidatorTemplate(CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML);
+    $template = xsdValidatorTemplate(CoretaxExportTemplate::TYPE_NOTA_RETUR_XML);
     $validator = app(CoretaxXmlSchemaValidator::class);
     $exporter = app(CoretaxXmlExporter::class);
 
     $valid = $exporter->render(
         $template,
-        xsdValidatorRecords(CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML, true),
+        xsdValidatorRecords(CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, true),
         xsdValidatorHeader(true),
     );
 
     $missingElement = preg_replace('#<Dpp>[^<]*</Dpp>#', '', $valid, 1);
     expect($missingElement)->toBeString();
 
-    $result = $validator->validate((string) $missingElement, CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML, $template->xml_namespace);
+    $result = $validator->validate((string) $missingElement, CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, $template->xml_namespace);
 
     expect($result['valid'])->toBeFalse()
         ->and($result['applicable'])->toBeTrue()
-        ->and($result['schema'])->toBe('vat_output_xml.xsd')
+        ->and($result['schema'])->toBe('nota_retur_xml.xsd')
         ->and($result['errors'])->not->toBeEmpty();
 
     foreach ($result['errors'] as $error) {
@@ -260,7 +240,7 @@ test('XML rusak ditolak dengan error terstruktur dan nilai NIK/NPWP tersamarkan'
     $badDecimal = preg_replace('#<Dpp>[^<]*</Dpp>#', "<Dpp>{$sensitive},00</Dpp>", $valid, 1);
     expect($badDecimal)->toBeString();
 
-    $result = $validator->validate((string) $badDecimal, CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML, $template->xml_namespace);
+    $result = $validator->validate((string) $badDecimal, CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, $template->xml_namespace);
     $messages = implode(' ', array_column($result['errors'], 'message'));
 
     expect($result['valid'])->toBeFalse()
@@ -270,7 +250,7 @@ test('XML rusak ditolak dengan error terstruktur dan nilai NIK/NPWP tersamarkan'
     $badIdentity = preg_replace('#<NpwpPembeli>[^<]*</NpwpPembeli>#', "<NpwpPembeli>{$sensitive}X</NpwpPembeli>", $valid, 1);
     expect($badIdentity)->toBeString();
 
-    $result = $validator->validate((string) $badIdentity, CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML, $template->xml_namespace);
+    $result = $validator->validate((string) $badIdentity, CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, $template->xml_namespace);
     $messages = implode(' ', array_column($result['errors'], 'message'));
 
     expect($result['valid'])->toBeFalse()
@@ -278,12 +258,12 @@ test('XML rusak ditolak dengan error terstruktur dan nilai NIK/NPWP tersamarkan'
         ->and($messages)->not->toContain($sensitive);
 
     $wrongNamespace = str_replace(
-        'urn:djp:coretax:faktur-keluaran:2026',
+        'urn:djp:coretax:nota-retur:2026',
         'urn:contoh:namespace:2026',
         $valid,
     );
 
-    $result = $validator->validate($wrongNamespace, CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML, $template->xml_namespace);
+    $result = $validator->validate($wrongNamespace, CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, $template->xml_namespace);
 
     expect($result['valid'])->toBeFalse()
         ->and($result['applicable'])->toBeTrue()
@@ -293,34 +273,23 @@ test('XML rusak ditolak dengan error terstruktur dan nilai NIK/NPWP tersamarkan'
 test('muatan XXE, Billion Laughs, xml-stylesheet, dan XInclude ditolak sebelum parsing', function (): void {
     $validator = app(CoretaxXmlSchemaValidator::class);
     $type = CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML;
-    $namespace = 'urn:djp:coretax:faktur-keluaran:2026';
+    $namespace = null;
+    $sample = (string) file_get_contents(base_path('tests/Fixtures/Coretax/faktur_pk_v1_4/Sample Faktur PK Template v.1.4.xml'));
 
-    $header = '<Header><schema_version>2026.1</schema_version><tax_period_month>3</tax_period_month><tax_period_year>2026</tax_period_year><branch_npwp/><branch_nitku/><is_simulation>false</is_simulation></Header>';
-    $item = '<FakturPajak><NomorFaktur>010-26.00000001</NomorFaktur><KodeTransaksi>010</KodeTransaksi><TanggalFaktur>2026-03-15</TanggalFaktur><NamaPembeli>PT Mitra Usaha Sejahtera</NamaPembeli><NpwpPembeli>0123456789012345</NpwpPembeli><NitkuPembeli/><Dpp>10000000.00</Dpp><Ppn>1100000.00</Ppn><PpnBm>0.00</PpnBm></FakturPajak>';
+    // Tanpa muatan berbahaya berkas ini sah, sehingga penolakan di bawah murni karena muatannya.
+    expect($validator->validate($sample, $type, $namespace)['valid'])->toBeTrue();
 
+    $laughs = '<!ENTITY lol "lol">';
+    foreach (range(1, 9) as $level) {
+        $laughs .= sprintf('<!ENTITY lol%d "%s">', $level, str_repeat($level === 1 ? '&lol;' : '&lol' . ($level - 1) . ';', 10));
+    }
+
+    $beforeRoot = fn (string $markup): string => str_replace('<TaxInvoiceBulk ', $markup . '<TaxInvoiceBulk ', $sample);
     $payloads = [
-        'xxe' => '<?xml version="1.0" encoding="UTF-8"?>'
-            . '<!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>'
-            . '<DaftarFakturPajakKeluaran xmlns="' . $namespace . '">' . $header . $item . '</DaftarFakturPajakKeluaran>',
-        'billion_laughs' => '<?xml version="1.0" encoding="UTF-8"?>'
-            . '<!DOCTYPE lolz ['
-            . '<!ENTITY lol "lol">'
-            . '<!ENTITY lol1 "&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;">'
-            . '<!ENTITY lol2 "&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;">'
-            . '<!ENTITY lol3 "&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;">'
-            . '<!ENTITY lol4 "&lol3;&lol3;&lol3;&lol3;&lol3;&lol3;&lol3;&lol3;&lol3;&lol3;">'
-            . '<!ENTITY lol5 "&lol4;&lol4;&lol4;&lol4;&lol4;&lol4;&lol4;&lol4;&lol4;&lol4;">'
-            . '<!ENTITY lol6 "&lol5;&lol5;&lol5;&lol5;&lol5;&lol5;&lol5;&lol5;&lol5;&lol5;">'
-            . '<!ENTITY lol7 "&lol6;&lol6;&lol6;&lol6;&lol6;&lol6;&lol6;&lol6;&lol6;&lol6;">'
-            . '<!ENTITY lol8 "&lol7;&lol7;&lol7;&lol7;&lol7;&lol7;&lol7;&lol7;&lol7;&lol7;">'
-            . '<!ENTITY lol9 "&lol8;&lol8;&lol8;&lol8;&lol8;&lol8;&lol8;&lol8;&lol8;&lol8;">'
-            . ']>'
-            . '<DaftarFakturPajakKeluaran xmlns="' . $namespace . '">' . $header . $item . '</DaftarFakturPajakKeluaran>',
-        'xml_stylesheet' => '<?xml version="1.0" encoding="UTF-8"?>'
-            . '<?XML-STYLESHEET type="text/xsl" href="file:///etc/passwd"?>'
-            . '<DaftarFakturPajakKeluaran xmlns="' . $namespace . '">' . $header . '</DaftarFakturPajakKeluaran>',
-        'xi_include' => '<DaftarFakturPajakKeluaran xmlns="' . $namespace . '" xmlns:xi="http://www.w3.org/2001/XInclude">'
-            . $header . '<XI:INCLUDE href="file:///etc/passwd"/></DaftarFakturPajakKeluaran>',
+        'xxe' => str_replace('Barang', '&xxe;', $beforeRoot('<!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>')),
+        'billion_laughs' => str_replace('Barang', '&lol9;', $beforeRoot('<!DOCTYPE lolz [' . $laughs . ']>')),
+        'xml_stylesheet' => $beforeRoot('<?XML-STYLESHEET type="text/xsl" href="file:///etc/passwd"?>'),
+        'xi_include' => str_replace('<RefDesc/>', '<RefDesc><XI:INCLUDE href="file:///etc/passwd"/></RefDesc>', $sample),
     ];
 
     foreach ($payloads as $name => $payload) {
@@ -354,8 +323,9 @@ test('tipe CSV dan namespace kustom di luar peta kanonik v2026.1 tidak berlaku t
     foreach ([
         [CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML, 'urn:contoh:konsultan:faktur:2026'],
         [CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML, '../../etc/passwd'],
-        [CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML, null],
-        [CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML, ''],
+        [CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML, 'urn:djp:coretax:faktur-keluaran:2026'],
+        [CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, null],
+        [CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, ''],
         [CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, 'urn:djp:coretax:faktur-keluaran:2026'],
         ['custom_xml_type', 'urn:djp:coretax:faktur-keluaran:2026'],
     ] as [$type, $namespace]) {
@@ -375,12 +345,11 @@ test('payload XML melebihi batas 25 MB ditolak dengan error terstruktur', functi
     $result = $validator->validate(
         $oversized,
         CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML,
-        'urn:djp:coretax:faktur-keluaran:2026',
     );
 
     expect($result['valid'])->toBeFalse()
         ->and($result['applicable'])->toBeTrue()
-        ->and($result['schema'])->toBe('vat_output_xml.xsd')
+        ->and($result['schema'])->toBe('faktur_pk_v1_4.xml')
         ->and($result['errors'])->toHaveCount(1)
         ->and($result['errors'][0]['message'])->toContain('26214400');
 });

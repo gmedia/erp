@@ -165,6 +165,36 @@ Langkah:
 3. Periksa daftar dokumen dan jumlah yang akan diekspor.
 4. Unduh berkas setelah ekspor selesai.
 
+### Faktur Keluaran: format resmi DJP
+
+Berkas Faktur Keluaran mengikuti susunan templat resmi DJP **Faktur PK v1.4** untuk menu impor
+e-Faktur di Coretax. Uji impor satu berkas kecil bersama konsultan pajak sebelum dipakai rutin,
+lalu periksa setiap faktur di Coretax sebelum diunggah dan ditandatangani.
+
+Data yang dipakai:
+
+| Data | Tempat mengisi | Bila kosong |
+|---|---|---|
+| NPWP-16 cabang | Cabang | Ekspor gagal |
+| NITKU-22 cabang | Cabang | Memakai NPWP cabang + `000000` (kantor pusat) |
+| NPWP-16 atau NIK pembeli | Faktur Pajak, disalin dari Customer | Ekspor gagal dan nomor fakturnya disebutkan |
+| NITKU-22 pembeli | Faktur Pajak, disalin dari Customer | Memakai NPWP pembeli + `000000` |
+| Kode transaksi | Faktur Pajak | `04` bila memakai DPP nilai lain, selain itu `01` |
+| Satuan barang | Produk | Satuan yang tidak ada di daftar DJP ditulis Lainnya (`UM.0033`) |
+
+Hal yang perlu diperhatikan:
+
+- PPN 11% ditulis sebagai tarif **12%** atas **DPP nilai lain 11/12**. Jumlah PPN tidak berubah.
+  Isi kode transaksi `04` untuk penyerahan ini.
+- Isi sendiri kode transaksi untuk pemungut PPN (`02`, `03`) dan fasilitas (`07`, `08`).
+  DJP mewajibkan keterangan tambahan dan cap fasilitas untuk `07` dan `08`, tetapi ERP belum
+  menyimpannya. Isi elemen `AddInfo` dan `FacilityStamp` di berkas XML sebelum diimpor.
+- **Faktur Pengganti tidak masuk berkas ini**, karena impor DJP hanya menerima faktur normal.
+  Ganti faktur langsung di Coretax dari faktur asalnya.
+- Bila DPP atau PPN faktur diubah manual sehingga berbeda dari rincian dokumen sumber, faktur
+  ditulis dalam satu baris senilai faktur.
+- Setelah pembaruan ke format resmi ini, persetujuan U6 template Faktur Keluaran harus diberikan ulang.
+
 ### Gerbang U6
 
 Template ekspor Coretax juga memerlukan persetujuan **U6** sebelum dapat dipakai. Sistem

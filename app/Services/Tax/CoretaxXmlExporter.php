@@ -13,6 +13,13 @@ use XMLWriter;
  * Generator XML Coretax native (blueprint T1A §5.4). Seluruh struktur dibaca dari
  * `mapping_config` template, tanpa skema XML yang ditanam di kode.
  *
+ * Dua bentuk `mapping_config` didukung:
+ * - datar: `header` + `item_element` + `fields` (satu elemen per record);
+ * - bertingkat: `document`, pohon elemen seperti berkas resmi DJP (#1948). Setiap simpul `tag => nilai`:
+ *   `'a.b'` = atribut konteks; `['value' => x]` = nilai tetap; `['fields' => [...]]` = elemen induk;
+ *   `['each' => 'a.b', 'fields' => [...]]` = elemen berulang untuk setiap isi daftar. Konteks akar
+ *   memuat `header` (metadata batch) dan `records`; di dalam `each`, konteksnya isi daftar itu.
+ *
  * Tulisan dibangun di memori (XMLWriter::openMemory), tanpa berkas sementara di container.
  * Hasil divalidasi ulang dengan DOMDocument terhadap root dan elemen wajib dari template.
  */
@@ -27,22 +34,25 @@ class CoretaxXmlExporter
     public function render(CoretaxExportTemplate $template, iterable $records, array $header): string
     {
         $config = $this->mappingConfig($template);
+
+        return isset($config['document'])
+            ? $this->renderDocument($template, $config, $records, $header)
+            : $this->renderFlat($template, $config, $records, $header);
+    }
+
+    /**
+     * @param  array<string, mixed>  $config
+     * @param  iterable<int, Model|array<string, mixed>>  $records
+     * @param  array<string, mixed>  $header
+     */
+    private function renderFlat(CoretaxExportTemplate $template, array $config, iterable $records, array $header): string
+    {
         $root = $this->requiredString($config, 'root_element');
         $item = $this->requiredString($config, 'item_element');
         $fields = $this->fieldMap($config);
         $headerFields = $this->headerFields($config, $header);
         $namespace = $template->xml_namespace;
-
-        $writer = new XMLWriter;
-        $writer->openMemory();
-        $writer->setIndent(false);
-        $writer->startDocument('1.0', 'UTF-8');
-
-        if ($namespace !== null && $namespace !== '') {
-            $writer->startElementNs(null, $root, $namespace);
-        } else {
-            $writer->startElement($root);
-        }
+        $writer = $this->openDocument($root, $namespace);
 
         $writer->startElement('Header');
         foreach ($headerFields as $name) {
@@ -58,14 +68,102 @@ class CoretaxXmlExporter
             $writer->endElement();
         }
 
+        $xml = $this->closeDocument($writer);
+        $dom = $this->assertWellFormed($xml, $root, $namespace);
+        $this->assertItemsComplete($dom, $item, array_keys($fields), $namespace);
+
+        return $xml;
+    }
+
+    /**
+     * @param  array<string, mixed>  $config
+     * @param  iterable<int, Model|array<string, mixed>>  $records
+     * @param  array<string, mixed>  $header
+     */
+    private function renderDocument(CoretaxExportTemplate $template, array $config, iterable $records, array $header): string
+    {
+        $root = $this->requiredString($config, 'root_element');
+        $writer = $this->openDocument($root, $template->xml_namespace);
+
+        foreach ($config['root_attributes'] ?? [] as $name => $value) {
+            $writer->writeAttribute($name, $value);
+        }
+
+        $this->writeNodes($writer, $config['document'], ['header' => $header, 'records' => $records]);
+
+        $xml = $this->closeDocument($writer);
+        $this->assertWellFormed($xml, $root, $template->xml_namespace);
+
+        return $xml;
+    }
+
+    /**
+     * @param  array<string, mixed>  $nodes
+     * @param  Model|array<string, mixed>  $context
+     */
+    private function writeNodes(XMLWriter $writer, array $nodes, Model|array $context): void
+    {
+        foreach ($nodes as $tag => $node) {
+            if (is_string($node)) {
+                $this->writeLeaf($writer, $tag, $this->formatter->text($context, $node));
+
+                continue;
+            }
+
+            if (! is_array($node) || (! array_key_exists('value', $node) && ! is_array($node['fields'] ?? null))) {
+                throw new InvalidArgumentException("mapping_config.document: simpul {$tag} harus berupa atribut, value, atau fields.");
+            }
+
+            if (array_key_exists('value', $node)) {
+                $this->writeLeaf($writer, $tag, $this->formatter->scalar($node['value']));
+
+                continue;
+            }
+
+            $children = isset($node['each']) ? data_get($context, $node['each']) : [$context];
+
+            if (! is_iterable($children)) {
+                throw new InvalidArgumentException("mapping_config.document: daftar untuk {$tag} tidak ada pada record.");
+            }
+
+            foreach ($children as $child) {
+                $writer->startElement($tag);
+                $this->writeNodes($writer, $node['fields'], $child);
+                $writer->endElement();
+            }
+        }
+    }
+
+    /**
+     * Isian kosong ditulis `<Tag/>` seperti berkas resmi DJP.
+     */
+    private function writeLeaf(XMLWriter $writer, string $tag, string $text): void
+    {
+        $writer->writeElement($tag, $text === '' ? null : $this->xmlSafe($text));
+    }
+
+    private function openDocument(string $root, ?string $namespace): XMLWriter
+    {
+        $writer = new XMLWriter;
+        $writer->openMemory();
+        $writer->setIndent(false);
+        $writer->startDocument('1.0', 'UTF-8');
+
+        if ($namespace !== null && $namespace !== '') {
+            $writer->startElementNs(null, $root, $namespace);
+        } else {
+            $writer->startElement($root);
+        }
+
+        return $writer;
+    }
+
+    private function closeDocument(XMLWriter $writer): string
+    {
         $writer->endElement();
         $writer->endDocument();
 
-        $xml = $writer->outputMemory();
-
-        $this->assertWellFormed($xml, $root, $item, array_keys($fields), $namespace);
-
-        return $xml;
+        return $writer->outputMemory();
     }
 
     /**
@@ -146,11 +244,9 @@ class CoretaxXmlExporter
     }
 
     /**
-     * Validasi struktur: well-formed, root & item sesuai template, dan setiap tag field hadir.
-     *
-     * @param  list<string>  $fieldTags
+     * Validasi struktur dokumen: well-formed serta root dan namespace sesuai template.
      */
-    private function assertWellFormed(string $xml, string $root, string $item, array $fieldTags, ?string $namespace): void
+    private function assertWellFormed(string $xml, string $root, ?string $namespace): DOMDocument
     {
         $dom = new DOMDocument;
         $previous = libxml_use_internal_errors(true);
@@ -174,6 +270,16 @@ class CoretaxXmlExporter
             throw new RuntimeException('Namespace XML tidak sesuai template.');
         }
 
+        return $dom;
+    }
+
+    /**
+     * Templat datar: setiap tag field wajib hadir pada setiap item.
+     *
+     * @param  list<string>  $fieldTags
+     */
+    private function assertItemsComplete(DOMDocument $dom, string $item, array $fieldTags, ?string $namespace): void
+    {
         $ns = $namespace ?? '';
         $itemCount = $dom->getElementsByTagNameNS($ns, $item)->length;
 

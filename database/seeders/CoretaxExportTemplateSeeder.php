@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Company;
 use App\Models\CoretaxExportTemplate;
 use App\Services\Tax\CoretaxBupot21Templates;
+use App\Services\Tax\CoretaxVatOutputTemplate;
 use Illuminate\Database\Seeder;
 
 /**
@@ -47,30 +48,7 @@ class CoretaxExportTemplateSeeder extends Seeder
     private function templates(): array
     {
         return [
-            [
-                'code' => 'CTX-VAT-OUT-XML-2026',
-                'name' => 'Faktur Pajak Keluaran (XML)',
-                'export_type' => CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML,
-                'schema_version' => '2026.1',
-                'xml_namespace' => 'urn:djp:coretax:faktur-keluaran:2026',
-                'mapping_config' => [
-                    'root_element' => 'DaftarFakturPajakKeluaran',
-                    'item_element' => 'FakturPajak',
-                    'header' => ['schema_version', 'tax_period_month', 'tax_period_year', 'branch_npwp', 'branch_nitku', 'is_simulation'],
-                    'fields' => [
-                        'NomorFaktur' => 'tax_invoice_number',
-                        'KodeTransaksi' => 'transaction_code',
-                        'TanggalFaktur' => 'tax_date',
-                        'NamaPembeli' => 'counterparty_name',
-                        'NpwpPembeli' => 'counterparty_npwp_16',
-                        'NitkuPembeli' => 'counterparty_nitku_22',
-                        'Dpp' => 'dpp_idr',
-                        'Ppn' => 'ppn_idr',
-                        'PpnBm' => 'ppnbm_idr',
-                    ],
-                ],
-                'is_active' => true,
-            ],
+            CoretaxVatOutputTemplate::definition(),
             [
                 'code' => 'CTX-VAT-IN-CSV-2026',
                 'name' => 'Faktur Pajak Masukan (CSV)',

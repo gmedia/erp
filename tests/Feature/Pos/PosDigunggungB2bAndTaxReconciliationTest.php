@@ -2,6 +2,7 @@
 
 use App\Actions\Pos\IssuePosTaxDocumentAction;
 use App\Actions\Reports\TaxReconciliationReportAction;
+use App\Actions\Tax\TransitionTaxInvoiceAction;
 use App\Exceptions\ApiErrorException;
 use App\Jobs\GenerateCoretaxExportBatchJob;
 use App\Models\Account;
@@ -34,6 +35,7 @@ use App\Services\Tax\CoretaxCsvExporter;
 use App\Services\Tax\CoretaxDigunggungDataset;
 use App\Services\Tax\CoretaxXmlExporter;
 use App\Support\ExportStorage;
+use Database\Seeders\CoretaxExportTemplateSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
@@ -504,6 +506,61 @@ test('B2B standard_tax_invoice menerbitkan Faktur Pajak keluaran dan menautkan p
 
     expect(TaxInvoice::query()->count())->toBe(1);
 });
+
+test('faktur B2B diekspor ke format resmi DJP dengan harga sebelum PPN dan diskon nota', function (array $rule, array $item, array $expected): void {
+    $world = pos10World();
+    $world['taxRule']->update($rule);
+    $world['branch']->update(['npwp_16' => '0999999999999999']);
+    $order = pos10Order($world, [
+        'tax_treatment' => PosOrder::TAX_TREATMENT_STANDARD_TAX_INVOICE,
+        'counterparty_name' => 'PT Pembeli Korporat',
+        'counterparty_npwp_16' => '0123456789012345',
+        'counterparty_nitku_22' => '0123456789012345000000',
+    ]);
+    $order->items()->create([
+        'product_id' => $world['product']->id,
+        'unit_id' => $world['unit']->id,
+        'quantity' => '2.00',
+        'allocated_quantity' => '0.00',
+        'shortage_quantity' => '0.00',
+        'discount_amount' => '0.00',
+        'tax_rule_id' => $world['taxRule']->id,
+        'dpp_multiplier_snapshot' => $rule['dpp_multiplier'],
+        'unit_cost_snapshot' => '0.00',
+        'lot_reconciliation_status' => PosOrderItem::LOT_NOT_APPLICABLE,
+        ...$item,
+    ]);
+
+    $issued = app(IssuePosTaxDocumentAction::class)->execute($order);
+    app(TransitionTaxInvoiceAction::class)->markReady(TaxInvoice::query()->findOrFail($issued->tax_invoice_id));
+
+    $this->seed(CoretaxExportTemplateSeeder::class);
+    $template = CoretaxExportTemplate::query()->where('export_type', CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML)->firstOrFail();
+    $template->forceFill(['consultant_approved_at' => now()])->save();
+    $batch = pos10Batch($world, $template);
+    pos10RunJob($batch);
+    $batch->refresh();
+
+    expect($batch->error_message)->toBeNull()
+        ->and($batch->status)->toBe(CoretaxExportBatch::STATUS_COMPLETED);
+
+    $invoice = simplexml_load_string((string) Storage::disk($batch->storage_disk)->get($batch->storage_path))->ListOfTaxInvoice->TaxInvoice;
+
+    expect((string) $invoice->RefDesc)->toBe($order->order_number)
+        ->and((string) $invoice->TrxCode)->toBe('04')
+        ->and(array_slice((array) $invoice->ListOfGoodService->GoodService, 4, 7))->toBe($expected);
+})->with([
+    'eksklusif 12% x 11/12 dengan diskon nota' => [
+        ['rate_percent' => '12.0000', 'dpp_multiplier' => '0.91666667', 'is_inclusive' => false],
+        ['unit_price' => '150000.00', 'dpp_amount' => '220000.00', 'tax_amount' => '26400.00', 'line_total' => '266400.00'],
+        ['Price' => '150000', 'Qty' => '2', 'TotalDiscount' => '60000', 'TaxBase' => '240000', 'OtherTaxBase' => '220000', 'VATRate' => '12', 'VAT' => '26400'],
+    ],
+    'harga jual inklusif PPN 11%' => [
+        ['rate_percent' => '11.0000', 'dpp_multiplier' => '1.00000000', 'is_inclusive' => true],
+        ['unit_price' => '111000.00', 'dpp_amount' => '200000.00', 'tax_amount' => '22000.00', 'line_total' => '222000.00'],
+        ['Price' => '100000', 'Qty' => '2', 'TotalDiscount' => '0', 'TaxBase' => '200000', 'OtherTaxBase' => '183333.33', 'VATRate' => '12', 'VAT' => '22000'],
+    ],
+]);
 
 test('B2B menolak identitas pajak yang tidak lengkap', function (): void {
     $world = pos10World();

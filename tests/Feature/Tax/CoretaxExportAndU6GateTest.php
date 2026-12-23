@@ -7,6 +7,7 @@ use App\Models\CoretaxExportTemplate;
 use App\Models\CreditNote;
 use App\Models\Customer;
 use App\Models\CustomerInvoice;
+use App\Models\CustomerInvoiceItem;
 use App\Models\Employee;
 use App\Models\Employment;
 use App\Models\FiscalYear;
@@ -93,7 +94,7 @@ function coretaxTemplate(string $type, bool $approved = true): CoretaxExportTemp
 }
 
 /**
- * Konteks cabang + satu tahun fiskal + sumber faktur, agar test mandiri.
+ * Konteks cabang ber-NPWP + satu tahun fiskal + sumber faktur berisi barang, agar test mandiri.
  *
  * @return array{branch: Branch, source: CustomerInvoice}
  */
@@ -104,12 +105,14 @@ function coretaxSource(Branch $branch): array
         ['name' => 'FY-2026', 'status' => 'open'],
     );
 
+    $branch->update(['npwp_16' => '0999999999999999']);
     $customer = Customer::factory()->create(['branch_id' => $branch->id]);
     $invoice = CustomerInvoice::factory()->create([
         'customer_id' => $customer->id,
         'branch_id' => $branch->id,
         'fiscal_year_id' => $fiscalYear->id,
     ]);
+    CustomerInvoiceItem::factory()->create(['customer_invoice_id' => $invoice->id]);
 
     return ['branch' => $branch, 'source' => $invoice];
 }
@@ -341,9 +344,9 @@ test('produksi sukses: job menulis XML valid, menandai faktur exported, dan undu
 
     $dom = new DOMDocument;
     expect($dom->loadXML($content))->toBeTrue()
-        ->and($dom->documentElement->localName)->toBe('DaftarFakturPajakKeluaran')
-        ->and($dom->documentElement->namespaceURI)->toBe('urn:djp:coretax:faktur-keluaran:2026')
-        ->and($dom->getElementsByTagName('NomorFaktur')->length)->toBe(1);
+        ->and($dom->documentElement->nodeName)->toBe('TaxInvoiceBulk')
+        ->and($dom->documentElement->namespaceURI)->toBeNull()
+        ->and($dom->getElementsByTagName('TaxInvoice')->length)->toBe(1);
 
     expect($invoice->refresh()->status)->toBe(TaxInvoice::STATUS_EXPORTED)
         ->and($invoice->coretax_export_batch_id)->toBe($batch->id);

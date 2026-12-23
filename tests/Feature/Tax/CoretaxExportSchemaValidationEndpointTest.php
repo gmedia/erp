@@ -7,6 +7,7 @@ use App\Models\CoretaxExportBatch;
 use App\Models\CoretaxExportTemplate;
 use App\Models\Customer;
 use App\Models\CustomerInvoice;
+use App\Models\CustomerInvoiceItem;
 use App\Models\Employee;
 use App\Models\Employment;
 use App\Models\FiscalYear;
@@ -80,11 +81,14 @@ function schemaEndpointSource(Branch $branch): CustomerInvoice
 
     $customer = Customer::factory()->create(['branch_id' => $branch->id]);
 
-    return CustomerInvoice::factory()->create([
+    $invoice = CustomerInvoice::factory()->create([
         'customer_id' => $customer->id,
         'branch_id' => $branch->id,
         'fiscal_year_id' => $fiscalYear->id,
     ]);
+    CustomerInvoiceItem::factory()->create(['customer_invoice_id' => $invoice->id]);
+
+    return $invoice;
 }
 
 /**
@@ -196,7 +200,7 @@ test('user berwenang memvalidasi batch vat_output_xml selesai dan mendapat hasil
             'data' => [
                 'valid' => true,
                 'applicable' => true,
-                'schema' => 'vat_output_xml.xsd',
+                'schema' => 'faktur_pk_v1_4.xml',
                 'error_count' => 0,
                 'errors' => [],
             ],
@@ -211,7 +215,7 @@ test('artefak XML yang dimodifikasi gagal validasi 200 dengan pesan error tersam
     $validXml = (string) $disk->get($path);
     $sensitive = '3174012345678901';
 
-    $tampered = preg_replace('#<Dpp>[^<]*</Dpp>#', "<Dpp>{$sensitive},00</Dpp>", $validXml, 1);
+    $tampered = preg_replace('#<BuyerTin>[^<]*</BuyerTin>#', "<BuyerTin>{$sensitive}X</BuyerTin>", $validXml, 1);
     expect($tampered)->toBeString();
     $disk->put($path, (string) $tampered);
 
@@ -221,7 +225,7 @@ test('artefak XML yang dimodifikasi gagal validasi 200 dengan pesan error tersam
         ->assertOk()
         ->assertJsonPath('data.valid', false)
         ->assertJsonPath('data.applicable', true)
-        ->assertJsonPath('data.schema', 'vat_output_xml.xsd')
+        ->assertJsonPath('data.schema', 'faktur_pk_v1_4.xml')
         ->json('data');
 
     expect($data['error_count'])->toBeGreaterThan(0)
