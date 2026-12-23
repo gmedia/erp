@@ -90,3 +90,28 @@ test('it deletes asset maintenance', function () {
     $response->assertStatus(200);
     $this->assertDatabaseMissing('asset_maintenances', ['id' => $maintenance->id]);
 });
+
+test('maintenance history stays readable and editable after its asset is deleted (#1936)', function () {
+    $asset = Asset::factory()->create(['asset_code' => 'FA-2026-0101', 'name' => 'Genset Ruang Server']);
+    $maintenance = AssetMaintenance::factory()->create(['asset_id' => $asset->id, 'status' => 'scheduled']);
+    $asset->delete();
+
+    foreach (['', '?search=FA-2026-0101', '?sort_by=asset'] as $query) {
+        getJson('/api/asset-maintenances' . $query)
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.asset.id', $asset->id)
+            ->assertJsonPath('data.0.asset.asset_code', 'FA-2026-0101')
+            ->assertJsonPath('data.0.asset.name', 'Genset Ruang Server');
+    }
+
+    getJson("/api/asset-maintenances/{$maintenance->ulid}")
+        ->assertOk()
+        ->assertJsonPath('data.asset.asset_code', 'FA-2026-0101')
+        ->assertJsonPath('data.asset.name', 'Genset Ruang Server');
+
+    putJson("/api/asset-maintenances/{$maintenance->ulid}", ['status' => 'cancelled'])
+        ->assertOk()
+        ->assertJsonPath('data.status', 'cancelled')
+        ->assertJsonPath('data.asset.asset_code', 'FA-2026-0101');
+});

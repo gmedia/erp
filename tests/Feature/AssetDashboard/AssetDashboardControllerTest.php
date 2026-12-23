@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\AssetDashboard\GetAssetDashboardDataAction;
 use App\Models\Asset;
 use App\Models\AssetCategory;
 use App\Models\AssetMaintenance;
@@ -148,6 +149,28 @@ describe('Asset Dashboard Data API', function () {
             ->assertJsonCount(1, 'recent_maintenances')
             ->assertJsonPath('recent_maintenances.0.id', $futureMaintenance->id)
             ->assertJsonPath('recent_maintenances.0.status', 'scheduled');
+    });
+
+    test('recent maintenances exclude deleted assets, with or without a scope (#1936)', function () {
+        $deletedAsset = Asset::factory()->create();
+        AssetMaintenance::factory()->create([
+            'asset_id' => $deletedAsset->id,
+            'status' => 'scheduled',
+            'scheduled_at' => Carbon::now()->addDay(),
+        ]);
+        $activeMaintenance = AssetMaintenance::factory()->create([
+            'status' => 'scheduled',
+            'scheduled_at' => Carbon::now()->addDays(5),
+        ]);
+        $deletedAsset->delete();
+
+        getJson('/api/asset-dashboard/data')
+            ->assertOk()
+            ->assertJsonCount(1, 'recent_maintenances')
+            ->assertJsonPath('recent_maintenances.0.id', $activeMaintenance->id);
+
+        $unscoped = app(GetAssetDashboardDataAction::class)->execute();
+        expect($unscoped['recent_maintenances']->pluck('id')->all())->toBe([$activeMaintenance->id]);
     });
 
     test('returns warranty alerts for assets expiring soon', function () {

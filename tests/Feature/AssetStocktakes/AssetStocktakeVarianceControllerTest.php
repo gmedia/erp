@@ -12,6 +12,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
@@ -120,4 +121,33 @@ test('it can export variance to excel', function () {
 
     Excel::assertStored('exports/' . $filename, 'public');
     Carbon::setTestNow();
+});
+
+test('variance list still names an asset that was deleted afterwards (#1936)', function () {
+    $asset = Asset::factory()->create(['asset_code' => 'FA-2026-0201', 'name' => 'Laptop Staf Gudang']);
+    AssetStocktakeItem::factory()->create(['asset_id' => $asset->id, 'result' => 'missing']);
+    $asset->delete();
+
+    foreach (['', '?search=FA-2026-0201'] as $query) {
+        getJson('/api/asset-stocktake-variances' . $query)
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.asset_code', 'FA-2026-0201')
+            ->assertJsonPath('data.0.asset_name', 'Laptop Staf Gudang');
+    }
+});
+
+test('variance export still lists an asset that was deleted afterwards (#1936)', function () {
+    Storage::fake('public');
+    $asset = Asset::factory()->create(['asset_code' => 'FA-2026-0201', 'name' => 'Laptop Staf Gudang']);
+    AssetStocktakeItem::factory()->create(['asset_id' => $asset->id, 'result' => 'missing']);
+    $asset->delete();
+
+    // Tanpa Excel::fake(): kegagalannya terjadi saat baris dipetakan ke berkas.
+    $filename = postJson('/api/asset-stocktake-variances/export')->assertOk()->json('filename');
+    $rows = IOFactory::load(Storage::disk('public')->path('exports/' . $filename))->getActiveSheet()->toArray();
+
+    expect($rows)->toHaveCount(2)
+        ->and($rows[1][2])->toBe('FA-2026-0201')
+        ->and($rows[1][3])->toBe('Laptop Staf Gudang');
 });
