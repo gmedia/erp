@@ -10,6 +10,7 @@ use App\Models\Employment;
 use App\Models\PayrollItem;
 use App\Models\PayrollRun;
 use App\Models\Permission;
+use App\Models\Position;
 use App\Models\User;
 use App\Services\Tax\CoretaxBatchDatasetResolver;
 use App\Services\Tax\CoretaxBupot21Dataset;
@@ -18,6 +19,7 @@ use App\Services\Tax\CoretaxXmlExporter;
 use App\Support\ExportStorage;
 use Database\Factories\EmployeeHrProfileFactory;
 use Database\Seeders\CoretaxExportTemplateSeeder;
+use Database\Seeders\Pph21TerSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -36,7 +38,14 @@ beforeEach(function (): void {
     Storage::fake(ExportStorage::privateDiskName());
     // Job dijalankan manual (bupotRunJob) agar status antre/gagal dapat diperiksa.
     Queue::fake();
+    // Ekspor bulanan mencocokkan PPh 21 payroll dengan tarif TER resmi.
+    $this->seed(Pph21TerSeeder::class);
 });
+
+function bupotBranch(): Branch
+{
+    return Branch::factory()->create(['npwp_16' => '0999999999999999']);
+}
 
 /**
  * @param  list<string>  $permissions
@@ -80,9 +89,14 @@ function bupotTemplate(string $type, bool $approved = true): CoretaxExportTempla
     return $template->refresh();
 }
 
-function bupotEmployee(string $name = 'Budi Santoso'): Employee
+function bupotEmployee(string $name = 'Budi Santoso', string $position = 'Staf Keuangan'): Employee
 {
     $employee = Employee::factory()->create(['name' => $name]);
+    Employment::factory()->create([
+        'employee_id' => $employee->id,
+        'position_id' => Position::factory()->create(['name' => $position])->id,
+        'hire_date' => '2025-01-01',
+    ]);
 
     EmployeeHrProfile::factory()->create([
         'employee_id' => $employee->id,
@@ -125,7 +139,8 @@ function bupotItem(PayrollRun $run, Employee $employee, array $overrides = []): 
         'bpjs_jkn_employer' => '400000.00',
         'bpjs_jht_employee' => '200000.00',
         'bpjs_jp_employee' => '100000.00',
-        'pph21_amount' => '250000.00',
+        // TER kategori B 1,5% atas penghasilan kena pajak 9.954.000.
+        'pph21_amount' => '149310.00',
     ], $overrides));
 }
 
@@ -229,10 +244,10 @@ test('migrasi dan seeder membuat tiga template bupot 21 secara idempoten tanpa m
 // Bulanan XML
 // ---------------------------------------------------------------------------
 
-test('bulanan XML: nilai di-escape, NIK/NPWP terdekripsi, item ditandai exported, unduhan sukses', function (): void {
-    $branch = Branch::factory()->create(['npwp_16' => '0999999999999999']);
+test('bulanan XML: nilai di-escape, NIK terdekripsi, item ditandai exported, unduhan sukses', function (): void {
+    $branch = bupotBranch();
     $template = bupotTemplate(CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML);
-    $employee = bupotEmployee('Budi & <Santoso> "Jr"');
+    $employee = bupotEmployee(position: 'Staf <Pajak> & "Keuangan"');
     $item = bupotItem(bupotRun($branch, 3), $employee);
     $user = bupotUser($branch, bupotFullPermissions());
 
@@ -243,21 +258,14 @@ test('bulanan XML: nilai di-escape, NIK/NPWP terdekripsi, item ditandai exported
         ->and($batch->consultant_signoff_ref)->toBe('KONS-000001');
 
     $xml = bupotFile($batch);
-    $dom = new DOMDocument;
-    expect($dom->loadXML($xml))->toBeTrue();
-    $ns = 'urn:djp:coretax:bupot-pph21-bulanan:2026';
-    $value = fn (string $tag): string => $dom->getElementsByTagNameNS($ns, $tag)->item(0)->textContent;
+    $payroll = simplexml_load_string($xml)->ListOfMmPayroll->MmPayroll;
 
-    expect($value('NamaPenerima'))->toBe('Budi & <Santoso> "Jr"')
-        ->and($xml)->toContain('Budi &amp; &lt;Santoso&gt;')
-        ->and($value('Nik'))->toBe(BUPOT_NIK)
-        ->and($value('Npwp'))->toBe(BUPOT_NPWP)
-        ->and($value('PenghasilanBruto'))->toBe('10000000.00')
-        ->and($value('PenghasilanKenaPajak'))->toBe('9954000.00')
-        ->and($value('Pph21Dipotong'))->toBe('250000.00')
-        ->and($value('Pph21LebihBayar'))->toBe('0.00')
-        ->and($value('StatusPph21'))->toBe('dipotong')
-        ->and($batch->total_tax_idr)->toBe('250000.00')
+    expect((string) $payroll->Position)->toBe('Staf <Pajak> & "Keuangan"')
+        ->and($xml)->toContain('Staf &lt;Pajak&gt; &amp;')
+        ->and((string) $payroll->CounterpartTin)->toBe(BUPOT_NIK)
+        ->and((string) $payroll->Gross)->toBe('9954000')
+        ->and((string) $payroll->Rate)->toBe('1.5')
+        ->and($batch->total_tax_idr)->toBe('149310.00')
         ->and($batch->total_dpp_idr)->toBe('9954000.00');
 
     $item->refresh();
@@ -270,8 +278,8 @@ test('bulanan XML: nilai di-escape, NIK/NPWP terdekripsi, item ditandai exported
 });
 
 test('bulanan XML: hanya run approved/posted/paid, hanya cabang dan masa terkait, tanpa item terklaim', function (): void {
-    $branch = Branch::factory()->create();
-    $other = Branch::factory()->create();
+    $branch = bupotBranch();
+    $other = bupotBranch();
     $template = bupotTemplate(CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML);
     $employee = bupotEmployee();
 
@@ -281,7 +289,8 @@ test('bulanan XML: hanya run approved/posted/paid, hanya cabang dan masa terkait
     $good = [
         bupotItem($approvedRun, bupotEmployee('Siti Aminah')),
         bupotItem(bupotRun($branch, 3, PayrollRun::STATUS_PAID, PayrollRun::TYPE_BONUS), $employee),
-        bupotItem(bupotRun($branch, 3, PayrollRun::STATUS_POSTED, PayrollRun::TYPE_OFF_CYCLE), $employee),
+        // TER atas gabungan kedua run (8% x 19.908.000) dikurangi potongan run bonus.
+        bupotItem(bupotRun($branch, 3, PayrollRun::STATUS_POSTED, PayrollRun::TYPE_OFF_CYCLE), $employee, ['pph21_amount' => '1443330.00']),
     ];
     $skipped = [
         bupotItem(bupotRun($branch, 3, PayrollRun::STATUS_DRAFT, PayrollRun::TYPE_THR), $employee),
@@ -310,7 +319,7 @@ test('bulanan XML: hanya run approved/posted/paid, hanya cabang dan masa terkait
 // ---------------------------------------------------------------------------
 
 test('bulanan CSV: awalan formula dinetralkan pada semua karakter berbahaya', function (string $name): void {
-    $branch = Branch::factory()->create();
+    $branch = bupotBranch();
     $template = bupotTemplate(CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_CSV);
     bupotItem(bupotRun($branch, 3), bupotEmployee($name));
 
@@ -324,14 +333,14 @@ test('bulanan CSV: awalan formula dinetralkan pada semua karakter berbahaya', fu
         ->and($rows[1][0])->toBe("'" . $name)
         ->and($rows[1][1])->toBe(BUPOT_NIK)
         ->and($rows[1][2])->toBe(BUPOT_NPWP)
-        ->and($rows[1][11])->toBe('250000.00');
+        ->and($rows[1][11])->toBe('149310.00');
 
     $download = getJson("/api/coretax-exports/{$batch->ulid}/download")->assertOk();
     expect($download->headers->get('Content-Type'))->toContain('text/csv');
 })->with(['=SUM(1+1)', '+cmd|calc', '-2+3', '@HYPERLINK("x")', "\tTabbed", "\rReturned"]);
 
 test('bulanan CSV: nama biasa tidak diberi apostrof dan koma di-quote', function (): void {
-    $branch = Branch::factory()->create();
+    $branch = bupotBranch();
     $template = bupotTemplate(CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_CSV);
     bupotItem(bupotRun($branch, 3), bupotEmployee('Santoso, Budi'));
 
@@ -345,7 +354,7 @@ test('bulanan CSV: nama biasa tidak diberi apostrof dan koma di-quote', function
 // ---------------------------------------------------------------------------
 
 test('1721-A1: akumulasi Januari-Desember dan Desember lebih bayar dikeluarkan sebagai lebih bayar', function (): void {
-    $branch = Branch::factory()->create();
+    $branch = bupotBranch();
     $template = bupotTemplate(CoretaxExportTemplate::TYPE_BUPOT21_A1_XML);
     $employee = bupotEmployee('Dewi Lestari');
 
@@ -378,7 +387,7 @@ test('1721-A1: akumulasi Januari-Desember dan Desember lebih bayar dikeluarkan s
 });
 
 test('1721-A1 produksi tidak mengklaim item sehingga ekspor bulanan produksi masa yang sama tetap berhasil', function (): void {
-    $branch = Branch::factory()->create();
+    $branch = bupotBranch();
     $annual = bupotTemplate(CoretaxExportTemplate::TYPE_BUPOT21_A1_XML);
     $monthly = bupotTemplate(CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML);
     $item = bupotItem(bupotRun($branch, 3), bupotEmployee());
@@ -399,46 +408,36 @@ test('1721-A1 produksi tidak mengklaim item sehingga ekspor bulanan produksi mas
         ->and($item->coretax_export_status)->toBe('exported');
 });
 
-test('gross-up: PenghasilanKenaPajak dan total_dpp_idr memuat gross_up_allowance', function (): void {
-    $branch = Branch::factory()->create();
+test('gross-up: Gross dan total_dpp_idr memuat gross_up_allowance', function (): void {
+    $branch = bupotBranch();
     $template = bupotTemplate(CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML);
     bupotItem(bupotRun($branch, 3), bupotEmployee(), [
         'tax_calculation_method' => 'gross_up',
-        'gross_up_allowance' => '600000.00',
+        'gross_up_allowance' => '149310.00',
     ]);
 
     $batch = bupotExport(bupotUser($branch, bupotFullPermissions()), $branch, $template);
 
-    $dom = new DOMDocument;
-    $dom->loadXML(bupotFile($batch));
-    $value = $dom->getElementsByTagNameNS('urn:djp:coretax:bupot-pph21-bulanan:2026', 'PenghasilanKenaPajak')->item(0)->textContent;
-
     // 10.000.000 (bruto sudah termasuk gross-up) - 500.000 + premi JKK/JKM/JKN 454.000.
-    expect($value)->toBe('9954000.00')
+    expect((string) simplexml_load_string(bupotFile($batch))->ListOfMmPayroll->MmPayroll->Gross)->toBe('9954000')
         ->and($batch->total_dpp_idr)->toBe('9954000.00');
 });
 
-test('karyawan tanpa profil HR tetap diekspor dengan NIK/NPWP kosong tanpa error', function (): void {
-    $branch = Branch::factory()->create();
-    $template = bupotTemplate(CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML);
+test('rekap CSV: karyawan tanpa profil HR tetap diekspor dengan NIK/NPWP kosong tanpa error', function (): void {
+    $branch = bupotBranch();
+    $template = bupotTemplate(CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_CSV);
     $employee = Employee::factory()->create(['name' => 'Agus Prasetyo']);
     bupotItem(bupotRun($branch, 3), $employee);
 
     $batch = bupotExport(bupotUser($branch, bupotFullPermissions()), $branch, $template);
 
-    $dom = new DOMDocument;
-    $dom->loadXML(bupotFile($batch));
-    $ns = 'urn:djp:coretax:bupot-pph21-bulanan:2026';
-
     expect($batch->status)->toBe(CoretaxExportBatch::STATUS_COMPLETED)
         ->and($batch->record_count)->toBe(1)
-        ->and($dom->getElementsByTagNameNS($ns, 'NamaPenerima')->item(0)->textContent)->toBe('Agus Prasetyo')
-        ->and($dom->getElementsByTagNameNS($ns, 'Nik')->item(0)->textContent)->toBe('')
-        ->and($dom->getElementsByTagNameNS($ns, 'Npwp')->item(0)->textContent)->toBe('');
+        ->and(array_slice(bupotCsvRows(bupotFile($batch))[1], 0, 3))->toBe(['Agus Prasetyo', '', '']);
 });
 
 test('1721-A1: PPh 21 bersih negatif (terminasi tengah tahun) tampil sebagai lebih bayar', function (): void {
-    $branch = Branch::factory()->create();
+    $branch = bupotBranch();
     $template = bupotTemplate(CoretaxExportTemplate::TYPE_BUPOT21_A1_XML);
     $employee = bupotEmployee('Agus Pratama');
 
@@ -465,7 +464,7 @@ test('1721-A1: PPh 21 bersih negatif (terminasi tengah tahun) tampil sebagai leb
 // ---------------------------------------------------------------------------
 
 test('RBAC: coretax_export saja ditolak 403 untuk store, show, download; index menyembunyikan batch payroll', function (): void {
-    $branch = Branch::factory()->create();
+    $branch = bupotBranch();
     $template = bupotTemplate(CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML);
     bupotItem(bupotRun($branch, 3), bupotEmployee());
     $batch = bupotExport(bupotUser($branch, bupotFullPermissions()), $branch, $template);
@@ -491,7 +490,7 @@ test('RBAC: coretax_export saja ditolak 403 untuk store, show, download; index m
 });
 
 test('RBAC: pengguna tanpa employee ditolak 403 dan batch tidak tercipta', function (): void {
-    $branch = Branch::factory()->create();
+    $branch = bupotBranch();
     $template = bupotTemplate(CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML);
     Sanctum::actingAs(User::factory()->create(), ['*']);
 
@@ -500,7 +499,7 @@ test('RBAC: pengguna tanpa employee ditolak 403 dan batch tidak tercipta', funct
 });
 
 test('izin payroll hanya berlaku untuk jenis bupot 21: ekspor Coretax lain tetap lewat coretax_export', function (): void {
-    $branch = Branch::factory()->create();
+    $branch = bupotBranch();
     Sanctum::actingAs(bupotUser($branch, ['coretax_export', 'coretax_export.create']), ['*']);
 
     postJson('/api/coretax-exports', [
@@ -514,8 +513,8 @@ test('izin payroll hanya berlaku untuk jenis bupot 21: ekspor Coretax lain tetap
 });
 
 test('cabang lain ditolak 404 sebelum validasi lain, tanpa oracle keberadaan', function (): void {
-    $branch = Branch::factory()->create();
-    $other = Branch::factory()->create();
+    $branch = bupotBranch();
+    $other = bupotBranch();
     $template = bupotTemplate(CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML);
     bupotItem(bupotRun($other, 3), bupotEmployee());
     Sanctum::actingAs(bupotUser($branch, bupotFullPermissions()), ['*']);
@@ -530,7 +529,7 @@ test('cabang lain ditolak 404 sebelum validasi lain, tanpa oracle keberadaan', f
 });
 
 test('input tidak valid ditolak 422 tanpa 500', function (): void {
-    $branch = Branch::factory()->create();
+    $branch = bupotBranch();
     $template = bupotTemplate(CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML);
     Sanctum::actingAs(bupotUser($branch, bupotFullPermissions()), ['*']);
 
@@ -545,7 +544,7 @@ test('input tidak valid ditolak 422 tanpa 500', function (): void {
 // ---------------------------------------------------------------------------
 
 test('produksi ditolak 422 bila template belum U6 atau tidak ada record eligible', function (): void {
-    $branch = Branch::factory()->create();
+    $branch = bupotBranch();
     $user = bupotUser($branch, bupotFullPermissions());
     Sanctum::actingAs($user, ['*']);
 
@@ -562,7 +561,7 @@ test('produksi ditolak 422 bila template belum U6 atau tidak ada record eligible
 });
 
 test('simulasi lolos tanpa U6, tidak mengklaim item, dan boleh diulang', function (): void {
-    $branch = Branch::factory()->create();
+    $branch = bupotBranch();
     $template = bupotTemplate(CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML, approved: false);
     $item = bupotItem(bupotRun($branch, 3), bupotEmployee());
     $user = bupotUser($branch, bupotFullPermissions());
@@ -578,7 +577,7 @@ test('simulasi lolos tanpa U6, tidak mengklaim item, dan boleh diulang', functio
 });
 
 test('batch produksi kedua tidak mengekspor ulang item bulanan yang sudah diklaim', function (): void {
-    $branch = Branch::factory()->create();
+    $branch = bupotBranch();
     $template = bupotTemplate(CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML);
     bupotItem(bupotRun($branch, 3), bupotEmployee());
     $user = bupotUser($branch, bupotFullPermissions());
@@ -591,7 +590,7 @@ test('batch produksi kedua tidak mengekspor ulang item bulanan yang sudah diklai
 });
 
 test('job gagal bila pemohon kehilangan izin payroll setelah antre; tidak ada item terklaim', function (): void {
-    $branch = Branch::factory()->create();
+    $branch = bupotBranch();
     $template = bupotTemplate(CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML);
     $item = bupotItem(bupotRun($branch, 3), bupotEmployee());
     $user = bupotUser($branch, bupotFullPermissions());
@@ -609,7 +608,7 @@ test('job gagal bila pemohon kehilangan izin payroll setelah antre; tidak ada it
 });
 
 test('job gagal karena U6 dicabut saat antre melepas klaim dan membatalkan transaksi klaim', function (): void {
-    $branch = Branch::factory()->create();
+    $branch = bupotBranch();
     $template = bupotTemplate(CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML);
     $item = bupotItem(bupotRun($branch, 3), bupotEmployee());
     $user = bupotUser($branch, bupotFullPermissions());
@@ -627,7 +626,7 @@ test('job gagal karena U6 dicabut saat antre melepas klaim dan membatalkan trans
 });
 
 test('dataset: releaseClaims melepas klaim yang belum exported dan mempertahankan yang sudah exported', function (): void {
-    $branch = Branch::factory()->create();
+    $branch = bupotBranch();
     $template = bupotTemplate(CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML);
     $batch = CoretaxExportBatch::factory()->create([
         'branch_id' => $branch->id,
@@ -658,22 +657,23 @@ test('dataset: releaseClaims melepas klaim yang belum exported dan mempertahanka
 // ---------------------------------------------------------------------------
 
 test('NIK, NPWP, dan nominal gaji individu tidak masuk activity log maupun respons batch', function (): void {
-    $branch = Branch::factory()->create();
+    $branch = bupotBranch();
     $template = bupotTemplate(CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML);
     $run = bupotRun($branch, 3);
-    bupotItem($run, bupotEmployee('Siti Aminah'), ['pph21_amount' => '250000.00']);
-    bupotItem($run, bupotEmployee('Tono Wijaya'), ['pph21_amount' => '175000.00', 'gross_income' => '12345678.00']);
+    bupotItem($run, bupotEmployee('Siti Aminah'));
+    // TER kategori B 3% atas penghasilan kena pajak 12.299.678.
+    bupotItem($run, bupotEmployee('Tono Wijaya'), ['pph21_amount' => '368990.00', 'gross_income' => '12345678.00']);
 
     $batch = bupotExport(bupotUser($branch, bupotFullPermissions()), $branch, $template);
 
     $dump = json_encode(DB::table('activity_log')->get()->all());
     $resource = json_encode(getJson("/api/coretax-exports/{$batch->ulid}")->assertOk()->json());
 
-    foreach ([BUPOT_NIK, BUPOT_NPWP, '250000.00', '175000.00', '10000000.00', '12345678.00'] as $secret) {
+    foreach ([BUPOT_NIK, BUPOT_NPWP, '149310.00', '368990.00', '10000000.00', '12345678.00'] as $secret) {
         expect($dump)->not->toContain($secret)
             ->and($resource)->not->toContain($secret);
     }
 
-    expect($batch->total_tax_idr)->toBe('425000.00')
+    expect($batch->total_tax_idr)->toBe('518300.00')
         ->and($batch->error_message)->toBeNull();
 });
