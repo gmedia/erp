@@ -9,6 +9,7 @@ use App\Models\PosOrder;
 use App\Models\PosOrderItem;
 use App\Models\PosRefund;
 use App\Models\PosRefundItem;
+use App\Models\Product;
 use App\Models\TaxRule;
 use App\Support\Accounting\BcMath;
 use App\Support\Company\CompanyQueryScope;
@@ -28,6 +29,12 @@ use Illuminate\Support\Facades\DB;
  * Retur digunggung dikurangkan pada masa pajak retur. Retur lintas masa pajak hanya mengurangi
  * kelompok sampai `DPP >= 0.00`; sisa pengurang dicatat `carry_to_amendment_amount` untuk
  * pembetulan SPT Masa asal sehingga XML CoreTax tidak pernah memuat DPP agregat negatif.
+ *
+ * `retail_lines` memecah setiap kelompok menjadi barang dan jasa untuk templat resmi DJP
+ * ({@see CoretaxRetailInvoiceDataset}); rekap CSV dan laporan rekonsiliasi tetap per aturan pajak.
+ *
+ * @phpstan-type RetailLine array{selling_price: string, vat: string, first_order_id: int, last_order_id: int, last_sale_at: string}
+ * @phpstan-type RetailAmounts array<string, array{selling_price: string, vat: string}>
  */
 class CoretaxDigunggungDataset
 {
@@ -319,7 +326,7 @@ class CoretaxDigunggungDataset
     private function periodRefundQuery(?int $companyId, ?int $branchId, int $taxPeriodYear, int $taxPeriodMonth, bool $includeExported): Builder
     {
         return $this->baseRefundQuery($companyId, $branchId)
-            ->with(['order.items', 'items.orderItem'])
+            ->with(['order.items.product', 'items.orderItem.product'])
             ->where('tax_period_year', $taxPeriodYear)
             ->where('tax_period_month', $taxPeriodMonth)
             ->when(! $includeExported, fn (Builder $query): Builder => $query->whereNull('coretax_export_batch_id'));
@@ -385,6 +392,7 @@ class CoretaxDigunggungDataset
             ->keyBy('id');
 
         $groups = [];
+        $retailLines = $this->grossRetailLines($orderIds);
 
         foreach ($rows as $row) {
             $ruleId = (int) $row['tax_rule_id'];
@@ -410,10 +418,50 @@ class CoretaxDigunggungDataset
                 'net_dpp' => $grossDpp,
                 'net_vat' => $grossVat,
                 'carry_to_amendment_amount' => '0.00',
+                'retail_lines' => $retailLines[$ruleId] ?? [],
             ];
         }
 
         return $groups;
+    }
+
+    /**
+     * Harga jual sebelum PPN dan PPN per aturan pajak, dipisah antara barang (`A`) dan jasa (`B`).
+     *
+     * Harga jual diambil dari `line_total` dikurangi PPN, bukan dari `dpp_amount`: pada aturan eksklusif
+     * kolom itu sudah dikalikan pengali DPP, sedangkan pada aturan inklusif belum. Pemisahan barang dan
+     * jasa selaras dengan {@see Product::isStockable()}.
+     *
+     * @param  list<int>  $orderIds
+     * @return array<int, array<string, RetailLine>>
+     */
+    private function grossRetailLines(array $orderIds): array
+    {
+        $rows = PosOrderItem::query()
+            ->join('pos_orders', 'pos_orders.id', '=', 'pos_order_items.pos_order_id')
+            ->join('products', 'products.id', '=', 'pos_order_items.product_id')
+            ->whereIn('pos_order_items.pos_order_id', $orderIds)
+            ->where(fn (Builder $query): Builder => $query
+                ->where('pos_order_items.dpp_amount', '>', 0)
+                ->orWhere('pos_order_items.tax_amount', '>', 0))
+            ->groupBy('rule_id', 'good_service')
+            ->selectRaw("COALESCE(pos_order_items.tax_rule_id, 0) AS rule_id, CASE WHEN products.type = 'service' THEN 'B' ELSE 'A' END AS good_service, SUM(pos_order_items.line_total - pos_order_items.tax_amount) AS selling_price, SUM(pos_order_items.tax_amount) AS vat, MIN(pos_orders.id) AS first_order_id, MAX(pos_orders.id) AS last_order_id, MAX(pos_orders.transacted_at) AS last_sale_at")
+            ->toBase()
+            ->get();
+
+        $lines = [];
+
+        foreach ($rows as $row) {
+            $lines[(int) $row->rule_id][(string) $row->good_service] = [
+                'selling_price' => $this->decimal($row->selling_price),
+                'vat' => $this->decimal($row->vat),
+                'first_order_id' => (int) $row->first_order_id,
+                'last_order_id' => (int) $row->last_order_id,
+                'last_sale_at' => (string) $row->last_sale_at,
+            ];
+        }
+
+        return $lines;
     }
 
     /**
@@ -473,6 +521,11 @@ class CoretaxDigunggungDataset
                 $group['net_vat'] = '0.00';
             }
 
+            $group['retail_lines'] = $this->reduceRetailLines(
+                $group['retail_lines'],
+                $this->scaleRetailAmounts($amounts['retail'], $appliedDpp, $refundDpp),
+            );
+
             $appliedDppTotal = bcadd($appliedDppTotal, $appliedDpp, 2);
             $appliedVatTotal = bcadd($appliedVatTotal, $appliedVat, 2);
 
@@ -483,10 +536,56 @@ class CoretaxDigunggungDataset
     }
 
     /**
+     * Retur barang mengurangi baris barang dan retur jasa mengurangi baris jasa. Sisanya mengurangi baris
+     * lain pada aturan pajak yang sama, karena batas retur juga dihitung per aturan pajak.
+     *
+     * @param  array<string, RetailLine>  $lines
+     * @param  RetailAmounts  $refund
+     * @return array<string, RetailLine>
+     */
+    private function reduceRetailLines(array $lines, array $refund): array
+    {
+        foreach ($refund as $goodService => $amounts) {
+            foreach (['selling_price', 'vat'] as $column) {
+                $remaining = $amounts[$column];
+
+                foreach ([$goodService, $goodService === 'A' ? 'B' : 'A'] as $target) {
+                    if (! isset($lines[$target])) {
+                        continue;
+                    }
+
+                    $available = $lines[$target][$column];
+                    $reduction = bccomp($remaining, $available, 2) > 0 ? $available : $remaining;
+                    $lines[$target][$column] = bcsub($available, $reduction, 2);
+                    $remaining = bcsub($remaining, $reduction, 2);
+                }
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
+     * @param  RetailAmounts  $amounts
+     * @return RetailAmounts
+     */
+    private function scaleRetailAmounts(array $amounts, string $part, string $whole): array
+    {
+        if (bccomp($part, $whole, 2) === 0) {
+            return $amounts;
+        }
+
+        return array_map(fn (array $line): array => [
+            'selling_price' => $this->proportion($line['selling_price'], $part, $whole),
+            'vat' => $this->proportion($line['vat'], $part, $whole),
+        ], $amounts);
+    }
+
+    /**
      * Alokasi DPP/PPN retur per `tax_rule_id`: rincian item bila ada, selain itu proporsional
      * terhadap DPP item pesanan asal (retur header-only / refund tunai).
      *
-     * @return array<int, array{dpp: string, tax: string}>
+     * @return array<int, array{dpp: string, tax: string, retail: RetailAmounts}>
      */
     private function refundAllocations(PosRefund $refund): array
     {
@@ -505,9 +604,10 @@ class CoretaxDigunggungDataset
                 continue;
             }
 
-            $allocations[$ruleId] ??= ['dpp' => '0.00', 'tax' => '0.00'];
+            $allocations[$ruleId] ??= ['dpp' => '0.00', 'tax' => '0.00', 'retail' => []];
             $allocations[$ruleId]['dpp'] = bcadd($allocations[$ruleId]['dpp'], $dpp, 2);
             $allocations[$ruleId]['tax'] = bcadd($allocations[$ruleId]['tax'], $vat, 2);
+            $allocations[$ruleId]['retail'] = $this->addRetailAmounts($allocations[$ruleId]['retail'], $orderItem?->product, $item);
         }
 
         if ($allocations !== []) {
@@ -520,7 +620,7 @@ class CoretaxDigunggungDataset
     /**
      * Retur tanpa rincian item dialokasikan proporsional ke DPP item pesanan asal per aturan pajak.
      *
-     * @return array<int, array{dpp: string, tax: string}>
+     * @return array<int, array{dpp: string, tax: string, retail: RetailAmounts}>
      */
     private function allocateHeaderRefund(PosRefund $refund): array
     {
@@ -531,6 +631,7 @@ class CoretaxDigunggungDataset
         }
 
         $weights = [];
+        $retailWeights = [];
         $totalWeight = '0.00';
 
         foreach ($order->items as $item) {
@@ -543,6 +644,7 @@ class CoretaxDigunggungDataset
 
             $weights[$ruleId] = bcadd($weights[$ruleId] ?? '0.00', $weight, 2);
             $totalWeight = bcadd($totalWeight, $weight, 2);
+            $retailWeights[$ruleId] = $this->addRetailAmounts($retailWeights[$ruleId] ?? [], $item->product, $item);
         }
 
         if ($weights === [] || bccomp($totalWeight, '0.00', 2) <= 0) {
@@ -569,7 +671,11 @@ class CoretaxDigunggungDataset
                 $remainingVat = bcsub($remainingVat, $vat, 2);
             }
 
-            $allocations[$ruleId] = ['dpp' => $dpp, 'tax' => $vat];
+            $allocations[$ruleId] = [
+                'dpp' => $dpp,
+                'tax' => $vat,
+                'retail' => $this->scaleRetailAmounts($retailWeights[$ruleId], $dpp, $weights[$ruleId]),
+            ];
         }
 
         return $allocations;
@@ -597,7 +703,35 @@ class CoretaxDigunggungDataset
             'net_dpp' => '0.00',
             'net_vat' => '0.00',
             'carry_to_amendment_amount' => '0.00',
+            'retail_lines' => [],
         ];
+    }
+
+    /**
+     * Tambahkan harga jual sebelum PPN dan PPN satu baris ke barang (`A`) atau jasa (`B`).
+     *
+     * @param  RetailAmounts  $amounts
+     * @return RetailAmounts
+     */
+    private function addRetailAmounts(array $amounts, ?Product $product, PosOrderItem|PosRefundItem $item): array
+    {
+        $goodService = $product === null || $product->isStockable() ? 'A' : 'B';
+        $current = $amounts[$goodService] ?? ['selling_price' => '0.00', 'vat' => '0.00'];
+        $vat = $this->decimal($item->tax_amount);
+
+        $amounts[$goodService] = [
+            'selling_price' => bcadd($current['selling_price'], bcsub($this->decimal($item->line_total), $vat, 2), 2),
+            'vat' => bcadd($current['vat'], $vat, 2),
+        ];
+
+        return $amounts;
+    }
+
+    private function proportion(string $amount, string $part, string $whole): string
+    {
+        return bccomp($whole, '0', 2) === 1
+            ? BcMath::round(bcdiv(bcmul($amount, $part, 8), $whole, 8), 2)
+            : '0.00';
     }
 
     /**

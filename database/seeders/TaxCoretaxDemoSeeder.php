@@ -444,7 +444,7 @@ class TaxCoretaxDemoSeeder extends Seeder
             $anchor->loadMissing('taxRule');
         }
 
-        $rows = app(CoretaxBatchDatasetResolver::class)->exportRows($template, collect([$anchor]));
+        $rows = app(CoretaxBatchDatasetResolver::class)->exportRows($batch, $template, collect([$anchor]));
         $content = app(CoretaxXmlExporter::class)->render($template, $rows, [
             'schema_version' => $template->schema_version,
             'tax_period_month' => $batch->tax_period_month,

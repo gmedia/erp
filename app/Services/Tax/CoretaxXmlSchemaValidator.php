@@ -9,9 +9,8 @@ use LibXMLError;
 /**
  * Validator kontrak struktur XML Coretax (V31-PR4a, #1774; #1948).
  *
- * Faktur keluaran, retur faktur masukan (Retur PM), bukti potong PPh (BPPU), PPh 21 bulanan (BPMP), dan
- * 1721-A1 (BPA1) dibandingkan langsung dengan berkas contoh resmi DJP. Digunggung masih memakai XSD buatan
- * sendiri v2026.1 sampai PR lanjutan #1948 memindahkannya ke contoh resmi.
+ * Semua jenis ekspor XML dibandingkan langsung dengan berkas contoh resmi DJP. XSD buatan sendiri tidak
+ * dipakai lagi karena pernah meloloskan format yang bukan milik DJP.
  *
  * Stateless dan aman-Octane: hanya membaca berkas acuan allowlisted di
  * `resources/schemas/coretax` dan tidak menyimpan state permintaan. Dokumen yang
@@ -26,30 +25,17 @@ final class CoretaxXmlSchemaValidator
     private const UNSAFE_XML_PATTERN = '/<!\s*(?:DOCTYPE|ENTITY)\b|<\?\s*xml-stylesheet\b|<xi:include\b/i';
 
     /**
-     * Allowlist ($exportType, $xmlNamespace) => berkas acuan. Berkas `.xml` adalah contoh resmi DJP
-     * (tanpa namespace, kunci kosong), berkas `.xsd` adalah skema kanonik v2026.1.
+     * Allowlist jenis ekspor => berkas contoh resmi DJP. Berkas resmi tidak memakai namespace.
      *
-     * @var array<string, array<string, string>>
+     * @var array<string, string>
      */
-    private const SCHEMA_MAP = [
-        CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML => [
-            '' => 'faktur_pk_v1_4.xml',
-        ],
-        CoretaxExportTemplate::TYPE_NOTA_RETUR_XML => [
-            '' => 'retur_pm_v1_1.xml',
-        ],
-        CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_XML => [
-            '' => 'bppu.xml',
-        ],
-        CoretaxExportTemplate::TYPE_VAT_DIGUNGGUNG_XML => [
-            'urn:djp:coretax:faktur-digunggung:2026' => 'vat_digunggung_xml.xsd',
-        ],
-        CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML => [
-            '' => 'bpmp.xml',
-        ],
-        CoretaxExportTemplate::TYPE_BUPOT21_A1_XML => [
-            '' => 'bpa1.xml',
-        ],
+    private const OFFICIAL_SAMPLES = [
+        CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML => 'faktur_pk_v1_4.xml',
+        CoretaxExportTemplate::TYPE_NOTA_RETUR_XML => 'retur_pm_v1_1.xml',
+        CoretaxExportTemplate::TYPE_VAT_DIGUNGGUNG_XML => 'digunggung.xml',
+        CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_XML => 'bppu.xml',
+        CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML => 'bpmp.xml',
+        CoretaxExportTemplate::TYPE_BUPOT21_A1_XML => 'bpa1.xml',
     ];
 
     public function __construct(private readonly CoretaxOfficialSampleComparator $sampleComparator) {}
@@ -57,7 +43,7 @@ final class CoretaxXmlSchemaValidator
     /**
      * Validasi konten XML terhadap berkas acuan sesuai tipe ekspor dan namespace.
      *
-     * Tipe CSV atau namespace kustom di luar peta kanonik tidak dianggap gagal:
+     * Tipe CSV atau templat kustom ber-namespace tidak dianggap gagal:
      * hasilnya `applicable = false` dengan `valid = true` agar template kustom tidak rusak.
      *
      * @return array{valid: bool, applicable: bool, schema: string|null, errors: list<array{line: int, code: int, message: string}>}
@@ -103,19 +89,7 @@ final class CoretaxXmlSchemaValidator
 
             libxml_clear_errors();
 
-            if (str_ends_with($schemaFile, '.xml')) {
-                return $this->compareWithSample($dom, $schemaFile, $schemaPath);
-            }
-
-            if (! $dom->schemaValidate($schemaPath)) {
-                return $this->validationFailure(
-                    $schemaFile,
-                    libxml_get_errors(),
-                    'XML failed Coretax schema validation.',
-                );
-            }
-
-            return $this->result(true, true, $schemaFile, []);
+            return $this->compareWithSample($dom, $schemaFile, $schemaPath);
         } finally {
             libxml_clear_errors();
             libxml_use_internal_errors($previous);
@@ -140,7 +114,7 @@ final class CoretaxXmlSchemaValidator
 
     private function schemaFor(string $exportType, ?string $xmlNamespace): ?string
     {
-        return self::SCHEMA_MAP[$exportType][$xmlNamespace ?? ''] ?? null;
+        return blank($xmlNamespace) ? self::OFFICIAL_SAMPLES[$exportType] ?? null : null;
     }
 
     private function resolveSchemaPath(string $schemaFile): ?string
@@ -207,30 +181,10 @@ final class CoretaxXmlSchemaValidator
     }
 
     /**
-     * Ganti nilai field di dalam kutip tunggal (mis. NIK/NPWP pada pesan facet libxml)
-     * dengan `[REDACTED]`, sambil mempertahankan QName elemen/tipe dan nama facet.
+     * Samarkan potongan isi dokumen (mis. NIK/NPWP) yang dikutip pesan galat parser libxml.
      */
     private function redactMessage(string $message): string
     {
-        $preservedQuotes = [
-            'pattern', 'maxLength', 'minLength', 'enumeration', 'length',
-            'totalDigits', 'fractionDigits', 'minInclusive', 'maxInclusive',
-        ];
-
-        $redacted = preg_replace_callback(
-            "/'([^']*)'/",
-            static function (array $matches) use ($preservedQuotes): string {
-                $content = $matches[1];
-
-                if (str_starts_with($content, '{') || in_array($content, $preservedQuotes, true)) {
-                    return "'" . $content . "'";
-                }
-
-                return "'[REDACTED]'";
-            },
-            $message,
-        ) ?? $message;
-
-        return preg_replace('/\b\d{15,22}\b/', '[REDACTED]', $redacted) ?? $redacted;
+        return preg_replace(["/'[^']*'/", '/\b\d{15,22}\b/'], ["'[REDACTED]'", '[REDACTED]'], $message) ?? '';
     }
 }

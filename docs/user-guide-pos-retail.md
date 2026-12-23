@@ -151,6 +151,7 @@ POS mendukung dua perlakuan pajak yang dipilih saat transaksi:
 
 - Tidak membuat Faktur Pajak individual.
 - Rincian pajak per item disimpan sebagai baris dokumen pajak untuk agregasi **Faktur Pajak Digunggung** pada ekspor CoreTax.
+- Isi berkas XML-nya dan daftar periksa konsultan pajak dijelaskan di panduan **Pajak & Coretax**, bagian PPN Digunggung ritel POS.
 - Bila masa pajak sudah memiliki batch Digunggung final, transaksi susulan ditandai sebagai draf pembetulan, bukan batch pertama.
 - Diskon dan pembulatan dihitung proporsional agar DPP tidak pernah negatif.
 
