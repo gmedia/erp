@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Contracts\HasOwningCompany;
 use App\Models\Concerns\BuildsAttributeCasts;
+use App\Models\Concerns\DerivesCompanyFromRelation;
 use App\Models\Concerns\HasAssetAndCreatorRelations;
 use App\Models\Concerns\HasPublicUlid;
 use App\Models\Concerns\HasSupplierRelation;
@@ -30,6 +32,7 @@ use Illuminate\Support\Carbon;
  * @property-read Supplier|null $supplier
  *
  * @method static \Database\Factories\AssetMaintenanceFactory factory($count = null, $state = [])
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|AssetMaintenance forCompany(?int $companyId)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|AssetMaintenance newModelQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|AssetMaintenance newQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|AssetMaintenance query()
@@ -48,10 +51,10 @@ use Illuminate\Support\Carbon;
  *
  * @mixin \Eloquent
  */
-class AssetMaintenance extends Model
+class AssetMaintenance extends Model implements HasOwningCompany
 {
     /** @use HasFactory<AssetMaintenanceFactory> */
-    use BuildsAttributeCasts, HasAssetAndCreatorRelations, HasFactory, HasPublicUlid, HasSupplierRelation;
+    use BuildsAttributeCasts, DerivesCompanyFromRelation, HasAssetAndCreatorRelations, HasFactory, HasPublicUlid, HasSupplierRelation;
 
     /**
      * The attributes that are mass assignable.
@@ -69,6 +72,11 @@ class AssetMaintenance extends Model
         'notes',
         'created_by',
     ];
+
+    protected function companyOwnerRelation(): string
+    {
+        return 'asset';
+    }
 
     protected function casts(): array
     {

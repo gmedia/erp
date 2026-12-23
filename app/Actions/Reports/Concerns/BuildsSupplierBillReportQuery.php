@@ -5,6 +5,7 @@ namespace App\Actions\Reports\Concerns;
 use App\Actions\Concerns\AssertsSingleCurrency;
 use App\Actions\Concerns\ResolvesReportCurrencyMode;
 use App\Models\SupplierBill;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -15,11 +16,13 @@ trait BuildsSupplierBillReportQuery
     use ResolvesReportCurrencyMode;
 
     /**
+     * @param  int|null  $companyId  perusahaan aktif; null = tanpa batasan
      * @param  array<int, string>  $extraSelectColumns
      * @param  array<string, string>  $extraCasts
      * @param  array<int, mixed>  $extraSelectBindings
      */
     protected function buildBaseSupplierBillQuery(
+        ?int $companyId,
         array $extraSelectColumns = [],
         array $extraCasts = [],
         array $extraSelectBindings = [],
@@ -56,13 +59,17 @@ trait BuildsSupplierBillReportQuery
 
         $allCasts = array_merge($baseCasts, $extraCasts);
 
-        return SupplierBill::query()
+        $query = SupplierBill::query()
             ->from('supplier_bills as sb')
             ->join('suppliers as s', 'sb.supplier_id', '=', 's.id')
             ->join('branches as b', 'sb.branch_id', '=', 'b.id')
             ->selectRaw(implode(",\n                ", $allSelectColumns), $extraSelectBindings)
             ->whereIn('sb.status', $statuses)
             ->withCasts($allCasts);
+
+        CompanyQueryScope::applyColumn($query, 'sb.company_id', $companyId);
+
+        return $query;
     }
 
     protected function applySupplierBillFilters(FormRequest $request, Builder $query): void
@@ -74,14 +81,22 @@ trait BuildsSupplierBillReportQuery
     }
 
     /**
+     * @param  int|null  $companyId  perusahaan aktif; null = tanpa batasan
      * @param  bool  $allowBaseMode  hanya true bila report menskalakan seluruh kolom ke base IDR
      */
-    protected function guardSupplierBillCurrency(FormRequest $request, string $context, bool $allowBaseMode = false): void
-    {
+    protected function guardSupplierBillCurrency(
+        FormRequest $request,
+        ?int $companyId,
+        string $context,
+        bool $allowBaseMode = false,
+    ): void {
         $query = SupplierBill::query()
             ->getQuery()
             ->from('supplier_bills')
             ->whereIn('status', ['confirmed', 'partially_paid', 'overdue']);
+
+        // Mata uang dokumen perusahaan lain tidak boleh memblokir laporan ini.
+        CompanyQueryScope::applyColumn($query, 'supplier_bills.company_id', $companyId);
 
         if (($supplierId = $request->integer('supplier_id')) > 0) {
             $query->where('supplier_id', $supplierId);

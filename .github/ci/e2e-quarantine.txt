@@ -12,10 +12,9 @@
 #
 # Hubungan dengan .github/ci/e2e-excluded.txt:
 # - e2e-excluded.txt mengecualikan SELURUH direktori dari gate dan nightly
-#   (mis. `misc`). Itu tidak berubah.
-# - Entri `misc/...` di bawah HANYA berarti sesuatu untuk job karantina
-#   non-blocking, karena job itu memakai daftar spec eksplisit dan tidak
-#   memakai e2e-excluded.txt. Gate tidak pernah menjalankan direktori `misc`.
+#   (saat ini hanya `visual-audit`).
+# - Direktori `misc` TIDAK dikecualikan: spec-nya ikut jalan di gate PR,
+#   kecuali yang terdaftar di berkas ini.
 #
 # Menambah entri: wajib menyertakan issue terbuka. Menghapus entri: setelah
 # spec stabil atau dihapus dari repo.

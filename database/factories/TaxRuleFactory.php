@@ -24,8 +24,10 @@ class TaxRuleFactory extends Factory
     public function definition(): array
     {
         return [
-            'company_id' => Company::factory(),
-            'tax_group_id' => TaxGroup::factory(),
+            // Perusahaan default seperti BranchFactory; tes lintas perusahaan memberi `company_id` eksplisit.
+            'company_id' => fn (): int => Company::query()->orderByDesc('is_default')->orderBy('id')->value('id')
+                ?? Company::factory()->create()->id,
+            'tax_group_id' => fn (array $attributes): TaxGroupFactory => TaxGroup::factory()->state(['company_id' => $attributes['company_id']]),
             'code' => 'TR-' . strtoupper(fake()->unique()->bothify('????##')),
             'name' => 'Aturan ' . fake()->unique()->word(),
             'tax_type' => fake()->randomElement(['ppn_output', 'ppn_input', 'pph_23', 'pph_4_2', 'pph_22', 'ppnbm']),

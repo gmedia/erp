@@ -14,9 +14,9 @@ test('export goods receipt validates direction enum', function () {
     expect($validator->fails())->toBeTrue();
 });
 
-test('export goods receipt accepts legacy relation filter fields', function () {
+test('export goods receipt accepts the relation filter keys sent by the page', function () {
     $request = new ExportGoodsReceiptRequest;
     $rules = $request->rules();
 
-    expect($rules)->toHaveKeys(['purchase_order', 'warehouse']);
+    expect($rules)->toHaveKeys(['purchase_order_id', 'warehouse_id']);
 });

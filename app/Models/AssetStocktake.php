@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Contracts\HasOwningCompany;
+use App\Models\Concerns\DerivesCompanyFromRelation;
 use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\AssetStocktakeFactory;
 use Illuminate\Database\Eloquent\Collection;
@@ -28,6 +30,7 @@ use Illuminate\Support\Carbon;
  * @property-read int|null $items_count
  *
  * @method static \Database\Factories\AssetStocktakeFactory factory($count = null, $state = [])
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|AssetStocktake forCompany(?int $companyId)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|AssetStocktake newModelQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|AssetStocktake newQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|AssetStocktake query()
@@ -44,10 +47,10 @@ use Illuminate\Support\Carbon;
  *
  * @mixin \Eloquent
  */
-class AssetStocktake extends Model
+class AssetStocktake extends Model implements HasOwningCompany
 {
     /** @use HasFactory<AssetStocktakeFactory> */
-    use HasFactory, HasPublicUlid;
+    use DerivesCompanyFromRelation, HasFactory, HasPublicUlid;
 
     /**
      * The attributes that are mass assignable.
@@ -87,5 +90,10 @@ class AssetStocktake extends Model
     public function items(): HasMany
     {
         return $this->hasMany(AssetStocktakeItem::class);
+    }
+
+    protected function companyOwnerRelation(): string
+    {
+        return 'branch';
     }
 }

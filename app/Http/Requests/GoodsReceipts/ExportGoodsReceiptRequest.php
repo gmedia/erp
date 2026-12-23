@@ -8,8 +8,8 @@ class ExportGoodsReceiptRequest extends AbstractGoodsReceiptListingRequest
     {
         return $this->goodsReceiptListingRules(
             'gr_number,receipt_date,status,created_at',
-            'purchase_order',
-            'warehouse',
+            'purchase_order_id',
+            'warehouse_id',
         );
     }
 }

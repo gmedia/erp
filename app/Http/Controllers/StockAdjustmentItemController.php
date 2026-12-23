@@ -6,6 +6,7 @@ use App\Actions\StockAdjustments\SyncStockAdjustmentItemsAction;
 use App\Http\Controllers\Concerns\HandlesNestedItemsResponse;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\StockAdjustments\UpdateStockAdjustmentItemsRequest;
+use App\Models\Product;
 use App\Models\StockAdjustment;
 use Illuminate\Http\JsonResponse;
 
@@ -35,6 +36,13 @@ class StockAdjustmentItemController extends Controller
             ['items.product', 'items.unit'],
             $this->mapAdjustmentItem(...),
         );
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'items.*.product_id' => Product::class,
+        ];
     }
 
     private function mapAdjustmentItem(mixed $item): array

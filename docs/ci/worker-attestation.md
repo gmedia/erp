@@ -108,7 +108,7 @@ bash scripts/ci/worker-attest.sh [--dry-run] [--base-ref main] [--key-file PATH]
 bash scripts/ci/worker-attest.sh --self-test
 ```
 
-Uses `--no-renames`, emits schema v2, runs the 16 quality gates, optional
+Uses `--no-renames`, emits schema v2, runs the 17 quality gates, optional
 `mobile_sync` (followed by a clean-tree check), Pest affected groups with Clover
 coverage, `migrate:fresh --seed --force` for `core_additive`, and selective E2E
 for `e2e_dirs ∪ e2e_smoke_specs`. It pushes a signed note commit to

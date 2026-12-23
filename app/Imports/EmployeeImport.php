@@ -9,10 +9,13 @@ use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Employment;
 use App\Models\Position;
+use App\Support\Company\CompanyQueryScope;
+use App\Support\Company\EmployeeCompanyQueryScope;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
 use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
+use RuntimeException;
 
 class EmployeeImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
 {
@@ -27,8 +30,16 @@ class EmployeeImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
     protected $branches;
     protected $companies;
 
-    public function __construct()
-    {
+    /**
+     * Baris hanya boleh merujuk cabang, perusahaan, dan karyawan milik `$companyId` (perusahaan aktif), kecuali
+     * `$allCompanies` (pemegang `view_all_companies`). `$companyId` null = tanpa batasan.
+     */
+    public function __construct(
+        private readonly ?int $companyId = null,
+        private readonly bool $allCompanies = false,
+    ) {
+        $lookupCompanyId = $allCompanies ? null : $companyId;
+
         [
             'departments' => $this->departments,
             'positions' => $this->positions,
@@ -37,8 +48,14 @@ class EmployeeImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
         ] = $this->preloadLookupMaps([
             'departments' => ['model' => Department::class],
             'positions' => ['model' => Position::class],
-            'branches' => ['model' => Branch::class],
-            'companies' => ['model' => Company::class],
+            'branches' => [
+                'model' => Branch::class,
+                'scope' => fn ($query) => CompanyQueryScope::apply($query, $lookupCompanyId),
+            ],
+            'companies' => [
+                'model' => Company::class,
+                'scope' => fn ($query) => $query->when($lookupCompanyId, fn ($q, int $id) => $q->whereKey($id)),
+            ],
         ]);
     }
 
@@ -88,6 +105,13 @@ class EmployeeImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
                 ],
             ],
             function (array $rowData, array $resolvedLookups): void {
+                $this->assertEmployeeInCompany($rowData);
+
+                $companyId = $resolvedLookups['company_id'] ?? $this->companyId ?? $this->companies->first();
+                $branchId = $this->allCompanies
+                    ? $this->branchIdInCompany($rowData['branch'], (int) $companyId)
+                    : $resolvedLookups['branch_id'];
+
                 $employee = Employee::updateOrCreate(
                     ['email' => $rowData['email']],
                     [
@@ -96,8 +120,6 @@ class EmployeeImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
                         'phone' => $rowData['phone'],
                     ]
                 );
-
-                $companyId = $resolvedLookups['company_id'] ?? $this->companies->first();
 
                 // Mark any existing current employment as not current,
                 // then create/update the new current employment
@@ -110,7 +132,7 @@ class EmployeeImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
                         'employee_id' => $employee->id,
                         'department_id' => $resolvedLookups['department_id'],
                         'position_id' => $resolvedLookups['position_id'],
-                        'branch_id' => $resolvedLookups['branch_id'],
+                        'branch_id' => $branchId,
                     ],
                     [
                         'company_id' => $companyId,
@@ -126,5 +148,37 @@ class EmployeeImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
             false,
             fn (array $rowData): array => ['email', $rowData['email']]
         );
+    }
+
+    /**
+     * Email dan NIK unik di semua perusahaan, jadi baris impor bisa menimpa karyawan perusahaan lain.
+     *
+     * @param  array<string, mixed>  $rowData
+     */
+    private function assertEmployeeInCompany(array $rowData): void
+    {
+        if ($this->allCompanies || $this->companyId === null) {
+            return;
+        }
+
+        foreach (['email', 'employee_id'] as $key) {
+            $own = Employee::query()->where($key, $rowData[$key]);
+            EmployeeCompanyQueryScope::apply($own, $this->companyId);
+
+            if (! $own->exists() && Employee::query()->where($key, $rowData[$key])->exists()) {
+                throw new RuntimeException($key . " '" . $rowData[$key] . "' is already in use.");
+            }
+        }
+    }
+
+    /**
+     * Nama cabang bisa sama di beberapa perusahaan, jadi dicari di perusahaan penempatan.
+     */
+    private function branchIdInCompany(string $name, int $companyId): int
+    {
+        $branches = Branch::query()->where('name', $name);
+        CompanyQueryScope::apply($branches, $companyId);
+
+        return (int) ($branches->value('id') ?? throw new RuntimeException("Branch '" . $name . "' not found."));
     }
 }

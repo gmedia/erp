@@ -30,7 +30,7 @@ Cari modul yang akan direfactor. Catat informasi berikut dari kode existing:
 - `export_api` — API export endpoint
 - `sortable_columns` — kolom yang harus ditest sorting (dari Columns.tsx)
 - `view_type` — 'dialog' atau 'page'
-- `checkbox_header` — apakah header checkbox ada (harusnya `false`)
+- `checkbox_header` — apakah header checkbox ada (harusnya `true`)
 
 Referensi modul yang sudah direfactor:
 ```
@@ -144,10 +144,12 @@ tail -n 50 storage/logs/laravel.log                        # exception backend t
 
 ### Wait Strategy (KONSISTEN untuk semua modul)
 ```typescript
-// ✅ BENAR — gunakan waitForResponse
-await page.waitForResponse(
-  r => r.url().includes('/api/{module}') && r.status() < 400
-).catch(() => null);
+// ✅ BENAR — gunakan waitForResponse, dimulai sebelum aksi, lalu expectResponseOk (dari ../helpers)
+const responsePromise = page.waitForResponse(
+  r => r.url().includes('/api/{module}') && r.request().method() === 'GET'
+);
+await page.goto('/{module}');
+await expectResponseOk(await responsePromise);
 
 // ❌ SALAH — jangan gunakan waitForTimeout
 await page.waitForTimeout(1000);
@@ -158,9 +160,10 @@ await page.waitForLoadState('networkidle');
 
 ### Checkbox Selector (KONSISTEN untuk semua modul)
 ```typescript
-// Header checkbox — harus TIDAK ADA
-const headerCheckboxes = page.locator('thead').locator('button[role="checkbox"]');
-await expect(headerCheckboxes).toHaveCount(0);
+// Header checkbox — harus ADA, tepat satu (select-all)
+const headerCheckboxes = page.locator('thead [data-testid="select-all"]');
+await expect(headerCheckboxes).toHaveCount(1);
+await expect(headerCheckboxes.first()).toBeVisible();
 
 // Body checkbox — harus ADA
 const bodyCheckbox = page.locator('tbody tr').first().locator('button[role="checkbox"]');
@@ -174,16 +177,18 @@ for (const column of sortableColumns) {
   await expect(sortButton).toBeVisible();
   
   // Test ASC
+  const ascResponsePromise = page.waitForResponse(
+    r => r.url().includes('/api/{module}') && r.request().method() === 'GET'
+  );
   await sortButton.click();
-  await page.waitForResponse(
-    r => r.url().includes('/api/{module}') && r.status() < 400
-  ).catch(() => null);
-  
+  await expectResponseOk(await ascResponsePromise);
+
   // Test DESC
+  const descResponsePromise = page.waitForResponse(
+    r => r.url().includes('/api/{module}') && r.request().method() === 'GET'
+  );
   await sortButton.click();
-  await page.waitForResponse(
-    r => r.url().includes('/api/{module}') && r.status() < 400
-  ).catch(() => null);
+  await expectResponseOk(await descResponsePromise);
 }
 ```
 

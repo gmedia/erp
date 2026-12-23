@@ -8,6 +8,8 @@ use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
+use App\Models\BomRoutingOperation;
+use App\Models\Employee;
 use App\Models\MesOperationLog;
 use App\Models\MesWorkSession;
 use App\Models\ProductionOrder;
@@ -212,6 +214,14 @@ class MesController extends Controller
     protected function hidesForeignCompanyRecords(): bool
     {
         return true;
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'operator_employee_id' => Employee::class,
+            'bom_routing_operation_id' => BomRoutingOperation::class,
+        ];
     }
 
     /**

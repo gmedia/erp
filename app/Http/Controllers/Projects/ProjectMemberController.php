@@ -7,6 +7,7 @@ use App\Http\Controllers\Concerns\ScopesProjectChildren;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Projects\SaveProjectMemberRequest;
 use App\Http\Resources\Projects\ProjectMemberResource;
+use App\Models\Employee;
 use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Support\Projects\ProjectRuleSet;
@@ -84,6 +85,13 @@ class ProjectMemberController extends Controller
     protected function hidesForeignCompanyRecords(): bool
     {
         return true;
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'employee_id' => Employee::class,
+        ];
     }
 
     private function present(ProjectMember $member, int $status = 200): JsonResponse

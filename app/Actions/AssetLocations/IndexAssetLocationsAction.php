@@ -16,9 +16,9 @@ class IndexAssetLocationsAction
         private AssetLocationFilterService $filterService
     ) {}
 
-    public function execute(IndexAssetLocationRequest $request): LengthAwarePaginator
+    public function execute(IndexAssetLocationRequest $request, ?int $companyId = null): LengthAwarePaginator
     {
-        $query = AssetLocation::query()->with(['branch', 'parent']);
+        $query = AssetLocation::query()->with(['branch', 'parent'])->forCompany($companyId);
 
         return $this->handleSearchOrPrimaryIndexRequest(
             $request,

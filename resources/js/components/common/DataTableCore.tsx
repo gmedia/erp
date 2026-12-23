@@ -293,7 +293,7 @@ export interface DataTableProps<T> {
         filters: Record<string, string | number | undefined>,
     ) => void;
     onResetFilters: () => void;
-    /** Optional endpoint for export requests */
+    /** Endpoint ekspor. Tanpa ini tombol Ekspor disembunyikan. */
     exportEndpoint?: string;
     edgeFade?: boolean;
     /** Optional fields to render inside the filter modal */
@@ -373,7 +373,7 @@ export function DataTable<T>({
     filters = {},
     onFilterChange,
     onResetFilters,
-    exportEndpoint = '/api/export',
+    exportEndpoint,
     filterFields = [],
     onAdd,
     onEdit,

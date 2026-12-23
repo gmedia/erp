@@ -14,7 +14,11 @@ class ExportApprovalDelegationRequest extends AbstractApprovalDelegationListingR
     public function rules(): array
     {
         return array_merge(
-            $this->approvalDelegationBaseRules('delegator', 'delegate'),
+            $this->approvalDelegationBaseRules('delegator_user_id', 'delegate_user_id'),
+            [
+                'start_date_from' => ['nullable', 'date'],
+                'start_date_to' => ['nullable', 'date'],
+            ],
             $this->approvalDelegationSortRules(
                 'id,delegator_user_id,delegate_user_id,approvable_type,start_date,end_date,is_active,created_at',
             ),

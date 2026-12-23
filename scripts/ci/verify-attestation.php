@@ -81,6 +81,7 @@ const ATTESTATION_QUALITY_CHECKS = [
     'check_filter_labels',
     'check_duplication',
     'check_data_migration_wording',
+    'frontend_unit',
     'npm_build',
 ];
 

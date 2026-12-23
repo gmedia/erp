@@ -19,12 +19,13 @@ class IndexArAgingReportAction
     use HandlesReportQuery;
     use SumsReportTotals;
 
-    public function execute(FormRequest $request): LengthAwarePaginator|Collection
+    public function execute(FormRequest $request, ?int $companyId = null): LengthAwarePaginator|Collection
     {
         // Mode base menskalakan seluruh kolom (termasuk grand_total) ke IDR; guard boleh dilewati.
-        $this->guardCustomerInvoiceCurrency($request, 'AR Aging Report', allowBaseMode: true);
+        $this->guardCustomerInvoiceCurrency($request, $companyId, 'AR Aging Report', allowBaseMode: true);
 
         $query = $this->buildQuery(
+            $companyId,
             $this->resolveAsOfDate($request),
             $this->resolveCurrencyMode($request->input('currency_mode')),
         );
@@ -48,10 +49,11 @@ class IndexArAgingReportAction
      *
      * @return array{as_of_date: string, totals: array<string, string>}
      */
-    public function summarize(FormRequest $request): array
+    public function summarize(FormRequest $request, ?int $companyId = null): array
     {
         $asOfDate = $this->resolveAsOfDate($request);
         $query = $this->buildQuery(
+            $companyId,
             $asOfDate,
             $this->resolveCurrencyMode($request->input('currency_mode')),
         );
@@ -82,7 +84,7 @@ class IndexArAgingReportAction
             : Carbon::today()->toDateString();
     }
 
-    protected function buildQuery(?string $asOfDate = null, string $currencyMode = 'original'): Builder
+    protected function buildQuery(?int $companyId, ?string $asOfDate = null, string $currencyMode = 'original'): Builder
     {
         $asOfDate ??= Carbon::today()->toDateString();
         $boundaries = $this->agingBoundaries($asOfDate);
@@ -92,6 +94,7 @@ class IndexArAgingReportAction
             : $this->historicalArDueSql('ci', $asOfDate);
 
         return $this->buildBaseCustomerInvoiceQuery(
+            $companyId,
             [$this->agingBucketSelectSql('ci', $dueSql)],
             $this->agingBucketBindings($boundaries),
             $dueSql,

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Contracts\HasOwningCompany;
+use App\Models\Concerns\DerivesCompanyFromRelation;
 use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\VehicleUnitFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -19,11 +21,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $is_active
  *
  * @method static \Database\Factories\VehicleUnitFactory factory($count = null, $state = [])
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|VehicleUnit forCompany(?int $companyId)
  *
  * @mixin \Eloquent
  */
-class VehicleUnit extends Model
+class VehicleUnit extends Model implements HasOwningCompany
 {
+    use DerivesCompanyFromRelation;
+
     /** @use HasFactory<VehicleUnitFactory> */
     use HasFactory;
     use HasPublicUlid;
@@ -55,5 +60,10 @@ class VehicleUnit extends Model
     public function loans(): HasMany
     {
         return $this->hasMany(VehicleLoan::class, 'vehicle_unit_id');
+    }
+
+    protected function companyOwnerRelation(): string
+    {
+        return 'asset';
     }
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\AssetStocktakes\ExportAssetStocktakesAction;
 use App\Actions\AssetStocktakes\IndexAssetStocktakesAction;
 use App\DTOs\AssetStocktakes\UpdateAssetStocktakeData;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\AssetStocktakes\ExportAssetStocktakeRequest;
 use App\Http\Requests\AssetStocktakes\IndexAssetStocktakeRequest;
 use App\Http\Requests\AssetStocktakes\StoreAssetStocktakeRequest;
@@ -17,9 +18,11 @@ use Illuminate\Support\Facades\Auth;
 
 class AssetStocktakeController extends Controller
 {
+    use ResolvesCompanyScope;
+
     public function index(IndexAssetStocktakeRequest $request, IndexAssetStocktakesAction $action): JsonResponse
     {
-        $stocktakes = $action->execute($request);
+        $stocktakes = $action->execute($request, $this->activeCompanyId($request));
 
         return (new AssetStocktakeCollection($stocktakes))->response();
     }
@@ -56,6 +59,6 @@ class AssetStocktakeController extends Controller
 
     public function export(ExportAssetStocktakeRequest $request, ExportAssetStocktakesAction $action): JsonResponse
     {
-        return $action->execute($request);
+        return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
     }
 }

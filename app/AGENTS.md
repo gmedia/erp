@@ -1,69 +1,79 @@
-# app/ — Backend Knowledge Base
+# app/: Backend Layer Map
 
 ## OVERVIEW
 
-Laravel 12 backend organized by responsibility: Actions (business logic), Domain (services/filters), DTOs, Exports, Http (controllers/requests/resources), Models, and cross-cutting Traits/Services.
+One folder per layer, most of them split by module. This file maps the layers and covers Models, Domain, DTOs, Exports, Services and Support. More detail in the child files:
+
+- `app/Actions/AGENTS.md`: action shape, transactions, posting, stock, approvals
+- `app/Http/AGENTS.md`: controllers, requests, resources, scoping, errors, ULID binding
+- `app/Services/Assistant/AGENTS.md`: AI assistant
 
 ## STRUCTURE
 
 ```
 app/
-├── Actions/{Module}/        # 98 subdirs (97 modules + Concerns/) — business logic (index, store, update, delete, export)
-│   └── Concerns/            # 30 shared action files (21 traits) — SimpleCrud actions, export filters
-├── Console/Commands/        # Artisan commands (backfills, maintenance) — 17 files
-├── Domain/{Module}/         # 50 subdirs (49 modules + Concerns/) — filter services, query builders
-├── DTOs/{Module}/           # 26 subdirs (25 modules + Concerns/) — validated input → typed object
-│   └── Concerns/            # Shared DTO traits (1 file)
-├── Exports/                 # 79 top-level Laravel Excel exports (95 PHP files total incl. Concerns/ and nested) — declarative columns() pattern
-│   └── Concerns/            # 13 files: SimpleCrudExport, AbstractReportIndexExport, InteractsWithExportFilters
-├── Http/
-│   ├── Controllers/         # 274 controller PHP files (recursive; Admin/, Api/, Concerns/, module dirs)
-│   ├── Middleware/          # Custom middleware — 13 files
-│   ├── Requests/{Module}/   # 99 subdirs — FormRequest per module
-│   └── Resources/{Module}/  # 90 subdirs — API resource per module
-├── Imports/                 # Import classes (Excel) — 7 files
-├── Mail/                    # Mailable classes — 2 files
-├── Models/                  # 253 Eloquent models (recursive; 242 top-level)
-│   └── Concerns/            # 11 model traits
-├── Providers/               # Service providers — 5 files
-├── Services/                # 9 top-level application services (financial, currency, budgets, stock)
-└── Traits/                  # 2 global traits
+├── Actions/{Module}/          # One class per business operation; shared bases in Concerns/
+├── Domain/{Module}/           # {Entity}FilterService, company and branch resolvers; imports no Actions or Services
+├── DTOs/{Module}/             # Update payloads, provider results, health check metrics
+├── Models/                    # Flat; traits in Concerns/
+├── Exports/                   # Excel, mostly flat; base classes in Concerns/
+├── Imports/                   # Excel, fed by Actions/Uploads/ConsumeImportSpreadsheetAction
+├── Http/                      # Controllers, Middleware, Requests, Resources
+├── Services/{Area}/           # Engines shared by several Actions, clients for outside systems
+├── Support/{Area}/            # CompanyQueryScope, TransactionRetrier, BcMath, ExportStorage, upload rules
+├── Contracts/                 # Interfaces: payment, bank and PJAP drivers, push, NotifiableEvent, approval SoD
+├── Jobs/                      # Queue: webhooks, OCR, assistant turns, Coretax export, billing
+├── Events/ Listeners/ Observers/      # Approval outcome mirrors, webhook bridge, tax rule cache
+├── Notifiables/ Notifications/ Mail/  # Event payloads, their generic mail, other mailables
+├── Policies/                  # Rare; access control is mostly route middleware, see routes/AGENTS.md
+├── Health/                    # Health checks and alerts, registered in SystemHealthServiceProvider
+├── Exceptions/                # ApiErrorException and domain exceptions
+├── Console/Commands/          # Backfills, pruning, erp:doctor, scheduled runs
+├── Providers/                 # EventServiceProvider wires approval listeners and the webhook bridge
+├── Casts/ Traits/             # SafeEncryptedString; HasPipeline, HandlesConditions
+└── Assistant/ Backup/ Theme/  # Setting keys and defaults, one class each
 ```
 
 ## WHERE TO LOOK
 
 | Task | Location |
 |------|----------|
-| Add business logic | `Actions/{Module}/` — one action class per operation |
-| Add filter/sort | `Domain/{Module}/{Module}FilterService.php` |
-| Add export | `Exports/{Module}Export.php` — use `columns()` pattern |
-| Add form validation | `Http/Requests/{Module}/` |
-| Add API response shape | `Http/Resources/{Module}/` |
-| Add model | `Models/` — with `HasFactory`, typed `$fillable`, `$casts` |
-| Shared controller logic | `Http/Controllers/Concerns/` — `LoadsResourceRelations`, `StoresItemsInTransaction` |
-| Shared export logic | `Exports/Concerns/InteractsWithExportFilters` |
-| Shared action logic | `Actions/Concerns/` — 30 files (21 traits) |
-| Artisan command | `Console/Commands/` — backfills, maintenance |
-| Financial service | `Services/FinancialReportService.php`, `BudgetVarianceService.php` |
-| Pipeline engine | `Models/Pipeline.php`, `PipelineState.php`, `PipelineTransition.php`, `PipelineEntityState.php` |
-| Report export base | `Exports/Concerns/AbstractReportIndexExport.php` |
+| Business operation | `Actions/{Module}/` |
+| List search, filter, sort | `Domain/{Module}/{Entity}FilterService.php` |
+| Excel export | `Exports/{Entity}Export.php` extending `Exports/Concerns/BaseExport.php` |
+| Store or link a generated file | `Support/ExportStorage.php` |
+| Company, branch or book filter | `Support/Company/CompanyQueryScope.php`, `Support/Access/BranchScopeResolver.php`, `Support/Accounting/BookQueryScope.php` |
+| Upload token check | `Support/Uploads/UploadTokenRule.php`, root Core Rule 9 |
+| Demo dates, `ulid` on an old table | `Support/Demo/DemoCalendar.php`, `Support/Database/PublicUlidColumn.php`; used by `database/`, not by app code |
+| Tax rates, DPP factors | `Services/Tax/TaxRuleLookupService.php` |
+| Financial statements | `Services/FinancialReportService.php` |
+| Notify users | Event class in `Notifiables/`, key in `config/notifications.php`, send with `Services/NotificationService.php` |
+| Outgoing webhook | `Services/Webhooks/DomainEventWebhookPublisher.php`, sent by `Jobs/DispatchWebhookDeliveryJob.php`. Health alerts: `Jobs/DispatchSystemHealthWebhookJob.php` |
+| Outside system | `Services/{ApOcr,Assistant,Banking,Emeterai,Omnichannel,PaymentGateway,Pjap,Push,SocialAuth}/`. SSRF check for configurable URLs: `Services/Webhooks/WebhookUrlValidator.php` (public hosts), `Services/ApOcr/OnPremiseEndpointUrlGuard.php` (on-premise hosts) |
+| Pipeline on a model | `Traits/HasPipeline.php`, engine in `Actions/EntityStates/` |
 
 ## CONVENTIONS
 
-- **Actions pattern** — business logic lives in Action classes, NOT controllers. Controllers are thin (delegate to Actions).
-- **Export `columns()` pattern** — all exports use declarative `columns()` returning `['Header' => fn($item) => $item->field]`. Headings/mapping auto-derived.
-- **SimpleCrud base classes** — `SimpleCrudStoreRequest`, `SimpleCrudUpdateRequest`, `SimpleCrudIndexRequest`, `SimpleCrudExportRequest`, `SimpleCrudListingRequest`, `SimpleCrudNameRequest`, `SimpleCrudResource`, `SimpleCrudCollection`, `SimpleCrudExport`; actions via `SimpleCrudIndexAction` / `SimpleCrudExportAction` for name-only modules.
-- **Controller `destroy()`** — use `$this->destroyModel($model)` helper. Exception: soft-cancel pattern for transactions.
-- **Controller `show()`** — use `$this->loadResourceRelations($model)` via `LoadsResourceRelations` trait.
-- **DTOs** — typed value objects for complex store/update operations. Created from validated request data.
-- **Route key ULID** — model entitas baru memakai `HasUlids`/`HasPublicUlid` dengan `getRouteKeyName(): 'ulid'`; Resource mengekspos `ulid`. Aturan root #10 dan `docs/development-patterns.md` → **Kunci URL publik (ULID)**.
-- **Domain services** — `{Module}FilterService` handles search, filter, sort logic extracted from controllers.
-- **Model casts** — NEVER include `'created_at' => 'datetime'` (Eloquent handles automatically).
+- **Logic goes in Actions**: the target for new code, not how all code looks today. Many older controllers still write models directly; don't copy them.
+- **Model traits** (`Models/Concerns/`): `HasPublicUlid` (root Core Rule 10), `AssignsCompanyId`, `BuildsAttributeCasts` (`...$this->decimalCasts(['amount'])` inside `casts()`), `LogsFinancialActivity` (activity log of changed `$fillable` fields, minus secrets).
+- **`company_id`**: on create, `AssignsCompanyId` fills a missing value from the branch, then the warehouse, then the default company. That last step is silent, so always set the active company yourself (in a controller, `stampActiveCompany()`). Many company-owned models don't use the trait.
+- **Statuses**: `STATUS_*` string constants on the model, not PHP enums.
+- **Global scopes**: only `SoftDeletes`, on `Asset`, `VehicleLoan` and `AssistantConversation`. Company and branch filters are always explicit (root **Tenant scoping**).
+- **Mass updates**: `query()->update()` fires no model events, so `DomainWebhookBridgeObserver` never sees it. Publish by hand, as `BillProjectAction` does.
+- **Filter services**: `use BaseFilterService`, a trait despite its name, and inject the service into the index Action. `applyExactFilters()` treats `0` as empty; flags need `applyBooleanFilter()`. Sort columns outside the allow-list are ignored without an error.
+- **DTOs**: controllers build `Update*Data::fromArray($validated)`; there's no Store variant. Most `toArray()` methods drop nulls, so clearing a field needs a presence flag, like `department_provided` in `UpdateCustomerInvoiceData`. Other DTOs carry provider or query data, mostly built in Services.
+- **CRUD exports**: extend `BaseExport` with `query()` and `columns()`, which returns `'Header' => fn (Model $row): mixed => ...`. Headings and row mapping follow from it. `SimpleCrudExport` fits name-only entities.
+- **Report exports**: `AbstractReportIndexExport` and `AbstractActionCollectionExport` rerun the report Action and take `headings()` plus `map()`, not `columns()`.
+- **Company filter in exports**: never automatic. `applyConfiguredFilters()` and `applyCompanyFilter()` act only when the controller passes `company_id`, as `ApPaymentController::export()` does. On `AbstractActionCollectionExport`, override `runAction()` to hand it to the Action, like `StockMonitorExport`.
+- **Text cells**: an export without one of these bases needs `WritesTextCells` plus `WithCustomValueBinder`, or text starting with `=` becomes a formula. The sample in `docs/development-patterns.md` leaves both out.
+- **Money**: decimal strings, native `bcadd()` and `bcmul()`, rounding with `BcMath::round()`. No `(float)` in new code. Older code still casts (`Actions/Concerns/RoundsLineAmounts.php`), so don't copy it.
+- **New provider**: implement the interface in `Contracts/` or `Services/*/Contracts/`, then register the class in `config/payment-gateways.php`, `omnichannel.php`, `marketplace.php` (empty by default) or `bank-disbursements.php`.
+- **Inbound webhooks fail closed**: `verifyWebhook()` returns false when the secret is missing, empty or doesn't match. Payment drivers throw `WebhookSignatureException` instead.
 
 ## ANTI-PATTERNS
 
-- ❌ Business logic in controllers (use Actions)
-- ❌ Manual delete in `destroy()` without `destroyModel()` (unless soft-cancel)
-- ❌ Inline query building in controllers (extract to FilterService)
-- ❌ Duplicating export headings/mapping (use `columns()` pattern)
-- ❌ Empty class body without `// Intentionally empty...` comment
+- ❌ Business logic or inline list filters in a new controller.
+- ❌ Calling `Excel::store()` directly. `ExportStorage::store()` picks the export disk and neutralizes CSV formulas.
+- ❌ Hard-coded tax rates or DPP factors, `(float)` on money.
+- ❌ A webhook check that returns true by default.
+- ❌ Request, user or company data in static properties (Octane, root **NOTES**).

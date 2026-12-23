@@ -3,6 +3,7 @@
 namespace App\Actions\BankReconciliations;
 
 use App\Actions\Concerns\InteractsWithIndexRequest;
+use App\Domain\Banking\ReconciliationCompanyResolver;
 use App\Domain\BankReconciliations\BankReconciliationFilterService;
 use App\Http\Requests\BankReconciliations\IndexBankReconciliationRequest;
 use App\Models\BankReconciliation;
@@ -14,9 +15,10 @@ class IndexBankReconciliationsAction
 
     public function __construct(
         private BankReconciliationFilterService $filterService,
+        private ReconciliationCompanyResolver $companyResolver,
     ) {}
 
-    public function execute(IndexBankReconciliationRequest $request): LengthAwarePaginator
+    public function execute(IndexBankReconciliationRequest $request, ?int $companyId = null): LengthAwarePaginator
     {
         $query = BankReconciliation::query()->with([
             'account',
@@ -24,6 +26,8 @@ class IndexBankReconciliationsAction
             'completedBy',
             'creator',
         ]);
+
+        $this->companyResolver->limitQuery($query, $companyId);
 
         return $this->handleIndexRequest(
             $request,

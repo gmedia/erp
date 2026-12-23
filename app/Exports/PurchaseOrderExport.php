@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Exports\Concerns\AppliesNumericRangeFilters;
 use App\Exports\Concerns\BaseExport;
 use App\Exports\Concerns\ExportsNumberFormats;
 use App\Models\PurchaseOrder;
@@ -10,6 +11,7 @@ use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 
 class PurchaseOrderExport extends BaseExport implements WithColumnFormatting
 {
+    use AppliesNumericRangeFilters;
     use ExportsNumberFormats;
 
     protected array $defaultSortColumns = ['order_date', 'po_number'];
@@ -37,12 +39,16 @@ class PurchaseOrderExport extends BaseExport implements WithColumnFormatting
             $this->filters,
             ['po_number', 'payment_terms', 'notes', 'shipping_address'],
             [
-                'supplier' => 'supplier_id',
-                'warehouse' => 'warehouse_id',
+                'supplier_id' => 'supplier_id',
+                'warehouse_id' => 'warehouse_id',
                 'currency' => 'currency',
             ],
             [
                 'order_date' => ['from' => 'order_date_from', 'to' => 'order_date_to'],
+                'expected_delivery_date' => [
+                    'from' => 'expected_delivery_date_from',
+                    'to' => 'expected_delivery_date_to',
+                ],
             ],
             [
                 'po_number',
@@ -54,6 +60,9 @@ class PurchaseOrderExport extends BaseExport implements WithColumnFormatting
                 'created_at',
             ]
         );
+        $this->applyNumericRangeFilters($query, $this->filters, [
+            'grand_total' => ['min' => 'grand_total_min', 'max' => 'grand_total_max'],
+        ]);
 
         return $query;
     }

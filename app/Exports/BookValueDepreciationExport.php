@@ -5,6 +5,7 @@ namespace App\Exports;
 use App\Actions\Reports\IndexBookValueDepreciationReportAction;
 use App\Exports\Concerns\AbstractActionCollectionExport;
 use App\Exports\Concerns\ExportsNumberFormats;
+use App\Exports\Concerns\PassesCompanyToReportAction;
 use App\Http\Requests\Reports\IndexBookValueDepreciationRequest;
 use App\Models\Asset;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -16,6 +17,7 @@ use Maatwebsite\Excel\Concerns\WithMapping;
 class BookValueDepreciationExport extends AbstractActionCollectionExport implements Formats, WithHeadings, WithMapping
 {
     use ExportsNumberFormats;
+    use PassesCompanyToReportAction;
 
     public function headings(): array
     {

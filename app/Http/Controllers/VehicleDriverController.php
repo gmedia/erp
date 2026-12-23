@@ -2,18 +2,24 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\VehicleDrivers\StoreVehicleDriverRequest;
 use App\Http\Requests\VehicleDrivers\UpdateVehicleDriverRequest;
 use App\Http\Resources\VehicleDrivers\VehicleDriverResource;
+use App\Models\Employee;
 use App\Models\VehicleDriver;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class VehicleDriverController extends Controller
 {
-    public function index(): JsonResponse
+    use ResolvesCompanyScope;
+
+    public function index(Request $request): JsonResponse
     {
         $drivers = VehicleDriver::query()
             ->with('employee')
+            ->forCompany($this->activeCompanyId($request))
             ->orderByDesc('id')
             ->paginate(20);
 
@@ -42,5 +48,12 @@ class VehicleDriverController extends Controller
     public function destroy(VehicleDriver $vehicleDriver): JsonResponse
     {
         return $this->destroyModel($vehicleDriver);
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'employee_id' => Employee::class,
+        ];
     }
 }

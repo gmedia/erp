@@ -5,6 +5,7 @@ namespace App\Actions\Reports;
 use App\Actions\Reports\Concerns\HandlesReportQuery;
 use App\Http\Requests\Reports\IndexStockMovementReportRequest;
 use App\Models\StockMovement;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -12,7 +13,7 @@ class IndexStockMovementReportAction
 {
     use HandlesReportQuery;
 
-    public function execute(IndexStockMovementReportRequest $request): LengthAwarePaginator|Collection
+    public function execute(IndexStockMovementReportRequest $request, ?int $companyId = null): LengthAwarePaginator|Collection
     {
         $endingBalanceRaw = '(
             SELECT sm2.balance_after
@@ -75,6 +76,7 @@ class IndexStockMovementReportAction
                 'last_moved_at' => 'datetime',
             ]);
 
+        CompanyQueryScope::applyColumn($query, 'sm.company_id', $companyId);
         $this->applyDateRangeFilter($request, $query, 'sm.moved_at');
         $this->applyIntegerFilters($request, $query, [
             'product_id' => 'sm.product_id',

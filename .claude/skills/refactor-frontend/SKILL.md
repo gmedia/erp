@@ -109,7 +109,7 @@ Saat refactor komponen Columns.tsx, pastikan konsistensi berikut:
 
 1. **Select Column** — WAJIB gunakan `createSelectColumn()` dari `@/utils/columns.tsx`
    - ❌ JANGAN buat custom select/checkbox column
-   - `createSelectColumn()` sengaja TIDAK punya header checkbox
+   - `createSelectColumn()` sudah punya header checkbox select-all (`data-testid="select-all"`), yang dicek E2E test
 
 2. **Actions Column** — WAJIB gunakan `createActionsColumn()` dari `@/utils/columns.tsx`
    - ❌ JANGAN buat custom icon buttons untuk actions

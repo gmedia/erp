@@ -18,8 +18,8 @@ class GoodsReceiptExport extends BaseExport
             $this->filters,
             ['gr_number', 'supplier_delivery_note', 'notes'],
             [
-                'purchase_order' => 'purchase_order_id',
-                'warehouse' => 'warehouse_id',
+                'purchase_order_id' => 'purchase_order_id',
+                'warehouse_id' => 'warehouse_id',
                 'status' => 'status',
                 'received_by' => 'received_by',
             ],

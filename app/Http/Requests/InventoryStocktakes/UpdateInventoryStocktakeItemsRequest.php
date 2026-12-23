@@ -22,6 +22,8 @@ class UpdateInventoryStocktakeItemsRequest extends AbstractProductUnitItemsUpdat
     protected function additionalItemRules(): array
     {
         return [
+            // Tanpa `integer`, "05" lolos dari pemeriksaan perusahaan padahal MariaDB membacanya sebagai 5.
+            'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'items.*.system_quantity' => ['required', 'numeric', 'min:0'],
             'items.*.counted_quantity' => ['nullable', 'numeric', 'min:0'],
             'items.*.notes' => ['nullable', 'string'],

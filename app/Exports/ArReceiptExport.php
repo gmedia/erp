@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Exports\Concerns\AppliesNumericRangeFilters;
 use App\Exports\Concerns\BaseExport;
 use App\Exports\Concerns\ExportsNumberFormats;
 use App\Models\ArReceipt;
@@ -10,6 +11,7 @@ use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 
 class ArReceiptExport extends BaseExport implements WithColumnFormatting
 {
+    use AppliesNumericRangeFilters;
     use ExportsNumberFormats;
 
     protected array $defaultSortColumns = ['receipt_date', 'receipt_number'];
@@ -19,10 +21,10 @@ class ArReceiptExport extends BaseExport implements WithColumnFormatting
         $query = ArReceipt::query()->with(['customer', 'branch', 'fiscalYear', 'bankAccount']);
 
         $this->applyConfiguredFilters($query, $this->filters, ['receipt_number', 'reference', 'notes'], [
-            'customer' => 'customer_id',
-            'branch' => 'branch_id',
-            'fiscal_year' => 'fiscal_year_id',
-            'bank_account' => 'bank_account_id',
+            'customer_id' => 'customer_id',
+            'branch_id' => 'branch_id',
+            'fiscal_year_id' => 'fiscal_year_id',
+            'bank_account_id' => 'bank_account_id',
             'status' => 'status',
             'payment_method' => 'payment_method',
             'currency' => 'currency',
@@ -36,6 +38,9 @@ class ArReceiptExport extends BaseExport implements WithColumnFormatting
             'status',
             'total_amount',
             'created_at',
+        ]);
+        $this->applyNumericRangeFilters($query, $this->filters, [
+            'total_amount' => ['min' => 'total_amount_min', 'max' => 'total_amount_max'],
         ]);
 
         return $query;

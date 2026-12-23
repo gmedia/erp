@@ -5,6 +5,7 @@ namespace App\Actions\ApprovalAuditTrail;
 use App\Actions\Concerns\InteractsWithAuditTrailIndex;
 use App\Http\Requests\ApprovalAuditTrail\IndexApprovalAuditTrailRequest;
 use App\Models\ApprovalAuditLog;
+use App\Support\Company\DocumentCompanyQueryScope;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -14,13 +15,15 @@ class IndexApprovalAuditTrailAction
     use InteractsWithAuditTrailIndex;
 
     public function execute(
-        IndexApprovalAuditTrailRequest $request
+        IndexApprovalAuditTrailRequest $request,
+        ?int $companyId = null,
     ): LengthAwarePaginator|Collection {
         $query = ApprovalAuditLog::query()
             ->with([
                 'actor',
                 'request',
             ]);
+        DocumentCompanyQueryScope::apply($query, $companyId, 'approvable', 'actor_user_id');
 
         $this->applyCreatedAtDateRange($request, $query);
 

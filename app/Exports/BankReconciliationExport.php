@@ -2,9 +2,11 @@
 
 namespace App\Exports;
 
+use App\Domain\Banking\ReconciliationCompanyResolver;
 use App\Exports\Concerns\BaseExport;
 use App\Models\BankReconciliation;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
 
 class BankReconciliationExport extends BaseExport
 {
@@ -12,9 +14,13 @@ class BankReconciliationExport extends BaseExport
     {
         $query = BankReconciliation::query()->with(['account', 'fiscalYear', 'completedBy']);
 
+        // Tabel ini tidak punya kolom company_id, jadi filter perusahaan umum tidak boleh menerimanya.
+        $companyId = $this->filters['company_id'] ?? null;
+        app(ReconciliationCompanyResolver::class)->limitQuery($query, is_numeric($companyId) ? (int) $companyId : null);
+
         $this->applyConfiguredFilters(
             $query,
-            $this->filters,
+            Arr::except($this->filters, ['company_id']),
             ['notes'],
             ['status' => 'status', 'account_id' => 'account_id', 'fiscal_year_id' => 'fiscal_year_id'],
             ['reconciliation_date' => ['from' => 'date_from', 'to' => 'date_to']],

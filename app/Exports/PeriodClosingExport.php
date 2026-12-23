@@ -15,7 +15,7 @@ class PeriodClosingExport extends BaseExport
         $this->applyConfiguredFilters(
             $query,
             $this->filters,
-            [],
+            ['notes'],
             [
                 'status' => 'status',
                 'closing_type' => 'closing_type',

@@ -5,6 +5,7 @@ namespace App\Exports;
 use App\Actions\Reports\IndexMaintenanceCostReportAction;
 use App\Exports\Concerns\AbstractActionCollectionExport;
 use App\Exports\Concerns\ExportsNumberFormats;
+use App\Exports\Concerns\PassesCompanyToReportAction;
 use App\Http\Requests\Reports\IndexMaintenanceCostRequest;
 use Maatwebsite\Excel\Concerns\WithColumnFormatting as Formats;
 use Maatwebsite\Excel\Concerns\WithHeadings;
@@ -13,6 +14,7 @@ use Maatwebsite\Excel\Concerns\WithMapping;
 class MaintenanceCostExport extends AbstractActionCollectionExport implements Formats, WithHeadings, WithMapping
 {
     use ExportsNumberFormats;
+    use PassesCompanyToReportAction;
 
     public function headings(): array
     {

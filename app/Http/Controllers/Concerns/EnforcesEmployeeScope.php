@@ -7,6 +7,7 @@ use App\Models\Branch;
 use App\Models\Employee;
 use App\Models\Employment;
 use App\Support\Access\BranchScopeResolver;
+use App\Support\Company\EmployeeCompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -38,43 +39,7 @@ trait EnforcesEmployeeScope
         $companyId = app(CompanyScopeResolver::class)->resolve($request, $user);
         $branchId = app(BranchScopeResolver::class)->resolve($user, null, companyId: $companyId);
 
-        // Tanpa batas perusahaan/cabang (instalasi tanpa tabel perusahaan, user tanpa cabang) tidak ada filter.
-        if ($companyId === null && $branchId === null) {
-            return;
-        }
-
-        $employees->where(function (Builder $scope) use ($companyId, $branchId): void {
-            $scope->whereHas('currentEmployment', function (Builder $employment) use ($companyId, $branchId): void {
-                if ($companyId !== null) {
-                    $defaultCompanyId = app(CompanyScopeResolver::class)->defaultCompanyId();
-
-                    // Baris employment legacy tanpa company_id: turunkan dari cabangnya, lalu perusahaan default.
-                    $employment->where(function (Builder $companyScope) use ($companyId, $defaultCompanyId): void {
-                        $companyScope->where('employments.company_id', $companyId)
-                            ->orWhere(function (Builder $legacy) use ($companyId, $defaultCompanyId): void {
-                                $legacy->whereNull('employments.company_id')
-                                    ->where(function (Builder $viaBranch) use ($companyId, $defaultCompanyId): void {
-                                        $viaBranch->whereHas('branch', fn (Builder $branch) => $branch->where('branches.company_id', $companyId));
-
-                                        if ($companyId === $defaultCompanyId) {
-                                            $viaBranch->orWhereDoesntHave('branch', fn (Builder $branch) => $branch->whereNotNull('branches.company_id'));
-                                        }
-                                    });
-                            });
-                    });
-                }
-
-                if ($branchId !== null) {
-                    $employment->where('employments.branch_id', $branchId);
-                }
-            });
-
-            // Karyawan tanpa penempatan aktif (data legacy) dianggap milik perusahaan default dan tanpa cabang,
-            // sehingga hanya terlihat oleh user tanpa batas cabang di perusahaan default.
-            if ($branchId === null && $companyId === app(CompanyScopeResolver::class)->defaultCompanyId()) {
-                $scope->orWhereDoesntHave('currentEmployment');
-            }
-        });
+        EmployeeCompanyQueryScope::apply($employees, $companyId, $branchId);
     }
 
     protected function abortUnlessEmployeeInTenantScope(Request $request, mixed $employeeId, bool $withBranch = true): void

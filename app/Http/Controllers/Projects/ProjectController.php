@@ -9,6 +9,7 @@ use App\Http\Controllers\Concerns\ScopesProjectChildren;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Projects\SaveProjectRequest;
 use App\Http\Resources\Projects\ProjectResource;
+use App\Models\Employee;
 use App\Models\Project;
 use App\Support\Company\CompanyQueryScope;
 use App\Support\Projects\ProjectCostReferences;
@@ -105,6 +106,13 @@ class ProjectController extends Controller
 
             return $this->destroyModel($locked);
         });
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'project_manager_id' => Employee::class,
+        ];
     }
 
     /**

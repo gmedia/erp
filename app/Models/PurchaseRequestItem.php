@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Contracts\HasOwningCompany;
+use App\Models\Concerns\DerivesCompanyFromRelation;
 use Database\Factories\PurchaseRequestItemFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -42,10 +44,10 @@ use Illuminate\Support\Carbon;
  *
  * @mixin \Eloquent
  */
-class PurchaseRequestItem extends Model
+class PurchaseRequestItem extends Model implements HasOwningCompany
 {
     /** @use HasFactory<PurchaseRequestItemFactory> */
-    use HasFactory;
+    use DerivesCompanyFromRelation, HasFactory;
 
     /**
      * The attributes that are mass assignable.
@@ -86,5 +88,10 @@ class PurchaseRequestItem extends Model
     public function unit(): BelongsTo
     {
         return $this->belongsTo(Unit::class);
+    }
+
+    protected function companyOwnerRelation(): string
+    {
+        return 'purchaseRequest';
     }
 }

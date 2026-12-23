@@ -5,6 +5,7 @@ namespace App\Actions\Reports;
 use App\Actions\Reports\Concerns\HandlesReportQuery;
 use App\Http\Requests\Reports\IndexInventoryStocktakeVarianceReportRequest;
 use App\Models\InventoryStocktakeItem;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -12,7 +13,7 @@ class IndexInventoryStocktakeVarianceReportAction
 {
     use HandlesReportQuery;
 
-    public function execute(IndexInventoryStocktakeVarianceReportRequest $request): LengthAwarePaginator|Collection
+    public function execute(IndexInventoryStocktakeVarianceReportRequest $request, ?int $companyId = null): LengthAwarePaginator|Collection
     {
         $query = InventoryStocktakeItem::query()
             ->from('inventory_stocktake_items as isi')
@@ -55,6 +56,8 @@ class IndexInventoryStocktakeVarianceReportAction
             ->whereNotNull('isi.variance')
             ->where('isi.variance', '<>', 0);
 
+        // inventory_stocktakes tidak punya company_id; perusahaannya mengikuti gudang.
+        CompanyQueryScope::applyColumn($query, 'w.company_id', $companyId);
         $this->applyIntegerFilters($request, $query, [
             'inventory_stocktake_id' => 'isi.inventory_stocktake_id',
             'product_id' => 'isi.product_id',

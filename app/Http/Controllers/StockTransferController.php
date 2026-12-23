@@ -16,6 +16,8 @@ use App\Http\Requests\StockTransfers\StoreStockTransferRequest;
 use App\Http\Requests\StockTransfers\UpdateStockTransferRequest;
 use App\Http\Resources\StockTransfers\StockTransferCollection;
 use App\Http\Resources\StockTransfers\StockTransferResource;
+use App\Models\Employee;
+use App\Models\Product;
 use App\Models\StockTransfer;
 use App\Models\StockTransferItem;
 use App\Services\StockPostingService;
@@ -234,6 +236,14 @@ class StockTransferController extends Controller
     public function export(ExportStockTransferRequest $request, ExportStockTransfersAction $action): JsonResponse
     {
         return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'requested_by' => Employee::class,
+            'items.*.product_id' => Product::class,
+        ];
     }
 
     /**

@@ -4,6 +4,7 @@ namespace App\Exports;
 
 use App\Actions\SecurityLogs\IndexSecurityLogAction;
 use App\Exports\Concerns\AbstractActionCollectionExport;
+use App\Exports\Concerns\PassesCompanyToReportAction;
 use App\Http\Requests\SecurityLogs\IndexSecurityLogRequest;
 use App\Models\SecurityLog;
 use App\Support\LocaleJsonTranslator;
@@ -12,6 +13,8 @@ use Maatwebsite\Excel\Concerns\WithMapping;
 
 class SecurityLogExport extends AbstractActionCollectionExport implements WithHeadings, WithMapping
 {
+    use PassesCompanyToReportAction;
+
     /**
      * Header mengikuti locale default perusahaan (APP_LOCALE). Export lain belum berlocale,
      * jadi tidak ada locale per pengguna yang bisa diikuti.

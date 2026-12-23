@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exports\BudgetVarianceExport;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Budgets\BudgetVarianceReportRequest;
 use App\Models\Budget;
 use App\Services\BudgetVarianceService;
@@ -12,6 +13,8 @@ use Illuminate\Support\Str;
 
 class BudgetVarianceReportController extends Controller
 {
+    use ResolvesCompanyScope;
+
     public function __construct(
         private BudgetVarianceService $varianceService,
     ) {}
@@ -20,7 +23,7 @@ class BudgetVarianceReportController extends Controller
     {
         $budget = Budget::with('lines.account')->findOrFail($request->validated('budget_id'));
 
-        $varianceData = $this->varianceService->calculateVariance($budget);
+        $varianceData = $this->varianceService->calculateVariance($budget, $this->activeCompanyId($request));
         $summary = $this->varianceService->calculateSummary($varianceData);
 
         if ($request->filled('status')) {
@@ -45,7 +48,7 @@ class BudgetVarianceReportController extends Controller
     public function export(BudgetVarianceReportRequest $request): JsonResponse
     {
         $budget = Budget::with('lines.account')->findOrFail($request->validated('budget_id'));
-        $varianceData = $this->varianceService->calculateVariance($budget);
+        $varianceData = $this->varianceService->calculateVariance($budget, $this->activeCompanyId($request));
 
         $filename = 'budget_variance_' . now()->format('Y-m-d_H-i-s') . '_' . Str::ulid() . '.xlsx';
         $filePath = 'exports/' . $filename;

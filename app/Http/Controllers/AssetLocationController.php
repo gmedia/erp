@@ -6,6 +6,7 @@ use App\Actions\AssetLocations\ExportAssetLocationsAction;
 use App\Actions\AssetLocations\IndexAssetLocationsAction;
 use App\Domain\AssetLocations\AssetLocationFilterService;
 use App\DTOs\AssetLocations\UpdateAssetLocationData;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\AssetLocations\ExportAssetLocationRequest;
 use App\Http\Requests\AssetLocations\IndexAssetLocationRequest;
 use App\Http\Requests\AssetLocations\StoreAssetLocationRequest;
@@ -17,9 +18,12 @@ use Illuminate\Http\JsonResponse;
 
 class AssetLocationController extends Controller
 {
+    use ResolvesCompanyScope;
+
     public function index(IndexAssetLocationRequest $request): JsonResponse
     {
-        $assetLocations = (new IndexAssetLocationsAction(app(AssetLocationFilterService::class)))->execute($request);
+        $assetLocations = (new IndexAssetLocationsAction(app(AssetLocationFilterService::class)))
+            ->execute($request, $this->activeCompanyId($request));
 
         return (new AssetLocationCollection($assetLocations))->response();
     }
@@ -55,6 +59,13 @@ class AssetLocationController extends Controller
 
     public function export(ExportAssetLocationRequest $request, ExportAssetLocationsAction $action): JsonResponse
     {
-        return $action->execute($request);
+        return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'parent_id' => AssetLocation::class,
+        ];
     }
 }

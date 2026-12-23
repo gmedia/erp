@@ -310,7 +310,7 @@ class {Feature}Controller extends Controller
 
 ### Routes (`routes/api/{feature}.php`)
 
-> **Note:** File ini ada di `routes/api/`, bukan `routes/`. `routes/api.php` hanya loader (auth publik + `require` tiap modul di grup `auth:sanctum`); jangan menulis route modul langsung di sana. Frontend routing ditangani oleh `react-router-dom` di `app-routes.tsx`.
+> **Note:** File ini ada di `routes/api/`, bukan `routes/`. `routes/api.php` hanya loader (auth publik + glob yang memuat tiap file modul secara otomatis di grup `auth:sanctum`); jangan menulis route modul langsung di sana dan jangan menambah `require` (route akan terdaftar dua kali). Frontend routing ditangani oleh `react-router-dom` lewat file drop-in `resources/js/route-modules/modules/{features}.tsx`.
 
 ```php
 <?php
@@ -318,7 +318,7 @@ class {Feature}Controller extends Controller
 use App\Http\Controllers\{Feature}Controller;
 use Illuminate\Support\Facades\Route;
 
-// API routes (prefix /api dipasang oleh bootstrap/app.php; file modul di-require dari routes/api.php)
+// API routes (prefix /api dipasang oleh bootstrap/app.php; file modul dimuat otomatis oleh glob di routes/api.php)
 Route::middleware('permission:{feature},true')->group(function () {
     Route::get('{features}', [{Feature}Controller::class, 'index']);
     Route::get('{features}/{{feature}}', [{Feature}Controller::class, 'show']);
@@ -610,16 +610,21 @@ export const {feature}Config = createSimpleEntityConfig({
 5. **Export** - Buat Export class
 6. **Actions** - Buat Index dan Export actions
 7. **Controller** - Buat Controller dengan 6 methods
-8. **Routes** - Buat file `routes/api/{features}.php` (satu `require` di grup `auth:sanctum` pada `routes/api.php`; `routes/api.php` hanya loader auth publik + registrasi, jangan menulis route modul di sana)
+8. **Routes** - Buat file `routes/api/{features}.php` (dimuat otomatis oleh glob di grup `auth:sanctum` pada `routes/api.php`, jangan menambah `require`; `routes/api.php` hanya loader auth publik + registrasi, jangan menulis route modul di sana)
 
 ### Phase 3: Frontend
 1. Buat config di `resources/js/utils/entity-configs/{feature}.ts`
 2. Buat halaman di `resources/js/pages/{features}/index.tsx`
-3. Register lazy-loaded route di `resources/js/app-routes.tsx`:
+3. Buat file route drop-in `resources/js/route-modules/modules/{features}.tsx` (ditemukan dan dibungkus `ProtectedRoute` otomatis; `app-routes.tsx` hanya untuk route yang sudah ada):
    ```tsx
-   const {Features} = lazy(() => import('./pages/{features}/index'));
-   // ... di dalam <Routes>:
-   <Route path="/{features}" element={<P><{Features} /></P>} />
+   import { lazy } from 'react';
+   import type { ModuleRouteDefinition } from '../types';
+
+   const {Features} = lazy(() => import('@/pages/{features}/index'));
+
+   export const routes: ModuleRouteDefinition[] = [
+       { path: '/{features}', element: <{Features} /> },
+   ];
    ```
 
 ### Phase 4: Testing (urut dari unit ke integration)

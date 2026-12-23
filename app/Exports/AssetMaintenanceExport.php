@@ -13,6 +13,9 @@ class AssetMaintenanceExport extends BaseExport
     {
         $query = AssetMaintenance::query()->with(['asset', 'supplier', 'createdBy']);
 
+        $companyId = $this->filters['company_id'] ?? null;
+        $query->forCompany(is_numeric($companyId) ? (int) $companyId : null);
+
         $filterService = app(AssetMaintenanceFilterService::class);
 
         if (! empty($this->filters['search'])) {

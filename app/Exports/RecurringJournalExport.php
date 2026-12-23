@@ -16,9 +16,11 @@ class RecurringJournalExport extends BaseExport
             $query,
             $this->filters,
             ['name', 'description'],
-            ['frequency' => 'frequency', 'is_active' => 'is_active', 'fiscal_year_id' => 'fiscal_year_id'],
+            ['frequency' => 'frequency', 'fiscal_year_id' => 'fiscal_year_id'],
             ['next_run_date' => ['from' => 'next_run_from', 'to' => 'next_run_to']],
         );
+        // Terpisah dari filter eksak di atas, yang menganggap 0 (nonaktif) sebagai kosong.
+        $this->applyPresentFilters($query, $this->filters, ['is_active' => 'is_active']);
 
         return $query->orderBy('next_run_date');
     }

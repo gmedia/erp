@@ -12,7 +12,8 @@ abstract class AbstractInventoryStocktakeRequest extends AuthorizedFormRequest
     protected function inventoryStocktakeBaseRules(): array
     {
         return [
-            'warehouse_id' => ['required', 'exists:warehouses,id'],
+            // Tanpa `integer`, "05" lolos dari pemeriksaan perusahaan padahal MariaDB membacanya sebagai 5.
+            'warehouse_id' => ['required', 'integer', 'exists:warehouses,id'],
             'stocktake_date' => ['required', 'date'],
             'status' => ['required', 'string', 'in:draft,in_progress,completed,cancelled'],
             'product_category_id' => ['nullable', 'exists:product_categories,id'],
@@ -27,7 +28,7 @@ abstract class AbstractInventoryStocktakeRequest extends AuthorizedFormRequest
     {
         return [
             'items' => ['nullable', 'array'],
-            'items.*.product_id' => ['required_with:items', 'exists:products,id'],
+            'items.*.product_id' => ['required_with:items', 'integer', 'exists:products,id'],
             'items.*.unit_id' => ['required_with:items', 'exists:units,id'],
             'items.*.system_quantity' => ['required_with:items', 'numeric', 'min:0'],
             'items.*.counted_quantity' => ['nullable', 'numeric', 'min:0'],

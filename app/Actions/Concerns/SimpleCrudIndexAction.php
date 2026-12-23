@@ -4,6 +4,7 @@ namespace App\Actions\Concerns;
 
 use App\Domain\Concerns\BaseFilterService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\FormRequest;
@@ -23,8 +24,7 @@ abstract class SimpleCrudIndexAction
      */
     public function execute(FormRequest $request): LengthAwarePaginator|Collection
     {
-        $modelClass = $this->getModelClass();
-        $query = $modelClass::query();
+        $query = $this->createQuery();
 
         // Filter PK eksak opsional (resolusi label AsyncSelect tanpa path /{id}).
         // Baca InputBag langsung: `query()` adalah method call yang akan ditangkap Mockery
@@ -49,6 +49,13 @@ abstract class SimpleCrudIndexAction
         );
 
         return $query->paginate($request->get('per_page', $this->getDefaultPerPage()));
+    }
+
+    protected function createQuery(): Builder
+    {
+        $modelClass = $this->getModelClass();
+
+        return $modelClass::query();
     }
 
     /**

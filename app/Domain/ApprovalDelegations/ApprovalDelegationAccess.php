@@ -5,9 +5,9 @@ namespace App\Domain\ApprovalDelegations;
 use App\Domain\Company\CompanyScopeResolver;
 use App\Models\ApprovalDelegation;
 use App\Models\User;
+use App\Support\Company\UserCompanyQueryScope;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -46,17 +46,7 @@ class ApprovalDelegationAccess
      */
     public function userIdsInCompany(int $companyId): Builder
     {
-        $defaultCompanyId = $this->companies->defaultCompanyId();
-
-        return DB::table('users')
-            ->select('users.id')
-            ->leftJoin('employees', 'employees.user_id', '=', 'users.id')
-            ->leftJoin('employments', function ($join): void {
-                $join->on('employments.employee_id', '=', 'employees.id')
-                    ->where('employments.is_current', true);
-            })
-            ->leftJoin('branches', 'branches.id', '=', 'employments.branch_id')
-            ->whereRaw('COALESCE(employments.company_id, branches.company_id, ?) = ?', [$defaultCompanyId, $companyId]);
+        return UserCompanyQueryScope::userIds($companyId);
     }
 
     public function companyIdForUser(int $userId): ?int

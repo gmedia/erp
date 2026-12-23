@@ -16,8 +16,9 @@ class StoreVehicleLoanRequest extends AuthorizedFormRequest
             'start_at' => ['nullable', 'date'],
             'end_at' => ['nullable', 'date', 'after:start_at'],
             'purpose' => ['nullable', 'string', 'max:1000'],
-            'driver_id' => ['nullable', 'exists:vehicle_drivers,id'],
-            'vehicle_unit_id' => ['nullable', 'exists:vehicle_units,id'],
+            // `integer` wajib: tanpa itu "05" lolos `exists` tetapi tidak dikenali pemeriksaan perusahaan di controller.
+            'driver_id' => ['nullable', 'integer', 'exists:vehicle_drivers,id'],
+            'vehicle_unit_id' => ['nullable', 'integer', 'exists:vehicle_units,id'],
         ];
     }
 

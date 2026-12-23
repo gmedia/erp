@@ -6,6 +6,7 @@ use App\Actions\StockTransfers\SyncStockTransferItemsAction;
 use App\Http\Controllers\Concerns\HandlesNestedItemsResponse;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\StockTransfers\UpdateStockTransferItemsRequest;
+use App\Models\Product;
 use App\Models\StockTransfer;
 use Illuminate\Http\JsonResponse;
 
@@ -27,6 +28,13 @@ class StockTransferItemController extends Controller
         $action->execute($stockTransfer, $request->validated()['items']);
 
         return $this->nestedItemsResponse($stockTransfer, ['items.product', 'items.unit'], $this->mapTransferItem(...));
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'items.*.product_id' => Product::class,
+        ];
     }
 
     private function mapTransferItem(mixed $item): array

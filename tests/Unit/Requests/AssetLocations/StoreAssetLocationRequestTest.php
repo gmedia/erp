@@ -13,8 +13,8 @@ test('rules returns correct validation rules', function () {
     $request = new StoreAssetLocationRequest;
 
     expect($request->rules())->toEqual([
-        'branch_id' => 'required|exists:branches,id',
-        'parent_id' => 'nullable|exists:asset_locations,id',
+        'branch_id' => 'required|integer|exists:branches,id',
+        'parent_id' => 'nullable|integer|exists:asset_locations,id',
         'code' => 'required|string|max:50',
         'name' => 'required|string|max:255',
     ]);

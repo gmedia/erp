@@ -4,6 +4,7 @@ namespace App\Exports;
 
 use App\Actions\PipelineAuditTrail\IndexPipelineAuditTrailAction;
 use App\Exports\Concerns\AbstractActionCollectionExport;
+use App\Exports\Concerns\PassesCompanyToReportAction;
 use App\Http\Requests\PipelineAuditTrail\IndexPipelineAuditTrailRequest;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Concerns\WithHeadings;
@@ -11,6 +12,8 @@ use Maatwebsite\Excel\Concerns\WithMapping;
 
 class PipelineAuditTrailExport extends AbstractActionCollectionExport implements WithHeadings, WithMapping
 {
+    use PassesCompanyToReportAction;
+
     public function headings(): array
     {
         return [

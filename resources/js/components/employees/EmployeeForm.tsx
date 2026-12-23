@@ -247,7 +247,7 @@ export const EmployeeForm = memo<EmployeeFormProps>(function EmployeeForm({
             <AsyncSelectField<BranchOption>
                 name="branch_id"
                 label={ft('branch', 'Branch')}
-                url="/api/branches"
+                url="/api/branches?all_companies=1"
                 placeholder={ft('branch_placeholder', 'Select a branch')}
                 onItemSelect={handleBranchSelect}
             />

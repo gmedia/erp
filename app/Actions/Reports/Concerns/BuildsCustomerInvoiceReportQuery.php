@@ -5,6 +5,7 @@ namespace App\Actions\Reports\Concerns;
 use App\Actions\Concerns\AssertsSingleCurrency;
 use App\Actions\Concerns\ResolvesReportCurrencyMode;
 use App\Models\CustomerInvoice;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -16,10 +17,12 @@ trait BuildsCustomerInvoiceReportQuery
     /**
      * Build base customer invoice report query with common joins and columns.
      *
+     * @param  int|null  $companyId  perusahaan aktif; null = tanpa batasan
      * @param  array<int, string>  $additionalColumns
      * @param  array<int, mixed>  $additionalBindings
      */
     protected function buildBaseCustomerInvoiceQuery(
+        ?int $companyId,
         array $additionalColumns = [],
         array $additionalBindings = [],
         ?string $amountDueSql = null,
@@ -45,12 +48,16 @@ trait BuildsCustomerInvoiceReportQuery
 
         $allColumns = array_merge($baseColumns, $additionalColumns);
 
-        return CustomerInvoice::query()
+        $query = CustomerInvoice::query()
             ->from('customer_invoices as ci')
             ->join('customers as c', 'ci.customer_id', '=', 'c.id')
             ->leftJoin('branches as b', 'ci.branch_id', '=', 'b.id')
             ->selectRaw($this->compileSelectColumns($allColumns), $additionalBindings)
             ->withCasts($this->getBaseCasts());
+
+        CompanyQueryScope::applyColumn($query, 'ci.company_id', $companyId);
+
+        return $query;
     }
 
     /**
@@ -83,13 +90,21 @@ trait BuildsCustomerInvoiceReportQuery
     }
 
     /**
+     * @param  int|null  $companyId  perusahaan aktif; null = tanpa batasan
      * @param  bool  $allowBaseMode  hanya true bila report menskalakan seluruh kolom ke base IDR
      */
-    protected function guardCustomerInvoiceCurrency(FormRequest $request, string $context, bool $allowBaseMode = false): void
-    {
+    protected function guardCustomerInvoiceCurrency(
+        FormRequest $request,
+        ?int $companyId,
+        string $context,
+        bool $allowBaseMode = false,
+    ): void {
         $query = CustomerInvoice::query()
             ->getQuery()
             ->from('customer_invoices');
+
+        // Mata uang dokumen perusahaan lain tidak boleh memblokir laporan ini.
+        CompanyQueryScope::applyColumn($query, 'customer_invoices.company_id', $companyId);
 
         if (($customerId = $request->integer('customer_id')) > 0) {
             $query->where('customer_id', $customerId);

@@ -7,13 +7,17 @@ use App\Actions\AccountingPosting\ReverseDocumentJournalAction;
 use App\Actions\AssetMovements\ExportAssetMovementsAction;
 use App\Actions\Uploads\PromoteChunkedUploadAction;
 use App\Domain\AssetMovements\AssetMovementFilterService;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\AssetMovements\ExportAssetMovementRequest;
 use App\Http\Requests\AssetMovements\StoreAssetMovementRequest;
 use App\Http\Requests\AssetMovements\UpdateAssetMovementRequest;
 use App\Http\Resources\AssetMovements\AssetMovementResource;
 use App\Models\Asset;
+use App\Models\AssetLocation;
 use App\Models\AssetMovement;
+use App\Models\Branch;
 use App\Models\ChunkedUpload;
+use App\Models\Employee;
 use App\Models\JournalEntry;
 use App\Support\ExportStorage;
 use Illuminate\Http\JsonResponse;
@@ -26,6 +30,8 @@ use Illuminate\Validation\ValidationException;
 
 class AssetMovementController extends Controller
 {
+    use ResolvesCompanyScope;
+
     public function __construct(
         private PostAssetDisposalJournalAction $postAssetDisposalJournal,
         private ReverseDocumentJournalAction $reverseDisposalJournal,
@@ -45,7 +51,7 @@ class AssetMovementController extends Controller
             'fromEmployee',
             'toEmployee',
             'createdBy',
-        ]);
+        ])->forCompany($this->activeCompanyId($request));
 
         if ($request->filled('search')) {
             $filterService->applySearch($query, $request->search, ['reference', 'notes', 'asset_name', 'asset_code']);
@@ -264,7 +270,17 @@ class AssetMovementController extends Controller
 
     public function export(ExportAssetMovementRequest $request, ExportAssetMovementsAction $action): JsonResponse
     {
-        return $action->execute($request);
+        return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'asset_id' => Asset::class,
+            'to_branch_id' => Branch::class,
+            'to_location_id' => AssetLocation::class,
+            'to_employee_id' => Employee::class,
+        ];
     }
 
     /**

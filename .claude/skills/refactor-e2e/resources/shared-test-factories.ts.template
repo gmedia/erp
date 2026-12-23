@@ -230,9 +230,10 @@ export function generateModuleTests(config: ModuleTestConfig) {
             await page.goto(config.route);
             await waitForApiResponse(page, config.apiPath);
 
-            // Header: TIDAK boleh ada checkbox
-            const headerCheckboxes = page.locator('thead').locator('button[role="checkbox"]');
-            await expect(headerCheckboxes).toHaveCount(0);
+            // Header: HARUS ada tepat satu checkbox select-all
+            const headerCheckboxes = page.locator('thead [data-testid="select-all"]');
+            await expect(headerCheckboxes).toHaveCount(1);
+            await expect(headerCheckboxes.first()).toBeVisible();
 
             // Body: HARUS ada checkbox
             const bodyCheckbox = page.locator('tbody tr').first().locator('button[role="checkbox"]');

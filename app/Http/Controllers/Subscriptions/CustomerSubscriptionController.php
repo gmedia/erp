@@ -149,6 +149,13 @@ class CustomerSubscriptionController extends Controller
         return response()->json(['data' => $preview]);
     }
 
+    protected function payloadReferences(): array
+    {
+        return [
+            'subscription_plan_id' => SubscriptionPlan::class,
+        ];
+    }
+
     /**
      * Paket tujuan wajib milik perusahaan aktif (403 `company.scope_forbidden` untuk paket perusahaan lain);
      * paket legacy tanpa `company_id` dianggap milik perusahaan default.

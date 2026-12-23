@@ -42,9 +42,16 @@ function versionedBomActor(array $extra = []): User
     return $user;
 }
 
-function versionedBomProduct(string $type = 'finished_good', string $cost = '0.00'): Product
+/**
+ * Tanpa `$branch`, produk milik perusahaan default; BOM perusahaan lain wajib memakai produk dari cabangnya sendiri.
+ */
+function versionedBomProduct(string $type = 'finished_good', string $cost = '0.00', ?Branch $branch = null): Product
 {
-    return Product::factory()->create(['type' => $type, 'cost' => $cost]);
+    return Product::factory()->create([
+        'type' => $type,
+        'cost' => $cost,
+        ...($branch !== null ? ['branch_id' => $branch->id] : []),
+    ]);
 }
 
 /**
@@ -740,9 +747,9 @@ describe('Review #1085: cakupan cabang', function () {
         $branchB = Branch::factory()->create(['company_id' => Company::factory()]);
         BomHeader::factory()->create(['code' => 'BOM-DUP', 'branch_id' => $branchA->id, 'company_id' => $branchA->company_id]);
         versionedBomBranchActor($branchB);
-        $material = versionedBomProduct('raw_material');
+        $material = versionedBomProduct('raw_material', branch: $branchB);
 
-        postJson('/api/boms', versionedBomPayload(versionedBomProduct(), [['raw_material_id' => $material->id, 'quantity' => '1']], [
+        postJson('/api/boms', versionedBomPayload(versionedBomProduct(branch: $branchB), [['raw_material_id' => $material->id, 'quantity' => '1']], [
             'code' => 'BOM-DUP',
             'branch_id' => null,
         ]))->assertCreated()
@@ -750,7 +757,7 @@ describe('Review #1085: cakupan cabang', function () {
             ->assertJsonPath('data.branch.id', $branchB->id);
 
         // Kode yang sama di perusahaan yang sama tetap ditolak 422 dengan kunci terjemahan datar.
-        postJson('/api/boms', versionedBomPayload(versionedBomProduct(), [['raw_material_id' => $material->id, 'quantity' => '1']], [
+        postJson('/api/boms', versionedBomPayload(versionedBomProduct(branch: $branchB), [['raw_material_id' => $material->id, 'quantity' => '1']], [
             'code' => 'BOM-DUP',
             'branch_id' => null,
         ]))->assertUnprocessable()->assertJsonValidationErrors('code');
@@ -927,7 +934,8 @@ describe('Review #1085: rentang tanggal & kode unik', function () {
         postJson('/api/boms', versionedBomPayload(versionedBomProduct(), $line, ['code' => 'BOM-DUP', 'branch_id' => $branchA->id]))
             ->assertStatus(422)->assertJsonValidationErrors('code');
         // Perusahaan berbeda boleh memakai kode yang sama (unique komposit company_id + code).
-        postJson('/api/boms', versionedBomPayload(versionedBomProduct(), $line, ['code' => 'BOM-DUP', 'branch_id' => $branchB->id]), ['X-Company-Id' => (string) $branchB->company_id])->assertCreated();
+        $lineB = [['raw_material_id' => versionedBomProduct('raw_material', branch: $branchB)->id, 'quantity' => '1']];
+        postJson('/api/boms', versionedBomPayload(versionedBomProduct(branch: $branchB), $lineB, ['code' => 'BOM-DUP', 'branch_id' => $branchB->id]), ['X-Company-Id' => (string) $branchB->company_id])->assertCreated();
 
         // Simulasi race: validasi lolos (cek unique dilewati) tetapi INSERT menabrak unique DB.
         $action = app(SaveBomAction::class);

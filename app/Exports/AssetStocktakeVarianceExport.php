@@ -4,12 +4,15 @@ namespace App\Exports;
 
 use App\Actions\AssetStocktakes\IndexAssetStocktakeVarianceAction;
 use App\Exports\Concerns\AbstractActionCollectionExport;
+use App\Exports\Concerns\PassesCompanyToReportAction;
 use App\Http\Requests\AssetStocktakes\IndexAssetStocktakeVarianceRequest;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 
 class AssetStocktakeVarianceExport extends AbstractActionCollectionExport implements WithHeadings, WithMapping
 {
+    use PassesCompanyToReportAction;
+
     private int $rowNumber = 0;
 
     public function headings(): array

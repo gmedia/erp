@@ -15,6 +15,8 @@ use App\Http\Resources\PurchaseRequests\PurchaseRequestResource;
 use App\Http\Resources\Wms\LowStockAlertResource;
 use App\Http\Resources\Wms\WarehouseReorderPointResource;
 use App\Models\Branch;
+use App\Models\Product;
+use App\Models\Supplier;
 use App\Models\Warehouse;
 use App\Models\WarehouseReorderPoint;
 use Illuminate\Http\JsonResponse;
@@ -119,6 +121,14 @@ class WarehouseReorderPointController extends Controller
         );
 
         return (new PurchaseRequestResource($purchaseRequest))->response()->setStatusCode(201);
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'product_id' => Product::class,
+            'preferred_supplier_id' => Supplier::class,
+        ];
     }
 
     /**

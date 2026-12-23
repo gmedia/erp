@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\DocumentSequences;
 
+use App\Domain\Company\CompanyScopeResolver;
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Models\DocumentSequence;
 use App\Support\Access\BranchScopeResolver;
@@ -52,10 +53,8 @@ class StoreDocumentSequenceRequest extends AuthorizedFormRequest
                 }
 
                 // 2) Cek duplikat di cabang target (atau global) untuk pesan 422.
-                $companyId = $this->input('company_id') ?? DocumentSequence::DEFAULT_COMPANY_ID;
-
                 $exists = DocumentSequence::query()
-                    ->where('company_id', $companyId)
+                    ->where('company_id', app(CompanyScopeResolver::class)->resolve($this))
                     ->where('document_type', $this->input('document_type'))
                     ->where('period_key', DocumentSequence::PERIOD_ALL)
                     ->when(

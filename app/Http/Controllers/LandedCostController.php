@@ -13,6 +13,7 @@ use App\Http\Requests\Wms\StoreLandedCostRequest;
 use App\Http\Requests\Wms\UpdateLandedCostRequest;
 use App\Http\Resources\Wms\LandedCostResource;
 use App\Models\LandedCost;
+use App\Models\Supplier;
 use App\Support\Company\CompanyQueryScope;
 use App\Support\Database\TransactionRetrier;
 use DateTimeImmutable;
@@ -118,6 +119,13 @@ class LandedCostController extends Controller
         $cancelled = $action->execute($landedCost, Auth::id());
 
         return (new LandedCostResource($cancelled->load(LandedCost::RESOURCE_RELATIONS)))->response();
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'lines.*.supplier_id' => Supplier::class,
+        ];
     }
 
     /**

@@ -11,6 +11,7 @@ use App\Actions\Uploads\ConsumeImportSpreadsheetAction;
 use App\Domain\Company\CompanyScopeResolver;
 use App\Domain\Employees\EmployeeFilterService;
 use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\GuardsRouteEmployee;
 use App\Http\Controllers\Concerns\PersistsCustomFieldValues;
 use App\Http\Requests\Concerns\ValidatesCustomFields;
 use App\Http\Requests\Employees\CheckEmployeeImportStructureRequest;
@@ -25,10 +26,12 @@ use App\Http\Resources\Employees\EmployeeResource;
 use App\Models\Employee;
 use App\Models\ShiftRotation;
 use App\Models\ShiftSwapRequest;
+use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Controller for employee management operations.
@@ -37,6 +40,9 @@ use Illuminate\Support\Facades\DB;
  */
 class EmployeeController extends Controller
 {
+    use GuardsRouteEmployee {
+        getMiddleware as protected routeEmployeeMiddleware;
+    }
     use PersistsCustomFieldValues;
 
     /**
@@ -46,7 +52,8 @@ class EmployeeController extends Controller
      */
     public function index(IndexEmployeeRequest $request): JsonResponse
     {
-        $employees = (new IndexEmployeesAction(app(EmployeeFilterService::class)))->execute($request);
+        $employees = (new IndexEmployeesAction(app(EmployeeFilterService::class)))
+            ->execute($request, $this->activeCompanyId($request));
 
         return (new EmployeeCollection($employees))->response();
     }
@@ -150,11 +157,29 @@ class EmployeeController extends Controller
     }
 
     /**
+     * @return array<int, array{middleware: Closure, options: array<string, mixed>}>
+     */
+    public function getMiddleware(): array
+    {
+        return [
+            ...$this->routeEmployeeMiddleware(),
+            [
+                'middleware' => function (Request $request, Closure $next): Response {
+                    $this->guardEmploymentPayload($request);
+
+                    return $next($request);
+                },
+                'options' => [],
+            ],
+        ];
+    }
+
+    /**
      * Export employees to Excel based on filters.
      */
     public function export(ExportEmployeeRequest $request): JsonResponse
     {
-        return (new ExportEmployeesAction)->execute($request);
+        return (new ExportEmployeesAction)->execute($request, ['company_id' => $this->activeCompanyId($request)]);
     }
 
     /**
@@ -162,9 +187,12 @@ class EmployeeController extends Controller
      */
     public function import(ImportEmployeeRequest $request, ConsumeImportSpreadsheetAction $consume): JsonResponse
     {
+        $companyId = $this->activeCompanyId($request);
+        $allCompanies = app(CompanyScopeResolver::class)->userCanViewAllCompanies($request->user());
+
         $summary = $consume->executeFromRequest(
             $request,
-            fn (UploadedFile $file): array => (new ImportEmployeesAction)->execute($file),
+            fn (UploadedFile $file): array => (new ImportEmployeesAction)->execute($file, $companyId, $allCompanies),
         );
 
         return response()->json($summary);
@@ -205,6 +233,21 @@ class EmployeeController extends Controller
         (new SyncEmployeePermissionsAction)->execute($employee, $request->validated('permissions', []));
 
         return response()->json(['message' => __('employee_api.permissions_updated')]);
+    }
+
+    /**
+     * Penempatan hanya boleh di perusahaan aktif. Pemegang `view_all_companies` dikecualikan karena
+     * mutasi karyawan antar perusahaan grup adalah proses yang sah.
+     */
+    private function guardEmploymentPayload(Request $request): void
+    {
+        $employment = $request->input('current_employment');
+
+        if (! is_array($employment) || app(CompanyScopeResolver::class)->userCanViewAllCompanies($request->user())) {
+            return;
+        }
+
+        $this->ensurePayloadInCompanyScope($request, $employment);
     }
 
     /**

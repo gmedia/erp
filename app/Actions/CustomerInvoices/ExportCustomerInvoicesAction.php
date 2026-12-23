@@ -14,14 +14,19 @@ class ExportCustomerInvoicesAction extends ConfiguredTransactionExportAction
     {
         return [
             'search' => null,
-            'customer' => null,
-            'branch' => null,
+            'customer_id' => null,
+            'branch_id' => null,
+            'fiscal_year_id' => null,
             'status' => null,
             'currency' => null,
             'invoice_date_from' => null,
             'invoice_date_to' => null,
             'due_date_from' => null,
             'due_date_to' => null,
+            'grand_total_min' => null,
+            'grand_total_max' => null,
+            'amount_due_min' => null,
+            'amount_due_max' => null,
             'sort_by' => 'created_at',
             'sort_direction' => 'desc',
         ];

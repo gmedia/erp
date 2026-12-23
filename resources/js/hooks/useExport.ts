@@ -13,7 +13,7 @@ interface UseExportOptions {
 }
 
 export function useExport({
-    endpoint = '/api/export',
+    endpoint,
     filename,
     method = 'post',
 }: UseExportOptions = {}) {

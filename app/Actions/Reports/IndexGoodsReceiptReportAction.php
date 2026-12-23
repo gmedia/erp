@@ -73,6 +73,11 @@ class IndexGoodsReceiptReportAction extends ConfiguredPurchaseOrderReportIndexAc
         ];
     }
 
+    protected function companyColumn(): string
+    {
+        return 'gr.company_id';
+    }
+
     protected function warehouseColumn(): string
     {
         return 'gr.warehouse_id';

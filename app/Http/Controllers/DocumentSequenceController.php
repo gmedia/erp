@@ -4,11 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Actions\DocumentSequences\GenerateDocumentNumberAction;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\DocumentSequences\PreviewDocumentNumberRequest;
 use App\Http\Requests\DocumentSequences\StoreDocumentSequenceRequest;
 use App\Http\Requests\DocumentSequences\UpdateDocumentSequenceRequest;
 use App\Http\Resources\DocumentSequences\DocumentSequenceResource;
 use App\Models\DocumentSequence;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,6 +25,7 @@ use Illuminate\Support\Carbon;
 class DocumentSequenceController extends Controller
 {
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     public function index(Request $request): JsonResponse
     {
@@ -32,6 +35,7 @@ class DocumentSequenceController extends Controller
         $search = trim((string) $request->string('search'));
 
         $sequences = DocumentSequence::query()
+            ->tap(fn (Builder $query) => CompanyQueryScope::apply($query, $this->activeCompanyId($request)))
             ->where('period_key', DocumentSequence::PERIOD_ALL)
             ->when($scopedBranchId !== null, fn (Builder $query) => $query->where('branch_id', $scopedBranchId))
             ->when($search !== '', function (Builder $query) use ($search) {
@@ -65,9 +69,10 @@ class DocumentSequenceController extends Controller
             abort(403);
         }
 
+        $this->stampActiveCompany($request, $validated);
+
         $sequence = DocumentSequence::create([
             ...$validated,
-            'company_id' => $validated['company_id'] ?? DocumentSequence::DEFAULT_COMPANY_ID,
             'period_key' => DocumentSequence::PERIOD_ALL,
             'format_pattern' => $validated['format_pattern'] ?? '{PREFIX}-{YYYY}-{SEQ}',
             'padding' => $validated['padding'] ?? 6,
@@ -114,6 +119,7 @@ class DocumentSequenceController extends Controller
             $validated['document_type'],
             $this->resolveBranchScope($validated['branch_id'] ?? null),
             isset($validated['date']) ? Carbon::parse($validated['date']) : null,
+            $this->activeCompanyId($request),
         );
 
         return response()->json(['number' => $number]);

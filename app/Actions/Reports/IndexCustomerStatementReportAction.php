@@ -4,19 +4,22 @@ namespace App\Actions\Reports;
 
 use App\Actions\Reports\Concerns\BuildsCustomerInvoiceReportQuery;
 use App\Actions\Reports\Concerns\HandlesReportQuery;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\DB;
 
 class IndexCustomerStatementReportAction
 {
     use BuildsCustomerInvoiceReportQuery;
     use HandlesReportQuery;
 
-    public function execute(FormRequest $request): LengthAwarePaginator|Collection
+    public function execute(FormRequest $request, ?int $companyId = null): LengthAwarePaginator|Collection
     {
-        $query = $this->buildQuery($request);
+        $query = $this->buildQuery($request, $companyId);
 
         $this->applyCustomerStatementReportFilters($request, $query);
         $this->applyRequestSorting(
@@ -32,13 +35,14 @@ class IndexCustomerStatementReportAction
         return $this->exportOrPaginate($request, $query);
     }
 
-    protected function buildQuery(FormRequest $request): Builder
+    protected function buildQuery(FormRequest $request, ?int $companyId): Builder
     {
-        $startDate = $request->filled('start_date') ? $request->string('start_date')->toString() : null;
+        $opening = $this->openingBalanceQuery($request, $companyId);
 
         return $this->buildBaseCustomerInvoiceQuery(
-            [$this->runningBalanceSelectSql($startDate)],
-            $startDate !== null ? [$startDate] : [],
+            $companyId,
+            [$this->runningBalanceSelectSql($opening)],
+            $opening?->getBindings() ?? [],
         )
             // Running balance hanya transaksi piutang berjalan (W5-14).
             ->whereIn('ci.status', ['sent', 'partially_paid', 'overdue'])
@@ -108,10 +112,35 @@ class IndexCustomerStatementReportAction
     }
 
     /**
-     * Saldo berjalan per customer. Bila start_date diisi, piutang berjalan sebelum
-     * start_date (saldo awal) ikut dijumlahkan sebagai titik awal.
+     * Saldo awal per customer: piutang berjalan sebelum start_date, dalam batas perusahaan
+     * dan cabang yang sama dengan baris laporan. Null bila start_date tidak diisi.
      */
-    private function runningBalanceSelectSql(?string $startDate): string
+    private function openingBalanceQuery(FormRequest $request, ?int $companyId): ?QueryBuilder
+    {
+        if (! $request->filled('start_date')) {
+            return null;
+        }
+
+        $query = DB::table('customer_invoices as prior')
+            ->selectRaw('SUM(prior.amount_due)')
+            ->whereColumn('prior.customer_id', 'ci.customer_id')
+            ->whereIn('prior.status', ['sent', 'partially_paid', 'overdue'])
+            ->where('prior.amount_due', '>', 0)
+            ->where('prior.invoice_date', '<', $request->string('start_date')->toString());
+
+        CompanyQueryScope::applyColumn($query, 'prior.company_id', $companyId);
+
+        if (($branchId = $request->integer('branch_id')) > 0) {
+            $query->where('prior.branch_id', $branchId);
+        }
+
+        return $query;
+    }
+
+    /**
+     * Saldo berjalan per customer, dengan saldo awal (bila ada) sebagai titik awal.
+     */
+    private function runningBalanceSelectSql(?QueryBuilder $opening): string
     {
         $window = 'SUM(ci.amount_due) OVER (
             PARTITION BY ci.customer_id
@@ -119,19 +148,10 @@ class IndexCustomerStatementReportAction
             ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
         )';
 
-        if ($startDate === null) {
+        if ($opening === null) {
             return $window . ' as running_balance';
         }
 
-        $opening = 'COALESCE((
-            SELECT SUM(prior.amount_due)
-            FROM customer_invoices AS prior
-            WHERE prior.customer_id = ci.customer_id
-              AND prior.status IN (\'sent\', \'partially_paid\', \'overdue\')
-              AND prior.amount_due > 0
-              AND prior.invoice_date < ?
-        ), 0)';
-
-        return $opening . ' + ' . $window . ' as running_balance';
+        return 'COALESCE((' . $opening->toSql() . '), 0) + ' . $window . ' as running_balance';
     }
 }

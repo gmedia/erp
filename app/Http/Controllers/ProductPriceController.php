@@ -5,12 +5,15 @@ namespace App\Http\Controllers;
 use App\Actions\ProductPrices\ResolveProductPriceAction;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\ProductPrices\StoreProductPriceRequest;
 use App\Http\Requests\ProductPrices\UpdateProductPriceRequest;
 use App\Http\Resources\ProductPriceResource;
 use App\Models\Product;
 use App\Models\ProductPrice;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -22,11 +25,14 @@ use Illuminate\Support\Carbon;
  * - User ber-scope cabang hanya melihat dan mengelola baris cabangnya sendiri.
  * - Baris global (branch_id null) dan cabang lain tidak boleh diubah user ber-scope.
  * - User `view_all_branches` atau tanpa cabang tetap mengelola semua cabang dan aturan global.
+ *
+ * Semuanya di dalam perusahaan aktif (ResolvesCompanyScope), termasuk baris global.
  */
 class ProductPriceController extends Controller
 {
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     public function index(Request $request): JsonResponse
     {
@@ -34,6 +40,7 @@ class ProductPriceController extends Controller
         $scopedBranchId = $this->resolveBranchScope(null);
 
         $prices = ProductPrice::query()
+            ->tap(fn (Builder $q) => CompanyQueryScope::apply($q, $this->activeCompanyId($request)))
             ->with(['product', 'customerCategory', 'branch'])
             ->when($request->filled('id'), fn ($q) => $q->whereKey($request->integer('id')))
             ->when($request->filled('search'), function ($q) use ($request) {
@@ -49,7 +56,7 @@ class ProductPriceController extends Controller
             ->when($scopedBranchId !== null, fn ($q) => $q->where(function ($inner) use ($scopedBranchId) {
                 $inner->whereNull('branch_id')->orWhere('branch_id', $scopedBranchId);
             }))
-            ->when($scopedBranchId === null && $request->integer('branch_id'), fn ($q, $id) => $q->where('branch_id', $id))
+            ->when($scopedBranchId === null ? $request->integer('branch_id') : null, fn ($q, $id) => $q->where('branch_id', $id))
             ->when($request->filled('is_active'), fn ($q) => $q->where('is_active', $request->boolean('is_active')))
             ->orderBy('product_id')
             ->orderByDesc('effective_from')
@@ -62,6 +69,7 @@ class ProductPriceController extends Controller
     public function store(StoreProductPriceRequest $request): JsonResponse
     {
         $validated = $request->validated();
+        $this->stampActiveCompany($request, $validated);
         $this->ensureProductPriceBranchWritable($validated['branch_id'] ?? null);
 
         $price = ProductPrice::create($validated);
@@ -109,6 +117,9 @@ class ProductPriceController extends Controller
      */
     public function resolve(Request $request, ResolveProductPriceAction $action): JsonResponse
     {
+        // Middleware hanya memeriksa payload tulis; di endpoint baca ini id datang dari query.
+        $this->ensurePayloadInCompanyScope($request, $request->all());
+
         $validated = $request->validate([
             'product_id' => ['required', 'integer', 'exists:products,id'],
             'customer_category_id' => ['nullable', 'integer', 'exists:customer_categories,id'],
@@ -139,6 +150,13 @@ class ProductPriceController extends Controller
         );
 
         return response()->json(['data' => $result]);
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'product_id' => Product::class,
+        ];
     }
 
     /**

@@ -25,7 +25,7 @@ class UpdateTaxRuleRequest extends AuthorizedFormRequest
 
         return [
             'tax_group_id' => ['sometimes', 'required', 'integer', 'exists:tax_groups,id'],
-            'code' => ['sometimes', 'required', 'string', 'max:64', 'unique:tax_rules,code,' . $rule->id],
+            'code' => ['sometimes', 'required', 'string', 'max:64', StoreTaxRuleRequest::uniqueCodeRule($this)->ignore($rule->id)],
             'name' => ['sometimes', 'required', 'string', 'max:150'],
             'tax_type' => ['sometimes', 'required', 'string', 'in:' . implode(',', StoreTaxRuleRequest::TAX_TYPES)],
             'tax_object_code' => ['sometimes', 'nullable', 'string', 'max:32'],

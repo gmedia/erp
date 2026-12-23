@@ -87,6 +87,9 @@ class AssetStocktakeItem extends Model
         'checked_by' => 'integer',
     ];
 
+    /**
+     * @return BelongsTo<AssetStocktake, $this>
+     */
     public function stocktake(): BelongsTo
     {
         return $this->belongsTo(AssetStocktake::class, 'asset_stocktake_id');

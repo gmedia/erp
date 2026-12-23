@@ -16,9 +16,9 @@ class IndexInventoryStocktakesAction
         private InventoryStocktakeFilterService $filterService
     ) {}
 
-    public function execute(IndexInventoryStocktakeRequest $request): LengthAwarePaginator
+    public function execute(IndexInventoryStocktakeRequest $request, ?int $companyId = null): LengthAwarePaginator
     {
-        $query = InventoryStocktake::query()->with(['warehouse', 'productCategory']);
+        $query = InventoryStocktake::query()->with(['warehouse', 'productCategory'])->forCompany($companyId);
 
         return $this->handleIndexRequest(
             $request,

@@ -18,6 +18,11 @@ use App\Http\Requests\SupplierReturns\StoreSupplierReturnRequest;
 use App\Http\Requests\SupplierReturns\UpdateSupplierReturnRequest;
 use App\Http\Resources\SupplierReturns\SupplierReturnCollection;
 use App\Http\Resources\SupplierReturns\SupplierReturnResource;
+use App\Models\GoodsReceipt;
+use App\Models\GoodsReceiptItem;
+use App\Models\Product;
+use App\Models\PurchaseOrder;
+use App\Models\Supplier;
 use App\Models\SupplierReturn;
 use App\Services\StockPostingService;
 use Illuminate\Http\JsonResponse;
@@ -264,6 +269,17 @@ class SupplierReturnController extends Controller
     public function export(ExportSupplierReturnRequest $request, ExportSupplierReturnsAction $action): JsonResponse
     {
         return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'supplier_id' => Supplier::class,
+            'purchase_order_id' => PurchaseOrder::class,
+            'goods_receipt_id' => GoodsReceipt::class,
+            'items.*.goods_receipt_item_id' => GoodsReceiptItem::class,
+            'items.*.product_id' => Product::class,
+        ];
     }
 
     /**

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Contracts\HasOwningCompany;
+use App\Models\Concerns\DerivesCompanyFromRelation;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -24,8 +26,10 @@ use Illuminate\Support\Carbon;
  *
  * @mixin \Eloquent
  */
-class BomRoutingOperation extends Model
+class BomRoutingOperation extends Model implements HasOwningCompany
 {
+    use DerivesCompanyFromRelation;
+
     /**
      * @var list<string>
      */
@@ -56,5 +60,10 @@ class BomRoutingOperation extends Model
     public function workCenter(): BelongsTo
     {
         return $this->belongsTo(WorkCenter::class);
+    }
+
+    protected function companyOwnerRelation(): string
+    {
+        return 'routing';
     }
 }

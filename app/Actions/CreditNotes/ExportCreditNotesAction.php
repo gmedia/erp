@@ -14,12 +14,16 @@ class ExportCreditNotesAction extends ConfiguredTransactionExportAction
     {
         return [
             'search' => null,
-            'customer' => null,
-            'branch' => null,
+            'customer_id' => null,
+            'customer_invoice_id' => null,
+            'branch_id' => null,
+            'fiscal_year_id' => null,
             'reason' => null,
             'status' => null,
             'credit_note_date_from' => null,
             'credit_note_date_to' => null,
+            'grand_total_min' => null,
+            'grand_total_max' => null,
             'sort_by' => 'created_at',
             'sort_direction' => 'desc',
         ];

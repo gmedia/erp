@@ -23,6 +23,8 @@ use App\Http\Resources\ApPayments\ApPaymentResource;
 use App\Models\ApDisbursementBatch;
 use App\Models\ApDisbursementBatchItem;
 use App\Models\ApPayment;
+use App\Models\Supplier;
+use App\Models\SupplierBill;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
@@ -237,6 +239,14 @@ class ApPaymentController extends Controller
             'creator',
             'confirmer',
             'allocations.supplierBill',
+        ];
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'supplier_id' => Supplier::class,
+            'allocations.*.supplier_bill_id' => SupplierBill::class,
         ];
     }
 }

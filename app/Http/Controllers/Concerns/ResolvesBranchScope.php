@@ -111,14 +111,14 @@ trait ResolvesBranchScope
 
     /**
      * Export counterpart of {@see applyBranchScopeToQuery()}: writes the resolved
-     * scope into the validated filter array under the export's `branch` key.
+     * scope into the validated filter array under the same `branch_id` key.
      *
      * @param  array<string, mixed>  $validated
      * @return array<string, mixed>
      */
     protected function scopeExportBranchFilter(array $validated): array
     {
-        $validated['branch'] = $this->resolveBranchScope(
+        $validated['branch_id'] = $this->resolveBranchScope(
             isset($validated['branch_id']) ? (int) $validated['branch_id'] : null,
         );
 

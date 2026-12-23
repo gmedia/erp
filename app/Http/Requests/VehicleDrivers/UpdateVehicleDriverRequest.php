@@ -15,6 +15,7 @@ class UpdateVehicleDriverRequest extends AuthorizedFormRequest
         return [
             'employee_id' => [
                 'required',
+                'integer',
                 'exists:employees,id',
                 Rule::unique('vehicle_drivers', 'employee_id')->ignore($this->route('vehicle_driver')),
             ],

@@ -7,6 +7,21 @@ use App\Exports\BankReconciliationExport;
 
 class ExportBankReconciliationsAction extends ConfiguredTransactionExportAction
 {
+    /**
+     * @return array<string, mixed>
+     */
+    protected function filterDefaults(): array
+    {
+        return [
+            'search' => null,
+            'status' => null,
+            'account_id' => null,
+            'fiscal_year_id' => null,
+            'date_from' => null,
+            'date_to' => null,
+        ];
+    }
+
     protected function filenamePrefix(): string
     {
         return 'bank_reconciliations';

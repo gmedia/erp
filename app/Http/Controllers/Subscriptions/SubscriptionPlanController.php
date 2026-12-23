@@ -10,6 +10,8 @@ use App\Http\Requests\Subscriptions\ListSubscriptionPlansRequest;
 use App\Http\Requests\Subscriptions\PreviewSubscriptionPlanPriceRequest;
 use App\Http\Requests\Subscriptions\SaveSubscriptionPlanRequest;
 use App\Http\Resources\Subscriptions\SubscriptionPlanResource;
+use App\Models\Customer;
+use App\Models\Product;
 use App\Models\SubscriptionPlan;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\QueryException;
@@ -114,6 +116,9 @@ class SubscriptionPlanController extends Controller
         SubscriptionPlan $subscriptionPlan,
         PreviewSubscriptionPlanPriceAction $action,
     ): JsonResponse {
+        // Middleware hanya memeriksa payload tulis; di endpoint baca ini pelanggan datang dari query.
+        $this->ensurePayloadInCompanyScope($request, $request->all());
+
         $validated = $request->validated();
 
         $result = $action->execute(
@@ -125,6 +130,14 @@ class SubscriptionPlanController extends Controller
         );
 
         return response()->json(['data' => $result]);
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'customer_id' => Customer::class,
+            'product_id' => Product::class,
+        ];
     }
 
     private function inUseResponse(): JsonResponse

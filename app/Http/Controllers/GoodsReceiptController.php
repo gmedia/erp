@@ -25,8 +25,11 @@ use App\Http\Requests\GoodsReceipts\StoreGoodsReceiptRequest;
 use App\Http\Requests\GoodsReceipts\UpdateGoodsReceiptRequest;
 use App\Http\Resources\GoodsReceipts\GoodsReceiptCollection;
 use App\Http\Resources\GoodsReceipts\GoodsReceiptResource;
+use App\Models\Employee;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptItem;
+use App\Models\Product;
+use App\Models\PurchaseOrder;
 use App\Models\SupplierBill;
 use App\Models\SupplierBillItem;
 use App\Models\SupplierReturn;
@@ -315,6 +318,15 @@ class GoodsReceiptController extends Controller
             'creator',
             'items.product',
             'items.unit',
+        ];
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'purchase_order_id' => PurchaseOrder::class,
+            'received_by' => Employee::class,
+            'items.*.product_id' => Product::class,
         ];
     }
 

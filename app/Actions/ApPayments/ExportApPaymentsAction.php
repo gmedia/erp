@@ -17,13 +17,17 @@ class ExportApPaymentsAction extends ConfiguredTransactionExportAction
     {
         return [
             'search' => null,
-            'supplier' => null,
-            'branch' => null,
+            'supplier_id' => null,
+            'branch_id' => null,
+            'fiscal_year_id' => null,
+            'bank_account_id' => null,
             'status' => null,
             'payment_method' => null,
             'currency' => null,
             'payment_date_from' => null,
             'payment_date_to' => null,
+            'total_amount_min' => null,
+            'total_amount_max' => null,
             'sort_by' => 'created_at',
             'sort_direction' => 'desc',
         ];

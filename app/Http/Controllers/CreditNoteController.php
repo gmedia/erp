@@ -20,7 +20,9 @@ use App\Http\Requests\CreditNotes\UpdateCreditNoteRequest;
 use App\Http\Resources\CreditNotes\CreditNoteCollection;
 use App\Http\Resources\CreditNotes\CreditNoteResource;
 use App\Models\CreditNote;
+use App\Models\Customer;
 use App\Models\CustomerInvoice;
+use App\Models\Product;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
@@ -218,6 +220,15 @@ class CreditNoteController extends Controller
         return [
             'customer', 'customerInvoice', 'branch', 'department', 'fiscalYear',
             'creator', 'confirmer', 'items.product', 'items.account',
+        ];
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'customer_id' => Customer::class,
+            'customer_invoice_id' => CustomerInvoice::class,
+            'items.*.product_id' => Product::class,
         ];
     }
 }

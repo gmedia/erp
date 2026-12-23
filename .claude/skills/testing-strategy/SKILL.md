@@ -108,7 +108,7 @@ $this->assertTrue($validator->fails());
 | View | Click actions → View, verify detail |
 | Edit | Click actions → Edit, modify, save, verify |
 | Export | Click export, download file, verify columns via ExcelJS |
-| Checkbox | Body checkbox visible, header checkbox NOT visible |
+| Checkbox | Body checkbox visible, exactly one header select-all checkbox visible |
 | Sorting | Click all sortable column headers |
 | Delete | Click actions → Delete, confirm, item gone |
 
@@ -119,10 +119,16 @@ $this->assertTrue($validator->fails());
 Untuk test yang butuh seluruh data demo (mis. invariant integritas), gunakan trait `Tests\Concerns\RefreshDatabaseSeededOnce`:
 
 ```php
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
+use Tests\Concerns\RefreshDatabaseSeededOnce;
+
 uses(RefreshDatabaseSeededOnce::class)->group('demo-integrity');
+
+// Tanpa reset ini, berkas test berikutnya mulai dengan baris demo.
+afterAll(fn () => RefreshDatabaseState::$migrated = false);
 ```
 
-Trait ini men-seed `DatabaseSeeder` **sekali per proses** (bukan per test) di luar transaksi test, lalu membungkus tiap test dengan transaksi rollback. Jangan memakai `RefreshDatabase` + `$this->seed()` di `beforeEach` untuk suite baca-saja karena seed penuh akan diulang di setiap test.
+Trait ini men-seed `DatabaseSeeder` **sekali per berkas test** (bukan per test dan bukan per proses, karena properti static trait tidak dibagi antar class) di luar transaksi test, lalu membungkus tiap test dengan transaksi rollback. Jangan memakai `RefreshDatabase` + `$this->seed()` di `beforeEach` untuk suite baca-saja karena seed penuh akan diulang di setiap test.
 
 ---
 

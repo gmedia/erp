@@ -148,7 +148,7 @@ function vendorPortalWorld(string $label = 'A', ?Company $company = null, ?Branc
         'name' => 'Gudang ' . $label,
     ]);
 
-    $product = Product::factory()->create();
+    $product = Product::factory()->create(['branch_id' => $branch->id]);
 
     return [
         'company' => $company,

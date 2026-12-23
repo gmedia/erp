@@ -16,9 +16,9 @@ class IndexAssetStocktakesAction
         private AssetStocktakeFilterService $filterService
     ) {}
 
-    public function execute(IndexAssetStocktakeRequest $request): LengthAwarePaginator
+    public function execute(IndexAssetStocktakeRequest $request, ?int $companyId = null): LengthAwarePaginator
     {
-        $query = AssetStocktake::query()->with(['branch', 'createdBy']);
+        $query = AssetStocktake::query()->with(['branch', 'createdBy'])->forCompany($companyId);
 
         return $this->handleSearchOrPrimaryIndexRequest(
             $request,

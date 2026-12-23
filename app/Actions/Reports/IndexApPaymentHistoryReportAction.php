@@ -5,6 +5,7 @@ namespace App\Actions\Reports;
 use App\Actions\Reports\Concerns\HandlesReportQuery;
 use App\Actions\Reports\Concerns\SumsReportTotals;
 use App\Models\ApPayment;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -15,9 +16,9 @@ class IndexApPaymentHistoryReportAction
     use HandlesReportQuery;
     use SumsReportTotals;
 
-    public function execute(FormRequest $request): LengthAwarePaginator|Collection
+    public function execute(FormRequest $request, ?int $companyId = null): LengthAwarePaginator|Collection
     {
-        $query = $this->buildFilteredQuery($request);
+        $query = $this->buildFilteredQuery($request, $companyId);
 
         $sortBy = $request->string('sort_by', 'payment_date')->toString();
         $sortDirection = $request->string('sort_direction', 'desc')->toString();
@@ -42,16 +43,16 @@ class IndexApPaymentHistoryReportAction
      *
      * @return array{as_of_date: string, totals: array<string, string>}
      */
-    public function summarize(FormRequest $request): array
+    public function summarize(FormRequest $request, ?int $companyId = null): array
     {
-        return $this->buildReportSummary($this->buildFilteredQuery($request), [
+        return $this->buildReportSummary($this->buildFilteredQuery($request, $companyId), [
             'total_amount',
             'total_allocated',
             'total_unallocated',
         ]);
     }
 
-    private function buildFilteredQuery(FormRequest $request): Builder
+    private function buildFilteredQuery(FormRequest $request, ?int $companyId): Builder
     {
         $query = ApPayment::query()
             ->from('ap_payments as ap')
@@ -84,6 +85,7 @@ class IndexApPaymentHistoryReportAction
                 'payment_date' => 'date',
             ]);
 
+        CompanyQueryScope::applyColumn($query, 'ap.company_id', $companyId);
         $this->applyIntegerFilter($request, $query, 'supplier_id', 'ap.supplier_id');
         $this->applyIntegerFilter($request, $query, 'branch_id', 'ap.branch_id');
         $this->applyStringFilter($request, $query, 'payment_method', 'ap.payment_method');

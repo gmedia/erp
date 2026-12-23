@@ -31,7 +31,7 @@ describe('Employee API Endpoints', function () {
         $department = Department::factory()->create();
         $position = Position::factory()->create();
         $branch = Branch::factory()->create();
-        $company = Company::factory()->create();
+        $company = Company::query()->orderByDesc('is_default')->orderBy('id')->firstOrFail();
 
         // Give the beforeEach user's employee a currentEmployment so it doesn't break structure assertions
         Employment::factory()->create([
@@ -120,7 +120,7 @@ describe('Employee API Endpoints', function () {
         $marketing = Department::factory()->create(['name' => 'Marketing']);
         $sales = Department::factory()->create(['name' => 'Sales']);
 
-        $company = Company::factory()->create();
+        $company = Company::query()->orderByDesc('is_default')->orderBy('id')->firstOrFail();
 
         Employee::factory()->afterCreating(function (Employee $e) use ($engineering, $company) {
             $e->employments()->delete();
@@ -225,7 +225,7 @@ describe('Employee API Endpoints', function () {
     });
 
     test('store creates employee with valid data and returns 201 status', function () {
-        $company = Company::factory()->create();
+        $company = Company::query()->orderByDesc('is_default')->orderBy('id')->firstOrFail();
         $department = Department::factory()->create();
         $position = Position::factory()->create();
         $branch = Branch::factory()->create();
@@ -305,7 +305,7 @@ describe('Employee API Endpoints', function () {
 
     test('store validates unique email constraint', function () {
         Employee::factory()->create(['email' => 'existing@example.com']);
-        $company = Company::factory()->create();
+        $company = Company::query()->orderByDesc('is_default')->orderBy('id')->firstOrFail();
         $department = Department::factory()->create();
         $position = Position::factory()->create();
         $branch = Branch::factory()->create();
@@ -333,7 +333,7 @@ describe('Employee API Endpoints', function () {
         $department = Department::factory()->create();
         $position = Position::factory()->create();
         $branch = Branch::factory()->create();
-        $company = Company::factory()->create();
+        $company = Company::query()->orderByDesc('is_default')->orderBy('id')->firstOrFail();
         $employee = Employee::factory()->create();
 
         Employment::factory()->create([
@@ -398,7 +398,7 @@ describe('Employee API Endpoints', function () {
             'current_employment' => [
                 'position_id' => $newPosition->id,
                 'branch_id' => $newBranch->id,
-                'company_id' => Company::factory()->create()->id,
+                'company_id' => Company::query()->orderByDesc('is_default')->orderBy('id')->value('id'),
                 'hire_date' => '2023-01-01',
             ],
         ];
@@ -476,7 +476,7 @@ describe('Employee API Endpoints', function () {
         $department = Department::factory()->create();
         $position = Position::factory()->create();
         $branch = Branch::factory()->create();
-        $company = Company::factory()->create();
+        $company = Company::query()->orderByDesc('is_default')->orderBy('id')->firstOrFail();
 
         $response = putJson("/api/employees/{$employee->id}", [
             'name' => 'Updated Name',
@@ -555,7 +555,7 @@ describe('Employee API Endpoints', function () {
         $manager = Position::factory()->create(['name' => 'Manager']);
         $branchA = Branch::factory()->create(['name' => 'Branch A']);
         $branchB = Branch::factory()->create(['name' => 'Branch B']);
-        $company = Company::factory()->create();
+        $company = Company::query()->orderByDesc('is_default')->orderBy('id')->firstOrFail();
 
         Employee::factory()
             ->afterCreating(function ($employee) use ($engineering, $developer, $branchA, $company) {
@@ -607,7 +607,7 @@ describe('Employee API Endpoints', function () {
     });
 
     test('index keeps branch_id filter when search is provided (branch-scoped picker lookup)', function () {
-        $company = Company::factory()->create();
+        $company = Company::query()->orderByDesc('is_default')->orderBy('id')->firstOrFail();
         $branchA = Branch::factory()->create(['company_id' => $company->id]);
         $branchB = Branch::factory()->create(['company_id' => $company->id]);
 

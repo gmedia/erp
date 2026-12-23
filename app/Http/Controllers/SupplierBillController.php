@@ -23,6 +23,11 @@ use App\Http\Requests\SupplierBills\StoreSupplierBillRequest;
 use App\Http\Requests\SupplierBills\UpdateSupplierBillRequest;
 use App\Http\Resources\SupplierBills\SupplierBillCollection;
 use App\Http\Resources\SupplierBills\SupplierBillResource;
+use App\Models\GoodsReceipt;
+use App\Models\GoodsReceiptItem;
+use App\Models\Product;
+use App\Models\PurchaseOrder;
+use App\Models\Supplier;
 use App\Models\SupplierBill;
 use App\Models\SupplierBillMatchException;
 use App\Models\ThreeWayMatchPolicy;
@@ -323,6 +328,17 @@ class SupplierBillController extends Controller
             'confirmer',
             'items.product',
             'items.account',
+        ];
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'supplier_id' => Supplier::class,
+            'purchase_order_id' => PurchaseOrder::class,
+            'goods_receipt_id' => GoodsReceipt::class,
+            'items.*.goods_receipt_item_id' => GoodsReceiptItem::class,
+            'items.*.product_id' => Product::class,
         ];
     }
 

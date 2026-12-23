@@ -1,7 +1,9 @@
 <?php
 
 use App\Models\ChunkedUpload;
+use App\Models\Company;
 use App\Models\Employee;
+use App\Models\Employment;
 use App\Models\Permission;
 use App\Models\User;
 use Illuminate\Support\Facades\Storage;
@@ -95,6 +97,23 @@ function createTestUserWithPermissions(array $permissionNames = []): User
         }
         $employee->permissions()->sync($permissions);
     }
+
+    return $user;
+}
+
+/**
+ * Pengguna ber-izin dengan penempatan aktif di $company tanpa cabang, jadi tidak terkena batas cabang.
+ *
+ * @param  array<string>  $permissionNames
+ */
+function createCompanyUser(Company $company, array $permissionNames = []): User
+{
+    $user = createTestUserWithPermissions($permissionNames);
+    Employment::factory()->create([
+        'employee_id' => $user->employee->id,
+        'company_id' => $company->id,
+        'branch_id' => null,
+    ]);
 
     return $user;
 }

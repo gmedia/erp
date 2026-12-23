@@ -3,10 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Users\SyncUserForEmployeeAction;
+use App\Domain\Company\CompanyScopeResolver;
+use App\Http\Controllers\Concerns\GuardsRouteEmployee;
 use App\Http\Requests\Users\UpdateUserRequest;
 use App\Http\Resources\Users\UserResource;
 use App\Models\Employee;
 use App\Models\User;
+use App\Support\Company\EmployeeCompanyQueryScope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -17,12 +21,15 @@ use Illuminate\Http\Request;
  */
 class UserController extends Controller
 {
+    use GuardsRouteEmployee;
+
     /**
      * Get users for API dropdowns
      */
     public function apiIndex(Request $request): JsonResponse
     {
         $query = User::query();
+        $this->limitToActiveCompany($query, $request);
 
         $id = $request->query('id');
 
@@ -57,6 +64,7 @@ class UserController extends Controller
         $perPage = min(max((int) $request->integer('per_page', 15), 1), 100);
 
         $query = User::query()->with('employee:id,ulid,name,user_id');
+        $this->limitToActiveCompany($query, $request);
 
         if ($search = trim((string) $request->input('search', ''))) {
             $query->where(function ($q) use ($search) {
@@ -73,8 +81,12 @@ class UserController extends Controller
     /**
      * Get a single user for API dropdowns
      */
-    public function apiShow(User $user): JsonResponse
+    public function apiShow(Request $request, User $user): JsonResponse
     {
+        $visible = User::query()->whereKey($user->getKey());
+        $this->limitToActiveCompany($visible, $request);
+        abort_unless($visible->exists(), 404);
+
         return response()->json([
             'data' => [
                 'id' => $user->id,
@@ -117,5 +129,34 @@ class UserController extends Controller
             'message' => __('user_api.updated'),
             'user' => new UserResource($user),
         ]);
+    }
+
+    /**
+     * Akun tanpa karyawan dianggap milik perusahaan default. Pemegang `view_all_companies` tetap melihat semua
+     * akun, karena approver bisa berasal dari perusahaan lain dalam grup.
+     *
+     * @param  Builder<User>  $users
+     */
+    private function limitToActiveCompany(Builder $users, Request $request): void
+    {
+        $companies = app(CompanyScopeResolver::class);
+
+        if ($companies->userCanViewAllCompanies($request->user())) {
+            return;
+        }
+
+        $companyId = $this->activeCompanyId($request);
+        $isDefaultCompany = $companyId === $companies->defaultCompanyId();
+
+        $users->where(function (Builder $scope) use ($companyId, $isDefaultCompany): void {
+            $scope->whereHas(
+                'employee',
+                fn (Builder $employee) => EmployeeCompanyQueryScope::apply($employee, $companyId),
+            );
+
+            if ($isDefaultCompany) {
+                $scope->orWhereDoesntHave('employee');
+            }
+        });
     }
 }

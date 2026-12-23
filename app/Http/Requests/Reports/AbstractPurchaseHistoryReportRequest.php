@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests\Reports;
 
+use App\Http\Requests\Reports\Concerns\ForcesBranchScopeOnReportRequest;
 use Illuminate\Validation\Rule;
 
 abstract class AbstractPurchaseHistoryReportRequest extends AbstractReportRequest
 {
+    use ForcesBranchScopeOnReportRequest;
+
     protected function purchaseHistoryRules(): array
     {
         return array_merge(
@@ -26,6 +29,7 @@ abstract class AbstractPurchaseHistoryReportRequest extends AbstractReportReques
                         'closed',
                     ]),
                 ],
+                'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             ],
             $this->dateRangeRules(),
             $this->sortByEnumRules([

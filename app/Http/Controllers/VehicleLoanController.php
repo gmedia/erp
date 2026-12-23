@@ -12,6 +12,7 @@ use App\Actions\VehicleLoans\StoreVehicleLoanReturnAction;
 use App\Actions\VehicleLoans\SubmitVehicleLoanAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\VehicleLoans\ExportVehicleLoansRequest;
 use App\Http\Requests\VehicleLoans\HandoverVehicleLoanKeyRequest;
 use App\Http\Requests\VehicleLoans\IndexVehicleLoanRequest;
@@ -26,6 +27,8 @@ use App\Models\VehicleDriver;
 use App\Models\VehicleLoan;
 use App\Models\VehicleLoanPickup;
 use App\Models\VehicleUnit;
+use App\Support\Company\CompanyQueryScope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -38,10 +41,12 @@ use InvalidArgumentException;
 class VehicleLoanController extends Controller
 {
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
 
     public function index(IndexVehicleLoanRequest $request): AnonymousResourceCollection
     {
         $query = VehicleLoan::query()
+            ->tap(fn (Builder $q) => CompanyQueryScope::apply($q, $this->activeCompanyId($request)))
             ->with(['requester', 'department', 'driver.employee', 'vehicleUnit.asset', 'pickup', 'returns'])
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')))
             ->when(
@@ -64,13 +69,22 @@ class VehicleLoanController extends Controller
 
     public function store(StoreVehicleLoanRequest $request, GenerateVehicleLoanCodeAction $generateCode): JsonResponse
     {
+        $companyId = $this->activeCompanyId($request);
+        $employment = Auth::user()?->employee?->currentEmployment;
+        $branchId = $employment?->branch_id;
+
+        // Pemegang view_all_companies bisa meminjam di perusahaan lain; cabang penempatannya tidak ikut ke sana.
+        if ($branchId !== null && $this->branchCompanyId($branchId) !== $companyId) {
+            $branchId = null;
+        }
+
         $loan = DB::transaction(fn () => VehicleLoan::create([
             ...$request->validated(),
             'code' => $generateCode->execute(now()),
             'requester_id' => Auth::id(),
-            'department_id' => Auth::user()?->employee?->currentEmployment?->department_id,
-            'branch_id' => Auth::user()?->employee?->currentEmployment?->branch_id,
-            'company_id' => Auth::user()?->employee?->currentEmployment?->company_id,
+            'department_id' => $employment?->department_id,
+            'branch_id' => $branchId,
+            'company_id' => $companyId,
             'status' => 'draft',
         ]));
 
@@ -121,10 +135,13 @@ class VehicleLoanController extends Controller
         return response()->json(['message' => __('vehicle_loan_api.cancelled')]);
     }
 
-    public function assignmentOptions(): JsonResponse
+    public function assignmentOptions(Request $request): JsonResponse
     {
+        $companyId = $this->activeCompanyId($request);
+
         return response()->json([
             'drivers' => VehicleDriver::query()
+                ->forCompany($companyId)
                 ->where('is_active', true)
                 ->with('employee')
                 ->orderBy('id')
@@ -135,6 +152,7 @@ class VehicleLoanController extends Controller
                     'license_expiry' => $driver->license_expiry?->toDateString(),
                 ]),
             'units' => VehicleUnit::query()
+                ->forCompany($companyId)
                 ->where('is_active', true)
                 ->with('asset')
                 ->orderBy('id')
@@ -163,7 +181,7 @@ class VehicleLoanController extends Controller
         ExportVehicleLoansRequest $request,
         ExportVehicleLoansAction $action,
     ): JsonResponse {
-        return $action->execute($request);
+        return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
     }
 
     public function submit(
@@ -200,7 +218,9 @@ class VehicleLoanController extends Controller
 
     public function my(Request $request, ListMyVehicleLoansAction $action): AnonymousResourceCollection
     {
-        return VehicleLoanResource::collection($action->execute($request->user()));
+        return VehicleLoanResource::collection(
+            $action->execute($request->user(), companyId: $this->activeCompanyId($request)),
+        );
     }
 
     public function securityQueue(Request $request): AnonymousResourceCollection
@@ -208,6 +228,7 @@ class VehicleLoanController extends Controller
         $branchId = $this->resolveBranchFromRequest($request);
 
         $query = VehicleLoan::whereIn('status', ['approved', 'pickup_done'])
+            ->tap(fn (Builder $q) => CompanyQueryScope::apply($q, $this->activeCompanyId($request)))
             ->with([
                 'requester',
                 'department',
@@ -236,6 +257,7 @@ class VehicleLoanController extends Controller
     public function pickupQueue(Request $request): AnonymousResourceCollection
     {
         $query = VehicleLoan::query()
+            ->tap(fn (Builder $q) => CompanyQueryScope::apply($q, $this->activeCompanyId($request)))
             ->with(['requester', 'department', 'driver.employee', 'vehicleUnit.asset', 'pickup'])
             ->where('requester_id', Auth::id())
             ->where('status', 'approved')
@@ -281,6 +303,14 @@ class VehicleLoanController extends Controller
         $return = $this->businessRule(fn () => $action->execute($vehicleLoanPickup, $request->validated()));
 
         return response()->json($return, 201);
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'driver_id' => VehicleDriver::class,
+            'vehicle_unit_id' => VehicleUnit::class,
+        ];
     }
 
     /**

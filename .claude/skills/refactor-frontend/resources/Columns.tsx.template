@@ -19,7 +19,7 @@ import { {{Feature}} } from '@/types/entity';
  * ATURAN KONSISTENSI (wajib diikuti):
  *
  * 1. WAJIB gunakan createSelectColumn() — JANGAN buat custom select
- *    createSelectColumn() sengaja TIDAK punya header checkbox
+ *    createSelectColumn() sudah punya header checkbox select-all, yang dicek E2E test
  *
  * 2. WAJIB gunakan createActionsColumn() — JANGAN buat custom icon buttons
  *    createActionsColumn() menggunakan dropdown menu (View, Edit, Delete)
@@ -35,7 +35,7 @@ import { {{Feature}} } from '@/types/entity';
  */
 
 export const {{feature}}Columns: ColumnDef<{{Feature}}>[] = [
-    // 1. Select checkbox (NO header checkbox)
+    // 1. Select checkbox (termasuk header select-all)
     createSelectColumn<{{Feature}}>(),
 
     // 2. Kolom teks sortable

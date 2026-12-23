@@ -20,6 +20,8 @@ use App\Http\Requests\StockAdjustments\StoreStockAdjustmentRequest;
 use App\Http\Requests\StockAdjustments\UpdateStockAdjustmentRequest;
 use App\Http\Resources\StockAdjustments\StockAdjustmentCollection;
 use App\Http\Resources\StockAdjustments\StockAdjustmentResource;
+use App\Models\InventoryStocktake;
+use App\Models\Product;
 use App\Models\StockAdjustment;
 use App\Services\StockPostingService;
 use Illuminate\Database\Eloquent\Model;
@@ -207,6 +209,14 @@ class StockAdjustmentController extends Controller
     protected function resourceRelations(): array
     {
         return ['warehouse', 'inventoryStocktake', 'journalEntry', 'items.product', 'items.unit'];
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'inventory_stocktake_id' => InventoryStocktake::class,
+            'items.*.product_id' => Product::class,
+        ];
     }
 
     /**

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Contracts\HasOwningCompany;
+use App\Models\Concerns\DerivesCompanyFromRelation;
 use Database\Factories\GoodsReceiptItemFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -49,10 +51,10 @@ use Illuminate\Support\Carbon;
  *
  * @mixin \Eloquent
  */
-class GoodsReceiptItem extends Model
+class GoodsReceiptItem extends Model implements HasOwningCompany
 {
     /** @use HasFactory<GoodsReceiptItemFactory> */
-    use HasFactory;
+    use DerivesCompanyFromRelation, HasFactory;
 
     /**
      * The attributes that are mass assignable.
@@ -115,5 +117,10 @@ class GoodsReceiptItem extends Model
     public function warehouseBin(): BelongsTo
     {
         return $this->belongsTo(WarehouseBin::class);
+    }
+
+    protected function companyOwnerRelation(): string
+    {
+        return 'goodsReceipt';
     }
 }

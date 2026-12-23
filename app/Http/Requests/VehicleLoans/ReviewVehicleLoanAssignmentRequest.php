@@ -12,8 +12,9 @@ class ReviewVehicleLoanAssignmentRequest extends AuthorizedFormRequest
     public function rules(): array
     {
         return [
-            'driver_id' => ['nullable', 'exists:vehicle_drivers,id'],
-            'vehicle_unit_id' => ['nullable', 'exists:vehicle_units,id'],
+            // `integer` wajib: tanpa itu "05" lolos `exists` tetapi tidak dikenali pemeriksaan perusahaan di controller.
+            'driver_id' => ['nullable', 'integer', 'exists:vehicle_drivers,id'],
+            'vehicle_unit_id' => ['nullable', 'integer', 'exists:vehicle_units,id'],
             'review_notes' => ['nullable', 'string', 'max:1000'],
         ];
     }

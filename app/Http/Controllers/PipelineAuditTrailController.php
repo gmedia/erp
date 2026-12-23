@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\PipelineAuditTrail\ExportPipelineAuditTrailAction;
 use App\Actions\PipelineAuditTrail\IndexPipelineAuditTrailAction;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\PipelineAuditTrail\ExportPipelineAuditTrailRequest;
 use App\Http\Requests\PipelineAuditTrail\IndexPipelineAuditTrailRequest;
 use App\Http\Resources\PipelineAuditTrail\PipelineAuditTrailCollection;
@@ -11,6 +12,8 @@ use Illuminate\Http\JsonResponse;
 
 class PipelineAuditTrailController extends Controller
 {
+    use ResolvesCompanyScope;
+
     /**
      * Display the Pipeline Audit Trail page.
      */
@@ -18,7 +21,7 @@ class PipelineAuditTrailController extends Controller
         IndexPipelineAuditTrailRequest $request,
         IndexPipelineAuditTrailAction $action
     ): PipelineAuditTrailCollection {
-        $logs = $action->execute($request);
+        $logs = $action->execute($request, $this->activeCompanyId($request));
 
         return new PipelineAuditTrailCollection($logs);
     }
@@ -30,6 +33,6 @@ class PipelineAuditTrailController extends Controller
         ExportPipelineAuditTrailRequest $request,
         ExportPipelineAuditTrailAction $action
     ): JsonResponse {
-        return $action->execute($request);
+        return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
     }
 }

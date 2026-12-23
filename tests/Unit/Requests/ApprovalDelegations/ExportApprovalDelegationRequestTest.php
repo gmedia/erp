@@ -16,9 +16,11 @@ test('rules returns correct validation rules', function () {
 
     expect($request->rules())->toBe([
         'search' => ['nullable', 'string'],
-        'delegator' => ['nullable', 'exists:users,id'],
-        'delegate' => ['nullable', 'exists:users,id'],
+        'delegator_user_id' => ['nullable', 'exists:users,id'],
+        'delegate_user_id' => ['nullable', 'exists:users,id'],
         'is_active' => ['nullable', 'string', 'in:true,false,1,0'],
+        'start_date_from' => ['nullable', 'date'],
+        'start_date_to' => ['nullable', 'date'],
         'sort_by' => [
             'nullable',
             'string',

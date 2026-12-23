@@ -13,7 +13,8 @@ abstract class AbstractAssetMaintenanceMutationRequest extends AuthorizedFormReq
     public function rules(): array
     {
         return [
-            'asset_id' => $this->withSometimes(['required', 'exists:assets,id']),
+            // Tanpa `integer`, "05" lolos dari pemeriksaan perusahaan padahal MariaDB membacanya sebagai 5.
+            'asset_id' => $this->withSometimes(['required', 'integer', 'exists:assets,id']),
             'maintenance_type' => $this->withSometimes([
                 'required',
                 'string',
@@ -26,7 +27,7 @@ abstract class AbstractAssetMaintenanceMutationRequest extends AuthorizedFormReq
             ]),
             'scheduled_at' => $this->withSometimes(['nullable', 'date']),
             'performed_at' => $this->withSometimes(['nullable', 'date']),
-            'supplier_id' => $this->withSometimes(['nullable', 'exists:suppliers,id']),
+            'supplier_id' => $this->withSometimes(['nullable', 'integer', 'exists:suppliers,id']),
             'cost' => $this->withSometimes(['nullable', 'numeric', 'min:0']),
             'notes' => $this->withSometimes(['nullable', 'string']),
         ];

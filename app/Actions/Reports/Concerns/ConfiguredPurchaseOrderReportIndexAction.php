@@ -2,6 +2,7 @@
 
 namespace App\Actions\Reports\Concerns;
 
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -12,9 +13,9 @@ abstract class ConfiguredPurchaseOrderReportIndexAction
     use HandlesReportQuery;
     use SumsReportTotals;
 
-    public function execute(FormRequest $request): LengthAwarePaginator|Collection
+    public function execute(FormRequest $request, ?int $companyId = null): LengthAwarePaginator|Collection
     {
-        $query = $this->buildFilteredQuery($request);
+        $query = $this->buildFilteredQuery($request, $companyId);
 
         $this->applyRequestSorting(
             $request,
@@ -34,10 +35,10 @@ abstract class ConfiguredPurchaseOrderReportIndexAction
      *
      * @return array{as_of_date: string, totals: array<string, string>}
      */
-    public function summarize(FormRequest $request): array
+    public function summarize(FormRequest $request, ?int $companyId = null): array
     {
         return $this->buildReportSummary(
-            $this->buildFilteredQuery($request),
+            $this->buildFilteredQuery($request, $companyId),
             $this->summaryTotalColumns(),
         );
     }
@@ -52,9 +53,11 @@ abstract class ConfiguredPurchaseOrderReportIndexAction
         return [];
     }
 
-    protected function buildFilteredQuery(FormRequest $request): Builder
+    protected function buildFilteredQuery(FormRequest $request, ?int $companyId): Builder
     {
         $query = $this->buildQuery();
+
+        CompanyQueryScope::applyColumn($query, $this->companyColumn(), $companyId);
 
         $this->applyPurchaseOrderReportFilters(
             $request,
@@ -66,12 +69,20 @@ abstract class ConfiguredPurchaseOrderReportIndexAction
             $this->searchColumns(),
         );
 
+        // Dokumen pembelian tidak menyimpan cabang; cabangnya mengikuti gudang.
+        $this->applyIntegerFilter($request, $query, 'branch_id', 'w.branch_id');
+
         $this->applyAdditionalFilters($request, $query);
 
         return $query;
     }
 
     abstract protected function buildQuery(): Builder;
+
+    protected function companyColumn(): string
+    {
+        return 'po.company_id';
+    }
 
     protected function warehouseColumn(): string
     {

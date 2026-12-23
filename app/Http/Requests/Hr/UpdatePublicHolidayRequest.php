@@ -3,7 +3,6 @@
 namespace App\Http\Requests\Hr;
 
 use App\Exceptions\ApiErrorException;
-use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Models\PublicHoliday;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -14,7 +13,6 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class UpdatePublicHolidayRequest extends FormRequest
 {
-    use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
 
     /**
@@ -34,7 +32,7 @@ class UpdatePublicHolidayRequest extends FormRequest
                     throw new NotFoundHttpException;
                 }
             } else {
-                $this->ensureRecordInAllowedBranch($holiday->branch_id, $allowedBranchId);
+                $this->abortUnlessBranchInScope($holiday->branch_id);
             }
         }
 

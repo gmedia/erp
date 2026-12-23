@@ -22,6 +22,8 @@ use App\Http\Resources\ArReceipts\ArReceiptCollection;
 use App\Http\Resources\ArReceipts\ArReceiptResource;
 use App\Models\ArReceipt;
 use App\Models\ArReceiptAllocation;
+use App\Models\Customer;
+use App\Models\CustomerInvoice;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
@@ -237,6 +239,14 @@ class ArReceiptController extends Controller
         return [
             'customer', 'branch', 'fiscalYear', 'bankAccount',
             'creator', 'confirmer', 'allocations.customerInvoice',
+        ];
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'customer_id' => Customer::class,
+            'allocations.*.customer_invoice_id' => CustomerInvoice::class,
         ];
     }
 }
