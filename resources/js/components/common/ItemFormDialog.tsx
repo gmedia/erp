@@ -44,6 +44,7 @@ interface ItemEntitySelectFieldProps<TFormValues extends FieldValues> {
     readonly placeholder: string;
     readonly initialId?: string;
     readonly initialLabel?: string;
+    readonly disabled?: boolean;
 }
 
 interface ItemProductUnitFieldsProps<TFormValues extends FieldValues> {
@@ -53,6 +54,7 @@ interface ItemProductUnitFieldsProps<TFormValues extends FieldValues> {
     readonly productInitialLabel?: string;
     readonly unitInitialId?: string;
     readonly unitInitialLabel?: string;
+    readonly disabled?: boolean;
 }
 
 interface ItemNotesFieldProps {
@@ -144,6 +146,7 @@ export function ItemProductSelectField<TFormValues extends FieldValues>({
     placeholder,
     initialId,
     initialLabel,
+    disabled = false,
 }: Readonly<ItemEntitySelectFieldProps<TFormValues>>) {
     return (
         <AsyncSelectField<{ name?: string }>
@@ -153,6 +156,7 @@ export function ItemProductSelectField<TFormValues extends FieldValues>({
             url={url}
             placeholder={placeholder}
             initialLabel={initialLabel}
+            disabled={disabled}
             onItemSelect={(item) => {
                 form.setValue(
                     labelName,
@@ -190,6 +194,7 @@ interface ItemAccountSelectFieldProps<TFormValues extends FieldValues> {
     readonly labelName: Path<TFormValues>;
     readonly initialId?: string;
     readonly initialLabel?: string;
+    readonly disabled?: boolean;
 }
 
 export function ItemAccountSelectField<TFormValues extends FieldValues>({
@@ -199,6 +204,7 @@ export function ItemAccountSelectField<TFormValues extends FieldValues>({
     labelName,
     initialId,
     initialLabel,
+    disabled = false,
 }: Readonly<ItemAccountSelectFieldProps<TFormValues>>) {
     const { t } = useTranslation();
 
@@ -212,6 +218,7 @@ export function ItemAccountSelectField<TFormValues extends FieldValues>({
             labelFn={(account) => `${account.code} - ${account.name}`}
             valueFn={(account) => String(account.id)}
             initialLabel={initialLabel}
+            disabled={disabled}
             onItemSelect={(account) => {
                 form.setValue(
                     labelName,
@@ -233,6 +240,7 @@ export function ItemProductUnitFields<TFormValues extends FieldValues>({
     productInitialLabel,
     unitInitialId,
     unitInitialLabel,
+    disabled = false,
 }: Readonly<ItemProductUnitFieldsProps<TFormValues>>) {
     return (
         <>
@@ -246,6 +254,7 @@ export function ItemProductUnitFields<TFormValues extends FieldValues>({
                 placeholder="Select product"
                 initialId={productInitialId}
                 initialLabel={productInitialLabel}
+                disabled={disabled}
             />
             <ItemUnitSelectField
                 form={form}
@@ -257,6 +266,7 @@ export function ItemProductUnitFields<TFormValues extends FieldValues>({
                 placeholder="Select unit"
                 initialId={unitInitialId}
                 initialLabel={unitInitialLabel}
+                disabled={disabled}
             />
         </>
     );

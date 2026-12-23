@@ -16,8 +16,7 @@ use Illuminate\Validation\ValidationException;
  *
  * Baris pajak menunjuk id baris nota kredit. Bila id itu sudah tidak ada, jurnal memakai `line_total` (termasuk PPN)
  * sebagai nilai retur lalu menambahkan PPN sekali lagi. Nota kredit tidak menyimpan grup pajaknya, jadi grup dan kurs
- * pajak diambil dari baris pajak yang ada, atau dari retur penjualan asalnya bila PPN sempat dihapus dari semua baris.
- * Nota kredit tanpa keduanya (mode legacy) tidak disentuh.
+ * pajak diambil dari baris pajak yang ada. Nota kredit tanpa baris pajak (mode legacy) tidak disentuh.
  *
  * Tidak membuka transaksi: pemanggil wajib membungkusnya bersama pembuatan ulang baris atau posting jurnal.
  */
@@ -37,19 +36,15 @@ class SyncCreditNoteTaxLinesAction
         /** @var TaxDocumentLine|null $previous */
         $previous = $creditNote->taxDocumentLines()->with('taxRule')->orderBy('id')->first();
 
-        $taxGroupId = $previous !== null
-            ? $previous->taxRule->tax_group_id
-            : $creditNote->salesReturn?->items()->whereNotNull('tax_group_id')->orderBy('id')->value('tax_group_id');
-
-        if ($taxGroupId === null) {
+        if ($previous === null) {
             return;
         }
 
         $taxLines = $this->syncDocumentTaxLines->execute(
             $creditNote,
-            (int) $taxGroupId,
+            (int) $previous->taxRule->tax_group_id,
             $creditNote->credit_note_date->toDateString(),
-            $previous->tax_exchange_rate ?? 1,
+            $previous->tax_exchange_rate,
         );
 
         $this->reconcileLineTotals($creditNote, $taxLines);

@@ -51,6 +51,7 @@ export interface TransactionLineItemsTableProps<T extends TransactionLineItem> {
     onRemove: (index: number) => void;
     emptyMessage?: string;
     locked?: boolean;
+    removeLocked?: boolean;
 }
 
 function computeLineTotal(item: TransactionLineItem, includeDiscount: boolean) {
@@ -90,6 +91,7 @@ export function TransactionLineItemsTable<T extends TransactionLineItem>({
     onRemove,
     emptyMessage,
     locked = false,
+    removeLocked = false,
 }: Readonly<TransactionLineItemsTableProps<T>>) {
     const { t } = useTranslation();
     const tr = (key: string, fallback: string) => {
@@ -201,6 +203,7 @@ export function TransactionLineItemsTable<T extends TransactionLineItem>({
                                     onEdit={onEdit}
                                     onRemove={onRemove}
                                     locked={locked}
+                                    removeLocked={removeLocked}
                                 />
                             </div>
                         </li>
@@ -301,6 +304,7 @@ export function TransactionLineItemsTable<T extends TransactionLineItem>({
                                             onEdit={onEdit}
                                             onRemove={onRemove}
                                             locked={locked}
+                                            removeLocked={removeLocked}
                                         />
                                     </TableCell>
                                 </TableRow>

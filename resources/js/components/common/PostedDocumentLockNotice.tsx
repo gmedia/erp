@@ -6,14 +6,19 @@ import { LockKeyhole } from 'lucide-react';
 
 interface PostedDocumentLockNoticeProps {
     readonly locked: boolean;
+    readonly title?: string;
+    readonly description?: string;
 }
 
 /**
  * Penjelasan di atas form dokumen terposting: nilai dan item terkunci,
  * perubahan lanjut lewat batal/void. Tidak tampil bila dokumen belum terkunci.
+ * `title` dan `description` diisi bila dokumen terkunci karena sebab lain.
  */
 export function PostedDocumentLockNotice({
     locked,
+    title,
+    description,
 }: Readonly<PostedDocumentLockNoticeProps>) {
     const { t } = useTranslation();
 
@@ -24,9 +29,9 @@ export function PostedDocumentLockNotice({
     return (
         <Alert>
             <LockKeyhole className="h-4 w-4" />
-            <AlertTitle>{t('posted_document.title')}</AlertTitle>
+            <AlertTitle>{title ?? t('posted_document.title')}</AlertTitle>
             <AlertDescription>
-                {t('posted_document.values_locked')}
+                {description ?? t('posted_document.values_locked')}
             </AlertDescription>
         </Alert>
     );

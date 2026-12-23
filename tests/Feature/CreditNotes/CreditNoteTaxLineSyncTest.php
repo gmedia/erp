@@ -8,12 +8,12 @@ use App\Models\CreditNote;
 use App\Models\Currency;
 use App\Models\Customer;
 use App\Models\CustomerInvoice;
+use App\Models\ExchangeRate;
 use App\Models\FiscalYear;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryLine;
 use App\Models\Product;
 use App\Models\SalesReturn;
-use App\Models\SalesReturnItem;
 use App\Models\TaxGroup;
 use App\Models\TaxRule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -33,6 +33,8 @@ uses(RefreshDatabase::class)->group('credit-notes');
  * Regresi #1997: PUT dengan `items` membuat ulang baris nota kredit. Baris pajak harus ikut menunjuk baris yang baru;
  * bila tidak, retur dibukukan termasuk PPN lalu PPN ditambahkan lagi (piutang dikredit Rp488.000 untuk nota kredit
  * Rp444.000).
+ *
+ * #2005: nota kredit dari retur penjualan mengikuti returnya. Hanya catatan dan teks baris yang bisa diubah.
  */
 
 beforeEach(function () {
@@ -127,6 +129,53 @@ function creditTaxSyncNote(
     app(SyncDocumentTaxLinesAction::class)->execute($creditNote, $taxGroup->id);
 
     return $creditNote->refresh();
+}
+
+/**
+ * Nota kredit dari retur penjualan: 4 unit x harga satuan + PPN 11%, ditambah satu baris tanpa pajak senilai setengah
+ * harga satuan. Dengan harga Rp100.000 totalnya Rp450.000 + PPN Rp44.000 = Rp494.000.
+ */
+function creditTaxSyncReturnNote(
+    CustomerInvoice $invoice,
+    Account $revenue,
+    TaxGroup $taxGroup,
+    int $unitPrice = 100000,
+): CreditNote {
+    $creditNote = creditTaxSyncNote($invoice, $revenue, $taxGroup, unitPrice: $unitPrice);
+    $creditNote->items()->create([
+        'account_id' => $revenue->id,
+        'description' => 'Retur konektor',
+        'quantity' => 1,
+        'unit_price' => $unitPrice / 2,
+        'tax_percent' => 0,
+        'line_total' => $unitPrice / 2,
+    ]);
+    app(SyncDocumentTaxLinesAction::class)->execute($creditNote, $taxGroup->id);
+
+    $salesReturn = SalesReturn::factory()->confirmed()->create([
+        'branch_id' => $invoice->branch_id,
+        'customer_id' => $invoice->customer_id,
+        'customer_invoice_id' => $invoice->id,
+        'fiscal_year_id' => $invoice->fiscal_year_id,
+        'credit_note_id' => $creditNote->id,
+    ]);
+    $creditNote->update([
+        'credit_note_number' => 'CN-2026-000041',
+        'sales_return_id' => $salesReturn->id,
+        'subtotal' => $unitPrice * 4.5,
+    ]);
+
+    return $creditNote->refresh();
+}
+
+/**
+ * Seluruh isi nota kredit yang tersimpan, untuk memastikan penolakan tidak mengubah apa pun.
+ *
+ * @return array<string, mixed>
+ */
+function creditTaxSyncSnapshot(CreditNote $creditNote): array
+{
+    return $creditNote->fresh(['items', 'taxDocumentLines'])->toArray();
 }
 
 /**
@@ -269,29 +318,21 @@ test('menghapus PPN dari semua baris menghapus baris pajak dan piutang dikredit 
         ->and((string) $this->invoice->refresh()->amount_due)->toBe('710000.00');
 });
 
-test('PPN yang dihapus lalu diisi lagi tetap dibukukan ke akun PPN, bukan ke akun retur', function () {
-    $creditNote = creditTaxSyncNote($this->invoice, $this->revenue, $this->taxGroup);
-    $salesReturn = SalesReturn::factory()->confirmed()->create([
-        'branch_id' => $this->branch->id,
-        'customer_id' => $this->customer->id,
-        'fiscal_year_id' => $this->fiscalYear->id,
-    ]);
-    SalesReturnItem::factory()->create(['sales_return_id' => $salesReturn->id, 'tax_group_id' => $this->taxGroup->id]);
-    $creditNote->update(['sales_return_id' => $salesReturn->id]);
+test('PPN nota kredit retur tidak bisa dihapus dari form dan tetap dibukukan ke akun PPN', function () {
+    $creditNote = creditTaxSyncReturnNote($this->invoice, $this->revenue, $this->taxGroup);
     $payload = creditTaxSyncFormPayload($creditNote);
 
     putJson("/api/credit-notes/{$creditNote->ulid}", array_replace_recursive($payload, ['items' => [['tax_percent' => 0]]]))
-        ->assertOk()
-        ->assertJsonPath('data.grand_total', '400000.00');
-    expect($creditNote->taxDocumentLines()->count())->toBe(0);
+        ->assertUnprocessable()
+        ->assertJsonPath('error_code', 'credit_note.return_values_locked');
 
     putJson("/api/credit-notes/{$creditNote->ulid}", [...$payload, 'status' => 'applied'])->assertOk();
     $creditNote->refresh();
     expectCreditTaxSyncLinked($creditNote);
 
     expect(creditTaxSyncJournalBalances($creditNote))->toEqual([
-        '11200' => '-444000.00',
-        '41000' => '400000.00',
+        '11200' => '-494000.00',
+        '41000' => '450000.00',
         '21300' => '44000.00',
     ]);
 });
@@ -429,4 +470,147 @@ test('baris kena pajak ditolak 422 bila grup pajaknya tidak punya aturan yang be
         ->and($creditNote->journal_entry_id)->toBeNull()
         ->and((string) $creditNote->grand_total)->toBe('444000.00')
         ->and((string) $this->invoice->refresh()->amount_due)->toBe('1110000.00');
+});
+
+test('nota kredit retur menolak perubahan nilai, baris, dan header tanpa menyimpan apa pun', function (Closure $change) {
+    $creditNote = creditTaxSyncReturnNote($this->invoice, $this->revenue, $this->taxGroup);
+    $payload = creditTaxSyncFormPayload($creditNote, ['notes' => 'Catatan yang tidak boleh ikut tersimpan']);
+    $before = creditTaxSyncSnapshot($creditNote);
+
+    putJson("/api/credit-notes/{$creditNote->ulid}", $change($payload))
+        ->assertUnprocessable()
+        ->assertJsonPath('error_code', 'credit_note.return_values_locked')
+        ->assertJsonPath('message', __('credit_notes.return_values_locked'));
+
+    expect(creditTaxSyncSnapshot($creditNote))->toBe($before);
+})->with([
+    'kuantitas' => [fn (array $payload): array => array_replace_recursive($payload, ['items' => [['quantity' => 3]]])],
+    'harga satuan' => [fn (array $payload): array => array_replace_recursive($payload, ['items' => [['unit_price' => 90000]]])],
+    'persen pajak' => [fn (array $payload): array => array_replace_recursive($payload, ['items' => [1 => ['tax_percent' => 11]]])],
+    'produk' => [fn (array $payload): array => array_replace_recursive($payload, ['items' => [['product_id' => null]]])],
+    'baris ditambah' => [fn (array $payload): array => [...$payload, 'items' => [...$payload['items'], $payload['items'][1]]]],
+    'baris dihapus' => [fn (array $payload): array => [...$payload, 'items' => [$payload['items'][0]]]],
+    'subtotal' => [fn (array $payload): array => [...$payload, 'subtotal' => 1]],
+    'nilai pajak' => [fn (array $payload): array => [...$payload, 'tax_amount' => 0]],
+    'grand total' => [fn (array $payload): array => ['grand_total' => 1]],
+    'tautan faktur' => [fn (array $payload): array => [...$payload, 'customer_invoice_id' => null]],
+    'tanggal' => [fn (array $payload): array => [...$payload, 'credit_note_date' => '2026-03-15']],
+    'alasan' => [fn (array $payload): array => [...$payload, 'reason' => 'discount']],
+    'diterapkan sambil mengubah nilai' => [
+        fn (array $payload): array => array_replace_recursive($payload, ['status' => 'applied', 'items' => [['quantity' => 1]]]),
+    ],
+]);
+
+test('perubahan nilai dan baris yang sama tetap diterima untuk nota kredit manual', function (Closure $change, string $grandTotal) {
+    $creditNote = creditTaxSyncReturnNote($this->invoice, $this->revenue, $this->taxGroup);
+    $creditNote->update(['sales_return_id' => null]);
+
+    putJson("/api/credit-notes/{$creditNote->ulid}", $change(creditTaxSyncFormPayload($creditNote)))
+        ->assertOk()
+        ->assertJsonPath('data.sales_return_id', null)
+        ->assertJsonPath('data.grand_total', $grandTotal);
+})->with([
+    'kuantitas' => [fn (array $payload): array => array_replace_recursive($payload, ['items' => [['quantity' => 3]]]), '383000.00'],
+    'harga satuan' => [fn (array $payload): array => array_replace_recursive($payload, ['items' => [['unit_price' => 90000]]]), '449600.00'],
+    'baris dihapus' => [fn (array $payload): array => [...$payload, 'items' => [$payload['items'][0]]], '444000.00'],
+]);
+
+test('catatan dan teks baris nota kredit retur bisa diubah dari form tanpa menghitung ulang nilainya', function () {
+    $creditNote = creditTaxSyncReturnNote($this->invoice, $this->revenue, $this->taxGroup);
+    $before = creditTaxSyncSnapshot($creditNote);
+
+    // Aturan pajak yang berubah setelah retur dikonfirmasi tidak boleh menggeser nilai nota kreditnya.
+    $this->vatRule->update(['rate_percent' => 12]);
+    $payload = creditTaxSyncFormPayload($creditNote, ['notes' => 'Barang diterima gudang pusat']);
+    $payload['items'][0]['description'] = 'Retur kabel jaringan Cat6';
+    $payload['items'][0]['notes'] = 'Kemasan rusak';
+
+    putJson("/api/credit-notes/{$creditNote->ulid}", $payload)
+        ->assertOk()
+        ->assertJsonPath('data.sales_return_id', $creditNote->sales_return_id)
+        ->assertJsonPath('data.notes', 'Barang diterima gudang pusat')
+        ->assertJsonPath('data.items.0.description', 'Retur kabel jaringan Cat6')
+        ->assertJsonPath('data.items.0.notes', 'Kemasan rusak');
+
+    $after = creditTaxSyncSnapshot($creditNote);
+
+    expect(Arr::pluck($after['items'], 'id'))->toBe(Arr::pluck($before['items'], 'id'))
+        ->and(Arr::pluck($after['items'], 'line_total'))->toBe(Arr::pluck($before['items'], 'line_total'))
+        ->and($after['tax_document_lines'])->toBe($before['tax_document_lines'])
+        ->and(Arr::only($after, ['subtotal', 'tax_amount', 'grand_total', 'status']))
+        ->toBe(Arr::only($before, ['subtotal', 'tax_amount', 'grand_total', 'status']));
+});
+
+test('nota kredit retur tetap bisa diterapkan', function (string $method, string $suffix, array $payload) {
+    $creditNote = creditTaxSyncReturnNote($this->invoice, $this->revenue, $this->taxGroup);
+
+    $send = $method === 'PUT' ? putJson(...) : postJson(...);
+    $send("/api/credit-notes/{$creditNote->ulid}{$suffix}", $payload)
+        ->assertOk()
+        ->assertJsonPath('data.status', 'applied');
+
+    expect(creditTaxSyncJournalBalances($creditNote->refresh()))->toEqual([
+        '11200' => '-494000.00',
+        '41000' => '450000.00',
+        '21300' => '44000.00',
+    ])
+        ->and((string) $this->invoice->refresh()->amount_due)->toBe('616000.00');
+})->with([
+    'PUT status dan catatan' => ['PUT', '', ['status' => 'applied', 'notes' => 'Diterapkan ke faktur asal']],
+    'POST apply' => ['POST', '/apply', []],
+]);
+
+test('nota kredit retur tetap bisa dibatalkan', function () {
+    $creditNote = creditTaxSyncReturnNote($this->invoice, $this->revenue, $this->taxGroup);
+
+    putJson("/api/credit-notes/{$creditNote->ulid}", ['status' => 'cancelled'])
+        ->assertOk()
+        ->assertJsonPath('data.status', 'cancelled');
+});
+
+test('retur yang belum difakturkan: faktur bisa ditautkan belakangan supaya nota kreditnya bisa diterapkan', function () {
+    $creditNote = creditTaxSyncReturnNote($this->invoice, $this->revenue, $this->taxGroup);
+    $creditNote->update(['customer_invoice_id' => null]);
+
+    putJson("/api/credit-notes/{$creditNote->ulid}", ['customer_invoice_id' => $this->invoice->id, 'status' => 'applied'])
+        ->assertOk()
+        ->assertJsonPath('data.customer_invoice.id', $this->invoice->id)
+        ->assertJsonPath('data.status', 'applied');
+
+    expect((string) $this->invoice->refresh()->amount_due)->toBe('616000.00');
+});
+
+test('nota kredit retur atas faktur valas mendapat kurs komersial saat disimpan dari form', function () {
+    Currency::query()->firstOrCreate(['code' => 'USD'], ['name' => 'US Dollar', 'symbol' => '$', 'is_active' => true]);
+    ExchangeRate::factory()->create([
+        'company_id' => $this->branch->company_id,
+        'from_currency' => 'USD',
+        'rate' => '15500.000000',
+        'effective_from' => '2026-03-01',
+    ]);
+    $this->invoice->update(['currency' => 'USD', 'exchange_rate' => '15500.000000']);
+    $creditNote = creditTaxSyncReturnNote($this->invoice->refresh(), $this->revenue, $this->taxGroup, unitPrice: 100);
+    // Konfirmasi retur tidak mengisi kurs: kolomnya memakai nilai bawaan 1.
+    $creditNote->update(['exchange_rate' => '1.000000', 'base_grand_total' => null]);
+
+    putJson("/api/credit-notes/{$creditNote->ulid}", creditTaxSyncFormPayload($creditNote, ['status' => 'applied']))->assertOk();
+    $creditNote->refresh();
+
+    expect((string) $creditNote->exchange_rate)->toBe('15500.000000')
+        ->and((string) $creditNote->grand_total)->toBe('494.00')
+        ->and((string) $creditNote->base_grand_total)->toBe('7657000.00')
+        ->and(creditTaxSyncJournalBalances($creditNote))->toEqual([
+            '11200' => '-7657000.00',
+            '41000' => '6975000.00',
+            '21300' => '682000.00',
+        ]);
+});
+
+test('nota kredit retur cabang lain dijawab 404, bukan pesan kunci', function () {
+    $creditNote = creditTaxSyncReturnNote($this->invoice, $this->revenue, $this->taxGroup);
+    $payload = creditTaxSyncFormPayload($creditNote);
+    $payload['items'][0]['quantity'] = 1;
+    $creditNote->update(['branch_id' => Branch::factory()->create()->id]);
+
+    putJson("/api/credit-notes/{$creditNote->ulid}", $payload)->assertNotFound();
 });

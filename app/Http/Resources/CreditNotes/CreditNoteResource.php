@@ -94,6 +94,7 @@ class CreditNoteResource extends JsonResource
             'status' => $this->resource->status,
             'notes' => $this->resource->notes,
             'journal_entry_id' => $this->resource->journal_entry_id,
+            'sales_return_id' => $this->resource->sales_return_id,
             ...$this->auditStampFields($this->resource),
             'items' => $items,
         ];

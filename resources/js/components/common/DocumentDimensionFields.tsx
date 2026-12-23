@@ -10,11 +10,13 @@ interface DocumentDimensionFieldsProps {
         readonly department?: string;
         readonly fiscalYear?: string;
     };
+    readonly disabled?: boolean;
 }
 
 export function DocumentDimensionFields({
     fl,
     placeholders,
+    disabled = false,
 }: Readonly<DocumentDimensionFieldsProps>) {
     return (
         <>
@@ -26,6 +28,7 @@ export function DocumentDimensionFields({
                     placeholders?.branch ?? 'Select Branch',
                 )}
                 url="/api/branches"
+                disabled={disabled}
             />
             <AsyncSelectField
                 name="department_id"
@@ -35,6 +38,7 @@ export function DocumentDimensionFields({
                     placeholders?.department ?? 'Select Department (optional)',
                 )}
                 url="/api/departments"
+                disabled={disabled}
             />
             <AsyncSelectField
                 name="fiscal_year_id"
@@ -44,6 +48,7 @@ export function DocumentDimensionFields({
                     placeholders?.fiscalYear ?? 'Select Fiscal Year',
                 )}
                 url="/api/fiscal-years"
+                disabled={disabled}
                 preferredMetaKey="preferred_fiscal_year_id"
             />
         </>

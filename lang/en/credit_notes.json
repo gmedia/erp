@@ -1,3 +1,5 @@
 {
+    "credit_notes.return_lock_title": "Credit note from a sales return",
+    "credit_notes.return_values_locked": "This credit note follows its sales return, so its items, amounts, and header details are locked. Only notes, line descriptions, and status can be changed. To correct a quantity or price, cancel the sales return and create a new one.",
     "credit_notes.tax_rule_not_effective": "The tax group of this credit note has no active VAT rule on :date. Extend or activate the rule, change the credit note date, or set the line tax to 0%."
 }

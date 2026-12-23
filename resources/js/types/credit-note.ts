@@ -36,6 +36,7 @@ export interface CreditNote extends BaseEntity {
     status: CreditNoteStatus;
     notes?: string | null;
     journal_entry_id: number | null;
+    sales_return_id: number | null;
     created_by: SimpleEntity | null;
     confirmed_by: SimpleEntity | null;
     confirmed_at: string | null;

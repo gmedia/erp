@@ -100,7 +100,9 @@ export const CreditNoteForm = memo<CreditNoteFormProps>(
                 : translated;
         };
         const activeCreditNote = creditNote || item || entity;
-        const isLocked = isPostedDocumentLocked(activeCreditNote);
+        const isPosted = isPostedDocumentLocked(activeCreditNote);
+        // Nota kredit retur mengikuti returnya: hanya catatan, teks baris, dan status yang bisa diubah (#2005).
+        const isReturnLinked = Boolean(activeCreditNote?.sales_return_id);
         const defaultValues = useMemo(
             () => getCreditNoteFormDefaults(activeCreditNote),
             [activeCreditNote],
@@ -170,7 +172,12 @@ export const CreditNoteForm = memo<CreditNoteFormProps>(
                     isLoading={isLoading}
                     className="sm:max-w-[1100px]"
                 >
-                    <PostedDocumentLockNotice locked={isLocked} />
+                    <PostedDocumentLockNotice locked={isPosted} />
+                    <PostedDocumentLockNotice
+                        locked={isReturnLinked && !isPosted}
+                        title={t('credit_notes.return_lock_title')}
+                        description={t('credit_notes.return_values_locked')}
+                    />
                     <div className="grid grid-cols-2 gap-4">
                         <AsyncSelectField
                             name="customer_id"
@@ -180,6 +187,7 @@ export const CreditNoteForm = memo<CreditNoteFormProps>(
                                 'Select Customer',
                             )}
                             url="/api/customers"
+                            disabled={isReturnLinked}
                         />
                         <AsyncSelectField<
                             Pick<CustomerInvoice, 'id' | 'invoice_number'>
@@ -198,17 +206,31 @@ export const CreditNoteForm = memo<CreditNoteFormProps>(
                                 invoice.invoice_number ?? String(invoice.id)
                             }
                             valueFn={(invoice) => String(invoice.id)}
+                            disabled={
+                                isReturnLinked &&
+                                Boolean(activeCreditNote?.customer_invoice)
+                            }
                         />
-                        <DocumentDimensionFields fl={fl} />
+                        <DocumentDimensionFields
+                            fl={fl}
+                            disabled={isReturnLinked}
+                        />
                         <DatePickerField
                             name="credit_note_date"
                             label={fl('credit_note_date', 'Credit Note Date')}
+                            locked={isReturnLinked}
                         />
                         <SelectField
                             name="reason"
                             label={fl('reason', 'Reason')}
-                            hint="receivables.credit_note"
+                            // Saat terkunci, ikon bantuan jadi fokus pertama dan tooltipnya menutupi isian lain.
+                            hint={
+                                isReturnLinked
+                                    ? undefined
+                                    : 'receivables.credit_note'
+                            }
                             options={creditNoteReasonOptions}
+                            disabled={isReturnLinked}
                             placeholder={fl(
                                 'reason_placeholder',
                                 'Select Reason',
@@ -235,13 +257,14 @@ export const CreditNoteForm = memo<CreditNoteFormProps>(
                     <EntityFormItemSectionHeader
                         title={fl('items_title', 'Credit Note Items')}
                         onAddItem={handleCreateNewItem}
-                        locked={isLocked}
+                        locked={isPosted || isReturnLinked}
                     />
                     <TransactionLineItemsTable
                         items={fields}
                         onEdit={handleEditItem}
                         onRemove={remove}
-                        locked={isLocked}
+                        locked={isPosted}
+                        removeLocked={isReturnLinked}
                     />
                 </EntityForm>
                 <CreditNoteItemFormDialog
@@ -249,6 +272,7 @@ export const CreditNoteForm = memo<CreditNoteFormProps>(
                     onOpenChange={handleItemDialogOpenChange}
                     item={selectedItem}
                     onSave={handleSaveItem}
+                    valuesLocked={isReturnLinked}
                 />
             </>
         );

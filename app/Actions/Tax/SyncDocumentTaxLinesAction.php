@@ -31,6 +31,8 @@ class SyncDocumentTaxLinesAction
 {
     use RoundsLineAmounts;
 
+    private const SALES_TAX_TYPE = 'ppn_output';
+
     private const PURCHASE_TAX_TYPE = 'ppn_input';
 
     public function __construct(
@@ -127,8 +129,9 @@ class SyncDocumentTaxLinesAction
 
     /**
      * Aturan aktif grup pajak yang berlaku untuk dokumen ini. Satu grup bisa memuat PPN keluaran dan masukan
-     * sekaligus (mis. PPN-STD bawaan), jadi dokumen penjualan tidak memakai `ppn_input`; selaras dengan
-     * `ConfirmSalesOrderAction::salesVatRules()`. Aturan PPh (withholding) tetap ikut.
+     * sekaligus (mis. PPN-STD bawaan), jadi dokumen penjualan tidak memakai `ppn_input` (selaras dengan
+     * `ConfirmSalesOrderAction::salesVatRules()`) dan dokumen pembelian tidak memakai `ppn_output`. Aturan PPh
+     * (withholding) tetap ikut.
      *
      * @return EloquentCollection<int, TaxRule>
      */
@@ -137,13 +140,12 @@ class SyncDocumentTaxLinesAction
         int $taxGroupId,
         string $date,
     ): EloquentCollection {
-        $rules = $this->taxRuleLookup->activeRulesFor($taxGroupId, $date);
+        $excludedTaxType = $document instanceof CustomerInvoice || $document instanceof CreditNote
+            ? self::PURCHASE_TAX_TYPE
+            : self::SALES_TAX_TYPE;
 
-        if ($document instanceof CustomerInvoice || $document instanceof CreditNote) {
-            return $rules->reject(fn (TaxRule $rule): bool => $rule->tax_type === self::PURCHASE_TAX_TYPE);
-        }
-
-        return $rules;
+        return $this->taxRuleLookup->activeRulesFor($taxGroupId, $date)
+            ->reject(fn (TaxRule $rule): bool => $rule->tax_type === $excludedTaxType);
     }
 
     private function persistLine(
