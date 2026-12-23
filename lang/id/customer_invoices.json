@@ -1,4 +1,5 @@
 {
+    "customer_invoices.line_quantity_exceeds_billable": "Jumlah :item melebihi yang masih bisa ditagih dari pesanan penjualan. Maksimal untuk faktur ini :max.",
     "customer_invoices.line_source_mismatch": "Baris ini tidak lagi cocok dengan pesanan penjualan atau surat jalan yang tersimpan di faktur ini. Muat ulang faktur, lalu coba lagi.",
     "customer_invoices.tax_rule_not_effective": "Grup pajak faktur ini tidak punya aturan PPN yang berlaku pada :date. Perpanjang atau aktifkan aturannya, ubah tanggal faktur, atau isi pajak baris dengan 0%."
 }

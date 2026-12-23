@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Actions\AccountingPosting\PostCustomerInvoiceJournalAction;
 use App\Actions\AccountingPosting\ReverseDocumentJournalAction;
+use App\Actions\CustomerInvoices\DeleteDraftCustomerInvoiceAction;
 use App\Actions\CustomerInvoices\ExportCustomerInvoicesAction;
 use App\Actions\CustomerInvoices\IndexCustomerInvoicesAction;
 use App\Actions\CustomerInvoices\SyncCustomerInvoiceItemsAction;
 use App\Actions\CustomerInvoices\SyncCustomerInvoiceTaxLinesAction;
+use App\Actions\SalesOrders\SyncSalesOrderBillingFromInvoiceAction;
 use App\DTOs\CustomerInvoices\UpdateCustomerInvoiceData;
 use App\Http\Controllers\Concerns\CancelsPostedDocuments;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
@@ -104,6 +106,7 @@ class CustomerInvoiceController extends Controller
         SyncCustomerInvoiceTaxLinesAction $syncTaxLines,
         PostCustomerInvoiceJournalAction $postJournal,
         ReverseDocumentJournalAction $reverseJournal,
+        SyncSalesOrderBillingFromInvoiceAction $syncBilling,
     ): JsonResponse {
         $this->abortUnlessBranchInScope($customerInvoice->branch_id);
 
@@ -159,8 +162,9 @@ class CustomerInvoiceController extends Controller
 
         // Blocker #2b: header, FX, dan jurnal dalam SATU transaksi agar error 422 tidak menyisakan
         // DB ter-commit sebagian. Urutan: update header -> syncItems ATAU refreshHeaderFx -> postJournal.
-        DB::transaction(function () use ($customerInvoice, $validated, $items, $syncItems, $syncTaxLines, $postJournal, $isNewlySent, $currencyChanged): void {
-            $this->updateWithSyncedItems(
+        DB::transaction(function () use ($customerInvoice, $validated, $items, $syncItems, $syncTaxLines, $postJournal, $isNewlySent, $currencyChanged, $syncBilling): void {
+            // #2010: baris tertaut yang dikurangi, dibuang, atau dibatalkan mengembalikan kuantitasnya ke pesanan.
+            $syncBilling->execute($customerInvoice, fn () => $this->updateWithSyncedItems(
                 model: $customerInvoice,
                 attributes: $validated,
                 items: $items,
@@ -172,7 +176,7 @@ class CustomerInvoiceController extends Controller
                     $syncItems->execute($customerInvoice, $items);
                 },
                 afterCommit: null,
-            );
+            ));
 
             // B4 + Blocker #2a: PUT tanpa items (termasuk saat status ikut sent) -> ulang kurs & base_*.
             if ($items === null) {
@@ -189,11 +193,14 @@ class CustomerInvoiceController extends Controller
         return (new CustomerInvoiceResource($this->loadResourceRelations($customerInvoice)))->response();
     }
 
-    public function destroy(CustomerInvoice $customerInvoice): JsonResponse
+    public function destroy(CustomerInvoice $customerInvoice, DeleteDraftCustomerInvoiceAction $deleteDraft): JsonResponse
     {
         $this->abortUnlessBranchInScope($customerInvoice->branch_id);
 
-        return $this->destroyDraftDocument($customerInvoice);
+        return $this->destroyDraftDocument(
+            $customerInvoice,
+            static fn () => $deleteDraft->execute($customerInvoice),
+        );
     }
 
     public function export(ExportCustomerInvoiceRequest $request, ExportCustomerInvoicesAction $action): JsonResponse

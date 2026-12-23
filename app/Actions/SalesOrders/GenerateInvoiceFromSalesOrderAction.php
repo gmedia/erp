@@ -268,7 +268,7 @@ class GenerateInvoiceFromSalesOrderAction
         $billed = CustomerInvoiceItem::query()
             ->join('customer_invoices', 'customer_invoices.id', '=', 'customer_invoice_items.customer_invoice_id')
             ->where('customer_invoices.delivery_order_id', $deliveryOrderId)
-            ->where('customer_invoices.status', '!=', 'cancelled')
+            ->whereNotIn('customer_invoices.status', ['cancelled', 'void'])
             ->where('customer_invoice_items.sales_order_item_id', $item->id)
             ->sum('customer_invoice_items.quantity');
 
