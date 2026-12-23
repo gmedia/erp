@@ -26,6 +26,8 @@ Batas ini berlaku untuk daftar, rincian, tambah, ubah, hapus, ekspor, impor kary
 
 - Dokumen dan karyawan baru selalu masuk ke cabangnya. Dokumen dan karyawan lama tidak bisa ia pindahkan ke cabang lain.
 - Dokumen tanpa cabang berlaku untuk seluruh perusahaan, jadi tidak tampil baginya. Ini terutama mengenai jurnal, dan **rekonsiliasi bank yang dibuat sebelum upgrade** karena dulu cabangnya tidak dicatat. Rekonsiliasi lama dilanjutkan oleh pemegang `view_all_branches`.
+- Penerimaan piutang, pembayaran utang, dan nota kredit hanya bisa merujuk faktur atau tagihan cabangnya. Dokumen lama yang sudah merujuk cabang lain tetap bisa ia ubah.
+- Pada rekonsiliasi bank, baris jurnal yang ditawarkan dan dicocokkan otomatis hanya baris cabangnya. Baris jurnal tanpa cabang dicocokkan oleh pemegang `view_all_branches`.
 - Permintaan pembelian cabang lain tidak bisa ia buka, termasuk status dan riwayat persetujuannya. Penyetuju yang menangani beberapa cabang perlu `view_all_branches`.
 - Pada mutasi aset, transfer stok, penerimaan barang, permintaan pembelian, aset, kas kecil, proyek, dan rotasi shift, ia tetap bisa memilih karyawan cabang lain di perusahaan yang sama. Pilihan itu hanya memuat NIK dan nama.
 

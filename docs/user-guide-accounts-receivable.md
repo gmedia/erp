@@ -25,7 +25,8 @@ Tombol **Ekspor** pada daftar Faktur Pelanggan, Penerimaan Piutang, dan Nota Kre
 izin akses tampilan masing-masing, bukan izin akses terpisah.
 
 Pengguna yang tercatat di satu cabang hanya melihat faktur, penerimaan, dan nota kredit cabangnya. Dokumen barunya
-selalu masuk ke cabang itu. Pemegang izin `view_all_branches` dan pengguna tanpa cabang melihat semua cabang di perusahaannya.
+selalu masuk ke cabang itu, dan penerimaan serta nota kreditnya hanya bisa memakai faktur cabang itu. Pemegang izin
+`view_all_branches` dan pengguna tanpa cabang melihat dan memakai semua cabang di perusahaannya.
 
 ## Menu & Navigasi
 

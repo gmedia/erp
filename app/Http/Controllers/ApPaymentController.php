@@ -10,9 +10,8 @@ use App\Actions\ApPayments\SyncApPaymentAllocationsAction;
 use App\DTOs\ApPayments\UpdateApPaymentData;
 use App\Http\Controllers\Concerns\CancelsPostedDocuments;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
+use App\Http\Controllers\Concerns\GuardsBranchReferences;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
-use App\Http\Controllers\Concerns\ResolvesBranchScope;
-use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\ApPayments\ExportApPaymentRequest;
 use App\Http\Requests\ApPayments\IndexApPaymentRequest;
@@ -34,9 +33,8 @@ class ApPaymentController extends Controller
 {
     use CancelsPostedDocuments;
     use DeletesOnlyDraftDocuments;
+    use GuardsBranchReferences;
     use LoadsResourceRelations;
-    use ResolvesBranchScope;
-    use ResolvesCompanyScope;
     use StoresItemsInTransaction;
 
     public function index(IndexApPaymentRequest $request, IndexApPaymentsAction $action): JsonResponse
@@ -240,6 +238,11 @@ class ApPaymentController extends Controller
             'confirmer',
             'allocations.supplierBill',
         ];
+    }
+
+    protected function branchReferences(): array
+    {
+        return ['allocations.*.supplier_bill_id' => SupplierBill::class];
     }
 
     protected function payloadReferences(): array

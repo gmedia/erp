@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\DB;
  *
  * - Kandidat: `journal_entry_lines` pada akun bank rekonsiliasi, jurnal posted,
  *   dalam perusahaan yang sama, dan belum dipakai baris statement/rekonsiliasi lain.
+ *   Pengguna yang terikat satu cabang hanya memakai baris jurnal cabangnya (#2020).
  * - Pencocokan arah: kredit statement (uang masuk) ↔ debit jurnal; debit statement
  *   (uang keluar) ↔ kredit jurnal.
  * - Semua selisih nominal dan toleransi dihitung dengan BCMath (tanpa float).
@@ -33,9 +34,10 @@ class AutoMatchBankStatementLinesAction
     public function __construct(private readonly ReconciliationCompanyResolver $companyResolver) {}
 
     /**
+     * @param  int|null  $branchId  cabang pengguna yang terikat satu cabang; null = semua cabang perusahaan
      * @return array{matched: int, proposed: int, unmatched: int, rules_applied: int, used_fallback: bool}
      */
-    public function execute(BankReconciliation $bankReconciliation): array
+    public function execute(BankReconciliation $bankReconciliation, ?int $branchId = null): array
     {
         // Baca non-locking SEBELUM transaksi (perusahaan, perusahaan default, aturan aktif).
         // ReadView InnoDB (REPEATABLE READ) beku di awal transaksi, jadi query ini harus
@@ -44,7 +46,7 @@ class AutoMatchBankStatementLinesAction
         $defaultCompanyId = app(CompanyScopeResolver::class)->defaultCompanyId();
         [$rules, $usedFallback] = $this->loadRules($bankReconciliation, $companyId);
 
-        return DB::transaction(function () use ($bankReconciliation, $companyId, $defaultCompanyId, $rules, $usedFallback): array {
+        return DB::transaction(function () use ($bankReconciliation, $companyId, $defaultCompanyId, $branchId, $rules, $usedFallback): array {
             // Lock rekonsiliasi lebih dulu (serialisasi semua mutasi match), lalu baris statement
             // dan baris jurnal kandidat (urutan id) sebelum cek eksklusivitas lintas tabel.
             $bankReconciliation = BankReconciliation::query()
@@ -75,7 +77,7 @@ class AutoMatchBankStatementLinesAction
                 return ['matched' => 0, 'proposed' => 0, 'unmatched' => 0, 'rules_applied' => 0, 'used_fallback' => false];
             }
 
-            $candidates = $this->loadCandidates($bankReconciliation, $companyId, $defaultCompanyId);
+            $candidates = $this->loadCandidates($bankReconciliation, $companyId, $defaultCompanyId, $branchId);
 
             if ($candidates->isEmpty()) {
                 return [
@@ -168,6 +170,7 @@ class AutoMatchBankStatementLinesAction
         BankReconciliation $bankReconciliation,
         ?int $companyId,
         ?int $defaultCompanyId,
+        ?int $branchId,
     ): Collection {
         $windowStart = $bankReconciliation->period_start
             ->copy()
@@ -181,6 +184,7 @@ class AutoMatchBankStatementLinesAction
         // lock membuat ReadView InnoDB (REPEATABLE READ) basi terhadap commit konkuren.
         $candidates = JournalEntryLine::query()
             ->where('account_id', $bankReconciliation->account_id)
+            ->when($branchId !== null, fn ($query) => $query->forBranch($branchId))
             ->whereHas('journalEntry', function ($query) use ($companyId, $defaultCompanyId, $windowStart, $windowEnd): void {
                 $query->where('status', 'posted')
                     ->where(function ($companyQuery) use ($companyId, $defaultCompanyId): void {

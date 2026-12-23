@@ -6,6 +6,7 @@ use App\Contracts\HasOwningCompany;
 use App\Models\Concerns\DerivesCompanyFromRelation;
 use App\Models\Concerns\LogsFinancialActivity;
 use Database\Factories\JournalEntryLineFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -110,6 +111,21 @@ class JournalEntryLine extends Model implements HasOwningCompany
     public function projectTask(): BelongsTo
     {
         return $this->belongsTo(ProjectTask::class);
+    }
+
+    /**
+     * Baris milik sebuah cabang. Yang menentukan adalah cabang barisnya, seperti di laporan keuangan, karena jurnal antar
+     * cabang memuat baris beberapa cabang. Baris lama tanpa cabang mengikuti cabang jurnalnya.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeForBranch(Builder $query, int $branchId): void
+    {
+        $query->where(fn (Builder $scope) => $scope
+            ->where($scope->qualifyColumn('branch_id'), $branchId)
+            ->orWhere(fn (Builder $legacy) => $legacy
+                ->whereNull($legacy->qualifyColumn('branch_id'))
+                ->whereHas('journalEntry', fn (Builder $entry) => $entry->where('branch_id', $branchId))));
     }
 
     /**
