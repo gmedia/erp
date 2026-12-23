@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Requests\Suppliers\StoreSupplierRequest;
+use Illuminate\Validation\Rules\Unique;
 
 uses()->group('suppliers');
 
@@ -10,11 +11,14 @@ test('authorize returns true', function () {
 });
 
 test('rules returns correct validation rules', function () {
-    $request = new StoreSupplierRequest;
+    $rules = (new StoreSupplierRequest)->rules();
+    $uniqueEmail = array_pop($rules['email']);
 
-    expect($request->rules())->toEqual([
+    expect($uniqueEmail)->toBeInstanceOf(Unique::class)
+        ->and((string) $uniqueEmail)->toBe('unique:suppliers,email,NULL,id');
+    expect($rules)->toEqual([
         'name' => 'required|string|max:255',
-        'email' => 'nullable|email|unique:suppliers,email',
+        'email' => ['nullable', 'email'],
         'phone' => 'nullable|string|max:20',
         'address' => 'nullable|string',
         'branch_id' => 'required|exists:branches,id',

@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Branch;
+use App\Models\Company;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\User;
@@ -196,3 +197,23 @@ test('rejects a legacy multipart file without upload_id', function () {
     $response->assertStatus(422)
         ->assertJsonValidationErrors(['upload_id']);
 })->group('suppliers');
+
+test('import never touches a supplier of another company with the same email or name', function (?string $email) {
+    $foreign = Supplier::factory()->create(['email' => $email, 'name' => 'CV Sumber Makmur', 'phone' => '0215550001']);
+    $company = Company::factory()->create();
+    $user = createCompanyUser($company, ['supplier', 'supplier.create']);
+    $this->actingAs($user);
+    $import = fn (string $phone) => $this->postJson('/api/suppliers/import', [
+        'upload_id' => supplierImportToken($user, 'suppliers.csv', implode("\n", [
+            'name,email,phone,address,branch,category,status',
+            "CV Sumber Makmur,{$email},{$phone},Jl. Merdeka No. 10,,IT Equipment,active",
+        ])),
+    ])->assertOk()->assertJson(['imported' => 1, 'errors' => []]);
+
+    $import('0315550002');
+    $import('0315550003');
+
+    expect($foreign->fresh()->only(['phone', 'company_id']))->toBe(['phone' => '0215550001', 'company_id' => $foreign->company_id])
+        ->and(Supplier::query()->where('company_id', $company->id)->get(['email', 'phone'])->toArray())
+        ->toBe([['email' => $email, 'phone' => '0315550003']]);
+})->with(['email' => 'penjualan@perusahaan.contoh', 'nama tanpa email' => null]);

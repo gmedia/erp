@@ -207,6 +207,23 @@ test('bootstrap is idempotent across repeated runs', function () {
     expect($employee->permissions()->count())->toBe(Permission::query()->count());
 });
 
+test('bootstrap gives the company its own tax groups and keeps groups that older versions suffixed', function () {
+    $other = TaxGroup::factory()->create(['code' => 'PPN-STD', 'company_id' => Company::factory()->create()->id]);
+    $before = $other->fresh()->getAttributes();
+    [$exitCode] = bootstrapRun(bootstrapOptions());
+    expect($exitCode)->toBe(0);
+
+    $company = Company::query()->where('name', 'PT Bumi Sentosa Mandiri')->firstOrFail();
+    $own = TaxGroup::query()->where('company_id', $company->id)->where('code', 'PPN-STD')->sole();
+    $own->update(['code' => "PPN-STD-C{$company->id}"]);
+
+    [$exitCode] = bootstrapRun(bootstrapOptions());
+
+    expect($exitCode)->toBe(0)
+        ->and($other->fresh()->getAttributes())->toBe($before)
+        ->and(TaxGroup::query()->where('company_id', $company->id)->where('code', 'like', 'PPN-STD%')->pluck('id')->all())->toBe([$own->id]);
+});
+
 test('bootstrap only fills configuration tables and never leaks demo users, companies, or transactions', function () {
     $rows = fn (): array => collect(Schema::getTableListing(DB::getDatabaseName(), schemaQualified: false))
         ->mapWithKeys(fn (string $table): array => [$table => DB::table($table)->count()])

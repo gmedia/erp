@@ -653,6 +653,18 @@ describe('Endpoint baca eksternal v1: isolasi & non-PII', function () {
         getJson('/api/external/v1/products/' . Product::query()->where('code', 'PRD-A')->value('id'), bearer($companyKey))->assertNotFound();
     });
 
+    it('produk: kode yang sama di dua perusahaan mengembalikan produk pemilik key', function () {
+        $foreign = tenant()['company'];
+        Product::factory()->create(['code' => 'PRD-SAMA', 'name' => 'Meja Perusahaan Lain', 'company_id' => $foreign->id, 'branch_id' => null]);
+        Product::factory()->create(['code' => 'PRD-SAMA', 'name' => 'Meja Sendiri', 'company_id' => defaultCompany()->id, 'branch_id' => null]);
+
+        [, $ownKey] = makeKey();
+        [, $foreignKey] = makeKey(['company_id' => $foreign->id]);
+
+        getJson('/api/external/v1/products/PRD-SAMA', bearer($ownKey))->assertOk()->assertJsonPath('data.name', 'Meja Sendiri');
+        getJson('/api/external/v1/products/PRD-SAMA', bearer($foreignKey))->assertOk()->assertJsonPath('data.name', 'Meja Perusahaan Lain');
+    });
+
     it('produk: allowed_fields membatasi keluaran tetapi code selalu ada', function () {
         Product::factory()->create(['code' => 'PRD-X', 'company_id' => defaultCompany()->id, 'branch_id' => null]);
         [, $plain] = makeKey(['allowed_fields' => ['products' => ['code', 'name']]]);

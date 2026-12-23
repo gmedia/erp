@@ -2,9 +2,12 @@
 
 namespace App\Http\Requests\Products;
 
+use App\Domain\Company\CompanyScopeResolver;
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Http\Requests\Concerns\HasSometimesArrayRules;
 use App\Http\Requests\Concerns\ValidatesCustomFields;
+use App\Models\Product;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Unique;
 
@@ -42,12 +45,20 @@ abstract class AbstractProductRequest extends AuthorizedFormRequest
 
     abstract protected function usesSometimes(): bool;
 
-    private function codeUniqueRule(): string|Unique
+    /**
+     * Kode cukup unik di dalam satu perusahaan (#1947). Produk bersama (tanpa `company_id`) dipakai semua perusahaan:
+     * kodenya tidak boleh sama dengan produk mana pun, dan tidak boleh dipakai lagi oleh produk perusahaan.
+     */
+    private function codeUniqueRule(): Unique
     {
-        if (! $this->usesSometimes()) {
-            return 'unique:products,code';
+        $product = $this->route('product');
+        $rule = Rule::unique('products', 'code')->ignore($product);
+        $companyId = app(CompanyScopeResolver::class)->resolve($this);
+
+        if ($companyId === null || ($product instanceof Product && $product->company_id === null)) {
+            return $rule;
         }
 
-        return Rule::unique('products', 'code')->ignore($this->route('product'));
+        return $rule->where(fn (Builder $query) => $query->where('company_id', $companyId)->orWhereNull('company_id'));
     }
 }

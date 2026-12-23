@@ -672,7 +672,7 @@ describe('Review PR #1137: impor Asset/Supplier tidak menimpa atau membuat data 
 
         $csv = implode("\n", [
             'asset_code,name,asset_category,branch,location,purchase_date,purchase_cost,currency,status',
-            "AST-B-001,Ditimpa Lintas Perusahaan,{$category->name},,,2026-01-01,1000000,IDR,active",
+            "AST-B-001,Aset A Berkode Sama,{$category->name},{$branchA->name},,2026-01-01,1000000,IDR,active",
             "AST-A-001,Aset Baru A,{$category->name},{$branchA->name},,2026-01-01,2000000,IDR,active",
             "AST-A-002,Aset Cabang B,{$category->name},{$branchB->name},,2026-01-01,3000000,IDR,active",
             "AST-A-003,Aset Lokasi B,{$category->name},{$branchA->name},{$locationB->name},2026-01-01,3000000,IDR,active",
@@ -683,9 +683,10 @@ describe('Review PR #1137: impor Asset/Supplier tidak menimpa atau membuat data 
         ])->assertOk()->json();
 
         expect($summary['errors'])->not->toBe([])
-            ->and($summary['imported'])->toBe(1)->and($summary['skipped'])->toBe(3)
+            ->and($summary['imported'])->toBe(2)->and($summary['skipped'])->toBe(2)
             ->and($assetB->fresh()->name)->toBe('Aset Perusahaan B')
             ->and((int) $assetB->fresh()->company_id)->toBe($companyB->id)
+            ->and(Asset::query()->where('asset_code', 'AST-B-001')->where('company_id', $companyA->id)->value('name'))->toBe('Aset A Berkode Sama')
             ->and((int) Asset::query()->where('asset_code', 'AST-A-001')->value('company_id'))->toBe($companyA->id)
             ->and(Asset::query()->whereIn('asset_code', ['AST-A-002', 'AST-A-003'])->exists())->toBeFalse();
     });
@@ -701,7 +702,7 @@ describe('Review PR #1137: impor Asset/Supplier tidak menimpa atau membuat data 
 
         $csv = implode("\n", [
             'name,email,phone,address,branch,category,status',
-            'Ditimpa Lintas,b@perusahaan.contoh,0812345,Jl. Contoh 1,,Kategori Umum,active',
+            'Pemasok A Beremail Sama,b@perusahaan.contoh,0812345,Jl. Contoh 1,,Kategori Umum,active',
             'Pemasok Baru A,a@perusahaan.contoh,0812345,Jl. Contoh 2,,Kategori Umum,active',
             "Pemasok Cabang B,c@perusahaan.contoh,0812345,Jl. Contoh 3,{$branchB->name},Kategori Umum,active",
         ]);
@@ -710,9 +711,10 @@ describe('Review PR #1137: impor Asset/Supplier tidak menimpa atau membuat data 
             'upload_id' => completedChunkedUpload($user, 'import_spreadsheet', 'suppliers.csv', 'text/plain', $csv)->id,
         ])->assertOk()->json();
 
-        expect($summary['imported'])->toBe(1)
+        expect($summary['imported'])->toBe(2)
             ->and($supplierB->fresh()->name)->toBe('Pemasok B')
             ->and((int) $supplierB->fresh()->company_id)->toBe($companyB->id)
+            ->and(Supplier::query()->where('email', 'b@perusahaan.contoh')->where('company_id', $companyA->id)->value('name'))->toBe('Pemasok A Beremail Sama')
             ->and((int) Supplier::query()->where('email', 'a@perusahaan.contoh')->value('company_id'))->toBe($companyA->id)
             ->and(Supplier::query()->where('email', 'c@perusahaan.contoh')->exists())->toBeFalse()
             ->and($category->id)->not->toBeNull();
