@@ -21,7 +21,7 @@ class GoodsReceiptFactory extends Factory
             'gr_number' => null,
             'purchase_order_id' => PurchaseOrder::factory(),
             'warehouse_id' => Warehouse::factory(),
-            'receipt_date' => $this->faker->date(),
+            'receipt_date' => $this->faker->dateTimeBetween('-2 years', 'now')->format('Y-m-d'),
             'supplier_delivery_note' => $this->faker->optional()->bothify('SJ-####'),
             'status' => $status,
             'notes' => $this->faker->optional()->sentence(),

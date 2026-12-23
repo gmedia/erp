@@ -22,3 +22,12 @@ test('goods receipt has expected relationships', function () {
         ->and($goodsReceipt->creator)->toBeInstanceOf(User::class)
         ->and($goodsReceipt->items->first()?->id)->toBe($item->id);
 });
+
+// Issue #1968: tanggal ini menjadi stock_movements.moved_at (TIMESTAMP), yang menolak 1970-01-01.
+test('factory only generates recent receipt dates', function () {
+    $dates = collect(range(1, 100))
+        ->map(fn (): string => GoodsReceipt::factory()->definition()['receipt_date']);
+
+    expect($dates->min())->toBeGreaterThanOrEqual(now()->subYears(2)->subDay()->toDateString())
+        ->and($dates->max())->toBeLessThanOrEqual(now()->toDateString());
+});

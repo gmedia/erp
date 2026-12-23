@@ -7,6 +7,14 @@
 if ! docker ps >/dev/null 2>&1 \
     && command -v sg >/dev/null 2>&1 \
     && sg docker -c 'docker ps' >/dev/null 2>&1; then
-    exec sg docker -c "./vendor/bin/sail php $*"
+    # 'sg -c' menerima satu string yang diurai ulang oleh shell, jadi kutip setiap
+    # argumen. Kutip tunggal POSIX dipakai, bukan printf %q: %q menulis baris baru
+    # sebagai $'\n', yang tidak dikenal sh/dash.
+    escaped_quote="'\\''"
+    command='exec ./vendor/bin/sail php'
+    for arg in "$@"; do
+        command+=" '${arg//\'/"$escaped_quote"}'"
+    done
+    exec sg docker -c "$command"
 fi
 exec ./vendor/bin/sail php "$@"

@@ -22,3 +22,12 @@ test('supplier return has expected relationships', function () {
         ->and($supplierReturn->creator)->toBeInstanceOf(User::class)
         ->and($supplierReturn->items->first()?->id)->toBe($item->id);
 });
+
+// Issue #1968: tanggal ini menjadi stock_movements.moved_at (TIMESTAMP), yang menolak 1970-01-01.
+test('factory only generates recent return dates', function () {
+    $dates = collect(range(1, 100))
+        ->map(fn (): string => SupplierReturn::factory()->definition()['return_date']);
+
+    expect($dates->min())->toBeGreaterThanOrEqual(now()->subYears(2)->subDay()->toDateString())
+        ->and($dates->max())->toBeLessThanOrEqual(now()->toDateString());
+});
