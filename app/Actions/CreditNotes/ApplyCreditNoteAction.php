@@ -11,6 +11,7 @@ class ApplyCreditNoteAction
 {
     public function __construct(
         private PostCreditNoteJournalAction $postJournal,
+        private SyncCreditNoteTaxLinesAction $syncTaxLines,
     ) {}
 
     public function execute(CreditNote $creditNote): CreditNote
@@ -24,11 +25,14 @@ class ApplyCreditNoteAction
             throw new InvalidArgumentException('Credit note must be linked to an invoice.');
         }
 
-        if ((float) $creditNote->grand_total > (float) $invoice->amount_due) {
-            throw new InvalidArgumentException('Credit note amount exceeds invoice outstanding.');
-        }
-
         return DB::transaction(function () use ($creditNote, $invoice) {
+            // Sebelum cek sisa tagihan: perbaikan baris pajak bisa mengubah grand_total (#1997).
+            $this->syncTaxLines->repairOrphans($creditNote);
+
+            if ((float) $creditNote->grand_total > (float) $invoice->amount_due) {
+                throw new InvalidArgumentException('Credit note amount exceeds invoice outstanding.');
+            }
+
             $creditNote->update(['status' => 'applied']);
 
             $this->postJournal->execute($creditNote);

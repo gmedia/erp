@@ -1,0 +1,3 @@
+{
+    "credit_notes.tax_rule_not_effective": "Grup pajak nota kredit ini tidak punya aturan PPN yang berlaku pada :date. Perpanjang atau aktifkan aturannya, ubah tanggal nota kredit, atau isi pajak baris dengan 0%."
+}

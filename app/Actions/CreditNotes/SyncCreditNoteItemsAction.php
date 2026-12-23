@@ -15,8 +15,18 @@ class SyncCreditNoteItemsAction
     use RecreatesItems;
     use SnapshotsDocumentFx;
 
+    public function __construct(
+        private readonly SyncCreditNoteTaxLinesAction $syncTaxLines,
+    ) {}
+
     public function execute(CreditNote $creditNote, array $items): void
     {
+        if ($creditNote->journal_entry_id !== null && $creditNote->status !== 'draft') {
+            $this->updatePostedLines($creditNote, $items);
+
+            return;
+        }
+
         $normalized = $this->recreateItems($creditNote->items(), $items, function (array $item): array {
             $quantity = (float) $item['quantity'];
             $unitPrice = (float) $item['unit_price'];
@@ -46,6 +56,9 @@ class SyncCreditNoteItemsAction
             'grand_total' => (string) $grandTotal,
             ...$this->creditNoteFxSnapshot($creditNote, $subtotal, $taxAmount, $grandTotal),
         ]);
+
+        // Baris pajak masih menunjuk baris yang baru saja dihapus (#1997).
+        $this->syncTaxLines->execute($creditNote);
     }
 
     /**
@@ -72,6 +85,26 @@ class SyncCreditNoteItemsAction
             (string) $creditNote->getAttribute('tax_amount'),
             (string) $creditNote->getAttribute('grand_total'),
         ));
+    }
+
+    /**
+     * Nota kredit yang sudah dijurnal: nilai, akun, dan jumlah baris sudah dikunci LocksPostedDocumentValues, jadi
+     * hanya teks baris yang bisa berubah. Baris tidak dibuat ulang agar tautan pajaknya tetap utuh.
+     *
+     * @param  array<int, array<string, mixed>>  $items
+     */
+    private function updatePostedLines(CreditNote $creditNote, array $items): void
+    {
+        $rows = array_values($items);
+
+        foreach ($creditNote->items()->orderBy('id')->get() as $index => $line) {
+            if (isset($rows[$index])) {
+                $line->update([
+                    'description' => $rows[$index]['description'],
+                    'notes' => $rows[$index]['notes'] ?? null,
+                ]);
+            }
+        }
     }
 
     /**
