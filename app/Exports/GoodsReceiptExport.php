@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Domain\GoodsReceipts\GoodsReceiptFilterService;
 use App\Exports\Concerns\BaseExport;
 use App\Models\GoodsReceipt;
 use App\Models\PurchaseOrder;
@@ -13,21 +14,7 @@ class GoodsReceiptExport extends BaseExport
     {
         $query = GoodsReceipt::query()->with(['purchaseOrder.supplier', 'warehouse', 'receiver']);
 
-        $this->applyConfiguredFilters(
-            $query,
-            $this->filters,
-            ['gr_number', 'supplier_delivery_note', 'notes'],
-            [
-                'purchase_order_id' => 'purchase_order_id',
-                'warehouse_id' => 'warehouse_id',
-                'status' => 'status',
-                'received_by' => 'received_by',
-            ],
-            [
-                'receipt_date' => ['from' => 'receipt_date_from', 'to' => 'receipt_date_to'],
-            ],
-            ['gr_number', 'receipt_date', 'status', 'created_at'],
-        );
+        $this->applyTransactionListFilters($query, $this->filters, app(GoodsReceiptFilterService::class), 'goods_receipts');
 
         return $query;
     }

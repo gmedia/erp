@@ -2,7 +2,7 @@
 
 namespace App\Exports;
 
-use App\Exports\Concerns\AppliesNumericRangeFilters;
+use App\Domain\PurchaseOrders\PurchaseOrderFilterService;
 use App\Exports\Concerns\BaseExport;
 use App\Exports\Concerns\ExportsNumberFormats;
 use App\Models\PurchaseOrder;
@@ -11,7 +11,6 @@ use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 
 class PurchaseOrderExport extends BaseExport implements WithColumnFormatting
 {
-    use AppliesNumericRangeFilters;
     use ExportsNumberFormats;
 
     protected array $defaultSortColumns = ['order_date', 'po_number'];
@@ -19,50 +18,13 @@ class PurchaseOrderExport extends BaseExport implements WithColumnFormatting
     public function query(): Builder
     {
         $query = PurchaseOrder::query()->with(['supplier', 'warehouse']);
+        $filterService = app(PurchaseOrderFilterService::class);
 
         // Batas cabang (dipaksa controller) berlaku terlepas dari filter request.
-        if (! empty($this->filters['branch_id'])) {
-            $query->whereHas(
-                'warehouse',
-                fn (Builder $warehouse) => $warehouse->where('branch_id', (int) $this->filters['branch_id']),
-            );
-        }
+        $branchId = $this->filters['branch_id'] ?? null;
+        $filterService->scopeToBranch($query, $branchId === null ? null : (int) $branchId);
 
-        $statuses = array_filter((array) ($this->filters['status'] ?? []));
-
-        if ($statuses !== []) {
-            $query->whereIn('status', $statuses);
-        }
-
-        $this->applyConfiguredFilters(
-            $query,
-            $this->filters,
-            ['po_number', 'payment_terms', 'notes', 'shipping_address'],
-            [
-                'supplier_id' => 'supplier_id',
-                'warehouse_id' => 'warehouse_id',
-                'currency' => 'currency',
-            ],
-            [
-                'order_date' => ['from' => 'order_date_from', 'to' => 'order_date_to'],
-                'expected_delivery_date' => [
-                    'from' => 'expected_delivery_date_from',
-                    'to' => 'expected_delivery_date_to',
-                ],
-            ],
-            [
-                'po_number',
-                'order_date',
-                'expected_delivery_date',
-                'currency',
-                'status',
-                'grand_total',
-                'created_at',
-            ]
-        );
-        $this->applyNumericRangeFilters($query, $this->filters, [
-            'grand_total' => ['min' => 'grand_total_min', 'max' => 'grand_total_max'],
-        ]);
+        $this->applyTransactionListFilters($query, $this->filters, $filterService, 'purchase_orders');
 
         return $query;
     }

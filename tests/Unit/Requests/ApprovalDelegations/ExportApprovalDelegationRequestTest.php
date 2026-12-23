@@ -24,8 +24,11 @@ test('rules returns correct validation rules', function () {
         'sort_by' => [
             'nullable',
             'string',
-            'in:id,delegator_user_id,delegate_user_id,approvable_type,start_date,end_date,is_active,created_at',
+            'in:id,delegator_user_id,delegate_user_id,approvable_type,start_date,' .
+                'end_date,is_active,created_at,updated_at',
         ],
         'sort_direction' => ['nullable', 'string', 'in:asc,desc'],
+        'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        'page' => ['nullable', 'integer', 'min:1'],
     ]);
 });

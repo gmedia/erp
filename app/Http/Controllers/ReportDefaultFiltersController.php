@@ -3,12 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Reports\GetReportDefaultFiltersAction;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class ReportDefaultFiltersController extends Controller
 {
-    public function index(GetReportDefaultFiltersAction $action): JsonResponse
+    use ResolvesCompanyScope;
+
+    public function index(Request $request, GetReportDefaultFiltersAction $action): JsonResponse
     {
-        return response()->json($action->execute());
+        return response()->json($action->execute($this->activeCompanyId($request)));
     }
 }

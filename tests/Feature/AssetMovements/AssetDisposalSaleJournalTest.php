@@ -258,6 +258,21 @@ it('reverses the disposal journal and restores the asset when the disposal is de
     expect(AssetMovement::where('asset_id', $asset->id)->count())->toBe(0);
 });
 
+it('does not reverse the disposal journal once the disposed asset is deleted (#1936)', function () {
+    $asset = makeSaleAsset(makeSaleAccounts(), 'FA-000112');
+    $movement = postJson('/api/asset-movements', disposePayload($asset))->assertStatus(201)->json('data.id');
+    $asset->refresh()->delete();
+
+    deleteJson("/api/asset-movements/{$movement}")
+        ->assertStatus(422)
+        ->assertJsonPath('error_code', 'asset_movements.asset_deleted');
+
+    assertDatabaseHas('asset_movements', ['id' => $movement]);
+    assertDatabaseHas('assets', ['id' => $asset->id, 'status' => 'disposed']);
+    expect(JournalEntry::where('reference', 'DISP-FA-000112')->exists())->toBeTrue()
+        ->and(JournalEntry::where('reference', 'REV-DISP-FA-000112')->exists())->toBeFalse();
+});
+
 it('does not post a second disposal journal for the same asset', function () {
     $accounts = makeSaleAccounts();
     $asset = makeSaleAsset($accounts, 'FA-000109');

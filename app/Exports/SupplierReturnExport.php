@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Domain\SupplierReturns\SupplierReturnFilterService;
 use App\Exports\Concerns\BaseExport;
 use App\Models\SupplierReturn;
 use Illuminate\Database\Eloquent\Builder;
@@ -12,23 +13,7 @@ class SupplierReturnExport extends BaseExport
     {
         $query = SupplierReturn::query()->with(['purchaseOrder', 'goodsReceipt', 'supplier', 'warehouse']);
 
-        $this->applyConfiguredFilters(
-            $query,
-            $this->filters,
-            ['return_number', 'notes'],
-            [
-                'purchase_order_id' => 'purchase_order_id',
-                'goods_receipt_id' => 'goods_receipt_id',
-                'supplier_id' => 'supplier_id',
-                'warehouse_id' => 'warehouse_id',
-                'reason' => 'reason',
-                'status' => 'status',
-            ],
-            [
-                'return_date' => ['from' => 'return_date_from', 'to' => 'return_date_to'],
-            ],
-            ['return_number', 'return_date', 'reason', 'status', 'created_at'],
-        );
+        $this->applyTransactionListFilters($query, $this->filters, app(SupplierReturnFilterService::class), 'supplier_returns');
 
         return $query;
     }

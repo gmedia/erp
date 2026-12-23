@@ -23,6 +23,7 @@ Budget Management is **implemented**. Finance teams set per-account spending tar
 |--------|------|-------|
 | `id` | bigint PK | |
 | `ulid` | char(26) unique | Public identifier |
+| `company_id` | FK → companies (restrict) | Owning company; actuals come from the same company (#1945) |
 | `fiscal_year_id` | FK → fiscal_years | Budget period scope |
 | `name` | varchar(255) | e.g. "Q1 2026 Operating Budget" |
 | `description` | text nullable | |

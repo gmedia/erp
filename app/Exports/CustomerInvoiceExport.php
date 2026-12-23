@@ -2,7 +2,7 @@
 
 namespace App\Exports;
 
-use App\Exports\Concerns\AppliesNumericRangeFilters;
+use App\Domain\CustomerInvoices\CustomerInvoiceFilterService;
 use App\Exports\Concerns\BaseExport;
 use App\Exports\Concerns\ExportsNumberFormats;
 use App\Models\CustomerInvoice;
@@ -11,7 +11,6 @@ use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 
 class CustomerInvoiceExport extends BaseExport implements WithColumnFormatting
 {
-    use AppliesNumericRangeFilters;
     use ExportsNumberFormats;
 
     protected array $defaultSortColumns = ['invoice_date', 'invoice_number'];
@@ -20,29 +19,7 @@ class CustomerInvoiceExport extends BaseExport implements WithColumnFormatting
     {
         $query = CustomerInvoice::query()->with(['customer', 'branch', 'department', 'fiscalYear']);
 
-        $this->applyConfiguredFilters($query, $this->filters, ['invoice_number', 'payment_terms', 'notes'], [
-            'customer_id' => 'customer_id',
-            'branch_id' => 'branch_id',
-            'fiscal_year_id' => 'fiscal_year_id',
-            'status' => 'status',
-            'currency' => 'currency',
-        ], [
-            'invoice_date' => ['from' => 'invoice_date_from', 'to' => 'invoice_date_to'],
-            'due_date' => ['from' => 'due_date_from', 'to' => 'due_date_to'],
-        ], [
-            'invoice_number',
-            'invoice_date',
-            'due_date',
-            'currency',
-            'status',
-            'grand_total',
-            'amount_due',
-            'created_at',
-        ]);
-        $this->applyNumericRangeFilters($query, $this->filters, [
-            'grand_total' => ['min' => 'grand_total_min', 'max' => 'grand_total_max'],
-            'amount_due' => ['min' => 'amount_due_min', 'max' => 'amount_due_max'],
-        ]);
+        $this->applyTransactionListFilters($query, $this->filters, app(CustomerInvoiceFilterService::class), 'customer_invoices');
 
         return $query;
     }

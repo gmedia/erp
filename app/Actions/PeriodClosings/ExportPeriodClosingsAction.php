@@ -19,6 +19,8 @@ class ExportPeriodClosingsAction extends ConfiguredTransactionExportAction
             'fiscal_year_id' => null,
             'period_month' => null,
             'period_year' => null,
+            'sort_by' => 'period_year',
+            'sort_direction' => 'desc',
         ];
     }
 

@@ -366,48 +366,33 @@ it('mengagregasi aset tetap in-service per perusahaan/cabang dan target pendapat
         ->and($company->periodDays())->toBe(31);
 });
 
-function bhcCreatorIn(?Company $company): User
-{
-    $user = User::factory()->create();
-    if ($company !== null) {
-        $employee = Employee::factory()->create(['user_id' => $user->id]);
-        Employment::factory()->create([
-            'employee_id' => $employee->id,
-            'company_id' => $company->id,
-            'branch_id' => Branch::factory()->create(['company_id' => $company->id])->id,
-            'is_current' => true,
-        ]);
-    }
-
-    return $user;
-}
-
-function bhcBudgetLine(array $w, User $creator, string $amount, string $start = '2026-03-01', string $end = '2026-03-31'): void
+function bhcBudgetLine(array $w, Company $company, string $amount, string $start = '2026-03-01', string $end = '2026-03-31', array $attributes = []): void
 {
     BudgetLine::factory()->create([
         'budget_id' => Budget::factory()->create([
-            'fiscal_year_id' => $w['fy']->id, 'status' => 'approved', 'created_by' => $creator->id,
+            'company_id' => $company->id, 'fiscal_year_id' => $w['fy']->id, 'status' => 'approved',
+            ...$attributes,
         ])->id,
         'account_id' => $w['acc']['rev']->id, 'period_start' => $start, 'period_end' => $end, 'allocated_amount' => $amount,
     ]);
 }
 
-it('mengisolasi Budget per perusahaan berdasarkan perusahaan pembuatnya', function (): void {
+it('mengisolasi Budget per perusahaan pemiliknya, siapa pun pembuatnya', function (): void {
     $w = bhcWorld();
 
-    bhcBudgetLine($w, bhcCreatorIn($w['a']), '4000.00');
-    bhcBudgetLine($w, bhcCreatorIn($w['b']), '700.00');
-    bhcBudgetLine($w, bhcCreatorIn(null), '50.00');
+    bhcBudgetLine($w, $w['a'], '4000.00');
+    bhcBudgetLine($w, $w['b'], '700.00');
+    bhcBudgetLine($w, $w['b'], '50.00', attributes: ['created_by' => createCompanyUser($w['a'])->id]);
 
     $asCompany = fn (Company $c) => app(BhcMetricContext::class)->build($c->id, null, '2026-03-01', '2026-03-31')->budgetRevenueTarget;
 
-    expect($asCompany($w['a']))->toBe('4050.00')
-        ->and($asCompany($w['b']))->toBe('700.00');
+    expect($asCompany($w['a']))->toBe('4000.00')
+        ->and($asCompany($w['b']))->toBe('750.00');
 });
 
 it('tidak membocorkan Budget perusahaan A ke perusahaan B', function (): void {
     $w = bhcWorld();
-    bhcBudgetLine($w, bhcCreatorIn($w['a']), '4000.00');
+    bhcBudgetLine($w, $w['a'], '4000.00');
 
     $b = app(BhcMetricContext::class)->build($w['b']->id, null, '2026-03-01', '2026-03-31');
 
@@ -416,8 +401,7 @@ it('tidak membocorkan Budget perusahaan A ke perusahaan B', function (): void {
 
 it('memprorata BudgetLine tahunan pada irisan hari periode BHC bulanan', function (): void {
     $w = bhcWorld();
-    $creator = bhcCreatorIn($w['a']);
-    bhcBudgetLine($w, $creator, '36500.00', '2026-01-01', '2026-12-31');
+    bhcBudgetLine($w, $w['a'], '36500.00', '2026-01-01', '2026-12-31');
 
     $month = app(BhcMetricContext::class)->build($w['a']->id, null, '2026-03-01', '2026-03-31')->budgetRevenueTarget;
     $year = app(BhcMetricContext::class)->build($w['a']->id, null, '2026-01-01', '2026-12-31')->budgetRevenueTarget;

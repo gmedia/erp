@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AssignsCompanyId;
 use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\BudgetFactory;
 use Illuminate\Database\Eloquent\Collection;
@@ -14,6 +15,7 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property string $ulid
+ * @property int $company_id
  * @property int $fiscal_year_id
  * @property string $name
  * @property string|null $description
@@ -41,13 +43,14 @@ use Illuminate\Support\Carbon;
 class Budget extends Model
 {
     /** @use HasFactory<BudgetFactory> */
-    use HasFactory, HasPublicUlid;
+    use AssignsCompanyId, HasFactory, HasPublicUlid;
 
     /**
      * @var list<string>
      */
     protected $fillable = [
         'ulid',
+        'company_id',
         'fiscal_year_id',
         'name',
         'description',

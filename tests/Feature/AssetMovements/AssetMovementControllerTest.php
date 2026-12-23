@@ -94,6 +94,26 @@ test('it deletes asset movement', function () {
     $this->assertDatabaseMissing('asset_movements', ['id' => $movement->id]);
 });
 
+test('it keeps the movement history of a deleted asset and rejects deleting it (#1936)', function () {
+    $asset = Asset::factory()->create(['asset_code' => 'FA-2026-0301']);
+    $movement = AssetMovement::factory()->create(['asset_id' => $asset->id, 'movement_type' => 'transfer']);
+    $asset->delete();
+    $before = Asset::withTrashed()->findOrFail($asset->id)->getAttributes();
+
+    deleteJson("/api/asset-movements/{$movement->ulid}")
+        ->assertUnprocessable()
+        ->assertJsonPath('error_code', 'asset_movements.asset_deleted')
+        ->assertJsonPath('message', __('asset_movements.asset_deleted'));
+
+    assertDatabaseHas('asset_movements', ['id' => $movement->id]);
+    expect(Asset::withTrashed()->findOrFail($asset->id)->getAttributes())->toBe($before);
+
+    getJson('/api/asset-movements')
+        ->assertOk()
+        ->assertJsonPath('data.0.id', $movement->id)
+        ->assertJsonPath('data.0.asset.asset_code', 'FA-2026-0301');
+});
+
 test('it stores a supporting document with the movement', function () {
     Storage::fake('local');
     Storage::fake('public');

@@ -6,6 +6,7 @@ use App\Models\PipelineState;
 use App\Models\PipelineStateLog;
 use App\Models\PipelineTransition;
 use App\Models\PurchaseRequest;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
@@ -14,6 +15,39 @@ use Laravel\Sanctum\Sanctum;
 use Maatwebsite\Excel\Facades\Excel;
 
 uses(RefreshDatabase::class)->group('pipeline-audit-trail');
+
+dataset('user sort date ranges', [
+    'start_date' => [['start_date' => '2026-01-01'], ['Andi 31 Jan', 'Andi 1 Feb', 'Siti 1 Jan']],
+    'end_date' => [['end_date' => '2026-01-31'], ['Andi 31 Jan', 'Siti 31 Des', 'Siti 1 Jan']],
+    'start_date and end_date' => [['start_date' => '2026-01-01', 'end_date' => '2026-01-31'], ['Andi 31 Jan', 'Siti 1 Jan']],
+]);
+
+/**
+ * Baris tepat di batas tanggal. Siti dibuat lebih dulu, jadi urutan nama berbeda dari urutan id dan tanggal (#1935).
+ */
+function patcSeedUserSortRows(PipelineEntityState $entityState): void
+{
+    PipelineStateLog::query()->delete();
+    $siti = User::factory()->create(['name' => 'Siti Rahayu']);
+    $andi = User::factory()->create(['name' => 'Andi Wijaya']);
+
+    foreach ([
+        ['Siti 31 Des', $siti, '2025-12-31 23:59:59'],
+        ['Siti 1 Jan', $siti, '2026-01-01 00:00:00'],
+        ['Andi 31 Jan', $andi, '2026-01-31 23:59:59'],
+        ['Andi 1 Feb', $andi, '2026-02-01 00:00:00'],
+    ] as [$label, $user, $createdAt]) {
+        PipelineStateLog::query()->forceCreate([
+            'pipeline_entity_state_id' => $entityState->id,
+            'entity_type' => $entityState->entity_type,
+            'entity_id' => $entityState->entity_id,
+            'to_state_id' => $entityState->current_state_id,
+            'performed_by' => $user->id,
+            'comment' => $label,
+            'created_at' => $createdAt,
+        ]);
+    }
+}
 
 beforeEach(function () {
     $this->user = createTestUserWithPermissions(['pipeline_audit_trail']);
@@ -174,6 +208,29 @@ test('it can filter the report by various parameters', function () {
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.entity_type_short', 'Ticket'); // 1st log is from 2025-01-01
 });
+
+test('it sorts the list by performer within a date range', function (array $range, array $expected) {
+    patcSeedUserSortRows($this->entityState);
+    Sanctum::actingAs($this->user, ['*']);
+
+    $listed = fn (string $direction): array => $this->getJson('/api/pipeline-audit-trail?' . http_build_query([
+        ...$range, 'sort_by' => 'performed_by', 'sort_direction' => $direction,
+    ]))->assertOk()->json('data.*.comment');
+
+    expect($listed('asc'))->toBe($expected)
+        ->and($listed('desc'))->toBe(array_reverse($expected));
+})->with('user sort date ranges');
+
+test('it sorts the export by performer within a date range', function (array $range, array $expected) {
+    Storage::fake('public');
+    patcSeedUserSortRows($this->entityState);
+    Sanctum::actingAs($this->user, ['*']);
+
+    $filename = $this->postJson('/api/pipeline-audit-trail/export', [...$range, 'sort_by' => 'performed_by', 'sort_direction' => 'asc'])
+        ->assertOk()->json('filename');
+
+    expect(array_column(array_slice(Excel::toArray(null, 'exports/' . $filename, 'public')[0], 1), 8))->toBe($expected);
+})->with('user sort date ranges');
 
 test('it can export the audit trail data to excel', function () {
     Carbon::setTestNow(Carbon::parse('2026-02-01 10:00:00'));

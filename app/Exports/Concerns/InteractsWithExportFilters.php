@@ -2,6 +2,7 @@
 
 namespace App\Exports\Concerns;
 
+use App\Actions\Concerns\TransactionMappedIndexConfigurations;
 use App\Support\Company\CompanyQueryScope;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -34,7 +35,8 @@ trait InteractsWithExportFilters
      */
     protected function applySearchFilter(Builder $query, array $filters, array $columns): void
     {
-        if (empty($filters['search'])) {
+        // Bukan empty(): pencarian tepat `0` tetap harus menyaring.
+        if (blank($filters['search'] ?? null)) {
             return;
         }
 
@@ -66,6 +68,67 @@ trait InteractsWithExportFilters
         $this->applyExactFilters($query, $filters, $exactFilters);
         $this->applyDateRangeFilters($query, $filters, $dateRangeFilters);
         $this->applySorting($query, $filters, $allowedSortColumns);
+    }
+
+    /**
+     * Pencarian, filter, dan urutan memakai service serta kolom milik daftar di layar, sehingga isi dan
+     * urutan berkas sama dengan daftar (#1934). Urutan bawaan ekspor hanya berlaku tanpa `sort_by` yang sah.
+     *
+     * @param  array<string, mixed>  $filters
+     * @param  object{applySearch: callable, applyAdvancedFilters: callable, applySorting: callable}  $filterService
+     * @param  array<int, string>  $searchFields
+     * @param  array<int, string>  $allowedSorts
+     * @param  array<string, string>  $sortMap
+     */
+    protected function applyListFilters(
+        Builder $query,
+        array $filters,
+        object $filterService,
+        array $searchFields,
+        array $allowedSorts,
+        array $sortMap = []
+    ): void {
+        $this->applyCompanyFilter($query, $filters);
+
+        if (filled($filters['search'] ?? null)) {
+            $filterService->applySearch($query, (string) $filters['search'], $searchFields);
+        }
+
+        $filterService->applyAdvancedFilters($query, $filters);
+
+        $sortBy = (string) ($filters['sort_by'] ?? '');
+        $sortColumn = $sortMap[$sortBy] ?? $sortBy;
+
+        if (in_array($sortColumn, $allowedSorts, true)) {
+            $filterService->applySorting($query, $sortColumn, $this->normalizeSortDirection($filters), $allowedSorts);
+
+            return;
+        }
+
+        $this->applySorting($query, $filters, $allowedSorts);
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @param  object{applySearch: callable, applyAdvancedFilters: callable, applySorting: callable}  $filterService
+     * @param  string  $configurationKey  key di TransactionMappedIndexConfigurations
+     */
+    protected function applyTransactionListFilters(
+        Builder $query,
+        array $filters,
+        object $filterService,
+        string $configurationKey
+    ): void {
+        $configuration = TransactionMappedIndexConfigurations::for($configurationKey);
+
+        $this->applyListFilters(
+            $query,
+            $filters,
+            $filterService,
+            $configuration['search_fields'],
+            $configuration['allowed_sorts'],
+            $configuration['sort_map'],
+        );
     }
 
     /**

@@ -95,9 +95,12 @@ class AssetStocktakeItem extends Model
         return $this->belongsTo(AssetStocktake::class, 'asset_stocktake_id');
     }
 
+    /**
+     * Aset yang sudah dihapus tetap dimuat agar hasil opname terbaca.
+     */
     public function asset(): BelongsTo
     {
-        return $this->belongsTo(Asset::class);
+        return $this->belongsTo(Asset::class)->withTrashed();
     }
 
     public function expectedBranch(): BelongsTo

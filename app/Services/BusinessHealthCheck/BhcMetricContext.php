@@ -7,7 +7,6 @@ namespace App\Services\BusinessHealthCheck;
 use App\Actions\Reports\Concerns\AgingReportBoundaries;
 use App\DTOs\BusinessHealthCheck\BhcMetricSnapshot;
 use App\Models\Asset;
-use App\Models\JournalEntry;
 use App\Support\Accounting\BcMath;
 use App\Support\Company\CompanyQueryScope;
 use Carbon\CarbonImmutable;
@@ -135,27 +134,14 @@ final class BhcMetricContext
     /**
      * Total alokasi pendapatan pada Budget aktif (approved/locked) milik perusahaan ini yang beririsan dengan periode,
      * diprorata per irisan hari kalender (BudgetLine melewati batas periode hanya dihitung sebesar irisannya); null
-     * bila tidak ada. `budgets` tidak punya `company_id`, sehingga perusahaan diturunkan dari pembuat (`created_by`)
-     * dengan aturan yang sama dengan CompanyScopeResolver: employment aktif terawal, fallback perusahaan default.
-     * Budget tidak memiliki cakupan cabang, sehingga hanya dipakai pada laporan tingkat perusahaan.
+     * bila tidak ada. Budget tidak memiliki cakupan cabang, sehingga hanya dipakai pada laporan tingkat perusahaan.
      */
     private function budgetRevenueTarget(int $companyId, string $start, string $end): ?string
     {
-        $creatorCompany = 'COALESCE(
-            (SELECT COALESCE(e.company_id, br.company_id)
-               FROM employees emp
-               JOIN employments e ON e.employee_id = emp.id AND e.is_current = 1
-               LEFT JOIN branches br ON br.id = e.branch_id
-              WHERE emp.user_id = bu.created_by
-              ORDER BY e.id ASC
-              LIMIT 1),
-            ?
-        ) = ?';
-
         $lines = DB::table('budget_lines as bl')
             ->join('budgets as bu', 'bu.id', '=', 'bl.budget_id')
             ->join('accounts as a', 'a.id', '=', 'bl.account_id')
-            ->whereRaw($creatorCompany, [JournalEntry::defaultCompanyId(), $companyId])
+            ->where('bu.company_id', $companyId)
             ->whereIn('bu.status', ['approved', 'locked'])
             ->whereIn('bu.budget_type', ['operational', 'revenue'])
             ->where('a.type', 'revenue')
