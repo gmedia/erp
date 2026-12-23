@@ -467,8 +467,11 @@ describe('Rollback migrasi 000005 dan 000004', function () {
         $m4 = require database_path('migrations/2026_12_30_000004_add_company_id_to_legacy_core_tables.php');
         $m5 = require database_path('migrations/2026_12_30_000005_backfill_company_id_and_update_period_balance_uniques.php');
         $mBooks = require database_path('migrations/2027_05_10_000100_create_accounting_books_and_add_book_code_columns.php');
+        $mMasterUniques = require database_path('migrations/2027_05_21_000100_scope_master_uniques_per_company.php');
 
         try {
+            // Kolom generated `company_scope_key` membaca `company_id`: lepas dulu sebelum `000004` menghapus kolomnya.
+            $mMasterUniques->down();
             $mBooks->down();
             $m5->down();
             $m4->down();
@@ -489,6 +492,9 @@ describe('Rollback migrasi 000005 dan 000004', function () {
             }
             if (! Schema::hasTable('accounting_books')) {
                 $mBooks->up();
+            }
+            if (! Schema::hasColumn('products', 'company_scope_key')) {
+                $mMasterUniques->up();
             }
             RefreshDatabaseState::$migrated = false;
         }
