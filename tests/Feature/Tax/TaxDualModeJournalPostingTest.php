@@ -27,8 +27,11 @@ use App\Models\TaxRule;
 use App\Models\Unit;
 use App\Models\Warehouse;
 use App\Services\Tax\TaxCalculatorService;
+use Database\Seeders\TaxRuleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
+
+use function Pest\Laravel\seed;
 
 uses(RefreshDatabase::class)->group('tax-engine');
 
@@ -191,6 +194,46 @@ function taxEngineCreditNote(FiscalYear $fy, array $items, array $attrs = []): C
     }
 
     return $creditNote->fresh();
+}
+
+/**
+ * Pesanan pembelian 2 unit x Rp500.000 yang kena PPN 11%, bertanggal 15 Maret 2026.
+ */
+function taxEnginePurchaseOrder(Branch $branch): PurchaseOrder
+{
+    $po = PurchaseOrder::factory()->create([
+        'warehouse_id' => Warehouse::factory()->create(['branch_id' => $branch->id])->id,
+        'order_date' => '2026-03-15',
+        'subtotal' => 1000000,
+        'tax_amount' => 0,
+        'grand_total' => 0,
+    ]);
+    PurchaseOrderItem::query()->create([
+        'purchase_order_id' => $po->id,
+        'product_id' => Product::factory()->create()->id,
+        'unit_id' => Unit::factory()->create()->id,
+        'quantity' => 2,
+        'unit_price' => 500000,
+        'discount_percent' => 0,
+        'tax_percent' => 11,
+        'line_total' => 1110000,
+    ]);
+
+    return $po;
+}
+
+/**
+ * Grup bawaan PPN-STD dari seeder: PPN keluaran dan PPN masukan, masing-masing 11%.
+ */
+function taxEngineStandardVatGroup(): TaxGroup
+{
+    seed(TaxRuleSeeder::class);
+    $group = TaxGroup::query()->where('code', 'PPN-STD')->sole();
+
+    expect($group->taxRules()->pluck('rate_percent', 'tax_type')->all())
+        ->toEqual(['ppn_output' => '11.0000', 'ppn_input' => '11.0000']);
+
+    return $group;
 }
 
 /**
@@ -1036,27 +1079,10 @@ test('purchase order: cabang diresolusi dari warehouse, company dari cabang, tax
     $fy = taxEngineFiscalYear();
     $coa = taxEngineChartOfAccounts($fy);
     $group = taxEngineGroup();
-    taxEngineRule($group, $coa['ppn_in'], ['rate_percent' => 11]);
+    taxEngineRule($group, $coa['ppn_in'], ['tax_type' => 'ppn_input', 'rate_percent' => 11]);
 
     $branch = Branch::factory()->create();
-    $warehouse = Warehouse::factory()->create(['branch_id' => $branch->id]);
-    $po = PurchaseOrder::factory()->create([
-        'warehouse_id' => $warehouse->id,
-        'order_date' => '2026-03-15',
-        'subtotal' => 1000000,
-        'tax_amount' => 0,
-        'grand_total' => 0,
-    ]);
-    PurchaseOrderItem::query()->create([
-        'purchase_order_id' => $po->id,
-        'product_id' => Product::factory()->create()->id,
-        'unit_id' => Unit::factory()->create()->id,
-        'quantity' => 2,
-        'unit_price' => 500000,
-        'discount_percent' => 0,
-        'tax_percent' => 11,
-        'line_total' => 1110000,
-    ]);
+    $po = taxEnginePurchaseOrder($branch);
 
     $lines = app(SyncDocumentTaxLinesAction::class)->execute($po, $group->id);
 
@@ -1066,6 +1092,53 @@ test('purchase order: cabang diresolusi dari warehouse, company dari cabang, tax
         ->and((float) $line->tax_amount)->toBe(110000.0)
         ->and((float) $po->fresh()->tax_amount)->toBe(110000.0)
         ->and((float) $po->fresh()->grand_total)->toBe(1110000.0);
+});
+
+// ---------------------------------------------------------------------------
+// Issue #2005: grup bawaan PPN-STD memuat PPN keluaran DAN masukan. Dokumen pembelian hanya memakai PPN masukan.
+// ---------------------------------------------------------------------------
+
+test('pesanan pembelian dengan PPN-STD memakai PPN masukan 11% dan tetap membawa PPh, tanpa PPN keluaran', function () {
+    $coa = taxEngineChartOfAccounts();
+    $group = taxEngineStandardVatGroup();
+    taxEngineRule($group, $coa['ap'], [
+        'tax_type' => 'pph_23',
+        'rate_percent' => 2,
+        'is_withholding' => true,
+        'is_creditable' => false,
+    ]);
+    $po = taxEnginePurchaseOrder(Branch::factory()->create());
+
+    $lines = app(SyncDocumentTaxLinesAction::class)->execute($po, $group->id);
+
+    expect($lines->pluck('tax_amount', 'tax_type')->all())->toEqual(['ppn_input' => '110000.00', 'pph_23' => '20000.00'])
+        ->and((string) $po->fresh()->tax_amount)->toBe('110000.00')
+        ->and((string) $po->fresh()->grand_total)->toBe('1110000.00');
+});
+
+test('tagihan pemasok dengan PPN-STD dijurnal dengan PPN masukan 11% tanpa menyentuh PPN keluaran', function () {
+    $fy = taxEngineFiscalYear();
+    $coa = taxEngineChartOfAccounts($fy);
+    $group = taxEngineStandardVatGroup();
+    $bill = taxEngineBill($fy, [[
+        'account_id' => $coa['expense']->id,
+        'quantity' => 1,
+        'unit_price' => 1000000,
+        'tax_percent' => 11,
+        'line_total' => 1110000,
+    ]], ['grand_total' => 1110000, 'amount_due' => 1110000]);
+
+    $lines = app(SyncDocumentTaxLinesAction::class)->execute($bill, $group->id);
+    $bill->refresh();
+    $entry = app(PostSupplierBillJournalAction::class)->execute($bill);
+
+    expect($lines->pluck('tax_type')->all())->toBe(['ppn_input'])
+        ->and((string) $bill->tax_amount)->toBe('110000.00')
+        ->and((string) $bill->grand_total)->toBe('1110000.00')
+        ->and((string) $bill->amount_due)->toBe('1110000.00')
+        ->and((float) $entry->lines()->where('account_id', $coa['ppn_in']->id)->sole()->debit)->toBe(110000.0)
+        ->and((float) $entry->lines()->where('account_id', $coa['ap']->id)->sole()->credit)->toBe(1110000.0)
+        ->and($entry->lines()->where('account_id', $coa['ppn_out']->id)->exists())->toBeFalse();
 });
 
 test('guard domain: multiplier negatif, tarif negatif, dan kurs <= 0 ditolak', function (array $overrides, float $rate) {
