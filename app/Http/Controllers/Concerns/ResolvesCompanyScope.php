@@ -197,7 +197,8 @@ trait ResolvesCompanyScope
 
     /**
      * Satu query per model. Data yang sudah dihapus (soft delete) tetap diperiksa; id yang tidak ada dibiarkan ke rules
-     * validasi (422).
+     * validasi (422). Rujukan yang sudah tersimpan di dokumen route boleh dikirim ulang, supaya dokumen lama tetap bisa
+     * diubah setelah mis. karyawannya pindah perusahaan atau pajaknya menjadi milik perusahaan lain.
      *
      * @param  array<string, mixed>  $payload
      */
@@ -206,34 +207,43 @@ trait ResolvesCompanyScope
         $references = $this->payloadReferences();
 
         foreach (array_unique($references) as $model) {
-            $ids = [];
+            $idsByPath = [];
 
             foreach (array_keys($references, $model, true) as $path) {
                 foreach (Arr::flatten([data_get($payload, $path)]) as $value) {
                     $id = StrictPositiveInt::coerce($value);
 
                     if ($id !== null && ! $this->routeRecordRefersTo($request, $path, $id)) {
-                        $ids[] = $id;
+                        $idsByPath[$path][] = $id;
                     }
                 }
             }
 
-            if ($ids === []) {
+            if ($idsByPath === []) {
                 continue;
             }
 
+            $ids = array_values(array_unique(Arr::flatten($idsByPath)));
             $owned = $this->recordsOfCompany($model, $this->activeCompanyId($request))->whereKey($ids);
             $keyName = $owned->getModel()->getQualifiedKeyName();
+            $foreignIds = $model::query()->withoutGlobalScopes()
+                ->whereKey($ids)
+                ->whereNotIn($keyName, $owned->select($keyName))
+                ->pluck($keyName)
+                ->all();
 
-            if ($model::query()->withoutGlobalScopes()->whereKey($ids)->whereNotIn($keyName, $owned->select($keyName))->exists()) {
-                throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
+            foreach ($idsByPath as $path => $pathIds) {
+                $foreignInPath = array_intersect($pathIds, $foreignIds);
+
+                if ($foreignInPath !== [] && array_diff($foreignInPath, $this->routeRecordLineReferences($request, $path)) !== []) {
+                    throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
+                }
             }
         }
     }
 
     /**
-     * Rujukan yang sudah tersimpan di record route boleh dikirim ulang, supaya dokumen lama tetap bisa diubah setelah
-     * mis. karyawannya pindah perusahaan.
+     * Rujukan di kepala dokumen route.
      */
     private function routeRecordRefersTo(Request $request, string $column, int $id): bool
     {
@@ -244,6 +254,33 @@ trait ResolvesCompanyScope
         }
 
         return false;
+    }
+
+    /**
+     * Rujukan di baris dokumen route: `items.*.tax_rule_id` dibaca dari kolom `tax_rule_id` pada relasi `items`.
+     * Payload tidak membawa id baris, jadi yang dibandingkan adalah semua baris dokumen itu.
+     *
+     * @return list<int>
+     */
+    private function routeRecordLineReferences(Request $request, string $path): array
+    {
+        [$relation, $column] = array_pad(explode('.*.', $path, 2), 2, null);
+
+        if ($column === null) {
+            return [];
+        }
+
+        $ids = [];
+
+        foreach ($request->route()?->parameters() ?? [] as $record) {
+            if ($record instanceof Model && $record->isRelation($relation)) {
+                foreach ($record->{$relation}()->toBase()->get() as $line) {
+                    $ids[] = StrictPositiveInt::coerce($line->{$column} ?? null);
+                }
+            }
+        }
+
+        return array_values(array_unique(array_filter($ids)));
     }
 
     /**

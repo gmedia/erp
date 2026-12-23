@@ -11,6 +11,7 @@ use App\Http\Controllers\Tax\Concerns\AppliesTaxDocumentFilters;
 use App\Http\Requests\Tax\StoreWithholdingTaxSlipRequest;
 use App\Http\Requests\Tax\UpdateWithholdingTaxSlipRequest;
 use App\Http\Resources\Tax\WithholdingTaxSlipResource;
+use App\Models\TaxRule;
 use App\Models\WithholdingTaxSlip;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Http\JsonResponse;
@@ -119,5 +120,12 @@ class WithholdingTaxSlipController extends Controller
     protected function hidesForeignCompanyRecords(): bool
     {
         return true;
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'tax_rule_id' => TaxRule::class,
+        ];
     }
 }
