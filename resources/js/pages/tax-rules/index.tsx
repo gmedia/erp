@@ -25,6 +25,9 @@ import { translateOr } from '@/utils/i18nFallback';
 import { useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 
+/** Setiap perusahaan punya grup dan aturan sendiri dengan kode yang sama; milik perusahaan lain tidak bisa diubah. */
+const OWNED_FILTERS = { search: '', owned: 1 };
+
 export default function TaxRulesPage() {
     const { t } = useTranslation();
     const { can } = usePermissions();
@@ -72,6 +75,7 @@ export default function TaxRulesPage() {
                                 columns={ruleColumns}
                                 apiEndpoint="/api/tax-rules"
                                 queryKey={['tax-rules']}
+                                initialFilters={OWNED_FILTERS}
                                 entityName="Tax Rule"
                                 toastEntityName={t('page.tax_rules.tab_rules')}
                                 searchPlaceholder={{
@@ -94,6 +98,7 @@ export default function TaxRulesPage() {
                                 columns={taxGroupColumns}
                                 apiEndpoint="/api/tax-groups"
                                 queryKey={['tax-groups']}
+                                initialFilters={OWNED_FILTERS}
                                 entityName="Tax Group"
                                 toastEntityName={t('page.tax_rules.tab_groups')}
                                 searchPlaceholder={{

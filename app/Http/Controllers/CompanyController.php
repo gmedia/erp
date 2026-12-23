@@ -46,6 +46,7 @@ use App\Models\WarehousePutawayRule;
 use App\Models\WarehouseRack;
 use App\Models\WarehouseZone;
 use App\Models\WorkCenter;
+use App\Services\Operations\CompanyBootstrapService;
 use App\Support\BrandingStorage;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -75,7 +76,10 @@ class CompanyController extends Controller
     /** Menentukan struktur grup: hanya boleh diganti pemegang `view_all_companies`. */
     private const GROUP_STRUCTURE_FIELDS = ['is_default', 'parent_company_id'];
 
-    public function __construct(private readonly PromoteChunkedUploadAction $promote) {}
+    public function __construct(
+        private readonly PromoteChunkedUploadAction $promote,
+        private readonly CompanyBootstrapService $bootstrap,
+    ) {}
 
     public function index(IndexCompanyRequest $request): JsonResponse
     {
@@ -127,6 +131,9 @@ class CompanyController extends Controller
             if ($company->is_default) {
                 $this->demoteOtherDefaults($company);
             }
+
+            // Dokumen hanya boleh memakai pajak perusahaannya sendiri (#1946).
+            $this->bootstrap->provisionTaxRules($company);
 
             // Muat nilai default kolom DB agar respons 201 tidak berisi null.
             return $company->refresh();
@@ -440,6 +447,8 @@ class CompanyController extends Controller
         if (AssetDepreciationRun::query()->where('company_id', $company->id)->exists()) {
             throw ApiErrorException::translated(422, 'company.has_depreciation_runs', 'asset_depreciation_runs.company_in_use');
         }
+
+        $this->bootstrap->removeUnusedTaxRules($company);
 
         // FK data master ini SET NULL: produk akan menjadi produk bersama, dan kode atau email yang sudah dipakai
         // perusahaan lain akan bentrok.

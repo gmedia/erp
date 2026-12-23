@@ -189,7 +189,7 @@ export function SubscriptionPlanFormDialog({
             </div>
             <AsyncSelectField
                 name="tax_group_id"
-                url="/api/tax-groups"
+                url="/api/tax-groups?owned=1&is_active=1"
                 initialLabel={entity?.tax_group?.name}
                 label={{
                     key: 'page.subscriptions.plan.tax_group',

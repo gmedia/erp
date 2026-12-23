@@ -60,6 +60,20 @@ Aturan:
 - Perubahan tarif dilakukan dengan menambah aturan baru untuk periode berikutnya, bukan dengan
   mengubah tarif periode yang sudah berjalan.
 
+### Pajak per perusahaan
+
+Setiap perusahaan memakai grup dan aturan pajaknya sendiri. Perubahan tarif di satu perusahaan tidak
+memengaruhi perusahaan lain.
+
+- Perusahaan baru langsung mendapat grup **PPN Standar** (11%) serta **Jasa Dipotong PPh 23** untuk utang
+  dan kredit pajak (2%), selama akun pajaknya sudah ada di COA aktif. Periksa tarifnya dan minta persetujuan
+  **U6** sebelum dipakai untuk pelaporan.
+- Penawaran, pesanan, paket langganan, dan bukti potong hanya bisa memilih pajak milik perusahaan aktif.
+- Dokumen lama yang masih memakai pajak perusahaan lain tetap bisa disimpan ulang selama pajaknya tidak
+  diganti ke pajak perusahaan lain yang berbeda.
+- Setelah upgrade, perusahaan yang sudah punya terminal kasir mendapat grup PPN Standar dalam keadaan
+  **nonaktif** supaya harga di kasir tidak berubah. Aktifkan grupnya bila kasir harus memungut PPN.
+
 ### Persetujuan U6
 
 Aturan pajak yang memengaruhi kewajiban pelaporan wajib disetujui melalui **U6**.

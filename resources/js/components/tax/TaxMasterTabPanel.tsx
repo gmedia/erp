@@ -5,6 +5,7 @@ import {
     type CrudTabFormProps,
 } from '@/components/common/CrudTabPanel';
 import { type TranslatableLabel } from '@/components/common/TranslatedText';
+import { type FilterState } from '@/hooks/useCrudFilters';
 import { type TaxGroup, type TaxRule } from '@/types/tax';
 import { type ColumnDef } from '@tanstack/react-table';
 
@@ -19,6 +20,7 @@ interface TaxMasterTabPanelProps<T extends TaxMasterItem, FormData> {
     searchPlaceholder: TranslatableLabel;
     FormComponent: React.ComponentType<CrudTabFormProps<T, FormData>>;
     toolbarActions?: React.ReactNode;
+    initialFilters?: FilterState;
     getDeleteMessage: (item: T) => string;
 }
 

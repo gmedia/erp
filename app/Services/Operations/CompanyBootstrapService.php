@@ -36,6 +36,7 @@ use Database\Seeders\Pph21TerSeeder;
 use Database\Seeders\PurchasingPipelineSeeder;
 use Database\Seeders\UnitSeeder;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -235,6 +236,21 @@ final class CompanyBootstrapService
     ];
 
     /**
+     * Tabel dokumen yang menyimpan rujukan ke grup atau aturan pajak.
+     *
+     * @var array<string, list<string>>
+     */
+    private const TAX_REFERENCES = [
+        'pos_order_items' => ['tax_rule_id'],
+        'sales_order_items' => ['tax_group_id', 'tax_rule_id'],
+        'sales_quotation_items' => ['tax_group_id', 'tax_rule_id'],
+        'sales_return_items' => ['tax_group_id'],
+        'subscription_plans' => ['tax_group_id'],
+        'tax_document_lines' => ['tax_rule_id'],
+        'withholding_tax_slips' => ['tax_rule_id'],
+    ];
+
+    /**
      * Data acuan tanpa isi demo => tabel yang diisinya. Seeder-nya menimpa baris yang sudah ada, jadi hanya
      * dijalankan selama tabelnya kosong agar penyesuaian perusahaan tetap utuh saat bootstrap diulang.
      *
@@ -307,7 +323,7 @@ final class CompanyBootstrapService
             $this->fillAccountSettings($accountIds);
 
             if (! $input['skip_tax_rules']) {
-                $this->ensureTaxRules($company, $fiscalYear, $accountIds);
+                $this->ensureTaxRules($company, $fiscalYear->start_date->toDateString(), $accountIds);
             }
 
             $employee = $this->ensureAdmin($input, $company, $branch);
@@ -367,6 +383,97 @@ final class CompanyBootstrapService
                 ],
             ];
         });
+    }
+
+    /**
+     * Grup dan aturan pajak bawaan untuk perusahaan yang dibuat di luar bootstrap (#1946). Berlaku sejak awal tahun
+     * berjalan, atau sejak tahun fiskal terbuka yang lebih lama. Akun yang belum ada di COA aktif dilewati bersama aturannya.
+     */
+    public function provisionTaxRules(Company $company): void
+    {
+        $currentYear = now()->startOfYear();
+        $oldestOpenYear = FiscalYear::query()
+            ->where('status', 'open')
+            ->where('start_date', '<', $currentYear)
+            ->orderBy('start_date')
+            ->first();
+
+        $this->ensureTaxRules(
+            $company,
+            ($oldestOpenYear->start_date ?? $currentYear)->toDateString(),
+            $this->taxAccountIds(),
+        );
+    }
+
+    /**
+     * Hapus grup pajak bawaan yang belum pernah diubah atau dipakai, supaya perusahaan yang masih kosong tetap bisa
+     * dihapus. Grup buatan sendiri, yang sudah disesuaikan, dan yang dirujuk dokumen mana pun dibiarkan.
+     */
+    public function removeUnusedTaxRules(Company $company): void
+    {
+        $defaultRuleCodes = collect(self::TAX_GROUPS)->pluck('rules')->flatten(1)->pluck('code')->all();
+
+        $groups = TaxGroup::query()
+            ->where('company_id', $company->id)
+            ->whereIn('code', array_keys(self::TAX_GROUPS))
+            ->whereColumn('updated_at', 'created_at')
+            ->whereDoesntHave('taxRules', fn (Builder $query) => $query
+                ->whereNotIn('code', $defaultRuleCodes)
+                ->orWhereColumn('updated_at', '!=', 'created_at'))
+            ->with('taxRules:id,tax_group_id')
+            ->get();
+
+        foreach ($groups as $group) {
+            if (! $this->isTaxGroupReferenced($group)) {
+                $group->taxRules->each->delete();
+                $group->delete();
+            }
+        }
+    }
+
+    private function isTaxGroupReferenced(TaxGroup $group): bool
+    {
+        $ruleIds = $group->taxRules->modelKeys();
+
+        foreach (self::TAX_REFERENCES as $table => $columns) {
+            $isReferenced = DB::table($table)
+                ->where(function (QueryBuilder $query) use ($columns, $group, $ruleIds): void {
+                    foreach ($columns as $column) {
+                        $query->orWhereIn($column, $column === 'tax_group_id' ? [$group->id] : $ruleIds);
+                    }
+                })
+                ->exists();
+
+            if ($isReferenced) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Akun pajak per kode preset: akun default pajak di Pengaturan lebih dulu, lalu akun berkode sama di COA aktif.
+     *
+     * @return array<int|string, int>
+     */
+    private function taxAccountIds(): array
+    {
+        $codes = collect(self::TAX_GROUPS)->pluck('rules')->flatten(1)->pluck('account_code')->unique();
+        $settingKeys = array_flip(self::ACCOUNT_SETTING_CODES);
+        $activeAccounts = fn (): Builder => Account::query()
+            ->where('is_active', true)
+            ->whereHas('coaVersion', fn (Builder $query) => $query->where('status', 'active'))
+            ->orderByDesc('coa_version_id');
+
+        return $codes
+            ->mapWithKeys(fn (string $code): array => [
+                $code => $activeAccounts()->whereKey((int) Setting::get($settingKeys[$code]))->value('id')
+                    ?? $activeAccounts()->where('code', $code)->value('id'),
+            ])
+            ->filter()
+            ->map(fn (mixed $id): int => (int) $id)
+            ->all();
     }
 
     private function ensureCurrency(string $code): Currency
@@ -635,21 +742,24 @@ final class CompanyBootstrapService
     }
 
     /**
-     * @param  array<string, int>  $accountIds
+     * @param  array<int|string, int>  $accountIds  kode akun angka menjadi kunci integer di PHP
      */
-    private function ensureTaxRules(Company $company, FiscalYear $fiscalYear, array $accountIds): void
+    private function ensureTaxRules(Company $company, string $effectiveFrom, array $accountIds): void
     {
-        $effectiveFrom = $fiscalYear->start_date->toDateString();
-
         foreach (self::TAX_GROUPS as $groupCode => $group) {
+            $rules = array_filter(
+                $group['rules'],
+                static fn (array $rule): bool => array_key_exists($rule['account_code'], $accountIds),
+            );
+
+            // Grup tanpa aturan tetap bisa dipilih di dokumen, tetapi pajaknya diam-diam nol.
+            if ($rules === []) {
+                continue;
+            }
+
             $taxGroup = $this->ensureTaxGroup($company, $groupCode, $group);
 
-            foreach ($group['rules'] as $rule) {
-                if (! array_key_exists($rule['account_code'], $accountIds)) {
-                    continue;
-                }
-
-                $accountId = $accountIds[$rule['account_code']];
+            foreach ($rules as $rule) {
                 TaxRule::query()->firstOrCreate(
                     ['company_id' => $company->id, 'code' => $rule['code']],
                     [
@@ -662,7 +772,7 @@ final class CompanyBootstrapService
                         'is_inclusive' => false,
                         'is_withholding' => $rule['is_withholding'],
                         'is_creditable' => $rule['is_creditable'],
-                        'account_id' => $accountId,
+                        'account_id' => $accountIds[$rule['account_code']],
                         'effective_from' => $effectiveFrom,
                         'effective_to' => null,
                         'is_active' => true,
@@ -694,9 +804,12 @@ final class CompanyBootstrapService
     private function ensureTaxGroup(Company $company, string $baseCode, array $definition): TaxGroup
     {
         // Akhiran `-C{id}` dipakai instalasi lama, saat kode grup pajak masih harus unik di semua perusahaan.
+        // Baris tanpa perusahaan milik perusahaan default, jadi tidak boleh diambil perusahaan lain.
         $existing = TaxGroup::query()
             ->whereIn('code', [$baseCode, $baseCode . '-C' . $company->id])
-            ->where(fn (Builder $query) => $query->where('company_id', $company->id)->orWhereNull('company_id'))
+            ->where(fn (Builder $query) => $query
+                ->where('company_id', $company->id)
+                ->when($company->is_default, fn (Builder $default) => $default->orWhereNull('company_id')))
             ->orderByRaw('company_id IS NULL')
             ->orderByRaw('code = ? DESC', [$baseCode])
             ->first();

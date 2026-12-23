@@ -237,7 +237,7 @@ export function SalesQuotationItemFormDialog({
                 name="tax_group_id"
                 label={fl('tax_group', 'Tax Group')}
                 placeholder={fl('tax_group_placeholder', 'Select tax group')}
-                url="/api/tax-groups"
+                url="/api/tax-groups?owned=1&is_active=1"
                 initialLabel={defaultValues.tax_group_label}
                 onItemSelect={(group) => {
                     form.setValue('tax_group_label', String(group.name ?? ''), {

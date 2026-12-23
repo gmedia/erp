@@ -16,6 +16,7 @@ use App\Services\DataMigration\CutoverDryRunReconciliationService;
 use App\Services\DataMigration\CutoverRollbackService;
 use App\Services\DataMigration\MigrationFileStorage;
 use App\Services\DataMigration\MigrationPresetRegistry;
+use App\Services\Operations\CompanyBootstrapService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
@@ -69,6 +70,7 @@ class DemoCutoverMigrationSeeder extends Seeder
         private readonly CutoverDryRunReconciliationService $dryRun,
         private readonly CutoverCommitService $commit,
         private readonly CutoverRollbackService $rollback,
+        private readonly CompanyBootstrapService $bootstrap,
     ) {}
 
     public function run(): void
@@ -150,6 +152,8 @@ class DemoCutoverMigrationSeeder extends Seeder
         foreach ([self::BRANCH_HQ, self::BRANCH_SIDOARJO] as $name) {
             Branch::query()->firstOrCreate(['name' => $name, 'company_id' => $company->id]);
         }
+
+        $this->bootstrap->provisionTaxRules($company);
 
         return $company;
     }
