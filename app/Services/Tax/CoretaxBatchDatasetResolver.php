@@ -24,6 +24,7 @@ class CoretaxBatchDatasetResolver
     public function __construct(
         private readonly CoretaxBupot21Dataset $payroll,
         private readonly CoretaxDigunggungDataset $digunggung,
+        private readonly CoretaxRetailInvoiceDataset $retailInvoice,
         private readonly CoretaxVatOutputDataset $vatOutput,
         private readonly CoretaxReturPmDataset $returPm,
         private readonly CoretaxBppuDataset $bppu,
@@ -61,7 +62,7 @@ class CoretaxBatchDatasetResolver
      * @param  Collection<int, covariant Model|array<string, mixed>>  $records
      * @return Collection<int, covariant Model|array<string, mixed>>
      */
-    public function exportRows(CoretaxExportTemplate $template, Collection $records): Collection
+    public function exportRows(CoretaxExportBatch $batch, CoretaxExportTemplate $template, Collection $records): Collection
     {
         if (! isset($template->mapping_config['document'])) {
             return $records;
@@ -70,6 +71,7 @@ class CoretaxBatchDatasetResolver
         return match ($template->export_type) {
             CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML => $this->vatOutput->rows($template, $records),
             CoretaxExportTemplate::TYPE_NOTA_RETUR_XML => $this->returPm->rows($template, $records),
+            CoretaxExportTemplate::TYPE_VAT_DIGUNGGUNG_XML => $this->retailInvoice->rows($batch, $template, $records),
             CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_XML => $this->bppu->rows($records),
             CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML => $this->bpmp->rows($records),
             CoretaxExportTemplate::TYPE_BUPOT21_A1_XML => $this->bpa1->rows($records),

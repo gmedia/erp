@@ -115,7 +115,7 @@ export function CoretaxSchemaValidationDialog({
                         {translateOr(
                             t,
                             'coretax_export.validate_description',
-                            'Validate the completed XML export artifact against the Coretax XSD schema.',
+                            'Validate the completed XML export artifact against the official DJP sample.',
                         )}
                     </DialogDescription>
                 </DialogHeader>

@@ -31,6 +31,8 @@ class SyncDocumentTaxLinesAction
 {
     use RoundsLineAmounts;
 
+    private const PURCHASE_TAX_TYPE = 'ppn_input';
+
     public function __construct(
         private TaxRuleLookupService $taxRuleLookup,
         private TaxCalculatorService $taxCalculator,
@@ -48,7 +50,7 @@ class SyncDocumentTaxLinesAction
         $date = $taxDate ?? $this->documentDate($document);
 
         return DB::transaction(function () use ($document, $taxGroupId, $date, $taxExchangeRate): EloquentCollection {
-            $rules = $this->taxRuleLookup->activeRulesFor($taxGroupId, $date);
+            $rules = $this->applicableRules($document, $taxGroupId, $date);
             /** @var EloquentCollection<int, PurchaseOrderItem|SupplierBillItem|CustomerInvoiceItem|CreditNoteItem> $items */
             $items = $document->items()->get();
 
@@ -121,6 +123,27 @@ class SyncDocumentTaxLinesAction
 
             return $lines;
         });
+    }
+
+    /**
+     * Aturan aktif grup pajak yang berlaku untuk dokumen ini. Satu grup bisa memuat PPN keluaran dan masukan
+     * sekaligus (mis. PPN-STD bawaan), jadi dokumen penjualan tidak memakai `ppn_input`; selaras dengan
+     * `ConfirmSalesOrderAction::salesVatRules()`. Aturan PPh (withholding) tetap ikut.
+     *
+     * @return EloquentCollection<int, TaxRule>
+     */
+    private function applicableRules(
+        PurchaseOrder|SupplierBill|CustomerInvoice|CreditNote $document,
+        int $taxGroupId,
+        string $date,
+    ): EloquentCollection {
+        $rules = $this->taxRuleLookup->activeRulesFor($taxGroupId, $date);
+
+        if ($document instanceof CustomerInvoice || $document instanceof CreditNote) {
+            return $rules->reject(fn (TaxRule $rule): bool => $rule->tax_type === self::PURCHASE_TAX_TYPE);
+        }
+
+        return $rules;
     }
 
     private function persistLine(

@@ -269,6 +269,67 @@ Yang perlu diperiksa konsultan sebelum menyetujui U6:
 - [ ] Barang yang diganti pemasok dengan barang sejenis tidak dibuatkan nota retur.
 - [ ] Faktur 16 digit dari e-Faktur Desktop memang harus diretur langsung di Coretax.
 
+### PPN Digunggung ritel POS: format resmi DJP
+
+Berkas **Faktur Pajak Digunggung Ritel (XML)** mengikuti susunan berkas contoh resmi DJP `RetailInvoiceBulk`
+untuk bagian **I.A.5** (penyerahan digunggung) di SPT Masa PPN Coretax. Berkas ini **belum pernah diuji impor
+ke Coretax**. Uji impor satu berkas kecil bersama konsultan pajak sebelum dipakai rutin.
+
+> **Belum ada di layar Coretax Exports.** Pilihan jenis ekspor di layar belum memuat Digunggung. Untuk saat
+> ini batch dibuat lewat API `POST /api/coretax-exports` dengan `export_type` `vat_digunggung_xml`. Setelah
+> jadi, berkasnya muncul di daftar dan bisa diunduh seperti biasa.
+
+Isinya penjualan kasir (POS) kepada konsumen akhir. Pesanan yang sudah dibuatkan Faktur Pajak B2B tidak ikut,
+begitu juga faktur penjualan di luar POS.
+
+**Satu baris adalah total sebulan** untuk satu aturan pajak, dipisah antara barang dan jasa, setelah dikurangi
+retur. Rincian per struk tetap tersimpan di pesanan POS.
+
+| Elemen DJP | Diambil dari | Bila kosong atau tidak cocok |
+|---|---|---|
+| `TIN` | NPWP-16 Cabang | Ekspor gagal dan nama cabangnya disebutkan |
+| `TaxPeriodMonth`, `TaxPeriodYear` | Masa pajak ekspor | Selalu terisi |
+| `TrxCode` | Nilai tetap `Normal` (I.A.5) | Ekspor gagal bila ada aturan pajak bertarif 0% atau bukan PPN keluaran |
+| `BuyerName` | Nilai tetap `-` | Tidak berlaku |
+| `BuyerIdOpt`, `BuyerIdNumber` | Nilai tetap `NIK` dan `0000000000000000` (pembeli tidak dikenal) | Tidak berlaku |
+| `GoodServiceOpt` | `A` barang, `B` jasa, dari jenis produk | Selalu terisi |
+| `SerialNo` | Nomor pesanan POS pertama dan terakhir di baris itu | Selalu terisi |
+| `TransactionDate` | Tanggal penjualan terakhir di baris itu | Selalu terisi |
+| `TaxBaseSellingPrice` | Harga jual setelah diskon, sebelum PPN, dikurangi retur | Selalu terisi |
+| `OtherTaxBaseSellingPrice` | 11/12 harga jual untuk PPN 11% dan aturan berpengali 11/12, selain itu harga jual x pengali aturan | Sama dengan harga jual bila tanpa DPP nilai lain |
+| `VAT` | PPN yang dipungut kasir, dikurangi retur | Selalu terisi |
+| `STLG` | Nilai tetap `0`. Kasir tidak memungut PPnBM | Tidak berlaku |
+| `Info` | Kosong | Tidak berlaku |
+
+Nominal ditulis dalam rupiah utuh, seperti templat Excel DJP v1.2.
+
+Hal yang perlu diperhatikan:
+
+- **Retur mengurangi masa pajak saat retur terjadi**, termasuk retur atas penjualan bulan sebelumnya. Retur yang
+  melebihi penjualan masa itu tidak ditulis. Nilainya muncul di Laporan Rekonsiliasi SPT untuk pembetulan masa
+  asal. Bila semua penjualan habis dikurangi retur, ekspor gagal karena tidak ada yang dilaporkan.
+- **Fasilitas PPN dan penjualan tanpa PPN belum didukung.** Kode `07`, `08` (I.A.9), dan `NoVAT` (I.B) tidak
+  disimpan di ERP, dan DJP memintanya di berkas terpisah. Laporkan langsung di Coretax.
+- **Beberapa berkas untuk masa yang sama** terjadi bila beberapa cabang memakai NPWP yang sama, atau bila ada
+  transaksi kasir yang terlambat masuk setelah ekspor pertama. Setiap berkas hanya memuat penjualan yang belum
+  pernah diekspor. Saat mengunggah, tambahkan ke data yang sudah ada, jangan menggantinya.
+- Setelah pembaruan ke format resmi ini, persetujuan U6 template Faktur Pajak Digunggung Ritel (XML) harus
+  diberikan ulang. Data persetujuan lama tersimpan di catatan U6 template dan tertimpa saat persetujuan baru
+  diberikan. Salin dulu bila diperlukan untuk audit.
+
+Yang perlu diperiksa konsultan sebelum menyetujui U6:
+
+- [ ] Satu berkas percobaan berhasil diimpor ke Coretax tanpa galat.
+- [ ] Total sebulan dalam satu baris diterima. Contoh data di templat Excel DJP memakai total **harian**.
+- [ ] `-` sebagai `BuyerName` diterima. Contoh Excel DJP memakai keterangan seperti "PENJUALAN HARI PERTAMA".
+- [ ] `SerialNo` berisi rentang nomor pesanan diterima, termasuk panjangnya. Di antara dua nomor itu bisa ada
+      pesanan yang tidak ikut dihitung, misalnya pesanan B2B atau yang dibatalkan.
+- [ ] `TransactionDate` boleh memakai tanggal penjualan terakhir, bukan hari terakhir masa pajak.
+- [ ] Penjualan yang ditulis sudah bersih dari retur, bukan bruto.
+- [ ] `VAT` boleh berbeda beberapa rupiah dari 12% x `OtherTaxBaseSellingPrice`, karena PPN dihitung per barang
+      di kasir lalu dijumlahkan.
+- [ ] `TIN` memakai NPWP yang melapor SPT Masa PPN, terutama bila PPN dipusatkan.
+
 ### Bukti Potong PPh: format resmi DJP (BPPU)
 
 Berkas **Bukti Potong PPh (XML)** mengikuti susunan berkas contoh resmi DJP **BPPU** untuk impor

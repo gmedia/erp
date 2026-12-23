@@ -51,7 +51,7 @@ export function canDownloadCoretaxBatch(batch: {
 }
 
 /**
- * Validasi skema XSD hanya untuk batch XML yang artefaknya sudah dapat diunduh
+ * Validasi struktur hanya untuk batch XML yang artefaknya sudah dapat diunduh
  * (selesai, berkas ada, dan memenuhi gerbang U6 untuk produksi).
  */
 export function canValidateCoretaxBatch(batch: CoretaxExportBatch): boolean {
