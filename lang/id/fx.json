@@ -61,7 +61,7 @@
     "fx.rate_invalid": "Kurs untuk :from ke :to pada :date bernilai nol atau negatif.",
     "fx.rate_not_found": "Tidak ada kurs untuk :from ke :to pada :date.",
     "fx.rate_overlap": "Kurs untuk pasangan mata uang dan jenis kurs ini sudah mencakup sebagian periode ini.",
-    "fx.rate_type.commercial_psak10": "Komersial (PSAK 10)",
+    "fx.rate_type.commercial_psak10": "Komersial (PSAK 221)",
     "fx.rate_type.tax_kmk": "Pajak (KMK)",
     "fx.resolve.date": "Tanggal",
     "fx.resolve.description": "Cari kurs ke IDR yang berlaku pada tanggal tertentu.",

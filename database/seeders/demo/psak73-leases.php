@@ -20,7 +20,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Data demo akuntansi sewa PSAK 73 / IFRS 16 (T9A-PR9, #1696).
+ * Data demo akuntansi sewa PSAK 116 / IFRS 16 (T9A-PR9, #1696).
  *
  * Menyiapkan akun GL sewa non-kas, buku TAX ekstensi aktif, tiga kontrak
  * representatif (aktif dengan jadwal terposting, draft, dan sewa nilai rendah
@@ -124,7 +124,7 @@ return new class extends Seeder
             'ledger_mode' => AccountingBook::MODE_EXTENSION,
             'base_book_code' => AccountingBook::CODE_STATUTORY,
             'is_active' => true,
-            'description' => 'Buku pajak fiskal untuk perbandingan sewa PSAK 73.',
+            'description' => 'Buku pajak fiskal untuk perbandingan sewa PSAK 116.',
         ]);
 
         if ($taxBook->created_by === null && $adminId !== null) {

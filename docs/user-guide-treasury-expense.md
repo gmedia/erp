@@ -134,11 +134,11 @@ Alur: **Draf → Disetujui → Diposting → Dibayar** (atau **Dibatalkan**).
 - Klaim yang sudah diselesaikan lewat uang muka tidak dihitung ulang sebagai kewajiban terpisah
   pada Proyeksi Arus Kas, sehingga tidak terjadi penghitungan ganda.
 
-### Transaksi valas dan kurs PSAK 10
+### Transaksi valas dan kurs PSAK 221
 
 Bila biaya dikeluarkan dalam mata uang asing (mis. USD saat dinas luar negeri):
 
-- Sistem mengonversi ke **IDR** memakai **kurs komersial PSAK 10** yang berlaku pada tanggal
+- Sistem mengonversi ke **IDR** memakai **kurs komersial PSAK 221** yang berlaku pada tanggal
   transaksi. Kurs diatur pada menu **Kurs & Mata Uang** (lihat panduan Multi-Mata Uang & Kurs).
 - Bila kurs komersial belum tersedia, sistem memakai kurs yang tercatat pada dokumen.
 - Pembukuan, laporan, dan proyeksi seluruhnya dinyatakan dalam **IDR**.
@@ -242,5 +242,5 @@ dan tetap mengikuti batas cabang Anda.
 | Pilihan cabang tidak tampil | Akun terbatas pada satu cabang | Normal; proyeksi otomatis memakai cabang Anda |
 | Banner kekurangan kas muncul terus | Saldo akhir di bawah batas kas minimum | Periksa tabel periode, percepat penagihan, atau tambahkan penyesuaian pendanaan |
 | Saldo awal terasa terlalu kecil | Akun kas belum ditandai sebagai akun arus kas | Minta akuntan memeriksa pengaturan akun kas pada Bagan Akun |
-| Item valas bernilai berbeda dari dokumen | Proyeksi memakai kurs komersial PSAK 10 terbaru | Periksa kurs pada menu Kurs & Mata Uang |
+| Item valas bernilai berbeda dari dokumen | Proyeksi memakai kurs komersial PSAK 221 terbaru | Periksa kurs pada menu Kurs & Mata Uang |
 | Tombol ekspor tidak ada | Belum memiliki izin ekspor | Minta izin `cash_flow_forecast_report.export` |

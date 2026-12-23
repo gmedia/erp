@@ -107,7 +107,7 @@ Seluruh `97` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna
 | [user-guide-emeterai.md](./user-guide-emeterai.md) | e-Meterai (Pemeteraian Dokumen UU 10/2020, Konektor & Jurnal Statutori) |
 | [user-guide-anomaly-alerts.md](./user-guide-anomaly-alerts.md) | Peringatan Anomali Keuangan (Proactive Financial Anomaly Guard) |
 | [user-guide-accounting-books.md](./user-guide-accounting-books.md) | Buku Akuntansi Paralel & Perbandingan Jembatan Multi-Buku |
-| [user-guide-leases.md](./user-guide-leases.md) | Sewa PSAK 73 / IFRS 16 (Kontrak, Jadwal Amortisasi, Multi-Buku & Remeasurement) |
+| [user-guide-leases.md](./user-guide-leases.md) | Sewa PSAK 116 / IFRS 16 (Kontrak, Jadwal Amortisasi, Multi-Buku & Remeasurement) |
 | [user-guide-ap-ar-reports.md](./user-guide-ap-ar-reports.md) | Laporan Utang & Piutang |
 | [user-guide-aging-dashboard.md](./user-guide-aging-dashboard.md) | Dasbor Umur Piutang & Utang |
 | [user-guide-multi-currency.md](./user-guide-multi-currency.md) | Multi-Mata Uang & Kurs |

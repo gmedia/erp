@@ -389,7 +389,7 @@ it('menyediakan definisi izin modular lease yang selaras dengan migrasi', functi
 
     expect($definitions)->toHaveCount(1)
         ->and($definitions[0]['name'])->toBe('lease')
-        ->and($definitions[0]['display_name'])->toBe('Lease Accounting (PSAK 73)')
+        ->and($definitions[0]['display_name'])->toBe('Lease Accounting (PSAK 116)')
         ->and(array_column($definitions[0]['child'], 'name'))->toEqualCanonicalizing([
             'lease.create',
             'lease.edit',

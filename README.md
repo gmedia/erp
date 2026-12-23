@@ -12,7 +12,7 @@ Sistem Enterprise Resource Planning (ERP) untuk perusahaan multi-entitas dan mul
 
 - **Master Data & Multi-Entitas** — produk, kategori, satuan, pelanggan, pemasok, karyawan, gudang, cabang, dan perusahaan; dukungan konsolidasi antar-entitas.
 - **Akuntansi & Keuangan** — bagan akun berversi, jurnal umum/posting/berulang, tahun fiskal dan penutupan periode, multi-currency, rekonsiliasi bank, anggaran, AP/AR, treasury, laporan keuangan, serta Business Health Check (BHC).
-- **Multi-Book & Sewa** — parallel multi-book (statutory/IFRS/tax), bridge antar-buku, eliminasi laba persediaan antar-perusahaan, dan akuntansi sewa (PSAK 73/IFRS 16).
+- **Multi-Book & Sewa** — parallel multi-book (statutory/IFRS/tax), bridge antar-buku, eliminasi laba persediaan antar-perusahaan, dan akuntansi sewa (PSAK 116/IFRS 16).
 - **Pajak Indonesia & Coretax** — mesin pajak data-driven, faktur pajak, bukti potong PPh, dan ekspor Coretax yang dibandingkan dengan contoh resmi DJP.
 - **Penjualan & CRM** — order-to-cash, penomoran dokumen, penawaran/pesanan/faktur/retur, CRM omnichannel, Field Sales dengan GPS check-in, POS ritel, dan konektor marketplace.
 - **Pembelian & Persediaan** — permintaan/pesanan pembelian, penerimaan dan retur pemasok, mutasi/penyesuaian/transfer/opname, lot/serial, FIFO/FEFO, landed cost, bin/rack, wave picking, dan RF WMS offline.

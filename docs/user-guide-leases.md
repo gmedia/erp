@@ -1,13 +1,13 @@
-# Panduan: Sewa PSAK 73 / IFRS 16
+# Panduan: Sewa PSAK 116 / IFRS 16
 
-> Panduan ini mencakup halaman **PSAK 73 Leases** (`/leases`): siklus kontrak sewa,
+> Panduan ini mencakup halaman **PSAK 116 Leases** (`/leases`): siklus kontrak sewa,
 > perhitungan nilai kini dengan metode `arrears` dan `advance` (anuitas dimuka),
-> penjabaran mata uang fungsional PSAK 10, pengukuran ulang par. 46(a), serta jurnal
+> penjabaran mata uang fungsional PSAK 221, pengukuran ulang par. 46(a), serta jurnal
 > delta buku ekstensi `TAX` garis lurus otomatis.
 
 ## Gambaran Umum
 
-Modul **PSAK 73 Leases** mengelola kontrak sewa sesuai PSAK 73 / IFRS 16 untuk
+Modul **PSAK 116 Leases** mengelola kontrak sewa sesuai PSAK 116 (sebelumnya PSAK 73) / IFRS 16 untuk
 perusahaan pada instalasi on-premise, termasuk perusahaan contoh (`perusahaan.contoh`).
 Setiap kontrak menyimpan parameter sewa, akun posting, nilai awal aset hak-guna (ROU),
 liabilitas sewa, jadwal amortisasi per periode, dan tautan jurnal multi-buku
@@ -21,7 +21,7 @@ format angka tabular.
 
 ## Alur Singkat
 
-1. Buka menu **PSAK 73 Leases** (`/leases`) untuk melihat KPI **Active Contracts**,
+1. Buka menu **PSAK 116 Leases** (`/leases`) untuk melihat KPI **Active Contracts**,
    **Total Carrying ROU Asset**, **Total Lease Liability**, serta **Exempt / Draft Contracts**.
 2. Saring daftar berdasarkan **Status** (`draft`, `active`, `modified`, `terminated`,
    `completed`) atau **Payment Timing** (`arrears` / `advance`).
@@ -65,7 +65,7 @@ perusahaan lain ditolak dengan 403 `company.scope_forbidden`.
 
 | Menu | URL | Ikon | Fungsi |
 |---|---|---|---|
-| PSAK 73 Leases | `/leases` | `FileSignature` | KPI, filter, tabel kontrak, dialog buat/detail/pengukuran ulang |
+| PSAK 116 Leases | `/leases` | `FileSignature` | KPI, filter, tabel kontrak, dialog buat/detail/pengukuran ulang |
 
 Menu didefinisikan secara modular di `database/seeders/menus/leases.php` dan terdaftar
 di peta ikon sidebar (`FileSignature`). Rute `/leases` dimuat secara lazy melalui modul
@@ -110,7 +110,7 @@ Kalkulator `LeasePresentValueCalculator` memakai BCMath tanpa cast float:
 - Jatuh tempo: mode `arrears` memakai tanggal mulai + `t` bulan; mode `advance` memakai
   tanggal mulai + `(t - 1)` bulan.
 - Biaya langsung awal (*initial direct cost*) dan provisi restorasi menambah nilai awal
-  ROU tanpa menambah liabilitas sewa (PSAK 73 par. 24).
+  ROU tanpa menambah liabilitas sewa (PSAK 116 par. 24).
 - ROU disusutkan garis lurus hingga nol selama masa sewa; periode terakhir menyerap sisa
   pembulatan sehingga nilai buku ROU akhir tepat `0,00`.
 - Liabilitas awal adalah nilai kini pembayaran sewa; setiap periode memisahkan pembayaran
@@ -121,7 +121,7 @@ Pratinjau nilai kini dapat dijalankan dari dialog **New Lease Contract** melalui
 
 ---
 
-## Mata Uang Fungsional & PSAK 10
+## Mata Uang Fungsional & PSAK 221
 
 Setiap kontrak menyimpan nilai dalam **mata uang kontrak** dan **mata uang fungsional**:
 
@@ -214,7 +214,7 @@ Setelah berhasil, daftar kontrak dan dialog detail dimuat ulang.
 ## Data Demo
 
 Seeder demo dan menu modular mengikuti konvensi on-premise: tidak ada nama brand, domain,
-atau tenant yang di-hardcode. Menu `PSAK 73 Leases` menggunakan ikon `FileSignature` dan
+atau tenant yang di-hardcode. Menu `PSAK 116 Leases` menggunakan ikon `FileSignature` dan
 izin `lease*` dari `database/seeders/permissions/leases.php`. Perusahaan dapat mengganti
 nama tampilan melalui berkas terjemahan modul `lang/{en,id}/leases.json` tanpa mengubah
 kode.
@@ -245,7 +245,7 @@ sehingga didiskon dengan `(1 + r)^0 = 1`; pada `arrears`, pembayaran pertama did
 satu bulan penuh dengan `(1 + r)^1`. Jaminan residu selalu didiskon pada akhir periode `N`.
 
 **Mengapa penyusutan ROU tidak berubah saat kurs penyelesaian berubah?**
-ROU adalah aset non-moneter menurut PSAK 10. Nilainya dijabarkan sekali pada kurs
+ROU adalah aset non-moneter menurut PSAK 221. Nilainya dijabarkan sekali pada kurs
 commencement dan disusutkan dari nilai fungsional historis. Perubahan kurs hanya
 memengaruhi liabilitas moneter dan pengakuan laba/rugi kurs.
 

@@ -3510,7 +3510,7 @@
             "total": "Total klaim"
         },
         "treasury_fx": {
-            "title": "Pratinjau kurs (kurs komersial PSAK 10)",
+            "title": "Pratinjau kurs (kurs komersial PSAK 221)",
             "base_currency": "Dokumen mata uang dasar (IDR). Tidak perlu konversi.",
             "manual": "Kurs manual: {currency} 1 = IDR {rate} (tanggal kurs {date}).",
             "automatic": "Kurs komersial efektif pada tanggal dokumen dipakai saat dokumen disimpan.",
@@ -4875,7 +4875,7 @@
         },
         "consolidation_reports": {
             "title": "Laporan Keuangan Konsolidasi",
-            "description": "Neraca saldo, laba rugi, dan neraca grup yang dijabarkan sesuai PSAK 10, lengkap dengan eliminasi, CTA (33000), dan kepentingan non-pengendali (34000).",
+            "description": "Neraca saldo, laba rugi, dan neraca grup yang dijabarkan sesuai PSAK 221, lengkap dengan eliminasi, CTA (33000), dan kepentingan non-pengendali (34000).",
             "new_run": "Konsolidasi Baru",
             "select_run": "Run konsolidasi",
             "select_run_placeholder": "Pilih run konsolidasi",
@@ -5856,7 +5856,7 @@
         },
         "exchange_rates": {
             "title": "Kurs & Mata Uang",
-            "description": "Kurs komersial (PSAK 10) dan pajak (KMK) ke IDR, serta mata uang yang tersedia untuk transaksi.",
+            "description": "Kurs komersial (PSAK 221) dan pajak (KMK) ke IDR, serta mata uang yang tersedia untuk transaksi.",
             "tab_rates": "Kurs Tukar",
             "tab_currencies": "Mata Uang"
         },

@@ -25,7 +25,7 @@ Daftar buku dapat diakses melalui menu **Accounting Books** / **Buku Akuntansi P
 
 Buku extension menyimpan hanya penyesuaian lapisan (*delta-only*), bukan salinan penuh buku dasar. Contoh penggunaan:
 
-- `IFRS` dengan standar `IFRS` untuk penyesuaian sewa PSAK 73, aset hak-guna, liabilitas sewa, dan beban penyusutan.
+- `IFRS` dengan standar `IFRS` untuk penyesuaian sewa PSAK 116, aset hak-guna, liabilitas sewa, dan beban penyusutan.
 - `TAX` dengan standar `TAX` untuk penyesuaian fiskal.
 
 Ketentuan buku extension:
