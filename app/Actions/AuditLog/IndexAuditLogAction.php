@@ -51,6 +51,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Pagination\Paginator;
 use Spatie\Activitylog\Models\Activity;
 
 class IndexAuditLogAction
@@ -109,8 +110,6 @@ class IndexAuditLogAction
     public function execute(IndexAuditLogRequest $request, ?int $companyId = null): LengthAwarePaginator|Collection
     {
         $query = Activity::query()->with('causer');
-        DocumentCompanyQueryScope::apply($query, $companyId, 'subject', $this->limitToCauserCompany(...), self::COMPANY_SUBJECT_TYPES);
-
         $this->applyCreatedAtDateRange($request, $query);
 
         if ($request->filled('log_name')) {
@@ -158,7 +157,53 @@ class IndexAuditLogAction
             'activity_log.causer_id',
         );
 
-        return $this->exportOrPaginate($request, $query);
+        return $companyId === null
+            ? $this->exportOrPaginate($request, $query)
+            : $this->exportOrPaginateCompany($request, $query, $companyId);
+    }
+
+    /**
+     * Baris dengan `company_id` hanya milik perusahaan itu, termasuk setelah datanya dihapus. Baris NULL (dicatat sebelum
+     * #2017 dan pemiliknya tidak bisa dibuktikan, atau tipe di LogCompanyActivityAction::UNRECORDED_SUBJECT_TYPES) memakai
+     * aturan lama: perusahaan datanya sekarang, lalu perusahaan pelakunya. NULL tidak pernah berarti "semua perusahaan".
+     *
+     * Keduanya dibaca terpisah karena masing-masing sudah urut di indeks (company_id, created_at). Bila digabung dengan OR,
+     * MariaDB membaca dan mengurutkan semua baris perusahaan untuk satu halaman.
+     *
+     * @param  Builder<Activity>  $query  sudah difilter dan diurutkan, belum dibatasi perusahaan
+     */
+    private function exportOrPaginateCompany(IndexAuditLogRequest $request, Builder $query, int $companyId): LengthAwarePaginator|Collection
+    {
+        $recorded = (clone $query)->where('activity_log.company_id', $companyId);
+        $unrecorded = (clone $query)->whereNull('activity_log.company_id');
+        DocumentCompanyQueryScope::apply($unrecorded, $companyId, 'subject', $this->limitToCauserCompany(...), self::COMPANY_SUBJECT_TYPES);
+
+        if ($request->boolean('export')) {
+            return $this->limitToRows($query, $recorded, $unrecorded)->get();
+        }
+
+        $total = $recorded->toBase()->getCountForPagination() + $unrecorded->toBase()->getCountForPagination();
+        $perPage = (int) $request->get('per_page') ?: 15;
+        $page = Paginator::resolveCurrentPage();
+        // Baris di halaman ini tidak mungkin lebih jauh dari urutan ini di masing-masing bagian.
+        $lastRow = min($page * $perPage, $total);
+
+        return $this->limitToRows($query, $recorded->limit($lastRow), $unrecorded->limit($lastRow))
+            ->paginate($perPage, ['*'], 'page', $page, $total)
+            ->withQueryString();
+    }
+
+    /**
+     * @param  Builder<Activity>  $query
+     * @param  Builder<Activity>  $recorded
+     * @param  Builder<Activity>  $unrecorded
+     * @return Builder<Activity>
+     */
+    private function limitToRows(Builder $query, Builder $recorded, Builder $unrecorded): Builder
+    {
+        $rows = $recorded->select('activity_log.id')->unionAll($unrecorded->select('activity_log.id'));
+
+        return $query->select('activity_log.*')->joinSub($rows, 'company_rows', 'company_rows.id', '=', 'activity_log.id');
     }
 
     /**

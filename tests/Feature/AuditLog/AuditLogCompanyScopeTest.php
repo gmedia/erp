@@ -1,6 +1,8 @@
 <?php
 
 use App\Actions\AuditLog\IndexAuditLogAction;
+use App\Actions\AuditLog\LogCompanyActivityAction;
+use App\Domain\Company\CompanyScopeResolver;
 use App\Models\Account;
 use App\Models\BomHeader;
 use App\Models\BomVersion;
@@ -38,6 +40,7 @@ use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Maatwebsite\Excel\Facades\Excel;
 use Spatie\Activitylog\Models\Activity;
+use Spatie\Activitylog\Support\ActivityBuffer;
 
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
@@ -135,6 +138,22 @@ function alcsDocument(string $type, Company $company): Model
             Schema::hasColumn((new $type)->getTable(), 'branch_id') ? $owned : ['company_id' => $company->id],
         ),
     };
+}
+
+/**
+ * Perusahaan aktif seperti yang dipasang middleware pada request API.
+ */
+function alcsActivate(?Company $company): void
+{
+    request()->attributes->set(CompanyScopeResolver::ATTRIBUTE, $company?->id);
+}
+
+/**
+ * @return array<string, int|null> ringkasan => company_id yang tersimpan
+ */
+function alcsRecordedCompanies(): array
+{
+    return Activity::query()->orderBy('id')->pluck('company_id', 'description')->all();
 }
 
 /**
@@ -367,4 +386,176 @@ test('setiap model ber-audit punya aturan perusahaan atau sengaja dipakai bersam
     expect($audited->count())->toBeGreaterThan(40)
         ->and($audited->diff([...IndexAuditLogAction::COMPANY_SUBJECT_TYPES, ...$shared])->values()->all())
         ->toBe([], 'Daftarkan di IndexAuditLogAction::COMPANY_SUBJECT_TYPES, atau di $shared bila berlaku untuk semua perusahaan.');
+});
+
+test('baris baru mencatat perusahaan datanya, bukan perusahaan yang sedang aktif', function () {
+    $documents = collect(IndexAuditLogAction::COMPANY_SUBJECT_TYPES)
+        ->mapWithKeys(fn (string $type): array => [$type => alcsDocument($type, $this->companyB)]);
+    Activity::query()->delete();
+    alcsActivate($this->companyA);
+
+    foreach ($documents as $type => $document) {
+        // Dimuat ulang: relasi induknya belum tentu ikut termuat saat data diubah.
+        activity('finance')->performedOn($document->fresh())->log(class_basename($type));
+    }
+
+    $expected = $documents->mapWithKeys(fn (Model $document, string $type): array => [
+        class_basename($type) => in_array($type, LogCompanyActivityAction::UNRECORDED_SUBJECT_TYPES, true) ? null : $this->companyB->id,
+    ])->all();
+
+    expect(alcsRecordedCompanies())->toBe($expected);
+});
+
+test('data bersama mencatat perusahaan yang sedang aktif, atau kosong bila tidak ada', function () {
+    $setting = Setting::factory()->create();
+    Activity::query()->delete();
+
+    alcsActivate($this->companyB);
+    activity('finance')->performedOn($setting)->log('Pengaturan di Surabaya');
+    activity('finance')->log('Tanpa data di Surabaya');
+    alcsActivate(null);
+    activity('finance')->performedOn($setting)->log('Pengaturan oleh proses terjadwal');
+
+    expect(alcsRecordedCompanies())->toBe([
+        'Pengaturan di Surabaya' => $this->companyB->id,
+        'Tanpa data di Surabaya' => $this->companyB->id,
+        'Pengaturan oleh proses terjadwal' => null,
+    ]);
+});
+
+test('perubahan data bersama lewat API tercatat di perusahaan yang dipilih, bukan perusahaan asal pelakunya', function () {
+    Sanctum::actingAs(createCompanyUser($this->companyA, ['fiscal_year', 'fiscal_year.create', 'view_all_companies']));
+    Activity::query()->delete();
+
+    postJson('/api/fiscal-years', [
+        'name' => 'Tahun Buku 2031',
+        'start_date' => '2031-01-01',
+        'end_date' => '2031-12-31',
+        'status' => 'open',
+    ], ['X-Company-Id' => (string) $this->companyB->id])->assertCreated();
+
+    expect(alcsRecordedCompanies())->toBe(['created' => $this->companyB->id]);
+
+    Sanctum::actingAs($this->userB);
+    expect(alcsListed())->toBe(['created']);
+
+    // Request uji berikutnya memakai aplikasi yang sama; perusahaan aktifnya harus dihitung ulang.
+    Sanctum::actingAs($this->userA);
+    expect(alcsListed())->toBe([]);
+});
+
+test('data berperusahaan yang kolomnya kosong tidak dicatat sebagai milik perusahaan yang sedang aktif', function () {
+    $legacy = JournalEntry::factory()->create();
+    JournalEntry::query()->whereKey($legacy->id)->update(['company_id' => null]);
+    $line = JournalEntryLine::factory()->create(['journal_entry_id' => $legacy->id]);
+    Activity::query()->delete();
+    alcsActivate($this->companyB);
+
+    activity('finance')->performedOn($legacy->fresh())->log('Jurnal lama');
+    activity('finance')->performedOn($line->fresh())->log('Baris jurnal lama');
+
+    expect(alcsRecordedCompanies())->toBe(['Jurnal lama' => null, 'Baris jurnal lama' => null]);
+
+    Sanctum::actingAs($this->userB);
+    expect(alcsListed())->toBe([]);
+
+    Sanctum::actingAs($this->userA);
+    expect(alcsListed())->toBe(['Baris jurnal lama', 'Jurnal lama']);
+});
+
+test('riwayat data yang sudah dihapus tetap milik perusahaan datanya', function () {
+    $journal = JournalEntry::factory()->create(['company_id' => $this->companyA->id, 'status' => 'draft']);
+    Activity::query()->delete();
+
+    Sanctum::actingAs($this->userB);
+    $journal->delete();
+
+    expect(alcsListed())->toBe([]);
+
+    Sanctum::actingAs($this->userA);
+    expect(alcsListed())->toBe(['deleted'])
+        ->and(alcsExported())->toBe(['deleted']);
+});
+
+test('mode buffer juga mencatat perusahaan', function () {
+    $journal = JournalEntry::factory()->create(['company_id' => $this->companyB->id]);
+    Activity::query()->delete();
+    config(['activitylog.buffer.enabled' => true]);
+
+    activity('finance')->performedOn($journal)->log('Jurnal lewat buffer');
+    expect(alcsRecordedCompanies())->toBe([]);
+    app(ActivityBuffer::class)->flush();
+
+    expect(alcsRecordedCompanies())->toBe(['Jurnal lewat buffer' => $this->companyB->id]);
+});
+
+test('halaman menggabungkan baris yang mencatat perusahaan dan baris lama tanpa mengubah urutan', function () {
+    Activity::query()->delete();
+    $expected = [];
+
+    // Berselang-seling: ganjil mencatat perusahaan, genap baris lama yang mengikuti pelakunya. Dua baris sewaktu.
+    foreach (range(1, 9) as $number) {
+        foreach ([[$this->companyA, $this->userA, 'Jakarta'], [$this->companyB, $this->userB, 'Surabaya']] as [$company, $user, $city]) {
+            Activity::query()->create([
+                'log_name' => 'finance',
+                'description' => "{$city} {$number}",
+                'event' => 'updated',
+                'company_id' => $number % 2 === 1 ? $company->id : null,
+                'causer_type' => User::class,
+                'causer_id' => $user->id,
+                'created_at' => now()->subDay()->addMinutes(intdiv($number, 2)),
+            ]);
+        }
+        array_unshift($expected, "Jakarta {$number}");
+    }
+
+    Sanctum::actingAs($this->userA);
+    $page = fn (int $page, string $query = ''): array => getJson("/api/audit-logs?per_page=4&page={$page}{$query}")
+        ->assertOk()->assertJsonPath('meta.total', 9)->assertJsonPath('meta.last_page', 3)->json('data.*.description');
+
+    expect([...$page(1), ...$page(2), ...$page(3)])->toBe($expected)
+        ->and($page(4))->toBe([])
+        ->and([...$page(1, '&sort_direction=asc'), ...$page(2, '&sort_direction=asc'), ...$page(3, '&sort_direction=asc')])
+        ->toBe(array_reverse($expected));
+
+    $filename = postJson('/api/audit-logs/export')->assertOk()->json('filename');
+    expect(array_column(array_slice(Excel::toArray(null, 'exports/' . $filename, 'public')[0], 1), 5))->toBe($expected);
+});
+
+test('migrasi mengisi baris lama hanya dari data yang masih ada dan mencatat perusahaannya', function () {
+    $migration = require database_path('migrations/2027_05_28_000100_add_company_id_to_activity_log_table.php');
+    $constants = (new ReflectionClass($migration))->getConstants();
+    $backfilled = [...array_keys($constants['OWNER_TABLES']), ...array_keys($constants['CHILD_TABLES'])];
+    $documents = collect([...$backfilled, ...LogCompanyActivityAction::UNRECORDED_SUBJECT_TYPES])
+        ->mapWithKeys(fn (string $type): array => [$type => alcsDocument($type, $this->companyB)]);
+    $withoutCompany = JournalEntry::factory()->create();
+    JournalEntry::query()->whereKey($withoutCompany->id)->update(['company_id' => null]);
+    Activity::query()->delete();
+
+    // Pelakunya sengaja dari perusahaan lain: perusahaan pelaku bukan bukti kepemilikan.
+    foreach ($documents as $type => $document) {
+        alcsLog(class_basename($type), $document, $this->userA);
+    }
+    alcsLog('Jurnal tanpa perusahaan', $withoutCompany, $this->userA);
+    alcsLog('Jurnal sudah dihapus', (new JournalEntry)->forceFill(['id' => 999_999_999]), $this->userA);
+    alcsLog('Pengaturan', Setting::factory()->create(), $this->userA);
+    alcsLog('Tanpa data', null, $this->userA);
+    Activity::query()->where('description', 'created')->delete();
+    alcsLog('Sudah tercatat', $documents[JournalEntry::class], $this->userA);
+    Activity::query()->where('description', 'Sudah tercatat')->update(['company_id' => $this->companyA->id]);
+
+    // Kolom, indeks, dan FK sudah ada, jadi hanya pengisiannya yang berjalan (tanpa DDL).
+    $migration->up();
+    $recorded = alcsRecordedCompanies();
+    $migration->up();
+
+    expect($recorded)->toBe([
+        ...collect($backfilled)->mapWithKeys(fn (string $type): array => [class_basename($type) => $this->companyB->id])->all(),
+        ...collect(LogCompanyActivityAction::UNRECORDED_SUBJECT_TYPES)->mapWithKeys(fn (string $type): array => [class_basename($type) => null])->all(),
+        'Jurnal tanpa perusahaan' => null,
+        'Jurnal sudah dihapus' => null,
+        'Pengaturan' => null,
+        'Tanpa data' => null,
+        'Sudah tercatat' => $this->companyA->id,
+    ])->and(alcsRecordedCompanies())->toBe($recorded);
 });
