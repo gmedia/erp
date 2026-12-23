@@ -7,6 +7,9 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('permission:employee,true')->group(function () {
     Route::get('employees', [EmployeeController::class, 'index']);
 
+    // Pilihan karyawan untuk form lintas cabang (#1941): hanya id, NIK, dan nama. Harus sebelum `{employee}`.
+    Route::get('employees/options', [EmployeeController::class, 'options']);
+
     Route::get('employees/{employee}', [EmployeeController::class, 'show']);
 
     Route::post('employees', [EmployeeController::class, 'store'])

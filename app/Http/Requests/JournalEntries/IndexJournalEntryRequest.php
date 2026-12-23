@@ -15,6 +15,7 @@ class IndexJournalEntryRequest extends BaseListingRequest
                 'start_date' => ['nullable', 'date'],
                 'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
                 'status' => ['nullable', Rule::in(['draft', 'posted', 'void'])],
+                'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             ],
             $this->listingSortRules(
                 'entry_date,entry_number,description,reference,total_debit,total_credit,status,created_at',

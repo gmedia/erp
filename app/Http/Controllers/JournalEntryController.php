@@ -25,6 +25,8 @@ class JournalEntryController extends Controller
 
     public function index(IndexJournalEntryRequest $request, IndexJournalEntriesAction $action): JsonResponse
     {
+        $this->applyBranchScopeToQuery($request);
+
         $journalEntries = $action->execute($request, $this->activeCompanyId($request));
 
         return (new JournalEntryCollection($journalEntries))->response();
@@ -53,6 +55,8 @@ class JournalEntryController extends Controller
 
     public function show(JournalEntry $journalEntry): JsonResponse
     {
+        $this->abortUnlessBranchInScope($journalEntry->branch_id);
+
         $journalEntry->load(['lines.account', 'lines.department', 'fiscalYear', 'branch', 'createdBy', 'postedBy']);
 
         return (new JournalEntryResource($journalEntry))->response();
@@ -63,6 +67,8 @@ class JournalEntryController extends Controller
         JournalEntry $journalEntry,
         UpdateJournalEntryAction $action,
     ): JsonResponse {
+        $this->abortUnlessBranchInScope($journalEntry->branch_id);
+
         $journalEntry = $action->execute($journalEntry, $request->validated(), $this->resolveBranchScope(null));
 
         return (new JournalEntryResource($journalEntry))->response();
@@ -70,6 +76,8 @@ class JournalEntryController extends Controller
 
     public function destroy(JournalEntry $journalEntry): JsonResponse
     {
+        $this->abortUnlessBranchInScope($journalEntry->branch_id);
+
         DB::transaction(function () use ($journalEntry): void {
             $locked = JournalEntry::query()
                 ->whereKey($journalEntry->getKey())

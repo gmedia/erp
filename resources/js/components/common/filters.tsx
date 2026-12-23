@@ -584,6 +584,7 @@ export function createProductFilterField(
     );
 }
 
+/** `url`: `/api/employees` = karyawan cabang pengguna; `/api/employees/options` = semua cabang di perusahaan. */
 export function createEmployeeLookupFilterField(
     name = 'employee_id',
     label: TranslatableLabel = {
@@ -594,13 +595,9 @@ export function createEmployeeLookupFilterField(
         key: 'filter_field.select_employee',
         fallback: 'Select employee',
     },
+    url = '/api/employees',
 ): FieldDescriptor {
-    return createAsyncSelectFilterField(
-        name,
-        label,
-        '/api/employees',
-        placeholder,
-    );
+    return createAsyncSelectFilterField(name, label, url, placeholder);
 }
 
 export function createPurchaseOrderFilterField(
@@ -975,6 +972,7 @@ export function createPurchaseRequestContextFilterFields(
             'requested_by',
             { key: 'filter_field.requester', fallback: 'Requester' },
             requesterPlaceholder,
+            '/api/employees/options',
         ),
     ];
 }

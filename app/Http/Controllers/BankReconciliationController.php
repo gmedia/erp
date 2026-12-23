@@ -47,12 +47,14 @@ class BankReconciliationController extends Controller
 
     public function index(IndexBankReconciliationRequest $request, IndexBankReconciliationsAction $action): JsonResponse
     {
+        $this->applyBranchScopeToQuery($request);
+
         return (new BankReconciliationCollection($action->execute($request, $this->activeCompanyId($request))))->response();
     }
 
     public function store(StoreBankReconciliationRequest $request, StoreBankReconciliationAction $action): JsonResponse
     {
-        $bankReconciliation = $action->execute($request);
+        $bankReconciliation = $action->execute($request, $this->resolveBranchScope(null));
 
         /** @var BankReconciliation $loaded */
         $loaded = $this->loadResourceRelations($bankReconciliation);

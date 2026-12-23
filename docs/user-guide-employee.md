@@ -258,6 +258,13 @@ Kotak centang digunakan untuk:
 
 > **Catatan**: Pastikan pengguna memiliki izin akses yang sesuai untuk menjalankan fungsi yang diperlukan.
 
+### Batas Cabang
+
+- Pengguna yang tercatat di satu cabang hanya melihat, mengubah, mengekspor, dan mengatur izin karyawan yang penempatannya saat ini di cabang itu.
+- Karyawan barunya selalu masuk ke cabang itu. Baris impor untuk cabang lain ditolak.
+- Pemegang izin `view_all_branches` dan pengguna tanpa cabang melihat semua cabang di perusahaannya.
+- Form lintas cabang, mis. mutasi aset dan transfer stok, tetap bisa memilih karyawan cabang lain di perusahaan yang sama. Pilihannya hanya memuat NIK dan nama.
+
 ---
 
 ## FAQ & Tips
@@ -276,7 +283,7 @@ NIK bebas format, namun disarankan menggunakan awalan dan nomor urut untuk konsi
 
 **Q: Bisakah satu karyawan dipindahkan ke departemen atau cabang lain?**
 
-Ya, ubah data karyawan dan ganti kolom Departemen atau Cabang. Perubahan akan langsung tercermin di semua laporan yang memfilter berdasarkan departemen atau cabang tersebut.
+Ya, ubah data karyawan dan ganti kolom Departemen atau Cabang. Pengguna yang tercatat di satu cabang perlu izin `view_all_branches` untuk mengganti Cabang; tanpa izin itu cabangnya tidak berubah. Perubahan akan langsung tercermin di semua laporan yang memfilter berdasarkan departemen atau cabang tersebut.
 
 **Q: Bagaimana cara mencari karyawan dengan kombinasi filter?**
 

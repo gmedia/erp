@@ -3,10 +3,13 @@
 namespace App\Actions\CreditNotes;
 
 use App\Actions\Concerns\ConfiguredTransactionExportAction;
+use App\Actions\Concerns\ScopesTransactionExportByBranch;
 use App\Exports\CreditNoteExport;
 
 class ExportCreditNotesAction extends ConfiguredTransactionExportAction
 {
+    use ScopesTransactionExportByBranch;
+
     /**
      * @return array<string, mixed>
      */

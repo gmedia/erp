@@ -14,6 +14,7 @@ use App\Domain\Employees\EmployeeFilterService;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\GuardsRouteEmployee;
 use App\Http\Controllers\Concerns\PersistsCustomFieldValues;
+use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Requests\Concerns\ValidatesCustomFields;
 use App\Http\Requests\Employees\CheckEmployeeImportStructureRequest;
 use App\Http\Requests\Employees\ExportEmployeeRequest;
@@ -27,10 +28,13 @@ use App\Http\Resources\Employees\EmployeeResource;
 use App\Models\Employee;
 use App\Models\ShiftRotation;
 use App\Models\ShiftSwapRequest;
+use App\Support\Company\EmployeeCompanyQueryScope;
 use Closure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -45,6 +49,7 @@ class EmployeeController extends Controller
         getMiddleware as protected routeEmployeeMiddleware;
     }
     use PersistsCustomFieldValues;
+    use ResolvesBranchScope;
 
     /**
      * Display a listing of the employees with filtering and sorting.
@@ -53,6 +58,8 @@ class EmployeeController extends Controller
      */
     public function index(IndexEmployeeRequest $request): JsonResponse
     {
+        $this->applyBranchScopeToQuery($request);
+
         $employees = (new IndexEmployeesAction(app(EmployeeFilterService::class)))
             ->execute($request, $this->activeCompanyId($request));
 
@@ -69,6 +76,12 @@ class EmployeeController extends Controller
         $employmentData = $validated['current_employment'] ?? [];
         unset($validated['current_employment']);
         $companyId = $this->customFieldCompanyId($request);
+        $ownBranchId = $this->resolveBranchScope(null);
+
+        // Tidak memakai enforceBranchOnStore(): pemegang view_all_companies boleh menempatkan ke perusahaan lain.
+        if ($ownBranchId !== null) {
+            $employmentData = [...$employmentData, 'branch_id' => $ownBranchId, 'company_id' => $companyId];
+        }
 
         $employee = DB::transaction(function () use ($request, $syncSalary, $validated, $employmentData, $customFields, $companyId): Employee {
             $employee = Employee::create($validated);
@@ -107,6 +120,11 @@ class EmployeeController extends Controller
         $employmentData = $validated['current_employment'] ?? [];
         unset($validated['current_employment']);
         $companyId = $this->customFieldCompanyId($request);
+
+        // Pindah perusahaan juga berarti pindah cabang.
+        if ($this->resolveBranchScope(null) !== null) {
+            $employmentData = Arr::except($employmentData, ['branch_id', 'company_id']);
+        }
 
         DB::transaction(function () use ($request, $syncSalary, $employee, $validated, $employmentData, $customFields, $companyId): void {
             $employee->update($validated);
@@ -163,6 +181,32 @@ class EmployeeController extends Controller
     }
 
     /**
+     * Pilihan untuk form lintas cabang, mis. penerima mutasi aset (#1941). Memuat semua karyawan perusahaan aktif,
+     * jadi hanya id, NIK, dan nama; pencarian pun hanya pada NIK dan nama.
+     */
+    public function options(IndexEmployeeRequest $request): JsonResponse
+    {
+        $search = $request->input('search');
+        $id = $request->query('id');
+
+        $employees = Employee::query()
+            ->tap(fn (Builder $query) => EmployeeCompanyQueryScope::apply($query, $this->activeCompanyId($request)))
+            ->when(is_string($id) && ctype_digit($id), fn (Builder $query) => $query->whereKey((int) $id))
+            ->when(
+                is_string($search) && $search !== '',
+                fn (Builder $query) => $query->whereAny(['employee_id', 'name'], 'like', '%' . addcslashes($search, '%_\\') . '%'),
+            )
+            ->orderBy('name')
+            ->orderBy('id')
+            ->limit(100)
+            ->get(['id', 'employee_id', 'name']);
+
+        return response()->json([
+            'data' => $employees->map(fn (Employee $employee): array => $employee->only(['id', 'employee_id', 'name'])),
+        ]);
+    }
+
+    /**
      * @return array<int, array{middleware: Closure, options: array<string, mixed>}>
      */
     public function getMiddleware(): array
@@ -194,11 +238,13 @@ class EmployeeController extends Controller
     public function import(ImportEmployeeRequest $request, ConsumeImportSpreadsheetAction $consume): JsonResponse
     {
         $companyId = $this->activeCompanyId($request);
-        $allCompanies = app(CompanyScopeResolver::class)->userCanViewAllCompanies($request->user());
+        $branchId = $this->resolveBranchScope(null);
+        $allCompanies = $branchId === null
+            && app(CompanyScopeResolver::class)->userCanViewAllCompanies($request->user());
 
         $summary = $consume->executeFromRequest(
             $request,
-            fn (UploadedFile $file): array => (new ImportEmployeesAction)->execute($file, $companyId, $allCompanies),
+            fn (UploadedFile $file): array => (new ImportEmployeesAction)->execute($file, $companyId, $allCompanies, $branchId),
         );
 
         return response()->json($summary);

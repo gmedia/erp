@@ -6,7 +6,6 @@ use App\Domain\Branch\BranchResolverRegistry;
 use App\Exceptions\ApiErrorException;
 use App\Models\Concerns\HasPublicUlid;
 use App\Models\IntercompanyTransaction;
-use App\Models\PurchaseRequest;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -20,12 +19,10 @@ trait ResolvesScopedEntity
     use ResolvesCompanyScope;
 
     /**
-     * Dokumen yang halamannya sendiri tidak dibatasi satu cabang: permintaan pembelian tampil untuk semua cabang,
-     * transaksi antar perusahaan punya dua sisi.
+     * Dokumen yang halamannya sendiri tidak dibatasi satu cabang: transaksi antar perusahaan punya dua sisi.
      */
     private const ENTITIES_WITHOUT_BRANCH_LIMIT = [
         IntercompanyTransaction::class,
-        PurchaseRequest::class,
     ];
 
     /**

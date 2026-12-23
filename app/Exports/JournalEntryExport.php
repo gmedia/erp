@@ -13,6 +13,7 @@ class JournalEntryExport extends BaseExport
         $query = JournalEntry::query()->with(['fiscalYear', 'createdBy', 'lines']);
 
         $this->applyCompanyFilter($query, $this->filters);
+        $this->applyExactFilters($query, $this->filters, ['branch_id' => 'branch_id']);
 
         if (! empty($this->filters['search'])) {
             $search = $this->filters['search'];

@@ -18,6 +18,8 @@ Fitur utama:
 | Permintaan Pembelian | `/purchase-requests` | Daftar PR dengan filter, pencarian, CRUD, ekspor |
 | Pesanan Pembelian | `/purchase-orders` | Daftar PO yang dapat dibuat dari PR yang disetujui |
 
+**Cabang:** Pengguna yang tercatat di satu cabang hanya melihat PR cabangnya, dan PR barunya selalu masuk ke cabang itu. Pemohon tetap bisa dipilih dari cabang lain. Pemegang izin `view_all_branches` dan pengguna tanpa cabang melihat semua cabang di perusahaannya.
+
 ## 1. Daftar Permintaan Pembelian
 
 Halaman `/purchase-requests` menampilkan tabel PR dengan fitur:

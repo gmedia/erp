@@ -103,7 +103,7 @@ function PettyCashFundFormFields({
             <AsyncSelectField<NamedOption>
                 name="custodian_employee_id"
                 label={t('form_fields.petty_cash_funds.custodian')}
-                url="/api/employees"
+                url="/api/employees/options"
                 placeholder={t(
                     'form_fields.petty_cash_funds.custodian_placeholder',
                 )}

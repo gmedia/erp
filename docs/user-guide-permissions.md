@@ -36,6 +36,9 @@ dengan daftar izin yang ditambah dan dihapus.
 4. Untuk mengganti karyawan, pilih nama lain pada kolom yang sama. Pilihan sebelumnya otomatis
    diganti.
 
+Pengguna yang tercatat di satu cabang hanya dapat memilih karyawan cabangnya. Beri izin
+**View All Branches (Cross-Branch Admin)** kepada staf pusat yang mengelola semua cabang.
+
 Karyawan yang belum memiliki akun pengguna tetap dapat diberi izin. Izin baru berlaku setelah akun
 login karyawan tersebut dipakai.
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\JournalEntries\IndexJournalEntriesAction;
 use App\Actions\JournalEntries\PostJournalAction;
+use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\JournalEntries\IndexJournalEntryRequest;
 use App\Http\Requests\JournalEntries\PostJournalRequest;
@@ -12,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 
 class PostingJournalController extends Controller
 {
+    use ResolvesBranchScope;
     use ResolvesCompanyScope;
 
     public function index(IndexJournalEntryRequest $request, IndexJournalEntriesAction $action): JsonResponse
@@ -24,6 +26,8 @@ class PostingJournalController extends Controller
         $request->query->set('status', 'draft');
         $request->offsetSet('status', 'draft');
 
+        $this->applyBranchScopeToQuery($request);
+
         $journalEntries = $action->execute($request, $this->activeCompanyId($request));
 
         return (new JournalEntryCollection($journalEntries))->response();
@@ -31,7 +35,11 @@ class PostingJournalController extends Controller
 
     public function post(PostJournalRequest $request, PostJournalAction $action): JsonResponse
     {
-        $results = $action->execute($request->validated('ids'), $this->activeCompanyId($request));
+        $results = $action->execute(
+            $request->validated('ids'),
+            $this->activeCompanyId($request),
+            $this->resolveBranchScope(null),
+        );
 
         return response()->json([
             'message' => __('posting_journal_api.posted', ['count' => $results['success']]),

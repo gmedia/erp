@@ -351,7 +351,7 @@ export const GoodsReceiptForm = memo<GoodsReceiptFormProps>(
                     <AsyncSelectField
                         name="received_by"
                         label={fl('received_by', 'Received By')}
-                        url="/api/employees"
+                        url="/api/employees/options"
                         placeholder={fl(
                             'received_by_placeholder',
                             'Select employee',

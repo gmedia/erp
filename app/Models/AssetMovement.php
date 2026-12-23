@@ -7,6 +7,7 @@ use App\Models\Concerns\DerivesCompanyFromRelation;
 use App\Models\Concerns\HasAssetAndCreatorRelations;
 use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\AssetMovementFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -47,6 +48,7 @@ use Illuminate\Support\Carbon;
  *
  * @method static \Database\Factories\AssetMovementFactory factory($count = null, $state = [])
  * @method static \Illuminate\Database\Eloquent\Builder<static>|AssetMovement forCompany(?int $companyId)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|AssetMovement involvingBranch(?int $branchId)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|AssetMovement newModelQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|AssetMovement newQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|AssetMovement query()
@@ -159,6 +161,22 @@ class AssetMovement extends Model implements HasOwningCompany
     public function toEmployee(): BelongsTo
     {
         return $this->belongsTo(Employee::class, 'to_employee_id');
+    }
+
+    /**
+     * Mutasi antar cabang milik cabang asal dan cabang tujuan. `$branchId` null = tanpa batasan.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeInvolvingBranch(Builder $query, ?int $branchId): void
+    {
+        if ($branchId === null) {
+            return;
+        }
+
+        $query->where(fn (Builder $sides) => $sides
+            ->where('from_branch_id', $branchId)
+            ->orWhere('to_branch_id', $branchId));
     }
 
     protected function companyOwnerRelation(): string

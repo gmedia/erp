@@ -29,7 +29,7 @@ class IndexJournalEntriesAction
             $query,
             $this->filterService,
             ['entry_number', 'description', 'reference'],
-            ['start_date', 'end_date', 'status'],
+            ['start_date', 'end_date', 'status', 'branch_id'],
             'entry_date',
             [
                 'entry_date',

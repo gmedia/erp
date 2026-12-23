@@ -30,7 +30,8 @@ A record with a branch needs both checks. Only the first three rows work by them
 | Write with a top-level `company_id`, `branch_id`, `from_branch_id`, `warehouse_id`, `from_warehouse_id` or `to_warehouse_id` | None, same middleware | 403, also with that override |
 | Any other id in the payload: `customer_id`, `to_branch_id`, everything in `items.*` | List it in `payloadReferences()`, e.g. `'items.*.product_id' => Product::class`; the same middleware checks it | 403 |
 | Master data every company reads but only its owner changes | Return true from `foreignRecordsAreReadable()`, as `TaxRuleController` does | Writes 403 |
-| `{employee}` in the route | `GuardsRouteEmployee`, which includes `ResolvesCompanyScope`. Checks the company, not the branch | 404 |
+| `{employee}` in the route | `GuardsRouteEmployee`, which includes `ResolvesCompanyScope`. Checks the company and the current employment's branch | 404 |
+| Employee picker on a form that accepts other branches | `/api/employees/options`: whole company, only `id`, `employee_id` and `name`. `/api/employees` lists the user's own branch | Rows left out |
 | `{entityType}/{entityId}` in the route | `ResolvesScopedEntity`, then `resolveScopedEntity($modelClass, $entityId)`. Checks company and branch | 404 |
 | List or report query; no base class adds this | `CompanyQueryScope::apply($query, $this->activeCompanyId($request))`, on a join `applyColumn()` | Rows left out |
 | Same, but the rows have no `company_id` | `forCompany($companyId)` on a `DerivesCompanyFromRelation` model, `EmployeeCompanyQueryScope` for employees, `UserCompanyQueryScope::userIds()` when only a user is known | Same |

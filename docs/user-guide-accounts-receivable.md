@@ -24,6 +24,9 @@ Modul Piutang Usaha mengelola **siklus piutang lengkap** — dari penerbitan fak
 Tombol **Ekspor** pada daftar Faktur Pelanggan, Penerimaan Piutang, dan Nota Kredit memakai
 izin akses tampilan masing-masing, bukan izin akses terpisah.
 
+Pengguna yang tercatat di satu cabang hanya melihat faktur, penerimaan, dan nota kredit cabangnya. Dokumen barunya
+selalu masuk ke cabang itu. Pemegang izin `view_all_branches` dan pengguna tanpa cabang melihat semua cabang di perusahaannya.
+
 ## Menu & Navigasi
 
 | Menu | URL | Fungsi |

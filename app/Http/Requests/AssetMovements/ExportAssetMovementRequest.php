@@ -13,6 +13,7 @@ class ExportAssetMovementRequest extends BaseListingRequest
             [
                 'asset_id' => ['nullable', 'exists:assets,id'],
                 'movement_type' => ['nullable', 'string', 'in:acquired,transfer,assign,return,dispose,adjustment'],
+                'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
                 'from_branch_id' => ['nullable', 'exists:branches,id'],
                 'to_branch_id' => ['nullable', 'exists:branches,id'],
                 'from_employee_id' => ['nullable', 'exists:employees,id'],

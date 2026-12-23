@@ -6,6 +6,7 @@ use App\Actions\PurchaseRequests\ExportPurchaseRequestsAction;
 use App\Actions\PurchaseRequests\IndexPurchaseRequestsAction;
 use App\Actions\PurchaseRequests\SyncPurchaseRequestItemsAction;
 use App\DTOs\PurchaseRequests\UpdatePurchaseRequestData;
+use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\PurchaseRequests\ExportPurchaseRequestRequest;
@@ -22,11 +23,14 @@ use Illuminate\Support\Facades\Auth;
 
 class PurchaseRequestController extends Controller
 {
+    use ResolvesBranchScope;
     use ResolvesCompanyScope;
     use StoresItemsInTransaction;
 
     public function index(IndexPurchaseRequestRequest $request, IndexPurchaseRequestsAction $action): JsonResponse
     {
+        $this->applyBranchScopeToQuery($request);
+
         $purchaseRequests = $action->execute($request, $this->activeCompanyId($request));
 
         return (new PurchaseRequestCollection($purchaseRequests))->response();
@@ -36,6 +40,7 @@ class PurchaseRequestController extends Controller
     {
         $validated = $request->validated();
         $this->stampActiveCompany($request, $validated);
+        $this->enforceBranchOnStore($validated);
         $items = $validated['items'];
         unset($validated['items']);
 
@@ -68,6 +73,8 @@ class PurchaseRequestController extends Controller
 
     public function show(PurchaseRequest $purchaseRequest): JsonResponse
     {
+        $this->abortUnlessBranchInScope($purchaseRequest->branch_id);
+
         $purchaseRequest->load([
             'branch',
             'department',
@@ -86,7 +93,10 @@ class PurchaseRequestController extends Controller
         PurchaseRequest $purchaseRequest,
         SyncPurchaseRequestItemsAction $syncItems
     ): JsonResponse {
+        $this->abortUnlessBranchInScope($purchaseRequest->branch_id);
+
         $validated = $request->validated();
+        $this->stripBranchIfScoped($validated);
         $items = $validated['items'] ?? null;
         unset($validated['items']);
 
@@ -122,6 +132,8 @@ class PurchaseRequestController extends Controller
 
     public function destroy(PurchaseRequest $purchaseRequest): JsonResponse
     {
+        $this->abortUnlessBranchInScope($purchaseRequest->branch_id);
+
         return $this->destroyModel($purchaseRequest);
     }
 

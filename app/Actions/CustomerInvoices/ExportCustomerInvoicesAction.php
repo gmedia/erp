@@ -3,10 +3,13 @@
 namespace App\Actions\CustomerInvoices;
 
 use App\Actions\Concerns\ConfiguredTransactionExportAction;
+use App\Actions\Concerns\ScopesTransactionExportByBranch;
 use App\Exports\CustomerInvoiceExport;
 
 class ExportCustomerInvoicesAction extends ConfiguredTransactionExportAction
 {
+    use ScopesTransactionExportByBranch;
+
     /**
      * @return array<string, mixed>
      */

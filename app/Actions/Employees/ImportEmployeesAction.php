@@ -11,9 +11,9 @@ class ImportEmployeesAction
     /**
      * Execute the import process.
      */
-    public function execute(UploadedFile $file, ?int $companyId = null, bool $allCompanies = false): array
+    public function execute(UploadedFile $file, ?int $companyId = null, bool $allCompanies = false, ?int $branchId = null): array
     {
-        $importer = new EmployeeImport($companyId, $allCompanies);
+        $importer = new EmployeeImport($companyId, $allCompanies, $branchId);
 
         // Import the file using the importer class
         Excel::import($importer, $file);

@@ -355,7 +355,7 @@ export const AssetMovementForm = memo<AssetMovementFormProps>(
                                     <AsyncSelectField
                                         name="to_employee_id"
                                         label={fl('to_employee', 'To Employee')}
-                                        url="/api/employees"
+                                        url="/api/employees/options"
                                         placeholder={fl(
                                             'to_employee_placeholder',
                                             'Select employee',

@@ -108,14 +108,21 @@ test('pengguna satu cabang tidak bisa mengubah status aset cabang lain', functio
     getJson("/api/entity-states/asset/{$this->assetA->ulid}")->assertOk();
 });
 
-test('permintaan pembelian mengikuti halamannya: semua cabang di perusahaan yang sama', function () {
+test('permintaan pembelian mengikuti halamannya: hanya cabang pengguna', function () {
     $requestA = PurchaseRequest::factory()->create(['branch_id' => $this->branchA->id]);
     $requestB = PurchaseRequest::factory()->create(['branch_id' => $this->branchB->id]);
     $otherBranch = Branch::factory()->create(['company_id' => $this->companyA->id]);
-    Sanctum::actingAs(CreatesBranchScopedUser::make($otherBranch->id, ['pipeline']));
 
-    getJson("/api/entity-states/purchase_request/{$requestA->ulid}/approvals")->assertOk();
-    getJson("/api/entity-states/purchase_request/{$requestB->ulid}/approvals")->assertNotFound();
+    foreach ([
+        [CreatesBranchScopedUser::make($this->branchA->id, ['pipeline']), 200],
+        [CreatesBranchScopedUser::make($otherBranch->id, ['pipeline']), 404],
+        [CreatesBranchScopedUser::make($otherBranch->id, ['pipeline', 'view_all_branches']), 200],
+        [createCompanyUser($this->companyA, ['pipeline']), 200],
+    ] as [$user, $status]) {
+        Sanctum::actingAs($user);
+        getJson("/api/entity-states/purchase_request/{$requestA->ulid}/approvals")->assertStatus($status);
+        getJson("/api/entity-states/purchase_request/{$requestB->ulid}/approvals")->assertNotFound();
+    }
 });
 
 test('riwayat transaksi antar perusahaan hanya terlihat oleh kedua pihak', function () {

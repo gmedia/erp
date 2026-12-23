@@ -26,6 +26,8 @@ Backend menggunakan `PostJournalAction` untuk validasi dan eksekusi posting batc
 
 Hanya jurnal dengan status `draft` yang akan ditampilkan di halaman ini. Jurnal yang sudah diposting atau batal tidak akan muncul.
 
+Pengguna yang tercatat di satu cabang hanya melihat dan memposting jurnal cabangnya. Jurnal tanpa cabang diposting oleh pemegang izin `view_all_branches` atau pengguna tanpa cabang.
+
 ## 2. Memahami Tampilan Daftar Jurnal
 
 Halaman Jurnal Posting menampilkan tabel dengan informasi jurnal draf.

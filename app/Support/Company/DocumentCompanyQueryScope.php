@@ -106,7 +106,6 @@ final class DocumentCompanyQueryScope
         return [
             ...app(BranchResolverRegistry::class)->branchBearingTypes(),
             AssetDepreciationRun::class,
-            BankReconciliation::class,
             PeriodClosing::class,
             RecurringJournal::class,
         ];
