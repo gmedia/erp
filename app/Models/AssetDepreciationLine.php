@@ -74,8 +74,11 @@ class AssetDepreciationLine extends Model
         return $this->belongsTo(AssetDepreciationRun::class, 'asset_depreciation_run_id');
     }
 
+    /**
+     * Aset yang sudah dihapus tetap dimuat agar rincian penyusutan terbaca.
+     */
     public function asset(): BelongsTo
     {
-        return $this->belongsTo(Asset::class);
+        return $this->belongsTo(Asset::class)->withTrashed();
     }
 }
