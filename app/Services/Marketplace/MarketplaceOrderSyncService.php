@@ -19,6 +19,7 @@ use App\Models\MarketplaceSyncLog;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Services\Marketplace\Concerns\ResolvesMarketplaceAdapter;
+use App\Support\Company\CompanyQueryScope;
 use App\Support\Database\TransactionRetrier;
 use DateTimeInterface;
 use Illuminate\Support\Carbon;
@@ -521,32 +522,24 @@ class MarketplaceOrderSyncService
             }
         }
 
-        $lookupEmail = $email;
+        // Pelanggan tanpa email, atau yang emailnya sudah dipakai cabang lain, tersimpan dengan email sintetis
+        // deterministik. Dicari lebih dulu supaya pesanan berikutnya tidak membuat pelanggan kedua.
+        $syntheticEmail = $this->syntheticCustomerEmail($connection, $email === null
+            ? ($externalCustomerId ?? ($phone !== null && $phone !== '' ? $phone : $name)) . '|' . $branchId
+            : 'email|' . $email . '|' . $branchId);
+        $existing = Customer::query()
+            ->where('branch_id', $branchId)
+            ->whereRaw('LOWER(email) = ?', [$syntheticEmail])
+            ->first();
 
-        if ($lookupEmail === null) {
-            $lookupEmail = $this->syntheticCustomerEmail(
-                $connection,
-                ($externalCustomerId ?? ($phone !== null && $phone !== '' ? $phone : $name)) . '|' . $branchId,
-            );
-        } elseif (Customer::query()->whereRaw('LOWER(email) = ?', [$lookupEmail])->exists()) {
-            // Email unik global; bila sudah dipakai cabang/perusahaan lain, buat email sintetis
-            // deterministik agar pelanggan tetap terisolasi per cabang tanpa melanggar unique index.
-            $lookupEmail = $this->syntheticCustomerEmail(
-                $connection,
-                'email|' . $lookupEmail . '|' . $branchId,
-            );
+        if ($existing instanceof Customer) {
+            return $existing;
         }
 
-        if ($email === null || $lookupEmail !== $email) {
-            $existing = Customer::query()
-                ->where('branch_id', $branchId)
-                ->whereRaw('LOWER(email) = ?', [$lookupEmail])
-                ->first();
-
-            if ($existing instanceof Customer) {
-                return $existing;
-            }
-        }
+        $companyId = Customer::resolveCompanyIdFor(new Customer(['branch_id' => $branchId]));
+        $sameEmail = Customer::query()->whereRaw('LOWER(email) = ?', [$email]);
+        CompanyQueryScope::apply($sameEmail, $companyId);
+        $customerEmail = $email === null || $sameEmail->exists() ? $syntheticEmail : $email;
 
         $categoryId = CustomerCategory::query()->orderBy('id')->value('id');
 
@@ -555,8 +548,9 @@ class MarketplaceOrderSyncService
         }
 
         return Customer::query()->create([
+            'company_id' => $companyId,
             'name' => $name,
-            'email' => $lookupEmail,
+            'email' => $customerEmail,
             'phone' => $phone !== null && $phone !== '' ? $phone : null,
             'address' => $address,
             'branch_id' => $branchId,

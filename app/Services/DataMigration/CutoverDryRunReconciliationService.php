@@ -20,6 +20,7 @@ use App\Models\Warehouse;
 use App\Models\WarehouseBin;
 use App\Services\DataMigration\Concerns\ReadsCutoverPayload;
 use App\Support\Company\CompanyQueryScope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -1703,7 +1704,13 @@ final class CutoverDryRunReconciliationService
             }
 
             if ($entityType === MigrationPresetRegistry::ENTITY_PRODUCTS) {
-                if (Product::query()->where('code', $code)->exists()) {
+                // Produk bersama dipakai semua perusahaan, jadi kodenya juga tidak boleh dipakai lagi.
+                $codeTaken = Product::query()
+                    ->where('code', $code)
+                    ->where(fn (Builder $query) => $query->where('company_id', $companyId)->orWhereNull('company_id'))
+                    ->exists();
+
+                if ($codeTaken) {
                     $duplicateCodes[] = $code;
                     $this->addRowError($state, $rowNumber, $codeField, 'duplicate_code', ['code' => $code]);
 
@@ -1742,11 +1749,13 @@ final class CutoverDryRunReconciliationService
 
                 if ($email !== null) {
                     $emailKey = mb_strtolower($email, 'UTF-8');
-                    $exists = $entityType === MigrationPresetRegistry::ENTITY_CUSTOMERS
-                        ? Customer::query()->where('email', $email)->exists()
-                        : Supplier::query()->where('email', $email)->exists();
+                    $partnerClass = $entityType === MigrationPresetRegistry::ENTITY_CUSTOMERS ? Customer::class : Supplier::class;
 
-                    if (isset($seenEmails[$emailKey]) || $exists) {
+                    /** @var Builder<Customer|Supplier> $partners */
+                    $partners = $partnerClass::query()->where('email', $email);
+                    CompanyQueryScope::apply($partners, $companyId);
+
+                    if (isset($seenEmails[$emailKey]) || $partners->exists()) {
                         $this->addRowError($state, $rowNumber, 'email', 'duplicate_email', ['email' => $email]);
 
                         continue;

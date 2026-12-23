@@ -9,6 +9,7 @@ use App\Http\Requests\Companies\StoreCompanyRequest;
 use App\Http\Requests\Companies\UpdateCompanyRequest;
 use App\Http\Resources\Companies\CompanyResource;
 use App\Models\ApDisbursementBatch;
+use App\Models\Asset;
 use App\Models\AssetDepreciationRun;
 use App\Models\BankReconciliationRule;
 use App\Models\BankStatementImport;
@@ -16,6 +17,7 @@ use App\Models\BomRouting;
 use App\Models\Company;
 use App\Models\ConsolidationElimination;
 use App\Models\ConsolidationRun;
+use App\Models\Customer;
 use App\Models\IntercompanyTransaction;
 use App\Models\JobApplicant;
 use App\Models\JobOffer;
@@ -24,6 +26,7 @@ use App\Models\OvertimeRule;
 use App\Models\PjapConfig;
 use App\Models\PjapSubmission;
 use App\Models\PortalAccount;
+use App\Models\Product;
 use App\Models\QcInspection;
 use App\Models\QcInspectionPlan;
 use App\Models\ShiftPattern;
@@ -31,6 +34,8 @@ use App\Models\ShiftRotation;
 use App\Models\ShiftSwapRequest;
 use App\Models\SubcontractComponentIssue;
 use App\Models\SubcontractOrder;
+use App\Models\Supplier;
+use App\Models\TaxGroup;
 use App\Models\WarehouseBin;
 use App\Models\WarehousePickTask;
 use App\Models\WarehousePickTaskAllocation;
@@ -336,6 +341,14 @@ class CompanyController extends Controller
         // FK asset_depreciation_runs.company_id bersifat RESTRICT: tolak dengan 422 in-use, bukan 500.
         if (AssetDepreciationRun::query()->where('company_id', $company->id)->exists()) {
             throw ApiErrorException::translated(422, 'company.has_depreciation_runs', 'asset_depreciation_runs.company_in_use');
+        }
+
+        // FK data master ini SET NULL: produk akan menjadi produk bersama, dan kode atau email yang sudah dipakai
+        // perusahaan lain akan bentrok.
+        foreach ([Product::class, Asset::class, Customer::class, Supplier::class, TaxGroup::class] as $master) {
+            if ($master::query()->withoutGlobalScopes()->where('company_id', $company->id)->exists()) {
+                throw ApiErrorException::translated(422, 'company.has_master_data', 'company.cannot_delete_has_master_data');
+            }
         }
     }
 

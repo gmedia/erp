@@ -495,6 +495,34 @@ describe('MarketplaceOrderSyncService cabang kesalahan dan normalisasi', functio
             ->and(Customer::query()->count())->toBe(1);
     });
 
+    it('memakai email asli walau sudah dipakai pelanggan perusahaan lain', function () {
+        [$company, $branch, $connection] = marketplaceOrderWorld();
+        $foreign = Customer::factory()->create(['email' => 'budi.santoso@example.com', 'company_id' => Company::factory()->create()->id]);
+
+        $mapping = app(MarketplaceOrderSyncService::class)->ingest($connection, marketplaceOrderPayload());
+        $customer = SalesOrder::query()->findOrFail($mapping->sales_order_id)->customer;
+
+        expect($customer->id)->not->toBe($foreign->id)
+            ->and($customer->only(['email', 'company_id', 'branch_id']))
+            ->toBe(['email' => 'budi.santoso@example.com', 'company_id' => $company->id, 'branch_id' => $branch->id]);
+    });
+
+    it('memakai email sintetis bila email dipakai cabang lain, dan tetap memakainya setelah email asli bebas', function () {
+        [$company, , $connection] = marketplaceOrderWorld();
+        $otherBranch = Branch::factory()->create(['company_id' => $company->id]);
+        $sameEmail = Customer::factory()->create(['email' => 'budi.santoso@example.com', 'branch_id' => $otherBranch->id]);
+        $service = app(MarketplaceOrderSyncService::class);
+        $customerOf = fn (MarketplaceOrderMapping $mapping): Customer => SalesOrder::query()->findOrFail($mapping->sales_order_id)->customer;
+
+        $customer = $customerOf($service->ingest($connection, marketplaceOrderPayload()));
+        expect($customer->email)->toEndWith('@marketplace.invalid');
+
+        // Pelanggan lama yang emailnya dulu disintetis karena dipakai perusahaan lain tidak boleh digandakan.
+        $sameEmail->delete();
+        $next = $customerOf($service->ingest($connection, marketplaceOrderPayload(['external_order_id' => 'ORD-2027-0002'])));
+        expect($next->id)->toBe($customer->id);
+    });
+
     it('membuat dan memakai ulang pelanggan dengan email sintetis saat email dan telepon kosong', function () {
         [, , $connection] = marketplaceOrderWorld();
         $service = app(MarketplaceOrderSyncService::class);

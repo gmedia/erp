@@ -2,12 +2,10 @@
 
 namespace App\Imports\Concerns;
 
-use App\Domain\Company\CompanyScopeResolver;
 use Illuminate\Contracts\Validation\Validator as ValidatorContract;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
-use RuntimeException;
 use Throwable;
 
 trait InteractsWithImportRows
@@ -75,26 +73,6 @@ trait InteractsWithImportRows
         }
 
         return $resolvedValues;
-    }
-
-    /**
-     * Tolak menimpa record milik perusahaan lain yang bentrok pada kunci unik global (mis. `asset_code`, `email`).
-     * Record tanpa `company_id` (legacy) dianggap milik perusahaan default. `$companyId` null = tanpa batasan.
-     */
-    protected function assertExistingInCompany(?Model $existing, ?int $companyId, string $label, string $value): void
-    {
-        if ($companyId === null || $existing === null) {
-            return;
-        }
-
-        $existingCompanyId = $existing->getAttribute('company_id');
-        $existingCompanyId = $existingCompanyId !== null
-            ? (int) $existingCompanyId
-            : app(CompanyScopeResolver::class)->defaultCompanyId();
-
-        if ($existingCompanyId !== $companyId) {
-            throw new RuntimeException($label . " '" . $value . "' is already in use.");
-        }
     }
 
     /**

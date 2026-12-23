@@ -5,6 +5,7 @@ use App\Models\AssetCategory;
 use App\Models\AssetLocation;
 use App\Models\AssetModel;
 use App\Models\Branch;
+use App\Models\Company;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Supplier;
@@ -224,3 +225,24 @@ test('rejects rows with unsupported currency', function () {
     expect($errors->contains(fn ($e) => $e['field'] === 'Validation'))->toBeTrue();
     $this->assertDatabaseMissing('assets', ['asset_code' => 'AST-001']);
 })->group('assets');
+
+test('import never touches an asset of another company that uses the same code', function () {
+    $foreign = Asset::factory()->create(['asset_code' => 'AST-001', 'barcode' => 'BC123', 'name' => 'Laptop Perusahaan Lain']);
+    $company = Company::factory()->create();
+    Branch::factory()->create(['name' => 'Kantor Surabaya', 'company_id' => $company->id]);
+    $user = createCompanyUser($company, ['asset', 'asset.create']);
+    Sanctum::actingAs($user, ['*']);
+    $import = fn (string $name) => $this->postJson('/api/assets/import', [
+        'upload_id' => assetImportToken($user, 'assets.csv', implode("\n", [
+            $this->csvHeader,
+            "AST-001,{$name},IT Equipment,MacBook Pro,Kantor Surabaya,,IT Support,,,SN12345,BC123,2023-01-01,15000000,IDR,2024-01-01,active,good,",
+        ])),
+    ])->assertOk()->assertJson(['imported' => 1, 'errors' => []]);
+
+    $import('Laptop Surabaya');
+    $import('Laptop Surabaya Baru');
+
+    expect($foreign->fresh()->only(['name', 'company_id']))->toBe(['name' => 'Laptop Perusahaan Lain', 'company_id' => $foreign->company_id])
+        ->and(Asset::query()->where('asset_code', 'AST-001')->where('company_id', $company->id)->pluck('name')->all())->toBe(['Laptop Surabaya Baru'])
+        ->and(Asset::query()->where('asset_code', 'AST-001')->count())->toBe(2);
+});

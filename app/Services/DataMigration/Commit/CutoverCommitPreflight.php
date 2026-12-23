@@ -10,12 +10,14 @@ use App\Models\MigrationStagingRow;
 use App\Models\SupplierBill;
 use App\Services\DataMigration\Concerns\ReadsCutoverPayload;
 use App\Services\DataMigration\MigrationPresetRegistry;
+use App\Support\Company\CompanyQueryScope;
 use Closure;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
- * Pra-pemeriksaan murah sebelum commit (T7A-PR4, #1600): nomor faktur/tagihan dan kode aset memiliki indeks unik
- * global, sehingga tabrakan (dengan dokumen yang sudah ada atau antar baris batch) harus ditolak 422 di muka,
- * bukan menggagalkan potongan di tengah jalan.
+ * Pra-pemeriksaan murah sebelum commit (T7A-PR4, #1600): nomor faktur/tagihan memiliki indeks unik global dan kode aset
+ * unik per perusahaan, sehingga tabrakan (dengan dokumen yang sudah ada atau antar baris batch) harus ditolak 422 di
+ * muka, bukan menggagalkan potongan di tengah jalan.
  */
 final class CutoverCommitPreflight
 {
@@ -78,7 +80,7 @@ final class CutoverCommitPreflight
             }
 
             foreach (array_chunk($values, self::LOOKUP_CHUNK) as $chunk) {
-                foreach ($this->existing($entityType, $chunk) as $value) {
+                foreach ($this->existing($entityType, $chunk, (int) $batch->company_id) as $value) {
                     $collisions[] = ['column' => $label, 'value' => (string) $value, 'reason' => 'already_exists'];
                 }
             }
@@ -111,9 +113,9 @@ final class CutoverCommitPreflight
      * @param  list<string>  $values
      * @return list<string>
      */
-    private function existing(string $entityType, array $values): array
+    private function existing(string $entityType, array $values, int $companyId): array
     {
-        $lookup = $this->lookupFor($entityType);
+        $lookup = $this->lookupFor($entityType, $companyId);
 
         return array_values($lookup($values));
     }
@@ -121,7 +123,7 @@ final class CutoverCommitPreflight
     /**
      * @return Closure(list<string>): array<int, string>
      */
-    private function lookupFor(string $entityType): Closure
+    private function lookupFor(string $entityType, int $companyId): Closure
     {
         return match ($entityType) {
             MigrationPresetRegistry::ENTITY_OPEN_AR_INVOICES => static fn (array $values): array => (
@@ -130,6 +132,7 @@ final class CutoverCommitPreflight
             MigrationPresetRegistry::ENTITY_OPEN_AP_BILLS => static fn (array $values): array => SupplierBill::query()
                 ->whereIn('bill_number', $values)->pluck('bill_number')->all(),
             default => static fn (array $values): array => Asset::query()->withTrashed()
+                ->tap(fn (Builder $query) => CompanyQueryScope::apply($query, $companyId))
                 ->whereIn('asset_code', $values)->pluck('asset_code')->all(),
         };
     }
