@@ -1,0 +1,2 @@
+# Berkas contoh resmi DJP: simpan byte demi byte (sebagian memakai CRLF), jangan dinormalisasi git.
+*.xml -text

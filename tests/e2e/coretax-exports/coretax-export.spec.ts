@@ -21,27 +21,47 @@ const VALIDATION_XML_BATCH = 'CTX-209901-E2EXML01';
 const VALIDATION_CSV_BATCH = 'CTX-209902-E2ECSV01';
 const VALIDATION_QUEUED_BATCH = 'CTX-209903-E2EQUE01';
 const VALIDATION_XML = `<?xml version="1.0" encoding="UTF-8"?>
-<DaftarFakturPajakKeluaran xmlns="urn:djp:coretax:faktur-keluaran:2026">
-    <Header>
-        <schema_version>2026.1</schema_version>
-        <tax_period_month>1</tax_period_month>
-        <tax_period_year>2099</tax_period_year>
-        <branch_npwp>0961234567012000</branch_npwp>
-        <branch_nitku></branch_nitku>
-        <is_simulation>true</is_simulation>
-    </Header>
-    <FakturPajak>
-        <NomorFaktur>010.000-26.00000001</NomorFaktur>
-        <KodeTransaksi>010</KodeTransaksi>
-        <TanggalFaktur>2099-01-15</TanggalFaktur>
-        <NamaPembeli>PT Mitra Usaha Sejahtera</NamaPembeli>
-        <NpwpPembeli>0123456789012345</NpwpPembeli>
-        <NitkuPembeli></NitkuPembeli>
-        <Dpp>10000000.00</Dpp>
-        <Ppn>1100000.00</Ppn>
-        <PpnBm>0.00</PpnBm>
-    </FakturPajak>
-</DaftarFakturPajakKeluaran>`;
+<TaxInvoiceBulk xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="TaxInvoice.xsd">
+    <TIN>0961234567012000</TIN>
+    <ListOfTaxInvoice>
+        <TaxInvoice>
+            <TaxInvoiceDate>2099-01-15</TaxInvoiceDate>
+            <TaxInvoiceOpt>Normal</TaxInvoiceOpt>
+            <TrxCode>04</TrxCode>
+            <AddInfo/>
+            <CustomDoc/>
+            <CustomDocMonthYear/>
+            <RefDesc>INV-2099-0001</RefDesc>
+            <FacilityStamp/>
+            <SellerIDTKU>0961234567012000000000</SellerIDTKU>
+            <BuyerTin>0123456789012345</BuyerTin>
+            <BuyerDocument>TIN</BuyerDocument>
+            <BuyerCountry>IDN</BuyerCountry>
+            <BuyerDocumentNumber/>
+            <BuyerName>PT Mitra Usaha Sejahtera</BuyerName>
+            <BuyerAdress>Jl. Merdeka No. 1, Jakarta</BuyerAdress>
+            <BuyerEmail/>
+            <BuyerIDTKU>0123456789012345000000</BuyerIDTKU>
+            <ListOfGoodService>
+                <GoodService>
+                    <Opt>A</Opt>
+                    <Code>000000</Code>
+                    <Name>Meja Kerja</Name>
+                    <Unit>UM.0018</Unit>
+                    <Price>10000000</Price>
+                    <Qty>1</Qty>
+                    <TotalDiscount>0</TotalDiscount>
+                    <TaxBase>10000000</TaxBase>
+                    <OtherTaxBase>9166666.67</OtherTaxBase>
+                    <VATRate>12</VATRate>
+                    <VAT>1100000</VAT>
+                    <STLGRate>0</STLGRate>
+                    <STLG>0</STLG>
+                </GoodService>
+            </ListOfGoodService>
+        </TaxInvoice>
+    </ListOfTaxInvoice>
+</TaxInvoiceBulk>`;
 
 interface ValidationFixture {
     xmlUlid: string;
@@ -426,7 +446,7 @@ test.describe('Ekspor Coretax: validasi skema XML', () => {
         const dialog = page.getByTestId('coretax-validation-dialog');
         await expect(dialog).toBeVisible();
         await expect(dialog.getByText(fixture.xmlBatchNumber)).toBeVisible();
-        await expect(dialog.getByText('vat_output_xml.xsd')).toBeVisible();
+        await expect(dialog.getByText('faktur_pk_v1_4.xml')).toBeVisible();
         await expect(
             dialog.getByTestId('coretax-validation-status'),
         ).toHaveText('XML valid sesuai skema');
@@ -465,7 +485,7 @@ test.describe('Ekspor Coretax: validasi skema XML', () => {
         await expect(
             dialog.getByRole('heading', { name: 'Validasi skema XML Coretax' }),
         ).toBeVisible();
-        await expect(dialog.getByText('vat_output_xml.xsd')).toBeVisible();
+        await expect(dialog.getByText('faktur_pk_v1_4.xml')).toBeVisible();
         await expect(
             dialog.getByTestId('coretax-validation-status'),
         ).toBeVisible();

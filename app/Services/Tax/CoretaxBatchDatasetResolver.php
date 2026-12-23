@@ -24,6 +24,7 @@ class CoretaxBatchDatasetResolver
     public function __construct(
         private readonly CoretaxBupot21Dataset $payroll,
         private readonly CoretaxDigunggungDataset $digunggung,
+        private readonly CoretaxVatOutputDataset $vatOutput,
     ) {}
 
     /**
@@ -47,6 +48,21 @@ class CoretaxBatchDatasetResolver
             : $this->invoicesFor($batch)->get();
 
         return $records->values()->toBase();
+    }
+
+    /**
+     * Baris siap tulis untuk templat. Klaim dan penandaan exported tetap memakai record dari
+     * {@see resolve()}; hanya templat resmi bertingkat yang memerlukan pemetaan tambahan.
+     *
+     * @param  Collection<int, covariant Model|array<string, mixed>>  $records
+     * @return Collection<int, covariant Model|array<string, mixed>>
+     */
+    public function exportRows(CoretaxExportTemplate $template, Collection $records): Collection
+    {
+        $isOfficialVatOutput = $template->export_type === CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML
+            && isset($template->mapping_config['document']);
+
+        return $isOfficialVatOutput ? $this->vatOutput->rows($template, $records) : $records;
     }
 
     /**
@@ -82,6 +98,10 @@ class CoretaxBatchDatasetResolver
     /**
      * Faktur (VAT output/input/nota retur) sesuai jenis batch.
      *
+     * Faktur Pengganti keluaran tidak ikut: impor XML DJP hanya membuat faktur `Normal`, sehingga
+     * pengganti akan tercatat sebagai faktur baru dan PPN-nya terlapor dua kali. Penggantian
+     * dilakukan di portal Coretax dari faktur asalnya.
+     *
      * @return Builder<TaxInvoice>
      */
     private function invoicesFor(CoretaxExportBatch $batch): Builder
@@ -90,7 +110,7 @@ class CoretaxBatchDatasetResolver
         $vatKinds = [TaxInvoice::KIND_FAKTUR_PAJAK, TaxInvoice::KIND_FAKTUR_PENGGANTI];
 
         return match ($batch->export_type) {
-            CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML => $this->invoices($batch, TaxInvoice::DIRECTION_OUTPUT, $vatKinds, $simulation),
+            CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML => $this->invoices($batch, TaxInvoice::DIRECTION_OUTPUT, [TaxInvoice::KIND_FAKTUR_PAJAK], $simulation),
             CoretaxExportTemplate::TYPE_VAT_INPUT_CSV => $this->invoices($batch, TaxInvoice::DIRECTION_INPUT, $vatKinds, $simulation),
             CoretaxExportTemplate::TYPE_NOTA_RETUR_XML => $this->invoices($batch, null, [TaxInvoice::KIND_NOTA_RETUR], $simulation),
             default => throw new InvalidArgumentException('Jenis ekspor Coretax tidak dikenal.'),

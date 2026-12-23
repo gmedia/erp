@@ -93,7 +93,7 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
 
         $isXml = $this->isXmlType((string) $batch->export_type);
         $content = $isXml
-            ? $xml->render($template, $records, $this->header($batch, $template))
+            ? $xml->render($template, $resolver->exportRows($template, $records), $this->header($batch, $template))
             : $csv->render($template, $records);
 
         if ($isXml) {
@@ -391,7 +391,7 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
     }
 
     /**
-     * Validasi XML hasil render terhadap XSD kanonik Coretax v2026.1 sebelum berkas disimpan.
+     * Validasi XML hasil render terhadap acuan struktur Coretax sebelum berkas disimpan.
      *
      * Tipe CSV atau template dengan namespace kustom di luar peta kanonik menghasilkan
      * `applicable = false` dan lolos apa adanya. Pelanggaran skema dilempar sebagai

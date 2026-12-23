@@ -7,9 +7,12 @@ use DOMDocument;
 use LibXMLError;
 
 /**
- * Validator kontrak struktur XML Coretax v2026.1 (V31-PR4a, #1774).
+ * Validator kontrak struktur XML Coretax (V31-PR4a, #1774; #1948).
  *
- * Stateless dan aman-Octane: hanya membaca berkas XSD allowlisted di
+ * Faktur keluaran dibandingkan langsung dengan berkas contoh resmi DJP. Jenis lain masih memakai XSD
+ * buatan sendiri v2026.1 sampai PR lanjutan #1948 memindahkannya ke contoh resmi masing-masing.
+ *
+ * Stateless dan aman-Octane: hanya membaca berkas acuan allowlisted di
  * `resources/schemas/coretax` dan tidak menyimpan state permintaan. Dokumen yang
  * mengandung DOCTYPE/ENTITY/PI stylesheet/XInclude ditolak sebelum parsing, dan
  * parsing selalu berjalan tanpa resolusi entitas eksternal (XXE/billion-laughs).
@@ -22,13 +25,14 @@ final class CoretaxXmlSchemaValidator
     private const UNSAFE_XML_PATTERN = '/<!\s*(?:DOCTYPE|ENTITY)\b|<\?\s*xml-stylesheet\b|<xi:include\b/i';
 
     /**
-     * Allowlist ($exportType, $xmlNamespace) => berkas XSD kanonik v2026.1.
+     * Allowlist ($exportType, $xmlNamespace) => berkas acuan. Berkas `.xml` adalah contoh resmi DJP
+     * (tanpa namespace, kunci kosong), berkas `.xsd` adalah skema kanonik v2026.1.
      *
      * @var array<string, array<string, string>>
      */
     private const SCHEMA_MAP = [
         CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML => [
-            'urn:djp:coretax:faktur-keluaran:2026' => 'vat_output_xml.xsd',
+            '' => 'faktur_pk_v1_4.xml',
         ],
         CoretaxExportTemplate::TYPE_NOTA_RETUR_XML => [
             'urn:djp:coretax:nota-retur:2026' => 'nota_retur_xml.xsd',
@@ -47,10 +51,12 @@ final class CoretaxXmlSchemaValidator
         ],
     ];
 
+    public function __construct(private readonly CoretaxOfficialSampleComparator $sampleComparator) {}
+
     /**
-     * Validasi konten XML terhadap XSD kanonik sesuai tipe ekspor dan namespace.
+     * Validasi konten XML terhadap berkas acuan sesuai tipe ekspor dan namespace.
      *
-     * Tipe CSV atau namespace kustom di luar peta kanonik v2026.1 tidak dianggap gagal:
+     * Tipe CSV atau namespace kustom di luar peta kanonik tidak dianggap gagal:
      * hasilnya `applicable = false` dengan `valid = true` agar template kustom tidak rusak.
      *
      * @return array{valid: bool, applicable: bool, schema: string|null, errors: list<array{line: int, code: int, message: string}>}
@@ -96,6 +102,10 @@ final class CoretaxXmlSchemaValidator
 
             libxml_clear_errors();
 
+            if (str_ends_with($schemaFile, '.xml')) {
+                return $this->compareWithSample($dom, $schemaFile, $schemaPath);
+            }
+
             if (! $dom->schemaValidate($schemaPath)) {
                 return $this->validationFailure(
                     $schemaFile,
@@ -111,19 +121,25 @@ final class CoretaxXmlSchemaValidator
         }
     }
 
+    /**
+     * @return array{valid: bool, applicable: bool, schema: string|null, errors: list<array{line: int, code: int, message: string}>}
+     */
+    private function compareWithSample(DOMDocument $dom, string $schemaFile, string $schemaPath): array
+    {
+        $sample = new DOMDocument;
+
+        if (! $sample->load($schemaPath, LIBXML_NONET) || $sample->documentElement === null || $dom->documentElement === null) {
+            return $this->failure($schemaFile, 'Coretax XML schema is unavailable.');
+        }
+
+        $errors = $this->sampleComparator->compare($dom->documentElement, $sample->documentElement);
+
+        return $this->result($errors === [], true, $schemaFile, $errors);
+    }
+
     private function schemaFor(string $exportType, ?string $xmlNamespace): ?string
     {
-        if ($xmlNamespace === null || $xmlNamespace === '') {
-            return null;
-        }
-
-        $namespaces = self::SCHEMA_MAP[$exportType] ?? null;
-
-        if ($namespaces === null) {
-            return null;
-        }
-
-        return $namespaces[$xmlNamespace] ?? null;
+        return self::SCHEMA_MAP[$exportType][$xmlNamespace ?? ''] ?? null;
     }
 
     private function resolveSchemaPath(string $schemaFile): ?string

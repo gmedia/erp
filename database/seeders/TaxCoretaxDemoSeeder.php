@@ -12,6 +12,7 @@ use App\Models\TaxInvoice;
 use App\Models\TaxRule;
 use App\Models\User;
 use App\Models\WithholdingTaxSlip;
+use App\Services\Tax\CoretaxBatchDatasetResolver;
 use App\Services\Tax\CoretaxXmlExporter;
 use App\Support\Demo\DemoCalendar;
 use App\Support\ExportStorage;
@@ -427,7 +428,8 @@ class TaxCoretaxDemoSeeder extends Seeder
             $anchor->loadMissing('taxRule');
         }
 
-        $content = app(CoretaxXmlExporter::class)->render($template, [$anchor], [
+        $rows = app(CoretaxBatchDatasetResolver::class)->exportRows($template, collect([$anchor]));
+        $content = app(CoretaxXmlExporter::class)->render($template, $rows, [
             'schema_version' => $template->schema_version,
             'tax_period_month' => $batch->tax_period_month,
             'tax_period_year' => $batch->tax_period_year,
