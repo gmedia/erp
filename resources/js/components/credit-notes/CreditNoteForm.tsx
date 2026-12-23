@@ -223,7 +223,12 @@ export const CreditNoteForm = memo<CreditNoteFormProps>(
                         <SelectField
                             name="reason"
                             label={fl('reason', 'Reason')}
-                            hint="receivables.credit_note"
+                            // Saat terkunci, ikon bantuan jadi fokus pertama dan tooltipnya menutupi isian lain.
+                            hint={
+                                isReturnLinked
+                                    ? undefined
+                                    : 'receivables.credit_note'
+                            }
                             options={creditNoteReasonOptions}
                             disabled={isReturnLinked}
                             placeholder={fl(
