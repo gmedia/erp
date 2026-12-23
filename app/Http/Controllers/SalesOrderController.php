@@ -14,6 +14,7 @@ use App\Http\Requests\SalesOrders\StoreSalesOrderRequest;
 use App\Http\Requests\SalesOrders\UpdateSalesOrderRequest;
 use App\Http\Resources\SalesOrderResource;
 use App\Models\DeliveryOrder;
+use App\Models\Product;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderBillingMilestone;
 use App\Models\TaxGroup;
@@ -266,11 +267,12 @@ class SalesOrderController extends Controller
     }
 
     /**
-     * Pelanggan, penawaran, produk, dan gudang diperiksa StoreSalesOrderRequest.
+     * Pelanggan, penawaran, dan gudang diperiksa StoreSalesOrderRequest.
      */
     protected function payloadReferences(): array
     {
         return [
+            'items.*.product_id' => Product::class,
             'items.*.tax_group_id' => TaxGroup::class,
             'items.*.tax_rule_id' => TaxRule::class,
         ];

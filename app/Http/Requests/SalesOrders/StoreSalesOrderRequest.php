@@ -8,7 +8,6 @@ use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Http\Requests\Concerns\HasSupportedCurrencyRules;
 use App\Models\Customer;
-use App\Models\Product;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Models\SalesQuotation;
@@ -141,9 +140,9 @@ class StoreSalesOrderRequest extends AuthorizedFormRequest
     }
 
     /**
-     * Customer, penawaran, produk baris, gudang default, dan gudang baris milik perusahaan lain -> 403 `company.scope_forbidden`.
+     * Customer, penawaran, gudang default, dan gudang baris milik perusahaan lain -> 403 `company.scope_forbidden`.
      * Baris tanpa `company_id` (legacy) dianggap milik perusahaan default; id yang tidak ada dibiarkan
-     * ke aturan `exists`.
+     * ke aturan `exists`. Produk baris diperiksa `SalesOrderController::payloadReferences()`.
      */
     private function assertPayloadReferencesInActiveCompany(): void
     {
@@ -170,20 +169,10 @@ class StoreSalesOrderRequest extends AuthorizedFormRequest
         }
 
         $warehouseIds = [$this->positiveId($this->input('default_warehouse_id'))];
-        $productIds = [];
         $items = $this->input('items');
 
         foreach (is_array($items) ? $items : [] as $item) {
             $warehouseIds[] = is_array($item) ? $this->positiveId($item['warehouse_id'] ?? null) : null;
-            $productIds[] = is_array($item) ? $this->positiveId($item['product_id'] ?? null) : null;
-        }
-
-        $productIds = array_values(array_unique(array_filter($productIds)));
-
-        if ($productIds !== []) {
-            foreach (Product::query()->whereIn('id', $productIds)->get(['id', 'company_id']) as $product) {
-                $this->denyIf($foreign($product->company_id));
-            }
         }
 
         $warehouseIds = array_values(array_unique(array_filter($warehouseIds)));

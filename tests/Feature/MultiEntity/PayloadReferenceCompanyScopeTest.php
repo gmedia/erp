@@ -81,7 +81,7 @@ function prcsReferences(): array
         ],
         'purchase-requests' => ['requested_by' => Employee::class, ...$product],
         'recurring-journals' => ['lines.*.branch_id' => Branch::class],
-        'sales-orders' => $lineTaxes,
+        'sales-orders' => [...$product, ...$lineTaxes],
         'sales-quotations' => ['customer_id' => Customer::class, ...$product, ...$lineTaxes],
         'stock-adjustments' => ['inventory_stocktake_id' => InventoryStocktake::class, ...$product],
         'stock-adjustments/{' . StockAdjustment::class . '}/items' => $product,
