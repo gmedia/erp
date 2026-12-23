@@ -195,6 +195,55 @@ Hal yang perlu diperhatikan:
   ditulis dalam satu baris senilai faktur.
 - Setelah pembaruan ke format resmi ini, persetujuan U6 template Faktur Keluaran harus diberikan ulang.
 
+### Bukti Potong PPh: format resmi DJP (BPPU)
+
+Berkas **Bukti Potong PPh (XML)** mengikuti susunan berkas contoh resmi DJP **BPPU** untuk impor
+bukti potong unifikasi di Coretax. Berkas ini **belum pernah diuji impor ke Coretax**. Uji impor satu
+berkas kecil bersama konsultan pajak sebelum dipakai rutin.
+
+Hanya bukti potong berarah **Payable withheld** yang ditulis. Bukti potong **Receivable credit**
+diterbitkan dan dilaporkan oleh pelanggan, jadi hanya muncul di rekap CSV.
+
+| Elemen DJP | Diambil dari | Bila kosong |
+|---|---|---|
+| `TIN` | NPWP-16 Cabang | Ekspor gagal dan nama cabangnya disebutkan |
+| `TaxPeriodMonth`, `TaxPeriodYear` | Masa pajak bukti potong | Selalu terisi |
+| `CounterpartTin` | NPWP-16 bukti potong, atau NIK | Ekspor gagal dan nomor bukti potongnya disebutkan |
+| `IDPlaceOfBusinessActivityOfIncomeRecipient` | NITKU-22 bukti potong | NPWP/NIK penerima + `000000` |
+| `TaxCertificate` | Nilai tetap `N/A` (tanpa fasilitas) | Tidak berlaku |
+| `TaxObjectCode` | **Kode objek pajak** di Master Pajak | Ekspor gagal dan nomor bukti potongnya disebutkan |
+| `TaxBase` | DPP x Kurs Pajak KMK, dalam rupiah | Selalu terisi |
+| `Rate` | Tarif bukti potong | Selalu terisi |
+| `Document` | Nilai tetap `CommercialInvoice` (surat tagihan) | Tidak berlaku |
+| `DocumentNumber`, `DocumentDate` | Nomor dan tanggal faktur pemasok di Supplier Bill | Nomor dan tanggal Supplier Bill. Tanpa tagihan bernomor, ekspor gagal |
+| `IDPlaceOfBusinessActivity` | NITKU-22 Cabang | NPWP cabang + `000000` (kantor pusat) |
+| `GovTreasurerOpt`, `SP2DNumber` | Nilai tetap `N/A` dan kosong (khusus instansi pemerintah) | Tidak berlaku |
+| `WithholdingDate` | Tanggal bukti potong | Selalu terisi. Ekspor gagal bila lebih awal dari masa pajaknya |
+
+Hal yang perlu diperhatikan:
+
+- Isi **Kode objek pajak** pada setiap aturan pemotongan, misalnya `24-104-03` untuk jasa konsultan.
+  Mengubah kode ini mereset persetujuan U6 aturan tersebut.
+- Bila penerima memakai fasilitas (SKB, DTP, atau surat keterangan PP 23/55), ganti `TaxCertificate`
+  di berkas XML sebelum diimpor. ERP belum menyimpan data fasilitas.
+- **Penerima luar negeri (BPNR) belum didukung.** DJP memakai berkas lain (`BPNRBulk`) yang meminta
+  negara, alamat, TIN asing, dan norma penghasilan, sedangkan ERP belum menyimpan negara dan TIN asing.
+  Kode objek pajak berawalan `27` ditolak saat ekspor. Buat bukti potongnya langsung di Coretax.
+- Kode berawalan `21` (PPh 21) juga ditolak karena dilaporkan lewat ekspor Bukti Potong PPh 21.
+- Setelah pembaruan ke format resmi ini, persetujuan U6 template Bukti Potong PPh harus diberikan ulang.
+  Data persetujuan lama tersimpan di catatan U6 template dan tertimpa saat persetujuan baru diberikan.
+  Salin dulu bila diperlukan untuk audit.
+
+Yang perlu diperiksa konsultan sebelum menyetujui U6:
+
+- [ ] Satu berkas percobaan berhasil diimpor ke Coretax tanpa galat.
+- [ ] Kode objek pajak dan tarif setiap aturan sesuai referensi DJP yang berlaku.
+- [ ] `TaxCertificate` `N/A` sesuai untuk semua penerima. Contoh DJP memakai `PP23` untuk `28-423-01`.
+- [ ] `TaxBase` dengan angka desimal diterima. Contoh DJP hanya memuat angka bulat, sedangkan DPP dari
+      valuta asing dapat memiliki dua desimal.
+- [ ] PPh yang dihitung Coretax sama dengan catatan ERP, terutama untuk bukti potong valuta asing.
+- [ ] Akhiran NITKU `000000` benar untuk cabang dan penerima yang NITKU-nya kosong.
+
 ### Gerbang U6
 
 Template ekspor Coretax juga memerlukan persetujuan **U6** sebelum dapat dipakai. Sistem

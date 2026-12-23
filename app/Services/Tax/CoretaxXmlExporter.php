@@ -16,7 +16,8 @@ use XMLWriter;
  * Dua bentuk `mapping_config` didukung:
  * - datar: `header` + `item_element` + `fields` (satu elemen per record);
  * - bertingkat: `document`, pohon elemen seperti berkas resmi DJP (#1948). Setiap simpul `tag => nilai`:
- *   `'a.b'` = atribut konteks; `['value' => x]` = nilai tetap; `['fields' => [...]]` = elemen induk;
+ *   `'a.b'` = atribut konteks; `['value' => x]` = nilai tetap; `['nil' => true]` = `<Tag xsi:nil="true"/>`
+ *   (prefiks `xsi` dideklarasikan di `root_attributes`); `['fields' => [...]]` = elemen induk;
  *   `['each' => 'a.b', 'fields' => [...]]` = elemen berulang untuk setiap isi daftar. Konteks akar
  *   memuat `header` (metadata batch) dan `records`; di dalam `each`, konteksnya isi daftar itu.
  *
@@ -110,8 +111,16 @@ class CoretaxXmlExporter
                 continue;
             }
 
+            if ($node === ['nil' => true]) {
+                $writer->startElement($tag);
+                $writer->writeAttribute('xsi:nil', 'true');
+                $writer->endElement();
+
+                continue;
+            }
+
             if (! is_array($node) || (! array_key_exists('value', $node) && ! is_array($node['fields'] ?? null))) {
-                throw new InvalidArgumentException("mapping_config.document: simpul {$tag} harus berupa atribut, value, atau fields.");
+                throw new InvalidArgumentException("mapping_config.document: simpul {$tag} harus berupa atribut, value, nil, atau fields.");
             }
 
             if (array_key_exists('value', $node)) {

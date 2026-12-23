@@ -49,6 +49,9 @@ class TaxCoretaxDemoSeeder extends Seeder
 
     private const BRANCH_NPWP = '0961234567012000';
 
+    /** Kode objek pajak DJP untuk jasa konsultan, wajib ada di berkas BPPU. */
+    private const WITHHOLDING_OBJECT_CODE = '24-104-03';
+
     private const INVOICE_STATUSES = ['sent', 'partially_paid', 'paid', 'overdue'];
 
     private const BILL_STATUSES = ['confirmed', 'partially_paid', 'paid', 'overdue'];
@@ -112,6 +115,7 @@ class TaxCoretaxDemoSeeder extends Seeder
 
         $this->seedBranchIdentity($branch);
         $this->seedPartyIdentities();
+        $this->seedTaxObjectCode();
 
         $records = [
             ...$this->seedInvoices($branch, $userId, CustomerInvoice::class, TaxInvoice::DIRECTION_OUTPUT, self::OUTPUT_PLAN),
@@ -157,6 +161,18 @@ class TaxCoretaxDemoSeeder extends Seeder
                 ]);
             }
         }
+    }
+
+    /**
+     * TaxRuleSeeder sengaja mengosongkan kode objek pajak karena jenis jasa tiap perusahaan berbeda.
+     */
+    private function seedTaxObjectCode(): void
+    {
+        TaxRule::query()
+            ->where('code', 'PPH23-JASA-PAYABLE')
+            ->whereNull('tax_object_code')
+            ->first()
+            ?->update(['tax_object_code' => self::WITHHOLDING_OBJECT_CODE]);
     }
 
     /**

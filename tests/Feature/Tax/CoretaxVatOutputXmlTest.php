@@ -585,7 +585,7 @@ test('eksportir menolak simpul document yang tidak dikenal atau daftar yang tida
     expect(fn () => app(CoretaxXmlExporter::class)->render($template, [['name' => 'A']], []))
         ->toThrow(InvalidArgumentException::class, $message);
 })->with([
-    'simpul tanpa bentuk yang sah' => [['Item' => ['kolom' => 'name']], 'simpul Item harus berupa atribut, value, atau fields'],
+    'simpul tanpa bentuk yang sah' => [['Item' => ['kolom' => 'name']], 'simpul Item harus berupa atribut, value, nil, atau fields'],
     'daftar tidak ada' => [
         ['Item' => ['each' => 'records', 'fields' => ['Detail' => ['each' => 'lines', 'fields' => ['Name' => 'name']]]]],
         'daftar untuk Detail tidak ada pada record',

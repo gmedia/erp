@@ -4,9 +4,11 @@ namespace App\Models;
 
 use App\Models\Concerns\HasPublicUlid;
 use App\Models\Concerns\LogsFinancialActivity;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -44,6 +46,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property-read TaxRule|null $taxRule
  * @property-read Branch|null $branch
+ * @property-read SupplierBill|null $supplierBill
+ * @property-read Collection<int, ApPaymentAllocation> $apPaymentAllocations
  *
  * @mixin \Eloquent
  */
@@ -159,6 +163,14 @@ class WithholdingTaxSlip extends Model
     public function apPayment(): BelongsTo
     {
         return $this->belongsTo(ApPayment::class);
+    }
+
+    /**
+     * Baris pelunasan tagihan pemasok yang memakai bukti potong ini.
+     */
+    public function apPaymentAllocations(): HasMany
+    {
+        return $this->hasMany(ApPaymentAllocation::class)->orderBy('id');
     }
 
     public function creator(): BelongsTo
