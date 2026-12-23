@@ -27,7 +27,7 @@ class GenerateDocumentNumberAction
 
         return TransactionRetrier::run(function () use ($documentType, $branchId, $moment, $companyId): string {
             $definition = $this->resolveDefinition($documentType, $branchId, $companyId, lock: true);
-            $periodKey = $this->periodKey($definition, $moment);
+            $periodKey = $definition->periodKeyFor($moment);
 
             // Definisi `never` memakai satu baris counter (period_key = ALL), yang sudah terkunci di atas.
             $counter = $periodKey === DocumentSequence::PERIOD_ALL
@@ -57,7 +57,7 @@ class GenerateDocumentNumberAction
             ->where('company_id', $definition->company_id)
             ->where('branch_id', $definition->branch_id)
             ->where('document_type', $definition->document_type)
-            ->where('period_key', $this->periodKey($definition, $moment))
+            ->where('period_key', $definition->periodKeyFor($moment))
             ->value('last_number') ?? 0;
 
         return $this->format($definition, (int) $lastNumber + 1, $moment, $branchId);
@@ -137,23 +137,8 @@ class GenerateDocumentNumberAction
         throw (new ModelNotFoundException)->setModel(DocumentSequence::class, [$documentType]);
     }
 
-    private function periodKey(DocumentSequence $definition, CarbonInterface $moment): string
-    {
-        return match ($definition->reset_policy) {
-            'yearly' => $moment->format('Y'),
-            'monthly' => $moment->format('Y-m'),
-            default => DocumentSequence::PERIOD_ALL,
-        };
-    }
-
     private function format(DocumentSequence $definition, int $number, CarbonInterface $moment, ?int $branchId): string
     {
-        return strtr($definition->format_pattern, [
-            '{PREFIX}' => $definition->prefix,
-            '{YYYY}' => $moment->format('Y'),
-            '{MM}' => $moment->format('m'),
-            '{BRANCH}' => (string) ($branchId ?? $definition->branch_id ?? ''),
-            '{SEQ}' => str_pad((string) $number, $definition->padding, '0', STR_PAD_LEFT),
-        ]);
+        return $definition->formatNumber(str_pad((string) $number, $definition->padding, '0', STR_PAD_LEFT), $moment, $branchId);
     }
 }

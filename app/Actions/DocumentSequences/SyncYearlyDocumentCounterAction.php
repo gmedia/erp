@@ -9,14 +9,19 @@ use Illuminate\Support\Carbon;
 use RuntimeException;
 
 /**
- * Menyelaraskan counter tahunan `document_sequences` (period_key=YYYY, branch NULL) dengan nomor
- * `{PREFIX}-YYYY-*` tertinggi yang SUDAH ADA pada tabel dokumen.
+ * Menyelaraskan counter `document_sequences` dengan nomor tertinggi yang SUDAH ADA pada tabel dokumen,
+ * di semua perusahaan.
+ *
+ * Counter dan teks nomornya mengikuti definisi yang akan dipakai GenerateDocumentNumberAction, termasuk
+ * awalan, format, reset, dan cabang yang diatur admin di layar Nomor Dokumen (#1943). Awalan dan format dari
+ * pemanggil (bawaan `{PREFIX}-YYYY-*`, yearly) hanya dipakai bila definisi belum ada.
  *
  * Mencegah 1062 `*_number_unique` saat counter baru (last_number=0) menerbitkan nomor yang sudah
- * dipakai data seed/impor. Tanpa sinkron ini, TransactionRetrier mengulang nomor yang sama dan
- * berakhir 409 `concurrency.conflict` permanen.
+ * dipakai data seed/impor atau perusahaan lain. Tanpa sinkron ini, TransactionRetrier mengulang nomor
+ * yang sama dan berakhir 409 `concurrency.conflict` permanen.
  *
  * Hanya menaikkan counter (tidak pernah menurunkannya) agar nomor yang sudah diterbitkan tidak mundur.
+ * Panggil di dalam transaksi yang menyimpan dokumennya, agar kunci baris counter bertahan sampai selesai.
  */
 class SyncYearlyDocumentCounterAction
 {
@@ -25,6 +30,7 @@ class SyncYearlyDocumentCounterAction
     /**
      * @param  int|null  $companyId  Null bila `companies` kosong (definisi tersimpan dengan company_id NULL).
      * @param  class-string<Model>  $modelClass  Model pemilik kolom nomor dokumen (mis. CreditNote).
+     * @param  int|null  $branchId  Cabang yang sama dengan yang dikirim ke GenerateDocumentNumberAction.
      */
     public function execute(
         ?int $companyId,
@@ -35,25 +41,27 @@ class SyncYearlyDocumentCounterAction
         Carbon $date,
         string $modelClass,
         string $numberColumn,
+        ?int $branchId = null,
     ): void {
-        $periodKey = $date->format('Y');
-
         // 1) Kunci baris definisi (ALL) lebih dulu, sesuai urutan GenerateDocumentNumberAction.
-        $definition = $this->lockDefinition($companyId, $documentType);
+        $definition = $this->lockDefinition($companyId, $branchId, $documentType) ?? new DocumentSequence([
+            'company_id' => $companyId,
+            'document_type' => $documentType,
+            'prefix' => $prefix,
+            'format_pattern' => $formatPattern,
+            'reset_policy' => 'yearly',
+            'padding' => $padding,
+        ]);
 
-        // 2) Lalu baris YYYY: buat bila belum ada, tangkap 1062 bila kalah balapan, lalu kunci.
-        $counter = $this->lockOrCreateYearCounter(
-            $companyId,
-            $documentType,
-            $prefix,
-            $formatPattern,
-            $padding,
-            $periodKey,
-            $definition instanceof DocumentSequence ? $definition->reset_policy : 'yearly',
-        );
+        // 2) Lalu baris counter periodenya: buat bila belum ada, tangkap 1062 bila kalah balapan, lalu kunci.
+        $counter = $this->lockOrCreateCounter($definition, $definition->periodKeyFor($date));
 
         // 3) Tertinggi dihitung sekali, lalu naikkan counter bila tertinggal (tidak pernah menurunkan).
-        $highestExisting = $this->highestExisting($modelClass, $numberColumn, $prefix, $periodKey);
+        $highestExisting = $this->highestExisting(
+            $modelClass,
+            $numberColumn,
+            $definition->formatNumber('{SEQ}', $date, $branchId),
+        );
 
         if ((int) $counter->last_number < $highestExisting) {
             $counter->forceFill(['last_number' => $highestExisting])->save();
@@ -61,47 +69,49 @@ class SyncYearlyDocumentCounterAction
     }
 
     /**
-     * Angka urut tertinggi `{PREFIX}-YYYY-*` pada tahun tersebut (0 bila belum ada).
+     * Angka urut tertinggi di antara nomor yang teksnya sama dengan $format di luar `{SEQ}` (0 bila belum ada).
      *
      * @param  class-string<Model>  $modelClass
+     * @param  string  $format  Teks nomor dengan `{SEQ}` di posisi angka urut, mis. `SO-2026-{SEQ}`.
      */
-    public function highestExisting(string $modelClass, string $numberColumn, string $prefix, string $periodKey): int
+    public function highestExisting(string $modelClass, string $numberColumn, string $format): int
     {
-        $yearPrefix = $prefix . '-' . $periodKey . '-';
+        [$before, $after] = [...explode('{SEQ}', $format, 2), ''];
         // Escape wildcard LIKE agar prefiks yang memuat % atau _ tidak salah cocok.
-        $pattern = addcslashes($yearPrefix, '%_\\') . '%';
+        $pattern = addcslashes($before, '%_\\') . '%' . addcslashes($after, '%_\\');
 
         return (int) ($modelClass::query()
             ->where($numberColumn, 'like', $pattern)
             ->pluck($numberColumn)
-            ->map(fn ($value): int => (int) substr((string) $value, strlen($yearPrefix)))
+            ->map(fn ($value): string => mb_substr((string) $value, mb_strlen($before), -mb_strlen($after) ?: null))
+            // Hanya angka yang muat di integer: tahun dari format lama atau nomor manual yang terlalu panjang dilewati.
+            ->filter(fn (string $sequence): bool => preg_match('/^\d{1,18}$/', $sequence) === 1)
+            ->map(fn (string $sequence): int => (int) $sequence)
             ->max() ?? 0);
     }
 
-    private function lockDefinition(?int $companyId, string $documentType): ?DocumentSequence
+    /**
+     * Definisi aktif yang dipilih GenerateDocumentNumberAction: cabang spesifik diutamakan, lalu global.
+     */
+    private function lockDefinition(?int $companyId, ?int $branchId, string $documentType): ?DocumentSequence
     {
-        return DocumentSequence::query()
+        $definitions = DocumentSequence::query()
+            ->active()
             ->where('company_id', $companyId)
-            ->whereNull('branch_id')
             ->where('document_type', $documentType)
             ->where('period_key', DocumentSequence::PERIOD_ALL)
-            ->lockForUpdate()
-            ->first();
+            ->lockForUpdate();
+
+        return ($branchId !== null ? $definitions->clone()->where('branch_id', $branchId)->first() : null)
+            ?? $definitions->whereNull('branch_id')->first();
     }
 
     /**
-     * Baris counter YYYY terkunci. Dibuat bila belum ada; kekalahan balapan (1062) dibaca ulang dengan kunci.
+     * Baris counter terkunci. Dibuat bila belum ada; kekalahan balapan (1062) dibaca ulang dengan kunci.
      */
-    private function lockOrCreateYearCounter(
-        ?int $companyId,
-        string $documentType,
-        string $prefix,
-        string $formatPattern,
-        int $padding,
-        string $periodKey,
-        string $resetPolicy,
-    ): DocumentSequence {
-        $counter = $this->findYearCounter($companyId, $documentType, $periodKey);
+    private function lockOrCreateCounter(DocumentSequence $definition, string $periodKey): DocumentSequence
+    {
+        $counter = $this->findCounter($definition, $periodKey);
 
         if ($counter !== null) {
             return $counter;
@@ -109,14 +119,8 @@ class SyncYearlyDocumentCounterAction
 
         try {
             DocumentSequence::query()->create([
-                'company_id' => $companyId,
-                'branch_id' => null,
-                'document_type' => $documentType,
+                ...$definition->only(['company_id', 'branch_id', 'document_type', 'prefix', 'format_pattern', 'reset_policy', 'padding']),
                 'period_key' => $periodKey,
-                'prefix' => $prefix,
-                'format_pattern' => $formatPattern,
-                'reset_policy' => $resetPolicy,
-                'padding' => $padding,
                 'last_number' => 0,
                 'is_active' => true,
             ]);
@@ -126,21 +130,21 @@ class SyncYearlyDocumentCounterAction
             }
         }
 
-        $counter = $this->findYearCounter($companyId, $documentType, $periodKey);
+        $counter = $this->findCounter($definition, $periodKey);
 
         if ($counter === null) {
-            throw new RuntimeException('Counter tahunan dokumen tidak ditemukan setelah dibuat.');
+            throw new RuntimeException('Counter dokumen tidak ditemukan setelah dibuat.');
         }
 
         return $counter;
     }
 
-    private function findYearCounter(?int $companyId, string $documentType, string $periodKey): ?DocumentSequence
+    private function findCounter(DocumentSequence $definition, string $periodKey): ?DocumentSequence
     {
         return DocumentSequence::query()
-            ->where('company_id', $companyId)
-            ->whereNull('branch_id')
-            ->where('document_type', $documentType)
+            ->where('company_id', $definition->company_id)
+            ->where('branch_id', $definition->branch_id)
+            ->where('document_type', $definition->document_type)
             ->where('period_key', $periodKey)
             ->lockForUpdate()
             ->first();

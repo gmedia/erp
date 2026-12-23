@@ -27,6 +27,7 @@ Menu: **Master Data > Document Sequence**.
 - Setiap jenis dokumen (penawaran, pesanan, surat jalan, retur, nota kredit, faktur) memiliki format nomor sendiri.
 - Nomor dibuat otomatis saat dokumen disimpan sebagai draft atau dikonfirmasi, sesuai jenis dokumennya.
 - Format yang sudah dipakai sebaiknya tidak diubah di tengah periode, supaya urutan nomor tetap rapi.
+- Bila beberapa perusahaan memakai awalan dan format yang sama, nomor berikutnya melanjutkan dari nomor tertinggi di semua perusahaan. Akibatnya urutan nomor di satu perusahaan bisa melompat. Pakai awalan yang berbeda untuk tiap perusahaan bila urutannya harus berurutan.
 
 ## 3. Penawaran Penjualan (Sales Quotation)
 

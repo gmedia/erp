@@ -3,6 +3,7 @@
 namespace App\Actions\Hr;
 
 use App\Actions\DocumentSequences\GenerateDefaultDocumentNumberAction;
+use App\Models\OvertimeRequest;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 
@@ -27,6 +28,8 @@ class GenerateOvertimeRequestNumberAction
             $branchId,
             Carbon::instance($date),
             $companyId,
+            OvertimeRequest::class,
+            'request_number',
         );
     }
 }

@@ -4,6 +4,7 @@ namespace App\Actions\Hr;
 
 use App\Models\OvertimeRequest;
 use App\Services\Hr\OvertimeMultiplierCalculator;
+use App\Support\Database\TransactionRetrier;
 use Carbon\CarbonImmutable;
 
 /**
@@ -41,7 +42,8 @@ class CreateOvertimeRequestAction
             (string) $validated['day_type'],
         );
 
-        return OvertimeRequest::query()->create([
+        // Nomor dan pengajuan satu transaksi: kunci counter bertahan, dan nomor yang didahului perusahaan lain diulang.
+        return TransactionRetrier::run(fn (): OvertimeRequest => OvertimeRequest::query()->create([
             'request_number' => $this->numbers->execute($branchId, $overtimeDate, $companyId),
             'employee_id' => $employeeId,
             'branch_id' => $branchId,
@@ -57,6 +59,6 @@ class CreateOvertimeRequestAction
             'reason' => $validated['reason'],
             'status' => OvertimeRequest::STATUS_DRAFT,
             'created_by' => $createdBy,
-        ]);
+        ]), 'concurrency.conflict');
     }
 }
