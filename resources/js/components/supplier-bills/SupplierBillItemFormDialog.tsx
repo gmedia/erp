@@ -3,7 +3,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMemo } from 'react';
 import { type Resolver, useForm } from 'react-hook-form';
-import { z } from 'zod';
 
 import { InputField } from '@/components/common/InputField';
 import {
@@ -18,28 +17,10 @@ import {
 import { TextareaField } from '@/components/common/TextareaField';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useResetFormOnDefaultValues } from '@/hooks/useResetFormOnDefaultValues';
-import { type SupplierBillFormData } from '@/types/supplier-bill';
+import { type SupplierBillItemFormData } from '@/types/supplier-bill';
 import { translateOr } from '@/utils/i18nFallback';
-import { transactionItemPricingSchema } from '@/utils/schemas';
-
-const supplierBillItemSchema = z.object({
-    product_id: z.string().optional(),
-    product_label: z.string().optional(),
-    account_id: z.string().min(1, {
-        message: 'validation.supplier_bill.account_required',
-    }),
-    account_label: z.string().optional(),
-    description: z.string().min(1, {
-        message: 'validation.supplier_bill.description_required',
-    }),
-    ...transactionItemPricingSchema,
-    purchase_order_item_id: z.string().optional(),
-    purchase_order_item_label: z.string().optional(),
-    goods_receipt_item_id: z.string().optional(),
-    notes: z.string().optional(),
-});
-
-type SupplierBillItemFormData = SupplierBillFormData['items'][number];
+import { supplierBillItemSchema } from '@/utils/schemas';
+import { getSupplierBillItemDefaults } from '@/utils/supplier-bill-item';
 
 function buildPoItemOptionsUrl(
     purchaseOrderUlid: string,
@@ -83,41 +64,10 @@ export function SupplierBillItemFormDialog({
             ? fallback
             : translated;
     };
-    const defaultValues = useMemo<SupplierBillItemFormData>(() => {
-        if (!item) {
-            return {
-                product_id: '',
-                product_label: '',
-                account_id: '',
-                account_label: '',
-                description: '',
-                quantity: 1,
-                unit_price: 0,
-                discount_percent: 0,
-                tax_percent: 0,
-                purchase_order_item_id: '',
-                purchase_order_item_label: '',
-                goods_receipt_item_id: '',
-                notes: '',
-            };
-        }
-
-        return {
-            product_id: item.product_id || '',
-            product_label: item.product_label || '',
-            account_id: item.account_id || '',
-            account_label: item.account_label || '',
-            description: item.description || '',
-            quantity: Number(item.quantity || 0),
-            unit_price: Number(item.unit_price || 0),
-            discount_percent: Number(item.discount_percent || 0),
-            tax_percent: Number(item.tax_percent || 0),
-            purchase_order_item_id: item.purchase_order_item_id || '',
-            purchase_order_item_label: item.purchase_order_item_label || '',
-            goods_receipt_item_id: item.goods_receipt_item_id || '',
-            notes: item.notes || '',
-        };
-    }, [item]);
+    const defaultValues = useMemo(
+        () => getSupplierBillItemDefaults(item),
+        [item],
+    );
 
     const form = useForm<
         SupplierBillItemFormData,
