@@ -20,6 +20,4 @@ Route::middleware('permission:warehouse,true')->group(function () {
     Route::delete('warehouses/{warehouse}', [WarehouseController::class, 'destroy'])
         ->middleware('permission:warehouse.delete,true');
     Route::post('warehouses/export', [WarehouseController::class, 'export']);
-    Route::post('warehouses/import', [WarehouseController::class, 'import'])
-        ->middleware('permission:warehouse.create,true');
 });

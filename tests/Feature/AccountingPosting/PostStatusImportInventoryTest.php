@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\StockAdjustmentController;
 use Illuminate\Support\Facades\Route;
 
 uses()->group('supplier-bills', 'ap-payments', 'customer-invoices', 'ar-receipts', 'credit-notes', 'goods-receipts', 'supplier-returns', 'stock-adjustments');
@@ -23,6 +22,7 @@ it('mencatat modul posting yang tidak punya route import', function () {
         'credit-notes',
         'goods-receipts',
         'supplier-returns',
+        'stock-adjustments',
     ];
 
     $importRoutes = collect(Route::getRoutes())
@@ -35,12 +35,4 @@ it('mencatat modul posting yang tidak punya route import', function () {
     foreach ($modules as $module) {
         expect($importRoutes)->not->toContain("api/{$module}/import");
     }
-});
-
-it('stock-adjustments import terdaftar tetapi controller tidak punya method import', function () {
-    $route = collect(Route::getRoutes())
-        ->first(fn ($route) => $route->uri() === 'api/stock-adjustments/import' && in_array('POST', $route->methods(), true));
-
-    expect($route)->not->toBeNull();
-    expect(method_exists(StockAdjustmentController::class, 'import'))->toBeFalse();
 });
