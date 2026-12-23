@@ -3004,6 +3004,20 @@
             "purchase_cost_placeholder": "0",
             "warranty_end_date": "Tanggal Akhir Garansi",
             "warranty_end_date_placeholder": "Pilih tanggal",
+            "section_depreciation": "Penyusutan",
+            "depreciation_method": "Metode Penyusutan",
+            "depreciation_method_straight_line": "Garis Lurus",
+            "depreciation_method_declining_balance": "Saldo Menurun",
+            "depreciation_start_date": "Tanggal Mulai Penyusutan",
+            "depreciation_start_date_placeholder": "Pilih tanggal",
+            "useful_life_months": "Masa Manfaat (Bulan)",
+            "useful_life_months_placeholder": "48",
+            "salvage_value": "Nilai Sisa",
+            "salvage_value_placeholder": "0",
+            "depreciation_expense_account": "Akun Beban Penyusutan",
+            "accumulated_depr_account": "Akun Akumulasi Penyusutan",
+            "depreciation_account_placeholder": "Pilih akun",
+            "depreciation_account_none": "Tanpa akun",
             "status": "Status",
             "status_placeholder": "Pilih status",
             "status_draft": "Draf",
@@ -3923,6 +3937,30 @@
             "disposal": {
                 "label": "Tipe Perpindahan",
                 "description": "Pilih Lepas untuk mencatat penjualan atau penghapusan aset dan menghentikan penyusutannya."
+            },
+            "depreciation_method": {
+                "label": "Metode Penyusutan",
+                "description": "Garis lurus membebankan jumlah yang sama setiap bulan. Saldo menurun membebankan lebih besar di bulan-bulan awal, lalu mengecil."
+            },
+            "depreciation_start_date": {
+                "label": "Tanggal Mulai Penyusutan",
+                "description": "Aset ikut dihitung dalam run penyusutan mulai bulan ini. Tanpa tanggal, aset tidak disusutkan."
+            },
+            "useful_life_months": {
+                "label": "Masa Manfaat (Bulan)",
+                "description": "Jumlah bulan untuk menyusutkan harga perolehan. Jika kosong atau 0, aset tidak disusutkan."
+            },
+            "salvage_value": {
+                "label": "Nilai Sisa",
+                "description": "Perkiraan nilai aset di akhir masa manfaat. Nilai buku tidak pernah turun di bawahnya."
+            },
+            "depreciation_expense_account": {
+                "label": "Akun Beban Penyusutan",
+                "description": "Didebit setiap bulan saat run penyusutan diposting. Wajib diisi sebelum run bisa diposting."
+            },
+            "accumulated_depr_account": {
+                "label": "Akun Akumulasi Penyusutan",
+                "description": "Dikredit setiap bulan saat run penyusutan diposting. Wajib diisi sebelum run bisa diposting."
             }
         },
         "approvals": {
@@ -8199,7 +8237,9 @@
             "branch_required": "Cabang wajib diisi.",
             "purchase_date_required": "Tanggal pembelian wajib diisi.",
             "purchase_cost_required": "Harga perolehan wajib diisi.",
-            "status_required": "Status wajib diisi."
+            "status_required": "Status wajib diisi.",
+            "useful_life_whole_number": "Masa manfaat harus bilangan bulat dalam bulan, minimal 0.",
+            "salvage_value_min_zero": "Nilai sisa minimal 0."
         },
         "asset_category": {
             "code_min_2": "Kode minimal 2 karakter.",

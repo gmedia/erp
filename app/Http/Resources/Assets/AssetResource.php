@@ -85,6 +85,14 @@ class AssetResource extends JsonResource
 
             'depreciation_expense_account_id' => $this->resource->depreciation_expense_account_id,
             'accumulated_depr_account_id' => $this->resource->accumulated_depr_account_id,
+            'depreciation_expense_account' => $this->whenLoaded(
+                'depreciationExpenseAccount',
+                fn (): ?array => $this->resource->depreciationExpenseAccount?->only(['id', 'code', 'name']),
+            ),
+            'accumulated_depr_account' => $this->whenLoaded(
+                'accumulatedDepreciationAccount',
+                fn (): ?array => $this->resource->accumulatedDepreciationAccount?->only(['id', 'code', 'name']),
+            ),
 
             'created_at' => $this->resource->created_at?->toIso8601String(),
             'updated_at' => $this->resource->updated_at?->toIso8601String(),

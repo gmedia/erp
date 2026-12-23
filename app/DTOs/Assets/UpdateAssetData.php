@@ -4,6 +4,18 @@ namespace App\DTOs\Assets;
 
 readonly class UpdateAssetData
 {
+    /** Kolom penyusutan yang boleh dikosongkan; `null` eksplisit disimpan, bukan dianggap tidak dikirim. */
+    private const CLEARABLE_FIELDS = [
+        'depreciation_start_date',
+        'useful_life_months',
+        'salvage_value',
+        'depreciation_expense_account_id',
+        'accumulated_depr_account_id',
+    ];
+
+    /**
+     * @param  list<string>  $cleared_fields
+     */
     public function __construct(
         public ?string $asset_code = null,
         public ?string $name = null,
@@ -29,6 +41,7 @@ readonly class UpdateAssetData
         public ?string $salvage_value = null,
         public ?int $depreciation_expense_account_id = null,
         public ?int $accumulated_depr_account_id = null,
+        public array $cleared_fields = [],
     ) {}
 
     public static function fromArray(array $data): self
@@ -58,14 +71,20 @@ readonly class UpdateAssetData
             salvage_value: isset($data['salvage_value']) ? (string) $data['salvage_value'] : null,
             depreciation_expense_account_id: $data['depreciation_expense_account_id'] ?? null,
             accumulated_depr_account_id: $data['accumulated_depr_account_id'] ?? null,
+            cleared_fields: array_values(array_filter(
+                self::CLEARABLE_FIELDS,
+                static fn (string $field): bool => array_key_exists($field, $data) && $data[$field] === null,
+            )),
         );
     }
 
     public function toArray(): array
     {
-        $data = [];
+        $values = get_object_vars($this);
+        unset($values['cleared_fields']);
+        $data = array_fill_keys($this->cleared_fields, null);
 
-        foreach (get_object_vars($this) as $key => $value) {
+        foreach ($values as $key => $value) {
             if ($value !== null) {
                 $data[$key] = $value;
             }

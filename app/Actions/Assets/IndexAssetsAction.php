@@ -85,6 +85,8 @@ class IndexAssetsAction
             'department',
             'employee',
             'supplier',
+            'depreciationExpenseAccount',
+            'accumulatedDepreciationAccount',
         ]);
 
         $this->scopeToCompany($query, $companyId);

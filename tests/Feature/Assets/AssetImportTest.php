@@ -1,10 +1,12 @@
 <?php
 
+use App\Models\Account;
 use App\Models\Asset;
 use App\Models\AssetCategory;
 use App\Models\AssetLocation;
 use App\Models\AssetModel;
 use App\Models\Branch;
+use App\Models\CoaVersion;
 use App\Models\Company;
 use App\Models\Department;
 use App\Models\Employee;
@@ -13,6 +15,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class)->group('assets');
@@ -246,3 +249,157 @@ test('import never touches an asset of another company that uses the same code',
         ->and(Asset::query()->where('asset_code', 'AST-001')->where('company_id', $company->id)->pluck('name')->all())->toBe(['Laptop Surabaya Baru'])
         ->and(Asset::query()->where('asset_code', 'AST-001')->count())->toBe(2);
 });
+
+/**
+ * Impor satu baris valid ditambah kolom penyusutan. Tanpa kolom, berkasnya sama dengan templat lama.
+ *
+ * @param  array<string, string>  $columns
+ */
+function importAssetWithDepreciation(array $columns, string $assetCode = 'AST-001'): TestResponse
+{
+    $csvContent = implode("\n", [
+        implode(',', [test()->csvHeader, ...array_keys($columns)]),
+        implode(',', [str_replace('AST-001', $assetCode, test()->csvRowValid), ...array_values($columns)]),
+    ]);
+
+    return test()->postJson('/api/assets/import', [
+        'upload_id' => assetImportToken(test()->user, 'assets.csv', $csvContent),
+    ])->assertOk();
+}
+
+/**
+ * @return array<string, mixed>
+ */
+function storedDepreciation(string $assetCode = 'AST-001'): array
+{
+    $asset = Asset::query()->where('asset_code', $assetCode)->firstOrFail();
+
+    return [
+        'method' => $asset->depreciation_method,
+        'start' => $asset->depreciation_start_date?->toDateString(),
+        'life' => $asset->useful_life_months,
+        'salvage' => $asset->salvage_value,
+        'expense' => $asset->depreciation_expense_account_id,
+        'accumulated' => $asset->accumulated_depr_account_id,
+    ];
+}
+
+/**
+ * COA aktif dengan akun beban 53000 dan akun akumulasi 12200, plus akun yang tidak boleh dipilih impor.
+ */
+function seedDepreciationAccounts(): void
+{
+    $archived = CoaVersion::factory()->create(['status' => 'archived']);
+    $active = CoaVersion::factory()->create(['status' => 'active']);
+    $account = fn (CoaVersion $version, string $code, array $attributes = []): Account => Account::factory()->create([
+        'coa_version_id' => $version->id,
+        'code' => $code,
+        ...$attributes,
+    ]);
+
+    // Kode sama di COA lama: impor harus memilih akun dari COA aktif.
+    $account($archived, '53000');
+    $account($archived, '53900');
+
+    test()->expenseAccount = $account($active, '53000', ['type' => 'expense']);
+    test()->accumulatedAccount = $account($active, '12200', ['type' => 'asset']);
+    $account($active, '53100', ['is_active' => false]);
+    $group = $account($active, '50000');
+    $account($active, '50100', ['parent_id' => $group->id]);
+}
+
+/**
+ * @return array<string, string>
+ */
+function depreciationColumns(): array
+{
+    return [
+        'depreciation_method' => 'declining_balance',
+        'depreciation_start_date' => '2023-02-01',
+        'useful_life_months' => '48',
+        'salvage_value' => '1500000.50',
+        'depreciation_expense_account' => '53000',
+        'accumulated_depr_account' => '12200',
+    ];
+}
+
+test('imports the depreciation columns', function () {
+    seedDepreciationAccounts();
+
+    importAssetWithDepreciation(depreciationColumns())->assertJson(['imported' => 1, 'skipped' => 0, 'errors' => []]);
+
+    expect(storedDepreciation())->toBe([
+        'method' => 'declining_balance',
+        'start' => '2023-02-01',
+        'life' => 48,
+        'salvage' => '1500000.50',
+        'expense' => $this->expenseAccount->id,
+        'accumulated' => $this->accumulatedAccount->id,
+    ]);
+});
+
+test('a template without depreciation columns still imports with the table defaults', function () {
+    importAssetWithDepreciation([])->assertJson(['imported' => 1, 'skipped' => 0, 'errors' => []]);
+
+    expect(storedDepreciation())->toBe([
+        'method' => 'straight_line',
+        'start' => null,
+        'life' => null,
+        'salvage' => '0.00',
+        'expense' => null,
+        'accumulated' => null,
+    ]);
+});
+
+test('re-importing keeps depreciation settings when the columns are missing or blank', function (array $columns) {
+    seedDepreciationAccounts();
+    importAssetWithDepreciation(depreciationColumns())->assertJson(['imported' => 1, 'errors' => []]);
+    $before = storedDepreciation();
+
+    importAssetWithDepreciation($columns)->assertJson(['imported' => 1, 'skipped' => 0, 'errors' => []]);
+
+    expect(storedDepreciation())->toBe($before);
+})->with([
+    'legacy template' => [[]],
+    'blank cells' => [array_fill_keys([
+        'depreciation_method',
+        'depreciation_start_date',
+        'useful_life_months',
+        'salvage_value',
+        'depreciation_expense_account',
+        'accumulated_depr_account',
+    ], '')],
+]);
+
+test('a zero in a depreciation column is saved, not treated as blank', function () {
+    seedDepreciationAccounts();
+    importAssetWithDepreciation(depreciationColumns());
+
+    importAssetWithDepreciation(['useful_life_months' => '0', 'salvage_value' => '0'])->assertJson(['imported' => 1, 'errors' => []]);
+
+    expect(storedDepreciation())->toMatchArray(['life' => 0, 'salvage' => '0.00', 'method' => 'declining_balance']);
+});
+
+test('rejects a row with an invalid depreciation value', function (string $column, string $value, string $errorField) {
+    seedDepreciationAccounts();
+
+    $response = importAssetWithDepreciation([...depreciationColumns(), $column => $value])
+        ->assertJson(['imported' => 0, 'skipped' => 1])
+        ->assertJsonCount(1, 'errors')
+        ->assertJsonPath('errors.0.row', 2)
+        ->assertJsonPath('errors.0.field', $errorField);
+
+    expect($response->json('errors.0.message'))->not->toContain('SQLSTATE')
+        ->and(Asset::query()->where('asset_code', 'AST-001')->exists())->toBeFalse();
+})->with([
+    'unknown method' => ['depreciation_method', 'sum_of_years', 'Validation'],
+    'start date is not a date' => ['depreciation_start_date', 'bulan depan sekali', 'Validation'],
+    'useful life is text' => ['useful_life_months', 'empat tahun', 'Validation'],
+    'useful life is fractional' => ['useful_life_months', '12.5', 'Validation'],
+    'useful life is negative' => ['useful_life_months', '-1', 'Validation'],
+    'salvage value is negative' => ['salvage_value', '-1', 'Validation'],
+    'unknown account' => ['depreciation_expense_account', '99999', 'depreciation_expense_account'],
+    'inactive account' => ['depreciation_expense_account', '53100', 'depreciation_expense_account'],
+    'group account' => ['depreciation_expense_account', '50000', 'depreciation_expense_account'],
+    'account only in an old chart of accounts' => ['accumulated_depr_account', '53900', 'accumulated_depr_account'],
+]);

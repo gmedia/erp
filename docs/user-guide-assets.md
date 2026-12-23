@@ -84,11 +84,12 @@ Klik tombol "Tambah" di bilah alat untuk membuka formulir tambah aset.
 - Warranty End Date: tanggal akhir garansi (opsional)
 - Status: default "aktif"
 - Condition: default "baik"
-- Depreciation Method: pilih metode (straight-line)
-- Useful Life (Months): masa manfaat (default dari kategori)
+- Depreciation Method: garis lurus (default) atau saldo menurun
+- Depreciation Start Date: bulan pertama aset disusutkan. Jika kosong, aset tidak disusutkan
+- Useful Life (Months): masa manfaat dalam bulan. Jika kosong atau 0, aset tidak disusutkan
 - Salvage Value: nilai residu (opsional)
-- Depreciation Expense Account: akun beban penyusutan (wajib jika ada penyusutan)
-- Accumulated Depreciation Account: akun akumulasi penyusutan (wajib jika ada penyusutan)
+- Depreciation Expense Account: akun beban penyusutan (wajib sebelum penyusutan diposting)
+- Accumulated Depreciation Account: akun akumulasi penyusutan (wajib sebelum penyusutan diposting)
 - Notes: catatan tambahan (opsional)
 
 **Catatan:** Saat aset dibuat, sistem otomatis membuat catatan mutasi dengan tipe "acquired" yang mencatat lokasi awal aset.
@@ -156,6 +157,8 @@ Riwayat permintaan persetujuan terkait aset:
 
 Klik ikon "Ubah" di bilah alat atau pada halaman profil untuk membuka formulir ubah. Kolom sama seperti formulir tambah, dengan nilai yang ada sudah terisi.
 
+**Harga perolehan setelah aset disusutkan:** harga perolehan tidak boleh lebih kecil dari akumulasi penyusutan. Perubahan seperti itu ditolak dengan pesan, dan formulir tetap terbuka agar nilainya bisa diperbaiki. Jika harga diubah setelah proses penyusutan dihitung tetapi belum diposting, batalkan proses itu lalu hitung ulang.
+
 **Catatan:** Saat mengubah lokasi/cabang/departemen/karyawan, sistem otomatis membuat catatan mutasi dengan tipe "transferred" jika ada perubahan.
 
 ### 1.5 Menghapus Aset
@@ -190,6 +193,17 @@ Klik tombol "Impor" di bilah alat untuk impor batch aset dari Excel.
 | status | Tidak | active |
 | condition | Tidak | good |
 | notes | Tidak | Unit baru |
+| depreciation_method | Tidak | straight_line atau declining_balance |
+| depreciation_start_date | Tidak | 2024-01-15 |
+| useful_life_months | Tidak | 48 |
+| salvage_value | Tidak | 1500000 |
+| depreciation_expense_account | Tidak | 53000 |
+| accumulated_depr_account | Tidak | 12200 |
+
+**Kolom penyusutan:**
+- Kedua kolom akun diisi kode akun. Akunnya harus aktif, bukan akun induk, dan berada di COA yang aktif.
+- Berkas lama tanpa kolom ini tetap bisa diimpor.
+- Jika aset sudah ada, kolom yang tidak ada atau selnya kosong tidak mengubah pengaturan penyusutan aset itu. Untuk mengosongkannya, gunakan formulir ubah.
 
 **Proses impor:**
 1. Unduh templat Excel

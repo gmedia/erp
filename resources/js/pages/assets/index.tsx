@@ -32,6 +32,12 @@ function AssetImportAction() {
                 'status',
                 'condition',
                 'notes',
+                'depreciation_method',
+                'depreciation_start_date',
+                'useful_life_months',
+                'salvage_value',
+                'depreciation_expense_account',
+                'accumulated_depr_account',
             ]}
         />
     );

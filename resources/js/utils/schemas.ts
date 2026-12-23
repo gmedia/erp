@@ -932,8 +932,18 @@ export const assetFormSchema = z.object({
         .enum(['straight_line', 'declining_balance'])
         .default('straight_line'),
     depreciation_start_date: z.string().optional().nullable(),
-    useful_life_months: z.string().default(''),
-    salvage_value: z.string().default(''),
+    useful_life_months: z
+        .string()
+        .regex(/^\d*$/, {
+            message: 'validation.asset.useful_life_whole_number',
+        })
+        .default(''),
+    salvage_value: z
+        .string()
+        .refine((value) => value === '' || Number(value) >= 0, {
+            message: 'validation.asset.salvage_value_min_zero',
+        })
+        .default(''),
     depreciation_expense_account_id: z.string().default(''),
     accumulated_depr_account_id: z.string().default(''),
 });
