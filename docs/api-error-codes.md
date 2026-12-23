@@ -155,6 +155,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `tax.pjap_disabled` | 422 | `POST /api/coretax-exports/batches/{coretax_export_batch}/submit-pjap` | PJAP submission is not enabled for this company. |
 | `tax.u6_review_required` | 422 | `POST /api/coretax-exports/batches/{coretax_export_batch}/submit-pjap` | The export batch has not passed the mandatory U6 tax-consultant review/approval gate. |
 | `tax.pjap_driver_not_registered` | 422 | `POST /api/coretax-exports/batches/{coretax_export_batch}/submit-pjap` | The PJAP submission driver is not registered. |
+| `credit_note.return_values_locked` | 422 | `PUT /api/credit-notes/{creditNote}` | This credit note follows its sales return, so its items, amounts, and header details are locked. Only notes, line descriptions, and status can be changed. To correct a quantity or price, cancel the sales return and create a new one. |
 | `sales_return.not_draft` | 422 | `PUT /api/sales-returns/{sales_return}`, `POST /api/sales-returns/{sales_return}/confirm` | Only draft sales returns can be edited or confirmed. |
 | `sales_return.delivery_not_dispatched` | 422 | `POST /api/delivery-orders/{delivery_order}/sales-returns` | The delivery order must be dispatched before a sales return can be created. |
 | `sales_return.over_return` | 422 | `POST /api/delivery-orders/{delivery_order}/sales-returns`, `PUT /api/sales-returns/{sales_return}`, `POST /api/sales-returns/{sales_return}/confirm` | The returned quantity exceeds the quantity delivered minus quantities already returned. |

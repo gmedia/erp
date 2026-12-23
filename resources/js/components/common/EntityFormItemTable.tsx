@@ -20,6 +20,8 @@ interface EntityFormItemActionsCellProps {
     readonly onEdit: (index: number) => void;
     readonly onRemove: (index: number) => void;
     readonly locked?: boolean;
+    /** Baris tidak boleh dihapus, tetapi isinya masih bisa dibuka untuk diubah. */
+    readonly removeLocked?: boolean;
 }
 
 interface EntityFormItemEmptyRowProps {
@@ -61,6 +63,7 @@ export function EntityFormItemActionButtons({
     onEdit,
     onRemove,
     locked = false,
+    removeLocked = false,
 }: Readonly<EntityFormItemActionsCellProps>) {
     return (
         <div className="flex items-center justify-end gap-1">
@@ -82,7 +85,7 @@ export function EntityFormItemActionButtons({
                 size="icon"
                 className="h-11 w-11 sm:h-9 sm:w-9"
                 onClick={() => onRemove(index)}
-                disabled={locked}
+                disabled={locked || removeLocked}
                 title="Remove item"
                 aria-label={`Remove item ${index + 1}`}
             >

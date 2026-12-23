@@ -1,3 +1,5 @@
 {
+    "credit_notes.return_lock_title": "Nota kredit dari retur penjualan",
+    "credit_notes.return_values_locked": "Nota kredit ini mengikuti retur penjualannya, jadi item, nilai, dan data utamanya terkunci. Yang bisa diubah hanya catatan, deskripsi baris, dan status. Untuk mengoreksi kuantitas atau harga, batalkan retur penjualannya lalu buat yang baru.",
     "credit_notes.tax_rule_not_effective": "Grup pajak nota kredit ini tidak punya aturan PPN yang berlaku pada :date. Perpanjang atau aktifkan aturannya, ubah tanggal nota kredit, atau isi pajak baris dengan 0%."
 }

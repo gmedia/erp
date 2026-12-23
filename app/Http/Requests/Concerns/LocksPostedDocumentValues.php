@@ -71,15 +71,32 @@ trait LocksPostedDocumentValues
             return;
         }
 
-        foreach ($this->lockedValueFields() as $field) {
+        foreach ($this->changedLockedFields($document, $this->lockedValueFields(), $this->lockedHeaderFields()) as $field) {
+            $this->addPostedLockError($validator, $field);
+        }
+    }
+
+    /**
+     * Field yang dikirim dengan isi berbeda dari yang tersimpan, termasuk item/alokasi. Payload identik menghasilkan
+     * daftar kosong.
+     *
+     * @param  array<int, string>  $valueFields
+     * @param  array<int, string>  $headerFields
+     * @return list<string>
+     */
+    protected function changedLockedFields(Model $document, array $valueFields, array $headerFields): array
+    {
+        $changed = [];
+
+        foreach ($valueFields as $field) {
             if ($this->has($field) && ! $this->valueMatches($document, $field)) {
-                $this->addPostedLockError($validator, $field);
+                $changed[] = $field;
             }
         }
 
-        foreach ($this->lockedHeaderFields() as $field) {
+        foreach ($headerFields as $field) {
             if ($this->has($field) && ! $this->headerMatches($document, $field)) {
-                $this->addPostedLockError($validator, $field);
+                $changed[] = $field;
             }
         }
 
@@ -91,9 +108,11 @@ trait LocksPostedDocumentValues
             $incoming = $this->input($field);
 
             if (! is_array($incoming) || ! $this->collectionMatches($document, $field, $incoming)) {
-                $this->addPostedLockError($validator, $field);
+                $changed[] = $field;
             }
         }
+
+        return $changed;
     }
 
     private function headerMatches(Model $document, string $field): bool

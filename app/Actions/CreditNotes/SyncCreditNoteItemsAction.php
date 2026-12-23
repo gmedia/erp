@@ -22,7 +22,18 @@ class SyncCreditNoteItemsAction
     public function execute(CreditNote $creditNote, array $items): void
     {
         if ($creditNote->journal_entry_id !== null && $creditNote->status !== 'draft') {
-            $this->updatePostedLines($creditNote, $items);
+            $this->updateLineTexts($creditNote, $items);
+
+            return;
+        }
+
+        // Nilai mengikuti retur penjualan dan sudah dikunci UpdateCreditNoteRequest (#2005).
+        if ($creditNote->sales_return_id !== null) {
+            $this->updateLineTexts($creditNote, $items);
+
+            if ($this->shouldRefreshInvoiceLikeFx($creditNote)) {
+                $this->snapshotStoredTotals($creditNote);
+            }
 
             return;
         }
@@ -78,7 +89,11 @@ class SyncCreditNoteItemsAction
         }
 
         $this->clearRateForCurrencyChange($creditNote, $changes, $invoiceChanged);
+        $this->snapshotStoredTotals($creditNote);
+    }
 
+    private function snapshotStoredTotals(CreditNote $creditNote): void
+    {
         $creditNote->update($this->creditNoteFxSnapshot(
             $creditNote,
             (string) $creditNote->getAttribute('subtotal'),
@@ -88,12 +103,12 @@ class SyncCreditNoteItemsAction
     }
 
     /**
-     * Nota kredit yang sudah dijurnal: nilai, akun, dan jumlah baris sudah dikunci LocksPostedDocumentValues, jadi
-     * hanya teks baris yang bisa berubah. Baris tidak dibuat ulang agar tautan pajaknya tetap utuh.
+     * Nota kredit yang nilai, akun, dan jumlah barisnya sudah dikunci: hanya teks baris yang bisa berubah. Baris tidak
+     * dibuat ulang agar tautan pajaknya tetap utuh.
      *
      * @param  array<int, array<string, mixed>>  $items
      */
-    private function updatePostedLines(CreditNote $creditNote, array $items): void
+    private function updateLineTexts(CreditNote $creditNote, array $items): void
     {
         $rows = array_values($items);
 

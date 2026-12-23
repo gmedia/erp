@@ -8,6 +8,7 @@ use App\Actions\CreditNotes\ExportCreditNotesAction;
 use App\Actions\CreditNotes\IndexCreditNotesAction;
 use App\Actions\CreditNotes\SyncCreditNoteItemsAction;
 use App\DTOs\CreditNotes\UpdateCreditNoteData;
+use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\CancelsPostedDocuments;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
@@ -107,6 +108,10 @@ class CreditNoteController extends Controller
         ReverseDocumentJournalAction $reverseJournal,
     ): JsonResponse {
         $this->abortUnlessBranchInScope($creditNote->branch_id);
+
+        if ($request->changesSalesReturnValues($creditNote)) {
+            throw ApiErrorException::translated(422, 'credit_note.return_values_locked', 'credit_notes.return_values_locked');
+        }
 
         $validated = $request->validated();
         $this->stripBranchIfScoped($validated);

@@ -24,6 +24,8 @@ interface CreditNoteItemFormDialogProps {
     readonly onOpenChange: (open: boolean) => void;
     readonly item: CreditNoteItemFormData | null;
     readonly onSave: (data: CreditNoteItemFormData) => void;
+    /** Hanya deskripsi dan catatan baris yang bisa diubah. */
+    readonly valuesLocked?: boolean;
 }
 
 export function CreditNoteItemFormDialog({
@@ -31,6 +33,7 @@ export function CreditNoteItemFormDialog({
     onOpenChange,
     item,
     onSave,
+    valuesLocked = false,
 }: CreditNoteItemFormDialogProps) {
     const { t } = useTranslation();
     const fl = (key: string, fallback: string) => {
@@ -96,6 +99,7 @@ export function CreditNoteItemFormDialog({
                 open={open}
                 productInitialId={defaultValues.product_id}
                 productInitialLabel={defaultValues.product_label}
+                disabled={valuesLocked}
             />
             <div className="grid grid-cols-1 gap-4">
                 <ItemAccountSelectField
@@ -105,6 +109,7 @@ export function CreditNoteItemFormDialog({
                     labelName="account_label"
                     initialId={defaultValues.account_id}
                     initialLabel={defaultValues.account_label}
+                    disabled={valuesLocked}
                 />
                 <InputField
                     name="description"
@@ -115,7 +120,10 @@ export function CreditNoteItemFormDialog({
                     )}
                 />
             </div>
-            <ItemPricingFields includeDiscount={false} />
+            <ItemPricingFields
+                includeDiscount={false}
+                disabled={valuesLocked}
+            />
             <ItemNotesField />
         </ItemFormDialogShell>
     );

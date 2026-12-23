@@ -211,6 +211,11 @@ memposting jurnal dan menyesuaikan sisa tagihan.
    - Isi: Produk (opsional), Akun (akun retur/koreksi), Deskripsi, Kuantitas, Harga Satuan, Pajak %
 4. Klik **Simpan** — nota kredit dibuat dengan status `Draft` dan nomor otomatis (CN-2026-000001)
 
+> **Nota kredit dari retur penjualan** mengikuti returnya. Item, kuantitas, harga, pajak, dan data utamanya terkunci;
+> yang bisa diubah hanya catatan, deskripsi baris, dan status. Bila returnya belum difakturkan, faktur pelanggan masih
+> bisa ditautkan supaya nota kreditnya dapat diterapkan. Untuk mengoreksi kuantitas atau harga, batalkan retur
+> penjualannya lalu buat retur baru.
+
 ### Siklus Status
 
 ```
