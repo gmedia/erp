@@ -179,7 +179,7 @@ test('kode produk bersama tidak boleh sama dengan produk perusahaan mana pun', f
 test('perusahaan yang masih punya data master tidak bisa dihapus', function (string $model) {
     // Tanpa penjagaan ini FK SET NULL menjadikan produknya produk bersama walau kodenya sudah dipakai perusahaan lain.
     $record = $model::factory()->create(['company_id' => $this->companyB->id]);
-    Sanctum::actingAs(createCompanyUser($this->companyA, ['company', 'company.delete']));
+    Sanctum::actingAs(createCompanyUser($this->companyA, ['company', 'company.delete', 'view_all_companies']));
 
     deleteJson("/api/companies/{$this->companyB->ulid}")
         ->assertUnprocessable()->assertJsonPath('error_code', 'company.has_master_data');
