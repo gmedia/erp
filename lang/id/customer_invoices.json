@@ -1,0 +1,3 @@
+{
+    "customer_invoices.tax_rule_not_effective": "Grup pajak faktur ini tidak punya aturan PPN yang berlaku pada :date. Perpanjang atau aktifkan aturannya, ubah tanggal faktur, atau isi pajak baris dengan 0%."
+}

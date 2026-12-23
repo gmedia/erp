@@ -7,6 +7,7 @@ use App\Actions\AccountingPosting\ReverseDocumentJournalAction;
 use App\Actions\CustomerInvoices\ExportCustomerInvoicesAction;
 use App\Actions\CustomerInvoices\IndexCustomerInvoicesAction;
 use App\Actions\CustomerInvoices\SyncCustomerInvoiceItemsAction;
+use App\Actions\CustomerInvoices\SyncCustomerInvoiceTaxLinesAction;
 use App\DTOs\CustomerInvoices\UpdateCustomerInvoiceData;
 use App\Http\Controllers\Concerns\CancelsPostedDocuments;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
@@ -98,6 +99,7 @@ class CustomerInvoiceController extends Controller
         UpdateCustomerInvoiceRequest $request,
         CustomerInvoice $customerInvoice,
         SyncCustomerInvoiceItemsAction $syncItems,
+        SyncCustomerInvoiceTaxLinesAction $syncTaxLines,
         PostCustomerInvoiceJournalAction $postJournal,
         ReverseDocumentJournalAction $reverseJournal,
     ): JsonResponse {
@@ -155,7 +157,7 @@ class CustomerInvoiceController extends Controller
 
         // Blocker #2b: header, FX, dan jurnal dalam SATU transaksi agar error 422 tidak menyisakan
         // DB ter-commit sebagian. Urutan: update header -> syncItems ATAU refreshHeaderFx -> postJournal.
-        DB::transaction(function () use ($customerInvoice, $validated, $items, $syncItems, $postJournal, $isNewlySent, $currencyChanged): void {
+        DB::transaction(function () use ($customerInvoice, $validated, $items, $syncItems, $syncTaxLines, $postJournal, $isNewlySent, $currencyChanged): void {
             $this->updateWithSyncedItems(
                 model: $customerInvoice,
                 attributes: $validated,
@@ -176,6 +178,8 @@ class CustomerInvoiceController extends Controller
             }
 
             if ($isNewlySent) {
+                $syncTaxLines->repairOrphans($customerInvoice->refresh());
+                $customerInvoice->update(['amount_due' => $customerInvoice->outstandingAmountDue()]);
                 $postJournal->execute($customerInvoice->refresh());
             }
         });

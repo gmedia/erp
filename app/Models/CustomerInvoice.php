@@ -299,6 +299,22 @@ class CustomerInvoice extends Model
     }
 
     /**
+     * Sisa tagihan dari total tersimpan, minimum nol. Kolom `amount_due` selalu 0 selama draf (lihat booted()),
+     * jadi nilainya harus dihitung ulang saat faktur dikirim.
+     */
+    public function outstandingAmountDue(): string
+    {
+        $settled = bcadd(
+            bcadd((string) ($this->amount_received ?? '0'), (string) ($this->credit_note_amount ?? '0'), 2),
+            (string) ($this->withholding_tax_amount ?? '0'),
+            2,
+        );
+        $due = bcsub((string) $this->grand_total, $settled, 2);
+
+        return bccomp($due, '0', 2) > 0 ? $due : '0.00';
+    }
+
+    /**
      * Draft, cancelled and void invoices are not collectible, so they never
      * expose an outstanding balance regardless of the stored column.
      */
