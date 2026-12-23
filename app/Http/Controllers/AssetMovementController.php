@@ -7,6 +7,7 @@ use App\Actions\AccountingPosting\ReverseDocumentJournalAction;
 use App\Actions\AssetMovements\ExportAssetMovementsAction;
 use App\Actions\Uploads\PromoteChunkedUploadAction;
 use App\Domain\AssetMovements\AssetMovementFilterService;
+use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\AssetMovements\ExportAssetMovementRequest;
 use App\Http\Requests\AssetMovements\StoreAssetMovementRequest;
@@ -193,6 +194,12 @@ class AssetMovementController extends Controller
     {
         return DB::transaction(function () use ($asset_movement) {
             $asset = $asset_movement->asset;
+
+            // Riwayat aset terhapus dikunci: membatalkannya mengubah aset (dan membalik jurnal pelepasan)
+            // yang sudah tidak ada di daftar aset.
+            if ($asset->trashed()) {
+                throw ApiErrorException::translated(422, 'asset_movements.asset_deleted', 'asset_movements.asset_deleted');
+            }
 
             // Find the latest movement for this asset
             $latestMovement = AssetMovement::where('asset_id', $asset->id)

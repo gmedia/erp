@@ -244,6 +244,76 @@ Yang perlu diperiksa konsultan sebelum menyetujui U6:
 - [ ] PPh yang dihitung Coretax sama dengan catatan ERP, terutama untuk bukti potong valuta asing.
 - [ ] Akhiran NITKU `000000` benar untuk cabang dan penerima yang NITKU-nya kosong.
 
+### Bukti Potong PPh 21 bulanan: format resmi DJP (BPMP)
+
+Berkas **Bukti Potong PPh 21 Bulanan (XML)** mengikuti susunan berkas contoh resmi DJP **BPMP** untuk
+impor bukti potong bulanan pegawai tetap di Coretax. Berkas ini **belum pernah diuji impor ke Coretax**.
+Uji impor satu berkas kecil bersama konsultan pajak sebelum dipakai rutin.
+
+Setiap karyawan mendapat satu baris per masa pajak, gabungan semua payroll run bulan itu yang berstatus
+**Disetujui**, **Diposting**, atau **Dibayar**. Setujui dulu semua run bulan itu (reguler, THR, bonus),
+baru buat ekspornya.
+
+| Elemen DJP | Diambil dari | Bila kosong |
+|---|---|---|
+| `TIN` | NPWP-16 Cabang | Ekspor gagal dan nama cabangnya disebutkan |
+| `TaxPeriodMonth`, `TaxPeriodYear` | Masa pajak ekspor | Selalu terisi |
+| `CounterpartOpt`, `CounterpartPassport` | Nilai tetap `Resident` dan kosong | Tidak berlaku |
+| `CounterpartTin` | NIK di profil HR, atau NPWP-16 | Ekspor gagal dan nama karyawannya disebutkan |
+| `StatusTaxExemption` | Status PTKP pada payroll. `K/I/0` sampai `K/I/3` ditulis `K/0` sampai `K/3` | Selalu terisi |
+| `Position` | Jabatan karyawan | Ekspor gagal dan nama karyawannya disebutkan |
+| `TaxCertificate` | Nilai tetap `N/A` (tanpa fasilitas) | Tidak berlaku |
+| `TaxObjectCode` | Nilai tetap `21-100-01` (pegawai tetap) | Tidak berlaku |
+| `Gross` | Penghasilan kena pajak di payroll, termasuk premi JKK, JKM, dan JKN perusahaan serta tunjangan gross-up | Selalu terisi |
+| `Rate` | Tarif TER atas `Gross` | Selalu terisi |
+| `IDPlaceOfBusinessActivity` | NITKU-22 Cabang | NPWP cabang + `000000` (kantor pusat) |
+| `WithholdingDate` | Hari terakhir masa pajak, sesuai PP 94/2010 Pasal 15 | Selalu terisi |
+
+Hal yang perlu diperhatikan:
+
+- **Masa pajak terakhir tidak memakai BPMP.** Untuk Desember dan bulan karyawan berhenti, DJP meminta
+  BPA1 (1721-A1). Ekspor Desember gagal dengan pesan. Karyawan tetap yang berhenti bulan itu tidak
+  ditulis, sedangkan karyawan lain tetap diekspor. Format ekspor 1721-A1 di ERP belum mengikuti contoh
+  resmi DJP, jadi buat BPA1 langsung di Coretax.
+- **PPh 21 dicocokkan dengan tarif TER.** Coretax menghitung PPh dari `Gross` x `Rate`. Bila hasilnya
+  berbeda lebih dari Rp1 dari potongan di payroll, ekspor gagal dan menyebut karyawan serta nomor payroll
+  run-nya. Penyebab yang umum: run THR atau bonus bulan itu belum disetujui, atau run lain bulan itu sudah
+  diekspor lebih dulu. Untuk run yang sudah diekspor, betulkan BPMP karyawan tersebut di Coretax.
+- **Karyawan asing:** ERP belum menyimpan kewarganegaraan dan nomor paspor. Sebelum berkas diimpor, ganti
+  `CounterpartOpt` menjadi `Foreign` dan isi `CounterpartPassport` untuk karyawan tersebut.
+- Bila karyawan memakai fasilitas (DTP atau fasilitas daerah tertentu), ganti `TaxCertificate` dan
+  `TaxObjectCode` di berkas XML sebelum diimpor. ERP belum menyimpan data fasilitas.
+- Setelah pembaruan ke format resmi ini, persetujuan U6 template Bukti Potong PPh 21 Bulanan (XML) harus
+  diberikan ulang. Data persetujuan lama tersimpan di catatan U6 template dan tertimpa saat persetujuan
+  baru diberikan. Salin dulu bila diperlukan untuk audit.
+
+**Peserta magang dan penerima selain pegawai tetap (BP21) belum didukung.** DJP memakai berkas lain
+(`Bp21Bulk`) yang meminta data berikut, dan ERP belum menyimpannya:
+
+- kode objek pajak per penerima, misalnya `21-100-16` untuk peserta magang;
+- norma penghasilan (`Deemed`);
+- jenis, nomor, dan tanggal dokumen dasar pemotongan.
+
+Payroll juga menghitung PPh 21 semua orang dengan tarif TER, sedangkan referensi DJP memakai tarif
+Pasal 17 untuk peserta magang. Karena itu ekspor BPMP **gagal bila ada karyawan berstatus Magang** pada
+payroll bulan itu, dan pesannya menyebut nama mereka:
+
+- Bila statusnya keliru, perbaiki **Status Kepegawaian** di data karyawan, lalu buat ulang ekspor.
+- Bila benar magang, buat BP21-nya langsung di Coretax. Untuk karyawan tetap di cabang itu, isi konverter
+  Excel BPMP dari DJP memakai rekap **Bukti Potong PPh 21 Bulanan (CSV)**, yang tetap memuat semua karyawan.
+
+Yang perlu diperiksa konsultan sebelum menyetujui U6:
+
+- [ ] Satu berkas percobaan berhasil diimpor ke Coretax tanpa galat.
+- [ ] `Gross` sesuai dengan penghasilan bruto menurut DJP, terutama premi BPJS yang dibayar perusahaan.
+- [ ] `Gross` dengan angka desimal diterima. Contoh DJP hanya memuat angka bulat, sedangkan premi BPJS
+      dapat menghasilkan dua desimal.
+- [ ] PPh yang dihitung Coretax sama dengan potongan di payroll.
+- [ ] `WithholdingDate` di hari terakhir masa pajak diterima, termasuk bila berkas diimpor sebelum tanggal itu.
+- [ ] `K/I` yang ditulis sebagai `K` sesuai untuk karyawan tersebut.
+- [ ] `21-100-01`, `Resident`, dan `N/A` benar untuk semua karyawan di berkas.
+- [ ] Akhiran NITKU `000000` benar untuk cabang yang NITKU-nya kosong.
+
 ### Gerbang U6
 
 Template ekspor Coretax juga memerlukan persetujuan **U6** sebelum dapat dipakai. Sistem

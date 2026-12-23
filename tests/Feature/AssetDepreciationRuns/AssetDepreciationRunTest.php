@@ -132,6 +132,22 @@ test('user can view depreciation run lines', function () {
     $response->assertStatus(200);
 });
 
+test('depreciation run lines still name an asset that was deleted afterwards (#1936)', function () {
+    $run = AssetDepreciationRun::factory()->create([
+        'fiscal_year_id' => $this->fiscalYear->id,
+        'status' => 'posted',
+    ]);
+    $asset = Asset::factory()->create(['asset_code' => 'FA-2026-0401', 'name' => 'Mesin Fotokopi']);
+    AssetDepreciationLine::factory()->create(['asset_depreciation_run_id' => $run->id, 'asset_id' => $asset->id]);
+    $asset->delete();
+
+    getJson("/api/asset-depreciation-runs/{$run->id}/lines")
+        ->assertOk()
+        ->assertJsonPath('data.0.asset.id', $asset->id)
+        ->assertJsonPath('data.0.asset.asset_code', 'FA-2026-0401')
+        ->assertJsonPath('data.0.asset.name', 'Mesin Fotokopi');
+});
+
 test('user can post depreciation run to journal', function () {
     $coaVersion = CoaVersion::factory()->create(['status' => 'active']);
     $account = Account::factory()->create(['coa_version_id' => $coaVersion->id, 'is_active' => true]);

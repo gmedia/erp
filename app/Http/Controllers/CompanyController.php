@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Uploads\PromoteChunkedUploadAction;
+use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Companies\IndexCompanyRequest;
 use App\Http\Requests\Companies\StoreCompanyRequest;
 use App\Http\Requests\Companies\UpdateCompanyRequest;
@@ -40,28 +42,40 @@ use App\Models\WarehouseRack;
 use App\Models\WarehouseZone;
 use App\Models\WorkCenter;
 use App\Support\BrandingStorage;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 /**
  * Master perusahaan / entitas hukum (T4D-PR1, #1069). Route key `ulid` (Rule 10).
  *
  * Perusahaan bersifat global (tanpa cabang), sehingga tidak ada branch scoping. Akses dijaga
- * permission `company*`. Logo diunggah via token chunk upload (purpose `company_entity_logo`).
+ * permission `company*`; tanpa `view_all_companies` pengguna hanya melihat dan mengubah perusahaannya
+ * sendiri (#1944). Logo diunggah via token chunk upload (purpose `company_entity_logo`).
  */
 class CompanyController extends Controller
 {
+    use ResolvesCompanyScope;
+
     private const SORTABLE = ['code', 'name', 'consolidation_method', 'is_active', 'created_at'];
+
+    /** Menentukan struktur grup: hanya boleh diganti pemegang `view_all_companies`. */
+    private const GROUP_STRUCTURE_FIELDS = ['is_default', 'parent_company_id'];
 
     public function __construct(private readonly PromoteChunkedUploadAction $promote) {}
 
     public function index(IndexCompanyRequest $request): JsonResponse
     {
+        $scopeCompanyId = $this->scopeCompanyId($request);
+
         $sort = in_array($request->input('sort'), self::SORTABLE, true)
             ? (string) $request->input('sort')
             : 'code';
@@ -70,6 +84,7 @@ class CompanyController extends Controller
         $companies = Company::query()
             ->with(['parentCompany:id,ulid,code,name', 'baseCurrency:id,code,name'])
             ->withCount(['branches', 'subsidiaries'])
+            ->when($scopeCompanyId !== null, fn (Builder $query) => $query->whereKey($scopeCompanyId))
             ->when(
                 is_string($request->input('search')) && $request->input('search') !== '',
                 fn (Builder $query) => $this->applySearch($query, (string) $request->input('search')),
@@ -128,6 +143,11 @@ class CompanyController extends Controller
         $logoUploadId = $validated['logo_upload_id'] ?? null;
         unset($validated['logo_upload_id']);
 
+        if ($this->scopeCompanyId($request) !== null) {
+            // Nilainya sudah dipastikan tidak berubah; jangan menimpa perubahan admin yang terjadi bersamaan.
+            $validated = Arr::except($validated, self::GROUP_STRUCTURE_FIELDS);
+        }
+
         $previousLogo = null;
         $newLogo = null;
 
@@ -185,6 +205,84 @@ class CompanyController extends Controller
         $this->deleteStoredLogo($logoPath);
 
         return $response;
+    }
+
+    /**
+     * Cakupan diperiksa SEBELUM FormRequest divalidasi (anti-oracle 422 lintas perusahaan). Menggantikan
+     * middleware `ResolvesCompanyScope`, karena record di sini adalah perusahaan itu sendiri (tanpa `company_id`).
+     *
+     * @return array<int, array{middleware: Closure, options: array<string, mixed>}>
+     */
+    public function getMiddleware(): array
+    {
+        return [[
+            'middleware' => function (Request $request, Closure $next): Response {
+                $scopeCompanyId = $this->scopeCompanyId($request);
+
+                if ($scopeCompanyId !== null && ! $this->allowsWithinOwnCompany($request, $scopeCompanyId)) {
+                    throw ApiErrorException::translated(403, 'company.scope_forbidden', 'company.scope_forbidden');
+                }
+
+                return $next($request);
+            },
+            'options' => ['except' => ['index', 'options']],
+        ]];
+    }
+
+    /**
+     * Pilihan untuk form lintas perusahaan, mis. perusahaan lawan transaksi antar perusahaan (#1944). Memuat
+     * semua perusahaan, jadi hanya id, kode, dan nama; pencarian pun hanya pada kode dan nama.
+     */
+    public function options(IndexCompanyRequest $request): JsonResponse
+    {
+        $search = $request->input('search');
+
+        $companies = Company::query()
+            ->when(
+                is_string($search) && $search !== '',
+                fn (Builder $query) => $query->whereAny(['code', 'name'], 'like', '%' . addcslashes($search, '%_\\') . '%'),
+            )
+            ->when(
+                $request->filled('is_active'),
+                fn (Builder $query) => $query->where('is_active', $request->boolean('is_active')),
+            )
+            ->orderBy('code')
+            ->orderBy('id')
+            ->limit(100)
+            ->get(['id', 'code', 'name']);
+
+        return response()->json([
+            'data' => $companies->map(fn (Company $company): array => $company->only(['id', 'code', 'name'])),
+        ]);
+    }
+
+    /**
+     * null = admin lintas perusahaan (tanpa batas); selain itu perusahaan aktif request.
+     */
+    private function scopeCompanyId(Request $request): ?int
+    {
+        return app(CompanyScopeResolver::class)->userCanViewAllCompanies($request->user())
+            ? null
+            : $this->activeCompanyId($request);
+    }
+
+    /**
+     * Pengguna satu perusahaan boleh melihat dan mengubah perusahaannya sendiri, tanpa mengganti perusahaan
+     * default atau induknya (nilai yang dikirim ulang tanpa perubahan diterima). Aksi lain ditolak.
+     */
+    private function allowsWithinOwnCompany(Request $request, int $ownCompanyId): bool
+    {
+        $company = $request->route('company');
+
+        if (! $company instanceof Company || $company->id !== $ownCompanyId) {
+            return false;
+        }
+
+        return match ($request->route()->getActionMethod()) {
+            'show' => true,
+            'update' => (clone $company)->fill($request->only(self::GROUP_STRUCTURE_FIELDS))->isClean(),
+            default => false,
+        };
     }
 
     private function guardDeletable(Company $company): void

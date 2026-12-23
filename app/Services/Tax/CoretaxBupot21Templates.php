@@ -10,7 +10,8 @@ use App\Models\CoretaxExportTemplate;
  * Satu sumber untuk migrasi dan seeder agar pemetaan tidak terduplikasi. Seluruh template dibuat
  * belum disetujui U6 (`consultant_approved_at = null`): produksi tertahan sampai konsultan pajak
  * menandatangani lewat endpoint approve-u6. Kunci `fields`/`field` merujuk kunci baris
- * {@see CoretaxBupot21Dataset}, bukan kolom tabel.
+ * {@see CoretaxBupot21Dataset}, bukan kolom tabel. XML bulanan mengikuti contoh resmi DJP
+ * ({@see CoretaxBpmpTemplate}); CSV dan 1721-A1 masih memakai format datar ERP.
  */
 final class CoretaxBupot21Templates
 {
@@ -22,35 +23,7 @@ final class CoretaxBupot21Templates
     public static function definitions(): array
     {
         return [
-            [
-                'code' => 'CTX-BUPOT21-BLN-XML-2026',
-                'name' => 'Bukti Potong PPh 21 Bulanan (XML)',
-                'export_type' => CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML,
-                'schema_version' => '2026.1',
-                'xml_namespace' => 'urn:djp:coretax:bupot-pph21-bulanan:2026',
-                'mapping_config' => [
-                    'root_element' => 'DaftarBuktiPotongPph21Bulanan',
-                    'item_element' => 'BuktiPotong21',
-                    'header' => self::HEADER,
-                    'fields' => [
-                        'NamaPenerima' => 'name',
-                        'Nik' => 'nik',
-                        'Npwp' => 'npwp',
-                        'StatusPtkp' => 'ptkp_status',
-                        'KategoriTer' => 'ter_category',
-                        'MetodePajak' => 'tax_calculation_method',
-                        'MasaPajak' => 'period_month',
-                        'TahunPajak' => 'period_year',
-                        'PenghasilanBruto' => 'gross_income',
-                        'PenghasilanKenaPajak' => 'taxable_gross',
-                        'TunjanganPajak' => 'tax_allowance',
-                        'Pph21Dipotong' => 'pph21_withheld',
-                        'Pph21LebihBayar' => 'pph21_overpaid',
-                        'StatusPph21' => 'pph21_status',
-                    ],
-                ],
-                'is_active' => true,
-            ],
+            CoretaxBpmpTemplate::definition(),
             [
                 'code' => 'CTX-BUPOT21-BLN-CSV-2026',
                 'name' => 'Bukti Potong PPh 21 Bulanan (CSV)',

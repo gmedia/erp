@@ -41,6 +41,8 @@ const PAGE = 'page.companies';
 export default function CompaniesPage() {
     const { t } = useTranslation();
     const { can } = usePermissions();
+    // Tambah dan hapus hanya untuk admin lintas perusahaan, sama dengan aturan server.
+    const canManageAll = can('view_all_companies');
     const queryClient = useQueryClient();
     const [serverError, setServerError] = useState<string | null>(null);
     // Perusahaan aktif yang sedang dinonaktifkan/dihapus: pilihannya baru dilepas setelah mutasi sukses
@@ -108,9 +110,12 @@ export default function CompaniesPage() {
                           handleEdit(item);
                       }
                     : undefined,
-                onDelete: can('company.delete') ? crud.handleDelete : undefined,
+                onDelete:
+                    canManageAll && can('company.delete')
+                        ? crud.handleDelete
+                        : undefined,
             }),
-        [can, crud.handleView, crud.handleDelete, handleEdit],
+        [can, canManageAll, crud.handleView, crud.handleDelete, handleEdit],
     );
 
     const filterFields = useMemo((): FieldDescriptor[] => {
@@ -208,7 +213,7 @@ export default function CompaniesPage() {
                         entityName="Company"
                         searchPlaceholder={t(`${PAGE}.search_placeholder`)}
                         onAdd={
-                            can('company.create')
+                            canManageAll && can('company.create')
                                 ? () => {
                                       setServerError(null);
                                       handleAdd();

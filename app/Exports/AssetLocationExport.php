@@ -20,10 +20,10 @@ class AssetLocationExport extends BaseExport
         $companyId = $this->filters['company_id'] ?? null;
         $query->forCompany(is_numeric($companyId) ? (int) $companyId : null);
 
-        $this->applySearchFilter($query, $this->filters, ['code', 'name']);
+        $this->applySearchFilter($query, $this->filters, ['asset_locations.code', 'asset_locations.name']);
         $this->applyExactFilters($query, $this->filters, [
-            'branch_id' => 'branch_id',
-            'parent_id' => 'parent_id',
+            'branch_id' => 'asset_locations.branch_id',
+            'parent_id' => 'asset_locations.parent_id',
         ]);
 
         $sortBy = $this->filters['sort_by'] ?? 'created_at';

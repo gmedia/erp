@@ -13,6 +13,8 @@ readonly class UpdateInventoryStocktakeData
         public ?string $notes = null,
         public ?int $completed_by = null,
         public ?string $completed_at = null,
+        // Data penyelesaian dikosongkan (null) saat dibuka ulang: dibedakan dari "tidak dikirim" (#1959).
+        public bool $completion_provided = false,
     ) {}
 
     /**
@@ -29,6 +31,7 @@ readonly class UpdateInventoryStocktakeData
             notes: $data['notes'] ?? null,
             completed_by: $data['completed_by'] ?? null,
             completed_at: $data['completed_at'] ?? null,
+            completion_provided: array_key_exists('completed_at', $data),
         );
     }
 
@@ -57,10 +60,8 @@ readonly class UpdateInventoryStocktakeData
         if ($this->notes !== null) {
             $data['notes'] = $this->notes;
         }
-        if ($this->completed_by !== null) {
+        if ($this->completion_provided) {
             $data['completed_by'] = $this->completed_by;
-        }
-        if ($this->completed_at !== null) {
             $data['completed_at'] = $this->completed_at;
         }
 

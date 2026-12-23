@@ -80,7 +80,7 @@ export function CompanyBranchFields({
                 <AsyncSelectField<NamedOption>
                     name="company_id"
                     label={t(`form_fields.${i18nPrefix}.company`)}
-                    url="/api/companies?is_active=1"
+                    url="/api/companies/options?is_active=1"
                     placeholder={t(
                         `form_fields.${i18nPrefix}.company_placeholder`,
                     )}

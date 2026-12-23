@@ -37,7 +37,7 @@ uses(RefreshDatabase::class)->group('multi-entity');
  */
 function companyUser(?array $permissions = null): User
 {
-    return createTestUserWithPermissions($permissions ?? ['company', 'company.create', 'company.edit', 'company.delete']);
+    return createTestUserWithPermissions($permissions ?? ['company', 'company.create', 'company.edit', 'company.delete', 'view_all_companies']);
 }
 
 /** Jalankan ulang migrasi anonim (up) berdasarkan nama berkas. */

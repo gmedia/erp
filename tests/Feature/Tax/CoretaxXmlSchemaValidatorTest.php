@@ -23,7 +23,6 @@ function xsdValidatorSchemaFile(string $type): string
     return match ($type) {
         CoretaxExportTemplate::TYPE_NOTA_RETUR_XML => 'nota_retur_xml.xsd',
         CoretaxExportTemplate::TYPE_VAT_DIGUNGGUNG_XML => 'vat_digunggung_xml.xsd',
-        CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML => 'bupot_21_bulanan_xml.xsd',
         CoretaxExportTemplate::TYPE_BUPOT21_A1_XML => 'bupot_21_a1_xml.xsd',
         default => throw new InvalidArgumentException("Unexpected XML export type {$type}"),
     };
@@ -94,25 +93,6 @@ function xsdValidatorRecords(string $type, bool $withIdentities): array
         ]];
     }
 
-    if ($type === CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML) {
-        return [[
-            'name' => 'Budi Santoso',
-            'nik' => $withIdentities ? '3174012345678901' : '',
-            'npwp' => $withIdentities ? '0123456789012345' : '',
-            'ptkp_status' => 'K/1',
-            'ter_category' => $withIdentities ? 'B' : '',
-            'tax_calculation_method' => 'gross',
-            'period_month' => 3,
-            'period_year' => 2026,
-            'gross_income' => '10000000.00',
-            'taxable_gross' => '9500000.00',
-            'tax_allowance' => '0.00',
-            'pph21_withheld' => '250000.00',
-            'pph21_overpaid' => '0.00',
-            'pph21_status' => 'dipotong',
-        ]];
-    }
-
     if ($type === CoretaxExportTemplate::TYPE_BUPOT21_A1_XML) {
         return [[
             'name' => 'Budi Santoso',
@@ -134,19 +114,19 @@ function xsdValidatorRecords(string $type, bool $withIdentities): array
     throw new InvalidArgumentException("Unexpected XML export type {$type}");
 }
 
-test('empat tipe XML tanpa contoh resmi DJP tetap lolos XSD v2026.1 untuk baris terisi, field nullable kosong, dan simulasi 0 item', function (): void {
+test('tiga tipe XML yang belum memakai contoh resmi DJP tetap lolos XSD v2026.1 untuk baris terisi, field nullable kosong, dan simulasi 0 item', function (): void {
     $validator = app(CoretaxXmlSchemaValidator::class);
     $exporter = app(CoretaxXmlExporter::class);
 
-    // Faktur keluaran dan BPPU memakai contoh resmi DJP; diuji di CoretaxVatOutputXmlTest dan CoretaxBppuXmlTest.
+    // Faktur keluaran, BPPU, dan BPMP memakai contoh resmi DJP; diuji di CoretaxVatOutputXmlTest,
+    // CoretaxBppuXmlTest, dan CoretaxBpmpXmlTest.
     $xmlTypes = [
         CoretaxExportTemplate::TYPE_NOTA_RETUR_XML,
         CoretaxExportTemplate::TYPE_VAT_DIGUNGGUNG_XML,
-        CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML,
         CoretaxExportTemplate::TYPE_BUPOT21_A1_XML,
     ];
 
-    expect($xmlTypes)->toHaveCount(4);
+    expect($xmlTypes)->toHaveCount(3);
 
     foreach ($xmlTypes as $type) {
         $template = xsdValidatorTemplate($type);
@@ -302,6 +282,7 @@ test('tipe CSV dan namespace kustom di luar peta kanonik v2026.1 tidak berlaku t
         [CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML, '../../etc/passwd'],
         [CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML, 'urn:djp:coretax:faktur-keluaran:2026'],
         [CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_XML, 'urn:djp:coretax:bupot-pph:2026'],
+        [CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML, 'urn:djp:coretax:bupot-pph21-bulanan:2026'],
         [CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, null],
         [CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, ''],
         [CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, 'urn:djp:coretax:faktur-keluaran:2026'],

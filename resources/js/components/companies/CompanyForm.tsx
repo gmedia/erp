@@ -15,6 +15,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useTranslation } from '@/contexts/i18n-context';
 import { type ChunkedUploadResult } from '@/hooks/useChunkedUpload';
 import { useEntityForm } from '@/hooks/useEntityForm';
+import { usePermissions } from '@/hooks/usePermissions';
 import { CONSOLIDATION_METHODS, type Company } from '@/types/company';
 import {
     companyFormSchema,
@@ -81,6 +82,7 @@ function LogoField({
 
 function CompanyFormFields({ entity }: Readonly<{ entity?: Company | null }>) {
     const { t } = useTranslation();
+    const { can } = usePermissions();
     const methodOptions = CONSOLIDATION_METHODS.map((method) => ({
         value: method,
         label: {
@@ -127,6 +129,8 @@ function CompanyFormFields({ entity }: Readonly<{ entity?: Company | null }>) {
                     filterItems={(item) =>
                         (item as { id?: number }).id !== entity?.id
                     }
+                    // Induk hanya boleh diganti admin lintas perusahaan (server menolak dengan 403).
+                    disabled={!can('view_all_companies')}
                     placeholder={label(
                         'parent_company_placeholder',
                         'None (top-level entity)',

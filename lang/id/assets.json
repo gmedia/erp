@@ -1,4 +1,5 @@
 {
     "asset_depreciation_runs.company_in_use": "Perusahaan ini masih punya run penyusutan aset dan tidak bisa dihapus.",
+    "asset_movements.asset_deleted": "Aset pada mutasi ini sudah dihapus, jadi riwayatnya tidak bisa dihapus.",
     "assets.cost_below_accumulated_depreciation": "Harga perolehan tidak boleh lebih kecil dari akumulasi penyusutan."
 }

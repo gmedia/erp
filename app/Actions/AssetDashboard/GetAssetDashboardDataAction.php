@@ -80,18 +80,14 @@ class GetAssetDashboardDataAction
             ];
         }
 
-        $recentMaintenancesQuery = AssetMaintenance::with(['asset' => function ($query) {
+        $recentMaintenances = AssetMaintenance::with(['asset' => function ($query) {
             $query->select('id', 'name', 'asset_code', 'branch_id');
         }])
-            ->whereIn('status', ['scheduled', 'in_progress']);
-
-        if ($branchId !== null || $companyId !== null) {
-            $recentMaintenancesQuery->whereHas('asset', function (Builder $query) use ($branchId, $companyId): void {
-                $this->scopeAssets($query, $branchId, $companyId);
-            });
-        }
-
-        $recentMaintenances = $recentMaintenancesQuery
+            ->whereIn('status', ['scheduled', 'in_progress'])
+            // Relasi asset ikut memuat aset terhapus; dasbor hanya untuk aset yang masih terdaftar.
+            ->whereHas('asset', function (Builder $query) use ($branchId, $companyId): void {
+                $this->scopeAssets($query->withoutTrashed(), $branchId, $companyId);
+            })
             ->orderBy('scheduled_at', 'asc')
             ->limit(5)
             ->get()
