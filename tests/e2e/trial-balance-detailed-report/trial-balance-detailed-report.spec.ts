@@ -131,7 +131,7 @@ test.describe('Trial Balance Detailed Report', () => {
         await expect(defaultYearChip).toBeVisible({ timeout: 15000 });
 
         await page.getByRole('button', { name: /filters/i }).click();
-        const filtersDialog = page.getByRole('dialog');
+        const filtersDialog = page.getByRole('dialog', { name: 'Filters' });
         await expect(filtersDialog).toBeVisible();
 
         const fiscalYearTrigger = filtersDialog
