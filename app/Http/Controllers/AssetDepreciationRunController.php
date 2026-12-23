@@ -7,6 +7,7 @@ use App\Actions\AssetDepreciationRuns\IndexAssetDepreciationLinesAction;
 use App\Actions\AssetDepreciationRuns\IndexAssetDepreciationRunsAction;
 use App\Actions\AssetDepreciationRuns\PostDepreciationToJournalAction;
 use App\Actions\AssetDepreciationRuns\VoidDepreciationRunAction;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\AssetDepreciationRuns\CalculateDepreciationRequest;
 use App\Http\Requests\AssetDepreciationRuns\IndexAssetDepreciationRunRequest;
 use App\Http\Resources\AssetDepreciationRuns\AssetDepreciationLineCollection;
@@ -17,18 +18,22 @@ use Illuminate\Http\JsonResponse;
 
 class AssetDepreciationRunController extends Controller
 {
+    use ResolvesCompanyScope;
+
     public function apiIndex(
         IndexAssetDepreciationRunRequest $request,
         IndexAssetDepreciationRunsAction $action,
     ): JsonResponse {
-        $runs = $action->execute($request);
+        $runs = $action->execute($request, $this->activeCompanyId($request));
 
         return (new AssetDepreciationRunCollection($runs))->response();
     }
 
     public function calculate(CalculateDepreciationRequest $request, CalculateDepreciationAction $action): JsonResponse
     {
-        $run = $action->execute($request->validated());
+        $validated = $request->validated();
+        $this->stampActiveCompany($request, $validated);
+        $run = $action->execute($validated);
 
         return response()->json([
             'message' => __('asset_api.depreciation_calculated'),

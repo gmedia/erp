@@ -6,6 +6,17 @@ Penyusutan Aset adalah fitur non-CRUD untuk menghitung dan memposting penyusutan
 
 Untuk mengakses Penyusutan Aset, pengguna memerlukan izin akses `asset_depreciation_run`. Proses di-backing oleh action classes `CalculateDepreciationAction` dan `PostDepreciationToJournalAction`. Penyusutan Aset biasanya dijalankan setiap bulan setelah semua transaksi aset (perolehan, pelepasan, pemeliharaan, mutasi) sudah dicatat.
 
+### Penyusutan per Perusahaan
+
+Bila aplikasi dipakai lebih dari satu perusahaan, setiap perusahaan menghitung, memposting, dan membatalkan penyusutannya sendiri:
+
+- Halaman ini hanya menampilkan dan memproses data perusahaan yang sedang aktif. Untuk memproses perusahaan lain, ganti perusahaan di bagian atas layar.
+- Perhitungan hanya mengambil aset perusahaan aktif, dan entri jurnalnya masuk ke perusahaan itu.
+- Beberapa perusahaan bisa menghitung dan memposting bulan yang sama. Proses yang belum diposting di satu perusahaan tidak menahan perusahaan lain.
+- Tahun fiskal tetap dipakai bersama oleh semua perusahaan.
+
+Proses lama yang belum diposting dan berisi aset beberapa perusahaan otomatis berstatus batal setelah pembaruan aplikasi. Hitung ulang bulan itu di setiap perusahaan.
+
 ## Menu & Navigasi
 
 | Menu | URL | Fungsi |
@@ -66,11 +77,12 @@ Setiap proses penyusutan memiliki status yang menunjukkan tahapan proses:
 - Tahun Fiskal harus dipilih sebelum menghitung.
 - Awal Periode dan Akhir Periode harus diisi.
 - Akhir Periode harus setelah Awal Periode.
-- Sistem memvalidasi tidak ada proses yang sudah ada untuk periode yang sama dengan status draf, dihitung, atau diposting.
+- Sistem memvalidasi tidak ada proses yang sudah ada di perusahaan aktif untuk periode yang sama dengan status draf, dihitung, atau diposting.
+- Proses perusahaan aktif yang masih berstatus dihitung harus diposting atau dibatalkan dulu sebelum menghitung bulan lain.
 
 ### Proses yang Terjadi di Backend:
 
-1. Sistem mencari aset yang memenuhi syarat untuk penyusutan dengan kriteria:
+1. Sistem mencari aset perusahaan aktif yang memenuhi syarat untuk penyusutan dengan kriteria:
    - Status = aktif atau perawatan
    - Metode penyusutan sudah diset
    - Tanggal mulai penyusutan <= akhir periode
@@ -79,7 +91,7 @@ Setiap proses penyusutan memiliki status yang menunjukkan tahapan proses:
    - Nilai buku masih > nilai residu (belum sepenuhnya disusutkan)
 
 2. Untuk setiap aset yang memenuhi syarat, sistem menghitung:
-   - Monthly depreciation amount = (Purchase Cost - Salvage Value) / Useful Life Months
+   - Jumlah penyusutan bulanan sesuai metode aset (rumusnya di bagian 9)
    - Akumulasi penyusutan sebelum dan sesudah
    - Nilai buku setelah penyusutan
 
@@ -88,7 +100,7 @@ Setiap proses penyusutan memiliki status yang menunjukkan tahapan proses:
 
 ### Catatan Penting:
 
-- Perhitungan menggunakan straight-line depreciation method (default).
+- Perhitungan mengikuti metode penyusutan masing-masing aset: garis lurus (straight-line, default) atau saldo menurun (declining balance).
 - Jika monthly amount melebihi nilai yang masih dapat disusutkan, sistem akan menyesuaikan ke nilai maksimum yang tersisa.
 - Aset yang sudah sepenuhnya disusutkan (nilai buku <= nilai residu) akan dilewati dari perhitungan.
 
@@ -135,7 +147,7 @@ Setiap proses penyusutan memiliki status yang menunjukkan tahapan proses:
 
 ### Proses yang Terjadi di Backend:
 
-1. Sistem memvalidasi status proses = dihitung dan baris tidak kosong.
+1. Sistem memvalidasi status proses = dihitung dan baris tidak kosong. Bila harga perolehan atau akumulasi penyusutan aset berubah setelah dihitung, posting ditolak; batalkan proses itu lalu hitung ulang.
 2. Untuk setiap baris, sistem mengumpulkan:
    - Akun Beban Penyusutan (debit)
    - Akun Akumulasi Penyusutan (kredit)
@@ -287,6 +299,7 @@ Posting Entri Jurnal (proses terpisah via modul Entri Jurnal)
 ### Modul Aset:
 
 - Penyusutan Aset memperbarui kolom `accumulated_depreciation` dan `book_value` di tabel Aset.
+- Nilai buku terisi otomatis sebesar harga perolehan dikurangi akumulasi penyusutan saat aset dibuat, diimpor, atau harga perolehannya diubah. Harga perolehan tidak bisa diubah menjadi lebih kecil dari akumulasi penyusutan.
 - Aset dengan status `active` atau `maintenance` memenuhi syarat untuk penyusutan.
 - Aset dengan status `draft`, `disposed`, atau `lost` tidak disusutkan.
 - Metode penyusutan, useful life bulan, tanggal mulai penyusutan, nilai residu diset di Profil Aset.
@@ -323,19 +336,51 @@ Posting Entri Jurnal (proses terpisah via modul Entri Jurnal)
 - Penutupan periode mengunci periode untuk mencegah transaksi lebih lanjut.
 - Jalankan penyusutan sebelum penutupan periode untuk memastikan laporan keuangan akurat.
 
-## 9. Perhitungan Penyusutan (Straight-Line Method)
+## 9. Perhitungan Penyusutan
 
-### Rumus:
+Jumlah bulanan dibulatkan ke rupiah penuh. Untuk kedua metode:
 
 ```
-Monthly Depreciation Amount = (Purchase Cost - Salvage Value) / Useful Life Months
-
-Accumulated After = Accumulated Before + Monthly Depreciation Amount
+Accumulated After = Accumulated Before + Amount
 
 Book Value After = Purchase Cost - Accumulated After
 ```
 
-### Contoh Perhitungan:
+### Rumus Garis Lurus (Straight-Line):
+
+```
+Monthly Amount = (Purchase Cost - Salvage Value) / Useful Life Months
+```
+
+### Rumus Saldo Menurun (Double-Declining Balance):
+
+```
+Monthly Rate   = 2 / Useful Life Months
+Monthly Amount = Book Value Before x Monthly Rate
+```
+
+- Tarifnya dua kali tarif garis lurus dan dikenakan pada nilai buku awal bulan, jadi penyusutannya besar di awal lalu mengecil setiap bulan.
+- Nilai residu tidak mengurangi dasar perhitungan, tetapi nilai buku tidak pernah turun di bawah nilai residu.
+- Pada bulan terakhir useful life, seluruh sisa di atas nilai residu disusutkan sekaligus.
+
+PSAK 216 (sebelumnya PSAK 16) memperbolehkan metode saldo menurun tanpa menentukan tarifnya, dan mewajibkan seluruh jumlah yang dapat disusutkan dialokasikan selama umur manfaat. Tarif dua kali garis lurus dan penyusutan sisa sekaligus di akhir masa manfaat sama dengan aturan saldo menurun di Pasal 11 UU PPh. Penyusutan fiskal dihitung per tahun menurut kelompok harta, jadi angkanya bisa berbeda dari proses bulanan ini.
+
+### Perbandingan Kedua Metode:
+
+Aset Rp 12,000,000 tanpa nilai residu, useful life 48 bulan:
+
+| Bulan | Garis Lurus | Nilai Buku Sesudah | Saldo Menurun | Nilai Buku Sesudah |
+|-------|-------------|--------------------|---------------|--------------------|
+| 1 | 250,000 | 11,750,000 | 500,000 | 11,500,000 |
+| 2 | 250,000 | 11,500,000 | 479,167 | 11,020,833 |
+| 3 | 250,000 | 11,250,000 | 459,201 | 10,561,632 |
+| ... | ... | ... | ... | ... |
+| 24 | 250,000 | 6,000,000 | 187,868 | 4,320,952 |
+| ... | ... | ... | ... | ... |
+| 47 | 250,000 | 250,000 | 70,588 | 1,623,533 |
+| 48 | 250,000 | 0 | 1,623,533 (sisa) | 0 |
+
+### Contoh Garis Lurus:
 
 | Aset | Harga Perolehan | Nilai Residu | Useful Life (bulan) | Jumlah Bulanan |
 |-------|---------------|---------------|----------------------|----------------|
@@ -345,7 +390,7 @@ Book Value After = Purchase Cost - Accumulated After
 
 ### Penyesuaian untuk Aset yang Sepenuhnya Disusutkan:
 
-Jika `Book Value Before - Salvage Value < Monthly Amount`:
+Untuk kedua metode, pada bulan terakhir useful life atau jika `Book Value Before - Salvage Value <= Monthly Amount`:
 
 ```
 Amount = Book Value Before - Salvage Value (last depreciation)
@@ -359,20 +404,19 @@ Book Value After = Salvage Value (fully depreciated)
 | Bulan 1 | 0 | 305,556 | 305,556 | 11,694,444 |
 | Bulan 2 | 305,556 | 305,556 | 611,112 | 11,388,888 |
 | ... | ... | ... | ... | ... |
-| Bulan 36 | 11,000,000 | 305,556 | 11,305,556 | 694,444 |
-| Bulan 37 | 11,305,556 | 305,556 | 11,611,112 | 388,888 |
-| Bulan 38 | 11,611,112 | 305,556 | 11,916,668 | 83,332 |
-| Bulan 39 | 11,916,668 | 83,332 (disesuaikan) | 12,000,000 | 0 (sepenuhnya disusutkan) |
+| Bulan 35 | 10,388,904 | 305,556 | 10,694,460 | 1,305,540 |
+| Bulan 36 | 10,694,460 | 305,540 (disesuaikan) | 11,000,000 | 1,000,000 (nilai residu) |
 
 ## FAQ & Tips
 
 ### Apakah penyusutan aset bisa dijalankan lebih dari sekali untuk periode yang sama?
 
-Tidak. Sistem memvalidasi jika sudah ada proses untuk periode dengan status draf, dihitung, atau diposting. Jika perlu menjalankan ulang, batalkan proses yang ada terlebih dahulu (proses manual via database atau endpoint batal).
+Tidak untuk perusahaan yang sama. Sistem memvalidasi jika sudah ada proses untuk periode dengan status draf, dihitung, atau diposting. Jika perlu menjalankan ulang, batalkan dulu proses yang masih berstatus dihitung lewat menu aksi di tabel. Perusahaan lain tetap bisa menghitung periode itu.
 
 ### Mengapa beberapa aset tidak muncul di baris penyusutan?
 
 Aset tidak muncul jika:
+- Milik perusahaan lain, bukan perusahaan yang sedang aktif
 - Status = draf, dilepas, atau hilang (tidak memenuhi syarat)
 - Metode penyusutan = null (tidak diset)
 - Tanggal mulai penyusutan > akhir periode (aset belum mulai disusutkan)
@@ -424,7 +468,7 @@ Hindari menjalankan di tengah bulan karena bisa menyebabkan kebingungan dalam ke
 ### Bagaimana cara memverifikasi perhitungan penyusutan sudah benar?
 
 Periksa:
-1. Jumlah bulanan = (Harga Perolehan - Nilai Residu) / Useful Life (validasi rumus).
+1. Jumlah bulanan sesuai rumus metode aset di bagian 9 (validasi rumus).
 2. Akumulasi Sesudah = Akumulasi Sebelum + Jumlah.
 3. Nilai Buku Sesudah = Harga Perolehan - Akumulasi Sesudah.
 4. Nilai Buku Sesudah >= Nilai Residu (tidak negatif atau di bawah nilai residu).
@@ -477,7 +521,7 @@ Proses dengan status dihitung bisa dibatalkan melalui endpoint atau proses manua
 
 **Q: Apa perbedaan antara straight-line method dan double-declining balance method?**
 
-Straight-line method membagi nilai yang dapat disusutkan secara merata sepanjang useful life. Jumlah bulanan = (Biaya - Nilai Residu) / Useful Life Bulan. Double-declining balance menghitung penyusutan berdasarkan nilai buku dengan tarif dua kali lipat tarif straight-line, menghasilkan penyusutan lebih besar di awal useful life. Implementasi saat ini menggunakan straight-line method sebagai default.
+Straight-line method membagi nilai yang dapat disusutkan secara merata sepanjang useful life. Jumlah bulanan = (Biaya - Nilai Residu) / Useful Life Bulan. Double-declining balance menghitung penyusutan berdasarkan nilai buku dengan tarif dua kali lipat tarif straight-line, menghasilkan penyusutan lebih besar di awal useful life. Keduanya dihitung sesuai metode yang tersimpan di aset; straight-line method adalah default. Rumus dan contohnya ada di bagian 9.
 
 **Q: Bagaimana cara melihat riwayat proses penyusutan yang sudah dilakukan?**
 

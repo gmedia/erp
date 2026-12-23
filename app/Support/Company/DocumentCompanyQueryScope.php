@@ -5,6 +5,7 @@ namespace App\Support\Company;
 use App\Domain\Banking\ReconciliationCompanyResolver;
 use App\Domain\Branch\BranchResolverRegistry;
 use App\Domain\Company\CompanyScopeResolver;
+use App\Models\AssetDepreciationRun;
 use App\Models\BankReconciliation;
 use App\Models\BomVersion;
 use App\Models\Company;
@@ -96,7 +97,7 @@ final class DocumentCompanyQueryScope
 
     /**
      * Semua tipe yang punya cabang juga punya perusahaan. Tipe tanpa cabang yang tetap punya perusahaan didaftarkan di
-     * sini; AssetDepreciationRun tidak, karena satu run mencakup aset semua perusahaan.
+     * sini.
      *
      * @return list<class-string<Model>>
      */
@@ -104,6 +105,7 @@ final class DocumentCompanyQueryScope
     {
         return [
             ...app(BranchResolverRegistry::class)->branchBearingTypes(),
+            AssetDepreciationRun::class,
             BankReconciliation::class,
             PeriodClosing::class,
             RecurringJournal::class,

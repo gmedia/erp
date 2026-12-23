@@ -9,7 +9,7 @@ Fitur utama:
 - Riwayat pergerakan aset (diperoleh, dipindahkan, dilepas)
 - Jadwal dan riwayat perawatan (preventif, korektif, kalibrasi, lainnya)
 - Stock opname aset dengan pelaporan selisih
-- Penyusutan bulanan straight-line dengan posting ke entri jurnal
+- Penyusutan bulanan (garis lurus atau saldo menurun) dengan posting ke entri jurnal
 - Dasbor visualisasi distribusi aset dan peringatan garansi/pemeliharaan
 - Status pipeline dan pelacakan riwayat persetujuan per aset
 - Impor dan ekspor data dalam format Excel
@@ -421,12 +421,15 @@ Setelah stock opname selesai, laporan selisih tersedia di `/reports/asset-stockt
 
 ### 8.1 Konsep Penyusutan
 
-Sistem menghitung penyusutan bulanan dengan metode straight-line. Setiap proses mencatat penyusutan untuk satu periode.
+Sistem menghitung penyusutan bulanan sesuai metode aset. Setiap proses mencatat penyusutan satu perusahaan untuk satu periode.
 
 **Rumus:**
 ```
-Monthly Depreciation = (Purchase Cost - Salvage Value) / Useful Life (Months)
+Garis lurus   : Monthly Depreciation = (Purchase Cost - Salvage Value) / Useful Life (Months)
+Saldo menurun : Monthly Depreciation = Book Value x 2 / Useful Life (Months)
 ```
+
+Nilai buku tidak pernah turun di bawah nilai residu. Contoh angkanya ada di panduan Penyusutan Aset, bagian 9.
 
 ### 8.2 Daftar Proses Penyusutan
 

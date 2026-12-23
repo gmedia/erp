@@ -221,7 +221,7 @@ test('depreciation posting attributes journal lines per asset branch and injects
             'amount' => 100000,
             'accumulated_before' => 0,
             'accumulated_after' => 100000,
-            'book_value_after' => 0,
+            'book_value_after' => $asset->book_value - 100000,
         ]);
     }
 
