@@ -8,7 +8,7 @@ Modul Proyek & PSA (Professional Services Automation) mengelola pekerjaan berbas
 2. **Timesheet** — karyawan mencatat jam kerja per proyek dan tugas, lalu diajukan dan disetujui.
 3. **Penyerapan Biaya Tenaga Kerja** — biaya gaji yang sudah dibebankan payroll dipindahkan menjadi biaya langsung proyek.
 4. **Penagihan** — jam kerja (Waktu & Bahan) atau termin (Milestone) ditagihkan sebagai faktur pelanggan draf.
-5. **Pengakuan Pendapatan PSAK 72** — pendapatan diakui sesuai persentase penyelesaian (biaya berjalan dibanding estimasi total biaya).
+5. **Pengakuan Pendapatan PSAK 115** (sebelumnya PSAK 72) — pendapatan diakui sesuai persentase penyelesaian (biaya berjalan dibanding estimasi total biaya).
 6. **Laporan Profitabilitas** — membandingkan anggaran dengan biaya aktual, pendapatan diakui, dan margin kotor.
 7. **Asisten AI** — menjawab ringkasan profitabilitas proyek tanpa membuka identitas proyek atau pelanggan.
 
@@ -144,13 +144,13 @@ Wizard menampilkan **milestone berstatus Tercapai** yang belum ditagih. Langkah 
 - Wizard menampilkan nomor faktur sebagai tautan ke halaman **Faktur Pelanggan**, tempat faktur dapat ditinjau dan dikirim.
 - PPN dihitung dari aturan pajak keluaran aktif per baris, dengan pembulatan yang sama seperti kalkulator pajak sistem.
 
-> **Catatan:** Penagihan **tidak mengakui pendapatan**. Pendapatan diakui hanya lewat pengakuan PSAK 72 (bagian 5). Penagihan lebih dulu menutup saldo aset kontrak (11410); sisanya menjadi liabilitas kontrak (21310).
+> **Catatan:** Penagihan **tidak mengakui pendapatan**. Pendapatan diakui hanya lewat pengakuan PSAK 115 (bagian 5). Penagihan lebih dulu menutup saldo aset kontrak (11410); sisanya menjadi liabilitas kontrak (21310).
 
 Penagihan ditolak untuk proyek **Dibatalkan**, **Internal**, atau **tanpa pelanggan**, dan bila tanggal faktur tidak berada pada tahun fiskal yang terbuka.
 
 ---
 
-## 5. Pengakuan Pendapatan PSAK 72
+## 5. Pengakuan Pendapatan PSAK 115
 
 Pendapatan proyek diakui dengan metode **biaya terhadap biaya (cost-to-cost)**:
 
@@ -216,7 +216,7 @@ Kartu ringkasan menjumlahkan **seluruh hasil filter** (bukan hanya halaman yang 
 | Total Biaya Aktual | Tenaga kerja + beban langsung |
 | Varians Anggaran | Anggaran − total biaya aktual |
 | Anggaran Terpakai | Total biaya aktual ÷ anggaran |
-| Pendapatan Diakui | Pendapatan bertag proyek dari pengakuan PSAK 72 |
+| Pendapatan Diakui | Pendapatan bertag proyek dari pengakuan PSAK 115 |
 | Margin Kotor, Margin % | Pendapatan diakui − total biaya aktual, dan rasionya |
 
 Sumber biaya aktual adalah **buku besar** (jurnal berstatus *posted* bertag proyek), sehingga subledger dan jurnal tidak dihitung ganda. Komitmen yang belum masuk buku besar (klaim disetujui, tagihan pemasok terkonfirmasi tanpa jurnal) tidak ikut total biaya aktual. Margin % kosong (`-`) bila pendapatan nol.

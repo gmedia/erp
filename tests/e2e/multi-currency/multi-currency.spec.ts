@@ -130,7 +130,7 @@ test.describe('Multi-Currency FX (T2A-PR6)', () => {
         expect(errors, errors.join('\n')).toEqual([]);
     });
 
-    test('Tab Kurs Tukar: tambah kurs PSAK 10 & KMK, edit, dan Cek Kurs Efektif', async ({
+    test('Tab Kurs Tukar: tambah kurs PSAK 221 & KMK, edit, dan Cek Kurs Efektif', async ({
         page,
     }) => {
         const errors = collectErrors(page);
@@ -183,7 +183,7 @@ test.describe('Multi-Currency FX (T2A-PR6)', () => {
         await expectResponseOk(await listResponse);
 
         await expect(
-            page.getByText('Komersial (PSAK 10)').first(),
+            page.getByText('Komersial (PSAK 221)').first(),
         ).toBeVisible();
         await expect(page.getByText('Pajak (KMK)').first()).toBeVisible();
 

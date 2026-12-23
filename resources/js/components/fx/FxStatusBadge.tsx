@@ -34,7 +34,7 @@ export function FxRateTypeBadge({ rateType }: Readonly<{ rateType: string }>) {
             <LabelText
                 label={{
                     key: `fx.rate_type.${rateType}`,
-                    fallback: isTax ? 'Tax (KMK)' : 'Commercial (PSAK 10)',
+                    fallback: isTax ? 'Tax (KMK)' : 'Commercial (PSAK 221)',
                 }}
             />
         </Badge>

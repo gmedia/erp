@@ -61,7 +61,7 @@
     "fx.rate_invalid": "The exchange rate for :from to :to on :date is zero or negative.",
     "fx.rate_not_found": "No exchange rate for :from to :to on :date.",
     "fx.rate_overlap": "An exchange rate for this currency pair and rate type already covers part of this period.",
-    "fx.rate_type.commercial_psak10": "Commercial (PSAK 10)",
+    "fx.rate_type.commercial_psak10": "Commercial (PSAK 221)",
     "fx.rate_type.tax_kmk": "Tax (KMK)",
     "fx.resolve.date": "Date",
     "fx.resolve.description": "Find the rate to IDR that applies on a given date.",

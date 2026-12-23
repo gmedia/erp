@@ -3496,7 +3496,7 @@
             "total": "Total claim"
         },
         "treasury_fx": {
-            "title": "Exchange rate preview (PSAK 10 commercial rate)",
+            "title": "Exchange rate preview (PSAK 221 commercial rate)",
             "base_currency": "Base currency document (IDR). No conversion is needed.",
             "manual": "Manual rate: {currency} 1 = IDR {rate} (rate date {date}).",
             "automatic": "The effective commercial rate on the document date is applied when the document is saved.",
@@ -4837,7 +4837,7 @@
         },
         "consolidation_reports": {
             "title": "Consolidated Financial Statements",
-            "description": "Group trial balance, income statement, and balance sheet translated under PSAK 10, with eliminations, CTA (33000), and non-controlling interest (34000).",
+            "description": "Group trial balance, income statement, and balance sheet translated under PSAK 221, with eliminations, CTA (33000), and non-controlling interest (34000).",
             "new_run": "New Consolidation Run",
             "select_run": "Consolidation run",
             "select_run_placeholder": "Select a consolidation run",
@@ -5818,7 +5818,7 @@
         },
         "exchange_rates": {
             "title": "Exchange Rates",
-            "description": "Commercial (PSAK 10) and tax (KMK) rates to IDR, and the currencies available for transactions.",
+            "description": "Commercial (PSAK 221) and tax (KMK) rates to IDR, and the currencies available for transactions.",
             "tab_rates": "Exchange Rates",
             "tab_currencies": "Currencies"
         },

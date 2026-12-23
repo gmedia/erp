@@ -11,7 +11,7 @@ export const RATE_TYPE_OPTIONS = [
         value: RATE_TYPE_COMMERCIAL,
         label: {
             key: 'fx.rate_type.commercial_psak10',
-            fallback: 'Commercial (PSAK 10)',
+            fallback: 'Commercial (PSAK 221)',
         },
     },
     {

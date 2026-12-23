@@ -56,7 +56,7 @@ export default function ExchangeRatesPage() {
                     label={{
                         key: 'page.exchange_rates.description',
                         fallback:
-                            'Commercial (PSAK 10) and tax (KMK) rates to IDR, and the currencies available for transactions.',
+                            'Commercial (PSAK 221) and tax (KMK) rates to IDR, and the currencies available for transactions.',
                     }}
                 />
             }

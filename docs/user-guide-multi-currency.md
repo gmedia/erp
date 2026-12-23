@@ -10,7 +10,7 @@ berlaku pada tanggalnya.
 Dengan modul ini Anda dapat:
 
 - mengaktifkan mata uang yang dipakai perusahaan,
-- mencatat kurs komersial (PSAK 10) dan kurs pajak (KMK),
+- mencatat kurs komersial (PSAK 221, sebelumnya PSAK 10) dan kurs pajak (KMK),
 - memetakan akun laba/rugi selisih kurs,
 - mencatat selisih kurs terealisasi saat pelunasan valas,
 - melihat laporan dalam basis IDR,
@@ -43,17 +43,19 @@ Halaman: **Kurs & Mata Uang**, tab **Mata Uang**.
   nonaktif tidak muncul sebagai pilihan pada dokumen baru.
 - Tanpa izin `currency.edit`, status hanya dapat dilihat.
 
-## 2. Kurs Komersial PSAK 10 vs Kurs Pajak KMK
+## 2. Kurs Komersial PSAK 221 vs Kurs Pajak KMK
 
 Setiap kurs memiliki **jenis kurs**:
 
 | Jenis | Label | Kegunaan |
 |---|---|---|
-| `commercial_psak10` | Komersial (PSAK 10) | Pencatatan akuntansi, termasuk pelunasan dan revaluasi |
+| `commercial_psak10` | Komersial (PSAK 221) | Pencatatan akuntansi, termasuk pelunasan dan revaluasi |
 | `tax_kmk` | Pajak (KMK) | Penghitungan dasar pajak sesuai ketentuan KMK |
 
+Kode `commercial_psak10` tetap memakai nomor PSAK lama agar data dan integrasi API yang ada tidak berubah.
+
 Kedua jenis dapat dimiliki untuk pasangan mata uang dan tanggal yang sama. Revaluasi kurs akhir
-periode **selalu** memakai kurs komersial PSAK 10, tidak pernah kurs pajak.
+periode **selalu** memakai kurs komersial PSAK 221, tidak pernah kurs pajak.
 
 ### Menambah Kurs
 

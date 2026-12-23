@@ -1,15 +1,16 @@
 <?php
 
 /**
- * Izin modul Akuntansi Sewa PSAK 73 (T9A-PR6, #1675).
+ * Izin modul Akuntansi Sewa PSAK 116 (T9A-PR6, #1675).
  * Dimuat otomatis oleh PermissionSeeder melalui `LoadsModularDefinitions`; migrasi
- * `add_leases_permissions` melakukan `updateOrCreate` yang sama agar instalasi lama
- * tanpa seeder tetap memiliki izin ini.
+ * `add_leases_permissions` melakukan `updateOrCreate` untuk izin yang sama agar instalasi lama
+ * tanpa seeder tetap memiliki izin ini. Migrasi itu masih memuat label lama (PSAK 73); label
+ * terbaru diterapkan saat PermissionSeeder dijalankan (#2027).
  */
 return [
     [
         'name' => 'lease',
-        'display_name' => 'Lease Accounting (PSAK 73)',
+        'display_name' => 'Lease Accounting (PSAK 116)',
         'child' => [
             ['name' => 'lease.create', 'display_name' => 'Create Lease Contract', 'child' => []],
             ['name' => 'lease.edit', 'display_name' => 'Edit Lease Contract', 'child' => []],

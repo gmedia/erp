@@ -10,7 +10,7 @@ import {
 } from './billing-fixture';
 
 /**
- * E2E Penagihan, Pengakuan PSAK 72, dan Laporan Profitabilitas Proyek (T4C-PR6, #1120).
+ * E2E Penagihan, Pengakuan PSAK 115, dan Laporan Profitabilitas Proyek (T4C-PR6, #1120).
  *
  * Setiap test MANDIRI: fixture (cabang, pelanggan, proyek, timesheet disetujui, milestone tercapai, biaya
  * aktual) dibuat sendiri dengan token unik. URL memakai `ulid`; dialog dan panel di-scope dengan
@@ -175,7 +175,7 @@ test.describe('Penagihan Proyek', () => {
     });
 });
 
-test.describe('Pengakuan Pendapatan PSAK 72', () => {
+test.describe('Pengakuan Pendapatan PSAK 115', () => {
     test.beforeEach(async ({ page }) => {
         await useIndonesian(page);
     });
@@ -189,7 +189,7 @@ test.describe('Pengakuan Pendapatan PSAK 72', () => {
 
         await page.getByTestId('open-recognition-drawer').click();
         const drawer = page.getByRole('dialog', {
-            name: 'Pengakuan Pendapatan (PSAK 72)',
+            name: 'Pengakuan Pendapatan (PSAK 115)',
         });
         await expect(drawer).toBeVisible();
         await expect(drawer.getByTestId('recognition-history')).toContainText(

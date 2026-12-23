@@ -73,7 +73,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/reports/trial-balance-detailed':
         'financial-reports#laporan-neraca-saldo-rinci',
     '/reports/consolidation':
-        'multi-entity-consolidation#konsolidasi-multi-entitas-psak-10',
+        'multi-entity-consolidation#konsolidasi-multi-entitas-psak-221',
     '/reports/general-ledger': 'financial-reports#laporan-buku-besar',
     '/reports/assets/register':
         'inventory-purchase-asset-reports#laporan-register-aset',
@@ -153,7 +153,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/hrm/kpi-indicators': 'hrm-talent#performance',
     '/hrm/employee-appraisals': 'hrm-talent#performance',
     '/exchange-rates':
-        'multi-currency#kurs-komersial-psak-10-vs-kurs-pajak-kmk',
+        'multi-currency#kurs-komersial-psak-221-vs-kurs-pajak-kmk',
     '/fx-revaluations':
         'multi-currency#revaluasi-kurs-akhir-periode-jurnal-pembalik-otomatis',
     '/expense-categories': 'treasury-expense#kategori-beban',

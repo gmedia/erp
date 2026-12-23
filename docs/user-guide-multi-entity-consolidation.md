@@ -7,7 +7,7 @@ terpisah di satu sistem, lalu menyatukannya menjadi laporan keuangan grup. Cakup
 
 - **Master Perusahaan** dan **Pemilih Entitas** (Entity Switcher): daftar badan hukum, kepemilikan, dan mata uang fungsional.
 - **Transaksi Antar Perusahaan**: satu dokumen yang diposting sebagai **dua jurnal cermin** di dua perusahaan.
-- **Konsolidasi Multi-Entitas (PSAK 10)**: penjabaran mata uang, eliminasi, selisih kurs penjabaran (CTA), dan kepentingan non-pengendali (NCI).
+- **Konsolidasi Multi-Entitas (PSAK 221)**: penjabaran mata uang, eliminasi, selisih kurs penjabaran (CTA), dan kepentingan non-pengendali (NCI).
 - **Data demo opsional** untuk mencoba seluruh alur tanpa mengisi data sendiri.
 - **Asisten AI**: ringkasan konsolidasi berupa angka agregat tanpa data pribadi.
 
@@ -128,7 +128,7 @@ Untuk pinjaman dan transfer, akun lawan di **kedua** perusahaan wajib diisi.
 ### Mata uang
 
 Nominal dokumen dikonversi ke mata uang fungsional **masing-masing** perusahaan dengan kurs komersial
-PSAK 10 pada tanggal transaksi (BCMath, pembulatan setengah ke atas, dua desimal). Jika perusahaan
+PSAK 221 pada tanggal transaksi (BCMath, pembulatan setengah ke atas, dua desimal). Jika perusahaan
 sumber berbasis IDR dan target berbasis SGD, kedua jurnal tetap seimbang di entitasnya, tetapi
 saldo piutang dan utang dalam IDR dapat berbeda karena selisih kurs. Selisih ini wajar dan
 diselesaikan saat konsolidasi.
@@ -146,7 +146,7 @@ bawaan dipakai meskipun belum Anda buat: `11900` dengan `21900`, dan `41950` den
 aturan lain bila grup Anda memakai akun antar perusahaan tambahan. Satu kombinasi akun sumber, akun
 target, dan jenis aturan hanya boleh ada satu.
 
-## Konsolidasi Multi-Entitas (PSAK 10)
+## Konsolidasi Multi-Entitas (PSAK 221)
 
 Buka **Laporan Keuangan Konsolidasi**, lalu pilih **Konsolidasi Baru**.
 

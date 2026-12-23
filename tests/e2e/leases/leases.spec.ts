@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { login } from '../helpers';
 
 /**
- * E2E halaman PSAK 73 Leases (T9A-PR8 #1695, diperluas T9A-PR9 #1696).
+ * E2E halaman PSAK 116 Leases (T9A-PR8 #1695, diperluas T9A-PR9 #1696).
  *
  * Memeriksa kontrak demo (LS-2026-0001..0003), dialog detail dengan jadwal
  * amortisasi ber-tabular-nums, dialog buat kontrak, serta nol overflow
@@ -51,7 +51,7 @@ async function openLeases(page: Page): Promise<void> {
     await page.goto(PAGE_URL);
     expect((await listResponse).status()).toBe(200);
     await expect(
-        page.getByRole('heading', { level: 1, name: 'PSAK 73 Leases' }),
+        page.getByRole('heading', { level: 1, name: 'PSAK 116 Leases' }),
     ).toBeVisible();
     await expect(page.getByTestId('leases-kpi-grid')).toBeVisible();
     await expect(page.getByTestId('leases-table')).toBeVisible();
@@ -162,7 +162,7 @@ async function openAndCloseCreateDialog(page: Page): Promise<void> {
     await expect(dialog).toBeHidden();
 }
 
-test.describe('PSAK 73 Leases desktop 1440x900', () => {
+test.describe('PSAK 116 Leases desktop 1440x900', () => {
     test.use({ viewport: DESKTOP, colorScheme: 'light' });
 
     test('renders seeded contracts, amortization schedule, journals, and create dialog without errors', async ({
@@ -190,7 +190,7 @@ test.describe('PSAK 73 Leases desktop 1440x900', () => {
     });
 });
 
-test.describe('PSAK 73 Leases mobile 390x844', () => {
+test.describe('PSAK 116 Leases mobile 390x844', () => {
     test.use({ viewport: MOBILE, colorScheme: 'light' });
 
     test('fits viewport, renders seeded contracts, detail schedule, and create dialog without errors', async ({
