@@ -443,7 +443,7 @@ describe('Konsolidasi PSAK 10 + NCI 34000', function () {
     it('menolak 422 menghapus perusahaan yang dipakai run atau eliminasi konsolidasi (FK restrict)', function () {
         $world = cnsWorld();
         cnsRun($world);
-        Sanctum::actingAs(createTestUserWithPermissions(['company', 'company.delete']));
+        Sanctum::actingAs(createTestUserWithPermissions(['company', 'company.delete', 'view_all_companies']));
 
         deleteJson("/api/companies/{$world['parent']->ulid}")->assertStatus(422);
 

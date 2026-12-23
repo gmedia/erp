@@ -601,7 +601,7 @@ describe('penjaga hapus pihak yang masih dipakai portal', function () {
         ]);
 
         Sanctum::actingAs(createTestUserWithPermissions([
-            'company', 'company.create', 'company.edit', 'company.delete',
+            'company', 'company.create', 'company.edit', 'company.delete', 'view_all_companies',
         ]));
 
         deleteJson('/api/companies/' . $company->ulid)

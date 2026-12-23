@@ -121,7 +121,7 @@ export function IntercompanyTransactionFormDialog({
             <div className="grid gap-4 sm:grid-cols-2">
                 <AsyncSelectField
                     name="source_company_id"
-                    url="/api/companies?is_active=1"
+                    url="/api/companies/options?is_active=1"
                     initialLabel={entity?.source_company.name}
                     label={{
                         key: 'page.intercompany.form.source_company',
@@ -130,7 +130,7 @@ export function IntercompanyTransactionFormDialog({
                 />
                 <AsyncSelectField
                     name="target_company_id"
-                    url="/api/companies?is_active=1"
+                    url="/api/companies/options?is_active=1"
                     initialLabel={entity?.target_company.name}
                     label={{
                         key: 'page.intercompany.form.target_company',

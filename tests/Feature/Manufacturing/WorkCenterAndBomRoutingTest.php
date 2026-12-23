@@ -382,7 +382,7 @@ it('applies partial PUT invariants to work centers', function () {
 
 it('guards deletion of in-use work centers, BOMs, companies, and branches', function () {
     ['company' => $company, 'branch' => $branch] = t6bCompanyBranch();
-    t6bActor(['bom', 'bom.delete', 'company', 'company.delete', 'branch', 'branch.delete']);
+    t6bActor(['bom', 'bom.delete', 'company', 'company.delete', 'branch', 'branch.delete', 'view_all_companies']);
 
     $center = WorkCenter::query()->create([
         ...t6bWorkCenterPayload(['code' => 'WC-GUARD', 'branch_id' => $branch->id]),

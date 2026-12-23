@@ -22,9 +22,10 @@ Panduan ini memakai contoh netral (perusahaan induk **PT Nusantara Distribusi Se
 
 | Permission | Kegunaan |
 |---|---|
-| `company` | Melihat daftar dan detail perusahaan |
-| `company.create` / `.edit` / `.delete` | Menambah, mengubah, dan menghapus perusahaan |
-| `view_all_companies` | Admin lintas perusahaan: melihat dan berpindah ke perusahaan mana pun |
+| `company` | Melihat daftar dan detail perusahaan sendiri |
+| `company.edit` | Mengubah perusahaan sendiri |
+| `company.create` / `.delete` | Menambah dan menghapus perusahaan; hanya berlaku bersama `view_all_companies` |
+| `view_all_companies` | Admin lintas perusahaan: melihat, mengelola, dan berpindah ke perusahaan mana pun |
 | `intercompany_transaction` | Melihat transaksi antar perusahaan dan rekonsiliasinya |
 | `intercompany_transaction.create` / `.edit` / `.delete` | Membuat dan mengubah dokumen draf, serta menghapusnya |
 | `intercompany_transaction.approve` | Menyetujui transaksi |
@@ -72,6 +73,19 @@ Aturan:
 - Perusahaan yang sudah dipakai transaksi tidak dihapus; nonaktifkan saja.
 - Hanya perusahaan bermetode `full` yang masuk laporan konsolidasi.
 
+### Siapa yang boleh mengelola perusahaan
+
+Setiap tindakan tetap membutuhkan izin `company.*` yang sesuai. Cakupannya bergantung pada `view_all_companies`:
+
+| Tindakan | Tanpa `view_all_companies` | Dengan `view_all_companies` |
+|---|---|---|
+| Melihat daftar dan detail | Perusahaan sendiri | Semua perusahaan |
+| Mengubah | Perusahaan sendiri, tanpa mengganti perusahaan utama (default) atau perusahaan induknya | Semua perusahaan |
+| Menambah dan menghapus | Tidak boleh | Boleh |
+
+Perusahaan sendiri adalah perusahaan tempat Anda ditempatkan (Employment aktif). Tanpa `view_all_companies`,
+tombol tambah dan pilihan hapus tidak tampil, dan isian **Perusahaan induk** terkunci.
+
 ### Pemilih Entitas
 
 Bila terdapat dua perusahaan atau lebih, pemilih entitas muncul di bilah atas. Pengguna dengan
@@ -101,6 +115,8 @@ Untuk pinjaman dan transfer, akun lawan di **kedua** perusahaan wajib diisi.
 
 1. **Buat draf**: pilih perusahaan sumber dan target (harus berbeda dan aktif), cabang masing-masing,
    jenis, tanggal, mata uang, dan nominal. Nomor dokumen otomatis berformat `IC-2026-000001`.
+   Pilihan perusahaan memuat semua perusahaan aktif dalam grup, juga bagi pengguna tanpa `view_all_companies`;
+   bagi pengguna tersebut, salah satu sisi harus perusahaannya sendiri.
 2. **Ajukan**: dokumen menjadi *Menunggu Persetujuan*. Bila ada alur persetujuan aktif, permintaan
    masuk ke Kotak Persetujuan; bila tidak, penyetuju dengan izin `approve` menyetujui langsung.
 3. **Posting**: sistem membuat **dua jurnal sekaligus** (satu per perusahaan) dalam satu transaksi
@@ -252,6 +268,7 @@ tersedia bagi pengguna yang memiliki **kedua** izin `view_all_companies` dan `co
 |---|---|---|
 | Menu Laporan Keuangan Konsolidasi tidak muncul | Belum memiliki izin `consolidation_report` | Minta administrator menambahkan izin pada peran Anda |
 | Laporan konsolidasi ditolak walau izin laporan ada | Belum memiliki `view_all_companies` | Konsolidasi membutuhkan kedua izin |
+| Tombol tambah perusahaan tidak tampil atau perusahaan induk terkunci | Belum memiliki `view_all_companies` | Minta admin lintas perusahaan melakukannya, atau minta izin tersebut |
 | Pemilih Entitas tidak tampil | Hanya ada satu perusahaan, atau akun terbatas pada satu perusahaan | Normal; tambahkan perusahaan atau minta `view_all_companies` |
 | Posting transaksi antar perusahaan ditolak | Periode salah satu perusahaan sudah ditutup | Buka periode, atau gunakan tanggal pada periode yang terbuka di kedua perusahaan |
 | Dokumen tidak bisa disetujui | Anda adalah pengaju atau pembuatnya | Minta penyetuju lain; pemisahan tugas ditegakkan |
