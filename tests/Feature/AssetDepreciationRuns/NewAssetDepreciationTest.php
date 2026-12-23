@@ -67,8 +67,10 @@ function nadDepreciationFields(string $method = 'straight_line'): array
 
 /**
  * Impor satu baris lewat berkas .xlsx asli.
+ *
+ * @param  array<string, mixed>  $columns
  */
-function nadImport(string $assetCode, int $purchaseCost): TestResponse
+function nadImport(string $assetCode, int $purchaseCost, array $columns = []): TestResponse
 {
     $row = [
         'asset_code' => $assetCode,
@@ -79,6 +81,7 @@ function nadImport(string $assetCode, int $purchaseCost): TestResponse
         'purchase_cost' => $purchaseCost,
         'currency' => 'IDR',
         'status' => 'active',
+        ...$columns,
     ];
     $sheet = new class([array_keys($row), array_values($row)]) implements FromArray
     {
@@ -202,7 +205,7 @@ test('aset dari impor Excel disusutkan sesuai metodenya dan bisa dicatat ke jurn
     $asset = Asset::query()->where('asset_code', 'FA-2026-0101')->firstOrFail();
     expect($asset->book_value)->toBe('12000000.00');
 
-    // Berkas impor tidak punya kolom penyusutan, jadi umur, metode, dan akunnya diisi lewat ubah aset.
+    // Templat lama tidak punya kolom penyusutan, jadi umur, metode, dan akunnya diisi lewat ubah aset.
     putJson("/api/assets/{$asset->ulid}", nadDepreciationFields($method))->assertOk();
 
     expect(nadPostMonths($asset, 1))->toBe([$amount])
@@ -212,6 +215,22 @@ test('aset dari impor Excel disusutkan sesuai metodenya dan bisa dicatat ke jurn
     'garis lurus' => ['straight_line', '250000.00', '11750000.00'],
     'saldo menurun' => ['declining_balance', '500000.00', '11500000.00'],
 ]);
+
+test('aset yang diimpor lengkap dengan kolom penyusutan langsung bisa disusutkan dan dicatat', function () {
+    // Excel menyimpan kode akun sebagai angka, bukan teks.
+    nadImport('FA-2026-0104', 12000000, [
+        'depreciation_method' => 'declining_balance',
+        'depreciation_start_date' => '2026-01-01',
+        'useful_life_months' => 48,
+        'salvage_value' => 1000000,
+        'depreciation_expense_account' => 53000,
+        'accumulated_depr_account' => 12200,
+    ])->assertJson(['imported' => 1, 'skipped' => 0, 'errors' => []]);
+    $asset = Asset::query()->where('asset_code', 'FA-2026-0104')->firstOrFail();
+
+    expect(nadPostMonths($asset, 1))->toBe(['500000.00'])
+        ->and(nadRegister($asset))->toBe(['500000.00', '11500000.00']);
+});
 
 test('bulan terakhir umur aset menghabiskan sisa saldo menurun', function () {
     // Tarif 2/4 = 50%, sama dengan contoh Rp150.000.000 di Penjelasan Pasal 11 UU PPh.

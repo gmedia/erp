@@ -87,6 +87,8 @@ class AssetController extends Controller
             'department',
             'employee',
             'supplier',
+            'depreciationExpenseAccount',
+            'accumulatedDepreciationAccount',
         ]));
     }
 

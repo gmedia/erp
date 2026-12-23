@@ -65,6 +65,12 @@ export interface AssetDepreciationLine extends EntityWithId {
     status: string;
 }
 
+export interface AssetAccount {
+    id: number;
+    code: string;
+    name: string;
+}
+
 export interface Asset extends EntityWithId {
     ulid: string;
     asset_code: string;
@@ -104,6 +110,8 @@ export interface Asset extends EntityWithId {
     department?: { id: number; name: string };
     employee?: { id: number; name: string };
     supplier?: { id: number; name: string };
+    depreciation_expense_account?: AssetAccount | null;
+    accumulated_depr_account?: AssetAccount | null;
     movements?: AssetMovement[];
     maintenances?: AssetMaintenance[];
     stocktake_items?: AssetStocktakeItem[];

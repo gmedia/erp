@@ -3004,6 +3004,20 @@
             "purchase_cost_placeholder": "0",
             "warranty_end_date": "Warranty End Date",
             "warranty_end_date_placeholder": "Pick a date",
+            "section_depreciation": "Depreciation",
+            "depreciation_method": "Depreciation Method",
+            "depreciation_method_straight_line": "Straight Line",
+            "depreciation_method_declining_balance": "Declining Balance",
+            "depreciation_start_date": "Depreciation Start Date",
+            "depreciation_start_date_placeholder": "Pick a date",
+            "useful_life_months": "Useful Life (Months)",
+            "useful_life_months_placeholder": "48",
+            "salvage_value": "Salvage Value",
+            "salvage_value_placeholder": "0",
+            "depreciation_expense_account": "Depreciation Expense Account",
+            "accumulated_depr_account": "Accumulated Depreciation Account",
+            "depreciation_account_placeholder": "Select an account",
+            "depreciation_account_none": "No account",
             "status": "Status",
             "status_placeholder": "Select status",
             "status_draft": "Draft",
@@ -3923,6 +3937,30 @@
             "disposal": {
                 "label": "Movement Type",
                 "description": "Choose Dispose to record an asset sale or write-off and stop its depreciation."
+            },
+            "depreciation_method": {
+                "label": "Depreciation Method",
+                "description": "Straight line charges the same amount every month. Declining balance charges more in the early months and less later."
+            },
+            "depreciation_start_date": {
+                "label": "Depreciation Start Date",
+                "description": "Depreciation runs include the asset from this month onward. Without a date, the asset is not depreciated."
+            },
+            "useful_life_months": {
+                "label": "Useful Life (Months)",
+                "description": "Number of months over which the cost is depreciated. If empty or 0, the asset is not depreciated."
+            },
+            "salvage_value": {
+                "label": "Salvage Value",
+                "description": "Estimated value at the end of the useful life. The book value never goes below it."
+            },
+            "depreciation_expense_account": {
+                "label": "Depreciation Expense Account",
+                "description": "Debited every month when a depreciation run is posted. Required before the run can be posted."
+            },
+            "accumulated_depr_account": {
+                "label": "Accumulated Depreciation Account",
+                "description": "Credited every month when a depreciation run is posted. Required before the run can be posted."
             }
         },
         "approvals": {
@@ -8199,7 +8237,9 @@
             "branch_required": "Branch is required.",
             "purchase_date_required": "Purchase date is required.",
             "purchase_cost_required": "Purchase cost is required.",
-            "status_required": "Status is required."
+            "status_required": "Status is required.",
+            "useful_life_whole_number": "Useful life must be a whole number of months, 0 or more.",
+            "salvage_value_min_zero": "Salvage value must be 0 or more."
         },
         "asset_category": {
             "code_min_2": "Code must be at least 2 characters.",

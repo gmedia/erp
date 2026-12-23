@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Assets;
 
+use App\Models\Account;
 use App\Models\Asset;
 use App\Models\AssetCategory;
 use App\Models\AssetMovement;
@@ -208,4 +209,49 @@ test('index default order is newest first with id tie-break', function () {
     $ids = collect(getJson('/api/assets?per_page=100')->json('data'))->pluck('id')->all();
 
     expect(array_search($newer->id, $ids, true))->toBeLessThan(array_search($older->id, $ids, true));
+});
+
+test('it clears depreciation settings sent as null and keeps the ones left out', function () {
+    $asset = Asset::factory()->create([
+        'depreciation_method' => 'declining_balance',
+        'depreciation_start_date' => '2026-01-01',
+        'useful_life_months' => 48,
+        'salvage_value' => 500000,
+        'depreciation_expense_account_id' => Account::factory(),
+        'accumulated_depr_account_id' => Account::factory(),
+    ]);
+
+    putJson("/api/assets/{$asset->ulid}", ['name' => 'Mesin Fotokopi Lantai 2'])->assertOk();
+    expect($asset->refresh())
+        ->useful_life_months->toBe(48)
+        ->salvage_value->toBe('500000.00')
+        ->depreciation_expense_account_id->not->toBeNull();
+
+    // Form ubah mengirim string kosong untuk kolom yang dikosongkan pengguna.
+    putJson("/api/assets/{$asset->ulid}", [
+        'depreciation_start_date' => null,
+        'useful_life_months' => '',
+        'salvage_value' => '',
+        'depreciation_expense_account_id' => '',
+        'accumulated_depr_account_id' => '',
+    ])->assertOk();
+    expect($asset->refresh())
+        ->depreciation_method->toBe('declining_balance')
+        ->depreciation_start_date->toBeNull()
+        ->useful_life_months->toBeNull()
+        ->salvage_value->toBeNull()
+        ->depreciation_expense_account_id->toBeNull()
+        ->accumulated_depr_account_id->toBeNull();
+});
+
+test('it returns the depreciation accounts the edit form shows', function () {
+    $expense = Account::factory()->create(['code' => '53000', 'name' => 'Beban Penyusutan']);
+    $asset = Asset::factory()->create(['depreciation_expense_account_id' => $expense->id]);
+    $account = ['id' => $expense->id, 'code' => '53000', 'name' => 'Beban Penyusutan'];
+
+    getJson('/api/assets')->assertOk()
+        ->assertJsonPath('data.0.depreciation_expense_account', $account)
+        ->assertJsonPath('data.0.accumulated_depr_account', null);
+    getJson("/api/assets/{$asset->ulid}")->assertOk()
+        ->assertJsonPath('data.depreciation_expense_account', $account);
 });

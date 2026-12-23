@@ -4,11 +4,13 @@ namespace App\Imports;
 
 use App\Http\Requests\Concerns\HasSupportedCurrencyRules;
 use App\Imports\Concerns\InteractsWithImportRows;
+use App\Models\Account;
 use App\Models\Asset;
 use App\Models\AssetCategory;
 use App\Models\AssetLocation;
 use App\Models\AssetModel;
 use App\Models\Branch;
+use App\Models\CoaVersion;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Supplier;
@@ -35,6 +37,7 @@ class AssetImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
     protected $departments;
     protected $employees;
     protected $suppliers;
+    protected $accounts;
 
     public function __construct(private readonly int $companyId)
     {
@@ -44,7 +47,8 @@ class AssetImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
             'locations' => $this->locations,
             'departments' => $this->departments,
             'employees' => $this->employees,
-            'suppliers' => $this->suppliers] = $this->preloadLookupMaps([
+            'suppliers' => $this->suppliers,
+            'accounts' => $this->accounts] = $this->preloadLookupMaps([
                 'categories' => ['model' => AssetCategory::class],
                 'models' => ['model' => AssetModel::class, 'key' => 'model_name'],
                 'branches' => ['model' => Branch::class, 'scope' => fn ($query) => CompanyQueryScope::apply($query, $this->companyId)],
@@ -52,6 +56,7 @@ class AssetImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
                 'departments' => ['model' => Department::class],
                 'employees' => ['model' => Employee::class, 'scope' => fn ($query) => $this->scopeEmployees($query)],
                 'suppliers' => ['model' => Supplier::class, 'scope' => fn ($query) => CompanyQueryScope::apply($query, $this->companyId)],
+                'accounts' => ['model' => Account::class, 'key' => 'code', 'scope' => fn ($query) => $this->scopeAccounts($query)],
             ]);
     }
 
@@ -78,6 +83,10 @@ class AssetImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
                 'status' => 'required|in:draft,active,maintenance,disposed,lost',
                 'condition' => 'nullable|in:good,needs_repair,damaged',
                 'notes' => 'nullable|string',
+                'depreciation_method' => 'nullable|in:straight_line,declining_balance',
+                'depreciation_start_date' => 'nullable|date',
+                'useful_life_months' => 'nullable|integer|min:0',
+                'salvage_value' => 'nullable|numeric|min:0',
             ],
             [
                 $this->lookupConfig($this->categories, 'asset_category', 'Category', 'category_id'),
@@ -87,6 +96,8 @@ class AssetImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
                 $this->lookupConfig($this->departments, 'department', 'Department', 'department_id'),
                 $this->lookupConfig($this->employees, 'employee', 'Employee', 'employee_id'),
                 $this->lookupConfig($this->suppliers, 'supplier', 'Supplier', 'supplier_id'),
+                $this->lookupConfig($this->accounts, 'depreciation_expense_account', 'Account', 'depreciation_expense_account_id'),
+                $this->lookupConfig($this->accounts, 'accumulated_depr_account', 'Account', 'accumulated_depr_account_id'),
             ],
             function (array $rowData, array $resolvedLookups): void {
                 // Kode aset bisa sama di beberapa perusahaan: hanya aset perusahaan ini yang boleh ditimpa.
@@ -116,6 +127,7 @@ class AssetImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
                         'status' => strtolower($rowData['status']),
                         'condition' => isset($rowData['condition']) ? strtolower($rowData['condition']) : null,
                         'notes' => $rowData['notes'] ?? null,
+                        ...$this->depreciationAttributes($rowData, $resolvedLookups),
                     ]
                 );
             },
@@ -123,6 +135,38 @@ class AssetImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
             true,
             fn (array $rowData): array => ['asset_code', $rowData['asset_code']]
         );
+    }
+
+    /**
+     * Kolom penyusutan bersifat opsional. Kolom yang tidak ada di berkas atau selnya kosong tidak ikut ditulis: aset lama
+     * mempertahankan nilainya, aset baru memakai default tabel.
+     *
+     * @param  array<string, mixed>  $rowData
+     * @param  array<string, mixed>  $resolvedLookups
+     * @return array<string, mixed>
+     */
+    private function depreciationAttributes(array $rowData, array $resolvedLookups): array
+    {
+        return array_filter([
+            'depreciation_method' => $rowData['depreciation_method'] ?? null,
+            'depreciation_start_date' => $rowData['depreciation_start_date'] ?? null,
+            'useful_life_months' => $rowData['useful_life_months'] ?? null,
+            'salvage_value' => $rowData['salvage_value'] ?? null,
+            'depreciation_expense_account_id' => $resolvedLookups['depreciation_expense_account_id'],
+            'accumulated_depr_account_id' => $resolvedLookups['accumulated_depr_account_id'],
+        ], filled(...));
+    }
+
+    /**
+     * Kode akun hanya unik per versi COA. Pilihannya sama dengan form aset: akun daun aktif di COA aktif.
+     *
+     * @param  Builder<Account>  $query
+     */
+    private function scopeAccounts($query): void
+    {
+        $query->where('coa_version_id', CoaVersion::query()->where('status', 'active')->value('id') ?? 0)
+            ->where('is_active', true)
+            ->whereDoesntHave('children');
     }
 
     /**

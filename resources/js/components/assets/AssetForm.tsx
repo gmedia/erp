@@ -15,6 +15,7 @@ import { StatusSelectField } from '@/components/common/StatusSelectField';
 import { TextareaField } from '@/components/common/TextareaField';
 import { useTranslation } from '@/contexts/i18n-context';
 
+import { AssetDepreciationFields } from '@/components/assets/AssetDepreciationFields';
 import { Asset } from '@/types/asset';
 import { toDateInputValue } from '@/utils/date-format';
 import { getRegionalNumberFormatSettings } from '@/utils/number-format';
@@ -415,6 +416,8 @@ export const AssetForm = memo<AssetFormProps>(function AssetForm({
                         />
                     </div>
                 </div>
+                <hr />
+                <AssetDepreciationFields entity={entity} fl={fl} />
                 <hr />
                 <div>
                     <h3 className="mb-4 text-lg font-medium">
