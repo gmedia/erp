@@ -21,6 +21,7 @@ export interface SupplierBillItem {
     discount_percent: string;
     tax_percent: string;
     line_total: string;
+    purchase_order_item_id: number | null;
     goods_receipt_item_id: number | null;
     notes?: string | null;
 }
@@ -32,7 +33,11 @@ export interface SupplierBill extends BaseEntity {
     branch: SimpleEntity | null;
     department: SimpleEntity | null;
     fiscal_year: SimpleEntity | null;
-    purchase_order: { id: number; po_number: string | null } | null;
+    purchase_order: {
+        id: number;
+        ulid?: string | null;
+        po_number: string | null;
+    } | null;
     goods_receipt: { id: number; gr_number: string | null } | null;
     supplier_invoice_number: string | null;
     supplier_invoice_date: string | null;
@@ -83,6 +88,8 @@ export interface SupplierBillFormData {
         unit_price: number;
         discount_percent?: number;
         tax_percent?: number;
+        purchase_order_item_id?: string;
+        purchase_order_item_label?: string;
         goods_receipt_item_id?: string;
         notes?: string;
     }>;

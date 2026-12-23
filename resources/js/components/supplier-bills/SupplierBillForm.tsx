@@ -2,7 +2,7 @@
 
 import { FORMAT_LOCALE } from '@/utils/formatters';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { type Resolver, useFieldArray, useForm } from 'react-hook-form';
 
 import AsyncSelectField from '@/components/common/AsyncSelectField';
@@ -57,6 +57,12 @@ interface SupplierBillFormProps {
     isLoading?: boolean;
 }
 
+type PurchaseOrderOption = {
+    id: number;
+    ulid?: string;
+    po_number: string;
+};
+
 const createEmptySupplierBillItem =
     (): SupplierBillFormData['items'][number] => ({
         product_id: '',
@@ -68,6 +74,8 @@ const createEmptySupplierBillItem =
         unit_price: 0,
         discount_percent: 0,
         tax_percent: 0,
+        purchase_order_item_id: '',
+        purchase_order_item_label: '',
         goods_receipt_item_id: '',
         notes: '',
     });
@@ -146,6 +154,12 @@ const getSupplierBillFormDefaults = (
                   unit_price: Number(it.unit_price || 0),
                   discount_percent: Number(it.discount_percent || 0),
                   tax_percent: Number(it.tax_percent || 0),
+                  purchase_order_item_id: it.purchase_order_item_id
+                      ? String(it.purchase_order_item_id)
+                      : '',
+                  purchase_order_item_label: it.purchase_order_item_id
+                      ? it.product_name || it.description || ''
+                      : '',
                   goods_receipt_item_id: it.goods_receipt_item_id
                       ? String(it.goods_receipt_item_id)
                       : '',
@@ -195,6 +209,35 @@ export const SupplierBillForm = memo<SupplierBillFormProps>(
         });
         const watchedItems = form.watch('items');
         const selectedCurrency = form.watch('currency');
+        const purchaseOrderId = String(form.watch('purchase_order_id') ?? '');
+        const [pickedPo, setPickedPo] = useState<{
+            id: string;
+            ulid?: string;
+        } | null>(null);
+        const savedPo = entity?.purchase_order;
+        let purchaseOrderUlid: string | undefined;
+        if (purchaseOrderId && pickedPo?.id === purchaseOrderId) {
+            purchaseOrderUlid = pickedPo.ulid;
+        } else if (purchaseOrderId && String(savedPo?.id) === purchaseOrderId) {
+            purchaseOrderUlid = savedPo?.ulid ?? undefined;
+        }
+
+        const handlePurchaseOrderSelect = (po: PurchaseOrderOption) => {
+            const nextId = String(po.id);
+            setPickedPo({ id: nextId, ulid: po.ulid });
+
+            if (nextId === purchaseOrderId) {
+                return;
+            }
+
+            // Item yang menunjuk baris PO lama tidak berlaku untuk PO baru; item manual tetap.
+            const staleIndexes = (watchedItems ?? []).flatMap((item, index) =>
+                item.purchase_order_item_id ? [index] : [],
+            );
+            if (staleIndexes.length > 0) {
+                remove(staleIndexes);
+            }
+        };
         const {
             isItemDialogOpen,
             item: selectedItem,
@@ -282,7 +325,7 @@ export const SupplierBillForm = memo<SupplierBillFormProps>(
                         }}
                     />
 
-                    <AsyncSelectField
+                    <AsyncSelectField<PurchaseOrderOption>
                         name="purchase_order_id"
                         label={fl('purchase_order', 'Purchase Order')}
                         url="/api/purchase-orders"
@@ -290,6 +333,8 @@ export const SupplierBillForm = memo<SupplierBillFormProps>(
                             'purchase_order_placeholder',
                             'Select purchase order',
                         )}
+                        labelFn={(po) => po.po_number}
+                        onItemSelect={handlePurchaseOrderSelect}
                     />
 
                     <AsyncSelectField
@@ -486,6 +531,8 @@ export const SupplierBillForm = memo<SupplierBillFormProps>(
                     onOpenChange={handleItemDialogOpenChange}
                     item={selectedItem}
                     onSave={handleSaveItem}
+                    purchaseOrderUlid={purchaseOrderUlid}
+                    supplierBillId={entity?.id ? String(entity.id) : undefined}
                 />
             </EntityForm>
         );

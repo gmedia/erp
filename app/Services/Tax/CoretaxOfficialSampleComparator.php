@@ -9,7 +9,7 @@ use DOMElement;
  *
  * Contoh resmi adalah satu-satunya acuan: nama, urutan, dan tingkatan elemen harus sama persis, tanpa
  * skema buatan sendiri yang dapat menyimpang dari DJP. Isi elemen diperiksa terhadap format kolom
- * templat DJP (petunjuk pengisian Faktur PK, BPPU, dan BPMP). Pesan tidak pernah memuat nilai (NPWP/NIK/NITKU).
+ * templat DJP (petunjuk pengisian Faktur PK, BPPU, BPMP, dan BPA1). Pesan tidak pernah memuat nilai (NPWP/NIK/NITKU).
  */
 final class CoretaxOfficialSampleComparator
 {
@@ -25,6 +25,12 @@ final class CoretaxOfficialSampleComparator
     private const IDTKU = '/\A\d{22}\z/';
 
     private const FILLED = '/\S/';
+
+    private const MONTH = '/\A([1-9]|1[0-2])\z/';
+
+    private const YES_NO = '/\A(Yes|No)\z/';
+
+    private const TAX_EXEMPTION_STATUS = '/\A(TK|K|HB)\/[0-3]\z/';
 
     /**
      * Elemen tanpa entri boleh berisi teks apa pun. `TIN` kosong hanya terjadi pada simulasi tanpa
@@ -55,11 +61,11 @@ final class CoretaxOfficialSampleComparator
         'VAT' => self::AMOUNT,
         'STLGRate' => self::AMOUNT,
         'STLG' => self::AMOUNT,
-        'TaxPeriodMonth' => '/\A([1-9]|1[0-2])\z/',
+        'TaxPeriodMonth' => self::MONTH,
         'TaxPeriodYear' => '/\A\d{4}\z/',
         'CounterpartOpt' => '/\A(Resident|Foreign)\z/',
         'CounterpartTin' => '/\A\d{16}\z/',
-        'StatusTaxExemption' => '/\A(TK|K|HB)\/[0-3]\z/',
+        'StatusTaxExemption' => self::TAX_EXEMPTION_STATUS,
         'Position' => self::FILLED,
         'IDPlaceOfBusinessActivityOfIncomeRecipient' => self::IDTKU,
         'TaxCertificate' => self::FILLED,
@@ -72,6 +78,24 @@ final class CoretaxOfficialSampleComparator
         'IDPlaceOfBusinessActivity' => self::IDTKU,
         'GovTreasurerOpt' => self::FILLED,
         'WithholdingDate' => self::DATE,
+        'WorkForSecondEmployer' => self::YES_NO,
+        'TaxPeriodMonthStart' => self::MONTH,
+        'TaxPeriodMonthEnd' => self::MONTH,
+        'TaxExemptOpt' => self::TAX_EXEMPTION_STATUS,
+        'StatusOfWithholding' => '/\A(FullYear|PartialYear|Annualized)\z/',
+        'CounterpartPosition' => self::FILLED,
+        'NumberOfMonths' => '/\A(\d|1[0-2])\z/',
+        'SalaryPensionJhtTht' => self::AMOUNT,
+        'GrossUpOpt' => self::YES_NO,
+        'IncomeTaxBenefit' => self::AMOUNT,
+        'OtherBenefit' => self::AMOUNT,
+        'Honorarium' => self::AMOUNT,
+        'InsurancePaidByEmployer' => self::AMOUNT,
+        'Natura' => self::AMOUNT,
+        'TantiemBonusThr' => self::AMOUNT,
+        'PensionContributionJhtThtFee' => self::AMOUNT,
+        'Zakat' => self::AMOUNT,
+        'Article21IncomeTax' => self::AMOUNT,
     ];
 
     /**

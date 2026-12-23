@@ -128,7 +128,7 @@ function greenfieldSubmitAndApprove(string $entityType, string $ulid): void
         'transition_id' => collect($transitions)->firstWhere('code', 'submit')['id'],
     ])->assertOk();
 
-    postJson('/api/my-approvals/' . getJson('/api/my-approvals')->json('pending.0.id') . '/approve')->assertOk();
+    postJson('/api/my-approvals/' . getJson('/api/my-approvals')->json('pending.0.approval_request_id') . '/approve')->assertOk();
 }
 
 /** Permintaan, pesanan, penerimaan, tagihan, lalu pembayaran 10 barang seharga Rp100.000. */
@@ -376,7 +376,7 @@ test('pemasangan kosong bisa membeli, menjual, menggaji, lalu tutup bulan tanpa 
     postJson("/api/payroll-runs/{$run->ulid}/submit")->assertOk()->assertJsonPath('data.status', 'pending_approval');
 
     greenfieldActAs('bambang@perusahaan-uji.example');
-    postJson('/api/my-approvals/' . getJson('/api/my-approvals')->json('pending.0.id') . '/approve')->assertOk();
+    postJson('/api/my-approvals/' . getJson('/api/my-approvals')->json('pending.0.approval_request_id') . '/approve')->assertOk();
 
     greenfieldActAs(GREENFIELD_ADMIN_EMAIL);
     postJson("/api/payroll-runs/{$run->ulid}/post")->assertOk()->assertJsonPath('data.status', 'posted');

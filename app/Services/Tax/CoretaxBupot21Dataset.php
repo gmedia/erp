@@ -2,11 +2,13 @@
 
 namespace App\Services\Tax;
 
+use App\Models\Branch;
 use App\Models\CoretaxExportBatch;
 use App\Models\CoretaxExportTemplate;
 use App\Models\Employee;
 use App\Models\Employment;
 use App\Models\PayrollItem;
+use App\Models\PayrollItemLine;
 use App\Models\PayrollRun;
 use App\Services\Hr\PayrollAmounts;
 use Carbon\CarbonImmutable;
@@ -19,8 +21,9 @@ use Illuminate\Support\Str;
 /**
  * Baris ekspor Coretax Bukti Potong PPh 21 karyawan dari `payroll_items` (T3A-PR6, #1064).
  *
- * Satu baris per karyawan: bulanan = akumulasi item satu masa pajak; 1721-A1 = akumulasi Januari
- * sampai masa pajak batch (YTD). Hanya item dari run `approved|posted|paid` pada cabang batch.
+ * Satu baris per karyawan: bulanan = akumulasi item satu masa pajak pada cabang batch; 1721-A1 = akumulasi
+ * item setahun karyawan yang masa pajak terakhirnya adalah masa pajak batch. Hanya item dari run
+ * `approved|posted|paid`.
  *
  * NIK/NPWP didekripsi lewat cast `SafeEncryptedString` HANYA di sini, dan hanya dipanggil setelah
  * gerbang izin `hr_payroll.export_coretax` + `hr_payroll.view_sensitive` lolos (lihat
@@ -37,11 +40,19 @@ class CoretaxBupot21Dataset
 
     public const STATUS_OVERPAID = 'lebih_bayar';
 
+    private const LAST_TAX_PERIOD_MONTH = 12;
+
     /**
      * Status kepegawaian peserta magang di data karyawan. `employment_type` tidak dipakai karena hanya terisi
      * dari rekrutmen dan tidak dapat diubah setelah peserta magang diangkat.
      */
     private const EMPLOYMENT_STATUS_INTERN = 'intern';
+
+    /** Komponen gaji berupa natura atau kenikmatan (`payroll_components.type`). */
+    private const COMPONENT_BENEFIT_IN_KIND = 'benefit_in_kind';
+
+    /** Jumlah natura kena pajak per item, dihitung basis data agar rincian slip tidak perlu dimuat. */
+    private const BENEFIT_IN_KIND_SUM = 'benefit_in_kind_total';
 
     public function isBupot21(CoretaxExportBatch $batch): bool
     {
@@ -55,6 +66,12 @@ class CoretaxBupot21Dataset
     {
         $items = $this->itemsQuery($batch)
             ->with(['employee.hrProfile', 'employee.employments.position', 'run:id,document_number,period_year,period_month'])
+            ->when($this->isAnnual($batch), fn (Builder $query): Builder => $query->withSum([
+                'lines as ' . self::BENEFIT_IN_KIND_SUM => fn (Builder $line): Builder => $line
+                    ->where('category', PayrollItemLine::CATEGORY_ALLOWANCE)
+                    ->where('is_taxable', true)
+                    ->whereRelation('payrollComponent', 'type', self::COMPONENT_BENEFIT_IN_KIND),
+            ], 'amount'))
             ->orderBy('employee_id')
             ->orderBy('id')
             ->get();
@@ -64,20 +81,22 @@ class CoretaxBupot21Dataset
             ->map(fn (Collection $group): array => $this->buildRow($group, $batch))
             ->values();
 
-        if ($batch->export_type !== CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML) {
-            return $rows;
-        }
-
-        // Bulan pegawai tetap berhenti adalah masa pajak terakhirnya: dilaporkan lewat 1721-A1, dan Coretax
-        // menolak BPMP dan 1721-A1 pada masa yang sama. Itemnya tidak diklaim; rekap CSV tetap memuatnya.
-        return $rows
-            ->reject(fn (array $row): bool => $row['is_permanent_employee'] && $row['leaves_in_period'])
-            ->values();
+        // Desember atau bulan pegawai tetap berhenti adalah masa pajak terakhirnya: dilaporkan lewat 1721-A1, dan
+        // Coretax menolak BPMP dan 1721-A1 pada masa yang sama. Rekap CSV tetap memuat semua karyawan.
+        return match ($batch->export_type) {
+            CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML => $rows
+                ->reject(fn (array $row): bool => $row['is_permanent_employee'] && $row['leaves_in_period'])
+                ->values(),
+            CoretaxExportTemplate::TYPE_BUPOT21_A1_XML => $rows
+                ->filter(fn (array $row): bool => $row['period_month'] === self::LAST_TAX_PERIOD_MONTH || $row['leaves_in_period'])
+                ->values(),
+            default => $rows,
+        };
     }
 
     /**
      * Produksi: kunci item kandidat, baca ulang baris, lalu klaim atomik item yang belum diklaim batch lain.
-     * Simulasi dan 1721-A1 (rekap YTD read-only) tidak mengklaim apa pun, sehingga ekspor bulanan
+     * Simulasi dan 1721-A1 (rekap setahun, hanya membaca) tidak mengklaim apa pun, sehingga ekspor bulanan
      * produksi untuk masa yang sama tetap bisa dijalankan.
      *
      * @param  callable(Collection<int, array<string, mixed>>): void  $assertGate
@@ -158,9 +177,14 @@ class CoretaxBupot21Dataset
 
     private function claimsItems(CoretaxExportBatch $batch): bool
     {
-        // 1721-A1 adalah rekap YTD read-only: tidak boleh mengklaim item, kalau tidak ekspor bulanan
-        // produksi untuk masa yang sama terkunci selamanya.
-        return ! $batch->is_simulation && $batch->export_type !== CoretaxExportTemplate::TYPE_BUPOT21_A1_XML;
+        // 1721-A1 hanya membaca item setahun: tidak boleh mengklaimnya, kalau tidak ekspor bulanan produksi
+        // yang belum dibuat terkunci selamanya.
+        return ! $batch->is_simulation && ! $this->isAnnual($batch);
+    }
+
+    private function isAnnual(CoretaxExportBatch $batch): bool
+    {
+        return $batch->export_type === CoretaxExportTemplate::TYPE_BUPOT21_A1_XML;
     }
 
     /**
@@ -174,23 +198,48 @@ class CoretaxBupot21Dataset
 
     /**
      * Bulanan: hanya item yang belum diklaim batch produksi lain (simulasi boleh mengulang).
-     * 1721-A1 adalah rekap tahunan yang memuat seluruh item YTD, termasuk yang sudah diklaim bulanan.
      *
      * @return Builder<PayrollItem>
      */
     private function itemsQuery(CoretaxExportBatch $batch): Builder
     {
-        $annual = $batch->export_type === CoretaxExportTemplate::TYPE_BUPOT21_A1_XML;
-        $simulation = (bool) $batch->is_simulation;
+        $periodItems = PayrollItem::query()->whereHas('run', function (Builder $run) use ($batch): void {
+            $run->where('branch_id', $batch->branch_id)
+                ->whereIn('status', PayrollRun::PAYABLE_STATUSES)
+                ->where('period_year', $batch->tax_period_year)
+                ->where('period_month', $batch->tax_period_month);
+        });
+
+        if ($this->isAnnual($batch)) {
+            return $this->annualItemsQuery($batch, $periodItems);
+        }
+
+        return $periodItems->when(! $batch->is_simulation, fn (Builder $query): Builder => $query->whereNull('coretax_export_batch_id'));
+    }
+
+    /**
+     * 1721-A1: seluruh item tahun itu milik karyawan yang digaji cabang batch pada masa pajak batch, termasuk
+     * yang sudah diklaim ekspor bulanan. Item dari cabang lain ikut bila NPWP pemotongnya sama, karena bukti
+     * potongnya satu per pemotong walau karyawan pindah cabang di tengah tahun.
+     *
+     * @param  Builder<PayrollItem>  $periodItems
+     * @return Builder<PayrollItem>
+     */
+    private function annualItemsQuery(CoretaxExportBatch $batch, Builder $periodItems): Builder
+    {
+        $npwp = Branch::query()->whereKey($batch->branch_id)->value('npwp_16');
+        $branchIds = blank($npwp)
+            ? [$batch->branch_id]
+            : Branch::query()->where('npwp_16', $npwp)->pluck('id')->all();
 
         return PayrollItem::query()
-            ->whereHas('run', function (Builder $run) use ($batch, $annual): void {
-                $run->where('branch_id', $batch->branch_id)
+            ->whereIn('employee_id', $periodItems->select('employee_id'))
+            ->whereHas('run', function (Builder $run) use ($batch, $branchIds): void {
+                $run->whereIn('branch_id', $branchIds)
                     ->whereIn('status', PayrollRun::PAYABLE_STATUSES)
                     ->where('period_year', $batch->tax_period_year)
-                    ->where('period_month', $annual ? '<=' : '=', $batch->tax_period_month);
-            })
-            ->when(! $annual && ! $simulation, fn (Builder $query): Builder => $query->whereNull('coretax_export_batch_id'));
+                    ->where('period_month', '<=', $batch->tax_period_month);
+            });
     }
 
     /**
@@ -255,6 +304,62 @@ class CoretaxBupot21Dataset
             'leaves_in_period' => $employment?->termination_date?->isSameMonth($period) ?? false,
             'payroll_run_numbers' => $group->pluck('run.document_number')->unique()->values()->all(),
             'payroll_item_ids' => $group->pluck('id')->map(fn ($id): int => (int) $id)->all(),
+            ...($this->isAnnual($batch) ? [
+                ...$this->incomeGroups($group, $taxable, $allowance),
+                ...$this->workedMonths($employee, $batch, $months),
+            ] : []),
+        ];
+    }
+
+    /**
+     * Penghasilan kena pajak menurut kelompok formulir 1721-A1. Gaji adalah sisanya (gaji pokok dikurangi
+     * potongan cuti tanpa gaji), sehingga jumlah semua kelompok selalu sama dengan `$taxable`.
+     *
+     * @param  Collection<int, PayrollItem>  $group
+     * @return array<string, string>
+     */
+    private function incomeGroups(Collection $group, string $taxable, string $taxAllowance): array
+    {
+        $sum = fn (string ...$columns): string => PayrollAmounts::add(...$group->flatMap(
+            fn (PayrollItem $item): array => array_map(fn (string $column): string => (string) ($item->getAttribute($column) ?? '0'), $columns),
+        ));
+
+        $benefitInKind = $sum(self::BENEFIT_IN_KIND_SUM);
+        $groups = [
+            'other_benefit' => PayrollAmounts::sub($sum('taxable_allowances', 'overtime_amount'), $benefitInKind),
+            'employer_insurance' => $sum('bpjs_jkk_employer', 'bpjs_jkm_employer', 'bpjs_jkn_employer'),
+            'benefit_in_kind' => $benefitInKind,
+            'thr_bonus' => $sum('thr_bonus_amount'),
+        ];
+
+        return ['salary' => PayrollAmounts::sub($taxable, PayrollAmounts::add($taxAllowance, ...array_values($groups))), ...$groups];
+    }
+
+    /**
+     * Bulan pertama bekerja pada tahun pajak itu, dengan aturan yang sama seperti biaya jabatan di payroll
+     * (tanggal masuk paling awal), dan bulan yang payroll-nya tidak ada. Bulan masuk boleh kosong karena
+     * karyawan yang masuk setelah payroll bulan itu dihitung baru digaji bulan berikutnya. Bulan bergaji sebelum
+     * tanggal masuk (dipekerjakan kembali dengan mengubah tanggal masuk) tetap dihitung, sehingga jedanya terlihat.
+     *
+     * @param  Collection<int, int>  $paidMonths
+     * @return array{first_month: int, missing_months: list<int>}
+     */
+    private function workedMonths(Employee $employee, CoretaxExportBatch $batch, Collection $paidMonths): array
+    {
+        $year = $batch->tax_period_year;
+        $hireDate = $employee->employments
+            ->filter(fn (Employment $employment): bool => $employment->termination_date === null || $employment->termination_date->year >= $year)
+            ->min('hire_date');
+        $hiredThisYear = $hireDate?->year === $year;
+        $firstMonth = min($hiredThisYear ? $hireDate->month : 1, $paidMonths->min());
+
+        return [
+            'first_month' => $firstMonth,
+            'missing_months' => collect(range($firstMonth, $batch->tax_period_month))
+                ->reject(fn (int $month): bool => $hiredThisYear && $month === $firstMonth)
+                ->diff($paidMonths)
+                ->values()
+                ->all(),
         ];
     }
 
