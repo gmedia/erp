@@ -114,6 +114,8 @@ class Employee extends Model
 
     /**
      * All employment records for this employee.
+     *
+     * @return HasMany<Employment, $this>
      */
     public function employments(): HasMany
     {

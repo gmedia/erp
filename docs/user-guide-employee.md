@@ -33,7 +33,7 @@ Modul Karyawan mengelola **data karyawan** lengkap — NIK, nama, email, telepon
    - **Departemen** — Departemen tempat karyawan bekerja (pilih dari daftar pilihan)
    - **Jabatan** — Posisi/jabatan karyawan (pilih dari daftar pilihan)
    - **Cabang** — Cabang tempat karyawan bekerja (pilih dari daftar pilihan)
-   - **Gaji** — Gaji karyawan (opsional, format: Rp)
+   - **Gaji** — Gaji karyawan (opsional, format: Rp). Nilai ini menjadi **Gaji Pokok** pada penggajian; perubahannya berlaku sejak awal bulan ini
 
    **Tanggal:**
    - **Tanggal Masuk** — Tanggal masuk kerja (wajib, tidak bisa lebih dari hari ini)

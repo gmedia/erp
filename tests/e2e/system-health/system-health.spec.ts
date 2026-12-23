@@ -6,6 +6,7 @@ const HEALTH_VIEWER_EMAIL = 'system-health-viewer@example.com';
 const NO_HEALTH_EMAIL = 'system-health-none@example.com';
 const HEALTH_FIXTURE_PASSWORD = 'password';
 const BACKUP_ARCHIVE_NAME = '2026-01-01-00-00-00.zip';
+const READINESS_CHECK_COUNT = 13;
 
 function runTinker(php: string): void {
     execFileSync(
@@ -124,7 +125,7 @@ test.describe('System Health', () => {
         await expect(page.getByText('Laravel', { exact: true })).toBeVisible();
     });
 
-    test('kartu kesiapan go-live tampil dengan delapan pemeriksaan dan tautan aksi', async ({
+    test('kartu kesiapan go-live tampil dengan semua pemeriksaan dan tautan aksi', async ({
         page,
     }) => {
         await login(page);
@@ -145,10 +146,10 @@ test.describe('System Health', () => {
         ).toBeVisible();
         await expect(
             page.getByTestId('system-health-readiness-check'),
-        ).toHaveCount(8);
+        ).toHaveCount(READINESS_CHECK_COUNT);
         await expect(
             page.getByTestId('system-health-readiness-action'),
-        ).toHaveCount(8);
+        ).toHaveCount(READINESS_CHECK_COUNT);
     });
 
     test('kartu kesiapan go-live tampil rapi pada viewport mobile', async ({
@@ -167,7 +168,7 @@ test.describe('System Health', () => {
         await expect(card).toBeVisible();
         await expect(
             page.getByTestId('system-health-readiness-check'),
-        ).toHaveCount(8);
+        ).toHaveCount(READINESS_CHECK_COUNT);
 
         const overflow = await card.evaluate(
             (element) => element.scrollWidth - element.clientWidth,

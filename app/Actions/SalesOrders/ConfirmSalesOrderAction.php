@@ -51,6 +51,7 @@ class ConfirmSalesOrderAction
         private readonly StockReservationService $reservations,
         private readonly TaxRuleLookupService $taxRules,
         private readonly TaxCalculatorService $taxCalculator,
+        private readonly ResolveDefaultRevenueAccountAction $defaultRevenueAccount,
     ) {}
 
     /**
@@ -75,6 +76,8 @@ class ConfirmSalesOrderAction
                     'items' => [__('sales_orders.items_required')],
                 ]);
             }
+
+            $this->fillRevenueAccounts($order);
 
             /** @var Customer $customer */
             $customer = Customer::query()->whereKey($order->customer_id)->lockForUpdate()->firstOrFail();
@@ -140,6 +143,33 @@ class ConfirmSalesOrderAction
 
             return $order;
         }, 'concurrency.conflict');
+    }
+
+    /**
+     * Baris tanpa akun pendapatan mendapat akun bawaan, supaya kekurangannya ditolak di sini dan bukan setelah
+     * barang dikirim. Termin milestone ditagih ke akun baris pertama yang terisi, jadi pilihan itu tidak diubah.
+     *
+     * @throws ValidationException 422 bila akun bawaan tidak tersedia di bagan akun yang berlaku
+     */
+    private function fillRevenueAccounts(SalesOrder $order): void
+    {
+        $missing = $order->items->whereNull('account_id');
+        $usesChosenAccount = $order->billing_mode === SalesOrder::BILLING_MODE_MILESTONE
+            && $missing->count() < $order->items->count();
+
+        if ($missing->isEmpty() || $usesChosenAccount) {
+            return;
+        }
+
+        $account = $this->defaultRevenueAccount->execute($order->order_date->toDateString());
+
+        if ($account === null) {
+            throw ValidationException::withMessages([
+                'items' => [__('sales_orders.revenue_account_missing', ['code' => ResolveDefaultRevenueAccountAction::ACCOUNT_CODE])],
+            ]);
+        }
+
+        $missing->each(fn (SalesOrderItem $item) => $item->update(['account_id' => $account->id]));
     }
 
     /**

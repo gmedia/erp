@@ -148,6 +148,8 @@ peraturan cukup dilakukan dengan menambah baris baru tanpa mengubah program:
 
 - **Komponen Gaji**: gaji pokok, tunjangan (kena pajak atau tidak), potongan, THR, dan bonus.
   Setiap karyawan memiliki **Komponen Gaji Karyawan** dengan tanggal berlaku.
+  Gaji di formulir atau impor karyawan otomatis menjadi **Gaji Pokok**: untuk karyawan baru berlaku
+  sejak tanggal masuk, sedangkan perubahan gaji berlaku sejak awal bulan ini.
 - **Tarif BPJS**: JKK (menurut kelompok risiko), JKM, JKN, JHT, dan JP, termasuk batas upah.
 - **PPh 21 TER**: kategori dan lapisan tarif efektif rata-rata bulanan.
 - **PPh 21 Progresif**: lapisan tarif Pasal 17 untuk rekonsiliasi akhir tahun.
@@ -174,7 +176,8 @@ atau off-cycle). Kombinasi itu unik; run ganda ditolak.
    Status menjadi **Dihitung**. Perhitungan dapat diulang selama belum diajukan.
 3. **Tinjau** hasil: periksa penghasilan bruto, BPJS, PPh 21, potongan, dan gaji bersih per karyawan.
 4. **Ajukan** (`hr_payroll.submit`). Status menjadi **Menunggu Persetujuan** dan ApprovalFlow
-   berjalan. Pengaju dan penerima gaji tidak boleh menjadi penyetuju (SoD).
+   berjalan. Pengaju dan penerima gaji tidak boleh menjadi penyetuju (SoD), jadi tunjuk penyetuju
+   yang ditempatkan di cabang lain.
 5. **Disetujui** pada langkah final, run berstatus **Disetujui**. Bila **Ditolak**, run kembali
    dapat dihitung ulang.
 6. **Batalkan** (`hr_payroll.edit`) selama belum final; permintaan persetujuan aktif ikut dibatalkan.

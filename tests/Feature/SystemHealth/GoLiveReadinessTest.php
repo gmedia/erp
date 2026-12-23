@@ -1,16 +1,33 @@
 <?php
 
 use App\Models\Account;
+use App\Models\ApprovalFlow;
+use App\Models\ApprovalFlowStep;
+use App\Models\BpjsRateConfig;
 use App\Models\Branch;
 use App\Models\CoaVersion;
 use App\Models\Company;
 use App\Models\Currency;
+use App\Models\Employee;
+use App\Models\Employment;
 use App\Models\FiscalYear;
 use App\Models\MigrationBatch;
+use App\Models\PayrollRun;
+use App\Models\Pipeline;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseRequest;
 use App\Models\Setting;
 use App\Models\TaxRule;
+use App\Models\Unit;
 use App\Models\User;
 use App\Models\Warehouse;
+use Database\Seeders\BpjsRateSeeder;
+use Database\Seeders\LeaveTypeSeeder;
+use Database\Seeders\OvertimeRateConfigSeeder;
+use Database\Seeders\PayrollComponentSeeder;
+use Database\Seeders\Pph21TerSeeder;
+use Database\Seeders\PurchasingPipelineSeeder;
+use Database\Seeders\UnitSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -82,6 +99,47 @@ function goLiveReadinessHealthyHealth(): void
     ]);
 }
 
+function goLiveReadinessApprovalFlow(string $approvableType, ?User $approver = null): ApprovalFlow
+{
+    $flow = ApprovalFlow::factory()->create([
+        'approvable_type' => $approvableType,
+        'is_active' => true,
+        'conditions' => null,
+    ]);
+    ApprovalFlowStep::factory()->create([
+        'approval_flow_id' => $flow->id,
+        'approver_type' => 'user',
+        'approver_user_id' => ($approver ?? User::factory()->create())->id,
+    ]);
+
+    return $flow;
+}
+
+/** Semua pengaturan yang diisi erp:bootstrap-company untuk membeli, menjual, dan menggaji (#1949). */
+function goLiveReadinessOperationalSetup(): void
+{
+    foreach ([
+        UnitSeeder::class,
+        LeaveTypeSeeder::class,
+        OvertimeRateConfigSeeder::class,
+        PayrollComponentSeeder::class,
+        BpjsRateSeeder::class,
+        Pph21TerSeeder::class,
+        PurchasingPipelineSeeder::class,
+    ] as $seeder) {
+        (new $seeder)->run();
+    }
+
+    foreach ([PurchaseRequest::class, PurchaseOrder::class, PayrollRun::class] as $approvableType) {
+        goLiveReadinessApprovalFlow($approvableType);
+    }
+}
+
+function goLiveReadinessCheck(string $code): array
+{
+    return collect(test()->getJson('/api/system-health/readiness')->assertOk()->json('checks'))->firstWhere('code', $code);
+}
+
 function goLiveReadinessReadyCompany(): Company
 {
     $company = goLiveReadinessCompany();
@@ -106,15 +164,17 @@ function goLiveReadinessReadyCompany(): Company
     $coaVersion = CoaVersion::factory()->create(['status' => 'active']);
     Account::factory()->create([
         'coa_version_id' => $coaVersion->id,
+        'code' => '41000',
         'is_active' => true,
     ]);
 
+    goLiveReadinessOperationalSetup();
     goLiveReadinessHealthyHealth();
 
     return $company;
 }
 
-test('authorized user receives all eight readiness checks with company and installation scopes', function () {
+test('authorized user receives every readiness check with company and installation scopes', function () {
     $company = goLiveReadinessReadyCompany();
     Sanctum::actingAs(createTestUserWithPermissions(['system_health']), ['*']);
 
@@ -140,16 +200,21 @@ test('authorized user receives all eight readiness checks with company and insta
     $data = $response->json();
 
     expect($data['overall_status'])->toBe('ready')
-        ->and($data['score'])->toBe(8)
-        ->and($data['max_score'])->toBe(8)
+        ->and($data['score'])->toBe(13)
+        ->and($data['max_score'])->toBe(13)
         ->and($data['company_id'])->toBe($company->id)
         ->and(array_column($data['checks'], 'code'))->toBe([
             'company_profile',
             'branches_and_warehouses',
             'tax_rules',
             'cutover_migration',
+            'payroll_approval',
             'fiscal_year',
             'coa_structure',
+            'sales_revenue_account',
+            'purchase_approval',
+            'payroll_rates',
+            'reference_data',
             'default_credentials',
             'operational_health',
         ])
@@ -160,8 +225,13 @@ test('authorized user receives all eight readiness checks with company and insta
         'branches_and_warehouses' => 'company',
         'tax_rules' => 'company',
         'cutover_migration' => 'company',
+        'payroll_approval' => 'company',
         'fiscal_year' => 'installation',
         'coa_structure' => 'installation',
+        'sales_revenue_account' => 'installation',
+        'purchase_approval' => 'installation',
+        'payroll_rates' => 'installation',
+        'reference_data' => 'installation',
         'default_credentials' => 'installation',
         'operational_health' => 'installation',
     ]);
@@ -171,8 +241,13 @@ test('authorized user receives all eight readiness checks with company and insta
         'branches_and_warehouses' => '/branches',
         'tax_rules' => '/tax-rules',
         'cutover_migration' => '/settings/data-migration',
+        'payroll_approval' => '/approval-flows',
         'fiscal_year' => '/fiscal-years',
         'coa_structure' => '/coa-versions',
+        'sales_revenue_account' => '/accounts',
+        'purchase_approval' => '/approval-flows',
+        'payroll_rates' => '/hr/payroll-settings',
+        'reference_data' => '/units',
         'default_credentials' => '/users',
         'operational_health' => '/system-health',
     ]);
@@ -544,6 +619,96 @@ test('installation checks are not filtered by active company', function () {
     expect($checks['fiscal_year']['status'])->toBe('ok')
         ->and($checks['coa_structure']['status'])->toBe('ok')
         ->and($checks['operational_health']['status'])->toBe('ok');
+});
+
+test('purchasing, selling, and payroll checks fail with translated details until their setup exists', function () {
+    goLiveReadinessCompany();
+    CoaVersion::factory()->create(['status' => 'active']);
+    Sanctum::actingAs(createTestUserWithPermissions(['system_health']), ['*']);
+
+    foreach (['payroll_approval', 'sales_revenue_account', 'purchase_approval', 'payroll_rates', 'reference_data'] as $code) {
+        $check = goLiveReadinessCheck($code);
+
+        expect($check['status'])->toBe('failed', $code);
+
+        foreach (['en', 'id'] as $locale) {
+            expect(translationsAll($locale))->toHaveKeys([$check['title_key'], $check['detail_key']]);
+        }
+    }
+});
+
+test('purchase approval needs an active pipeline and approval flow for both requests and orders', function () {
+    goLiveReadinessCompany();
+    goLiveReadinessOperationalSetup();
+    Sanctum::actingAs(createTestUserWithPermissions(['system_health']), ['*']);
+    expect(goLiveReadinessCheck('purchase_approval')['status'])->toBe('ok');
+
+    Pipeline::query()->where('entity_type', PurchaseOrder::class)->update(['is_active' => false]);
+
+    expect(goLiveReadinessCheck('purchase_approval'))
+        ->toMatchArray(['status' => 'failed', 'detail_params' => ['pipelines' => '1', 'flows' => '2', 'total' => '2']]);
+
+    Pipeline::query()->update(['is_active' => true]);
+    ApprovalFlow::query()->where('approvable_type', PurchaseRequest::class)->update(['is_active' => false]);
+
+    expect(goLiveReadinessCheck('purchase_approval'))
+        ->toMatchArray(['status' => 'failed', 'detail_params' => ['pipelines' => '2', 'flows' => '1', 'total' => '2']]);
+});
+
+test('payroll approval warns while the approver is paid in the same branch as other employees', function () {
+    $company = goLiveReadinessCompany();
+    $employ = function (Branch $branch, ?User $user = null) use ($company): Employment {
+        return Employment::factory()->create([
+            'employee_id' => Employee::factory()->create(['user_id' => $user?->id])->id,
+            'company_id' => $company->id,
+            'branch_id' => $branch->id,
+            'is_current' => true,
+        ]);
+    };
+    $approver = User::factory()->create();
+    $headOffice = Branch::factory()->create(['company_id' => $company->id]);
+    $placement = $employ($headOffice, $approver);
+    goLiveReadinessApprovalFlow(PayrollRun::class, $approver);
+    Sanctum::actingAs(createTestUserWithPermissions(['system_health']), ['*']);
+
+    expect(goLiveReadinessCheck('payroll_approval')['status'])->toBe('ok');
+
+    $employ($headOffice);
+
+    expect(goLiveReadinessCheck('payroll_approval'))->toMatchArray([
+        'status' => 'warning',
+        'detail_key' => 'system_health.readiness.details.payroll_approval_blocked',
+        'detail_params' => ['branches' => '1'],
+    ]);
+
+    // Penyetuju dari cabang lain bukan penerima gaji di cabang yang dibayar.
+    $placement->update(['branch_id' => Branch::factory()->create(['company_id' => $company->id])->id]);
+
+    expect(goLiveReadinessCheck('payroll_approval')['status'])->toBe('ok');
+});
+
+test('payroll rates need every BPJS program in force today but only one JKK risk level', function () {
+    goLiveReadinessCompany();
+    goLiveReadinessOperationalSetup();
+    Sanctum::actingAs(createTestUserWithPermissions(['system_health']), ['*']);
+
+    BpjsRateConfig::query()->whereIn('program', ['jkk_very_low', 'jkk_medium', 'jkk_high', 'jkk_very_high'])->update(['is_active' => false]);
+    expect(goLiveReadinessCheck('payroll_rates')['status'])->toBe('ok');
+
+    BpjsRateConfig::query()->where('program', 'jp')->update(['effective_to' => now()->subDay()->toDateString()]);
+    expect(goLiveReadinessCheck('payroll_rates')['status'])->toBe('failed');
+});
+
+test('reference data check fails when any of its master lists is empty', function () {
+    goLiveReadinessCompany();
+    goLiveReadinessOperationalSetup();
+    Sanctum::actingAs(createTestUserWithPermissions(['system_health']), ['*']);
+    expect(goLiveReadinessCheck('reference_data')['status'])->toBe('ok');
+
+    Unit::query()->delete();
+
+    expect(goLiveReadinessCheck('reference_data'))
+        ->toMatchArray(['status' => 'failed', 'detail_params' => ['units' => '0', 'leave_types' => '5', 'components' => '9', 'overtime' => '11']]);
 });
 
 test('indonesian readiness details avoid borrowed english terms and preserve placeholders', function () {

@@ -141,20 +141,19 @@ async function seedBranchWithEmployee(
     );
     expect(profile.status(), await profile.text()).toBeLessThan(300);
 
-    const components = await apiGet<{
-        data: Array<{ id: number; code: string }>;
-    }>(page, '/api/payroll-components?per_page=50');
-    const basic = components.data.find((c) => c.code === 'BASIC_SALARY');
-    expect(basic, 'komponen BASIC_SALARY dari data referensi').toBeTruthy();
-    await created(
-        await sendJson(page, 'POST', '/api/employee-salary-components', {
-            employee_id: employee.id,
-            payroll_component_id: basic!.id,
-            amount: salary,
-            effective_from: '2025-01-01',
-            is_active: true,
-        }),
+    // Gaji pokok dibuat otomatis dari gaji penempatan sejak tanggal masuk (#1949).
+    const components = await apiGet<{ data: Array<Record<string, unknown>> }>(
+        page,
+        `/api/employee-salary-components?employee_id=${employee.id}`,
     );
+    expect(components.data).toHaveLength(1);
+    expect(components.data[0]).toMatchObject({
+        payroll_component: { code: 'BASIC_SALARY' },
+        amount: salary,
+        effective_from: '2025-01-01',
+        effective_to: null,
+        is_active: true,
+    });
 
     return {
         branch: { id: branch.id, name: branchName },

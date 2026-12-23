@@ -2,6 +2,7 @@
 
 namespace App\Imports;
 
+use App\Actions\Hr\SyncBasicSalaryComponentAction;
 use App\Imports\Concerns\InteractsWithImportRows;
 use App\Models\Branch;
 use App\Models\Company;
@@ -127,7 +128,7 @@ class EmployeeImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
                     ->where('is_current', true)
                     ->update(['is_current' => false]);
 
-                Employment::updateOrCreate(
+                $employment = Employment::updateOrCreate(
                     [
                         'employee_id' => $employee->id,
                         'department_id' => $resolvedLookups['department_id'],
@@ -143,6 +144,8 @@ class EmployeeImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
                         'is_current' => true,
                     ]
                 );
+
+                app(SyncBasicSalaryComponentAction::class)->execute($employment);
             },
             false,
             false,

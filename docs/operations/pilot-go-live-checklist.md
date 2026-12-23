@@ -72,6 +72,16 @@ Berkas terkait:
 
 - [ ] Sesuaikan `--fiscal-year` dengan tahun berjalan. Password hanya lewat `--password-stdin` atau `--password-env=<VAR>` (saling eksklusif) atau prompt TTY interaktif; jangan menulis password di argumen CLI. Pada `APP_ENV=production` non-interaktif, `--force` wajib. Tidak ada opsi `--branch-code`; idempotensi cabang memakai `(company_id, name)`.
 - [ ] Periksa ringkasan `--json` (tanpa rahasia): Currency, Company (`is_default=true`), setting `company_name` (fill-if-empty), Branch, Warehouse, `AccountingBook` statutory, FiscalYear open, CoaVersion aktif + preset akun industri tanpa jurnal pembukaan, setting akun fill-if-empty (termasuk `39900` clearing dan akun pajak), TaxGroup/TaxRule company-scoped (kecuali `--skip-tax-rules`), User + Employee + Employment aktif (`is_current=true`), dan seluruh permission tersinkron ke admin pertama.
+- [ ] Bootstrap juga mengisi data acuan berikut selama tabelnya masih kosong. Menjalankan ulang tidak menimpa penyesuaian perusahaan:
+
+    | Data acuan                              | Isi                                                                                                                          |
+    | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+    | Satuan dan jenis cuti                   | 20 satuan umum dan 5 jenis cuti                                                                                              |
+    | Tarif penggajian                        | BPJS (termasuk batas upah Jaminan Pensiun Rp11.086.300 sejak 1 Maret 2026), PPh 21 (TER, Pasal 17, PTKP), dan pengali lembur |
+    | Komponen gaji                           | 9 komponen standar, termasuk Gaji Pokok                                                                                      |
+    | Pipeline permintaan & pesanan pembelian | `pr_lifecycle` dan `po_lifecycle`                                                                                            |
+    | Alur persetujuan                        | Satu langkah oleh administrator pertama untuk permintaan pembelian, pesanan pembelian, dan penggajian                        |
+
 - [ ] Verifikasi guard: nama placeholder (`PT. Default Company`, `demo`, `sample`, `dummy`, `contoh`, dll.) ditolak, instalasi yang sudah memiliki pengguna lain ditolak, dan email akun demo bawaan memunculkan peringatan.
 
 ## 4. Logo Perusahaan & Pengaturan Wajib
@@ -81,6 +91,12 @@ Berkas terkait:
 - [ ] Verifikasi profil perusahaan: nama legal, NPWP, mata uang dasar, cabang, gudang, tahun fiskal terbuka, CoaVersion aktif, dan aturan pajak company-scoped.
 - [ ] Tinjau pengguna, role, dan permission; lengkapi pengaturan wajib lain (SMTP/notifikasi, backup bucket, profil `assistant` bila dipakai).
 - [ ] Bila bootstrap dijalankan dengan `--skip-tax-rules`, buat aturan pajak manual sebelum sign-off.
+- [ ] Isi data yang berbeda di setiap perusahaan dan sengaja tidak dibuatkan bootstrap: departemen, jabatan, serta kategori pelanggan, pemasok, dan produk. Formulir karyawan, pelanggan, pemasok, dan produk membutuhkannya.
+- [ ] Tinjau penyetuju di **Alur Persetujuan** (`/approval-flows`). Administrator pertama menjadi penyetuju semua alur bawaan.
+- [ ] Tunjuk penyetuju penggajian yang ditempatkan di **cabang lain** dari karyawan yang digaji, dan yang tidak mengajukan penggajiannya. Pengaju dan semua penerima gaji di sebuah payroll run tidak boleh menyetujuinya, dan semua karyawan aktif di cabang itu ikut dihitung. Bila perusahaan hanya punya satu cabang, buat cabang tersendiri untuk penyetuju, mis. "Kantor Direksi".
+- [ ] Isi gaji di formulir atau impor karyawan; nilainya otomatis menjadi komponen Gaji Pokok. Isi juga profil HR untuk **semua** karyawan aktif di cabang, termasuk administrator, karena perhitungan ditolak bila ada satu saja yang belum terisi.
+- [ ] Siapkan pengguna kedua dengan izin `supplier_bill.approve_match_variance`. Tagihan pemasok untuk barang yang ditautkan ke pesanan pembelian dari layar selalu menunggu persetujuan selisih, karena formulirnya belum mencatat baris pesanan, dan pembuat tagihan tidak bisa menyetujuinya sendiri. Bila belum ada pengguna kedua, kosongkan pesanan pembelian di tagihan, pilih penerimaan barangnya, dan pakai akun `21150`.
+- [ ] Baris pesanan penjualan yang tidak memilih akun memakai akun `41000` saat dikonfirmasi. Bila akun itu diganti atau dijadikan akun induk, akun pendapatan wajib dipilih di setiap baris.
 
 ## 5. Migrasi Cutover (Unduh CSV/XLSX & Paket ZIP, Referensi, Staging, Rekonsiliasi Dry-Run, Commit)
 
@@ -101,23 +117,28 @@ Berkas terkait:
 - [ ] Klik **Commit cutover** (izin `data_migration.commit`), tunggu status **Sudah di-commit**, lalu verifikasi jurnal saldo awal dan master hasil migrasi.
 - [ ] Siapkan rencana rollback cutover dua tingkat (izin `data_migration.rollback`) sebelum periode ditutup.
 
-## 6. Sign-Off `Go-Live Readiness` (Seluruh 8 Cek)
+## 6. Sign-Off `Go-Live Readiness` (Seluruh 13 Cek)
 
 - [ ] Buka halaman Kesehatan Sistem / Go-Live Readiness (`/system-health`). Pahami status keseluruhan: `ready` bila semua cek `ok`, `attention` bila ada `warning` tanpa `failed`, dan `blocked` bila ada `failed`.
 
-| Kode cek                  | Scope        | Ekspektasi setelah bootstrap          | Arti status                                                                                                                                                                             |
-| ------------------------- | ------------ | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `company_profile`         | company      | `failed` → `ok` setelah logo diunggah | `failed` bila nama placeholder/kosong, `tax_id` kosong, mata uang dasar kosong, atau logo belum ada                                                                                     |
-| `branches_and_warehouses` | company      | `ok`                                  | `ok` bila minimal ada satu cabang dan satu gudang; selain itu `failed`                                                                                                                  |
-| `tax_rules`               | company      | `ok`                                  | `ok` bila ada aturan pajak aktif company-scoped; `failed` bila kosong (mis. `--skip-tax-rules`)                                                                                         |
-| `cutover_migration`       | company      | `warning`                             | `ok` bila ada batch cutover berstatus committed; `warning` bila belum dipakai atau batch belum committed (opsional)                                                                     |
-| `fiscal_year`             | installation | `ok`                                  | `ok` bila tahun fiskal `open` mencakup tanggal hari ini; `failed` bila tidak ada                                                                                                        |
-| `coa_structure`           | installation | `ok`                                  | `ok` bila CoaVersion aktif memiliki akun daun postable; `failed` bila tidak ada                                                                                                         |
-| `default_credentials`     | installation | `ok`                                  | `warning` bila akun demo bawaan masih memakai password `password`; `ok` bila tidak                                                                                                      |
-| `operational_health`      | installation | `ok`                                  | `ok` bila hasil tersimpan `backup`, `queue`, `scheduler`, dan `production_config` semuanya `ok`; `warning` bila belum pernah dicek/hilang/warning; `failed` bila ada `failed`/`crashed` |
+| Kode cek                  | Scope        | Ekspektasi setelah bootstrap          | Arti status                                                                                                                                                                                 |
+| ------------------------- | ------------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `company_profile`         | company      | `failed` → `ok` setelah logo diunggah | `failed` bila nama placeholder/kosong, `tax_id` kosong, mata uang dasar kosong, atau logo belum ada                                                                                         |
+| `branches_and_warehouses` | company      | `ok`                                  | `ok` bila minimal ada satu cabang dan satu gudang; selain itu `failed`                                                                                                                      |
+| `tax_rules`               | company      | `ok`                                  | `ok` bila ada aturan pajak aktif company-scoped; `failed` bila kosong (mis. `--skip-tax-rules`)                                                                                             |
+| `cutover_migration`       | company      | `warning`                             | `ok` bila ada batch cutover berstatus committed; `warning` bila belum dipakai atau batch belum committed (opsional)                                                                         |
+| `payroll_approval`        | company      | `ok`                                  | `failed` bila belum ada alur persetujuan penggajian aktif; `warning` bila penyetujunya digaji di cabang yang sama dengan karyawan lain, sehingga penggajian cabang itu tidak bisa disetujui |
+| `fiscal_year`             | installation | `ok`                                  | `ok` bila tahun fiskal `open` mencakup tanggal hari ini; `failed` bila tidak ada                                                                                                            |
+| `coa_structure`           | installation | `ok`                                  | `ok` bila CoaVersion aktif memiliki akun daun postable; `failed` bila tidak ada                                                                                                             |
+| `sales_revenue_account`   | installation | `ok`                                  | `ok` bila akun pendapatan bawaan `41000` ada di COA aktif dan bukan akun induk; `failed` bila tidak                                                                                         |
+| `purchase_approval`       | installation | `ok`                                  | `ok` bila permintaan dan pesanan pembelian sama-sama punya pipeline dan alur persetujuan aktif; selain itu `failed`                                                                         |
+| `payroll_rates`           | installation | `ok`                                  | `ok` bila tarif BPJS (JKN, JHT, JP, JKM, dan minimal satu tingkat JKK), PTKP, TER, dan Pasal 17 berlaku hari ini; selain itu `failed`                                                       |
+| `reference_data`          | installation | `ok`                                  | `ok` bila satuan, jenis cuti, komponen gaji, dan tarif lembur sudah terisi; `failed` bila salah satunya kosong                                                                              |
+| `default_credentials`     | installation | `ok`                                  | `warning` bila akun demo bawaan masih memakai password `password`; `ok` bila tidak                                                                                                          |
+| `operational_health`      | installation | `ok`                                  | `ok` bila hasil tersimpan `backup`, `queue`, `scheduler`, dan `production_config` semuanya `ok`; `warning` bila belum pernah dicek/hilang/warning; `failed` bila ada `failed`/`crashed`     |
 
-- [ ] Konfirmasi urutan transisi: setelah bootstrap → `blocked` (`company_profile` failed, `cutover_migration` warning, sisanya `ok`); setelah logo diunggah → `attention`; setelah cutover di-commit → `ready` (8/8 `ok`).
-- [ ] Catat sign-off di tiket operasi: tanggal, penanggung jawab, status keseluruhan, skor (`x/8`), dan alasan bila ada `warning` yang diterima (mis. cutover tidak dipakai).
+- [ ] Konfirmasi urutan transisi: setelah bootstrap → `blocked` (`company_profile` failed, `cutover_migration` warning, sisanya `ok`); setelah logo diunggah → `attention`; setelah cutover di-commit → `ready` (13/13 `ok`). `payroll_approval` berubah menjadi `warning` begitu karyawan lain ditempatkan di cabang penyetuju, dan kembali `ok` setelah penyetujunya ditunjuk dari cabang lain.
+- [ ] Catat sign-off di tiket operasi: tanggal, penanggung jawab, status keseluruhan, skor (`x/13`), dan alasan bila ada `warning` yang diterima (mis. cutover tidak dipakai).
 - [ ] Opsional, aktifkan webhook peringatan HTTPS eksternal lewat env `SYSTEM_HEALTH_ALERT_WEBHOOK_URL`, `SYSTEM_HEALTH_ALERT_WEBHOOK_SECRET`, dan `SYSTEM_HEALTH_ALERT_WEBHOOK_TIMEOUT_SECONDS` (default `10`, rentang `1–10`). URL wajib publik, berskema `HTTPS`, port `443`, tanpa kredensial; guard SSRF menolak loopback, RFC1918, link-local/metadata cloud, dan port lain. Webhook status komponen dikirim saat transisi status melalui antrean `default`; kegagalan backup terjadwal juga mengirim event `system_health.backup.failed` bila URL dan secret diisi (lihat [panduan upgrade v3.4 → v3.5](../upgrade/v3.4-to-v3.5.md)); kegagalannya tidak menghalangi notifikasi in-app/email. Cek backup memakai nama `backup`. Verifikasi tanda tangan HMAC-SHA256 `X-ERP-Signature` di penerima; contoh PHP ada di [panduan kesehatan sistem](../user-guide-system-health.md).
 - [ ] Pasang monitor eksternal di luar server ERP (mis. Uptime Kuma) yang memeriksa `/up` secara berkala dan mengirim peringatan bila aplikasi tidak merespons; webhook kesehatan sistem tidak dapat mengirim peringatan bila aplikasi, antrean, scheduler, atau MariaDB mati.
 

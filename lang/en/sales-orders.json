@@ -1,0 +1,3 @@
+{
+    "sales_orders.revenue_account_missing": "Set a revenue account on every line before confirming. The default account :code is not in the active chart of accounts."
+}
