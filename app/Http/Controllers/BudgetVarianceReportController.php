@@ -21,9 +21,9 @@ class BudgetVarianceReportController extends Controller
 
     public function index(BudgetVarianceReportRequest $request): JsonResponse
     {
-        $budget = Budget::with('lines.account')->findOrFail($request->validated('budget_id'));
+        $budget = $this->selectedBudget($request);
 
-        $varianceData = $this->varianceService->calculateVariance($budget, $this->activeCompanyId($request));
+        $varianceData = $this->varianceService->calculateVariance($budget);
         $summary = $this->varianceService->calculateSummary($varianceData);
 
         if ($request->filled('status')) {
@@ -47,8 +47,7 @@ class BudgetVarianceReportController extends Controller
 
     public function export(BudgetVarianceReportRequest $request): JsonResponse
     {
-        $budget = Budget::with('lines.account')->findOrFail($request->validated('budget_id'));
-        $varianceData = $this->varianceService->calculateVariance($budget, $this->activeCompanyId($request));
+        $varianceData = $this->varianceService->calculateVariance($this->selectedBudget($request));
 
         $filename = 'budget_variance_' . now()->format('Y-m-d_H-i-s') . '_' . Str::ulid() . '.xlsx';
         $filePath = 'exports/' . $filename;
@@ -59,5 +58,13 @@ class BudgetVarianceReportController extends Controller
             'url' => ExportStorage::url($filePath),
             'filename' => $filename,
         ]);
+    }
+
+    private function selectedBudget(BudgetVarianceReportRequest $request): Budget
+    {
+        $budget = Budget::with('lines.account')->findOrFail($request->validated('budget_id'));
+        $this->abortUnlessCompanyInScope($request, $budget->company_id);
+
+        return $budget;
     }
 }

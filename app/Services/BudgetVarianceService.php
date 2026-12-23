@@ -14,21 +14,20 @@ class BudgetVarianceService
     /**
      * Calculate variance for all lines in a budget.
      *
-     * Anggaran tidak punya kolom perusahaan maupun cabang, jadi hanya realisasi yang dibatasi ke
-     * $companyId (null = tanpa batasan).
+     * Realisasi dihitung dari seluruh cabang perusahaan pemilik anggaran.
      */
-    public function calculateVariance(Budget $budget, ?int $companyId = null): Collection
+    public function calculateVariance(Budget $budget): Collection
     {
         $budget->loadMissing('lines.account');
 
-        return $budget->lines->map(function (BudgetLine $line) use ($companyId) {
+        return $budget->lines->map(function (BudgetLine $line) use ($budget) {
             $actual = $this->getActualForAccountPeriod(
                 $line->account_id,
                 $line->period_start,
                 $line->period_end,
-                $line->budget->fiscal_year_id,
+                $budget->fiscal_year_id,
                 $line->account->type,
-                $companyId,
+                $budget->company_id,
             );
 
             $allocated = (float) $line->allocated_amount;
@@ -98,7 +97,7 @@ class BudgetVarianceService
         Carbon $periodEnd,
         int $fiscalYearId,
         string $accountType,
-        ?int $companyId,
+        int $companyId,
     ): float {
         $query = DB::table('journal_entry_lines')
             ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')

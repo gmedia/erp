@@ -6,6 +6,11 @@ Modul **Anggaran** mencatat rencana anggaran per akun beserta rincian periode. S
 memiliki tahun fiskal, jenis anggaran, status, dan satu atau lebih baris alokasi. Total nilai
 anggaran dihitung otomatis dari jumlah seluruh baris.
 
+Setiap anggaran milik satu perusahaan, yaitu perusahaan yang aktif saat anggaran dibuat. Daftar,
+ekspor, dan Laporan Selisih Anggaran hanya memuat anggaran perusahaan aktif. Untuk melihat anggaran
+perusahaan lain, ganti perusahaan aktif di bagian atas halaman (memerlukan izin
+`view_all_companies`).
+
 Anggaran menjalani alur status **Draf → Disetujui → Terkunci**:
 
 - **Draf**: masih dapat diubah, dihapus, dan diajukan untuk disetujui.
@@ -138,9 +143,9 @@ Arti status varians:
 Rumus varians: `(Allocated - Actual) / Allocated × 100`. Bila alokasi nol, nilai varians
 ditampilkan sebagai `-`.
 
-Realisasi diambil dari baris jurnal berstatus **posted** pada tahun fiskal anggaran dan di dalam
-rentang periode baris. Untuk akun beban dan aset, realisasi dihitung `debit - credit`; untuk akun
-pendapatan, kewajiban, dan ekuitas dihitung `credit - debit`.
+Realisasi diambil dari baris jurnal berstatus **posted** milik perusahaan pemilik anggaran, pada
+tahun fiskal anggaran dan di dalam rentang periode baris. Untuk akun beban dan aset, realisasi
+dihitung `debit - credit`; untuk akun pendapatan, kewajiban, dan ekuitas dihitung `credit - debit`.
 
 Klik **Ekspor** pada laporan untuk mengunduh hasil dalam file Excel. Nama file diawali
 `budget_variance_`. Kolom sama dengan tabel, dan `Variance %` ditulis sebagai angka skala 0–100.

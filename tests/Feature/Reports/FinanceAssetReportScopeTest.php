@@ -362,17 +362,23 @@ test('asset register can be sorted by a related column for a user tied to one br
     expect(farsList('asset-register', ['sort_by' => $sortBy])['codes'])->toBe(['FARS-A']);
 })->with(['location', 'supplier']);
 
-test('budget variance only counts actuals of the active company and keeps the budget visible', function () {
+test('budget variance only counts actuals of the company that owns the budget', function () {
     $branchA = Branch::factory()->create();
     $otherBranchA = Branch::factory()->create();
     $companyB = Company::factory()->create();
     $fiscalYear = FiscalYear::factory()->create();
     $account = Account::factory()->create(['type' => 'expense']);
-    $budget = Budget::factory()->create(['fiscal_year_id' => $fiscalYear->id]);
-    BudgetLine::factory()->create([
-        'budget_id' => $budget->id, 'account_id' => $account->id, 'allocated_amount' => 1000000,
-        'period_start' => '2026-01-01', 'period_end' => '2026-01-31',
-    ]);
+    $budget = function (int $companyId, int $allocated) use ($fiscalYear, $account): Budget {
+        $budget = Budget::factory()->create(['company_id' => $companyId, 'fiscal_year_id' => $fiscalYear->id]);
+        BudgetLine::factory()->create([
+            'budget_id' => $budget->id, 'account_id' => $account->id, 'allocated_amount' => $allocated,
+            'period_start' => '2026-01-01', 'period_end' => '2026-01-31',
+        ]);
+
+        return $budget;
+    };
+    $budgetA = $budget($branchA->company_id, 1000000);
+    $budgetB = $budget($companyB->id, 2000000);
 
     foreach ([[$otherBranchA->company_id, $otherBranchA->id, 100000], [$companyB->id, null, 700000]] as [$companyId, $branchId, $amount]) {
         $entry = JournalEntry::factory()->create([
@@ -383,21 +389,20 @@ test('budget variance only counts actuals of the active company and keeps the bu
     }
 
     $path = '/api/reports/budget-variance';
-    $payload = ['budget_id' => $budget->id];
 
     // Anggaran tidak punya cabang, jadi pengguna satu cabang tetap melihat realisasi seluruh perusahaannya.
     farsActingAs('budget_variance_report', $branchA);
-    $own = getJson($path . '?' . http_build_query($payload))->assertOk();
+    $own = getJson($path . '?budget_id=' . $budgetA->id)->assertOk();
     expect($own->json('data.*.allocated'))->toEqual([1000000])
         ->and($own->json('data.*.actual'))->toEqual([100000])
         ->and($own->json('summary.total_actual'))->toEqual(100000)
-        ->and(farsExportColumn($path, 'Actual', $payload))->toEqual([100000]);
+        ->and(farsExportColumn($path, 'Actual', ['budget_id' => $budgetA->id]))->toEqual([100000]);
 
     farsActingAs('budget_variance_report', extraPermissions: ['view_all_companies']);
     $headers = ['X-Company-Id' => (string) $companyB->id];
-    $other = getJson($path . '?' . http_build_query($payload), $headers)->assertOk();
-    expect($other->json('data.*.allocated'))->toEqual([1000000])
+    $other = getJson($path . '?budget_id=' . $budgetB->id, $headers)->assertOk();
+    expect($other->json('data.*.allocated'))->toEqual([2000000])
         ->and($other->json('data.*.actual'))->toEqual([700000])
         ->and($other->json('summary.total_actual'))->toEqual(700000)
-        ->and(farsExportColumn($path, 'Actual', $payload, $headers))->toEqual([700000]);
+        ->and(farsExportColumn($path, 'Actual', ['budget_id' => $budgetB->id], $headers))->toEqual([700000]);
 });
