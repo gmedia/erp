@@ -36,7 +36,7 @@ class AssetImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
     protected $employees;
     protected $suppliers;
 
-    public function __construct(private readonly ?int $companyId = null)
+    public function __construct(private readonly int $companyId)
     {
         ['categories' => $this->categories,
             'models' => $this->models,
@@ -89,18 +89,14 @@ class AssetImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
                 $this->lookupConfig($this->suppliers, 'supplier', 'Supplier', 'supplier_id'),
             ],
             function (array $rowData, array $resolvedLookups): void {
-                // Kunci unik `asset_code` global: aset milik perusahaan lain tidak pernah ditimpa.
-                $this->assertExistingInCompany(
-                    Asset::query()->where('asset_code', $rowData['asset_code'])->first(['id', 'company_id']),
-                    $this->companyId,
-                    'asset_code',
-                    (string) $rowData['asset_code'],
-                );
+                // Kode aset bisa sama di beberapa perusahaan: hanya aset perusahaan ini yang boleh ditimpa.
+                $assets = Asset::query();
+                CompanyQueryScope::apply($assets, $this->companyId);
 
-                Asset::updateOrCreate(
+                $assets->updateOrCreate(
                     ['asset_code' => $rowData['asset_code']],
                     [
-                        ...($this->companyId !== null ? ['company_id' => $this->companyId] : []),
+                        'company_id' => $this->companyId,
                         'name' => $rowData['name'],
                         'asset_category_id' => $resolvedLookups['category_id'],
                         'asset_model_id' => $resolvedLookups['model_id'],
@@ -137,10 +133,6 @@ class AssetImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
      */
     private function scopeEmployees($query): void
     {
-        if ($this->companyId === null) {
-            return;
-        }
-
         // Karyawan belum berpenempatan (belum terikat perusahaan mana pun) tetap dapat dirujuk.
         $query->where(fn ($inner) => $inner
             ->whereHas('employments', fn ($employment) => $employment->where('company_id', $this->companyId))

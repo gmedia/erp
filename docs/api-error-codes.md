@@ -397,6 +397,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `company.has_bom_routings` | 422 | `DELETE /api/companies/{company}` | This company still has BOM routings and cannot be deleted. |
 | `company.has_depreciation_runs` | 422 | `DELETE /api/companies/{company}` | This company still has asset depreciation runs and cannot be deleted. |
 | `company.has_budgets` | 422 | `DELETE /api/companies/{company}` | This company still has budgets and cannot be deleted. |
+| `company.has_master_data` | 422 | `DELETE /api/companies/{company}` | This company still has products, assets, customers, suppliers, or tax groups and cannot be deleted. |
 | `asset_movements.asset_deleted` | 422 | `DELETE /api/asset-movements/{asset_movement}` (asetnya sudah dihapus) | The asset of this movement has been deleted, so its history cannot be deleted. |
 | `branch.has_work_centers` | 422 | `DELETE /api/branches/{branch}` | This branch still has work centers and cannot be deleted. |
 | `branch.has_shift_patterns` | 422 | `DELETE /api/branches/{branch}` | This branch still has shift patterns and cannot be deleted. |

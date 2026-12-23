@@ -73,8 +73,8 @@ Jenis, Kategori, Satuan, Harga Pokok, Harga Jual, Status, dan Dibuat Pada.
 
 ## Aturan & validasi penting
 
-- **Kode** wajib, maksimal 255 karakter, dan unik di seluruh produk. Formulir menolak kode kurang
-  dari 2 karakter.
+- **Kode** wajib, maksimal 255 karakter, dan unik di dalam satu perusahaan. Kode produk bersama
+  (tanpa perusahaan) tidak boleh dipakai produk lain. Formulir menolak kode kurang dari 2 karakter.
 - **Nama** wajib, maksimal 255 karakter, dan minimal 2 karakter di formulir.
 - **Kategori** dan **Satuan** wajib dipilih dan harus sudah terdaftar.
 - **Cabang** opsional; bila dipilih, cabang harus ada.

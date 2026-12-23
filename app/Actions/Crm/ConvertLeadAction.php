@@ -9,6 +9,7 @@ use App\Models\CrmLead;
 use App\Models\CrmOpportunity;
 use App\Models\Customer;
 use App\Models\CustomerCategory;
+use App\Support\Company\CompanyQueryScope;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Support\Carbon;
 
@@ -19,8 +20,8 @@ use Illuminate\Support\Carbon;
  * ditolak 422 sebelum ada efek samping apa pun.
  *
  * Pelanggan: memakai `existing_customer_id` bila diberikan (harus satu cabang dengan lead),
- * atau membuat pelanggan baru. `customers.email` unik dan wajib, sehingga pembuatan baru
- * memerlukan email lead dan menolak email yang sudah dipakai pelanggan lain.
+ * atau membuat pelanggan baru. `customers.email` wajib dan unik di dalam satu perusahaan, sehingga pembuatan baru
+ * memerlukan email lead dan menolak email yang sudah dipakai pelanggan lain di perusahaan yang sama.
  */
 class ConvertLeadAction
 {
@@ -110,7 +111,12 @@ class ConvertLeadAction
             throw ApiErrorException::translated(422, 'crm.lead_email_required', 'crm.lead_email_required');
         }
 
-        if (Customer::query()->where('email', $lead->email)->exists()) {
+        $customer = new Customer(['branch_id' => $lead->branch_id]);
+        $companyId = Customer::resolveCompanyIdFor($customer);
+        $sameEmail = Customer::query()->where('email', $lead->email);
+        CompanyQueryScope::apply($sameEmail, $companyId);
+
+        if ($sameEmail->exists()) {
             throw ApiErrorException::translated(422, 'crm.customer_email_taken', 'crm.customer_email_taken');
         }
 
@@ -120,16 +126,18 @@ class ConvertLeadAction
             throw ApiErrorException::translated(422, 'crm.customer_category_missing', 'crm.customer_category_missing');
         }
 
-        return Customer::query()->create([
+        $customer->fill([
+            'company_id' => $companyId,
             'name' => $lead->company_name,
             'email' => $lead->email,
             'phone' => $lead->phone !== null ? mb_substr($lead->phone, 0, 20) : null,
             'address' => $lead->address ?? '-',
-            'branch_id' => $lead->branch_id,
             'category_id' => $categoryId,
             'status' => 'active',
             'notes' => $lead->notes,
-        ]);
+        ])->save();
+
+        return $customer;
     }
 
     /**

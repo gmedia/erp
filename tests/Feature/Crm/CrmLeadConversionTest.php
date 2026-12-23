@@ -515,6 +515,20 @@ describe('Konversi lead', function () {
             ->assertJsonPath('error_code', 'crm.customer_email_taken');
     });
 
+    it('membuat pelanggan baru bila email hanya dipakai pelanggan perusahaan lain', function () {
+        $lead = CrmLead::factory()->create(['status' => CrmLead::STATUS_QUALIFIED, 'email' => 'dipakai@example.com']);
+        $foreign = Customer::factory()->create(['email' => 'dipakai@example.com', 'company_id' => Company::factory()->create()->id]);
+        crmCategory();
+        Sanctum::actingAs(crmFullAccessUser());
+
+        postJson("/api/crm-leads/{$lead->ulid}/convert", [])->assertSuccessful();
+
+        $customer = Customer::query()->findOrFail($lead->fresh()->converted_customer_id);
+        expect($customer->id)->not->toBe($foreign->id)
+            ->and($customer->email)->toBe('dipakai@example.com')
+            ->and($customer->company_id)->toBe($lead->branch->company_id);
+    });
+
     it('menolak konversi tanpa kategori pelanggan dengan 422 crm.customer_category_missing', function () {
         $lead = CrmLead::factory()->create(['status' => CrmLead::STATUS_QUALIFIED, 'email' => 'tanpa-kategori@example.com']);
         CustomerCategory::query()->delete();

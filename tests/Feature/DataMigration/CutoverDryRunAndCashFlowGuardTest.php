@@ -26,6 +26,7 @@ use App\Services\DataMigration\MigrationPresetRegistry;
 use App\Services\FinancialReportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 use Tests\Traits\CreatesBranchScopedUser;
@@ -1113,7 +1114,7 @@ describe('dry-run row validation per entity', function () {
 
     it('validates customer rows for names, branches, duplicate codes and duplicate emails', function () {
         $world = cdryWorld();
-        Customer::factory()->create(['email' => 'sudah.ada@example.com']);
+        Customer::factory()->create(['email' => 'sudah.ada@example.com', 'company_id' => $world['company']->id]);
 
         $batch = cdryBatch($world, MigrationPresetRegistry::ENTITY_CUSTOMERS, [
             ['customer_code' => 'CUST-201'],
@@ -1149,7 +1150,7 @@ describe('dry-run row validation per entity', function () {
 
     it('validates supplier and product rows against existing master data', function () {
         $world = cdryWorld();
-        Supplier::factory()->create(['email' => 'pemasok.ada@example.com']);
+        Supplier::factory()->create(['email' => 'pemasok.ada@example.com', 'company_id' => $world['company']->id]);
 
         $suppliers = cdryBatch($world, MigrationPresetRegistry::ENTITY_SUPPLIERS, [
             ['name' => 'CV Tanpa Kode'],
@@ -1185,6 +1186,33 @@ describe('dry-run row validation per entity', function () {
             ])
             ->and($data['batches'][1]['master_readiness']['duplicate_codes'])->toBe(['PRD-001'])
             ->and($data['commit_ready'])->toBeFalse();
+    });
+
+    it('accepts codes and emails used by another company but rejects the code of a shared product', function () {
+        $world = cdryWorld();
+        $other = Company::factory()->create();
+        Customer::factory()->create(['email' => 'pembelian@perusahaan.contoh', 'company_id' => $other->id]);
+        Supplier::factory()->create(['email' => 'penjualan@perusahaan.contoh', 'company_id' => $other->id]);
+        Product::factory()->create(['code' => 'PRD-501', 'company_id' => $other->id, 'branch_id' => null]);
+        $shared = Product::factory()->create(['code' => 'PRD-502', 'branch_id' => null]);
+        DB::table('products')->where('id', $shared->id)->update(['company_id' => null]);
+
+        $ulids = array_map(fn (string $type, array $rows): string => cdryBatch($world, $type, $rows, ['cutover_date' => '2026-01-01'])->ulid, [
+            MigrationPresetRegistry::ENTITY_CUSTOMERS,
+            MigrationPresetRegistry::ENTITY_SUPPLIERS,
+            MigrationPresetRegistry::ENTITY_PRODUCTS,
+        ], [
+            [['customer_code' => 'CUST-501', 'name' => 'PT Cahaya Nusantara', 'email' => 'pembelian@perusahaan.contoh']],
+            [['supplier_code' => 'SUP-501', 'name' => 'CV Sumber Makmur', 'email' => 'penjualan@perusahaan.contoh']],
+            [['product_code' => 'PRD-501', 'name' => 'Meja Kerja'], ['product_code' => 'PRD-502', 'name' => 'Kursi Kerja']],
+        ]);
+        Sanctum::actingAs($world['user']);
+
+        $batches = postJson('/api/data-migration/reconcile-dry-run', ['batch_ulids' => $ulids])->assertOk()->json('data.batches');
+
+        expect($batches[0]['errors'])->toBe([])
+            ->and($batches[1]['errors'])->toBe([])
+            ->and($batches[2]['master_readiness']['duplicate_codes'])->toBe(['PRD-502']);
     });
 
     it('surfaces staged validation errors and defaults the message for rows flagged invalid', function (string $entityType) {

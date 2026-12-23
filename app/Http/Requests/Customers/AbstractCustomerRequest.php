@@ -3,13 +3,15 @@
 namespace App\Http\Requests\Customers;
 
 use App\Http\Requests\AuthorizedFormRequest;
+use App\Http\Requests\Concerns\HasCompanyUniqueRules;
 use App\Http\Requests\Concerns\HasSometimesStringRules;
 use App\Http\Requests\Concerns\ValidatesCustomFields;
 use App\Http\Requests\Concerns\ValidatesPartyTaxIdentity;
-use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Unique;
 
 abstract class AbstractCustomerRequest extends AuthorizedFormRequest
 {
+    use HasCompanyUniqueRules;
     use HasSometimesStringRules;
     use ValidatesCustomFields;
     use ValidatesPartyTaxIdentity;
@@ -41,19 +43,15 @@ abstract class AbstractCustomerRequest extends AuthorizedFormRequest
     abstract protected function usesSometimes(): bool;
 
     /**
-     * @return array<int, string|Rule>|string
+     * @return array<int, string|Unique>
      */
-    private function emailRules(): array|string
+    private function emailRules(): array
     {
-        if (! $this->usesSometimes()) {
-            return 'required|email|unique:customers,email';
-        }
-
         return [
-            'sometimes',
+            ...($this->usesSometimes() ? ['sometimes'] : []),
             'required',
             'email',
-            Rule::unique('customers', 'email')->ignore($this->route('customer')),
+            $this->uniqueWithinCompany('customers', 'email', $this->route('customer')),
         ];
     }
 }

@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use Illuminate\Validation\Rules\Unique;
+
 abstract class SimpleCrudUpdateRequest extends SimpleCrudNameRequest
 {
     public function rules(): array
@@ -12,8 +14,16 @@ abstract class SimpleCrudUpdateRequest extends SimpleCrudNameRequest
                 'required',
                 'string',
                 'max:255',
-                'unique:' . $this->modelTable() . ',name,' . $this->routeResourceId(),
+                $this->uniqueNameRule(),
             ],
         ];
+    }
+
+    /**
+     * Nama unik di semua perusahaan. Modul yang datanya milik satu perusahaan meng-override ini.
+     */
+    protected function uniqueNameRule(): string|Unique
+    {
+        return 'unique:' . $this->modelTable() . ',name,' . $this->routeResourceId();
     }
 }

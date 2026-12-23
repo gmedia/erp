@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Requests\Customers\StoreCustomerRequest;
+use Illuminate\Validation\Rules\Unique;
 
 uses()->group('customers');
 
@@ -10,11 +11,14 @@ test('authorize returns true', function () {
 });
 
 test('rules returns correct validation rules', function () {
-    $request = new StoreCustomerRequest;
+    $rules = (new StoreCustomerRequest)->rules();
+    $uniqueEmail = array_pop($rules['email']);
 
-    expect($request->rules())->toBe([
+    expect($uniqueEmail)->toBeInstanceOf(Unique::class)
+        ->and((string) $uniqueEmail)->toBe('unique:customers,email,NULL,id');
+    expect($rules)->toBe([
         'name' => 'required|string|max:255',
-        'email' => 'required|email|unique:customers,email',
+        'email' => ['required', 'email'],
         'phone' => 'nullable|string|max:20',
         'address' => 'nullable|string',
         'branch_id' => 'required|exists:branches,id',

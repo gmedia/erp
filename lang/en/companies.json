@@ -1,0 +1,3 @@
+{
+    "company.cannot_delete_has_master_data": "This company still has products, assets, customers, suppliers, or tax groups and cannot be deleted."
+}

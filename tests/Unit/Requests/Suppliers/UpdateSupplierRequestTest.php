@@ -3,7 +3,7 @@
 use App\Http\Requests\Suppliers\UpdateSupplierRequest;
 use App\Models\Supplier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Unique;
 
 uses(RefreshDatabase::class)->group('suppliers');
 
@@ -31,12 +31,16 @@ test('rules returns correct validation rules', function () {
         };
     });
 
-    expect($request->rules())->toEqual([
+    $rules = $request->rules();
+    $uniqueEmail = array_pop($rules['email']);
+
+    expect($uniqueEmail)->toBeInstanceOf(Unique::class)
+        ->and((string) $uniqueEmail)->toBe('unique:suppliers,email,"' . $supplier->id . '",id');
+    expect($rules)->toEqual([
         'name' => 'sometimes|required|string|max:255',
         'email' => [
             'nullable',
             'email',
-            Rule::unique('suppliers', 'email')->ignore($supplier->id),
         ],
         'phone' => 'nullable|string|max:20',
         'address' => 'nullable|string',

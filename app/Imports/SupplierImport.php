@@ -23,7 +23,7 @@ class SupplierImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
     protected $categories;
     protected $branches;
 
-    public function __construct(private readonly ?int $companyId = null)
+    public function __construct(private readonly int $companyId)
     {
         ['categories' => $this->categories,
             'branches' => $this->branches] = $this->preloadLookupMaps([
@@ -61,25 +61,14 @@ class SupplierImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
                 ],
             ],
             function (array $rowData, array $resolvedLookups): void {
-                $match = $this->matchAttributes($rowData);
+                // Email dan nama bisa sama di beberapa perusahaan: hanya pemasok perusahaan ini yang boleh ditimpa.
+                $suppliers = Supplier::query();
+                CompanyQueryScope::apply($suppliers, $this->companyId);
 
-                if (isset($match['email'])) {
-                    // Kunci unik `email` global: pemasok milik perusahaan lain tidak pernah ditimpa.
-                    $this->assertExistingInCompany(
-                        Supplier::query()->where($match)->first(['id', 'company_id']),
-                        $this->companyId,
-                        'email',
-                        (string) $match['email'],
-                    );
-                } elseif ($this->companyId !== null) {
-                    // Nama tidak unik global: pencocokan hanya di dalam perusahaan aktif.
-                    $match['company_id'] = $this->companyId;
-                }
-
-                Supplier::updateOrCreate(
-                    $match,
+                $suppliers->updateOrCreate(
+                    $this->matchAttributes($rowData),
                     [
-                        ...($this->companyId !== null ? ['company_id' => $this->companyId] : []),
+                        'company_id' => $this->companyId,
                         'name' => $rowData['name'],
                         'email' => $rowData['email'] ?? null,
                         'phone' => $rowData['phone'] ?? null,
