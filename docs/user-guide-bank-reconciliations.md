@@ -27,7 +27,7 @@ Status rekonsiliasi:
 | Hapus | Tombol "Hapus" di kolom Aksi | Hapus rekonsiliasi (hanya status Sedang Berjalan) |
 | Ekspor | Tombol "Ekspor" di bilah alat | Ekspor daftar ke Excel |
 
-**Cabang:** Pengguna yang tercatat di satu cabang hanya melihat rekonsiliasi cabangnya, dan rekonsiliasi barunya selalu masuk ke cabang itu. Rekonsiliasi yang dibuat pemegang izin `view_all_branches` atau pengguna tanpa cabang berlaku untuk seluruh perusahaan, jadi hanya tampil bagi mereka.
+**Cabang:** Pengguna yang tercatat di satu cabang hanya melihat rekonsiliasi cabangnya, dan rekonsiliasi barunya selalu masuk ke cabang itu. Rekonsiliasi yang dibuat pemegang izin `view_all_branches` atau pengguna tanpa cabang berlaku untuk seluruh perusahaan, jadi hanya tampil bagi mereka. Transaksi internal yang ditawarkan dan dicocokkan otomatis juga mengikuti cabang pengguna: pengguna satu cabang hanya mendapat transaksi cabangnya.
 
 ## 1. Membuat Rekonsiliasi Bank Baru
 

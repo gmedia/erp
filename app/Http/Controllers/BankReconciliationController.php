@@ -173,8 +173,9 @@ class BankReconciliationController extends Controller
             ]);
         }
 
-        $itemsResult = $reconciliationItems->execute($bankReconciliation);
-        $statementResult = $statementLines->execute($bankReconciliation);
+        $branchId = $this->resolveBranchScope(null);
+        $itemsResult = $reconciliationItems->execute($bankReconciliation, $branchId);
+        $statementResult = $statementLines->execute($bankReconciliation, $branchId);
 
         return response()->json([
             'matched' => $itemsResult['matched'] + $statementResult['matched'],
@@ -215,7 +216,7 @@ class BankReconciliationController extends Controller
     public function unmatchedJournalLines(Request $request, BankReconciliation $bankReconciliation): JsonResponse
     {
         $search = $request->query('search');
-        $lines = (new GetUnmatchedJournalLinesAction)->execute($bankReconciliation, $search);
+        $lines = (new GetUnmatchedJournalLinesAction)->execute($bankReconciliation, $search, $this->resolveBranchScope(null));
 
         return response()->json(['data' => $lines]);
     }

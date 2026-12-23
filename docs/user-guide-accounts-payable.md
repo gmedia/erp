@@ -25,7 +25,8 @@ Tombol **Ekspor** pada daftar Tagihan Pemasok dan Pembayaran Utang memakai izin 
 masing-masing (`supplier_bill` / `ap_payment`), bukan izin akses terpisah.
 
 Pengguna yang tercatat di satu cabang hanya melihat tagihan dan pembayaran cabangnya. Dokumen barunya selalu masuk ke
-cabang itu. Pemegang izin `view_all_branches` dan pengguna tanpa cabang melihat semua cabang di perusahaannya.
+cabang itu, dan pembayarannya hanya bisa memakai tagihan cabang itu. Pemegang izin `view_all_branches` dan pengguna tanpa
+cabang melihat dan memakai semua cabang di perusahaannya.
 
 ## Menu & Navigasi
 

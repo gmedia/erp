@@ -13,10 +13,14 @@ use Illuminate\Support\Collection;
 class GetUnmatchedJournalLinesAction
 {
     /**
+     * @param  int|null  $branchId  cabang pengguna yang terikat satu cabang; null = semua cabang perusahaan
      * @return Collection<int, JournalEntryLine>
      */
-    public function execute(BankReconciliation $bankReconciliation, ?string $search = null): Collection
-    {
+    public function execute(
+        BankReconciliation $bankReconciliation,
+        ?string $search = null,
+        ?int $branchId = null,
+    ): Collection {
         $companyId = app(ReconciliationCompanyResolver::class)->resolve($bankReconciliation);
 
         $matchedLineIds = BankReconciliationItem::whereNotNull('journal_entry_line_id')
@@ -27,6 +31,7 @@ class GetUnmatchedJournalLinesAction
 
         $query = JournalEntryLine::query()
             ->where('journal_entry_lines.account_id', $bankReconciliation->account_id)
+            ->when($branchId !== null, fn ($query) => $query->forBranch($branchId))
             ->whereHas('journalEntry', function ($q) use ($bankReconciliation, $companyId): void {
                 $q->where('status', 'posted')
                     ->whereBetween('entry_date', [

@@ -10,9 +10,8 @@ use App\Actions\ArReceipts\SyncArReceiptAllocationsAction;
 use App\DTOs\ArReceipts\UpdateArReceiptData;
 use App\Http\Controllers\Concerns\CancelsPostedDocuments;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
+use App\Http\Controllers\Concerns\GuardsBranchReferences;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
-use App\Http\Controllers\Concerns\ResolvesBranchScope;
-use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\ArReceipts\ExportArReceiptRequest;
 use App\Http\Requests\ArReceipts\IndexArReceiptRequest;
@@ -33,9 +32,8 @@ class ArReceiptController extends Controller
 {
     use CancelsPostedDocuments;
     use DeletesOnlyDraftDocuments;
+    use GuardsBranchReferences;
     use LoadsResourceRelations;
-    use ResolvesBranchScope;
-    use ResolvesCompanyScope;
     use StoresItemsInTransaction;
 
     public function index(IndexArReceiptRequest $request, IndexArReceiptsAction $action): JsonResponse
@@ -240,6 +238,11 @@ class ArReceiptController extends Controller
             'customer', 'branch', 'fiscalYear', 'bankAccount',
             'creator', 'confirmer', 'allocations.customerInvoice',
         ];
+    }
+
+    protected function branchReferences(): array
+    {
+        return ['allocations.*.customer_invoice_id' => CustomerInvoice::class];
     }
 
     protected function payloadReferences(): array

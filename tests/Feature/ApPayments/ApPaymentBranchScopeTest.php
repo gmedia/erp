@@ -122,7 +122,7 @@ describe('AP Payment branch isolation', function () {
         $supplier = Supplier::factory()->create();
         $fiscalYear = FiscalYear::factory()->create();
         $bankAccount = Account::factory()->create(['type' => 'asset']);
-        $supplierBill = SupplierBill::factory()->confirmed()->create(['supplier_id' => $supplier->id]);
+        $supplierBill = SupplierBill::factory()->confirmed()->create(['supplier_id' => $supplier->id, 'branch_id' => $branchA->id]);
         $allocationAmount = (int) $supplierBill->grand_total;
 
         Sanctum::actingAs(makeApPaymentScopeUser($branchA->id, ['ap_payment.create']), ['*']);

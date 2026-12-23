@@ -11,9 +11,8 @@ use App\DTOs\CreditNotes\UpdateCreditNoteData;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\CancelsPostedDocuments;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
+use App\Http\Controllers\Concerns\GuardsBranchReferences;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
-use App\Http\Controllers\Concerns\ResolvesBranchScope;
-use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\CreditNotes\ExportCreditNoteRequest;
 use App\Http\Requests\CreditNotes\IndexCreditNoteRequest;
@@ -35,9 +34,8 @@ class CreditNoteController extends Controller
 {
     use CancelsPostedDocuments;
     use DeletesOnlyDraftDocuments;
+    use GuardsBranchReferences;
     use LoadsResourceRelations;
-    use ResolvesBranchScope;
-    use ResolvesCompanyScope;
     use StoresItemsInTransaction;
 
     public function index(IndexCreditNoteRequest $request, IndexCreditNotesAction $action): JsonResponse
@@ -240,6 +238,11 @@ class CreditNoteController extends Controller
             'customer', 'customerInvoice', 'branch', 'department', 'fiscalYear',
             'creator', 'confirmer', 'items.product', 'items.account',
         ];
+    }
+
+    protected function branchReferences(): array
+    {
+        return ['customer_invoice_id' => CustomerInvoice::class];
     }
 
     protected function payloadReferences(): array

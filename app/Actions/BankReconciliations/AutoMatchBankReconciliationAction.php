@@ -15,16 +15,17 @@ use Illuminate\Support\Facades\DB;
 class AutoMatchBankReconciliationAction
 {
     /**
+     * @param  int|null  $branchId  cabang pengguna yang terikat satu cabang; null = semua cabang perusahaan
      * @return array{matched: int, unmatched: int}
      */
-    public function execute(BankReconciliation $bankReconciliation): array
+    public function execute(BankReconciliation $bankReconciliation, ?int $branchId = null): array
     {
         // Baca non-locking SEBELUM transaksi: ReadView InnoDB (REPEATABLE READ) beku di awal
         // transaksi, jadi query `companies`/`branches`/`users` setelah lock bisa basi.
         $companyId = app(ReconciliationCompanyResolver::class)->resolve($bankReconciliation);
         $defaultCompanyId = app(CompanyScopeResolver::class)->defaultCompanyId();
 
-        return DB::transaction(function () use ($bankReconciliation, $companyId, $defaultCompanyId): array {
+        return DB::transaction(function () use ($bankReconciliation, $companyId, $defaultCompanyId, $branchId): array {
             // Serialisasi semua mutasi match per rekonsiliasi: lock rekonsiliasi lebih dulu,
             // lalu item, lalu baris jurnal kandidat (urutan id) sebelum cek eksklusivitas.
             $bankReconciliation = BankReconciliation::query()
@@ -54,7 +55,7 @@ class AutoMatchBankReconciliationAction
                 return ['matched' => 0, 'unmatched' => 0];
             }
 
-            $candidates = $this->loadCandidates($bankReconciliation, $companyId, $defaultCompanyId);
+            $candidates = $this->loadCandidates($bankReconciliation, $companyId, $defaultCompanyId, $branchId);
             $matched = 0;
 
             /** @var BankReconciliationItem $item */
@@ -87,12 +88,14 @@ class AutoMatchBankReconciliationAction
         BankReconciliation $bankReconciliation,
         ?int $companyId,
         ?int $defaultCompanyId,
+        ?int $branchId,
     ): Collection {
         // Kunci SEMUA baris jurnal kandidat lebih dulu (urutan id). Baru SETELAH itu baca
         // pemakaian lintas tabel: membaca BankReconciliationItem/BankStatementLine sebelum
         // lock membuat ReadView InnoDB (REPEATABLE READ) basi terhadap commit konkuren.
         $candidates = JournalEntryLine::query()
             ->where('journal_entry_lines.account_id', $bankReconciliation->account_id)
+            ->when($branchId !== null, fn ($query) => $query->forBranch($branchId))
             ->whereHas('journalEntry', function ($query) use ($bankReconciliation, $companyId, $defaultCompanyId): void {
                 $query->where('status', 'posted')
                     ->whereBetween('entry_date', [

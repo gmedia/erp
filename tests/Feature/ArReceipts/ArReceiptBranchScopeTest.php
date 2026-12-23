@@ -130,6 +130,7 @@ describe('AR Receipt branch isolation', function () {
         $bankAccount = Account::factory()->create();
         $invoice = CustomerInvoice::factory()->create([
             'customer_id' => $customer->id,
+            'branch_id' => $branchA->id,
             'fiscal_year_id' => $fiscalYear->id,
             'grand_total' => 100000,
             'status' => 'sent',
