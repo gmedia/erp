@@ -209,9 +209,10 @@ Setelah payroll run **Disetujui**, tindakan berikut tersedia dari halaman payrol
   Pemotongan A1 / formulir 1721-A1** tahunan. Berkas dibuat dari data item payroll melalui menu
   **Coretax Exports** dengan izin `hr_payroll.export_coretax` dan `coretax_export`.
   XML bulanan mengikuti format resmi DJP **BPMP** untuk pegawai tetap, masa Januari sampai November.
-  Lengkapi NIK, jabatan, dan NPWP cabang sebelum mengekspor, karena data yang kosong menggagalkan
-  ekspor. Bulan karyawan berhenti, peserta magang, dan pemetaan kolomnya dijelaskan di panduan
-  **Pajak & Coretax**.
+  XML 1721-A1 mengikuti format resmi DJP **BPA1** dan dibuat pada masa pajak terakhir karyawan, yaitu
+  Desember atau bulan ia berhenti. Lengkapi NIK, jabatan, dan NPWP cabang sebelum mengekspor, karena data
+  yang kosong menggagalkan ekspor. Syarat lain, peserta magang, dan pemetaan kolomnya dijelaskan di
+  panduan **Pajak & Coretax**.
 
 > **PERINGATAN: wajib ditinjau konsultan pajak (U6).** Format berkas Bupot 21 dan 1721-A1,
 > pemetaan kode objek pajak, serta perhitungan PPh 21 (TER, Gross-Up, dan true-up Desember atau
