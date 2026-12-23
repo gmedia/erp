@@ -24,7 +24,11 @@ class SyncCustomerInvoiceItemsAction
         private readonly SyncCustomerInvoiceTaxLinesAction $syncTaxLines,
     ) {}
 
-    public function execute(CustomerInvoice $customerInvoice, array $items): void
+    /**
+     * @param  array<int, array<string, mixed>>  $items
+     * @param  int|null  $taxGroupId  grup pajak yang dipilih pengguna; null = dicari oleh SyncCustomerInvoiceTaxLinesAction
+     */
+    public function execute(CustomerInvoice $customerInvoice, array $items, ?int $taxGroupId = null): void
     {
         if ($customerInvoice->journal_entry_id !== null && $customerInvoice->status !== 'draft') {
             $this->updatePostedLines($customerInvoice, $items);
@@ -76,8 +80,8 @@ class SyncCustomerInvoiceItemsAction
             ...$this->fxSnapshot($customerInvoice, $subtotal, $taxAmount, $grandTotal),
         ]);
 
-        // Baris pajak masih menunjuk baris yang baru saja dihapus (#1993).
-        $this->syncTaxLines->execute($customerInvoice);
+        // Baris pajak belum ada, atau masih menunjuk baris yang baru saja dihapus (#1993, #2021).
+        $this->syncTaxLines->execute($customerInvoice, $taxGroupId);
     }
 
     /**

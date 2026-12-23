@@ -31,6 +31,8 @@ class DeleteDraftCustomerInvoiceAction
                 ]);
             }
 
+            // Relasi morph tanpa foreign key: baris pajak tidak ikut terhapus sendiri.
+            $locked->taxDocumentLines()->delete();
             $locked->delete();
         });
     }

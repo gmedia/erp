@@ -28,6 +28,8 @@ use App\Models\CustomerInvoice;
 use App\Models\DeliveryOrderItem;
 use App\Models\Product;
 use App\Models\SalesOrderItem;
+use App\Models\TaxGroup;
+use App\Support\Validation\StrictPositiveInt;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -59,7 +61,8 @@ class CustomerInvoiceController extends Controller
         $this->stampActiveCompany($request, $validated);
         $this->enforceBranchOnStore($validated);
         $items = $validated['items'];
-        unset($validated['items']);
+        $taxGroupId = StrictPositiveInt::coerce($validated['tax_group_id'] ?? null);
+        unset($validated['items'], $validated['tax_group_id']);
 
         $validated['created_by'] = Auth::id();
 
@@ -77,8 +80,8 @@ class CustomerInvoiceController extends Controller
             assignDocumentNumber: function (CustomerInvoice $customerInvoice): void {
                 $this->assignSequentialDocumentNumber($customerInvoice, 'invoice_number', 'INV');
             },
-            syncItems: function (CustomerInvoice $customerInvoice, array $items) use ($syncItems): void {
-                $syncItems->execute($customerInvoice, $items);
+            syncItems: function (CustomerInvoice $customerInvoice, array $items) use ($syncItems, $taxGroupId): void {
+                $syncItems->execute($customerInvoice, $items, $taxGroupId);
             },
             afterCommit: $isSentOnCreate
                 ? function (CustomerInvoice $customerInvoice) use ($postJournal): void {
@@ -220,6 +223,7 @@ class CustomerInvoiceController extends Controller
     {
         return [
             'customer_id' => Customer::class,
+            'tax_group_id' => TaxGroup::class,
             'items.*.product_id' => Product::class,
             'items.*.sales_order_item_id' => SalesOrderItem::class,
             'items.*.delivery_order_item_id' => DeliveryOrderItem::class,
