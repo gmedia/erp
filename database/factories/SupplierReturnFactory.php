@@ -22,7 +22,7 @@ class SupplierReturnFactory extends Factory
             'goods_receipt_id' => null,
             'supplier_id' => Supplier::factory(),
             'warehouse_id' => Warehouse::factory(),
-            'return_date' => $this->faker->date(),
+            'return_date' => $this->faker->dateTimeBetween('-2 years', 'now')->format('Y-m-d'),
             'reason' => $this->faker->randomElement(['defective', 'wrong_item', 'excess_quantity', 'damaged', 'other']),
             'status' => $this->faker->randomElement(['draft', 'confirmed', 'cancelled']),
             'notes' => $this->faker->optional()->sentence(),

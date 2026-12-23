@@ -743,3 +743,29 @@ test('Unit milik item manual terisi dari produk bila tidak dikirim', function ()
         'items' => [['product_id' => $material->id, 'quantity_planned' => '1']],
     ]))->assertCreated()->assertJsonPath('data.items.0.unit_id', $unit->id);
 });
+
+test('factory menurunkan tanggal aktual dan total biaya dari status akhir', function () {
+    $overrides = ['product_id' => 1, 'unit_id' => 1, 'created_by' => null];
+
+    // Status bawaan factory acak, jadi diulang agar setiap kemungkinan status ikut teruji.
+    foreach (range(1, 10) as $_) {
+        $draft = ProductionOrder::factory()->make([...$overrides, 'status' => 'draft']);
+        expect($draft->actual_start_date)->toBeNull()
+            ->and($draft->actual_end_date)->toBeNull()
+            ->and((float) $draft->total_cost)->toBe(0.0);
+
+        foreach ([
+            ProductionOrder::factory()->make([...$overrides, 'status' => 'in_progress']),
+            ProductionOrder::factory()->inProgress()->make($overrides),
+        ] as $inProgress) {
+            expect($inProgress->actual_start_date)->not->toBeNull()
+                ->and($inProgress->actual_end_date)->toBeNull()
+                ->and((float) $inProgress->total_cost)->toBe(0.0);
+        }
+
+        $completed = ProductionOrder::factory()->make([...$overrides, 'status' => 'completed']);
+        expect($completed->actual_start_date)->not->toBeNull()
+            ->and($completed->actual_end_date?->gte($completed->actual_start_date))->toBeTrue()
+            ->and((float) $completed->total_cost)->toBeGreaterThan(0.0);
+    }
+});

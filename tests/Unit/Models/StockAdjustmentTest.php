@@ -51,3 +51,18 @@ test('posting stores the factory date and leaves no movement for the unix epoch 
         ->and(fn () => $post(['adjustment_date' => '1970-01-01']))->toThrow(QueryException::class, 'moved_at')
         ->and(StockMovement::query()->count())->toBe(1);
 });
+
+test('factory keeps approval fields consistent with the final status', function () {
+    $overrides = ['warehouse_id' => 1, 'created_by' => 1, 'inventory_stocktake_id' => null];
+
+    // Status bawaan factory acak, jadi diulang agar setiap kemungkinan status ikut teruji.
+    foreach (range(1, 10) as $_) {
+        $draft = StockAdjustment::factory()->make([...$overrides, 'status' => 'draft']);
+        expect($draft->approved_at)->toBeNull()
+            ->and($draft->approved_by)->toBeNull();
+
+        $approved = StockAdjustment::factory()->make([...$overrides, 'status' => 'approved']);
+        expect($approved->approved_at)->not->toBeNull()
+            ->and($approved->approved_by)->not->toBeNull();
+    }
+});

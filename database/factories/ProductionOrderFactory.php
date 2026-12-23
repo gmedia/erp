@@ -22,15 +22,6 @@ class ProductionOrderFactory extends Factory
     {
         // Mulai rencana selalu di masa lalu/sekarang agar tanggal aktual (dateTimeBetween(..., 'now')) valid.
         $plannedStart = fake()->dateTimeBetween('-2 months', 'now');
-        $status = fake()->randomElement(['draft', 'in_progress', 'completed', 'cancelled']);
-
-        $plannedEnd = fake()->optional(0.7)->dateTimeBetween($plannedStart, '+3 months');
-        $actualStart = in_array($status, ['in_progress', 'completed'])
-            ? fake()->dateTimeBetween($plannedStart, 'now')
-            : null;
-        $actualEnd = $status === 'completed'
-            ? fake()->dateTimeBetween($actualStart ?? $plannedStart, 'now')
-            : null;
 
         return [
             'order_number' => 'PRD-' . date('Y') . '-' . fake()->unique()->numberBetween(100000, 999999),
@@ -39,11 +30,16 @@ class ProductionOrderFactory extends Factory
             'quantity' => fake()->numberBetween(10, 500),
             'unit_id' => Unit::factory(),
             'planned_start_date' => $plannedStart,
-            'planned_end_date' => $plannedEnd,
-            'actual_start_date' => $actualStart,
-            'actual_end_date' => $actualEnd,
-            'status' => $status,
-            'total_cost' => $status === 'completed' ? fake()->randomFloat(2, 1000, 50000) : 0,
+            'planned_end_date' => fake()->optional(0.7)->dateTimeBetween($plannedStart, '+3 months'),
+            // Closure, agar mengikuti status akhir juga saat pemanggil menimpa `status`.
+            'actual_start_date' => fn (array $attributes) => in_array($attributes['status'], ['in_progress', 'completed'], true)
+                ? fake()->dateTimeBetween($plannedStart, 'now')
+                : null,
+            'actual_end_date' => fn (array $attributes) => $attributes['status'] === 'completed'
+                ? fake()->dateTimeBetween($attributes['actual_start_date'] ?? $plannedStart, 'now')
+                : null,
+            'status' => fake()->randomElement(['draft', 'in_progress', 'completed', 'cancelled']),
+            'total_cost' => fn (array $attributes) => $attributes['status'] === 'completed' ? fake()->randomFloat(2, 1000, 50000) : 0,
             'notes' => fake()->optional()->sentence(),
             'created_by' => fake()->optional(0.7)->passthrough(User::factory()),
         ];

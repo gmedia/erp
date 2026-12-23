@@ -24,8 +24,8 @@ class StockTransferFactory extends Factory
             'transfer_number' => null,
             'from_warehouse_id' => Warehouse::factory(),
             'to_warehouse_id' => Warehouse::factory(),
-            'transfer_date' => $this->faker->date(),
-            'expected_arrival_date' => $this->faker->optional()->date(),
+            'transfer_date' => $this->faker->dateTimeBetween('-2 years', 'now')->format('Y-m-d'),
+            'expected_arrival_date' => $this->faker->optional()->dateTimeBetween('-2 years', 'now')?->format('Y-m-d'),
             'status' => $this->faker->randomElement([
                 'draft',
                 'pending_approval',

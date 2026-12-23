@@ -14,8 +14,6 @@ class StockAdjustmentFactory extends Factory
 
     public function definition(): array
     {
-        $status = $this->faker->randomElement(['draft', 'pending_approval', 'approved', 'cancelled']);
-
         return [
             'adjustment_number' => null,
             'warehouse_id' => Warehouse::factory(),
@@ -28,12 +26,13 @@ class StockAdjustmentFactory extends Factory
                 'stocktake_result',
                 'other',
             ]),
-            'status' => $status,
+            'status' => $this->faker->randomElement(['draft', 'pending_approval', 'approved', 'cancelled']),
             'inventory_stocktake_id' => $this->faker->boolean(20) ? InventoryStocktake::factory() : null,
             'notes' => $this->faker->optional()->sentence(),
             'journal_entry_id' => null,
-            'approved_by' => $status === 'approved' ? User::factory() : null,
-            'approved_at' => $status === 'approved' ? now() : null,
+            // Closure, agar mengikuti status akhir juga saat pemanggil menimpa `status`.
+            'approved_by' => fn (array $attributes) => $attributes['status'] === 'approved' ? User::factory() : null,
+            'approved_at' => fn (array $attributes) => $attributes['status'] === 'approved' ? now() : null,
             'created_by' => User::factory(),
         ];
     }
