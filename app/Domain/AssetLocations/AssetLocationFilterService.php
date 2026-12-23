@@ -28,14 +28,14 @@ class AssetLocationFilterService
     public function applyAdvancedFilters(Builder $query, array $filters): void
     {
         $this->applyExactFilters($query, $filters, [
-            'branch_id' => 'branch_id',
+            'branch_id' => 'asset_locations.branch_id',
         ]);
 
         if (array_key_exists('parent_id', $filters)) {
             if ($filters['parent_id'] === null || $filters['parent_id'] === '') {
                 // Allow filtering for root locations (no parent)
             } else {
-                $query->where('parent_id', $filters['parent_id']);
+                $query->where('asset_locations.parent_id', $filters['parent_id']);
             }
         }
     }
