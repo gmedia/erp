@@ -232,7 +232,7 @@ jobs:
 
       - name: Verify worker attestation
         id: attest
-        if: ${{ success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && !contains(github.event.pull_request.labels.*.name, 'ci:full-pest') && !contains(github.event.pull_request.labels.*.name, 'ci:no-attest') && vars.CI_DISABLE_ATTESTATION != '1' }}
+        if: ${{ success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && !contains(github.event.pull_request.labels.*.name, 'ci:full-pest') && !contains(github.event.pull_request.labels.*.name, 'ci:no-attest') && vars.CI_DISABLE_ATTESTATION != '1' && vars.CI_FORCE_FULL != '1' }}
         env:
           CI_ATTESTATION_HMAC_SECRET: ${{ secrets.CI_ATTESTATION_HMAC_SECRET }}
           CI_ATTESTATION_HMAC_SECRET_PREV: ${{ secrets.CI_ATTESTATION_HMAC_SECRET_PREV }}
@@ -590,6 +590,10 @@ jobs:
       - name: Check data-migration wording
         if: steps.autofix.outputs.changed != 'true'
         run: ./vendor/bin/sail npm run check:data-migration-wording
+
+      - name: Run frontend unit tests
+        if: steps.autofix.outputs.changed != 'true'
+        run: ./vendor/bin/sail npm run test:frontend-unit
 
       - name: Build assets
         if: steps.autofix.outputs.changed != 'true'
