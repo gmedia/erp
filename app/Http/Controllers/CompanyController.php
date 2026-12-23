@@ -9,6 +9,7 @@ use App\Http\Requests\Companies\StoreCompanyRequest;
 use App\Http\Requests\Companies\UpdateCompanyRequest;
 use App\Http\Resources\Companies\CompanyResource;
 use App\Models\ApDisbursementBatch;
+use App\Models\AssetDepreciationRun;
 use App\Models\BankReconciliationRule;
 use App\Models\BankStatementImport;
 use App\Models\BomRouting;
@@ -330,6 +331,11 @@ class CompanyController extends Controller
 
         if (BomRouting::query()->where('company_id', $company->id)->exists()) {
             throw ApiErrorException::translated(422, 'company.has_bom_routings', 'company.cannot_delete_has_bom_routings');
+        }
+
+        // FK asset_depreciation_runs.company_id bersifat RESTRICT: tolak dengan 422 in-use, bukan 500.
+        if (AssetDepreciationRun::query()->where('company_id', $company->id)->exists()) {
+            throw ApiErrorException::translated(422, 'company.has_depreciation_runs', 'asset_depreciation_runs.company_in_use');
         }
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AssignsCompanyId;
 use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\AssetDepreciationRunFactory;
 use Illuminate\Database\Eloquent\Collection;
@@ -14,6 +15,7 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property string $ulid
+ * @property int $company_id
  * @property int $fiscal_year_id
  * @property Carbon $period_start
  * @property Carbon $period_end
@@ -52,7 +54,7 @@ use Illuminate\Support\Carbon;
 class AssetDepreciationRun extends Model
 {
     /** @use HasFactory<AssetDepreciationRunFactory> */
-    use HasFactory, HasPublicUlid;
+    use AssignsCompanyId, HasFactory, HasPublicUlid;
 
     /**
      * The attributes that are mass assignable.
@@ -60,6 +62,7 @@ class AssetDepreciationRun extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'company_id',
         'fiscal_year_id',
         'period_start',
         'period_end',

@@ -393,6 +393,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `manufacturing.scope_mismatch` | 422 | `POST /api/bom-routings`, `PUT /api/bom-routings/{bomRouting}` | The selected record belongs to a different branch. (field `bill_of_material_id`) |
 | `company.has_work_centers` | 422 | `DELETE /api/companies/{company}` | This company still has work centers and cannot be deleted. |
 | `company.has_bom_routings` | 422 | `DELETE /api/companies/{company}` | This company still has BOM routings and cannot be deleted. |
+| `company.has_depreciation_runs` | 422 | `DELETE /api/companies/{company}` | This company still has asset depreciation runs and cannot be deleted. |
 | `branch.has_work_centers` | 422 | `DELETE /api/branches/{branch}` | This branch still has work centers and cannot be deleted. |
 | `branch.has_shift_patterns` | 422 | `DELETE /api/branches/{branch}` | This branch still has shift patterns and cannot be deleted. |
 | `branch.has_shift_swap_requests` | 422 | `DELETE /api/branches/{branch}` | This branch still has shift swap requests and cannot be deleted. |

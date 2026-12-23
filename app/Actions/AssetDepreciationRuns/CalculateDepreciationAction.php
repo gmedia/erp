@@ -6,13 +6,20 @@ use App\Models\Asset;
 use App\Models\AssetDepreciationLine;
 use App\Models\AssetDepreciationRun;
 use App\Models\FiscalYear;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Menghitung penyusutan satu bulan untuk aset satu perusahaan (#1942). Run perusahaan lain tidak ikut diperiksa.
+ */
 class CalculateDepreciationAction
 {
+    /**
+     * @param  array{company_id: int, fiscal_year_id: int|string, period_start: string, period_end: string, asset_codes?: list<string>}  $data
+     */
     public function execute(array $data): AssetDepreciationRun
     {
         return DB::transaction(function () use ($data) {
@@ -22,7 +29,8 @@ class CalculateDepreciationAction
             FiscalYear::whereKey($data['fiscal_year_id'])->lockForUpdate()->first();
 
             // Tolak periode yang beririsan dengan run aktif (draft, calculated, posted).
-            $overlappingRun = AssetDepreciationRun::where('fiscal_year_id', $data['fiscal_year_id'])
+            $overlappingRun = AssetDepreciationRun::where('company_id', $data['company_id'])
+                ->where('fiscal_year_id', $data['fiscal_year_id'])
                 ->where('period_start', '<=', $data['period_end'])
                 ->where('period_end', '>=', $data['period_start'])
                 ->whereIn('status', ['draft', 'calculated', 'posted'])
@@ -36,9 +44,10 @@ class CalculateDepreciationAction
 
             // Run calculated yang belum diposting menyimpan akumulasi basi. Menghitung bulan berikutnya
             // di atasnya membuat posting run kedua menimpa accumulated_depreciation dengan nilai yang sama.
-            // Cek ini global (lintas tahun fiskal). Baris run calculated dikunci (urut id) agar
+            // Cek ini lintas tahun fiskal. Baris run calculated dikunci (urut id) agar
             // posting bersamaan tidak lolos cek, dan exists() tidak mengabaikan lock.
-            $unpostedRun = AssetDepreciationRun::where('status', 'calculated')
+            $unpostedRun = AssetDepreciationRun::where('company_id', $data['company_id'])
+                ->where('status', 'calculated')
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->first(['id']);
@@ -49,9 +58,10 @@ class CalculateDepreciationAction
                 ]);
             }
 
-            // Unique (fiscal_year_id, period_start, period_end) tidak mengenal status, jadi run void
+            // Unique (company_id, fiscal_year_id, period_start, period_end) tidak mengenal status, jadi run void
             // untuk periode persis sama dihidupkan kembali sebagai calculated, bukan di-insert ulang.
-            $voidRun = AssetDepreciationRun::where('fiscal_year_id', $data['fiscal_year_id'])
+            $voidRun = AssetDepreciationRun::where('company_id', $data['company_id'])
+                ->where('fiscal_year_id', $data['fiscal_year_id'])
                 ->where('period_start', $data['period_start'])
                 ->where('period_end', $data['period_end'])
                 ->where('status', 'void')
@@ -66,6 +76,7 @@ class CalculateDepreciationAction
                 $run = $voidRun;
             } else {
                 $run = AssetDepreciationRun::create([
+                    'company_id' => $data['company_id'],
                     'fiscal_year_id' => $data['fiscal_year_id'],
                     'period_start' => $data['period_start'],
                     'period_end' => $data['period_end'],
@@ -84,6 +95,7 @@ class CalculateDepreciationAction
                     $q->whereNull('book_value')
                         ->orWhereRaw('book_value > COALESCE(salvage_value, 0)');
                 })
+                ->tap(fn ($q) => CompanyQueryScope::apply($q, $data['company_id']))
                 ->when(
                     isset($data['asset_codes']),
                     fn ($q) => $q->whereIn('asset_code', $data['asset_codes'])
@@ -97,11 +109,14 @@ class CalculateDepreciationAction
                 $salvage = (float) $asset->salvage_value;
                 $usefulLife = (int) $asset->useful_life_months;
 
-                // Whole-rupiah monthly depreciation (W7-05).
-                $monthlyAmount = round(($cost - $salvage) / $usefulLife);
-
                 $accumulatedBefore = (float) $asset->accumulated_depreciation;
                 $bookValueBefore = (float) ($asset->book_value ?? ($cost - $accumulatedBefore));
+
+                // Whole-rupiah monthly depreciation (W7-05). Saldo menurun ganda: tarif dua kali garis lurus atas nilai
+                // buku awal bulan. Nilai residu tidak mengurangi dasarnya, hanya menjadi batas bawah nilai buku.
+                $monthlyAmount = round($asset->depreciation_method === 'declining_balance'
+                    ? $bookValueBefore * 2 / $usefulLife
+                    : ($cost - $salvage) / $usefulLife);
 
                 // Adjust if amount exceeds remaining depreciable value
                 $maxDepreciable = $bookValueBefore - $salvage;
@@ -117,7 +132,8 @@ class CalculateDepreciationAction
                     ->whereHas('run', fn ($q) => $q->where('status', 'posted'))
                     ->count();
                 $isLastMonth = $monthsRemaining <= 1 || $maxDepreciable <= $monthlyAmount;
-                $amount = round($isLastMonth ? $maxDepreciable : $monthlyAmount);
+                // Sisa dibebankan sampai sen terakhir agar nilai buku berhenti tepat di nilai residu.
+                $amount = $isLastMonth ? round($maxDepreciable, 2) : $monthlyAmount;
 
                 $accumulatedAfter = $accumulatedBefore + $amount;
                 $bookValueAfter = $bookValueBefore - $amount;

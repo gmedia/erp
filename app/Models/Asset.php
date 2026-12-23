@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 
 /**
  * @property int $id
@@ -166,6 +167,13 @@ class Asset extends Model
         'accumulated_depr_account_id',
     ];
 
+    protected static function booted(): void
+    {
+        static::saving(function (Asset $asset): void {
+            $asset->syncBookValue();
+        });
+    }
+
     public function category(): BelongsTo
     {
         return $this->belongsTo(AssetCategory::class, 'asset_category_id');
@@ -255,5 +263,26 @@ class Asset extends Model
                 'accumulated_depr_account_id',
             ]),
         ];
+    }
+
+    /**
+     * Nilai buku = harga perolehan - akumulasi penyusutan, dihitung ulang setiap salah satunya berubah. Pemanggil yang
+     * mengisi `book_value` sendiri (run penyusutan, cutover) tidak ditimpa.
+     */
+    private function syncBookValue(): void
+    {
+        if ($this->isDirty('book_value') || ! $this->isDirty(['purchase_cost', 'accumulated_depreciation'])) {
+            return;
+        }
+
+        $bookValue = bcsub((string) ($this->purchase_cost ?? '0'), (string) ($this->accumulated_depreciation ?? '0'), 2);
+
+        if (bccomp($bookValue, '0', 2) < 0) {
+            throw ValidationException::withMessages([
+                'purchase_cost' => __('assets.cost_below_accumulated_depreciation'),
+            ]);
+        }
+
+        $this->book_value = $bookValue;
     }
 }

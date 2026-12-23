@@ -304,12 +304,13 @@ Hasil pengecekan aset pada stocktake.
 ### E. Depresiasi & Posting Akuntansi
 
 #### 9. `asset_depreciation_runs`
-Header perhitungan depresiasi per periode (biasanya bulanan).
+Header perhitungan depresiasi per perusahaan dan periode (biasanya bulanan).
 
 | Kolom | Tipe Data | Keterangan |
 | :--- | :--- | :--- |
 | `id` | BigInt | Primary Key |
-| `fiscal_year_id` | BigInt | FK -> `fiscal_years` |
+| `company_id` | BigInt | FK -> `companies` |
+| `fiscal_year_id` | BigInt | FK -> `fiscal_years` (dipakai bersama semua perusahaan) |
 | `period_start` | Date | Awal periode |
 | `period_end` | Date | Akhir periode |
 | `status` | Enum | `draft`, `calculated`, `posted`, `void` |
@@ -320,9 +321,9 @@ Header perhitungan depresiasi per periode (biasanya bulanan).
 | `created_at` | Timestamp | |
 | `updated_at` | Timestamp | |
 
-**Unique Constraint (disarankan):** `(fiscal_year_id, period_start, period_end)`
+**Unique Constraint:** `(company_id, fiscal_year_id, period_start, period_end)`
 
-**Index (disarankan):** `fiscal_year_id`, `status`
+**Index:** `fiscal_year_id`, `status`, `(company_id, status)`
 
 ##### Penjelasan Status Depreciation Run
 
@@ -366,11 +367,13 @@ Detail depresiasi per aset untuk satu periode.
 > [!IMPORTANT]
 > Status aset di-manage oleh Pipeline System (`10_pipeline_design.md`). Kolom `assets.status` di-sync otomatis melalui aksi `update_field` pada pipeline transition. Lihat contoh Asset Lifecycle di Pipeline design.
 
-### Depresiasi Bulanan (Straight Line)
-Nominal per bulan (dengan pembulatan kebijakan sistem):
+### Depresiasi Bulanan
+Nominal per bulan, dibulatkan ke rupiah penuh:
 ```
-(purchase_cost - salvage_value) / useful_life_months
+straight_line:     (purchase_cost - salvage_value) / useful_life_months
+declining_balance: book_value x 2 / useful_life_months
 ```
+Pada bulan terakhir umur aset, atau bila sisanya tidak lebih besar dari nominal bulanan, seluruh sisa di atas `salvage_value` dibebankan sekaligus. `book_value` tidak pernah turun di bawah `salvage_value`.
 
 ### Posting Akuntansi Depresiasi
 Saat `asset_depreciation_runs` diposting:
