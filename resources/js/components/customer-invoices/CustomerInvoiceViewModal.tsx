@@ -34,7 +34,7 @@ function createCustomerInvoiceItemColumns(
         {
             key: 'product',
             header: translate('column.product', 'Product'),
-            render: (item) => item.product_name || '-',
+            render: (item) => item.product?.name || '-',
         },
         {
             key: 'account',

@@ -6,12 +6,12 @@ import {
 export const customerInvoiceItemToFormData = (
     item: CustomerInvoiceItem,
 ): CustomerInvoiceItemFormData => ({
-    product_id: item.product_id ? String(item.product_id) : '',
-    product_label: item.product_name || '',
+    product_id: item.product?.id ? String(item.product.id) : '',
+    product_label: item.product?.name || '',
     account_id: item.account_id ? String(item.account_id) : '',
     account_label: item.account_name || '',
-    unit_id: item.unit_id ? String(item.unit_id) : '',
-    unit_label: item.unit_name || '',
+    unit_id: item.unit?.id ? String(item.unit.id) : '',
+    unit_label: item.unit?.name || '',
     description: item.description || '',
     quantity: Number(item.quantity || 0),
     unit_price: Number(item.unit_price || 0),

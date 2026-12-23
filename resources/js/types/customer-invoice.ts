@@ -11,14 +11,12 @@ export type CustomerInvoiceStatus =
 
 export interface CustomerInvoiceItem {
     id: number;
-    product_id: number | null;
-    product_name: string | null;
+    product: SimpleEntity | null;
+    unit: SimpleEntity | null;
     account_id: number;
     account_name: string;
     description: string;
     quantity: string;
-    unit_id: number | null;
-    unit_name: string | null;
     unit_price: string;
     discount_percent: string;
     tax_percent: string;
