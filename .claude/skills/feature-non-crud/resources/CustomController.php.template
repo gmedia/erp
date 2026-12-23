@@ -11,7 +11,7 @@ use Illuminate\Http\JsonResponse;
  * Controller for {{feature}} management operations.
  *
  * Handles custom operations for {{feature}} (non-standard CRUD).
- * Note: Frontend page routing ditangani oleh react-router-dom di app-routes.tsx.
+ * Note: Frontend page routing ditangani oleh react-router-dom di resources/js/route-modules/modules/{{features}}.tsx.
  */
 class {{Feature}}Controller extends Controller
 {

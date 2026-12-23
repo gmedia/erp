@@ -846,8 +846,8 @@ class {Feature}Controller extends Controller
 
 ```php
 // routes/api/{feature}.php
-// File modul ini di routes/api/ dan di-require dari routes/api.php (hanya loader); prefix /api dipasang oleh bootstrap/app.php
-// Frontend routing ditangani oleh react-router-dom di app-routes.tsx
+// File modul ini di routes/api/ dan dimuat otomatis oleh glob di routes/api.php (hanya loader, jangan menambah require); prefix /api dipasang oleh bootstrap/app.php
+// Frontend routing ditangani oleh react-router-dom di resources/js/route-modules/modules/{features}.tsx
 use App\Http\Controllers\{Feature}Controller;
 
 Route::middleware('permission:{feature},true')->group(function () {

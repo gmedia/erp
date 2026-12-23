@@ -141,7 +141,7 @@ if [[ "$GEN_ROUTES" == true ]]; then
     echo "📁 Routes:"
     generate_file \
         "$RESOURCES_DIR/routes.php.template" \
-        "routes/${FEATURE_LOWER}.php"
+        "routes/api/${FEATURE_PLURAL_LOWER}.php"
 fi
 
 echo ""
@@ -156,6 +156,6 @@ else
     echo "3. Create Resources: ${FEATURE}Resource, ${FEATURE}Collection"
     echo "   - Untuk wrapper class kosong, tambahkan komentar intent agar duster tidak mengompaknya"
     echo "4. Create Controller: ${FEATURE}Controller"
-    echo "5. Include route in routes/web.php"
+    echo "5. Routes: nothing to register, routes/api.php loads routes/api/*.php automatically"
     echo "6. Create tests"
 fi

@@ -12,7 +12,7 @@
 5. **Config-bound concurrency.** Concurrency is bounded by host config (`opencode.json` + `omo.jsonc`: `background_task.defaultConcurrency`, `modelConcurrency`). The old OpenCode-kill hard limit is retired; parallel tools/subagents/background tasks are allowed within those limits, including background monitors for CI/merge waits so chat stays responsive; subagents are allowed for orchestrator and rented-server workers; never run two Pest processes simultaneously on the same host (narrow exception: isolated `scripts/ci/fleet-attest.sh` slots with `testing_${slot}`, `LARAVEL_STORAGE_PATH`, `BACKUP_LOCAL_ROOT`, `TMPDIR`, `REDIS_PREFIX`, `--do-not-cache-result`, and MariaDB `tmpfs` `2048m`). Detail: **Tool & Process Concurrency** below.
 6. **Seeder data harus realistis (WAJIB).** Data demo tidak boleh menampilkan penanda seperti `sample`, `dummy`, `test`, `contoh`, atau `lorem` di field yang dilihat pengguna (kode, nama, tujuan, catatan, plat, SIM). Pakai format produksi (mis. `VL-2026-0001`, `B 1234 XYZ`, `Budi Santoso`). Seeder wajib idempoten, mencakup semua stage workflow, konsisten dengan source of truth (approval/pipeline), dan membersihkan data demo lama bila format kode berubah. Detail: `database/AGENTS.md` → **Seeder Data Rules (MANDATORY)**.
 7. **Semua komponen UI wajib memakai shadcn-ui (WAJIB).** Gunakan primitives yang sudah ada di `resources/js/components/ui/*` (Button, Input, Select, Dialog, Tabs, DropdownMenu, Calendar, dll.) sebelum membuat elemen HTML mentah. Untuk kebutuhan khusus, buat wrapper di `components/common`/`components/vehicle-loans` yang tetap memakai primitives shadcn; jangan menambah UI library baru tanpa persetujuan. Contoh: date-time picker memakai `Input`, upload memakai `Button` + `Input`, bukan `<input type=file>` polos.
-8. **Ikon sidebar/modul wajib terdaftar di icon-map (WAJIB).** Setiap menu di `database/seeders/MenuSeeder.php` — termasuk semua child menu — wajib memakai nama ikon Lucide yang valid dan **wajib** ditambahkan ke **dua tempat** di `resources/js/lib/icon-map.ts`: import dari `lucide-react` dan entry di `iconMap`. Jangan mengandalkan fallback `CircleHelp`; fallback hanya jaring pengaman agar sidebar tidak kosong. Saat menambah/mengubah menu, jalankan `npm run check:menu-icons` dan pastikan hasilnya `0 missing`; audit ikon adalah bagian dari Definition of Done, bukan task terpisah. Contoh benar: `CarFront`, `ClipboardPlus`, `ChartNoAxesCombined`, `ShieldCheck` untuk family Vehicle Loans.
+8. **Ikon sidebar/modul wajib terdaftar di icon-map (WAJIB).** Setiap menu di `database/seeders/MenuSeeder.php` dan drop-in `database/seeders/menus/*.php` — termasuk semua child menu — wajib memakai nama ikon Lucide yang valid dan **wajib** ditambahkan ke **dua tempat** di `resources/js/lib/icon-map.ts`: import dari `lucide-react` dan entry di `iconMap`. Jangan mengandalkan fallback `CircleHelp`; fallback hanya jaring pengaman agar sidebar tidak kosong. Saat menambah/mengubah menu, jalankan `npm run check:menu-icons` dan pastikan lolos (`Sidebar icon audit passed`); audit ikon adalah bagian dari Definition of Done, bukan task terpisah. Contoh benar: `CarFront`, `ClipboardPlus`, `ChartNoAxesCombined`, `ShieldCheck` untuk family Vehicle Loans.
 9. **Unggah berkas wajib chunk upload lewat backend (WAJIB, #813/#812).** Setiap fitur baru yang menerima berkas memakai `useChunkedUpload` + `ChunkedFileInput` (klien → `POST /api/uploads` → `PUT /api/uploads/{id}/chunks/{n}` → `POST /api/uploads/{id}/complete` → token), lalu form submit hanya mengirim `upload_id`. Backend memvalidasi token dengan `UploadTokenRule` dan memindahkan berkas lewat `PromoteChunkedUploadAction` di dalam transaksi bisnis. **DILARANG** `file`/`mimes:`/`max:` multipart langsung di FormRequest baru, **DILARANG** presigned URL atau unggah langsung ke object storage dari klien. Purpose wajib didaftarkan di `config/uploads.php` (ekstensi, MIME, ukuran maks, folder). Detail: `docs/development-patterns.md` → **Unggah berkas**.
 10. **Kunci URL publik wajib ULID (WAJIB, #817/#819).** Entitas baru yang punya route API atau halaman detail wajib memiliki kolom publik `ulid` (char 26, unique, diisi otomatis) dan memakainya sebagai route key; PK `bigint` tetap untuk FK dan relasi. Pakai trait `App\Models\Concerns\HasPublicUlid` (sudah mencakup `HasUlids`, `uniqueIds(): ['ulid']`, dan `getRouteKeyName(): 'ulid'`); jangan menduplikasi ketiganya di model. Contoh: `app/Models/Asset.php`. URL API dan SPA memakai `ulid`; **DILARANG** `${item.id}` di path URL atau tautan (navigate, href, `targetUrl` notifikasi, deep link). JSON tetap memuat `id` + `ulid`; FK di payload dan AsyncSelect tetap id numerik. ULID **bukan** kontrol akses: `show/update/destroy` tetap diotorisasi permission dan cabang. Detail: `docs/development-patterns.md` → **Kunci URL publik (ULID)**.
 
@@ -36,7 +36,7 @@ History: earlier unbounded fan-out killed OpenCode mid-T5; it is now mitigated a
 
 - `playwright.config.ts` dan `tests/e2e/global-setup.ts` sudah mendukung runner terpisah. `PLAYWRIGHT_USE_SAIL=1` memaksa **npm dan artisan** lewat Sail — jangan diset kalau ingin Playwright di host.
 - **Laravel/MariaDB/MinIO/Valkey tetap wajib di Sail**: `./vendor/bin/sail up -d --wait` + `migrate:fresh --seed` + MinIO bucket.
-- **Playwright di host**: `npx playwright test ...` (atau `PLAYWRIGHT_WORKERS=N npx playwright test ...`). Host butuh Node 20 + npm; `node_modules/` sudah ada di repo.
+- **Playwright di host**: `npx playwright test ...` (atau `PLAYWRIGHT_WORKERS=N npx playwright test ...`). Host butuh Node 20 + npm; `node_modules/` dan `vendor/` tidak di-track, jadi jalankan `npm ci` (dan `composer install` untuk `vendor/bin/sail`) dulu.
 - **Full suite lokal/server**: pakai **`bash scripts/e2e-full.sh`** (di luar CI). Script mengotomasi alur yang benar sekaligus — stop Vite dev + hapus `public/hot` + `npm run build`, `config:cache` (biar web server baca `DISABLE_RATE_LIMITING`; tanpa ini **429 massal**), watchdog yang cache-ulang `config.php` bila hilang, daftar direktori **sama dengan CI**, `--retries=1` 1 worker, lalu `config:clear` via `trap` (sukses/gagal/Ctrl-C) supaya Pest tetap memakai `.env.testing`. Argumen diteruskan ke Playwright:
   - `bash scripts/e2e-full.sh` → seluruh direktori E2E (CI list)
   - `bash scripts/e2e-full.sh tests/e2e/branches` → hanya modul tertentu
@@ -53,10 +53,10 @@ History: earlier unbounded fan-out killed OpenCode mid-T5; it is now mitigated a
 - Pre-flight wajib sebelum push: CI **menemukan direktori E2E secara otomatis** — lihat step `Run Playwright E2E` di `.github/workflows/tests.yml` (perintah `find tests/e2e … | grep -vxF -f .github/ci/e2e-excluded.txt`) dan daftar pengecualian di `.github/ci/e2e-excluded.txt`. Jangan menulis angka direktori/test tetap di dokumen.
   - Hitung sendiri bila perlu: `find tests/e2e -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | grep -vxF -f .github/ci/e2e-excluded.txt | wc -l` (direktori) dan `npx playwright test --list <dir…>` (jumlah test).
   - `npx playwright test --list` tanpa argumen menghitung semua spec termasuk yang dikecualikan — bukan angka yang dipakai CI.
-- CI memecah E2E menjadi **7 shard time-balanced** (`scripts/ci/e2e-select.sh` + `tests/.e2e/shards.json`, LPT; matrix job; #1573) dan Pest menjadi **10 shard** (`tests/.pest/shards.json`). Saat menambah/menghapus test/direktori E2E, pastikan tiap shard tetap terisi (tidak perlu memperbarui angka tetap di dokumen).
+- CI memecah E2E menjadi **7 shard time-balanced** (`scripts/ci/e2e-select.sh` + `tests/.e2e/shards.json`, LPT; matrix job; #1573) dan Pest menjadi **10 shard** (`tests/.pest/shards.json`). Jumlahnya diatur di `.github/ci/shards.config.json`; mode selektif memakai 1–4 shard E2E, sedangkan nightly dan Octane memakai 6 yang ditulis langsung di workflow. Saat menambah/menghapus test/direktori E2E, pastikan tiap shard tetap terisi (tidak perlu memperbarui angka tetap di dokumen).
 - CI memakai **1 worker Playwright per shard**. `PLAYWRIGHT_WORKERS>1` adalah **jalan buntu**: flaky di bawah beban, dan menaikkan `PHP_CLI_SERVER_WORKERS` ke 8 **tetap gagal** (E2E hang >50m, `waitForResponse` timeout massal — lihat #219). Jangan ulangi eksperimen ini; konfigurasi stabil 7 shard time-balanced × 1 worker.
 - **`sail test --parallel` ditolak** di repo ini. Tanpa `RefreshDatabase` di base `tests/TestCase.php`, worker paralel bertabrakan di DB `testing` (`Table 'testing.*' doesn't exist`). Menambahkan `RefreshDatabase` global pun tidak menolong: uji lokal → 41 failed / 2129 passed, **483s (lebih lambat dari serial ~314s)** karena state eksternal (cache/storage) dibagi antar worker. Pertahankan Pest serial untuk `sail test` (lihat #162/#183); paralelisme hanya lewat slot terisolasi `scripts/ci/fleet-attest.sh`.
-- **Pest satu proses & ber-timeout**: jangan menjalankan dua proses Pest bersamaan (DB `testing` saling mengunci) — **kecuali** slot terisolasi `scripts/ci/fleet-attest.sh` (`DB_DATABASE=testing_${slot}`, `LARAVEL_STORAGE_PATH`, `BACKUP_LOCAL_ROOT`, `TMPDIR`, `REDIS_PREFIX`, `--do-not-cache-result`, MariaDB `tmpfs` `2048m`) — cek `pgrep -af 'artisan test|vendor/bin/pest'` dulu; bungkus dengan `timeout` dan alihkan log ke `/tmp/opencode/`. Test yang butuh data seed memanggil seeder spesifik di test (`$this->seed(CoaSeeder::class)`). Untuk test baca-saja yang butuh seluruh data demo, gunakan trait `Tests\Concerns\RefreshDatabaseSeededOnce`: trait men-seed `DatabaseSeeder` sekali per proses (bukan per test) lalu membungkus tiap test dengan transaksi rollback.
+- **Pest satu proses & ber-timeout**: jangan menjalankan dua proses Pest bersamaan (DB `testing` saling mengunci) — **kecuali** slot terisolasi `scripts/ci/fleet-attest.sh` (`DB_DATABASE=testing_${slot}`, `LARAVEL_STORAGE_PATH`, `BACKUP_LOCAL_ROOT`, `TMPDIR`, `REDIS_PREFIX`, `--do-not-cache-result`, MariaDB `tmpfs` `2048m`) — cek `pgrep -af 'artisan test|vendor/bin/pest'` dulu; bungkus dengan `timeout` dan alihkan log ke `/tmp/opencode/`. Test yang butuh data seed memanggil seeder spesifik di test (`$this->seed(CoaSeeder::class)`). Untuk test baca-saja yang butuh seluruh data demo, gunakan trait `Tests\Concerns\RefreshDatabaseSeededOnce`: trait men-seed `DatabaseSeeder` sekali per berkas test (bukan per test; properti static trait tidak dibagi antar class) lalu membungkus tiap test dengan transaksi rollback.
 - **E2E lokal ramping**: jalankan hanya spec yang diubah/ditambah (+ maksimal satu spec modul yang langsung terdampak), sekali; `--last-failed` sekali bila perlu. Folder modul penuh dan suite besar diserahkan ke CI.
 
 - **E2E Octane mingguan** (`.github/workflows/e2e-octane.yml`, Minggu 19:00 UTC + manual, 6 shard): menjalankan E2E dengan dua node `octane:swoole` stateless di belakang LB Nginx round-robin (`SAIL_FILES=docker-compose.yml:docker/compose/docker-compose.octane-ha.yml`) berbagi MariaDB/Valkey/MinIO, tidak menahan merge; `tests.yml` tidak diubah.
@@ -71,7 +71,7 @@ History: earlier unbounded fan-out killed OpenCode mid-T5; it is now mitigated a
 ## Workflow
 
 ```
-1. rtk git checkout -b feat/<desc>   # from latest main
+1. rtk git checkout -b feat/issue-N-<slug>   # from latest main; pre-push guard rejects other names
 2. Incremental commits                # feat:, fix:, refactor:, test:
 3. rtk git push && gh pr create       # with handoff description
 4. Move to next task immediately      # DO NOT wait for CI
@@ -198,7 +198,7 @@ Tool agent yang didukung: **OpenCode** dan **Claude CLI**. Keduanya membaca file
 
 | Apa | Lokasi | Dipakai oleh |
 |-----|--------|--------------|
-| Aturan | `AGENTS.md` (root + `app/`, `database/`, `routes/`, `tests/`, `resources/js/`, `.github/`) | OpenCode & Claude (native) |
+| Aturan | `AGENTS.md` (root + `app/`, `app/Actions/`, `app/Http/`, `app/Services/Assistant/`, `database/`, `routes/`, `tests/`, `tests/e2e/`, `resources/js/`, `resources/js/components/`, `scripts/`, `.github/`) | OpenCode & Claude (native) |
 | Skills | `.claude/skills/<name>/SKILL.md` (+ `resources/`, `scripts/`) | Claude (native), OpenCode via `opencode.json` (`skills.paths`) |
 | Commands | `.claude/commands/<name>.md` → `/<name>` | Claude (native), OpenCode via `opencode.json` |
 | Subagent | `.claude/agents/<name>.md` | Claude (native), OpenCode via `opencode.json` |
@@ -271,8 +271,8 @@ ERP ini dipasang di banyak perusahaan berbeda (on premise). Kode, UI, dan dokume
 
 # PROJECT KNOWLEDGE BASE
 
-**Generated:** 2026-12-08 (refreshed for baseline `v3.5.0`, 2026-12-22)
-**Commit:** `main @ 16a91f793` (counts: see `docs/database/IMPLEMENTATION_STATUS.md`)
+**Generated:** 2026-12-22 (baseline `v3.5.0` + 11 commits)
+**Commit:** `main @ 5730a6e78` (counts: see `docs/database/IMPLEMENTATION_STATUS.md`)
 **Branch:** main
 
 ## OVERVIEW
@@ -292,8 +292,10 @@ erp/
 ├── .claude/            # Agent skills, commands, subagents (OpenCode + Claude CLI)
 ├── .github/            # CI workflows, issue templates
 ├── .gitlab/            # GitLab CI deploy include (.gitlab-ci.yml)
-├── scripts/            # Sync scripts, E2E lock helper
-├── docker/             # Docker configs
+├── scripts/            # CI selection/attestation, on-prem install/upgrade, E2E runners, guard checks
+├── docker/             # 8.4/ dev+CI image, dist/ release image, compose/ on-prem + Octane HA, ci/ tmpfs
+├── android/            # Capacitor shell; regenerated for every company build
+├── lang/               # Root {en,id}.json + per-module {en,id}/<module>.json
 └── task.md             # Deprecated handoff (active status: gmedia/erp/issues)
 ```
 
@@ -303,13 +305,13 @@ erp/
 |------|----------|-------|
 | Add new module (backend) | `app/Actions/{Module}/`, `app/Http/Controllers/`, `routes/api/` | Follow `docs/development-patterns.md` |
 | Add new module (frontend) | `resources/js/pages/{slug}/`, `resources/js/components/{slug}/` | Use `createEntityCrudPage` pattern; ikuti `docs/ui-design-rules.md` |
-| Register route (frontend) | `resources/js/app-routes.tsx` | Lazy-loaded `<Route>` |
+| Register route (frontend) | `resources/js/route-modules/modules/{slug}.tsx` | Drop-in, auto-discovered; existing routes stay in `resources/js/app-routes.tsx` |
 | Register route (backend) | `routes/api/{module-slug}.php` | Auto-loaded by sorted glob in `routes/api.php` (only public/special files need explicit require) |
 | Add export | `app/Exports/` | Declarative `columns()` pattern |
 | Add report | `app/Actions/Reports/`, `resources/js/pages/reports/` | `ReportDataTablePage` shell |
 | Shared UI components | `resources/js/components/common/`, `resources/js/components/ui/` | Shadcn + custom |
-| Shared backend traits | `app/Actions/Concerns/`, `app/Http/Controllers/Concerns/` | `InteractsWithExportFilters`, `LoadsResourceRelations` |
-| Entity configs | `resources/js/utils/entityConfigs.ts` | Simple vs Complex config |
+| Shared backend traits | `app/Actions/Concerns/`, `app/Exports/Concerns/`, `app/Http/Controllers/Concerns/` | `InteractsWithIndexRequest`, `InteractsWithExportFilters`, `LoadsResourceRelations` |
+| Entity configs | `resources/js/utils/entity-configs/{slug}.ts` | Simple vs Complex config (builders in `shared.ts`); no registry file |
 | Form schemas | `resources/js/utils/schemas.ts` (or per-module) | Zod validation |
 | Type definitions | `resources/js/types/` | Shared & per-module TypeScript types |
 | Hooks | `resources/js/hooks/` | `useEntityForm`, `useCrudQuery`, `useCrudMutations`, … |
@@ -319,6 +321,10 @@ erp/
 | Dev patterns | `docs/development-patterns.md` | Canonical implementation guide |
 | UI design rules | `docs/ui-design-rules.md` | Aturan pembuatan + review/koreksi UI konsisten antar modul |
 | Migrations/factories/seeders | `database/` | 373 / 180 / 135 — see `database/AGENTS.md` |
+| Add menu / permission | `database/seeders/menus/{slug}.php`, `database/seeders/permissions/{slug}.php` | Drop-ins; a permission also needs a migration |
+| Company / branch scoping | `app/Http/Controllers/Concerns/`, `app/Support/Company/CompanyQueryScope.php` | Explicit, no global scopes — see `app/Http/AGENTS.md` |
+| API error codes | `app/Exceptions/ApiErrorException.php`, `docs/api-error-codes.md` | Every literal code must be documented and translated (guard test) |
+| CI, release, on-prem scripts | `scripts/` | See `scripts/AGENTS.md` |
 | Backend route files | `routes/api/` | 160 files — see `routes/AGENTS.md` |
 | CI pipelines | `.github/workflows/`, `.gitlab/ci/` | Pest + Playwright + deploy |
 | Mobile build & APK | `docs/mobile-multi-company-build.md` | Build per perusahaan, distribusi APK privat |
@@ -329,22 +335,26 @@ erp/
 
 ## CODE MAP
 
-Reference counts = files referencing the symbol (rg; no LSP server installed). High counts = central abstractions — change these carefully.
+Refs = production files importing the symbol, tests excluded (measured with rg; no LSP server installed). High counts = central abstractions — change these carefully.
 
-| Symbol | Type | Location | Refs (indicative) | Role |
+| Symbol | Type | Location | Refs | Role |
 |--------|------|----------|------|------|
-| `createEntityCrudPage` | factory fn | `resources/js/components/common/EntityCrudPage.tsx` | 45 | Builds CRUD pages |
-| `destroyModel` | controller helper | `app/Http/Controllers/Controller.php` | 33 | Shared `destroy()` response |
-| `ApprovalFlow` | model | `app/Models/ApprovalFlow.php` | 32 | Approval definitions |
-| `ReportDataTablePage` | React component | `resources/js/components/common/ReportDataTablePage.tsx` | 24 | Report page shell |
-| `PipelineState` | model | `app/Models/PipelineState.php` | 22 | Pipeline state catalog |
-| `StoresItemsInTransaction` | trait | `app/Http/Controllers/Concerns/StoresItemsInTransaction.php` | 17 | Nested item transactions |
-| `PipelineEntityState` | model | `app/Models/PipelineEntityState.php` | 15 | Per-entity pipeline state |
-| `ApprovalFlowStep` | model | `app/Models/ApprovalFlowStep.php` | 15 | Approval step definitions |
-| `LoadsResourceRelations` | trait | `app/Http/Controllers/Concerns/LoadsResourceRelations.php` | 14 | `show()` eager loads |
-| `AbstractReportIndexExport` | base export | `app/Exports/Concerns/AbstractReportIndexExport.php` | 13 | Report export base |
-| `useEntityForm` | hook | `resources/js/hooks/useEntityForm.ts` | 12 | Form + Zod wiring |
-| `SimpleCrudStoreRequest` | request base | `app/Http/Requests/SimpleCrudStoreRequest.php` | 11 | Name-only CRUD validation |
+| `useTranslation` | hook | `resources/js/contexts/i18n-context.tsx` | 625 | All UI text |
+| `ApiErrorException` | exception | `app/Exceptions/ApiErrorException.php` | 341 | Stable `error_code` + translated message |
+| `@/lib/axios` | HTTP client | `resources/js/lib/axios.ts` | 254 | Adds token, `X-Company-Id`, `X-Locale` |
+| `HasPublicUlid` | model trait | `app/Models/Concerns/HasPublicUlid.php` | 213 | ULID route key |
+| `AuthorizedFormRequest` | request base | `app/Http/Requests/AuthorizedFormRequest.php` | 199 | Default FormRequest parent |
+| `usePermissions` | hook | `resources/js/hooks/usePermissions.ts` | 172 | UI permission checks |
+| `ResolvesCompanyScope` | controller trait | `app/Http/Controllers/Concerns/ResolvesCompanyScope.php` | 135 | Active company + cross-company guard |
+| `CompanyQueryScope` | query helper | `app/Support/Company/CompanyQueryScope.php` | 116 | Company filter on queries |
+| `TransactionRetrier` | DB helper | `app/Support/Database/TransactionRetrier.php` | 101 | Transaction with bounded retry |
+| `ResolvesBranchScope` | trait | `app/Http/Controllers/Concerns/ResolvesBranchScope.php` | 101 | Branch visibility policy |
+| `EntityForm` | React component | `resources/js/components/common/EntityForm.tsx` | 101 | Form shell, paired with `useEntityForm` |
+| `CreateJournalEntryAction` | action | `app/Actions/JournalEntries/CreateJournalEntryAction.php` | 60 | Creates journals with account and period checks |
+| `createEntityCrudPage` | factory fn | `resources/js/components/common/EntityCrudPage.tsx` | 50 | Builds CRUD pages |
+| `BaseFilterService` | trait | `app/Domain/Concerns/BaseFilterService.php` | 49 | Search, sort, filter helpers |
+| `StockPostingService` | service | `app/Services/StockPostingService.php` | 32 | Stock ledger postings |
+| `ReportDataTablePage` | React component | `resources/js/components/common/ReportDataTablePage.tsx` | 26 | Report page shell |
 
 ## CONVENTIONS
 
@@ -353,16 +363,15 @@ Reference counts = files referencing the symbol (rg; no LSP server installed). H
 - **`routes/web.php`** — catch-all SPA only. NEVER add routes here.
 - **Sail required** — all runtime commands via `./vendor/bin/sail <cmd>`.
 - **Terjemahan per modul (Issue #1364)** — key baru milik modul ditaruh di `lang/{en,id}/<module>.json` (flat dotted, mis. `pos.terminal_name`), **bukan** di root `lang/{en,id}.json`. Root hanya untuk key generik, sentence key, dan grup bersarang. Setiap key wajib ada di en dan id; satu key tidak boleh ada di dua berkas. Akses lewat `__()`; tes yang butuh seluruh peta pakai `translationsAll($locale)` (`tests/Support/Translations.php`), bukan `json_decode` root.
-- **Empty wrapper classes** — must have `// Intentionally empty...` comment body.
 - **Import hygiene** — always `use` at top, never FQCN with `\` in body.
-- **Duster fix** — run `sail bin duster fix` after PHP changes.
+- **Duster fix** — run it on the PHP files you changed, never on the whole repo (see **Verifikasi & Lingkup Sebelum Push**).
 - **Module naming** — kebab-case for routes/slugs, PascalCase for classes.
 - **Form prop** — always `entity` (never module-specific name).
 - **Test groups** — `->group('{module-slug}')` kebab-case, single group only.
 - **react-helmet-async** — aliased to local shim (`resources/js/lib/`), never re-add upstream dep.
-- **Routing** — backend: new file `routes/api/{module-slug}.php` (auto-loaded by sorted glob in `routes/api.php`; only public/special files require explicit `require`); frontend: lazy `<Route path="/{module}" element={<P><Component /></P>} />` in `resources/js/app-routes.tsx`.
+- **Routing** — backend: new file `routes/api/{module-slug}.php` (auto-loaded by sorted glob in `routes/api.php`; only public/special files require explicit `require`); frontend: drop-in `resources/js/route-modules/modules/{slug}.tsx` exporting `routes` with `lazy()` pages (see its `README.md`).
+- **Tenant scoping** — company and branch limits are never automatic: no Eloquent global scope adds them. New controllers use `ResolvesCompanyScope`, queries go through `CompanyQueryScope`; branch rules live in `app/Http/AGENTS.md`.
 - **UI consistency** — read `docs/ui-design-rules.md` before creating/reviewing UI (page shell, toolbar, table, status colors, form, modal).
-- **Sidebar icons** — every menu in `database/seeders/MenuSeeder.php` uses a Lucide icon registered in `resources/js/lib/icon-map.ts`; `npm run check:menu-icons` must report `0 missing` (fallback `CircleHelp` is not a substitute).
 - **Theme colors** — no raw Tailwind palette classes (`text-red-500`, `bg-emerald-100`) in `resources/js`; use tokens (`text-success`, `bg-warning-soft`, `text-destructive-foreground`). `npm run check:raw-colors` runs in CI; exceptions only via its allowlist.
 - **Empty wrapper body** — multiline with comment, e.g. `class ExportBranchRequest extends SimpleCrudExportRequest { // Intentionally empty. Behavior is inherited from the base class. }` (duster would otherwise collapse it to one line).
 
@@ -375,7 +384,7 @@ Reference counts = files referencing the symbol (rg; no LSP server installed). H
 - ❌ FQCN with leading `\` in PHP body code
 - ❌ Empty class bodies without intent comment
 - ❌ Redundant `'created_at' => 'datetime'` casts in models
-- ❌ Running commands without `sail` prefix
+- ❌ Running PHP/Artisan commands without `sail` prefix
 
 ## ARCHITECTURE PATTERNS
 
@@ -388,6 +397,21 @@ Reference counts = files referencing the symbol (rg; no LSP server installed). H
 | Exports | `columns()` declarative + `InteractsWithExportFilters` | Export button in toolbar |
 | Pipelines | `Pipeline` + `PipelineState` + `PipelineTransition` + `PipelineEntityState` | `components/pipeline/EntityStateActions` |
 | Approvals | `ApprovalFlow` + `ApprovalFlowStep` + `ApprovalRequest` | `pages/my-approvals/` + `components/approvals/` |
+
+## NEW MODULE CHECKLIST
+
+One drop-in file per concern; avoid editing the large shared files. The last column is what fails when a step is missed.
+
+| Step | Path | Caught by |
+|------|------|-----------|
+| API routes | `routes/api/{slug}.php`; non-GET routes need `permission:` | `NonGetRoutePermissionScanTest` |
+| Permission | `database/seeders/permissions/{slug}.php` **and** a migration `add_{slug}_permissions` | `RoutePermissionCatalogTest` (checks after `migrate` alone) |
+| Menu + icon | `database/seeders/menus/{slug}.php`, `resources/js/lib/icon-map.ts`, menu label in both locales | `check:menu-icons`, `MenuTranslationsParityTest` |
+| Page route | `resources/js/route-modules/modules/{slug}.tsx` | — |
+| Translations | `lang/{en,id}/<module>.json` | `ModularTranslationFilesTest` |
+| User guide | `docs/user-guide-{slug}.md` + entry in `resources/js/lib/page-help-map.ts` | `UserGuideControllerTest`; small PRs skip it, so run `sail test --group user-guide` |
+| Tests | `tests/Feature/{Module}/`, `tests/e2e/{slug}/` (CI finds new E2E directories itself) | — |
+| Registry | `docs/module-registry.md` | manual |
 
 ## COMMANDS
 
@@ -404,12 +428,18 @@ npx playwright test tests/e2e/{slug}/ # E2E by module
 
 # Quality
 sail bin phpstan analyze              # Static analysis
-sail bin duster fix                   # Code style (TLint + Pint + CS Fixer)
+sail bin duster fix <changed files>   # Code style (TLint + Pint + CS Fixer)
 sail npm run lint                     # ESLint
 sail npm run lint:check               # ESLint, no writes
 sail npm run format                   # Prettier
 sail npm run format:check             # Prettier, no writes
 npm run types                         # TypeScript check
+
+# Guards (CI runs all of these except preflight)
+npm run check:menu-icons              # also: raw-colors, formatters, backend-lang-keys, filter-labels, data-migration-wording
+bash scripts/check-date-schemas.sh    # blocks z.date() in form schemas
+bash scripts/ci/preflight.sh          # read-only pre-push bundle; run it by hand
+npm run test:frontend-unit            # node --test over tests/frontend-unit/*.test.mjs
 
 # Utilities
 sail artisan ide-helper:generate      # Facade autocomplete
@@ -419,15 +449,10 @@ sail artisan ide-helper:models -RW    # Model PHPDoc
 ## NOTES
 
 - **Large codebase** — lihat `docs/database/IMPLEMENTATION_STATUS.md` untuk baseline `v3.5.0` (`main @ 16a91f793`).
-- **160 API route files** (`routes/api/*.php`, auto-loaded via sorted glob in `routes/api.php` kecuali berkas publik/khusus) — `sail artisan route:list --path=api`.
-- **299 models** (`288` tingkat atas), **373 migrations**, **180 factories**, **135 seeders**, **207 menu entries** (`MenuSeeder.php` + drop-in `database/seeders/menus/*.php`, termasuk child), **635 permissions**, **26 AI tools**, **1.172 Pest tests** (`10` shard), **E2E specs** (cakupan direktori aktif ditemukan otomatis oleh CI; pengecualian di `.github/ci/e2e-excluded.txt`; `7` shard time-balanced — jumlah direktori/spec tidak ditulis tetap di dokumen ini), **224 React pages**, **97 user guides**.
-- **Backend** terstruktur per modul: `app/Actions/{Module}/`, filter domain di `app/Domain/`, dan DTO di `app/DTOs/`.
-- **Frontend** terstruktur per modul: `resources/js/pages/{slug}/` dan `resources/js/components/{slug}/`.
-- **Pest** (Feature/Unit) memakai `->group('{module-slug}')`; **Playwright E2E** ditemukan otomatis oleh CI per direktori `tests/e2e/*`, dengan pengecualian di `.github/ci/e2e-excluded.txt` (tanpa angka direktori/spec tetap).
-- **SonarCloud** integrated — quality gate, duplication, coverage tracked.
-- **Sentry** for error monitoring.
-- **Octane** for performance (production).
-- **Scramble** for auto-generated API docs.
-- **Zustand** used alongside React Query for client state.
-- **`task.md`** is a deprecated handoff document — active status lives in `gmedia/erp/issues` (labels `status:*`, comments `<!-- claim -->` / `<!-- checkpoint -->`). Read it only for historical context.
-- **`.claude/`** holds agent skills (scaffolding templates), commands, and subagents shared by OpenCode and Claude CLI.
+- **288 models** (+ `11` trait di `app/Models/Concerns/`), **373 migrations**, **180 factories**, **135 seeders**, **207 menu entries** (`MenuSeeder.php` + drop-in `database/seeders/menus/*.php`, termasuk child), **635 permissions**, **26 AI tools**, **1.173 berkas test Pest** (`10` shard), **E2E specs** (cakupan direktori aktif ditemukan otomatis oleh CI; pengecualian di `.github/ci/e2e-excluded.txt`; `7` shard time-balanced — jumlah direktori/spec tidak ditulis tetap di dokumen ini), **224 React pages**, **97 user guides**.
+- **Merge gate** — the only required check is `Test suite via Sail`; what feeds it: `.github/AGENTS.md`.
+- **Playwright wipes data** — every web run, even a single spec, executes `migrate:fresh` + seed on the app database (`tests/e2e/global-setup.ts`). Never run it against a live demo or production.
+- **Migration filenames run ahead of the calendar** — rename what `make:migration` generates so it sorts last; see `database/AGENTS.md`.
+- **Mobile** — `scripts/build-company-mobile.sh` builds committed `HEAD` and regenerates `android/`, so uncommitted changes and hand edits there may not ship. New public assets must be listed in `scripts/copy-mobile-public.mjs`.
+- **Client state** — TanStack Query plus the contexts in `resources/js/contexts/`; no Zustand or other store.
+- **Octane** (Swoole) in production — no static per-request state. **Scramble** documents `external/v1` only. **Sentry** and **SonarCloud** are integrated.

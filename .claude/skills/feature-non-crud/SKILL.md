@@ -317,7 +317,7 @@ class UserController extends Controller
 <?php
 
 // routes/api/users.php
-// Frontend routing ditangani oleh react-router-dom di app-routes.tsx
+// Frontend routing ditangani oleh react-router-dom: halaman baru di resources/js/route-modules/modules/{features}.tsx, route lama tetap di app-routes.tsx
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -331,7 +331,7 @@ Route::middleware('permission:user,true')->group(function () {
 **Key Points:**
 - ✅ Nested resource routes (`/api/employees/{employee}/user`)
 - ✅ Permission middleware for API
-- ✅ Frontend route di `app-routes.tsx`, BUKAN di sini
+- ✅ Frontend route baru di `resources/js/route-modules/modules/{features}.tsx` (ditemukan otomatis), BUKAN di sini
 
 #### 5. Resource
 
@@ -626,7 +626,7 @@ class PermissionController extends Controller
 <?php
 
 // routes/api/permissions.php
-// Frontend routing ditangani oleh react-router-dom di app-routes.tsx
+// Frontend routing ditangani oleh react-router-dom: halaman baru di resources/js/route-modules/modules/{features}.tsx, route lama tetap di app-routes.tsx
 use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\EmployeeController;
 use Illuminate\Support\Facades\Route;
@@ -1125,7 +1125,7 @@ describe('Permission API Access', function () {
    ```bash
    routes/api/{feature}.php
    ```
-   - API-only routes (frontend via app-routes.tsx); daftarkan dengan satu `require __DIR__ . '/api/{feature}.php';` di grup `auth:sanctum` pada `routes/api.php` (loader, bukan tempat route modul)
+   - API-only routes (frontend via `resources/js/route-modules/modules/{features}.tsx`); file dimuat otomatis oleh glob di grup `auth:sanctum` pada `routes/api.php` (loader, bukan tempat route modul), jangan menambah `require`
 
 5. **Resource** (if needed)
    ```bash
