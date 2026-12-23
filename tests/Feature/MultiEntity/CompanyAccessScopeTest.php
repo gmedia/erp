@@ -1,8 +1,6 @@
 <?php
 
 use App\Models\Company;
-use App\Models\Employment;
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
@@ -16,19 +14,6 @@ uses(RefreshDatabase::class)->group('multi-entity');
 
 const COMPANY_MANAGE_PERMISSIONS = ['company', 'company.create', 'company.edit', 'company.delete'];
 
-/**
- * Pengguna yang ditempatkan (employment aktif) di $company.
- *
- * @param  array<int, string>  $permissions
- */
-function companyScopeUser(Company $company, array $permissions): User
-{
-    $user = createTestUserWithPermissions($permissions);
-    Employment::factory()->create(['employee_id' => $user->employee->id, 'company_id' => $company->id]);
-
-    return $user;
-}
-
 // Perusahaan sendiri sengaja bukan perusahaan default, agar cakupan tidak lolos karena fallback default.
 beforeEach(function () {
     $this->holding = Company::factory()->create();
@@ -38,7 +23,7 @@ beforeEach(function () {
 
 describe('Master perusahaan tanpa view_all_companies (#1944)', function () {
     beforeEach(function () {
-        Sanctum::actingAs(companyScopeUser($this->own, COMPANY_MANAGE_PERMISSIONS));
+        Sanctum::actingAs(createCompanyUser($this->own, COMPANY_MANAGE_PERMISSIONS));
     });
 
     it('daftar hanya memuat perusahaan sendiri, juga saat mencari perusahaan lain', function () {
@@ -121,7 +106,7 @@ describe('Master perusahaan tanpa view_all_companies (#1944)', function () {
 
     it('menjaga penanda default pada pengguna perusahaan default', function () {
         $default = Company::query()->where('is_default', true)->firstOrFail();
-        Sanctum::actingAs(companyScopeUser($default, COMPANY_MANAGE_PERMISSIONS));
+        Sanctum::actingAs(createCompanyUser($default, COMPANY_MANAGE_PERMISSIONS));
 
         putJson("/api/companies/{$default->ulid}", ['is_default' => false])->assertForbidden();
         putJson("/api/companies/{$default->ulid}", ['is_default' => true, 'name' => 'PT Nusantara Distribusi Sejahtera'])
@@ -150,7 +135,7 @@ describe('Master perusahaan tanpa view_all_companies (#1944)', function () {
 
 describe('Master perusahaan dengan view_all_companies (#1944)', function () {
     beforeEach(function () {
-        Sanctum::actingAs(companyScopeUser($this->own, [...COMPANY_MANAGE_PERMISSIONS, 'view_all_companies']));
+        Sanctum::actingAs(createCompanyUser($this->own, [...COMPANY_MANAGE_PERMISSIONS, 'view_all_companies']));
     });
 
     it('daftar dan detail memuat semua perusahaan', function () {
@@ -177,7 +162,7 @@ describe('Master perusahaan dengan view_all_companies (#1944)', function () {
 
 describe('Pilihan perusahaan GET /api/companies/options (#1944)', function () {
     it('memuat semua perusahaan tetapi hanya id, kode, dan nama', function () {
-        Sanctum::actingAs(companyScopeUser($this->own, ['intercompany_transaction']));
+        Sanctum::actingAs(createCompanyUser($this->own, ['intercompany_transaction']));
 
         $rows = collect(getJson('/api/companies/options')->assertOk()->json('data'));
 
@@ -191,7 +176,7 @@ describe('Pilihan perusahaan GET /api/companies/options (#1944)', function () {
     });
 
     it('mencari pada kode dan nama saja serta dapat dibatasi ke perusahaan aktif', function () {
-        Sanctum::actingAs(companyScopeUser($this->own, ['intercompany_transaction']));
+        Sanctum::actingAs(createCompanyUser($this->own, ['intercompany_transaction']));
         $inactive = Company::factory()->create([
             'code' => 'NLM-01', 'name' => 'Logistik Mandiri', 'legal_name' => 'PT Badan Hukum Lama', 'is_active' => false,
         ]);
@@ -209,12 +194,12 @@ describe('Pilihan perusahaan GET /api/companies/options (#1944)', function () {
         getJson('/api/companies/options')->assertUnauthorized();
 
         foreach ([[], COMPANY_MANAGE_PERMISSIONS] as $permissions) {
-            Sanctum::actingAs(companyScopeUser($this->own, $permissions));
+            Sanctum::actingAs(createCompanyUser($this->own, $permissions));
             getJson('/api/companies/options')->assertForbidden()->assertJsonPath('error_code', 'permission.denied');
         }
 
         foreach (['intercompany_transaction', 'view_all_companies'] as $permission) {
-            Sanctum::actingAs(companyScopeUser($this->own, [$permission]));
+            Sanctum::actingAs(createCompanyUser($this->own, [$permission]));
             getJson('/api/companies/options')->assertOk();
         }
     });

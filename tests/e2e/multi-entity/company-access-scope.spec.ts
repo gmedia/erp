@@ -1,7 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 
-import { DEFAULT_E2E_PASSWORD, login, selectAsyncOption } from '../helpers';
+import {
+    DEFAULT_E2E_PASSWORD,
+    expectResponseOk,
+    login,
+    selectAsyncOption,
+} from '../helpers';
 import { resolveArtisanRunner } from '../php-runner';
 
 /**
@@ -10,9 +15,18 @@ import { resolveArtisanRunner } from '../php-runner';
  * perusahaan. Data uji dibuat sendiri dan dihapus di `afterAll` agar spec lain kembali ke satu perusahaan.
  */
 
-const USER_EMAIL = 'company-scoped@example.com';
-const OWN = { code: 'E2E-NDS', name: 'PT Nusantara Distribusi Selatan' };
-const COUNTERPARTY = { code: 'E2E-NLU', name: 'PT Nusantara Logistik Utara' };
+// Unik per worker agar aman dijalankan paralel dan diulang.
+const SUFFIX =
+    `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`.toUpperCase();
+const USER_EMAIL = `company-scoped-${SUFFIX.toLowerCase()}@example.com`;
+const OWN = {
+    code: `NDS-${SUFFIX}`,
+    name: `PT Nusantara Distribusi ${SUFFIX}`,
+};
+const COUNTERPARTY = {
+    code: `NLU-${SUFFIX}`,
+    name: `PT Nusantara Logistik ${SUFFIX}`,
+};
 const PERMISSIONS = [
     'company',
     'company.create',
@@ -33,16 +47,6 @@ function tinker(lines: string[]): void {
     );
 }
 
-function removeFixtures(): void {
-    tinker([
-        `$companyIds = \\App\\Models\\Company::whereIn('code', ['${OWN.code}', '${COUNTERPARTY.code}'])->pluck('id');`,
-        `\\App\\Models\\IntercompanyTransaction::whereIn('source_company_id', $companyIds)->delete();`,
-        `\\App\\Models\\Employee::where('email', '${USER_EMAIL}')->delete();`,
-        `\\App\\Models\\User::where('email', '${USER_EMAIL}')->delete();`,
-        `\\App\\Models\\Company::whereIn('id', $companyIds)->delete();`,
-    ]);
-}
-
 function createFixtures(): void {
     tinker([
         `$own = \\App\\Models\\Company::create(['code' => '${OWN.code}', 'name' => '${OWN.name}']);`,
@@ -54,15 +58,20 @@ function createFixtures(): void {
     ]);
 }
 
-test.describe('Akses perusahaan tanpa view_all_companies', () => {
-    test.beforeAll(() => {
-        removeFixtures();
-        createFixtures();
-    });
+function removeFixtures(): void {
+    tinker([
+        `$companyIds = \\App\\Models\\Company::whereIn('code', ['${OWN.code}', '${COUNTERPARTY.code}'])->pluck('id');`,
+        `\\App\\Models\\IntercompanyTransaction::whereIn('source_company_id', $companyIds)->delete();`,
+        `\\App\\Models\\Employee::where('email', '${USER_EMAIL}')->delete();`,
+        `\\App\\Models\\User::where('email', '${USER_EMAIL}')->delete();`,
+        `\\App\\Models\\Company::whereIn('id', $companyIds)->delete();`,
+    ]);
+}
 
-    test.afterAll(() => {
-        removeFixtures();
-    });
+test.describe('Akses perusahaan tanpa view_all_companies', () => {
+    test.beforeAll(() => createFixtures());
+
+    test.afterAll(() => removeFixtures());
 
     test.beforeEach(async ({ page }) => {
         await page.addInitScript(() =>
@@ -105,7 +114,7 @@ test.describe('Akses perusahaan tanpa view_all_companies', () => {
         await dialog
             .getByRole('button', { name: 'Perbarui', exact: true })
             .click();
-        expect((await saved).status()).toBe(200);
+        await expectResponseOk(await saved);
         await expect(dialog).toBeHidden();
         await expect(rows.first()).toContainText(`${OWN.name} Tbk`);
     });
@@ -144,8 +153,7 @@ test.describe('Akses perusahaan tanpa view_all_companies', () => {
         await dialog
             .getByRole('button', { name: 'Tambah', exact: true })
             .click();
-        const response = await created;
-        expect(response.status(), await response.text()).toBe(201);
+        await expectResponseOk(await created);
         await expect(dialog).toBeHidden();
 
         const row = page.locator('tbody tr').first();
