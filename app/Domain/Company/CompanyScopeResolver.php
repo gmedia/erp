@@ -88,14 +88,22 @@ class CompanyScopeResolver
     }
 
     /**
+     * Perusahaan aktif request berjalan; null bila belum di-resolve middleware (mis. command, job, atau sebelum login).
+     */
+    public function activeCompanyId(): ?int
+    {
+        $attribute = app()->bound('request') ? app('request')->attributes->get(self::ATTRIBUTE) : null;
+
+        return is_int($attribute) ? $attribute : null;
+    }
+
+    /**
      * Perusahaan aktif request berjalan bila sudah di-resolve middleware, selain itu perusahaan default.
      * Untuk Action/seeder yang tidak menerima Request.
      */
     public function activeOrDefaultCompanyId(): ?int
     {
-        $attribute = app()->bound('request') ? app('request')->attributes->get(self::ATTRIBUTE) : null;
-
-        return is_int($attribute) ? $attribute : $this->defaultCompanyId();
+        return $this->activeCompanyId() ?? $this->defaultCompanyId();
     }
 
     /**

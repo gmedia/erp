@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Actions\AuditLog\LogCompanyActivityAction;
 use App\Contracts\FcmAccessTokenProvider;
 use App\Contracts\PushSender;
 use App\Models\PosTerminal;
@@ -31,6 +32,7 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Http\Kernel as HttpKernelContract;
 use Illuminate\Contracts\Translation\Loader;
+use Illuminate\Database\Events\MigrationStarted;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
@@ -192,6 +194,9 @@ class AppServiceProvider extends ServiceProvider
         $this->bootMailSettings();
         $this->enforceProductionDebugMode();
         $this->bootPasswordResetUrl();
+
+        // Kolomnya bisa hilang atau muncul lagi di tengah migrate:fresh dan rollback.
+        Event::listen(MigrationStarted::class, LogCompanyActivityAction::forgetColumn(...));
     }
 
     /**

@@ -34,7 +34,7 @@ final class DocumentCompanyQueryScope
      *
      * @var array<class-string<Model>, string>
      */
-    private const PARENT_RELATIONS = [
+    public const PARENT_RELATIONS = [
         BomVersion::class => 'header',
         ProjectMember::class => 'project',
         ProjectMilestone::class => 'project',
