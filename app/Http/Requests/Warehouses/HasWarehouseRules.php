@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests\Warehouses;
 
+use App\Http\Requests\Concerns\HasCompanyUniqueRules;
 use Illuminate\Validation\Rule;
 
 trait HasWarehouseRules
 {
+    use HasCompanyUniqueRules;
+
     public function warehouseRules(bool $isUpdate = false): array
     {
         $warehouseId = $this->route('warehouse')->id ?? $this->route('id');
@@ -20,7 +23,7 @@ trait HasWarehouseRules
                 fn ($query) => $query->where('branch_id', $this->input('branch_id', $currentBranchId))
             ),
         ];
-        $nameRules = ['required', 'string', 'max:255', Rule::unique('warehouses', 'name')];
+        $nameRules = ['required', 'string', 'max:255', $this->uniqueWithinCompany('warehouses', 'name')];
 
         if ($isUpdate) {
             $branchIdRules = ['sometimes', ...$branchIdRules];
