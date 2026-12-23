@@ -2,22 +2,7 @@
 
 namespace App\Http\Requests\PurchaseOrders;
 
-class ExportPurchaseOrderRequest extends AbstractPurchaseOrderListingRequest
+class ExportPurchaseOrderRequest extends IndexPurchaseOrderRequest
 {
-    public function rules(): array
-    {
-        return array_merge(
-            $this->purchaseOrderListingRules('supplier_id', 'warehouse_id'),
-            [
-                'expected_delivery_date_from' => ['nullable', 'date'],
-                'expected_delivery_date_to' => ['nullable', 'date', 'after_or_equal:expected_delivery_date_from'],
-                'grand_total_min' => ['nullable', 'numeric', 'min:0'],
-                'grand_total_max' => ['nullable', 'numeric', 'min:0'],
-            ],
-            $this->listingSortRules(
-                'po_number,order_date,expected_delivery_date,currency,'
-                    . 'status,grand_total,created_at',
-            ),
-        );
-    }
+    // Intentionally empty. Behavior is inherited from the base class.
 }

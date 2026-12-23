@@ -2,7 +2,7 @@
 
 namespace App\Exports;
 
-use App\Exports\Concerns\AppliesNumericRangeFilters;
+use App\Domain\ArReceipts\ArReceiptFilterService;
 use App\Exports\Concerns\BaseExport;
 use App\Exports\Concerns\ExportsNumberFormats;
 use App\Models\ArReceipt;
@@ -11,7 +11,6 @@ use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 
 class ArReceiptExport extends BaseExport implements WithColumnFormatting
 {
-    use AppliesNumericRangeFilters;
     use ExportsNumberFormats;
 
     protected array $defaultSortColumns = ['receipt_date', 'receipt_number'];
@@ -20,28 +19,7 @@ class ArReceiptExport extends BaseExport implements WithColumnFormatting
     {
         $query = ArReceipt::query()->with(['customer', 'branch', 'fiscalYear', 'bankAccount']);
 
-        $this->applyConfiguredFilters($query, $this->filters, ['receipt_number', 'reference', 'notes'], [
-            'customer_id' => 'customer_id',
-            'branch_id' => 'branch_id',
-            'fiscal_year_id' => 'fiscal_year_id',
-            'bank_account_id' => 'bank_account_id',
-            'status' => 'status',
-            'payment_method' => 'payment_method',
-            'currency' => 'currency',
-        ], [
-            'receipt_date' => ['from' => 'receipt_date_from', 'to' => 'receipt_date_to'],
-        ], [
-            'receipt_number',
-            'receipt_date',
-            'payment_method',
-            'currency',
-            'status',
-            'total_amount',
-            'created_at',
-        ]);
-        $this->applyNumericRangeFilters($query, $this->filters, [
-            'total_amount' => ['min' => 'total_amount_min', 'max' => 'total_amount_max'],
-        ]);
+        $this->applyTransactionListFilters($query, $this->filters, app(ArReceiptFilterService::class), 'ar_receipts');
 
         return $query;
     }

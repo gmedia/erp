@@ -9,6 +9,21 @@ class RecurringJournalFilterService
 {
     use BaseFilterService;
 
+    /** Dipakai bersama oleh daftar dan ekspor. */
+    public const SEARCH_FIELDS = ['name', 'description'];
+
+    /** Dipakai bersama oleh daftar dan ekspor. */
+    public const SORTABLE_FIELDS = [
+        'name',
+        'frequency',
+        'next_run_date',
+        'last_run_date',
+        'total_amount',
+        'is_active',
+        'auto_post',
+        'created_at',
+    ];
+
     public function applyAdvancedFilters(Builder $query, array $filters): void
     {
         $this->applyConfiguredFilters(

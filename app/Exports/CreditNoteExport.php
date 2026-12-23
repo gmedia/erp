@@ -2,7 +2,7 @@
 
 namespace App\Exports;
 
-use App\Exports\Concerns\AppliesNumericRangeFilters;
+use App\Domain\CreditNotes\CreditNoteFilterService;
 use App\Exports\Concerns\BaseExport;
 use App\Exports\Concerns\ExportsNumberFormats;
 use App\Models\CreditNote;
@@ -11,7 +11,6 @@ use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 
 class CreditNoteExport extends BaseExport implements WithColumnFormatting
 {
-    use AppliesNumericRangeFilters;
     use ExportsNumberFormats;
 
     protected array $defaultSortColumns = ['credit_note_date', 'credit_note_number'];
@@ -20,26 +19,7 @@ class CreditNoteExport extends BaseExport implements WithColumnFormatting
     {
         $query = CreditNote::query()->with(['customer', 'customerInvoice', 'branch', 'department', 'fiscalYear']);
 
-        $this->applyConfiguredFilters($query, $this->filters, ['credit_note_number', 'notes'], [
-            'customer_id' => 'customer_id',
-            'customer_invoice_id' => 'customer_invoice_id',
-            'branch_id' => 'branch_id',
-            'fiscal_year_id' => 'fiscal_year_id',
-            'reason' => 'reason',
-            'status' => 'status',
-        ], [
-            'credit_note_date' => ['from' => 'credit_note_date_from', 'to' => 'credit_note_date_to'],
-        ], [
-            'credit_note_number',
-            'credit_note_date',
-            'reason',
-            'status',
-            'grand_total',
-            'created_at',
-        ]);
-        $this->applyNumericRangeFilters($query, $this->filters, [
-            'grand_total' => ['min' => 'grand_total_min', 'max' => 'grand_total_max'],
-        ]);
+        $this->applyTransactionListFilters($query, $this->filters, app(CreditNoteFilterService::class), 'credit_notes');
 
         return $query;
     }

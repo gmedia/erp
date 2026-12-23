@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Domain\RecurringJournals\RecurringJournalFilterService;
 use App\Exports\Concerns\BaseExport;
 use App\Models\RecurringJournal;
 use Illuminate\Database\Eloquent\Builder;
@@ -12,17 +13,15 @@ class RecurringJournalExport extends BaseExport
     {
         $query = RecurringJournal::query()->with(['fiscalYear', 'creator', 'lines']);
 
-        $this->applyConfiguredFilters(
+        $this->applyListFilters(
             $query,
             $this->filters,
-            ['name', 'description'],
-            ['frequency' => 'frequency', 'fiscal_year_id' => 'fiscal_year_id'],
-            ['next_run_date' => ['from' => 'next_run_from', 'to' => 'next_run_to']],
+            app(RecurringJournalFilterService::class),
+            RecurringJournalFilterService::SEARCH_FIELDS,
+            RecurringJournalFilterService::SORTABLE_FIELDS,
         );
-        // Terpisah dari filter eksak di atas, yang menganggap 0 (nonaktif) sebagai kosong.
-        $this->applyPresentFilters($query, $this->filters, ['is_active' => 'is_active']);
 
-        return $query->orderBy('next_run_date');
+        return $query;
     }
 
     protected function columns(): array

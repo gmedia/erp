@@ -25,17 +25,6 @@ class IndexApprovalDelegationsAction
         $query = $this->buildFilteredQuery(
             $this->filterService,
             [...$request->validated(), ...$scopeFilters],
-            [
-                'id',
-                'delegator_user_id',
-                'delegate_user_id',
-                'approvable_type',
-                'start_date',
-                'end_date',
-                'is_active',
-                'created_at',
-                'updated_at',
-            ],
         );
 
         return $this->handlePreparedIndexRequest($request, $query, 10);

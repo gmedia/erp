@@ -25,19 +25,10 @@ class IndexRecurringJournalsAction
             $request,
             $query,
             $this->filterService,
-            ['name', 'description'],
+            RecurringJournalFilterService::SEARCH_FIELDS,
             ['frequency', 'is_active', 'fiscal_year_id', 'next_run_from', 'next_run_to'],
             'created_at',
-            [
-                'name',
-                'frequency',
-                'next_run_date',
-                'last_run_date',
-                'total_amount',
-                'is_active',
-                'auto_post',
-                'created_at',
-            ],
+            RecurringJournalFilterService::SORTABLE_FIELDS,
         );
     }
 }
