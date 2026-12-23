@@ -3,6 +3,7 @@
 use App\Actions\SalesOrders\CheckCustomerCreditLimitAction;
 use App\Actions\SalesOrders\ConfirmSalesOrderAction;
 use App\Actions\SalesOrders\GenerateSalesOrderNumberAction;
+use App\Models\Account;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\Customer;
@@ -66,6 +67,7 @@ function blockerOrder(Branch $branch, Warehouse $warehouse, Product $product, ar
         'product_id' => $product->id,
         'warehouse_id' => $warehouse->id,
         'item_type' => SalesOrderItem::ITEM_TYPE_STOCKABLE,
+        'account_id' => Account::factory()->state(['type' => 'revenue']),
         'quantity' => $line['quantity'],
         'unit_price' => $line['unit_price'],
         'discount_percent' => $line['discount_percent'] ?? '0.00',

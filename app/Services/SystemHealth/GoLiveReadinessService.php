@@ -2,21 +2,39 @@
 
 namespace App\Services\SystemHealth;
 
+use App\Actions\SalesOrders\ResolveDefaultRevenueAccountAction;
 use App\Domain\Company\CompanyScopeResolver;
 use App\Health\SystemHealthMessage;
 use App\Health\SystemHealthSanitizer;
 use App\Models\Account;
+use App\Models\ApprovalFlow;
+use App\Models\ApprovalFlowStep;
+use App\Models\BpjsRateConfig;
 use App\Models\Branch;
 use App\Models\CoaVersion;
 use App\Models\Company;
+use App\Models\Employment;
 use App\Models\FiscalYear;
+use App\Models\LeaveType;
 use App\Models\MigrationBatch;
+use App\Models\OvertimeRateConfig;
+use App\Models\PayrollComponent;
+use App\Models\PayrollRun;
+use App\Models\Pipeline;
+use App\Models\Pph21ProgressiveBracket;
+use App\Models\Pph21PtkpConfig;
+use App\Models\Pph21TerBracket;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseRequest;
 use App\Models\Setting;
 use App\Models\TaxRule;
+use App\Models\Unit;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Support\Company\CompanyQueryScope;
 use App\Support\LocaleJsonTranslator;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Spatie\Health\ResultStores\EloquentHealthResultStore;
@@ -69,6 +87,13 @@ class GoLiveReadinessService
     ];
 
     /**
+     * Program BPJS yang selalu dihitung payroll. Tarif JKK dipilih per karyawan, jadi cukup salah satu yang ada.
+     *
+     * @var list<string>
+     */
+    private const BPJS_PROGRAMS = ['jkn', 'jht', 'jp', 'jkm'];
+
+    /**
      * Nama perusahaan generik yang dianggap placeholder.
      *
      * @var list<string>
@@ -116,8 +141,13 @@ class GoLiveReadinessService
             $this->branchesAndWarehousesCheck($companyId),
             $this->taxRulesCheck($companyId),
             $this->cutoverMigrationCheck($companyId),
+            $this->payrollApprovalCheck($companyId),
             $this->fiscalYearCheck(),
             $this->coaStructureCheck(),
+            $this->salesRevenueAccountCheck(),
+            $this->purchaseApprovalCheck(),
+            $this->payrollRatesCheck(),
+            $this->referenceDataCheck(),
             $this->defaultCredentialsCheck(),
             $this->operationalHealthCheck(),
         ];
@@ -294,6 +324,30 @@ class GoLiveReadinessService
     /**
      * @return ReadinessCheck
      */
+    private function payrollApprovalCheck(int $companyId): array
+    {
+        $flowIds = $this->activeApprovalFlows([PayrollRun::class])->pluck('id');
+        $blockedBranches = $this->branchesPaidWithTheirApprover($companyId, $flowIds);
+
+        [$status, $detailKey] = match (true) {
+            $flowIds->isEmpty() => ['failed', 'system_health.readiness.details.payroll_approval_missing'],
+            $blockedBranches > 0 => ['warning', 'system_health.readiness.details.payroll_approval_blocked'],
+            default => ['ok', 'system_health.readiness.details.payroll_approval_ok'],
+        };
+
+        return $this->makeCheck(
+            'payroll_approval',
+            'company',
+            $status,
+            $detailKey,
+            ['branches' => (string) $blockedBranches],
+            '/approval-flows',
+        );
+    }
+
+    /**
+     * @return ReadinessCheck
+     */
     private function fiscalYearCheck(): array
     {
         $today = now()->toDateString();
@@ -369,6 +423,106 @@ class GoLiveReadinessService
                 'accounts' => (string) $postableAccounts,
             ],
             '/coa-versions',
+        );
+    }
+
+    /**
+     * @return ReadinessCheck
+     */
+    private function salesRevenueAccountCheck(): array
+    {
+        $account = app(ResolveDefaultRevenueAccountAction::class)->execute(now()->toDateString());
+
+        return $this->makeCheck(
+            'sales_revenue_account',
+            'installation',
+            $account !== null ? 'ok' : 'failed',
+            $account !== null
+                ? 'system_health.readiness.details.sales_revenue_account_ok'
+                : 'system_health.readiness.details.sales_revenue_account_missing',
+            [
+                'code' => ResolveDefaultRevenueAccountAction::ACCOUNT_CODE,
+                ...($account !== null ? ['name' => (string) $account->name] : []),
+            ],
+            '/accounts',
+        );
+    }
+
+    /**
+     * @return ReadinessCheck
+     */
+    private function purchaseApprovalCheck(): array
+    {
+        $documents = [PurchaseRequest::class, PurchaseOrder::class];
+        $pipelines = Pipeline::query()
+            ->whereIn('entity_type', $documents)
+            ->where('is_active', true)
+            ->distinct()
+            ->count('entity_type');
+        $flows = $this->activeApprovalFlows($documents)->distinct()->count('approvable_type');
+
+        return $this->makeCheck(
+            'purchase_approval',
+            'installation',
+            $pipelines === count($documents) && $flows === count($documents) ? 'ok' : 'failed',
+            'system_health.readiness.details.purchase_approval',
+            [
+                'pipelines' => (string) $pipelines,
+                'flows' => (string) $flows,
+                'total' => (string) count($documents),
+            ],
+            '/approval-flows',
+        );
+    }
+
+    /**
+     * @return ReadinessCheck
+     */
+    private function payrollRatesCheck(): array
+    {
+        $today = now()->toDateString();
+        $bpjs = BpjsRateConfig::query()->effectiveOn($today)->distinct()->pluck('program');
+        $ptkp = Pph21PtkpConfig::query()->effectiveOn($today)->count();
+        $ter = Pph21TerBracket::query()->effectiveOn($today)->count();
+        $progressive = Pph21ProgressiveBracket::query()->effectiveOn($today)->count();
+
+        $bpjsComplete = collect(self::BPJS_PROGRAMS)->diff($bpjs)->isEmpty()
+            && $bpjs->contains(fn (string $program): bool => str_starts_with($program, 'jkk_'));
+
+        return $this->makeCheck(
+            'payroll_rates',
+            'installation',
+            $bpjsComplete && $ptkp > 0 && $ter > 0 && $progressive > 0 ? 'ok' : 'failed',
+            'system_health.readiness.details.payroll_rates',
+            [
+                'bpjs' => (string) $bpjs->count(),
+                'ptkp' => (string) $ptkp,
+                'ter' => (string) $ter,
+                'progressive' => (string) $progressive,
+            ],
+            '/hr/payroll-settings',
+        );
+    }
+
+    /**
+     * @return ReadinessCheck
+     */
+    private function referenceDataCheck(): array
+    {
+        $counts = [
+            'units' => Unit::query()->count(),
+            'leave_types' => LeaveType::query()->where('is_active', true)->count(),
+            'components' => PayrollComponent::query()->where('is_active', true)->count(),
+            'overtime' => OvertimeRateConfig::query()->where('is_active', true)->count(),
+        ];
+
+        return $this->makeCheck(
+            'reference_data',
+            'installation',
+            in_array(0, $counts, true) ? 'failed' : 'ok',
+            'system_health.readiness.details.reference_data',
+            array_map(strval(...), $counts),
+            '/units',
         );
     }
 
@@ -512,6 +666,37 @@ class GoLiveReadinessService
             [],
             '/system-health',
         );
+    }
+
+    /**
+     * @param  list<class-string>  $approvableTypes
+     * @return Builder<ApprovalFlow>
+     */
+    private function activeApprovalFlows(array $approvableTypes): Builder
+    {
+        return ApprovalFlow::query()
+            ->whereIn('approvable_type', $approvableTypes)
+            ->where('is_active', true)
+            ->whereHas('steps');
+    }
+
+    /**
+     * Jumlah cabang yang payroll-nya tertahan: penyetujunya ikut digaji di cabang yang sama dengan karyawan lain,
+     * sedangkan penerima gaji dilarang menyetujui (PayrollRun::forbidsSelfApprovalUserIds()).
+     *
+     * @param  Collection<int, int>  $flowIds
+     */
+    private function branchesPaidWithTheirApprover(int $companyId, Collection $flowIds): int
+    {
+        $approvers = ApprovalFlowStep::query()->whereIn('approval_flow_id', $flowIds)->select('approver_user_id');
+        $employments = Employment::query()->where('company_id', $companyId)->where('is_current', true);
+        $isApprover = fn (Builder $employee): Builder => $employee->whereIn('user_id', $approvers);
+
+        return $employments->clone()
+            ->whereIn('branch_id', $employments->clone()->whereHas('employee', $isApprover)->select('branch_id'))
+            ->whereDoesntHave('employee', $isApprover)
+            ->distinct()
+            ->count('branch_id');
     }
 
     private function companyHasLogo(Company $company, int $companyId): bool

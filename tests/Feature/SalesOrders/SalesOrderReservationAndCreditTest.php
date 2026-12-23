@@ -2,6 +2,7 @@
 
 use App\Actions\SalesOrders\CheckCustomerCreditLimitAction;
 use App\Actions\SalesOrders\ConfirmSalesOrderAction;
+use App\Models\Account;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\CustomerInvoice;
@@ -77,6 +78,7 @@ function soDraftWithLines(Branch $branch, Customer $customer, Warehouse $warehou
             'product_id' => $lineProduct->id,
             'warehouse_id' => $warehouse->id,
             'item_type' => SalesOrderItem::ITEM_TYPE_STOCKABLE,
+            'account_id' => Account::factory()->state(['type' => 'revenue']),
             'quantity' => $quantity,
             'unit_price' => $unitPrice,
             'line_total' => $lineTotal,
@@ -244,6 +246,7 @@ describe('Reservasi konfirmasi SO', function () {
         SalesOrderItem::factory()->service()->create([
             'sales_order_id' => $order->id,
             'product_id' => $serviceProduct->id,
+            'account_id' => Account::factory()->state(['type' => 'revenue']),
             'quantity' => '1',
             'unit_price' => '1500000.00',
             'line_total' => '1500000.00',
@@ -253,6 +256,7 @@ describe('Reservasi konfirmasi SO', function () {
             'product_id' => null,
             'item_type' => SalesOrderItem::ITEM_TYPE_NON_STOCK,
             'warehouse_id' => null,
+            'account_id' => Account::factory()->state(['type' => 'revenue']),
             'quantity' => '1',
             'unit_price' => '500000.00',
             'line_total' => '500000.00',

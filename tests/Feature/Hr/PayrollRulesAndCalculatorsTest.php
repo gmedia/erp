@@ -282,6 +282,18 @@ test('BPJS JP: dibatasi plafon 10.547.400 (data-driven)', function () {
         ->and($jp['employer_amount'])->toBe('210948');
 });
 
+test('BPJS JP: plafon mengikuti tanggal berlaku, naik menjadi 11.086.300 sejak 1 Maret 2026', function (string $date, string $cap, string $employee) {
+    $result = app(BpjsCalculator::class)->calculate('15000000', $date, ['jkn' => false, 'jht' => false, 'jkm' => false, 'jkk' => false]);
+
+    $jp = collect($result['programs'])->firstWhere('program', 'jp');
+
+    expect($jp['wage_base'])->toBe($cap)
+        ->and($jp['employee_amount'])->toBe($employee);
+})->with([
+    'payroll Februari 2026' => ['2026-02-28', '10547400.00', '105474'],
+    'payroll Maret 2026' => ['2026-03-31', '11086300.00', '110863'],
+]);
+
 test('BPJS JHT: tanpa plafon, karyawan 2% dari bruto', function () {
     $result = app(BpjsCalculator::class)->calculate('15000000', '2024-06-01', ['jkn' => false, 'jp' => false, 'jkm' => false, 'jkk' => false]);
 
@@ -659,8 +671,29 @@ test('Pph21TerSeeder idempoten dan memuat 44/40/41 lapisan TER serta 12 PTKP', f
 test('BpjsRateSeeder idempoten: jalan dua kali tidak menggandakan tarif', function () {
     (new BpjsRateSeeder)->run();
 
-    expect(BpjsRateConfig::query()->count())->toBe(9)
-        ->and(BpjsRateConfig::query()->where('program', 'jp')->value('wage_cap'))->toBe('10547400.00');
+    // Plafon JP 2026 adalah baris baru; baris lama tetap ada dan hanya berakhir sehari sebelumnya.
+    expect(BpjsRateConfig::query()->count())->toBe(10)
+        ->and(BpjsRateConfig::query()->where('program', 'jp')->orderBy('effective_from')->get()
+            ->map(fn (BpjsRateConfig $rate): array => [
+                $rate->wage_cap,
+                $rate->effective_from->toDateString(),
+                $rate->effective_to?->toDateString(),
+            ])->all())->toBe([
+                ['10547400.00', '2024-01-01', '2026-02-28'],
+                ['11086300.00', '2026-03-01', null],
+            ]);
+});
+
+test('BpjsRateSeeder menambah plafon JP 2026 pada tarif lama yang masih terbuka tanpa mengubah plafonnya', function () {
+    BpjsRateConfig::query()->where('program', 'jp')->where('effective_from', '2026-03-01')->delete();
+    $old = BpjsRateConfig::query()->where('program', 'jp')->sole();
+    $old->update(['effective_to' => null]);
+
+    (new BpjsRateSeeder)->run();
+
+    expect($old->refresh()->wage_cap)->toBe('10547400.00')
+        ->and($old->effective_from->toDateString())->toBe('2024-01-01')
+        ->and(BpjsRateConfig::query()->where('program', 'jp')->count())->toBe(2);
 });
 
 // ---------------------------------------------------------------------------

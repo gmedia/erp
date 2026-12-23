@@ -4,6 +4,8 @@ namespace App\Services\Operations;
 
 use App\Models\Account;
 use App\Models\AccountingBook;
+use App\Models\ApprovalFlow;
+use App\Models\BpjsRateConfig;
 use App\Models\Branch;
 use App\Models\CoaVersion;
 use App\Models\Company;
@@ -11,13 +13,28 @@ use App\Models\Currency;
 use App\Models\Employee;
 use App\Models\Employment;
 use App\Models\FiscalYear;
+use App\Models\LeaveType;
+use App\Models\OvertimeRateConfig;
+use App\Models\PayrollComponent;
+use App\Models\PayrollRun;
 use App\Models\Permission;
+use App\Models\Pph21PtkpConfig;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseRequest;
 use App\Models\Setting;
 use App\Models\TaxGroup;
 use App\Models\TaxRule;
+use App\Models\Unit;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\SystemHealth\GoLiveReadinessService;
+use Database\Seeders\BpjsRateSeeder;
+use Database\Seeders\LeaveTypeSeeder;
+use Database\Seeders\OvertimeRateConfigSeeder;
+use Database\Seeders\PayrollComponentSeeder;
+use Database\Seeders\Pph21TerSeeder;
+use Database\Seeders\PurchasingPipelineSeeder;
+use Database\Seeders\UnitSeeder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -216,6 +233,45 @@ final class CompanyBootstrapService
         ],
     ];
 
+    /**
+     * Data acuan tanpa isi demo => tabel yang diisinya. Seeder-nya menimpa baris yang sudah ada, jadi hanya
+     * dijalankan selama tabelnya kosong agar penyesuaian perusahaan tetap utuh saat bootstrap diulang.
+     *
+     * @var array<class-string, class-string>
+     */
+    private const REFERENCE_SEEDERS = [
+        UnitSeeder::class => Unit::class,
+        LeaveTypeSeeder::class => LeaveType::class,
+        OvertimeRateConfigSeeder::class => OvertimeRateConfig::class,
+        PayrollComponentSeeder::class => PayrollComponent::class,
+        BpjsRateSeeder::class => BpjsRateConfig::class,
+        Pph21TerSeeder::class => Pph21PtkpConfig::class,
+    ];
+
+    /**
+     * Alur persetujuan bawaan: satu langkah oleh administrator pertama. Kode alur pembelian dirujuk
+     * PurchasingPipelineSeeder saat dokumen diajukan.
+     *
+     * @var array<class-string, array{code: string, name: string, description: string}>
+     */
+    private const APPROVAL_FLOWS = [
+        PurchaseRequest::class => [
+            'code' => 'purchase_request_default',
+            'name' => 'Persetujuan Default Permintaan Pembelian',
+            'description' => 'Alur persetujuan default untuk permintaan pembelian yang diajukan',
+        ],
+        PurchaseOrder::class => [
+            'code' => 'purchase_order_default',
+            'name' => 'Persetujuan Default Pesanan Pembelian',
+            'description' => 'Alur persetujuan default untuk pesanan pembelian yang diajukan',
+        ],
+        PayrollRun::class => [
+            'code' => 'persetujuan_payroll',
+            'name' => 'Persetujuan Payroll',
+            'description' => 'Persetujuan satu tahap untuk payroll run bulanan.',
+        ],
+    ];
+
     public static function isPlaceholderCompanyName(string $name): bool
     {
         $normalized = strtolower(trim($name));
@@ -255,6 +311,8 @@ final class CompanyBootstrapService
 
             $employee = $this->ensureAdmin($input, $company, $branch);
             $permissionCount = $this->syncPermissions($employee);
+            $this->seedReferenceData();
+            $this->ensureApprovalFlows((int) $employee->user_id);
 
             $accountCount = Account::query()->where('coa_version_id', $coaVersion->id)->count();
             $taxRuleCount = TaxRule::query()
@@ -672,6 +730,47 @@ final class CompanyBootstrapService
             'description' => $definition['description'],
             'is_active' => true,
         ]);
+    }
+
+    private function seedReferenceData(): void
+    {
+        foreach (self::REFERENCE_SEEDERS as $seeder => $model) {
+            if (! $model::query()->exists()) {
+                app($seeder)->run();
+            }
+        }
+
+        app(PurchasingPipelineSeeder::class)->run();
+    }
+
+    private function ensureApprovalFlows(int $approverUserId): void
+    {
+        foreach (self::APPROVAL_FLOWS as $approvableType => $definition) {
+            $existing = ApprovalFlow::query()->where('code', $definition['code']);
+
+            // Payroll memakai alur aktif terbaru tanpa menyebut kode, jadi alur bawaan akan menggeser buatan perusahaan.
+            if ($approvableType === PayrollRun::class) {
+                $existing->orWhere('approvable_type', $approvableType);
+            }
+
+            if ($existing->exists()) {
+                continue;
+            }
+
+            $flow = ApprovalFlow::query()->create([
+                ...$definition,
+                'approvable_type' => $approvableType,
+                'is_active' => true,
+                'created_by' => $approverUserId,
+            ]);
+
+            $flow->steps()->create([
+                'step_order' => 1,
+                'name' => 'Persetujuan Administrator',
+                'approver_type' => 'user',
+                'approver_user_id' => $approverUserId,
+            ]);
+        }
     }
 
     /**
