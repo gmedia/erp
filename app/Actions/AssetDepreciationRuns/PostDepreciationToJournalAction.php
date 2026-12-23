@@ -52,7 +52,12 @@ class PostDepreciationToJournalAction
                 $calculatedAccumulated = round((float) $line->accumulated_before, 2);
                 $currentAccumulated = round((float) $asset->accumulated_depreciation, 2);
 
-                if ($calculatedAccumulated !== $currentAccumulated) {
+                // Harga perolehan yang diubah setelah run dihitung mengubah nilai buku, bukan akumulasinya (#1950).
+                $calculatedBookValue = bcadd((string) $line->book_value_after, (string) $line->amount, 2);
+                $currentBookValue = (string) ($asset->book_value
+                    ?? bcsub((string) $asset->purchase_cost, (string) ($asset->accumulated_depreciation ?? '0'), 2));
+
+                if ($calculatedAccumulated !== $currentAccumulated || bccomp($calculatedBookValue, $currentBookValue, 2) !== 0) {
                     throw ValidationException::withMessages([
                         'lines' => __('asset_depreciation_runs.asset_changed_after_calculated', [
                             'code' => $asset->asset_code,
@@ -123,6 +128,7 @@ class PostDepreciationToJournalAction
             }
 
             $journalEntryData = [
+                'company_id' => $run->company_id,
                 'entry_date' => $run->period_end->format('Y-m-d'),
                 'reference' => 'DEPR-' . $run->period_start->format('Ym'),
                 'description' => __('asset_depreciation_run.journal_description', [

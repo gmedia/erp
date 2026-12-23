@@ -7,6 +7,7 @@ use App\Actions\Employees\ExportEmployeesAction;
 use App\Actions\Employees\ImportEmployeesAction;
 use App\Actions\Employees\IndexEmployeesAction;
 use App\Actions\Employees\SyncEmployeePermissionsAction;
+use App\Actions\Hr\SyncBasicSalaryComponentAction;
 use App\Actions\Uploads\ConsumeImportSpreadsheetAction;
 use App\Domain\Company\CompanyScopeResolver;
 use App\Domain\Employees\EmployeeFilterService;
@@ -61,7 +62,7 @@ class EmployeeController extends Controller
     /**
      * Store a newly created employee in storage.
      */
-    public function store(StoreEmployeeRequest $request): JsonResponse
+    public function store(StoreEmployeeRequest $request, SyncBasicSalaryComponentAction $syncSalary): JsonResponse
     {
         $validated = $request->validated();
         $customFields = ValidatesCustomFields::extractCustomFields($validated);
@@ -69,9 +70,9 @@ class EmployeeController extends Controller
         unset($validated['current_employment']);
         $companyId = $this->customFieldCompanyId($request);
 
-        $employee = DB::transaction(function () use ($request, $validated, $employmentData, $customFields, $companyId): Employee {
+        $employee = DB::transaction(function () use ($request, $syncSalary, $validated, $employmentData, $customFields, $companyId): Employee {
             $employee = Employee::create($validated);
-            $employee->employments()->create(array_merge($employmentData, ['is_current' => true]));
+            $syncSalary->execute($employee->employments()->create(array_merge($employmentData, ['is_current' => true])));
             $this->persistCustomFields($request, $customFields, 'employees', $employee->id, $companyId);
 
             return $employee;
@@ -96,15 +97,18 @@ class EmployeeController extends Controller
     /**
      * Update the specified employee in storage.
      */
-    public function update(UpdateEmployeeRequest $request, Employee $employee): JsonResponse
-    {
+    public function update(
+        UpdateEmployeeRequest $request,
+        Employee $employee,
+        SyncBasicSalaryComponentAction $syncSalary,
+    ): JsonResponse {
         $validated = $request->validated();
         $customFields = ValidatesCustomFields::extractCustomFields($validated);
         $employmentData = $validated['current_employment'] ?? [];
         unset($validated['current_employment']);
         $companyId = $this->customFieldCompanyId($request);
 
-        DB::transaction(function () use ($request, $employee, $validated, $employmentData, $customFields, $companyId): void {
+        DB::transaction(function () use ($request, $syncSalary, $employee, $validated, $employmentData, $customFields, $companyId): void {
             $employee->update($validated);
 
             if (! empty($employmentData)) {
@@ -112,8 +116,10 @@ class EmployeeController extends Controller
                 if ($employment) {
                     $employment->update($employmentData);
                 } else {
-                    $employee->employments()->create(array_merge($employmentData, ['is_current' => true]));
+                    $employment = $employee->employments()->create(array_merge($employmentData, ['is_current' => true]));
                 }
+
+                $syncSalary->execute($employment);
             }
 
             $this->persistCustomFields($request, $customFields, 'employees', $employee->id, $companyId);

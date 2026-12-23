@@ -10,7 +10,9 @@ use Illuminate\Database\Seeder;
  *
  * - JKN (Kesehatan): 4% perusahaan / 1% karyawan, plafon upah 12.000.000.
  * - JHT: 3,7% perusahaan / 2% karyawan, tanpa plafon.
- * - JP: 2% perusahaan / 1% karyawan, plafon 10.547.400 (batas data-driven, berlaku 2025).
+ * - JP: 2% perusahaan / 1% karyawan, plafon 10.547.400, lalu 11.086.300 sejak 1 Maret 2026.
+ *   Plafon baru selalu ditambahkan sebagai baris baru dan baris lama hanya diberi tanggal akhir,
+ *   supaya payroll bulan sebelumnya tetap memakai plafon saat itu.
  * - JKM: 0,3% perusahaan, tanpa iuran karyawan.
  * - JKK: 5 tingkat risiko (0,24% / 0,54% / 0,89% / 1,27% / 1,74%), tanpa iuran karyawan.
  *
@@ -26,16 +28,14 @@ class BpjsRateSeeder extends Seeder
     public function run(): void
     {
         foreach ($this->rates() as $rate) {
+            $rate += ['effective_from' => self::EFFECTIVE_FROM, 'effective_to' => null, 'is_active' => true];
+
             BpjsRateConfig::query()->updateOrCreate(
                 [
                     'program' => $rate['program'],
-                    'effective_from' => self::EFFECTIVE_FROM,
+                    'effective_from' => $rate['effective_from'],
                 ],
-                array_merge($rate, [
-                    'effective_from' => self::EFFECTIVE_FROM,
-                    'effective_to' => null,
-                    'is_active' => true,
-                ]),
+                $rate,
             );
         }
     }
@@ -45,6 +45,15 @@ class BpjsRateSeeder extends Seeder
      */
     private function rates(): array
     {
+        $pension = [
+            'program' => 'jp',
+            'name' => 'Jaminan Pensiun (JP)',
+            'employer_rate_percent' => '2.0000',
+            'employee_rate_percent' => '1.0000',
+            'employer_is_taxable_object' => false,
+            'employee_is_tax_deductible' => true,
+        ];
+
         return [
             [
                 'program' => 'jkn',
@@ -64,15 +73,8 @@ class BpjsRateSeeder extends Seeder
                 'employer_is_taxable_object' => false,
                 'employee_is_tax_deductible' => true,
             ],
-            [
-                'program' => 'jp',
-                'name' => 'Jaminan Pensiun (JP)',
-                'employer_rate_percent' => '2.0000',
-                'employee_rate_percent' => '1.0000',
-                'wage_cap' => '10547400.00',
-                'employer_is_taxable_object' => false,
-                'employee_is_tax_deductible' => true,
-            ],
+            [...$pension, 'wage_cap' => '10547400.00', 'effective_to' => '2026-02-28'],
+            [...$pension, 'wage_cap' => '11086300.00', 'effective_from' => '2026-03-01'],
             [
                 'program' => 'jkm',
                 'name' => 'Jaminan Kematian (JKM)',

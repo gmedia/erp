@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Company;
 use App\Models\CoretaxExportTemplate;
+use App\Services\Tax\CoretaxBppuTemplate;
 use App\Services\Tax\CoretaxBupot21Templates;
 use App\Services\Tax\CoretaxVatOutputTemplate;
 use Illuminate\Database\Seeder;
@@ -93,30 +94,7 @@ class CoretaxExportTemplateSeeder extends Seeder
                 ],
                 'is_active' => true,
             ],
-            [
-                'code' => 'CTX-BUPOT-PPH-XML-2026',
-                'name' => 'Bukti Potong PPh (XML)',
-                'export_type' => CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_XML,
-                'schema_version' => '2026.1',
-                'xml_namespace' => 'urn:djp:coretax:bupot-pph:2026',
-                'mapping_config' => [
-                    'root_element' => 'DaftarBuktiPotongPph',
-                    'item_element' => 'BuktiPotong',
-                    'header' => ['schema_version', 'tax_period_month', 'tax_period_year', 'branch_npwp', 'branch_nitku', 'is_simulation'],
-                    'fields' => [
-                        'NomorBuktiPotong' => 'slip_number',
-                        'TanggalBuktiPotong' => 'slip_date',
-                        'JenisPajak' => 'taxRule.tax_type',
-                        'NamaPihak' => 'counterparty_name',
-                        'NpwpPihak' => 'counterparty_npwp_16',
-                        'NitkuPihak' => 'counterparty_nitku_22',
-                        'DasarPengenaan' => 'dpp_amount',
-                        'TarifPersen' => 'rate_percent_snapshot',
-                        'JumlahPajak' => 'withholding_amount_idr',
-                    ],
-                ],
-                'is_active' => true,
-            ],
+            CoretaxBppuTemplate::definition(),
             [
                 'code' => 'CTX-BUPOT-PPH-CSV-2026',
                 'name' => 'Rekapitulasi Bukti Potong PPh (CSV)',

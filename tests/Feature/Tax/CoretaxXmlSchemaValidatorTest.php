@@ -2,8 +2,6 @@
 
 use App\Models\CoretaxExportTemplate;
 use App\Models\TaxInvoice;
-use App\Models\TaxRule;
-use App\Models\WithholdingTaxSlip;
 use App\Services\Tax\CoretaxXmlExporter;
 use App\Services\Tax\CoretaxXmlSchemaValidator;
 use Database\Seeders\CoretaxExportTemplateSeeder;
@@ -24,7 +22,6 @@ function xsdValidatorSchemaFile(string $type): string
 {
     return match ($type) {
         CoretaxExportTemplate::TYPE_NOTA_RETUR_XML => 'nota_retur_xml.xsd',
-        CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_XML => 'withholding_bupot_xml.xsd',
         CoretaxExportTemplate::TYPE_VAT_DIGUNGGUNG_XML => 'vat_digunggung_xml.xsd',
         CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML => 'bupot_21_bulanan_xml.xsd',
         CoretaxExportTemplate::TYPE_BUPOT21_A1_XML => 'bupot_21_a1_xml.xsd',
@@ -48,7 +45,7 @@ function xsdValidatorHeader(bool $withIdentities, bool $simulation = false): arr
 }
 
 /**
- * @return list<TaxInvoice|WithholdingTaxSlip|array<string, mixed>>
+ * @return list<TaxInvoice|array<string, mixed>>
  */
 function xsdValidatorRecords(string $type, bool $withIdentities): array
 {
@@ -85,25 +82,6 @@ function xsdValidatorRecords(string $type, bool $withIdentities): array
         $nota->load('replacedTaxInvoice');
 
         return [$nota];
-    }
-
-    if ($type === CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_XML) {
-        $rule = TaxRule::factory()->withholding()->create(['tax_type' => 'pph_23']);
-
-        return [WithholdingTaxSlip::factory()->issued()->create([
-            'tax_rule_id' => $rule->id,
-            'account_id' => $rule->account_id,
-            'slip_number' => 'BP-PPH23-2026-0001',
-            'slip_date' => '2026-03-15',
-            'tax_period_month' => 3,
-            'tax_period_year' => 2026,
-            'counterparty_name' => 'PT Mitra Usaha Sejahtera',
-            'counterparty_npwp_16' => $withIdentities ? '0123456789012345' : null,
-            'counterparty_nitku_22' => $withIdentities ? '0123456789012345678901' : null,
-            'dpp_amount' => '1000000.00',
-            'rate_percent_snapshot' => '2.0000',
-            'withholding_amount_idr' => '20000.00',
-        ])];
     }
 
     if ($type === CoretaxExportTemplate::TYPE_VAT_DIGUNGGUNG_XML) {
@@ -156,20 +134,19 @@ function xsdValidatorRecords(string $type, bool $withIdentities): array
     throw new InvalidArgumentException("Unexpected XML export type {$type}");
 }
 
-test('lima tipe XML selain faktur keluaran tetap lolos XSD v2026.1 untuk baris terisi, field nullable kosong, dan simulasi 0 item', function (): void {
+test('empat tipe XML tanpa contoh resmi DJP tetap lolos XSD v2026.1 untuk baris terisi, field nullable kosong, dan simulasi 0 item', function (): void {
     $validator = app(CoretaxXmlSchemaValidator::class);
     $exporter = app(CoretaxXmlExporter::class);
 
-    // Faktur keluaran memakai contoh resmi DJP dan diuji di CoretaxVatOutputXmlTest.
+    // Faktur keluaran dan BPPU memakai contoh resmi DJP; diuji di CoretaxVatOutputXmlTest dan CoretaxBppuXmlTest.
     $xmlTypes = [
         CoretaxExportTemplate::TYPE_NOTA_RETUR_XML,
-        CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_XML,
         CoretaxExportTemplate::TYPE_VAT_DIGUNGGUNG_XML,
         CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML,
         CoretaxExportTemplate::TYPE_BUPOT21_A1_XML,
     ];
 
-    expect($xmlTypes)->toHaveCount(5);
+    expect($xmlTypes)->toHaveCount(4);
 
     foreach ($xmlTypes as $type) {
         $template = xsdValidatorTemplate($type);
@@ -324,6 +301,7 @@ test('tipe CSV dan namespace kustom di luar peta kanonik v2026.1 tidak berlaku t
         [CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML, 'urn:contoh:konsultan:faktur:2026'],
         [CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML, '../../etc/passwd'],
         [CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML, 'urn:djp:coretax:faktur-keluaran:2026'],
+        [CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_XML, 'urn:djp:coretax:bupot-pph:2026'],
         [CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, null],
         [CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, ''],
         [CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, 'urn:djp:coretax:faktur-keluaran:2026'],

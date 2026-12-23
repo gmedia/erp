@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasPublicUlid;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -71,6 +72,32 @@ class DocumentSequence extends Model
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);
+    }
+
+    /**
+     * `period_key` baris counter untuk tanggal ini. Definisi `never` adalah counter-nya sendiri (ALL).
+     */
+    public function periodKeyFor(CarbonInterface $moment): string
+    {
+        return match ($this->reset_policy) {
+            'yearly' => $moment->format('Y'),
+            'monthly' => $moment->format('Y-m'),
+            default => self::PERIOD_ALL,
+        };
+    }
+
+    /**
+     * Teks nomor dokumen sesuai `format_pattern`, dengan $sequence di posisi `{SEQ}`.
+     */
+    public function formatNumber(string $sequence, CarbonInterface $moment, ?int $branchId): string
+    {
+        return strtr($this->format_pattern, [
+            '{PREFIX}' => $this->prefix,
+            '{YYYY}' => $moment->format('Y'),
+            '{MM}' => $moment->format('m'),
+            '{BRANCH}' => (string) ($branchId ?? $this->branch_id ?? ''),
+            '{SEQ}' => $sequence,
+        ]);
     }
 
     /**

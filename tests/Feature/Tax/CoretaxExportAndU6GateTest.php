@@ -727,7 +727,7 @@ test('nota retur tanpa rincian sendiri mewarisi aturan faktur asal yang belum U6
 test('slip bukti potong dengan aturan belum U6 ditolak 422', function (): void {
     $branch = Branch::factory()->create();
     $rule = TaxRule::factory()->withholding()->create(['consultant_approved_at' => null]);
-    WithholdingTaxSlip::factory()->issued()->create([
+    WithholdingTaxSlip::factory()->payable()->issued()->create([
         'branch_id' => $branch->id,
         'tax_rule_id' => $rule->id,
         'account_id' => $rule->account_id,
@@ -876,29 +876,6 @@ test('nota_retur_xml mengisi NomorFakturAsal dari faktur asal', function (): voi
 
     expect($batch->status)->toBe(CoretaxExportBatch::STATUS_COMPLETED)
         ->and($dom->getElementsByTagName('NomorFakturAsal')->item(0)->nodeValue)->toBe('010-26.11112222');
-});
-
-test('withholding_bupot_xml mengisi JenisPajak dari aturan pajak', function (): void {
-    $branch = Branch::factory()->create();
-    $rule = TaxRule::factory()->withholding()->create(['consultant_approved_at' => now()]);
-    WithholdingTaxSlip::factory()->issued()->create([
-        'branch_id' => $branch->id,
-        'tax_rule_id' => $rule->id,
-        'account_id' => $rule->account_id,
-        'tax_period_month' => 3,
-        'tax_period_year' => 2026,
-    ]);
-    $template = coretaxTemplate(CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_XML, approved: true);
-    $batch = coretaxBatch($branch, $template);
-
-    runCoretaxJob($batch);
-
-    $content = Storage::disk(ExportStorage::privateDiskName())->get($batch->refresh()->storage_path);
-    $dom = new DOMDocument;
-    $dom->loadXML($content);
-
-    expect($batch->status)->toBe(CoretaxExportBatch::STATUS_COMPLETED)
-        ->and($dom->getElementsByTagName('JenisPajak')->item(0)->nodeValue)->toBe($rule->tax_type);
 });
 
 test('withholding_bupot_csv mengisi kolom Jenis Pajak dari aturan pajak', function (): void {

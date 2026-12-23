@@ -16,12 +16,13 @@ class IndexAssetDepreciationRunsAction
         private AssetDepreciationRunFilterService $filterService
     ) {}
 
-    public function execute(IndexAssetDepreciationRunRequest $request): LengthAwarePaginator
+    public function execute(IndexAssetDepreciationRunRequest $request, ?int $companyId = null): LengthAwarePaginator
     {
         $query = AssetDepreciationRun::query()
             ->with(['fiscalYear', 'createdBy', 'postedBy', 'journalEntry'])
             ->withCount('lines')
             ->withSum('lines as total_amount', 'amount');
+        $this->scopeToCompany($query, $companyId);
 
         return $this->handleFilteredIndexRequest(
             $request,

@@ -5,11 +5,11 @@ use App\Models\Account;
 use App\Models\ApprovalAuditLog;
 use App\Models\ApprovalRequest;
 use App\Models\Asset;
-use App\Models\AssetDepreciationRun;
 use App\Models\BankReconciliation;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\Currency;
+use App\Models\FiscalYear;
 use App\Models\IntercompanyTransaction;
 use App\Models\PettyCashFund;
 use App\Models\PettyCashTransaction;
@@ -151,9 +151,7 @@ test('pemegang view_all_companies melihat perusahaan yang dipilih saja', functio
 });
 
 test('setiap tipe dokumen persetujuan mengikuti perusahaan dokumennya', function () {
-    $registered = array_keys((new ReflectionClassConstant(BranchResolverRegistry::class, 'STRATEGIES'))->getValue());
-    // Run penyusutan mencakup aset semua perusahaan, jadi satu-satunya tipe tanpa perusahaan.
-    $types = array_diff($registered, [AssetDepreciationRun::class]);
+    $types = array_keys((new ReflectionClassConstant(BranchResolverRegistry::class, 'STRATEGIES'))->getValue());
 
     foreach ($types as $type) {
         aatcsLog(class_basename($type), aatcsDocument($type, $this->companyA), $this->userB);
@@ -169,19 +167,19 @@ test('setiap tipe dokumen persetujuan mengikuti perusahaan dokumennya', function
 test('dokumen yang sudah tidak ada dan tipe tanpa perusahaan mengikuti perusahaan pelakunya', function () {
     $deletedB = PurchaseRequest::factory()->create(['company_id' => $this->companyB->id]);
     $deletedB->delete();
-    $run = AssetDepreciationRun::factory()->create();
+    $fiscalYear = FiscalYear::factory()->create();
 
     aatcsLog('Dokumen hilang oleh Jakarta', $deletedB, $this->userA);
     aatcsLog('Dokumen hilang oleh Surabaya', $deletedB, $this->userB);
-    aatcsLog('Penyusutan oleh Jakarta', $run, $this->userA);
-    aatcsLog('Penyusutan oleh Surabaya', $run, $this->userB);
+    aatcsLog('Tahun buku oleh Jakarta', $fiscalYear, $this->userA);
+    aatcsLog('Tahun buku oleh Surabaya', $fiscalYear, $this->userB);
 
     Sanctum::actingAs($this->userA);
-    expect(aatcsListed())->toBe(['Dokumen hilang oleh Jakarta', 'Penyusutan oleh Jakarta'])
-        ->and(aatcsExported())->toBe(['Dokumen hilang oleh Jakarta', 'Penyusutan oleh Jakarta']);
+    expect(aatcsListed())->toBe(['Dokumen hilang oleh Jakarta', 'Tahun buku oleh Jakarta'])
+        ->and(aatcsExported())->toBe(['Dokumen hilang oleh Jakarta', 'Tahun buku oleh Jakarta']);
 
     Sanctum::actingAs($this->userB);
-    expect(aatcsListed())->toBe(['Dokumen hilang oleh Surabaya', 'Penyusutan oleh Surabaya']);
+    expect(aatcsListed())->toBe(['Dokumen hilang oleh Surabaya', 'Tahun buku oleh Surabaya']);
 });
 
 test('baris tanpa pelaku mengikuti dokumennya, atau perusahaan default bila dokumennya tidak ada', function () {

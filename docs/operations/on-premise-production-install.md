@@ -105,9 +105,9 @@ Opsi utama:
 | `--json`                                    | Ringkasan JSON tanpa rahasia                                                                                                     |
 | `--force`                                   | Konfirmasi bootstrap pada `production` non-interaktif                                                                            |
 
-Command ini membuat/menyelaraskan: Currency, Company (`is_default=true`), setting `company_name` (fill-if-empty), Branch, Warehouse, `AccountingBook` statutory, FiscalYear open, CoaVersion aktif + preset akun industri (tanpa jurnal pembukaan), setting akun fill-if-empty (termasuk `39900` clearing dan akun pajak), TaxGroup/TaxRule company-scoped (kecuali `--skip-tax-rules`), User + Employee + Employment aktif (`is_current=true`), serta menyinkronkan seluruh permission ke admin pertama. Bootstrap menolak jika sudah ada pengguna lain.
+Command ini membuat/menyelaraskan: Currency, Company (`is_default=true`), setting `company_name` (fill-if-empty), Branch, Warehouse, `AccountingBook` statutory, FiscalYear open, CoaVersion aktif + preset akun industri (tanpa jurnal pembukaan), setting akun fill-if-empty (termasuk `39900` clearing dan akun pajak), TaxGroup/TaxRule company-scoped (kecuali `--skip-tax-rules`), User + Employee + Employment aktif (`is_current=true`), serta menyinkronkan seluruh permission ke admin pertama. Selama tabelnya masih kosong, command ini juga mengisi data acuan tanpa data demo: satuan, jenis cuti, tarif BPJS/PPh 21/lembur, komponen gaji, pipeline pembelian, dan alur persetujuan bawaan (rinciannya di [Checklist Pilot Go-Live](./pilot-go-live-checklist.md)). Bootstrap menolak jika sudah ada pengguna lain.
 
-Ekspektasi 8 cek `GoLiveReadinessService` setelah bootstrap:
+Ekspektasi 13 cek `GoLiveReadinessService` setelah bootstrap:
 
 | Kode cek                  | Status    | Catatan                                                                                                                  |
 | ------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -115,12 +115,17 @@ Ekspektasi 8 cek `GoLiveReadinessService` setelah bootstrap:
 | `branches_and_warehouses` | `ok`      | Minimal satu cabang dan satu gudang                                                                                      |
 | `tax_rules`               | `ok`      | Aturan pajak aktif company-scoped (kecuali memakai `--skip-tax-rules`)                                                   |
 | `cutover_migration`       | `warning` | Opsional; belum ada batch cutover yang di-commit                                                                         |
+| `payroll_approval`        | `ok`      | Menjadi `warning` bila penyetujunya digaji di cabang yang sama dengan karyawan lain                                      |
 | `fiscal_year`             | `ok`      | Tahun fiskal open mencakup tanggal hari ini                                                                              |
 | `coa_structure`           | `ok`      | CoaVersion aktif memiliki akun daun postable                                                                             |
+| `sales_revenue_account`   | `ok`      | Akun pendapatan bawaan `41000` tersedia dari preset COA                                                                  |
+| `purchase_approval`       | `ok`      | Pipeline dan alur persetujuan permintaan serta pesanan pembelian aktif                                                   |
+| `payroll_rates`           | `ok`      | Tarif BPJS dan PPh 21 berlaku hari ini                                                                                   |
+| `reference_data`          | `ok`      | Satuan, jenis cuti, komponen gaji, dan tarif lembur terisi                                                               |
 | `default_credentials`     | `ok`      | Tidak ada akun demo bawaan berpassword `password`                                                                        |
 | `operational_health`      | `ok`      | Bila heartbeat antrean/scheduler dan backup awal sehat                                                                   |
 
-Setelah bootstrap status keseluruhan `blocked` sampai logo diunggah. Setelah logo diunggah, `company_profile` menjadi `ok` dan status keseluruhan `attention` karena `cutover_migration` masih `warning`. Setelah cutover di-commit, seluruh 8 cek `ok` dan status keseluruhan `ready`.
+Setelah bootstrap status keseluruhan `blocked` sampai logo diunggah. Setelah logo diunggah, `company_profile` menjadi `ok` dan status keseluruhan `attention` karena `cutover_migration` masih `warning`. Setelah cutover di-commit, seluruh 13 cek `ok` dan status keseluruhan `ready`.
 
 ### Template Cutover CSV/XLSX, Paket ZIP, dan Referensi
 

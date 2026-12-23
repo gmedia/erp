@@ -2,6 +2,8 @@
 
 use App\Models\Account;
 use App\Models\AccountingBook;
+use App\Models\ApprovalFlow;
+use App\Models\BpjsRateConfig;
 use App\Models\Branch;
 use App\Models\CoaVersion;
 use App\Models\Company;
@@ -10,10 +12,15 @@ use App\Models\Employee;
 use App\Models\Employment;
 use App\Models\FiscalYear;
 use App\Models\JournalEntry;
+use App\Models\LeaveType;
+use App\Models\PayrollRun;
 use App\Models\Permission;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseRequest;
 use App\Models\Setting;
 use App\Models\TaxGroup;
 use App\Models\TaxRule;
+use App\Models\Unit;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Operations\CoaIndustryPresetCatalog;
@@ -21,7 +28,9 @@ use App\Services\SystemHealth\GoLiveReadinessService;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 
@@ -198,6 +207,64 @@ test('bootstrap is idempotent across repeated runs', function () {
     expect($employee->permissions()->count())->toBe(Permission::query()->count());
 });
 
+test('bootstrap only fills configuration tables and never leaks demo users, companies, or transactions', function () {
+    $rows = fn (): array => collect(Schema::getTableListing(DB::getDatabaseName(), schemaQualified: false))
+        ->mapWithKeys(fn (string $table): array => [$table => DB::table($table)->count()])
+        ->all();
+    $before = $rows();
+
+    [$exitCode] = bootstrapRun(bootstrapOptions());
+    $after = $rows();
+
+    // Tabel baru di daftar ini berarti bootstrap mulai mengisi sesuatu yang lain; pastikan itu bukan data demo.
+    expect($exitCode)->toBe(0)
+        ->and(array_keys(array_diff_assoc($after, $before)))->toEqualCanonicalizing([
+            'accounting_books', 'accounts', 'activity_log', 'approval_flow_steps', 'approval_flows', 'bpjs_rate_configs',
+            'branches', 'coa_versions', 'currencies', 'employee_permission', 'employees', 'employments', 'fiscal_years',
+            'leave_types', 'overtime_rate_configs', 'payroll_components', 'pipeline_states', 'pipeline_transition_actions',
+            'pipeline_transitions', 'pipelines', 'pph21_progressive_brackets', 'pph21_ptkp_configs', 'pph21_ter_brackets',
+            'settings', 'tax_groups', 'tax_rules', 'units', 'users', 'warehouses',
+        ])
+        ->and(User::query()->pluck('email')->all())->toBe(['owner@perusahaan-uji.example'])
+        ->and(Employee::query()->pluck('email')->all())->toBe(['owner@perusahaan-uji.example'])
+        ->and(Company::query()->pluck('name')->all())->toBe(['PT Bumi Sentosa Mandiri']);
+});
+
+test('bootstrap gives purchase documents and payroll a one-step approval by the administrator', function () {
+    [$exitCode] = bootstrapRun(bootstrapOptions());
+    expect($exitCode)->toBe(0);
+
+    $flows = ApprovalFlow::query()->with('steps')->get();
+
+    expect($flows->pluck('approvable_type')->all())
+        ->toEqualCanonicalizing([PurchaseRequest::class, PurchaseOrder::class, PayrollRun::class]);
+
+    foreach ($flows as $flow) {
+        expect($flow->is_active)->toBeTrue()
+            ->and($flow->steps->pluck('approver_user_id')->all())->toBe([User::query()->sole()->id]);
+    }
+});
+
+test('bootstrap rerun keeps reference data and approval flows the company has adjusted', function () {
+    [$firstExit] = bootstrapRun(bootstrapOptions());
+
+    LeaveType::query()->where('code', 'ANNUAL')->update(['default_days_per_year' => '14.00']);
+    BpjsRateConfig::query()->where('program', 'jkn')->update(['wage_cap' => '13000000.00']);
+    Unit::query()->where('name', 'Lembar')->delete();
+    ApprovalFlow::query()->where('code', 'purchase_order_default')->update(['name' => 'Persetujuan Manajer Pembelian']);
+    // Payroll memakai alur aktif terbaru, jadi alur bawaan kedua akan diam-diam menggantikan alur ini.
+    ApprovalFlow::query()->where('approvable_type', PayrollRun::class)->update(['code' => 'payroll_direksi']);
+
+    [$secondExit] = bootstrapRun(bootstrapOptions());
+
+    expect([$firstExit, $secondExit])->toBe([0, 0])
+        ->and(LeaveType::query()->where('code', 'ANNUAL')->value('default_days_per_year'))->toBe('14.00')
+        ->and(BpjsRateConfig::query()->where('program', 'jkn')->value('wage_cap'))->toBe('13000000.00')
+        ->and(Unit::query()->where('name', 'Lembar')->exists())->toBeFalse()
+        ->and(ApprovalFlow::query()->where('code', 'purchase_order_default')->value('name'))->toBe('Persetujuan Manajer Pembelian')
+        ->and(ApprovalFlow::query()->where('approvable_type', PayrollRun::class)->pluck('code')->all())->toBe(['payroll_direksi']);
+});
+
 test('bootstrap satisfies go-live readiness checks except logo and cutover migration', function () {
     [$exitCode] = bootstrapRun(bootstrapOptions([
         '--admin-email' => 'owner@perusahaan-uji.example',
@@ -213,6 +280,11 @@ test('bootstrap satisfies go-live readiness checks except logo and cutover migra
         ->and(bootstrapReadinessCheck($readiness, 'fiscal_year')['status'])->toBe('ok')
         ->and(bootstrapReadinessCheck($readiness, 'coa_structure')['status'])->toBe('ok')
         ->and(bootstrapReadinessCheck($readiness, 'default_credentials')['status'])->toBe('ok')
+        ->and(bootstrapReadinessCheck($readiness, 'payroll_approval')['status'])->toBe('ok')
+        ->and(bootstrapReadinessCheck($readiness, 'sales_revenue_account')['status'])->toBe('ok')
+        ->and(bootstrapReadinessCheck($readiness, 'purchase_approval')['status'])->toBe('ok')
+        ->and(bootstrapReadinessCheck($readiness, 'payroll_rates')['status'])->toBe('ok')
+        ->and(bootstrapReadinessCheck($readiness, 'reference_data')['status'])->toBe('ok')
         ->and(bootstrapReadinessCheck($readiness, 'cutover_migration')['status'])->toBe('warning');
 
     $profile = bootstrapReadinessCheck($readiness, 'company_profile');

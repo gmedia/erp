@@ -4,6 +4,7 @@ namespace App\Actions\SalesQuotations;
 
 use App\Actions\DocumentSequences\EnsureDefaultDocumentSequenceAction;
 use App\Actions\DocumentSequences\GenerateDocumentNumberAction;
+use App\Actions\DocumentSequences\SyncYearlyDocumentCounterAction;
 use App\Actions\Sales\CalculatesSalesDocumentLines;
 use App\Models\DocumentSequence;
 use App\Models\Product;
@@ -34,6 +35,7 @@ class StoreSalesQuotationAction
         private readonly GenerateDocumentNumberAction $numbers,
         private readonly CalculatesSalesDocumentLines $lines,
         private readonly EnsureDefaultDocumentSequenceAction $defaults,
+        private readonly SyncYearlyDocumentCounterAction $syncCounter,
     ) {}
 
     /**
@@ -51,6 +53,18 @@ class StoreSalesQuotationAction
             if ($quotationNumber === null) {
                 $branchId = (int) $attributes['branch_id'];
                 $resolvedCompanyId = $this->ensureDefaultSequence($companyId, $branchId);
+
+                $this->syncCounter->execute(
+                    companyId: $resolvedCompanyId,
+                    documentType: self::DOCUMENT_TYPE,
+                    prefix: self::DEFAULT_PREFIX,
+                    formatPattern: self::DEFAULT_FORMAT_PATTERN,
+                    padding: self::DEFAULT_PADDING,
+                    date: $quotationDate,
+                    modelClass: SalesQuotation::class,
+                    numberColumn: 'quotation_number',
+                    branchId: $branchId,
+                );
 
                 $quotationNumber = $this->numbers->execute(
                     documentType: self::DOCUMENT_TYPE,

@@ -25,6 +25,7 @@ class CoretaxBatchDatasetResolver
         private readonly CoretaxBupot21Dataset $payroll,
         private readonly CoretaxDigunggungDataset $digunggung,
         private readonly CoretaxVatOutputDataset $vatOutput,
+        private readonly CoretaxBppuDataset $bppu,
     ) {}
 
     /**
@@ -59,10 +60,15 @@ class CoretaxBatchDatasetResolver
      */
     public function exportRows(CoretaxExportTemplate $template, Collection $records): Collection
     {
-        $isOfficialVatOutput = $template->export_type === CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML
-            && isset($template->mapping_config['document']);
+        if (! isset($template->mapping_config['document'])) {
+            return $records;
+        }
 
-        return $isOfficialVatOutput ? $this->vatOutput->rows($template, $records) : $records;
+        return match ($template->export_type) {
+            CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML => $this->vatOutput->rows($template, $records),
+            CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_XML => $this->bppu->rows($records),
+            default => $records,
+        };
     }
 
     /**
@@ -141,6 +147,9 @@ class CoretaxBatchDatasetResolver
     }
 
     /**
+     * Berkas BPPU hanya memuat PPh yang dipotong perusahaan. Kredit pajak (`receivable_credit`) adalah
+     * bukti potong terbitan pelanggan dan dilaporkan oleh pelanggan itu; rekap CSV tetap memuat keduanya.
+     *
      * @return Builder<WithholdingTaxSlip>
      */
     private function slips(CoretaxExportBatch $batch, bool $simulation): Builder
@@ -155,6 +164,10 @@ class CoretaxBatchDatasetResolver
             ->where('tax_period_year', $batch->tax_period_year)
             ->where('tax_period_month', $batch->tax_period_month)
             ->whereIn('status', $statuses)
+            ->when(
+                $batch->export_type === CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_XML,
+                fn (Builder $query): Builder => $query->where('direction', WithholdingTaxSlip::DIRECTION_PAYABLE_WITHHELD),
+            )
             ->when(! $simulation, fn (Builder $query): Builder => $query->whereNull('coretax_export_batch_id'))
             ->orderBy('slip_date')
             ->orderBy('id');

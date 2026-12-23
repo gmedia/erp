@@ -3,6 +3,7 @@
 namespace App\Actions\SalesReturns;
 
 use App\Actions\DocumentSequences\GenerateDefaultDocumentNumberAction;
+use App\Models\SalesReturn;
 use Illuminate\Support\Carbon;
 
 /**
@@ -23,6 +24,14 @@ class GenerateSalesReturnNumberAction
 
     public function execute(int $branchId, Carbon $date, ?int $companyId = null): string
     {
-        return $this->numbers->execute(self::DOCUMENT_TYPE, self::DEFAULT_PREFIX, $branchId, $date, $companyId);
+        return $this->numbers->execute(
+            self::DOCUMENT_TYPE,
+            self::DEFAULT_PREFIX,
+            $branchId,
+            $date,
+            $companyId,
+            SalesReturn::class,
+            'return_number',
+        );
     }
 }

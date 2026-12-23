@@ -29,8 +29,9 @@ use Illuminate\Support\Carbon;
  *   2. run depresiasi bulanan yang dibuat dan diposting lewat action aplikasi
  *      (CalculateDepreciationAction + PostDepreciationToJournalAction).
  *
- * Run dibuat untuk setiap bulan fiscal year terbuka, dari bulan pertama FY
- * sampai bulan terakhir yang sudah lewat. Aset draft tidak diposting.
+ * Run dibuat per perusahaan pemilik aset demo (#1942), untuk setiap bulan fiscal
+ * year terbuka, dari bulan pertama FY sampai bulan terakhir yang sudah lewat.
+ * Aset draft tidak diposting.
  */
 class AssetDepreciationNormalizationSeeder extends Seeder
 {
@@ -74,13 +75,16 @@ class AssetDepreciationNormalizationSeeder extends Seeder
         // Demo mencakup bulan berjalan: tanpa run bulan berjalan, beban November anjlok
         // karena hanya berisi HPP (#603 review host 2026-11-28).
         $lastDepreciatedMonth = now()->startOfMonth();
+        $companyIds = $this->demoAssets()->pluck('company_id')->unique();
 
         for (
             $cursor = $fiscalStart->copy();
             $cursor->lessThanOrEqualTo($fiscalEnd) && $cursor->lessThanOrEqualTo($lastDepreciatedMonth);
             $cursor->addMonth()
         ) {
-            $this->postMonthlyRun($fiscalYear, $cursor->copy(), $adminUserId);
+            foreach ($companyIds as $companyId) {
+                $this->postMonthlyRun($fiscalYear, $companyId, $cursor->copy(), $adminUserId);
+            }
         }
     }
 
@@ -198,11 +202,12 @@ class AssetDepreciationNormalizationSeeder extends Seeder
         });
     }
 
-    private function postMonthlyRun(FiscalYear $fiscalYear, Carbon $periodStart, ?int $adminUserId): void
+    private function postMonthlyRun(FiscalYear $fiscalYear, int $companyId, Carbon $periodStart, ?int $adminUserId): void
     {
         $periodEnd = $periodStart->copy()->endOfMonth();
 
         $exists = AssetDepreciationRun::query()
+            ->where('company_id', $companyId)
             ->where('fiscal_year_id', $fiscalYear->id)
             ->where('period_start', $periodStart->toDateString())
             ->whereIn('status', ['draft', 'calculated', 'posted'])
@@ -213,6 +218,7 @@ class AssetDepreciationNormalizationSeeder extends Seeder
         }
 
         $run = app(CalculateDepreciationAction::class)->execute([
+            'company_id' => $companyId,
             'fiscal_year_id' => $fiscalYear->id,
             'period_start' => $periodStart->toDateString(),
             'period_end' => $periodEnd->toDateString(),

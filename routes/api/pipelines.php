@@ -21,8 +21,6 @@ Route::middleware('permission:pipeline,true')->group(function () {
     Route::delete('pipelines/{pipeline}', [PipelineController::class, 'destroy'])
         ->middleware('permission:pipeline.delete,true');
     Route::post('pipelines/export', [PipelineController::class, 'export']);
-    Route::post('pipelines/import', [PipelineController::class, 'import'])
-        ->middleware('permission:pipeline.create,true');
     Route::apiResource('pipelines.states', PipelineStateController::class)
         ->scoped(['state' => 'id'])
         ->only(['index']);

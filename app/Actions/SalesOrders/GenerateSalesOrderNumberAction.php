@@ -3,6 +3,7 @@
 namespace App\Actions\SalesOrders;
 
 use App\Actions\DocumentSequences\GenerateDefaultDocumentNumberAction;
+use App\Models\SalesOrder;
 use Illuminate\Support\Carbon;
 
 /**
@@ -22,6 +23,14 @@ class GenerateSalesOrderNumberAction
 
     public function execute(int $branchId, Carbon $date, ?int $companyId = null): string
     {
-        return $this->numbers->execute(self::DOCUMENT_TYPE, self::DEFAULT_PREFIX, $branchId, $date, $companyId);
+        return $this->numbers->execute(
+            self::DOCUMENT_TYPE,
+            self::DEFAULT_PREFIX,
+            $branchId,
+            $date,
+            $companyId,
+            SalesOrder::class,
+            'order_number',
+        );
     }
 }

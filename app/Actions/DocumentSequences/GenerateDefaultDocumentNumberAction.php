@@ -58,6 +58,7 @@ class GenerateDefaultDocumentNumberAction
                 date: $date,
                 modelClass: $existingModel,
                 numberColumn: $numberColumn,
+                branchId: $branchId,
             );
         }
 

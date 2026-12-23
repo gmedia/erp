@@ -334,6 +334,8 @@ trait BaseFilterService
     /**
      * Apply numeric min/max filters where request key maps to a database column.
      *
+     * 0 is a valid boundary (e.g. `amount_due_max=0` finds paid documents), so don't test it with empty().
+     *
      * @template TModel of \Illuminate\Database\Eloquent\Model
      *
      * @param  Builder<TModel>  $query
@@ -343,12 +345,15 @@ trait BaseFilterService
     public function applyNumericRanges(Builder $query, array $filters, array $numericRanges): void
     {
         foreach ($numericRanges as $column => $rangeKeys) {
-            if (! empty($filters[$rangeKeys['min']])) {
-                $query->where($column, '>=', $filters[$rangeKeys['min']]);
+            $min = $filters[$rangeKeys['min']] ?? null;
+            $max = $filters[$rangeKeys['max']] ?? null;
+
+            if ($min !== null && $min !== '') {
+                $query->where($column, '>=', $min);
             }
 
-            if (! empty($filters[$rangeKeys['max']])) {
-                $query->where($column, '<=', $filters[$rangeKeys['max']]);
+            if ($max !== null && $max !== '') {
+                $query->where($column, '<=', $max);
             }
         }
     }

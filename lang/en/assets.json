@@ -1,0 +1,4 @@
+{
+    "asset_depreciation_runs.company_in_use": "This company still has asset depreciation runs and cannot be deleted.",
+    "assets.cost_below_accumulated_depreciation": "The purchase cost must not be lower than the accumulated depreciation."
+}
