@@ -83,8 +83,10 @@ bash scripts/e2e-full.sh tests/e2e/<modul>
 sail bin phpstan analyze
 npm run types
 
-# Gaya kode & format (tanpa menulis ulang)
+# Gaya kode PHP (menulis ulang berkas PHP yang berubah di branch)
 timeout 900 ./vendor/bin/sail bin duster fix $(git diff --name-only origin/main...HEAD -- '*.php')
+
+# Lint & format frontend (tanpa menulis ulang)
 npm run lint:check
 npm run format:check
 
