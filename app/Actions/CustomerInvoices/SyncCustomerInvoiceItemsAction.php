@@ -13,8 +13,18 @@ class SyncCustomerInvoiceItemsAction
     use RecreatesItems;
     use SnapshotsDocumentFx;
 
+    public function __construct(
+        private readonly SyncCustomerInvoiceTaxLinesAction $syncTaxLines,
+    ) {}
+
     public function execute(CustomerInvoice $customerInvoice, array $items): void
     {
+        if ($customerInvoice->journal_entry_id !== null && $customerInvoice->status !== 'draft') {
+            $this->updatePostedLines($customerInvoice, $items);
+
+            return;
+        }
+
         $normalized = $this->recreateItems($customerInvoice->items(), $items, function (array $item): array {
             $quantity = (float) $item['quantity'];
             $unitPrice = (float) $item['unit_price'];
@@ -54,6 +64,9 @@ class SyncCustomerInvoiceItemsAction
             'amount_due' => (string) $amountDue,
             ...$this->fxSnapshot($customerInvoice, $subtotal, $taxAmount, $grandTotal),
         ]);
+
+        // Baris pajak masih menunjuk baris yang baru saja dihapus (#1993).
+        $this->syncTaxLines->execute($customerInvoice);
     }
 
     /**
@@ -64,5 +77,27 @@ class SyncCustomerInvoiceItemsAction
     public function refreshHeaderFx(CustomerInvoice $customerInvoice, array $changes, bool $currencyChanged): void
     {
         $this->refreshInvoiceLikeFx($customerInvoice, $changes, 'invoice_date', $currencyChanged);
+    }
+
+    /**
+     * Faktur yang sudah dijurnal: nilai, akun, dan jumlah baris sudah dikunci LocksPostedDocumentValues, jadi hanya
+     * teks baris yang bisa berubah. Baris tidak dibuat ulang agar tautan pajak, pesanan, dan returnya tetap utuh.
+     *
+     * @param  array<int, array<string, mixed>>  $items
+     */
+    private function updatePostedLines(CustomerInvoice $customerInvoice, array $items): void
+    {
+        $rows = array_values($items);
+
+        foreach ($customerInvoice->items()->orderBy('id')->get() as $index => $line) {
+            if (isset($rows[$index])) {
+                $line->update([
+                    'description' => $rows[$index]['description'],
+                    'notes' => $rows[$index]['notes'] ?? null,
+                ]);
+            }
+        }
+
+        $customerInvoice->update(['amount_due' => $customerInvoice->outstandingAmountDue()]);
     }
 }
