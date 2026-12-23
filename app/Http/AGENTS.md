@@ -20,16 +20,22 @@ HTTP layer: controllers, FormRequests and API resources, plus the explicit compa
 
 ## SCOPING
 
-A record with a branch needs both checks. Only the first two rows work by themselves; every other call is yours to make, in `index` and `export` too.
+A record with a branch needs both checks. Only the first three rows work by themselves; every other call is yours to make, in `index` and `export` too.
 
 | Situation | Call | Out of scope |
 |-----------|------|--------------|
 | **Company: `ResolvesCompanyScope`** | | |
 | Route-bound record with a `company_id` column | None. The trait's middleware checks it before the FormRequest | 403 `company.scope_forbidden`, or 404 if `hidesForeignCompanyRecords()` returns true |
+| Route-bound record without that column | None, same middleware, if the model implements `HasOwningCompany`: `DerivesCompanyFromRelation` plus `companyOwnerRelation()`, as in `AssetLocation`. Any other model passes as shared data | Same |
 | Write with a top-level `company_id`, `branch_id`, `from_branch_id`, `warehouse_id`, `from_warehouse_id` or `to_warehouse_id` | None, same middleware | 403, also with that override |
-| Any other id in the payload: `customer_id`, `product_id`, everything in `items.*` | Check in `authorize()`, as `StoreSalesOrderRequest::assertPayloadReferencesInActiveCompany()` does | 403 |
+| Any other id in the payload: `customer_id`, `to_branch_id`, everything in `items.*` | List it in `payloadReferences()`, e.g. `'items.*.product_id' => Product::class`; the same middleware checks it | 403 |
+| Master data every company reads but only its owner changes | Return true from `foreignRecordsAreReadable()`, as `TaxRuleController` does | Writes 403 |
+| `{employee}` in the route | `GuardsRouteEmployee`, which includes `ResolvesCompanyScope`. Checks the company, not the branch | 404 |
+| `{entityType}/{entityId}` in the route | `ResolvesScopedEntity`, then `resolveScopedEntity($modelClass, $entityId)`. Checks company and branch | 404 |
 | List or report query; no base class adds this | `CompanyQueryScope::apply($query, $this->activeCompanyId($request))`, on a join `applyColumn()` | Rows left out |
-| Export | `['company_id' => $this->activeCompanyId($request)]` as last argument of the export action | Rows left out |
+| Same, but the rows have no `company_id` | `forCompany($companyId)` on a `DerivesCompanyFromRelation` model, `EmployeeCompanyQueryScope` for employees, `UserCompanyQueryScope::userIds()` when only a user is known | Same |
+| Same, but the rows point at any type of document: approvals, pipeline, audit log | `DocumentCompanyQueryScope::apply()` | Same |
+| Export | `['company_id' => $this->activeCompanyId($request)]` as last argument of the export action. An Export class that reruns a list or report Action also needs `PassesCompanyToReportAction`; `AbstractReportIndexExport` has it | Rows left out |
 | Store | `stampActiveCompany($request, $validated)` | Always the active company |
 | Record the middleware can't see | `abortUnlessCompanyInScope($request, $companyId)`; a null id passes | 403 |
 | Branch of a source document | `abortUnlessBranchInActiveCompany($request, $branchId)` | 404 |
@@ -51,9 +57,11 @@ A record with a branch needs both checks. Only the first two rows work by themse
 - **Who gets which branch**: `view_all_branches` gets the requested one, else `null`. An employee with a branch always gets that branch, whatever the request says. Users without a branch are treated like `view_all_branches`. Past employment but none current: 403 `permission.denied`.
 - **`null` branch**: no branch limit, never "no access". It doesn't keep a query inside the company either, so `CompanyQueryScope` is still needed.
 - **`null` company**: `CompanyQueryScope` adds no limit for a null id. Rows whose `company_id` is null count as the default company.
+- **`payloadReferences()`**: runs before validation, one query per model, and uses the model's own ownership rule. Unknown ids go on to validation (422). An id the route record already stores may be sent again, so an old document stays editable after its employee changes company. The hand-written check in `StoreSalesOrderRequest` is older; don't copy it.
+- **`DocumentCompanyQueryScope`**: a row belongs to its document's company, whoever acted on it. It falls back to the actor's company only if the document is gone or its type is shared. A new model with `LogsFinancialActivity` goes in `IndexAuditLogAction::COMPANY_SUBJECT_TYPES`, or in the shared list of `AuditLogCompanyScopeTest`, which fails until you choose.
 - **`abortUnlessBranchInScope()` or `ensureRecordInAllowedBranch()`**: both answer 404. Prefer the first, it also checks that the branch belongs to the active company.
-- **Guard switched off**: a controller's own `getMiddleware()` silently replaces the trait's. Alias and merge it, as `ResolvesReconciliationScope` does. Controllers that return `[]` there check everything themselves.
-- **Guard test**: `tests/Feature/Architecture/ZeroReworkGuardsTest.php` fails a controller that uses `ResolvesBranchScope` without a company scope. Its legacy list may only shrink; never add to it.
+- **Guard switched off**: a controller's own `getMiddleware()` silently replaces the trait's. Alias and merge it, as `GuardsRouteEmployee` does. Controllers that return `[]` there check everything themselves.
+- **Guard test**: `tests/Feature/Architecture/ZeroReworkGuardsTest.php` fails a controller that uses `ResolvesBranchScope` without a company scope. Its legacy list may only shrink; never add to it. The four left are scoped, but through `ResolvesWmsScope` or `EnforcesEmployeeScope`, which the guard doesn't recognise.
 
 ## CONVENTIONS
 
@@ -69,6 +77,6 @@ A record with a branch needs both checks. Only the first two rows work by themse
 
 ## ANTI-PATTERNS
 
-- `'integer', 'exists:customers,id'` as the only check on a reference id. `integer` accepts `true` as 1, `exists` accepts another company's row. Use `StrictPositiveInt::rule()` plus a company check.
-- A raw route string in a query on a numeric id (`find($param)`). MariaDB reads a ULID starting with `01` as a number and matches the wrong row: `EntityApprovalHistoryController.php:56`.
+- `'integer', 'exists:customers,id'` as the only check on a reference id. `integer` accepts `true` as 1, `exists` accepts another company's row. Use `StrictPositiveInt::rule()` plus `payloadReferences()`.
+- A raw route string in a query on a numeric id (`find($param)`). MariaDB reads a ULID starting with `01` as a number and matches the wrong row. `ResolvesScopedEntity` shows the safe way.
 - `Hash::check()` on a password that may be null, as with social login accounts. Test for a non-empty string first: `Pos/V1/PosPkceAuthController.php:268`.

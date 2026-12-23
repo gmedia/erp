@@ -22,57 +22,16 @@ const ZERO_REWORK_PROTECTED_FK_COLUMNS = [
 ];
 
 /**
- * Controller yang memakai ResolvesBranchScope (atau ResolvesWmsScope) tetapi belum
- * punya cakupan perusahaan, per kondisi origin/main saat guard ini ditambahkan.
+ * Controller yang memakai ResolvesBranchScope (atau ResolvesWmsScope) tanpa menyebut
+ * cakupan perusahaan di berkasnya sendiri. Empat yang tersisa sudah dibatasi lewat trait
+ * yang tidak dikenali guard ini: ResolvesWmsScope (membawa ResolvesCompanyScope) atau
+ * EnforcesEmployeeScope.
  * Daftar ini hanya boleh MENYUSUT: controller baru wajib memakai
  * CompanyScopeResolver / ResolvesCompanyScope / ScopesProjectChildren.
  * Path relatif terhadap app/Http/Controllers.
  */
 const ZERO_REWORK_LEGACY_BRANCH_ONLY_CONTROLLERS = [
-    'AgingDashboardController.php',
-    'ApPaymentController.php',
-    'ApprovalMonitoringController.php',
-    'ArReceiptController.php',
-    'AssetController.php',
-    'AssetDashboardController.php',
-    'Crm/CrmActivityController.php',
-    'Crm/CrmLeadController.php',
-    'Crm/CrmOpportunityController.php',
-    'Currency/FxRevaluationController.php',
-    'DashboardController.php',
-    'DeliveryOrderController.php',
-    'DocumentSequenceController.php',
-    'ExchangeRateController.php',
-    'FinancialDashboardController.php',
-    'Hr/AttendanceRecordController.php',
     'Hr/EmployeeLeaveBalanceController.php',
-    'Hr/LeaveRequestController.php',
-    'Hr/OvertimeRequestController.php',
-    'Hr/PayrollRunController.php',
-    'HrProfileController.php',
-    'JournalEntryController.php',
-    'LandedCostController.php',
-    'Manufacturing/BillOfMaterialController.php',
-    'Manufacturing/ProductionOrderController.php',
-    'PipelineDashboardController.php',
-    'ProductPriceController.php',
-    'PurchaseOrderController.php',
-    'SalesOrderController.php',
-    'SalesQuotationController.php',
-    'SalesReturnController.php',
-    'StockMonitorController.php',
-    'Subscriptions/CustomerSubscriptionController.php',
-    'Subscriptions/SubscriptionBillingRunController.php',
-    'Subscriptions/SubscriptionPlanController.php',
-    'Tax/CoretaxExportController.php',
-    'Tax/TaxInvoiceController.php',
-    'Tax/TaxReconciliationReportController.php',
-    'Tax/WithholdingTaxSlipController.php',
-    'Treasury/CashAdvanceController.php',
-    'Treasury/ExpenseClaimController.php',
-    'Treasury/PettyCashFundController.php',
-    'Treasury/PettyCashTransactionController.php',
-    'VehicleLoanController.php',
     'Wms/ProductLotController.php',
     'Wms/ProductSerialController.php',
     'Wms/WmsBarcodeLookupController.php',

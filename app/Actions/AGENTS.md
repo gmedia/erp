@@ -62,8 +62,8 @@ General rules: root and `app/AGENTS.md`. Scoping, `StoresItemsInTransaction` and
 - **Approval, separation of duties**: without `App\Contracts\EnforcesApprovalSoD`, creators can approve their own document if they are the step's approver. With it, add the same rule to `ApprovalRequestStep::scopePendingInboxForUser()`, or the inbox lists steps the user can't approve.
 - **Approval, cancel**: call `Approvals/CancelApprovalRequestsForEntityAction` in the same transaction, or the request stays open.
 - **Pipeline**: `EntityStates/ExecuteTransitionAction` checks state and permission before its transaction, takes no row lock and reads the user from `auth()`. Lock the entity, then load its state. Transition actions `create_record`, `send_notification` and `dispatch_job` are stubs that report success.
-- **Export, filter names**: must match in four places: UI filter state, export FormRequest rules, `filterDefaults()` where the base has it, the map in the Export class. A missing name is dropped silently and the file has too many rows. Without a `filterDefaults()` override, all filters are dropped. Most `ConfiguredTransactionExportAction` users get this wrong today (UI sends `customer_id`, defaults list `customer`).
-- **Export, branch**: `ScopesTransactionExportByBranch` sets `branch`, which must also be in `filterDefaults()`. `ForcesBranchOnExport` sets `branch_id`, but only through `executeForBranch()`; plain `execute()` forces nothing. Use the one the Export class reads.
+- **Export, filter names**: must match in four places: UI filter state, export FormRequest rules, `filterDefaults()` where the base has it, the map in the Export class. A missing name is dropped silently and the file has too many rows. Without a `filterDefaults()` override, all filters are dropped. `TransactionExportFilterParityTest` compares list and export filters; add new exports there.
+- **Export, branch**: `ScopesTransactionExportByBranch` and `ForcesBranchOnExport` both set `branch_id`. The first needs it in `filterDefaults()`. The second works only through `executeForBranch()`; plain `execute()` forces nothing.
 
 ## ANTI-PATTERNS
 

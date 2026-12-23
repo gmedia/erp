@@ -46,24 +46,6 @@ class EmployeeController extends Controller
     use PersistsCustomFieldValues;
 
     /**
-     * @return array<int, array{middleware: Closure, options: array<string, mixed>}>
-     */
-    public function getMiddleware(): array
-    {
-        return [
-            ...$this->routeEmployeeMiddleware(),
-            [
-                'middleware' => function (Request $request, Closure $next): Response {
-                    $this->guardEmploymentPayload($request);
-
-                    return $next($request);
-                },
-                'options' => [],
-            ],
-        ];
-    }
-
-    /**
      * Display a listing of the employees with filtering and sorting.
      *
      * Supports pagination, search, advanced filters (department, position, salary, hire date), and sorting.
@@ -172,6 +154,24 @@ class EmployeeController extends Controller
 
             return $this->destroyModel($locked);
         });
+    }
+
+    /**
+     * @return array<int, array{middleware: Closure, options: array<string, mixed>}>
+     */
+    public function getMiddleware(): array
+    {
+        return [
+            ...$this->routeEmployeeMiddleware(),
+            [
+                'middleware' => function (Request $request, Closure $next): Response {
+                    $this->guardEmploymentPayload($request);
+
+                    return $next($request);
+                },
+                'options' => [],
+            ],
+        ];
     }
 
     /**

@@ -1,12 +1,39 @@
 <?php
 
+use App\Actions\AuditLog\IndexAuditLogAction;
+use App\Models\Account;
+use App\Models\BomHeader;
+use App\Models\BomVersion;
+use App\Models\BpaRule;
+use App\Models\Branch;
 use App\Models\Company;
+use App\Models\Concerns\LogsFinancialActivity;
+use App\Models\ConsolidationElimination;
+use App\Models\ConsolidationRun;
+use App\Models\Currency;
 use App\Models\Customer;
+use App\Models\DeliveryOrder;
+use App\Models\EmployeeHrProfile;
+use App\Models\Employment;
+use App\Models\FiscalYear;
+use App\Models\IntercompanyEliminationRule;
+use App\Models\IntercompanyTransaction;
 use App\Models\JournalEntry;
+use App\Models\JournalEntryLine;
 use App\Models\PortalAccount;
+use App\Models\Project;
+use App\Models\ProjectMember;
+use App\Models\ProjectMilestone;
+use App\Models\ProjectRevenueRecognition;
+use App\Models\ProjectTask;
+use App\Models\SalesOrder;
+use App\Models\Setting;
 use App\Models\User;
+use App\Models\Warehouse;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Maatwebsite\Excel\Facades\Excel;
@@ -17,25 +44,97 @@ use function Pest\Laravel\postJson;
 
 uses(RefreshDatabase::class)->group('audit-logs');
 
+function alcsLog(string $description, ?Model $subject, ?Model $causer): void
+{
+    Activity::query()->create([
+        'log_name' => 'finance',
+        'description' => $description,
+        'event' => 'updated',
+        'subject_type' => $subject?->getMorphClass(),
+        'subject_id' => $subject?->getKey(),
+        'causer_type' => $causer?->getMorphClass(),
+        'causer_id' => $causer?->getKey(),
+    ]);
+}
+
 /**
+ * Riwayat jurnal yang sudah dihapus, jadi perusahaannya mengikuti pelakunya.
+ *
  * @param  array<string, Model|null>  $rows  ringkasan => pelaku (null = proses sistem)
  */
 function alcsSeed(array $rows): void
 {
     // Factory ikut mencatat aktivitas; sisakan baris uji saja.
     Activity::query()->delete();
+    $deleted = (new JournalEntry)->forceFill(['id' => 42]);
 
     foreach ($rows as $description => $causer) {
-        Activity::query()->create([
-            'log_name' => 'finance',
-            'description' => $description,
-            'event' => 'updated',
-            'subject_type' => JournalEntry::class,
-            'subject_id' => 42,
-            'causer_type' => $causer?->getMorphClass(),
-            'causer_id' => $causer?->getKey(),
-        ]);
+        alcsLog($description, $deleted, $causer);
     }
+}
+
+function alcsIntercompany(Company $source, Company $target): IntercompanyTransaction
+{
+    $currency = Currency::query()->firstOrCreate(
+        ['code' => 'IDR'],
+        ['name' => 'Rupiah Indonesia', 'symbol' => 'Rp', 'decimal_places' => 2, 'is_base' => true, 'is_active' => true],
+    );
+
+    return IntercompanyTransaction::query()->create([
+        'transaction_number' => 'IC-2026-' . fake()->unique()->numerify('######'),
+        'source_company_id' => $source->id,
+        'target_company_id' => $target->id,
+        'transaction_type' => IntercompanyTransaction::TYPE_SALE,
+        'transaction_date' => '2026-06-15',
+        'currency_id' => $currency->id,
+        'amount' => '1500000.00',
+    ]);
+}
+
+/**
+ * Data milik $company untuk satu tipe ber-audit.
+ *
+ * @param  class-string<Model>  $type
+ */
+function alcsDocument(string $type, Company $company): Model
+{
+    $owned = ['company_id' => $company->id, 'branch_id' => Branch::factory()->create(['company_id' => $company->id])->id];
+
+    return match ($type) {
+        User::class => createCompanyUser($company),
+        EmployeeHrProfile::class => EmployeeHrProfile::factory()->create([
+            'employee_id' => createCompanyUser($company)->employee->id,
+            'company_id' => $company->id,
+        ]),
+        BomVersion::class => BomVersion::factory()->create(['bom_header_id' => BomHeader::factory()->create($owned)->id]),
+        JournalEntryLine::class => JournalEntryLine::factory()->create([
+            'journal_entry_id' => JournalEntry::factory()->create(['company_id' => $company->id])->id,
+        ]),
+        ProjectMember::class, ProjectMilestone::class, ProjectRevenueRecognition::class, ProjectTask::class => $type::factory()->create([
+            'project_id' => Project::factory()->create($owned)->id,
+        ]),
+        IntercompanyTransaction::class => alcsIntercompany($company, Company::factory()->create()),
+        BpaRule::class => BpaRule::query()->create([
+            ...$owned,
+            'name' => 'Tagihan melebihi plafon',
+            'event_name' => 'supplier_bill.confirmed',
+            'conditions_json' => [],
+            'actions_json' => [],
+        ]),
+        DeliveryOrder::class => DeliveryOrder::query()->create([
+            ...$owned,
+            'delivery_number' => 'DO-2026-' . fake()->unique()->numerify('######'),
+            'sales_order_id' => SalesOrder::factory()->create($owned)->id,
+            'customer_id' => Customer::factory()->create($owned)->id,
+            'warehouse_id' => Warehouse::factory()->create(['branch_id' => $owned['branch_id']])->id,
+            'fiscal_year_id' => FiscalYear::factory()->create()->id,
+            'delivery_date' => '2026-06-15',
+            'status' => DeliveryOrder::STATUS_DRAFT,
+        ]),
+        default => $type::factory()->create(
+            Schema::hasColumn((new $type)->getTable(), 'branch_id') ? $owned : ['company_id' => $company->id],
+        ),
+    };
 }
 
 /**
@@ -141,4 +240,131 @@ test('pelaku akun portal mengikuti perusahaan akunnya, bukan pengguna yang id-ny
     Sanctum::actingAs($this->userB);
     expect(alcsListed())->toBe(['Dokumen lewat portal'])
         ->and(alcsExported())->toBe(['Dokumen lewat portal']);
+});
+
+test('riwayat di halaman jurnal lengkap walau jurnalnya diubah orang dari perusahaan lain', function () {
+    Sanctum::actingAs($this->userA);
+    $journal = JournalEntry::factory()->create(['company_id' => $this->companyA->id, 'description' => 'Sewa kantor']);
+    Sanctum::actingAs($this->userB);
+    $journal->update(['description' => 'Sewa kantor Januari']);
+
+    // Query yang sama dengan JournalEntryAuditHistory.tsx.
+    $history = fn (): array => collect(getJson('/api/audit-logs?' . http_build_query([
+        'subject_type' => JournalEntry::class,
+        'subject_id' => $journal->id,
+        'sort_by' => 'created_at',
+        'sort_direction' => 'desc',
+        'per_page' => 20,
+    ]))->assertOk()->json('data'))->map(fn (array $row): array => [$row['event'], $row['causer_id']])->all();
+
+    Sanctum::actingAs($this->userA);
+    expect($history())->toBe([['updated', $this->userB->id], ['created', $this->userA->id]]);
+
+    Sanctum::actingAs($this->userB);
+    expect($history())->toBe([]);
+});
+
+test('riwayat setiap tipe data mengikuti perusahaan datanya, bukan perusahaan pengubahnya', function () {
+    $types = IndexAuditLogAction::COMPANY_SUBJECT_TYPES;
+    $documents = collect($types)->mapWithKeys(fn (string $type): array => [
+        class_basename($type) => [alcsDocument($type, $this->companyA), alcsDocument($type, $this->companyB)],
+    ]);
+    Activity::query()->delete();
+
+    foreach ($documents as $label => [$jakarta, $surabaya]) {
+        alcsLog("{$label} Jakarta", $jakarta, $this->userB);
+        alcsLog("{$label} Surabaya", $surabaya, $this->userA);
+    }
+
+    $labels = fn (string $city): array => $documents->keys()->map(fn (string $label): string => "{$label} {$city}")->sort()->values()->all();
+
+    Sanctum::actingAs($this->userA);
+    expect(alcsListed())->toBe($labels('Jakarta'))
+        ->and(alcsListed('&sort_by=causer_id'))->toBe($labels('Jakarta'))
+        ->and(alcsListed('&search=Surabaya'))->toBe([])
+        ->and(alcsListed('&causer_id=' . $this->userA->id))->toBe([])
+        ->and(alcsExported())->toBe($labels('Jakarta'));
+
+    Sanctum::actingAs($this->userB);
+    expect(alcsListed())->toBe($labels('Surabaya'))
+        ->and(alcsExported())->toBe($labels('Surabaya'));
+});
+
+test('data bersama dan baris tanpa data mengikuti perusahaan pelakunya', function () {
+    $setting = Setting::factory()->create();
+    Activity::query()->delete();
+
+    alcsLog('Pengaturan oleh Jakarta', $setting, $this->userA);
+    alcsLog('Pengaturan oleh Surabaya', $setting, $this->userB);
+    alcsLog('Tanpa data oleh Surabaya', null, $this->userB);
+    alcsLog('Tanpa data dan pelaku', null, null);
+
+    Sanctum::actingAs($this->userA);
+    expect(alcsListed())->toBe(['Pengaturan oleh Jakarta', 'Tanpa data dan pelaku'])
+        ->and(alcsExported())->toBe(['Pengaturan oleh Jakarta', 'Tanpa data dan pelaku']);
+
+    Sanctum::actingAs($this->userB);
+    expect(alcsListed())->toBe(['Pengaturan oleh Surabaya', 'Tanpa data oleh Surabaya']);
+});
+
+test('transaksi antar perusahaan terlihat dari kedua sisinya saja', function () {
+    $toSurabaya = alcsIntercompany($this->companyA, $this->companyB);
+    $toMedan = alcsIntercompany($this->companyB, Company::factory()->create());
+    Activity::query()->delete();
+
+    alcsLog('Jakarta ke Surabaya', $toSurabaya, $this->userA);
+    alcsLog('Surabaya ke Medan', $toMedan, $this->userA);
+
+    Sanctum::actingAs($this->userA);
+    expect(alcsListed())->toBe(['Jakarta ke Surabaya']);
+
+    Sanctum::actingAs($this->userB);
+    expect(alcsListed())->toBe(['Jakarta ke Surabaya', 'Surabaya ke Medan']);
+});
+
+test('jurnal lama tanpa company_id milik perusahaan default', function () {
+    $legacy = JournalEntry::factory()->create();
+    JournalEntry::query()->whereKey($legacy->id)->update(['company_id' => null]);
+    Activity::query()->delete();
+    alcsLog('Jurnal lama', $legacy, $this->userB);
+
+    Sanctum::actingAs($this->userA);
+    expect(alcsListed())->toBe(['Jurnal lama']);
+
+    Sanctum::actingAs($this->userB);
+    expect(alcsListed())->toBe([]);
+});
+
+test('riwayat profil HR ikut pindah bersama karyawannya', function () {
+    $employee = createCompanyUser($this->companyA)->employee;
+    $profile = EmployeeHrProfile::factory()->create(['employee_id' => $employee->id, 'company_id' => $this->companyA->id]);
+    Employment::query()->where('employee_id', $employee->id)->update(['is_current' => false]);
+    Employment::factory()->create(['employee_id' => $employee->id, 'company_id' => $this->companyB->id, 'branch_id' => null]);
+    Activity::query()->delete();
+    alcsLog('Profil HR', $profile, $this->userA);
+
+    Sanctum::actingAs($this->userA);
+    expect(alcsListed())->toBe([]);
+
+    Sanctum::actingAs($this->userB);
+    expect(alcsListed())->toBe(['Profil HR']);
+});
+
+test('setiap model ber-audit punya aturan perusahaan atau sengaja dipakai bersama', function () {
+    $shared = [
+        Account::class,
+        Company::class,
+        ConsolidationElimination::class,
+        ConsolidationRun::class,
+        FiscalYear::class,
+        IntercompanyEliminationRule::class,
+        Setting::class,
+    ];
+    $audited = collect(File::files(app_path('Models')))
+        ->map(fn (SplFileInfo $file): string => 'App\\Models\\' . $file->getBasename('.php'))
+        ->filter(fn (string $model): bool => in_array(LogsFinancialActivity::class, class_uses_recursive($model), true));
+
+    expect($audited->count())->toBeGreaterThan(40)
+        ->and($audited->diff([...IndexAuditLogAction::COMPANY_SUBJECT_TYPES, ...$shared])->values()->all())
+        ->toBe([], 'Daftarkan di IndexAuditLogAction::COMPANY_SUBJECT_TYPES, atau di $shared bila berlaku untuk semua perusahaan.');
 });

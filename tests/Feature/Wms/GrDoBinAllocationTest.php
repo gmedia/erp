@@ -103,7 +103,7 @@ function grdoBinGoodsReceiptContext(Warehouse $warehouse): array
         'status' => 'confirmed',
         'warehouse_id' => $warehouse->id,
     ]);
-    $product = Product::factory()->create(['status' => 'active']);
+    $product = Product::factory()->create(['branch_id' => $warehouse->branch_id, 'status' => 'active']);
     $unit = Unit::factory()->create();
 
     $purchaseOrderItem = $purchaseOrder->items()->create([
