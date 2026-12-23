@@ -33,36 +33,7 @@ import {
 import { IntercompanyTransactionFormDialog } from './IntercompanyTransactionFormDialog';
 import { useIntercompanyWorkflow } from './useIntercompanyWorkflow';
 
-function createFilterFields(canListCompanies: boolean): FieldDescriptor[] {
-    const companyFilters = canListCompanies
-        ? [
-              createAsyncSelectFilterField(
-                  'source_company_id',
-                  {
-                      key: 'page.intercompany.form.source_company',
-                      fallback: 'Source company',
-                  },
-                  '/api/companies',
-                  {
-                      key: 'page.intercompany.all_companies',
-                      fallback: 'All companies',
-                  },
-              ),
-              createAsyncSelectFilterField(
-                  'target_company_id',
-                  {
-                      key: 'page.intercompany.form.target_company',
-                      fallback: 'Target company',
-                  },
-                  '/api/companies',
-                  {
-                      key: 'page.intercompany.all_companies',
-                      fallback: 'All companies',
-                  },
-              ),
-          ]
-        : [];
-
+function createFilterFields(): FieldDescriptor[] {
     return [
         createTextFilterField(
             'search',
@@ -87,16 +58,38 @@ function createFilterFields(canListCompanies: boolean): FieldDescriptor[] {
             [...INTERCOMPANY_TYPE_OPTIONS],
             { key: 'page.intercompany.all_types', fallback: 'All types' },
         ),
-        ...companyFilters,
+        createAsyncSelectFilterField(
+            'source_company_id',
+            {
+                key: 'page.intercompany.form.source_company',
+                fallback: 'Source company',
+            },
+            '/api/companies/options',
+            {
+                key: 'page.intercompany.all_companies',
+                fallback: 'All companies',
+            },
+        ),
+        createAsyncSelectFilterField(
+            'target_company_id',
+            {
+                key: 'page.intercompany.form.target_company',
+                fallback: 'Target company',
+            },
+            '/api/companies/options',
+            {
+                key: 'page.intercompany.all_companies',
+                fallback: 'All companies',
+            },
+        ),
     ];
 }
 
 export function IntercompanyTransactionsTab() {
     const { t } = useTranslation();
     const { can } = usePermissions();
-    const canListCompanies = can('company');
-    // Form memuat dropdown perusahaan, mata uang, dan akun; tanpa izin modul tersebut tombol Tambah/Ubah disembunyikan.
-    const canLookup = canListCompanies && can('currency') && can('account');
+    // Form memuat dropdown mata uang dan akun; tanpa izin modul tersebut tombol Tambah/Ubah disembunyikan.
+    const canLookup = can('currency') && can('account');
     const canCreate = can('intercompany_transaction.create');
     const canEdit = can('intercompany_transaction.edit');
     const canDeleteItem = can('intercompany_transaction.delete');
@@ -158,10 +151,7 @@ export function IntercompanyTransactionsTab() {
         [crud.handleDelete, dialog.openEdit, workflow.request, permissions],
     );
 
-    const filterFields = useMemo(
-        () => createFilterFields(canListCompanies),
-        [canListCompanies],
-    );
+    const filterFields = useMemo(() => createFilterFields(), []);
 
     return (
         <>
