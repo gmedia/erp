@@ -12,6 +12,8 @@ export interface SourceLineOption {
     unit_id?: number | string | null;
     unit_name?: string | null;
     unit_price?: string | null;
+    discount_percent?: string | null;
+    tax_percent?: string | null;
     remaining_quantity?: string | null;
 }
 
@@ -36,6 +38,8 @@ interface ItemSourceLineSelectFieldProps<TFormValues extends FieldValues> {
     readonly initialLabel?: string;
     /** Field penampung label baris terpilih. */
     readonly labelName: Path<TFormValues>;
+    /** Dipanggil sebelum nilai produk, unit, dan harga diterapkan ke form. */
+    readonly onLineSelect?: (line: SourceLineOption) => void;
 }
 
 export function ItemSourceLineSelectField<TFormValues extends FieldValues>({
@@ -48,12 +52,15 @@ export function ItemSourceLineSelectField<TFormValues extends FieldValues>({
     initialLabel,
     open,
     labelName,
+    onLineSelect,
 }: Readonly<ItemSourceLineSelectFieldProps<TFormValues>>) {
     const { t } = useTranslation();
     const { setValue } = useFormContext();
 
     // Baris sumber menentukan produk, unit, dan harga item.
     const applyLine = (line: SourceLineOption) => {
+        onLineSelect?.(line);
+
         const values: Record<string, string | number> = {
             [labelName]: formatSourceLineLabel(line, t),
             product_id: String(line.product_id ?? ''),
