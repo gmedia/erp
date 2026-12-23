@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests\Subscriptions;
 
+use App\Domain\Company\CompanyScopeResolver;
 use App\Http\Requests\AuthorizedFormRequest;
 use App\Models\Account;
-use App\Models\Company;
 use App\Models\SubscriptionPlan;
 use App\Support\Accounting\PostableAccountRule;
 use Illuminate\Validation\Rule;
@@ -82,7 +82,7 @@ class SaveSubscriptionPlanRequest extends AuthorizedFormRequest
 
     /**
      * Perusahaan target: paket yang diubah memakai perusahaannya sendiri (fallback atribut `$current`),
-     * paket baru memakai perusahaan utama.
+     * paket baru memakai perusahaan aktif, sama dengan yang disimpan controller.
      */
     private function targetCompanyId(): ?int
     {
@@ -92,9 +92,7 @@ class SaveSubscriptionPlanRequest extends AuthorizedFormRequest
             return $current->company_id;
         }
 
-        $id = Company::query()->orderBy('id')->value('id');
-
-        return $id === null ? null : (int) $id;
+        return app(CompanyScopeResolver::class)->resolve($this);
     }
 
     private function currentPlan(): ?SubscriptionPlan
