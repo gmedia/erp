@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Contracts\HasOwningCompany;
+use App\Models\Concerns\DerivesCompanyFromRelation;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -25,9 +27,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property-read Product|null $product
  * @property-read Unit|null $unit
  */
-class DeliveryOrderItem extends Model
+class DeliveryOrderItem extends Model implements HasOwningCompany
 {
-    use HasFactory;
+    use DerivesCompanyFromRelation, HasFactory;
 
     /**
      * @var list<string>
@@ -94,5 +96,10 @@ class DeliveryOrderItem extends Model
     public function warehouseBin(): BelongsTo
     {
         return $this->belongsTo(WarehouseBin::class);
+    }
+
+    protected function companyOwnerRelation(): string
+    {
+        return 'deliveryOrder';
     }
 }

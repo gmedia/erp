@@ -23,7 +23,9 @@ use App\Http\Resources\CustomerInvoices\CustomerInvoiceCollection;
 use App\Http\Resources\CustomerInvoices\CustomerInvoiceResource;
 use App\Models\Customer;
 use App\Models\CustomerInvoice;
+use App\Models\DeliveryOrderItem;
 use App\Models\Product;
+use App\Models\SalesOrderItem;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -212,6 +214,8 @@ class CustomerInvoiceController extends Controller
         return [
             'customer_id' => Customer::class,
             'items.*.product_id' => Product::class,
+            'items.*.sales_order_item_id' => SalesOrderItem::class,
+            'items.*.delivery_order_item_id' => DeliveryOrderItem::class,
         ];
     }
 }

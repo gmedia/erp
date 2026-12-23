@@ -4,6 +4,7 @@ namespace App\Http\Requests\CustomerInvoices;
 
 use App\Http\Requests\Concerns\LocksPostedDocumentValues;
 use App\Http\Requests\Concerns\ValidatesStatusTransition;
+use App\Support\Validation\StrictPositiveInt;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Validation\Rule;
 
@@ -14,6 +15,18 @@ class UpdateCustomerInvoiceRequest extends AbstractCustomerInvoiceRequest
 
     /** Stored statuses from which a PUT may set overdue. Drafts must be sent first. */
     private const OVERDUE_FROM = ['sent', 'partially_paid', 'overdue'];
+
+    public function rules(): array
+    {
+        return [
+            ...parent::rules(),
+            // Hanya untuk mempertahankan tautan pesanan/surat jalan (#2006). SyncCustomerInvoiceItemsAction memastikan
+            // nilainya memang tersimpan di faktur ini.
+            'items.*.id' => ['nullable', StrictPositiveInt::rule()],
+            'items.*.sales_order_item_id' => ['nullable', StrictPositiveInt::rule()],
+            'items.*.delivery_order_item_id' => ['nullable', StrictPositiveInt::rule()],
+        ];
+    }
 
     public function withValidator(Validator $validator): void
     {

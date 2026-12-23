@@ -51,6 +51,8 @@ class CustomerInvoiceResource extends JsonResource
                     'discount_percent' => (string) $item->discount_percent,
                     'tax_percent' => (string) $item->tax_percent,
                     'line_total' => (string) $item->line_total,
+                    'sales_order_item_id' => $item->sales_order_item_id,
+                    'delivery_order_item_id' => $item->delivery_order_item_id,
                     'notes' => $item->notes,
                 ]))
                 ->values()

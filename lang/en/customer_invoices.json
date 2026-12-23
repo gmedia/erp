@@ -1,3 +1,4 @@
 {
+    "customer_invoices.line_source_mismatch": "This line no longer matches the sales order or delivery order stored on this invoice. Reload the invoice and try again.",
     "customer_invoices.tax_rule_not_effective": "The tax group of this invoice has no active VAT rule on :date. Extend or activate the rule, change the invoice date, or set the line tax to 0%."
 }
