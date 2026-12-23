@@ -54,6 +54,7 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, CreditNoteItem> $items
  * @property-read int|null $items_count
  * @property-read JournalEntry|null $journalEntry
+ * @property-read SalesReturn|null $salesReturn
  *
  * @method static \Database\Factories\CreditNoteFactory factory($count = null, $state = [])
  * @method static \Illuminate\Database\Eloquent\Builder<static>|CreditNote newModelQuery()
