@@ -9,34 +9,42 @@ use DOMElement;
  *
  * Contoh resmi adalah satu-satunya acuan: nama, urutan, dan tingkatan elemen harus sama persis, tanpa
  * skema buatan sendiri yang dapat menyimpang dari DJP. Isi elemen diperiksa terhadap format kolom
- * templat DJP (sheet Keterangan Faktur PK). Pesan tidak pernah memuat nilai (NPWP/NIK/NITKU).
+ * templat DJP (petunjuk pengisian Faktur PK dan BPPU). Pesan tidak pernah memuat nilai (NPWP/NIK/NITKU).
  */
 final class CoretaxOfficialSampleComparator
 {
     /** Anak elemen berawalan ini berulang, mis. `ListOfTaxInvoice` berisi banyak `TaxInvoice`. */
     private const LIST_PREFIX = 'ListOf';
 
+    private const XSI_NAMESPACE = 'http://www.w3.org/2001/XMLSchema-instance';
+
     private const AMOUNT = '/\A\d+(\.\d{1,2})?\z/';
+
+    private const DATE = '/\A\d{4}-\d{2}-\d{2}\z/';
+
+    private const IDTKU = '/\A\d{22}\z/';
+
+    private const FILLED = '/\S/';
 
     /**
      * Elemen tanpa entri boleh berisi teks apa pun. `TIN` kosong hanya terjadi pada simulasi tanpa
-     * faktur; begitu ada faktur, dataset menolak cabang tanpa NPWP lebih dulu.
+     * dokumen; begitu ada dokumen, dataset menolak cabang tanpa NPWP lebih dulu.
      *
      * @var array<string, string>
      */
     private const VALUE_FORMATS = [
         'TIN' => '/\A(\d{16})?\z/',
-        'TaxInvoiceDate' => '/\A\d{4}-\d{2}-\d{2}\z/',
+        'TaxInvoiceDate' => self::DATE,
         'TaxInvoiceOpt' => '/\ANormal\z/',
         'TrxCode' => '/\A(0[1-9]|10)\z/',
-        'SellerIDTKU' => '/\A\d{22}\z/',
+        'SellerIDTKU' => self::IDTKU,
         'BuyerTin' => '/\A\d{16}\z/',
         'BuyerDocument' => '/\A(TIN|National ID|Passport|Other ID)\z/',
         'BuyerCountry' => '/\A[A-Z]{2,3}\z/',
         'BuyerIDTKU' => '/\A(\d{22}|0{6})\z/',
         'Opt' => '/\A[AB]\z/',
         'Code' => '/\A(\d{6})?\z/',
-        'Name' => '/\S/',
+        'Name' => self::FILLED,
         'Unit' => '/\AUM\.\d{4}\z/',
         'Price' => self::AMOUNT,
         'Qty' => self::AMOUNT,
@@ -47,6 +55,19 @@ final class CoretaxOfficialSampleComparator
         'VAT' => self::AMOUNT,
         'STLGRate' => self::AMOUNT,
         'STLG' => self::AMOUNT,
+        'TaxPeriodMonth' => '/\A([1-9]|1[0-2])\z/',
+        'TaxPeriodYear' => '/\A\d{4}\z/',
+        'CounterpartTin' => '/\A\d{16}\z/',
+        'IDPlaceOfBusinessActivityOfIncomeRecipient' => self::IDTKU,
+        'TaxCertificate' => self::FILLED,
+        'TaxObjectCode' => '/\A\d{2}-\d{3}-\d{2}\z/',
+        'Rate' => '/\A\d+(\.\d{1,4})?\z/',
+        'Document' => self::FILLED,
+        'DocumentNumber' => self::FILLED,
+        'DocumentDate' => self::DATE,
+        'IDPlaceOfBusinessActivity' => self::IDTKU,
+        'GovTreasurerOpt' => self::FILLED,
+        'WithholdingDate' => self::DATE,
     ];
 
     /**
@@ -70,7 +91,7 @@ final class CoretaxOfficialSampleComparator
         $children = $this->childElements($element);
 
         if ($expected === [] && $children === []) {
-            return $this->checkValue($element, $path);
+            return $this->checkValue($element, $sample, $path);
         }
 
         $isList = str_starts_with($sample->nodeName, self::LIST_PREFIX);
@@ -109,8 +130,15 @@ final class CoretaxOfficialSampleComparator
     /**
      * @return list<array{line: int, code: int, message: string}>
      */
-    private function checkValue(DOMElement $element, string $path): array
+    private function checkValue(DOMElement $element, DOMElement $sample, string $path): array
     {
+        // Contoh resmi menulis isian opsional yang kosong sebagai `xsi:nil="true"`, bukan `<Tag/>` biasa.
+        $mustBeNil = $this->isNil($sample) && $element->textContent === '';
+
+        if ($this->isNil($element) !== $mustBeNil) {
+            return [$this->error($element, "{$path}: xsi:nil does not match the official DJP sample.")];
+        }
+
         $format = self::VALUE_FORMATS[$element->nodeName] ?? null;
 
         if ($format === null || preg_match($format, $element->textContent) === 1) {
@@ -118,6 +146,11 @@ final class CoretaxOfficialSampleComparator
         }
 
         return [$this->error($element, "{$path}: value '[REDACTED]' does not match the DJP template format.")];
+    }
+
+    private function isNil(DOMElement $element): bool
+    {
+        return $element->getAttributeNS(self::XSI_NAMESPACE, 'nil') === 'true';
     }
 
     private function isSameElement(DOMElement $element, DOMElement $sample): bool

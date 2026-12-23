@@ -12,6 +12,7 @@ use App\Models\TaxGroup;
 use App\Models\TaxInvoice;
 use App\Models\TaxRule;
 use App\Models\WithholdingTaxSlip;
+use App\Services\Tax\CoretaxXmlSchemaValidator;
 use Database\Seeders\CoaSeeder;
 use Database\Seeders\CoretaxExportTemplateSeeder;
 use Database\Seeders\TaxCoretaxDemoSeeder;
@@ -113,6 +114,12 @@ it('menjaga angka pajak konsisten dengan dokumen sumber dan berkas batch selesai
         expect($batch->storage_path)->not->toBeNull()
             ->and(strlen((string) $batch->checksum_sha256))->toBe(64)
             ->and(Storage::disk($batch->storage_disk)->exists($batch->storage_path))->toBeTrue();
+
+        // Berkas demo harus sama strukturnya dengan contoh resmi DJP, termasuk kode objek pajak BPPU.
+        $xml = (string) Storage::disk($batch->storage_disk)->get($batch->storage_path);
+
+        expect(app(CoretaxXmlSchemaValidator::class)->validate($xml, $batch->export_type))
+            ->toMatchArray(['valid' => true, 'applicable' => true, 'errors' => []]);
     }
 });
 

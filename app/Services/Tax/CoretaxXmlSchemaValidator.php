@@ -9,8 +9,8 @@ use LibXMLError;
 /**
  * Validator kontrak struktur XML Coretax (V31-PR4a, #1774; #1948).
  *
- * Faktur keluaran dibandingkan langsung dengan berkas contoh resmi DJP. Jenis lain masih memakai XSD
- * buatan sendiri v2026.1 sampai PR lanjutan #1948 memindahkannya ke contoh resmi masing-masing.
+ * Faktur keluaran dan bukti potong PPh (BPPU) dibandingkan langsung dengan berkas contoh resmi DJP. Jenis
+ * lain masih memakai XSD buatan sendiri v2026.1 sampai PR lanjutan #1948 memindahkannya ke contoh resmi.
  *
  * Stateless dan aman-Octane: hanya membaca berkas acuan allowlisted di
  * `resources/schemas/coretax` dan tidak menyimpan state permintaan. Dokumen yang
@@ -38,7 +38,7 @@ final class CoretaxXmlSchemaValidator
             'urn:djp:coretax:nota-retur:2026' => 'nota_retur_xml.xsd',
         ],
         CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_XML => [
-            'urn:djp:coretax:bupot-pph:2026' => 'withholding_bupot_xml.xsd',
+            '' => 'bppu.xml',
         ],
         CoretaxExportTemplate::TYPE_VAT_DIGUNGGUNG_XML => [
             'urn:djp:coretax:faktur-digunggung:2026' => 'vat_digunggung_xml.xsd',
