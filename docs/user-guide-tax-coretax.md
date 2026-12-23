@@ -109,7 +109,8 @@ pembelian). Setiap faktur memiliki arah **Output** (keluaran, penjualan) atau **
 
 Nota Retur hanya dapat dibuat dari Faktur Pajak keluaran yang berstatus `ready_to_export`,
 `exported`, atau `reported`. Faktur berstatus draft, diganti, atau dibatalkan tidak dapat dipakai.
-Jumlah retur kumulatif tidak boleh melebihi nilai faktur asal.
+Jumlah retur kumulatif tidak boleh melebihi nilai faktur asal. Retur ke pemasok belum bisa dicatat
+sebagai Nota Retur di ERP.
 
 ### Status
 
@@ -194,6 +195,65 @@ Hal yang perlu diperhatikan:
 - Bila DPP atau PPN faktur diubah manual sehingga berbeda dari rincian dokumen sumber, faktur
   ditulis dalam satu baris senilai faktur.
 - Setelah pembaruan ke format resmi ini, persetujuan U6 template Faktur Keluaran harus diberikan ulang.
+
+### Retur Faktur Pajak Masukan: format resmi DJP (Retur PM)
+
+Berkas **Retur faktur pajak masukan (XML)** mengikuti susunan templat resmi DJP **Retur Faktur PM v1.1**
+untuk menu **e-Faktur > Retur Pajak Masukan > Impor Data** di Coretax. Berkas ini **belum pernah diuji
+impor ke Coretax**.
+
+**Retur ini dibuat oleh pembeli.** Karena itu berkasnya hanya memuat retur perusahaan ke pemasok:
+
+| Retur | Siapa yang membuat di Coretax | Yang Anda lakukan |
+|---|---|---|
+| Ke pemasok (pembelian) | Perusahaan Anda | Buat Retur Pajak Masukan |
+| Dari pelanggan (penjualan) | Pelanggan | Setujui atau tolak di **e-Faktur > Retur Pajak Keluaran** |
+
+Nota Retur atas Faktur Pajak keluaran tetap dihitung di Laporan Rekonsiliasi SPT, tetapi tidak pernah
+masuk berkas ini.
+
+> **Belum bisa dipakai untuk produksi.** ERP belum punya menu untuk mencatat nota retur pembelian, dan
+> tagihan pemasok belum menyimpan aturan pajak yang diperiksa gerbang U6. Sampai keduanya tersedia, ekspor
+> ini berhenti dengan pesan bahwa tidak ada nota retur pembelian. Buat returnya langsung di Coretax:
+> buka **e-Faktur > Pajak Masukan**, lalu pilih retur pada faktur pemasoknya.
+
+Isi berkas setelah nota retur pembelian dapat dicatat:
+
+| Elemen DJP | Diambil dari | Bila kosong atau tidak cocok |
+|---|---|---|
+| `TIN` | NPWP-16 Cabang | Ekspor gagal dan nama cabangnya disebutkan |
+| `InvoiceNumber` | Nomor Faktur Pajak masukan asal, tanpa titik dan strip | Ekspor gagal bila bukan 17 digit |
+| `SellerTIN` | NPWP-16 pemasok, atau NIK | Ekspor gagal dan nomor nota returnya disebutkan |
+| `ReturnDate` | Tanggal nota retur (`DD-MM-YYYY`) | Ekspor gagal bila di luar masa pajaknya atau lebih awal dari faktur asal |
+| `Type` | `A` barang, `B` jasa, dari jenis produk | `B` untuk baris tanpa produk |
+| `Name` | Uraian baris Supplier Bill | Nama produk |
+| `Code` | Nilai tetap `000000` | Tidak berlaku |
+| `Quantity`, `UnitPrice` | Jumlah dan harga satuan di Supplier Bill, dalam rupiah | Selalu terisi |
+| `Unit` | Satuan di Penerimaan Barang | Lainnya (`UM.0033`) |
+| `ReturnQuantity` | Jumlah di Retur Pemasok | `0` untuk barang yang tidak diretur |
+| `ReturnDiscount` | Persentase diskon Supplier Bill atas barang yang diretur | `0` |
+| `ReturnTaxBase` | Jumlah retur x harga satuan, dikurangi diskon | Selalu terisi |
+| `ReturnOtherTaxBase` | 11/12 dari `ReturnTaxBase` untuk PPN 11%, selain itu sama | Selalu terisi |
+| `ReturnOtherTaxBaseCheck` | `true` untuk PPN 11%, selain itu `false` | Selalu terisi |
+| `ReturnVAT` | `ReturnTaxBase` x persentase PPN Supplier Bill | Ekspor gagal bila berbeda dari nota retur |
+| `STLGRate`, `ReturnSTLG` | Nilai tetap `0` | Ekspor gagal bila faktur asal atau nota retur memuat PPnBM |
+| Total dokumen dan `FooterRow` | Jumlah semua barang, dibulatkan ke rupiah utuh | Selalu terisi |
+
+Semua barang ber-PPN di faktur asal ikut ditulis, termasuk yang tidak diretur.
+
+Setelah pembaruan ke format resmi ini, persetujuan U6 template Nota Retur (XML) harus diberikan ulang.
+Data persetujuan lama tersimpan di catatan U6 template dan tertimpa saat persetujuan baru diberikan.
+Salin dulu bila diperlukan untuk audit.
+
+Yang perlu diperiksa konsultan sebelum menyetujui U6:
+
+- [ ] Satu berkas percobaan berhasil diimpor ke Coretax tanpa galat.
+- [ ] Nama barang, kode `000000`, dan satuan diterima walau berbeda dari yang ditulis pemasok di fakturnya.
+- [ ] Barang yang tidak diretur memang ditulis dengan jumlah retur `0`.
+- [ ] `ReturnOtherTaxBaseCheck` `true` benar untuk faktur berkode `04`. Contoh DJP hanya memuat `false`.
+- [ ] Total dokumen dalam rupiah utuh diterima walau nilai per barang memiliki dua desimal.
+- [ ] Barang yang diganti pemasok dengan barang sejenis tidak dibuatkan nota retur.
+- [ ] Faktur 16 digit dari e-Faktur Desktop memang harus diretur langsung di Coretax.
 
 ### Bukti Potong PPh: format resmi DJP (BPPU)
 

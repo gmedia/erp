@@ -6,6 +6,7 @@ use App\Models\Company;
 use App\Models\CoretaxExportTemplate;
 use App\Services\Tax\CoretaxBppuTemplate;
 use App\Services\Tax\CoretaxBupot21Templates;
+use App\Services\Tax\CoretaxReturPmTemplate;
 use App\Services\Tax\CoretaxVatOutputTemplate;
 use Illuminate\Database\Seeder;
 
@@ -72,28 +73,7 @@ class CoretaxExportTemplateSeeder extends Seeder
                 ],
                 'is_active' => true,
             ],
-            [
-                'code' => 'CTX-NOTA-RETUR-XML-2026',
-                'name' => 'Nota Retur (XML)',
-                'export_type' => CoretaxExportTemplate::TYPE_NOTA_RETUR_XML,
-                'schema_version' => '2026.1',
-                'xml_namespace' => 'urn:djp:coretax:nota-retur:2026',
-                'mapping_config' => [
-                    'root_element' => 'DaftarNotaRetur',
-                    'item_element' => 'NotaRetur',
-                    'header' => ['schema_version', 'tax_period_month', 'tax_period_year', 'branch_npwp', 'branch_nitku', 'is_simulation'],
-                    'fields' => [
-                        'NomorNotaRetur' => 'tax_invoice_number',
-                        'NomorFakturAsal' => 'replacedTaxInvoice.tax_invoice_number',
-                        'TanggalNotaRetur' => 'tax_date',
-                        'NamaPembeli' => 'counterparty_name',
-                        'NpwpPembeli' => 'counterparty_npwp_16',
-                        'Dpp' => 'dpp_idr',
-                        'Ppn' => 'ppn_idr',
-                    ],
-                ],
-                'is_active' => true,
-            ],
+            CoretaxReturPmTemplate::definition(),
             CoretaxBppuTemplate::definition(),
             [
                 'code' => 'CTX-BUPOT-PPH-CSV-2026',

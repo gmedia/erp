@@ -25,6 +25,7 @@ class CoretaxBatchDatasetResolver
         private readonly CoretaxBupot21Dataset $payroll,
         private readonly CoretaxDigunggungDataset $digunggung,
         private readonly CoretaxVatOutputDataset $vatOutput,
+        private readonly CoretaxReturPmDataset $returPm,
         private readonly CoretaxBppuDataset $bppu,
         private readonly CoretaxBpmpDataset $bpmp,
         private readonly CoretaxBpa1Dataset $bpa1,
@@ -68,6 +69,7 @@ class CoretaxBatchDatasetResolver
 
         return match ($template->export_type) {
             CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML => $this->vatOutput->rows($template, $records),
+            CoretaxExportTemplate::TYPE_NOTA_RETUR_XML => $this->returPm->rows($template, $records),
             CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_XML => $this->bppu->rows($records),
             CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML => $this->bpmp->rows($records),
             CoretaxExportTemplate::TYPE_BUPOT21_A1_XML => $this->bpa1->rows($records),
@@ -96,7 +98,14 @@ class CoretaxBatchDatasetResolver
         }
 
         if ($records->isEmpty()) {
-            throw ApiErrorException::translated(422, 'coretax_export.no_eligible_records', 'coretax_export.no_eligible_records');
+            // Nota retur penjualan bisa saja berstatus siap ekspor, jadi pesan umum akan menyesatkan.
+            throw ApiErrorException::translated(
+                422,
+                'coretax_export.no_eligible_records',
+                $batch->export_type === CoretaxExportTemplate::TYPE_NOTA_RETUR_XML
+                    ? 'coretax_export.retur_pm_no_purchase_returns'
+                    : 'coretax_export.no_eligible_records',
+            );
         }
 
         // Bukti Potong PPh 21 karyawan dihitung dari payroll (bukan TaxRule); gerbangnya izin + U6 template.
@@ -112,6 +121,9 @@ class CoretaxBatchDatasetResolver
      * pengganti akan tercatat sebagai faktur baru dan PPN-nya terlapor dua kali. Penggantian
      * dilakukan di portal Coretax dari faktur asalnya.
      *
+     * Nota retur keluaran juga tidak ikut: berkas DJP `InputTaxInvoiceReturn` diisi oleh pembeli. Retur
+     * penjualan dibuat pelanggan di Coretax, dan perusahaan sebagai penjual hanya menyetujuinya di sana.
+     *
      * @return Builder<TaxInvoice>
      */
     private function invoicesFor(CoretaxExportBatch $batch): Builder
@@ -122,7 +134,7 @@ class CoretaxBatchDatasetResolver
         return match ($batch->export_type) {
             CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML => $this->invoices($batch, TaxInvoice::DIRECTION_OUTPUT, [TaxInvoice::KIND_FAKTUR_PAJAK], $simulation),
             CoretaxExportTemplate::TYPE_VAT_INPUT_CSV => $this->invoices($batch, TaxInvoice::DIRECTION_INPUT, $vatKinds, $simulation),
-            CoretaxExportTemplate::TYPE_NOTA_RETUR_XML => $this->invoices($batch, null, [TaxInvoice::KIND_NOTA_RETUR], $simulation),
+            CoretaxExportTemplate::TYPE_NOTA_RETUR_XML => $this->invoices($batch, TaxInvoice::DIRECTION_INPUT, [TaxInvoice::KIND_NOTA_RETUR], $simulation),
             default => throw new InvalidArgumentException('Jenis ekspor Coretax tidak dikenal.'),
         };
     }
@@ -131,7 +143,7 @@ class CoretaxBatchDatasetResolver
      * @param  list<string>  $kinds
      * @return Builder<TaxInvoice>
      */
-    private function invoices(CoretaxExportBatch $batch, ?string $direction, array $kinds, bool $simulation): Builder
+    private function invoices(CoretaxExportBatch $batch, string $direction, array $kinds, bool $simulation): Builder
     {
         $statuses = $simulation
             ? [TaxInvoice::STATUS_READY_TO_EXPORT, TaxInvoice::STATUS_EXPORTED]
@@ -140,12 +152,12 @@ class CoretaxBatchDatasetResolver
         return TaxInvoice::query()
             ->with('replacedTaxInvoice')
             ->where('branch_id', $batch->branch_id)
+            ->where('direction', $direction)
             ->where('tax_period_year', $batch->tax_period_year)
             ->where('tax_period_month', $batch->tax_period_month)
             ->whereIn('document_kind', $kinds)
             ->whereIn('status', $statuses)
             ->when(! $simulation, fn (Builder $query): Builder => $query->whereNull('coretax_export_batch_id'))
-            ->when($direction !== null, fn (Builder $query): Builder => $query->where('direction', $direction))
             ->orderBy('tax_date')
             ->orderBy('id');
     }

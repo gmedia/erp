@@ -4,7 +4,6 @@ use App\Jobs\GenerateCoretaxExportBatchJob;
 use App\Models\Branch;
 use App\Models\CoretaxExportBatch;
 use App\Models\CoretaxExportTemplate;
-use App\Models\CreditNote;
 use App\Models\Customer;
 use App\Models\CustomerInvoice;
 use App\Models\CustomerInvoiceItem;
@@ -12,6 +11,7 @@ use App\Models\Employee;
 use App\Models\Employment;
 use App\Models\FiscalYear;
 use App\Models\Permission;
+use App\Models\SupplierReturn;
 use App\Models\TaxDocumentLine;
 use App\Models\TaxInvoice;
 use App\Models\TaxRule;
@@ -685,29 +685,18 @@ test('batch campuran faktur ber-rule U6 dan faktur tanpa rule ditolak 422', func
 
 test('nota retur tanpa rincian sendiri mewarisi aturan faktur asal yang belum U6 -> 422', function (): void {
     $branch = Branch::factory()->create();
-    $ctx = coretaxSource($branch);
-    $original = coretaxOutputInvoice($branch, $ctx['source']);
+    $period = ['branch_id' => $branch->id, 'tax_period_month' => 3, 'tax_period_year' => 2026];
+    $original = TaxInvoice::factory()->input()->ready()->create($period);
     coretaxAttachRule($original, TaxRule::factory()->create(['consultant_approved_at' => null]));
 
-    // Nota retur berasal dari CreditNote terpisah (seperti CreateNotaReturAction), tanpa rincian pajak sendiri,
-    // sehingga aturan harus diwarisi lewat cabang fallback replacedTaxInvoice.
-    $creditNote = CreditNote::factory()->create([
-        'branch_id' => $branch->id,
-        'customer_id' => $ctx['source']->customer_id,
-        'customer_invoice_id' => $ctx['source']->id,
-        'fiscal_year_id' => $ctx['source']->fiscal_year_id,
-    ]);
-
-    TaxInvoice::factory()->create([
-        'branch_id' => $branch->id,
-        'direction' => TaxInvoice::DIRECTION_OUTPUT,
+    // Nota retur bersumber dari retur pemasok yang tidak punya rincian pajak sendiri, sehingga aturan
+    // harus diwarisi lewat cabang fallback replacedTaxInvoice.
+    TaxInvoice::factory()->input()->ready()->create([
+        ...$period,
         'document_kind' => TaxInvoice::KIND_NOTA_RETUR,
-        'source_type' => CreditNote::class,
-        'source_id' => $creditNote->getKey(),
+        'source_type' => SupplierReturn::class,
+        'source_id' => SupplierReturn::factory()->create()->id,
         'replaced_tax_invoice_id' => $original->id,
-        'tax_period_month' => 3,
-        'tax_period_year' => 2026,
-        'status' => TaxInvoice::STATUS_READY_TO_EXPORT,
     ]);
 
     $template = coretaxTemplate(CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, approved: true);
@@ -715,11 +704,9 @@ test('nota retur tanpa rincian sendiri mewarisi aturan faktur asal yang belum U6
     Sanctum::actingAs(coretaxUser($branch, coretaxFullPermissions()), ['*']);
 
     postJson('/api/coretax-exports', [
-        'branch_id' => $branch->id,
+        ...$period,
         'export_type' => CoretaxExportTemplate::TYPE_NOTA_RETUR_XML,
         'coretax_export_template_id' => $template->ulid,
-        'tax_period_month' => 3,
-        'tax_period_year' => 2026,
         'is_simulation' => false,
     ])->assertStatus(422)->assertJsonPath('error_code', 'coretax_export.tax_rule_u6_required');
 });
@@ -845,38 +832,6 @@ test('tautan batch: faktur yang sudah diklaim batch lain tidak dipilih dan tidak
 // ---------------------------------------------------------------------------
 // Blocker #3: template memetakan dot-path relasi (bukan atribut fiktif)
 // ---------------------------------------------------------------------------
-
-test('nota_retur_xml mengisi NomorFakturAsal dari faktur asal', function (): void {
-    $branch = Branch::factory()->create();
-    $ctx = coretaxSource($branch);
-    $original = coretaxOutputInvoice($branch, $ctx['source'], ['tax_invoice_number' => '010-26.11112222']);
-    coretaxAttachRule($original, TaxRule::factory()->consultantApproved()->create());
-
-    $retur = TaxInvoice::factory()->create([
-        'branch_id' => $branch->id,
-        'direction' => TaxInvoice::DIRECTION_OUTPUT,
-        'document_kind' => TaxInvoice::KIND_NOTA_RETUR,
-        'source_type' => $original->source_type,
-        'source_id' => $original->source_id,
-        'replaced_tax_invoice_id' => $original->id,
-        'tax_invoice_number' => '010-26.99990000',
-        'tax_period_month' => 3,
-        'tax_period_year' => 2026,
-        'status' => TaxInvoice::STATUS_READY_TO_EXPORT,
-    ]);
-
-    $template = coretaxTemplate(CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, approved: true);
-    $batch = coretaxBatch($branch, $template);
-
-    runCoretaxJob($batch);
-
-    $content = Storage::disk(ExportStorage::privateDiskName())->get($batch->refresh()->storage_path);
-    $dom = new DOMDocument;
-    $dom->loadXML($content);
-
-    expect($batch->status)->toBe(CoretaxExportBatch::STATUS_COMPLETED)
-        ->and($dom->getElementsByTagName('NomorFakturAsal')->item(0)->nodeValue)->toBe('010-26.11112222');
-});
 
 test('withholding_bupot_csv mengisi kolom Jenis Pajak dari aturan pajak', function (): void {
     $branch = Branch::factory()->create();
