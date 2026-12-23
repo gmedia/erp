@@ -27,6 +27,7 @@ class CoretaxBatchDatasetResolver
         private readonly CoretaxVatOutputDataset $vatOutput,
         private readonly CoretaxBppuDataset $bppu,
         private readonly CoretaxBpmpDataset $bpmp,
+        private readonly CoretaxBpa1Dataset $bpa1,
     ) {}
 
     /**
@@ -69,6 +70,7 @@ class CoretaxBatchDatasetResolver
             CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML => $this->vatOutput->rows($template, $records),
             CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_XML => $this->bppu->rows($records),
             CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML => $this->bpmp->rows($records),
+            CoretaxExportTemplate::TYPE_BUPOT21_A1_XML => $this->bpa1->rows($records),
             default => $records,
         };
     }

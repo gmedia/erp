@@ -54,6 +54,16 @@ class PayrollItemLine extends Model
         return $this->belongsTo(PayrollItem::class, 'payroll_item_id');
     }
 
+    /**
+     * Null untuk baris yang dihitung sistem (lembur, BPJS, PPh 21, gross-up).
+     *
+     * @return BelongsTo<PayrollComponent, $this>
+     */
+    public function payrollComponent(): BelongsTo
+    {
+        return $this->belongsTo(PayrollComponent::class);
+    }
+
     protected function casts(): array
     {
         return [

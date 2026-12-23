@@ -353,44 +353,44 @@ test('bulanan CSV: nama biasa tidak diberi apostrof dan koma di-quote', function
 // 1721-A1 tahunan
 // ---------------------------------------------------------------------------
 
-test('1721-A1: akumulasi Januari-Desember dan Desember lebih bayar dikeluarkan sebagai lebih bayar', function (): void {
+/**
+ * Item Januari sampai Desember: PPh 21 Desember adalah selisih PPh setahun dengan potongan sebelumnya.
+ */
+function bupotYear(Branch $branch, Employee $employee, string $monthlyTax): void
+{
+    foreach (range(1, 12) as $month) {
+        // Pasal 17 K/1 atas 12 x 9.954.000: 5% x PKP 46.875.000 = 2.343.750.
+        $tax = $month === 12 ? bcsub('2343750', bcmul($monthlyTax, '11', 2), 2) : $monthlyTax;
+        bupotItem(bupotRun($branch, $month), $employee, ['pph21_amount' => $tax]);
+    }
+}
+
+test('1721-A1: akumulasi Januari-Desember memuat Desember kurang bayar maupun lebih bayar', function (string $monthlyTax, int $decemberSign): void {
     $branch = bupotBranch();
     $template = bupotTemplate(CoretaxExportTemplate::TYPE_BUPOT21_A1_XML);
-    $employee = bupotEmployee('Dewi Lestari');
-
-    foreach ([1, 2, 3] as $month) {
-        bupotItem(bupotRun($branch, $month), $employee, ['pph21_amount' => '300000.00']);
-    }
-    bupotItem(bupotRun($branch, 12), $employee, ['pph21_amount' => '-100000.00']);
-    bupotItem(bupotRun($branch, 12, PayrollRun::STATUS_APPROVED, PayrollRun::TYPE_THR), bupotEmployee('Rudi Hartono'), ['pph21_amount' => '0.00']);
+    bupotYear($branch, bupotEmployee('Dewi Lestari'), $monthlyTax);
 
     $batch = bupotExport(bupotUser($branch, bupotFullPermissions()), $branch, $template, month: 12);
+    $slips = simplexml_load_string(bupotFile($batch))->ListOfA1->A1;
 
-    expect($batch->record_count)->toBe(2);
+    expect(bccomp((string) PayrollItem::query()->latest('id')->value('pph21_amount'), '0', 2))->toBe($decemberSign)
+        ->and($slips)->toHaveCount(1)
+        ->and((string) $slips->TaxPeriodMonthStart)->toBe('1')
+        ->and((string) $slips->TaxPeriodMonthEnd)->toBe('12')
+        ->and((string) $slips->StatusOfWithholding)->toBe('FullYear')
+        ->and((string) $slips->SalaryPensionJhtTht)->toBe('114000000')
+        ->and((string) $slips->InsurancePaidByEmployer)->toBe('5448000')
+        ->and((string) $slips->PensionContributionJhtThtFee)->toBe('3600000')
+        ->and($batch->total_dpp_idr)->toBe('119448000.00')
+        ->and($batch->total_tax_idr)->toBe('2343750.00');
+})->with(['kurang bayar' => ['149310.00', 1], 'lebih bayar' => ['300000.00', -1]]);
 
-    $dom = new DOMDocument;
-    $dom->loadXML(bupotFile($batch));
-    $ns = 'urn:djp:coretax:bupot-1721-a1:2026';
-    $values = fn (string $tag): array => array_map(
-        fn (DOMNode $node): string => $node->textContent,
-        iterator_to_array($dom->getElementsByTagNameNS($ns, $tag)),
-    );
-
-    expect($values('NamaPenerima'))->toBe(['Dewi Lestari', 'Rudi Hartono'])
-        ->and($values('MasaPerolehanAwal'))->toBe(['1', '12'])
-        ->and($values('MasaPerolehanAkhir'))->toBe(['12', '12'])
-        ->and($values('PenghasilanBrutoSetahun'))->toBe(['40000000.00', '10000000.00'])
-        ->and($values('IuranJhtJpKaryawan'))->toBe(['1200000.00', '300000.00'])
-        ->and($values('Pph21DipotongSetahun'))->toBe(['800000.00', '0.00'])
-        ->and($values('Pph21LebihBayar'))->toBe(['0.00', '0.00'])
-        ->and($values('StatusPph21'))->toBe(['dipotong', 'nihil']);
-});
-
-test('1721-A1 produksi tidak mengklaim item sehingga ekspor bulanan produksi masa yang sama tetap berhasil', function (): void {
+test('1721-A1 produksi tidak mengklaim item sehingga ekspor bulanan produksi tahun yang sama tetap berhasil', function (): void {
     $branch = bupotBranch();
     $annual = bupotTemplate(CoretaxExportTemplate::TYPE_BUPOT21_A1_XML);
     $monthly = bupotTemplate(CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML);
-    $item = bupotItem(bupotRun($branch, 3), bupotEmployee());
+    bupotYear($branch, bupotEmployee(), '149310.00');
+    $item = PayrollItem::query()->whereRelation('run', 'period_month', 3)->sole();
     $user = bupotUser($branch, bupotFullPermissions());
 
     $a1 = bupotExport($user, $branch, $annual, month: 12);
@@ -436,26 +436,23 @@ test('rekap CSV: karyawan tanpa profil HR tetap diekspor dengan NIK/NPWP kosong 
         ->and(array_slice(bupotCsvRows(bupotFile($batch))[1], 0, 3))->toBe(['Agus Prasetyo', '', '']);
 });
 
-test('1721-A1: PPh 21 bersih negatif (terminasi tengah tahun) tampil sebagai lebih bayar', function (): void {
+test('1721-A1: karyawan yang berhenti tengah tahun ditulis pada bulan berhentinya dengan potongan yang dikembalikan', function (): void {
     $branch = bupotBranch();
     $template = bupotTemplate(CoretaxExportTemplate::TYPE_BUPOT21_A1_XML);
     $employee = bupotEmployee('Agus Pratama');
+    $employee->employments()->update(['hire_date' => '2026-05-04', 'termination_date' => '2026-06-19']);
 
-    bupotItem(bupotRun($branch, 5), $employee, ['pph21_amount' => '100000.00']);
-    bupotItem(bupotRun($branch, 6), $employee, ['pph21_amount' => '-350000.00']);
+    // Dua bulan kerja di bawah PTKP: potongan Mei dikembalikan di Juni.
+    bupotItem(bupotRun($branch, 5), $employee);
+    bupotItem(bupotRun($branch, 6), $employee, ['pph21_amount' => '-149310.00']);
 
     $batch = bupotExport(bupotUser($branch, bupotFullPermissions()), $branch, $template, month: 6);
+    $slip = simplexml_load_string(bupotFile($batch))->ListOfA1->A1;
 
-    $dom = new DOMDocument;
-    $dom->loadXML(bupotFile($batch));
-    $ns = 'urn:djp:coretax:bupot-1721-a1:2026';
-    $value = fn (string $tag): string => $dom->getElementsByTagNameNS($ns, $tag)->item(0)->textContent;
-
-    expect($value('MasaPerolehanAwal'))->toBe('5')
-        ->and($value('MasaPerolehanAkhir'))->toBe('6')
-        ->and($value('Pph21DipotongSetahun'))->toBe('0.00')
-        ->and($value('Pph21LebihBayar'))->toBe('250000.00')
-        ->and($value('StatusPph21'))->toBe('lebih_bayar')
+    expect((string) $slip->TaxPeriodMonthStart)->toBe('5')
+        ->and((string) $slip->TaxPeriodMonthEnd)->toBe('6')
+        ->and((string) $slip->StatusOfWithholding)->toBe('PartialYear')
+        ->and((string) $slip->WithholdingDate)->toBe('2026-06-30')
         ->and($batch->total_tax_idr)->toBe('0.00');
 });
 

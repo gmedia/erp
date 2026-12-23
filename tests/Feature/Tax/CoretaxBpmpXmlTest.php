@@ -300,7 +300,7 @@ test('simulasi tanpa payroll menghasilkan daftar kosong yang sah', function (): 
 test('pegawai tetap yang berhenti bulan itu tidak masuk BPMP dan itemnya tidak diklaim', function (): void {
     $branch = bpmpBranch();
     $staying = bpmpEmployee($branch, 'Budi Santoso');
-    $leaving = bpmpEmployee($branch, 'Siti Aminah', employment: ['termination_date' => '2026-03-20']);
+    $leaving = bpmpEmployee($branch, 'Siti Aminah', employment: ['hire_date' => '2026-03-02', 'termination_date' => '2026-03-20']);
     // Berhenti bulan berikutnya: Maret belum menjadi masa pajak terakhirnya.
     $leavingLater = bpmpEmployee($branch, 'Tono Wijaya', employment: ['termination_date' => '2026-04-10']);
     bpmpRun($branch);
@@ -315,8 +315,8 @@ test('pegawai tetap yang berhenti bulan itu tidak masuk BPMP dan itemnya tidak d
         ->and($exported($leaving))->toBe(PayrollItem::CORETAX_PENDING)
         ->and(PayrollItem::query()->where('employee_id', $leaving->id)->sole()->coretax_export_batch_id)->toBeNull();
 
-    // Penghasilannya tetap ada di ekspor 1721-A1.
-    expect(bpmpExport($branch, type: CoretaxExportTemplate::TYPE_BUPOT21_A1_XML)->record_count)->toBe(3);
+    // Karyawan yang berhenti, dan hanya dia, ada di ekspor 1721-A1 masa yang sama.
+    expect(bpmpExport($branch, type: CoretaxExportTemplate::TYPE_BUPOT21_A1_XML)->record_count)->toBe(1);
 });
 
 test('peserta magang menggagalkan ekspor BPMP, termasuk yang berhenti bulan itu', function (array $employment): void {

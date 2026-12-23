@@ -23,7 +23,6 @@ function xsdValidatorSchemaFile(string $type): string
     return match ($type) {
         CoretaxExportTemplate::TYPE_NOTA_RETUR_XML => 'nota_retur_xml.xsd',
         CoretaxExportTemplate::TYPE_VAT_DIGUNGGUNG_XML => 'vat_digunggung_xml.xsd',
-        CoretaxExportTemplate::TYPE_BUPOT21_A1_XML => 'bupot_21_a1_xml.xsd',
         default => throw new InvalidArgumentException("Unexpected XML export type {$type}"),
     };
 }
@@ -93,40 +92,21 @@ function xsdValidatorRecords(string $type, bool $withIdentities): array
         ]];
     }
 
-    if ($type === CoretaxExportTemplate::TYPE_BUPOT21_A1_XML) {
-        return [[
-            'name' => 'Budi Santoso',
-            'nik' => $withIdentities ? '3174012345678901' : '',
-            'npwp' => $withIdentities ? '0123456789012345' : '',
-            'ptkp_status' => 'K/1',
-            'period_start_month' => 1,
-            'period_end_month' => 12,
-            'period_year' => 2026,
-            'gross_income' => '120000000.00',
-            'taxable_gross' => '114000000.00',
-            'employee_jht_jp' => '3600000.00',
-            'pph21_withheld' => '3000000.00',
-            'pph21_overpaid' => '0.00',
-            'pph21_status' => 'dipotong',
-        ]];
-    }
-
     throw new InvalidArgumentException("Unexpected XML export type {$type}");
 }
 
-test('tiga tipe XML yang belum memakai contoh resmi DJP tetap lolos XSD v2026.1 untuk baris terisi, field nullable kosong, dan simulasi 0 item', function (): void {
+test('dua tipe XML yang belum memakai contoh resmi DJP tetap lolos XSD v2026.1 untuk baris terisi, field nullable kosong, dan simulasi 0 item', function (): void {
     $validator = app(CoretaxXmlSchemaValidator::class);
     $exporter = app(CoretaxXmlExporter::class);
 
-    // Faktur keluaran, BPPU, dan BPMP memakai contoh resmi DJP; diuji di CoretaxVatOutputXmlTest,
-    // CoretaxBppuXmlTest, dan CoretaxBpmpXmlTest.
+    // Faktur keluaran, BPPU, BPMP, dan BPA1 memakai contoh resmi DJP; diuji di CoretaxVatOutputXmlTest,
+    // CoretaxBppuXmlTest, CoretaxBpmpXmlTest, dan CoretaxBpa1XmlTest.
     $xmlTypes = [
         CoretaxExportTemplate::TYPE_NOTA_RETUR_XML,
         CoretaxExportTemplate::TYPE_VAT_DIGUNGGUNG_XML,
-        CoretaxExportTemplate::TYPE_BUPOT21_A1_XML,
     ];
 
-    expect($xmlTypes)->toHaveCount(3);
+    expect($xmlTypes)->toHaveCount(2);
 
     foreach ($xmlTypes as $type) {
         $template = xsdValidatorTemplate($type);
@@ -283,6 +263,7 @@ test('tipe CSV dan namespace kustom di luar peta kanonik v2026.1 tidak berlaku t
         [CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML, 'urn:djp:coretax:faktur-keluaran:2026'],
         [CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_XML, 'urn:djp:coretax:bupot-pph:2026'],
         [CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML, 'urn:djp:coretax:bupot-pph21-bulanan:2026'],
+        [CoretaxExportTemplate::TYPE_BUPOT21_A1_XML, 'urn:djp:coretax:bupot-1721-a1:2026'],
         [CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, null],
         [CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, ''],
         [CoretaxExportTemplate::TYPE_NOTA_RETUR_XML, 'urn:djp:coretax:faktur-keluaran:2026'],
