@@ -11,12 +11,15 @@ trait InteractsWithAuditTrailIndex
 
     private function applyCreatedAtDateRange(Request $request, Builder $query): void
     {
+        // applyUserSortableOrdering() may join users, which also has a created_at column.
+        $createdAt = $query->qualifyColumn('created_at');
+
         if ($request->filled('start_date')) {
-            $query->whereDate('created_at', '>=', $request->start_date);
+            $query->whereDate($createdAt, '>=', $request->start_date);
         }
 
         if ($request->filled('end_date')) {
-            $query->whereDate('created_at', '<=', $request->end_date);
+            $query->whereDate($createdAt, '<=', $request->end_date);
         }
     }
 
