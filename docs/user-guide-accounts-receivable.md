@@ -61,6 +61,9 @@ Pembatalan dokumen terposting memakai jurnal pembalik agar jejak audit tetap len
    - Klik **Tambah Item** untuk membuka dialog
    - Isi: Produk (opsional), Akun (akun pendapatan), Satuan (opsional), Deskripsi, Kuantitas, Harga Satuan, Diskon %, Pajak %
    - Total baris dihitung otomatis
+   - Isi **Pajak %** sesuai tarif PPN keluaran di grup pajak perusahaan (mis. 11), atau 0 bila tidak kena PPN.
+     Bila tidak ada grup pajak aktif dengan tarif itu, atau satu faktur memakai beberapa tarif, rincian PPN tidak
+     terbentuk: PPN ikut dibukukan ke akun pendapatan dan Faktur Pajaknya tidak bisa diekspor ke Coretax
 4. Klik **Simpan** — faktur dibuat dengan status `Draft` dan nomor otomatis (INV-2026-000001)
 
 ### Siklus Status

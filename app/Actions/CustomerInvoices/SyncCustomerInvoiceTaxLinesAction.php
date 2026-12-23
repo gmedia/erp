@@ -10,18 +10,24 @@ use App\Models\CustomerInvoice;
 use App\Models\CustomerInvoiceItem;
 use App\Models\ExchangeRate;
 use App\Models\TaxDocumentLine;
+use App\Models\TaxGroup;
 use App\Models\TaxRule;
 use App\Services\Currency\DocumentFxCalculator;
 use App\Services\Currency\DocumentFxSnapshotService;
+use App\Services\Tax\TaxRuleLookupService;
+use App\Support\Accounting\BcMath;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Menghitung ulang `tax_document_lines` faktur draf setelah barisnya dibuat ulang (#1993).
+ * Menghitung `tax_document_lines` faktur setelah barisnya dibuat (#2021) atau dibuat ulang (#1993).
  *
  * Baris pajak menunjuk id baris faktur. Bila id itu sudah tidak ada, jurnal memakai `line_total` (termasuk PPN)
- * sebagai pendapatan lalu menambahkan PPN sekali lagi. Faktur tidak menyimpan grup pajaknya, jadi grup diambil dari
- * aturan pada baris pajak yang ada; faktur tanpa baris pajak (mode legacy) tidak disentuh.
+ * sebagai pendapatan lalu menambahkan PPN sekali lagi.
+ *
+ * Faktur tidak menyimpan grup pajaknya. Urutannya: grup yang dipilih pemanggil, grup pada baris pajak yang ada, lalu grup
+ * perusahaan yang tarifnya cocok. Tanpa ketiganya faktur tidak disentuh (mode legacy).
  *
  * Tidak membuka transaksi: pemanggil wajib membungkusnya bersama pembuatan ulang baris.
  */
@@ -32,14 +38,15 @@ class SyncCustomerInvoiceTaxLinesAction
     public function __construct(
         private readonly SyncDocumentTaxLinesAction $syncDocumentTaxLines,
         private readonly ResolveExchangeRateAction $exchangeRates,
+        private readonly TaxRuleLookupService $taxRules,
     ) {}
 
     /**
      * @throws ValidationException 422 bila baris kena pajak tidak lagi punya aturan PPN yang berlaku
      */
-    public function execute(CustomerInvoice $invoice): void
+    public function execute(CustomerInvoice $invoice, ?int $taxGroupId = null): void
     {
-        $taxGroupId = $this->taxGroupId($invoice);
+        $taxGroupId ??= $this->storedTaxGroupId($invoice) ?? $this->matchingTaxGroupId($invoice);
 
         if ($taxGroupId === null) {
             return;
@@ -71,13 +78,56 @@ class SyncCustomerInvoiceTaxLinesAction
         }
     }
 
-    private function taxGroupId(CustomerInvoice $invoice): ?int
+    private function storedTaxGroupId(CustomerInvoice $invoice): ?int
     {
         $taxRuleId = $invoice->taxDocumentLines()->orderBy('id')->value('tax_rule_id');
 
         return $taxRuleId === null
             ? null
             : (int) TaxRule::query()->whereKey($taxRuleId)->value('tax_group_id');
+    }
+
+    /**
+     * Form faktur manual hanya mengirim persen pajak per baris (#2021). Grup yang dipakai adalah grup aktif milik
+     * perusahaan faktur yang satu-satunya pajak penjualannya PPN keluaran eksklusif dengan tarif itu. Tarif efektif
+     * (tarif x pengali DPP) didahulukan karena total faktur tetap sama dengan yang diketik.
+     *
+     * Null bila semua baris bebas pajak, tarifnya lebih dari satu, atau tidak ada grup yang cocok: pajak tidak ditebak.
+     */
+    private function matchingTaxGroupId(CustomerInvoice $invoice): ?int
+    {
+        $percents = $invoice->items()->where('tax_percent', '>', 0)->distinct()->pluck('tax_percent');
+
+        if ($invoice->company_id === null || $percents->count() !== 1) {
+            return null;
+        }
+
+        $percent = (string) $percents->first();
+        $groups = TaxGroup::query()->active()->orderBy('id');
+        CompanyQueryScope::apply($groups, $invoice->company_id);
+
+        $rules = $groups->pluck('id')
+            ->map(fn (mixed $groupId): ?TaxRule => $this->soleOutputVatRule((int) $groupId, $invoice->invoice_date->toDateString()))
+            ->filter();
+
+        $match = $rules->first(fn (TaxRule $rule): bool => bccomp(
+            BcMath::round(bcmul($rule->rate_percent, $rule->dpp_multiplier, 12), 2),
+            $percent,
+            2,
+        ) === 0) ?? $rules->first(fn (TaxRule $rule): bool => bccomp($rule->rate_percent, $percent, 4) === 0);
+
+        return $match?->tax_group_id;
+    }
+
+    private function soleOutputVatRule(int $taxGroupId, string $date): ?TaxRule
+    {
+        $rules = $this->taxRules->activeRulesFor($taxGroupId, $date)
+            ->reject(fn (TaxRule $rule): bool => $rule->tax_type === 'ppn_input');
+        $rule = $rules->first();
+
+        return $rules->count() === 1 && $rule?->tax_type === 'ppn_output' && ! $rule->is_inclusive && ! $rule->is_withholding
+            ? $rule
+            : null;
     }
 
     /**
