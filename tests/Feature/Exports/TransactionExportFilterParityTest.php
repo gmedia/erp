@@ -59,11 +59,15 @@ use App\Models\User;
 use App\Models\Warehouse;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\Traits\CreatesBranchScopedUser;
 
+use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
 
 uses(RefreshDatabase::class)->group('exports');
@@ -73,7 +77,7 @@ beforeEach(function () {
 });
 
 /**
- * Modul yang filter ekspornya harus sama dengan daftar di layar, per slug URL.
+ * Modul yang isi dan urutan ekspornya harus sama dengan daftar di layar, per slug URL.
  *
  * @return array<string, array{model: class-string, permissions: list<string>, index: class-string, export: class-string, action: class-string}>
  */
@@ -198,6 +202,25 @@ function tefpAmountRange(string $column, array $shared = []): array
 }
 
 /**
+ * Pencarian tepat `0`, yang dianggap kosong oleh empty(). Kolom pencarian lain dibuat tanpa angka 0.
+ *
+ * @param  string  $column  kolom teks yang membedakan kedua baris
+ * @param  string|null  $numberColumn  kolom nomor dokumen, bila ikut dicari
+ * @param  array<string, mixed>  $shared  atribut yang sama di kedua baris
+ * @return array{0: string, 1: array<string, mixed>, 2: array<string, mixed>, 3: string}
+ */
+function tefpSearchZero(string $column, ?string $numberColumn = null, array $shared = []): array
+{
+    $row = fn (string $text, string $number): array => [
+        ...$shared,
+        $column => $text,
+        ...($numberColumn === null ? [] : [$numberColumn => $number]),
+    ];
+
+    return ['search', $row('Revisi 0', 'DOK-A'), $row('Revisi akhir', 'DOK-B'), '0'];
+}
+
+/**
  * Per modul: [key, atribut cocok, atribut tidak cocok, nilai filter]. Key ditulis persis seperti
  * `initialFilters` halaman, ditambah filter lain yang diterima request daftar.
  * Filter relasi cukup [key, model]; dua induknya dibuat di dalam test.
@@ -211,6 +234,7 @@ function tefpFilterCases(): array
     return [
         'customer-invoices' => [
             ['search', ['notes' => 'Termin kedua proyek'], ['notes' => 'Pelunasan akhir'], 'Termin'],
+            tefpSearchZero('notes', 'invoice_number', ['payment_terms' => null]),
             ['customer_id', Customer::class],
             ['branch_id', Branch::class],
             ['fiscal_year_id', FiscalYear::class],
@@ -224,6 +248,7 @@ function tefpFilterCases(): array
         ],
         'credit-notes' => [
             ['search', ['notes' => 'Barang cacat produksi'], ['notes' => 'Potongan harga'], 'cacat'],
+            tefpSearchZero('notes', 'credit_note_number'),
             ['customer_id', Customer::class],
             ['customer_invoice_id', CustomerInvoice::class],
             ['branch_id', Branch::class],
@@ -235,6 +260,7 @@ function tefpFilterCases(): array
         ],
         'supplier-bills' => [
             ['search', ['notes' => 'Sewa gudang utama'], ['notes' => 'Tagihan listrik'], 'gudang'],
+            tefpSearchZero('notes', 'bill_number', ['supplier_invoice_number' => null, 'payment_terms' => null]),
             ['supplier_id', Supplier::class],
             ['branch_id', Branch::class],
             ['fiscal_year_id', FiscalYear::class],
@@ -248,6 +274,7 @@ function tefpFilterCases(): array
         ],
         'ap-payments' => [
             ['search', ['notes' => 'Sewa gudang utama'], ['notes' => 'Tagihan listrik'], 'gudang'],
+            tefpSearchZero('notes', 'payment_number', ['reference' => null]),
             ['supplier_id', Supplier::class],
             ['branch_id', Branch::class],
             ['fiscal_year_id', FiscalYear::class],
@@ -260,6 +287,7 @@ function tefpFilterCases(): array
         ],
         'ar-receipts' => [
             ['search', ['notes' => 'Termin kedua proyek'], ['notes' => 'Pelunasan akhir'], 'Termin'],
+            tefpSearchZero('notes', 'receipt_number', ['reference' => null]),
             ['customer_id', Customer::class],
             ['branch_id', Branch::class],
             ['fiscal_year_id', FiscalYear::class],
@@ -272,6 +300,7 @@ function tefpFilterCases(): array
         ],
         'purchase-requests' => [
             ['search', ['notes' => 'Kabel jaringan kantor'], ['notes' => 'Kertas cetak'], 'jaringan'],
+            tefpSearchZero('notes', 'pr_number', ['rejection_reason' => null]),
             ['branch_id', Branch::class],
             ['department_id', Department::class],
             ['requested_by', Employee::class],
@@ -283,6 +312,7 @@ function tefpFilterCases(): array
         ],
         'purchase-orders' => [
             ['search', ['notes' => 'Bongkar di dermaga barat'], ['notes' => 'Antar ke kantor'], 'dermaga'],
+            tefpSearchZero('notes', 'po_number', ['payment_terms' => null, 'shipping_address' => null]),
             ['supplier_id', Supplier::class],
             ['warehouse_id', Warehouse::class],
             ['status', ['status' => 'confirmed'], ['status' => 'draft'], 'confirmed'],
@@ -294,6 +324,7 @@ function tefpFilterCases(): array
         ],
         'goods-receipts' => [
             ['search', ['notes' => 'Palet terakhir'], ['notes' => 'Kardus pertama'], 'Palet'],
+            tefpSearchZero('notes', 'gr_number', ['supplier_delivery_note' => null]),
             ['purchase_order_id', PurchaseOrder::class],
             ['warehouse_id', Warehouse::class],
             ['status', ['status' => 'confirmed'], ['status' => 'draft'], 'confirmed'],
@@ -302,6 +333,7 @@ function tefpFilterCases(): array
         ],
         'supplier-returns' => [
             ['search', ['notes' => 'Segel rusak'], ['notes' => 'Salah ukuran'], 'Segel'],
+            tefpSearchZero('notes', 'return_number'),
             ['purchase_order_id', PurchaseOrder::class],
             ['goods_receipt_id', GoodsReceipt::class],
             ['supplier_id', Supplier::class],
@@ -312,6 +344,7 @@ function tefpFilterCases(): array
         ],
         'approval-delegations' => [
             ['search', ['reason' => 'Cuti tahunan'], ['reason' => 'Dinas luar kota'], 'Cuti'],
+            tefpSearchZero('reason'),
             ['delegator_user_id', User::class],
             ['delegate_user_id', User::class],
             ['is_active', ['is_active' => true], ['is_active' => false], 'true'],
@@ -320,6 +353,7 @@ function tefpFilterCases(): array
         ],
         'period-closings' => [
             ['search', ['notes' => 'Penutupan setelah audit'], ['notes' => 'Penutupan rutin'], 'audit'],
+            tefpSearchZero('notes'),
             ['status', ['status' => 'closed'], ['status' => 'draft'], 'closed'],
             ['closing_type', ['closing_type' => 'annual'], ['closing_type' => 'monthly'], 'annual'],
             ['fiscal_year_id', FiscalYear::class],
@@ -328,6 +362,7 @@ function tefpFilterCases(): array
         ],
         'recurring-journals' => [
             ['search', ['description' => 'Sewa kantor pusat'], ['description' => 'Penyusutan aset'], 'Sewa'],
+            tefpSearchZero('description', shared: ['name' => 'Jurnal sewa']),
             ['frequency', ['frequency' => 'monthly'], ['frequency' => 'annual'], 'monthly'],
             ['is_active', ['is_active' => true], ['is_active' => false], '1'],
             ['is_active', ['is_active' => false], ['is_active' => true], '0'],
@@ -376,19 +411,132 @@ function tefpFilterKeys(string $requestClass): array
 }
 
 /**
- * Mengekspor lewat API, lalu membaca kolom ID dari berkas xlsx yang benar-benar tersimpan.
+ * Membaca kolom ID dari berkas xlsx yang benar-benar tersimpan, menurut urutan baris di berkas.
  *
- * @param  array<string, mixed>  $filters
  * @return list<int>
  */
-function tefpExportedIds(string $slug, array $filters = []): array
+function tefpFileIds(string $filename): array
 {
-    $filename = postJson("/api/{$slug}/export", $filters)->assertOk()->json('filename');
     $rows = IOFactory::load(Storage::disk('public')->path('exports/' . $filename))->getActiveSheet()->toArray();
 
     expect(array_shift($rows)[0])->toBe('ID');
 
-    return collect($rows)->map(fn (array $row): int => (int) $row[0])->sort()->values()->all();
+    return array_map(fn (array $row): int => (int) $row[0], $rows);
+}
+
+/**
+ * @param  array<string, mixed>  $filters
+ * @return list<int> id menurut urutan di berkas ekspor
+ */
+function tefpExportedIds(string $slug, array $filters = []): array
+{
+    return tefpFileIds(postJson("/api/{$slug}/export", $filters)->assertOk()->json('filename'));
+}
+
+/**
+ * @param  array<string, mixed>  $filters
+ * @return list<int> id menurut urutan di daftar
+ */
+function tefpListedIds(string $slug, array $filters = []): array
+{
+    return getJson("/api/{$slug}?" . http_build_query($filters))->assertOk()->json('data.*.id');
+}
+
+/**
+ * Urutan yang diterima request daftar, dibaca dari aturan `in:` milik `sort_by`.
+ *
+ * @return list<string>
+ */
+function tefpAcceptedSorts(string $slug): array
+{
+    $rules = (new (tefpModules()[$slug]['index']))->rules()['sort_by'];
+
+    return explode(',', Str::after(Arr::first($rules, fn (string $rule): bool => str_starts_with($rule, 'in:')), 'in:'));
+}
+
+/**
+ * Nilai satu kolom urutan untuk tiga baris, tidak urut menurut id. `created_at` sengaja berpola lain, supaya
+ * ekspor yang diam-diam kembali ke urutan bawaan tidak kebetulan sama dengan daftar.
+ *
+ * @param  array{name: string, type_name: string, type: string}  $column
+ * @return array{0: mixed, 1: mixed, 2: mixed}
+ */
+function tefpSortValues(string $slug, array $column): array
+{
+    $parent = Arr::first(tefpFilterCases()[$slug], fn (array $case): bool => $case[0] === $column['name'] && is_string($case[1]));
+
+    if ($parent !== null) {
+        [$first, $second, $third] = $parent[1]::factory()->count(3)->create()->modelKeys();
+
+        return [$third, $first, $second];
+    }
+
+    if ($column['name'] === 'created_at') {
+        return ['2026-03-15 08:00:00', '2026-03-10 08:00:00', '2026-03-20 08:00:00'];
+    }
+
+    if ($column['type_name'] === 'enum') {
+        preg_match_all("/'([^']+)'/", $column['type'], $matches);
+        $options = $matches[1];
+
+        return isset($options[2])
+            ? [$options[2], $options[0], $options[1]]
+            : [$options[1], $options[1], $options[0]];
+    }
+
+    return match ($column['type_name']) {
+        'date' => ['2026-03-20', '2026-03-10', '2026-03-15'],
+        'timestamp', 'datetime' => ['2026-03-20 08:00:00', '2026-03-10 08:00:00', '2026-03-15 08:00:00'],
+        'decimal' => ['900', '100', '400'],
+        'tinyint' => [1, 1, 0],
+        'int', 'smallint', 'year' => [2026, 2024, 2025],
+        'varchar', 'char' => ['C', 'A', 'B'],
+    };
+}
+
+/**
+ * Nilai ditulis langsung ke tabel karena sebagian model menghitung ulang nominalnya saat disimpan.
+ */
+function tefpCreateSortableRows(string $slug): void
+{
+    $model = tefpModules()[$slug]['model'];
+    $table = (new $model)->getTable();
+    $ids = $model::factory()->count(3)->create()->modelKeys();
+    $sorts = tefpAcceptedSorts($slug);
+
+    foreach (Schema::getColumns($table) as $column) {
+        // Urutan `supplier` memakai kolom `supplier_id`, dan kolom itu selalu ikut diterima.
+        if ($column['name'] === 'id' || ! in_array($column['name'], $sorts, true)) {
+            continue;
+        }
+
+        foreach (array_combine($ids, tefpSortValues($slug, $column)) as $id => $value) {
+            DB::table($table)->where('id', $id)->update([$column['name'] => $value]);
+        }
+    }
+}
+
+/**
+ * Permintaan yang hasil ekspornya berbeda dari daftar, beserta kedua hasilnya.
+ *
+ * @param  list<array<string, string>>  $queries
+ * @return array<string, string>
+ */
+function tefpMismatches(string $slug, array $queries): array
+{
+    $mismatches = [];
+
+    foreach ($queries as $query) {
+        $response = postJson("/api/{$slug}/export", $query);
+        $exported = $response->isOk() ? tefpFileIds($response->json('filename')) : 'HTTP ' . $response->status();
+        $listed = tefpListedIds($slug, $query);
+
+        if ($exported !== $listed) {
+            $mismatches[implode(' ', $query) ?: 'tanpa urutan'] = json_encode(['daftar' => $listed, 'ekspor' => $exported]);
+        }
+    }
+
+    return $mismatches;
 }
 
 test('ekspor disaring', function (
@@ -410,9 +558,39 @@ test('ekspor disaring', function (
     Sanctum::actingAs(createTestUserWithPermissions($permissions), ['*']);
 
     // Kontrol: tanpa filter kedua baris ikut, jadi baris yang hilang memang hasil filter.
-    expect(tefpExportedIds($slug))->toBe([$matching->id, $excluded->id])
-        ->and(tefpExportedIds($slug, [$key => $value]))->toBe([$matching->id]);
+    expect(tefpExportedIds($slug))->toEqualCanonicalizing([$matching->id, $excluded->id])
+        ->and(tefpExportedIds($slug, [$key => $value]))->toBe([$matching->id])
+        ->and(tefpListedIds($slug, [$key => $value]))->toBe([$matching->id]);
 })->with(tefpFilterDataset());
+
+test('urutan ekspor sama dengan daftar', function (string $slug) {
+    tefpCreateSortableRows($slug);
+    Sanctum::actingAs(createTestUserWithPermissions(tefpModules()[$slug]['permissions']), ['*']);
+
+    $queries = [[]];
+
+    foreach (tefpAcceptedSorts($slug) as $sort) {
+        $queries[] = ['sort_by' => $sort, 'sort_direction' => 'asc'];
+        $queries[] = ['sort_by' => $sort, 'sort_direction' => 'desc'];
+    }
+
+    expect(tefpListedIds($slug))->toHaveCount(3)
+        ->and(tefpMismatches($slug, $queries))->toBe([]);
+})->with(array_keys(tefpModules()));
+
+test('baris bernilai sama tetap berurutan seperti daftar', function (string $slug) {
+    ['model' => $model, 'permissions' => $permissions] = tefpModules()[$slug];
+    $ids = $model::factory()->count(3)->create()->modelKeys();
+    $model::query()->toBase()->update(['created_at' => '2026-03-10 08:00:00']);
+
+    Sanctum::actingAs(createTestUserWithPermissions($permissions), ['*']);
+
+    expect(tefpListedIds($slug, ['sort_by' => 'created_at', 'sort_direction' => 'desc']))->toBe(array_reverse($ids))
+        ->and(tefpMismatches($slug, [
+            ['sort_by' => 'created_at', 'sort_direction' => 'asc'],
+            ['sort_by' => 'created_at', 'sort_direction' => 'desc'],
+        ]))->toBe([]);
+})->with(array_keys(tefpModules()));
 
 test('filter daftar dipakai ekspor', function (string $slug) {
     ['index' => $index, 'export' => $export, 'action' => $actionClass] = tefpModules()[$slug];
@@ -459,6 +637,6 @@ test('cabang pilihan pengguna view_all_branches', function (string $slug) {
 
     Sanctum::actingAs(CreatesBranchScopedUser::make($own->id, $permissions, ['view_all_branches']), ['*']);
 
-    expect(tefpExportedIds($slug))->toBe([$ownRow->id, $chosenRow->id])
+    expect(tefpExportedIds($slug))->toEqualCanonicalizing([$ownRow->id, $chosenRow->id])
         ->and(tefpExportedIds($slug, ['branch_id' => (string) $chosen->id]))->toBe([$chosenRow->id]);
 })->with(['ap-payments', 'ar-receipts']);

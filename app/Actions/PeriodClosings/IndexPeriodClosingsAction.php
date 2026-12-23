@@ -31,19 +31,10 @@ class IndexPeriodClosingsAction
             $request,
             $query,
             $this->filterService,
-            ['notes'],
+            PeriodClosingFilterService::SEARCH_FIELDS,
             ['status', 'closing_type', 'fiscal_year_id', 'period_year', 'period_month'],
             'period_year',
-            [
-                'period_year',
-                'period_month',
-                'closing_type',
-                'status',
-                'net_income',
-                'fiscal_year_id',
-                'closed_at',
-                'created_at',
-            ],
+            PeriodClosingFilterService::SORTABLE_FIELDS,
         );
     }
 }

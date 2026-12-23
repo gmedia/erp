@@ -7,11 +7,16 @@ import {
 } from '@/components/common/ReportDataTablePage';
 import { budgetVarianceColumns } from '@/components/reports/budget-variance/Columns';
 import { createBudgetVarianceFilterFields } from '@/components/reports/budget-variance/Filters';
+import { useActiveCompanyId } from '@/hooks/useActiveCompanyId';
 import { type BudgetVarianceItem } from '@/types/budget';
 
 export default function BudgetVarianceReportPage() {
+    const activeCompanyId = useActiveCompanyId();
+
     return (
         <ReportDataTablePage<BudgetVarianceItem>
+            // Anggaran terpilih milik perusahaan sebelumnya: mulai ulang dengan anggaran bawaan perusahaan baru.
+            key={activeCompanyId}
             title="Budget Variance Report"
             titleKey="page.budget_variance.title"
             descriptionKey="page.budget_variance.description"

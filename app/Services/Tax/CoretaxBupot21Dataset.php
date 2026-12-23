@@ -4,13 +4,17 @@ namespace App\Services\Tax;
 
 use App\Models\CoretaxExportBatch;
 use App\Models\CoretaxExportTemplate;
+use App\Models\Employee;
+use App\Models\Employment;
 use App\Models\PayrollItem;
 use App\Models\PayrollRun;
 use App\Services\Hr\PayrollAmounts;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Baris ekspor Coretax Bukti Potong PPh 21 karyawan dari `payroll_items` (T3A-PR6, #1064).
@@ -33,6 +37,12 @@ class CoretaxBupot21Dataset
 
     public const STATUS_OVERPAID = 'lebih_bayar';
 
+    /**
+     * Status kepegawaian peserta magang di data karyawan. `employment_type` tidak dipakai karena hanya terisi
+     * dari rekrutmen dan tidak dapat diubah setelah peserta magang diangkat.
+     */
+    private const EMPLOYMENT_STATUS_INTERN = 'intern';
+
     public function isBupot21(CoretaxExportBatch $batch): bool
     {
         return in_array($batch->export_type, CoretaxExportTemplate::BUPOT21_TYPES, true);
@@ -44,14 +54,24 @@ class CoretaxBupot21Dataset
     public function rows(CoretaxExportBatch $batch): Collection
     {
         $items = $this->itemsQuery($batch)
-            ->with(['employee.hrProfile', 'run:id,period_year,period_month'])
+            ->with(['employee.hrProfile', 'employee.employments.position', 'run:id,document_number,period_year,period_month'])
             ->orderBy('employee_id')
             ->orderBy('id')
             ->get();
 
-        return $items
+        $rows = $items
             ->groupBy('employee_id')
             ->map(fn (Collection $group): array => $this->buildRow($group, $batch))
+            ->values();
+
+        if ($batch->export_type !== CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML) {
+            return $rows;
+        }
+
+        // Bulan pegawai tetap berhenti adalah masa pajak terakhirnya: dilaporkan lewat 1721-A1, dan Coretax
+        // menolak BPMP dan 1721-A1 pada masa yang sama. Itemnya tidak diklaim; rekap CSV tetap memuatnya.
+        return $rows
+            ->reject(fn (array $row): bool => $row['is_permanent_employee'] && $row['leaves_in_period'])
             ->values();
     }
 
@@ -202,9 +222,13 @@ class CoretaxBupot21Dataset
         }
 
         $months = $group->map(fn (PayrollItem $item): int => (int) $item->run?->period_month);
+        $period = CarbonImmutable::createStrict($batch->tax_period_year, $batch->tax_period_month, 1);
+        $employment = $this->employmentInPeriod($employee, $batch->branch_id, $period);
         $comparison = bccomp($pph21, '0', PayrollAmounts::SCALE);
 
         return [
+            'branch_id' => $batch->branch_id,
+            'employee_code' => (string) $employee->employee_id,
             'name' => (string) $employee->name,
             'nik' => (string) $profile?->nik_encrypted,
             'npwp' => (string) $profile?->npwp_16_encrypted,
@@ -226,7 +250,29 @@ class CoretaxBupot21Dataset
                 -1 => self::STATUS_OVERPAID,
                 default => self::STATUS_NIL,
             },
+            'position' => Str::squish((string) $employment?->position?->name),
+            'is_permanent_employee' => $employment?->employment_status !== self::EMPLOYMENT_STATUS_INTERN,
+            'leaves_in_period' => $employment?->termination_date?->isSameMonth($period) ?? false,
+            'payroll_run_numbers' => $group->pluck('run.document_number')->unique()->values()->all(),
             'payroll_item_ids' => $group->pluck('id')->map(fn ($id): int => (int) $id)->all(),
         ];
+    }
+
+    /**
+     * Penempatan pada masa pajak, dengan urutan yang sama seperti perhitungan payroll: penempatan aktif lebih
+     * dulu, lalu yang terbaru. Penempatan cabang lain dipakai bila karyawan sudah dipindahkan, karena mutasi
+     * lewat formulir karyawan mengubah penempatan yang sama.
+     */
+    private function employmentInPeriod(Employee $employee, int $branchId, CarbonImmutable $period): ?Employment
+    {
+        return $employee->employments
+            ->filter(fn (Employment $employment): bool => $employment->hire_date->lte($period->endOfMonth())
+                && ($employment->termination_date === null || $employment->termination_date->gte($period)))
+            ->sortByDesc(fn (Employment $employment): array => [
+                $employment->branch_id === $branchId,
+                $employment->is_current,
+                $employment->id,
+            ])
+            ->first();
     }
 }

@@ -2,6 +2,7 @@
 
 use App\Models\Account;
 use App\Models\Budget;
+use App\Models\Company;
 use App\Models\Customer;
 use App\Models\CustomerInvoice;
 use App\Models\FiscalYear;
@@ -83,4 +84,44 @@ test('it returns null defaults when no report data exists', function () {
         ->assertJsonPath('labels.budget_id', null)
         ->assertJsonPath('labels.account_id', null)
         ->assertJsonPath('labels.customer_id', null);
+});
+
+test('the default budget belongs to the active company', function () {
+    $fiscalYear = FiscalYear::factory()->create(['status' => 'open']);
+    $companyA = Company::query()->orderByDesc('is_default')->orderBy('id')->firstOrFail();
+    $companyB = Company::factory()->create();
+    $budget = fn (Company $company, string $name, string $status, string $createdAt): Budget => Budget::factory()->create([
+        'company_id' => $company->id,
+        'fiscal_year_id' => $fiscalYear->id,
+        'name' => $name,
+        'status' => $status,
+        'approved_at' => $status === 'approved' ? $createdAt : null,
+        'created_at' => $createdAt,
+    ]);
+    $draftA = $budget($companyA, 'Anggaran Operasional Pusat', 'draft', '2026-01-05');
+    $approvedB = $budget($companyB, 'Anggaran Operasional Anak Usaha', 'approved', '2026-02-05');
+
+    // Perusahaan A hanya punya draf: anggaran B yang sudah disetujui dan lebih baru tidak boleh menggantikannya.
+    Sanctum::actingAs(createCompanyUser($companyA), ['*']);
+    getJson('/api/reports/default-filters')
+        ->assertOk()
+        ->assertJsonPath('budget_id', $draftA->id)
+        ->assertJsonPath('labels.budget_id', $draftA->name);
+
+    Sanctum::actingAs(createCompanyUser($companyB), ['*']);
+    getJson('/api/reports/default-filters')
+        ->assertOk()
+        ->assertJsonPath('budget_id', $approvedB->id)
+        ->assertJsonPath('labels.budget_id', $approvedB->name);
+
+    Sanctum::actingAs(createCompanyUser($companyA, ['view_all_companies']), ['*']);
+    getJson('/api/reports/default-filters', ['X-Company-Id' => (string) $companyB->id])
+        ->assertOk()
+        ->assertJsonPath('budget_id', $approvedB->id);
+
+    Sanctum::actingAs(createCompanyUser(Company::factory()->create()), ['*']);
+    getJson('/api/reports/default-filters')
+        ->assertOk()
+        ->assertJsonPath('budget_id', null)
+        ->assertJsonPath('labels.budget_id', null);
 });

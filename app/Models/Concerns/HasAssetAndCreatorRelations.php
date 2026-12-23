@@ -9,11 +9,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 trait HasAssetAndCreatorRelations
 {
     /**
+     * Aset yang sudah dihapus tetap dimuat agar riwayatnya terbaca; kueri khusus aset aktif memakai withoutTrashed().
+     *
      * @return BelongsTo<Asset, $this>
      */
     public function asset(): BelongsTo
     {
-        return $this->belongsTo(Asset::class);
+        return $this->belongsTo(Asset::class)->withTrashed();
     }
 
     /**

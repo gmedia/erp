@@ -8,6 +8,7 @@ use App\Domain\Budgets\BudgetFilterService;
 use App\Exceptions\ApiErrorException;
 use App\Exports\BudgetExport;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\Budgets\IndexBudgetRequest;
 use App\Http\Requests\Budgets\StoreBudgetRequest;
@@ -15,6 +16,7 @@ use App\Http\Requests\Budgets\UpdateBudgetRequest;
 use App\Http\Resources\Budgets\BudgetCollection;
 use App\Http\Resources\Budgets\BudgetResource;
 use App\Models\Budget;
+use App\Support\Company\CompanyQueryScope;
 use App\Support\ExportStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,6 +25,7 @@ use Illuminate\Support\Str;
 class BudgetController extends Controller
 {
     use LoadsResourceRelations;
+    use ResolvesCompanyScope;
     use StoresItemsInTransaction;
 
     public function __construct(
@@ -32,6 +35,7 @@ class BudgetController extends Controller
     public function index(IndexBudgetRequest $request): JsonResponse
     {
         $query = Budget::query()->with(['fiscalYear', 'creator', 'lines.account']);
+        CompanyQueryScope::apply($query, $this->activeCompanyId($request));
 
         if ($request->filled('search')) {
             $this->filterService->applySearch(
@@ -66,7 +70,9 @@ class BudgetController extends Controller
 
     public function store(StoreBudgetRequest $request, StoreBudgetAction $action): JsonResponse
     {
-        $budget = $action->execute($request->validated());
+        $validated = $request->validated();
+        $this->stampActiveCompany($request, $validated);
+        $budget = $action->execute($validated);
 
         return (new BudgetResource($budget->load(['fiscalYear', 'creator', 'approver'])))
             ->response()
@@ -97,6 +103,7 @@ class BudgetController extends Controller
     public function export(Request $request): JsonResponse
     {
         $filters = $request->only(['search', 'fiscal_year_id', 'budget_type', 'status']);
+        $filters['company_id'] = $this->activeCompanyId($request);
         $filename = 'budgets_export_' . now()->format('Y-m-d_H-i-s') . '_' . Str::ulid() . '.xlsx';
         $filePath = 'exports/' . $filename;
 

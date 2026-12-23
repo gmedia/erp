@@ -19,7 +19,7 @@ class StockAdjustmentFactory extends Factory
         return [
             'adjustment_number' => null,
             'warehouse_id' => Warehouse::factory(),
-            'adjustment_date' => $this->faker->date(),
+            'adjustment_date' => $this->faker->dateTimeBetween('-2 years', 'now')->format('Y-m-d'),
             'adjustment_type' => $this->faker->randomElement([
                 'damage',
                 'expired',

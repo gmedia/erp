@@ -706,7 +706,7 @@ it('blocks deleting an employee that is referenced by a shift rotation (localize
 });
 
 it('blocks deleting a company that still has shift patterns (localized 422)', function () {
-    $actor = shiftActor(['company', 'company.delete']);
+    $actor = shiftActor(['company', 'company.delete', 'view_all_companies']);
     $other = Company::factory()->create(['is_default' => false]);
     ShiftPattern::factory()->create(['company_id' => $other->id]);
 
@@ -865,7 +865,7 @@ it('blocks deleting a branch that still has a shift swap request (localized 422)
 });
 
 it('blocks deleting a company that still has shift rotations, swaps, or overtime rules (localized 422)', function () {
-    $actor = shiftActor(['company', 'company.delete']);
+    $actor = shiftActor(['company', 'company.delete', 'view_all_companies']);
     $other = Company::factory()->create(['is_default' => false]);
     $employee = shiftEmployeeIn($other);
     $pattern = ShiftPattern::factory()->create(['company_id' => $other->id, 'branch_id' => null]);
@@ -882,7 +882,7 @@ it('blocks deleting a company that still has shift rotations, swaps, or overtime
 });
 
 it('blocks deleting a company that still has overtime rules (localized 422)', function () {
-    $actor = shiftActor(['company', 'company.delete']);
+    $actor = shiftActor(['company', 'company.delete', 'view_all_companies']);
     $other = Company::factory()->create(['is_default' => false]);
     OvertimeRule::factory()->create(['company_id' => $other->id]);
 
@@ -892,7 +892,7 @@ it('blocks deleting a company that still has overtime rules (localized 422)', fu
 });
 
 it('blocks deleting a company that still has shift swap requests (localized 422)', function () {
-    $actor = shiftActor(['company', 'company.delete']);
+    $actor = shiftActor(['company', 'company.delete', 'view_all_companies']);
     $other = Company::factory()->create(['is_default' => false]);
     $shift = WorkShift::factory()->create();
     ShiftSwapRequest::factory()->create([

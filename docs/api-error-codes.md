@@ -22,7 +22,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `account.has_journal_entries` | 422 | `DELETE /api/accounts/{account}` | Cannot delete account with journal entries. |
 | `journal_entry.posted_cannot_be_deleted` | 403 | `DELETE /api/journal-entries/{journal_entry}` | Posted journal entries cannot be deleted. |
 | `journal_entry.cross_company_branch_mismatch` | 422 | `POST /api/journal-entries`, `PUT /api/journal-entries/{journal_entry}` | A journal entry cannot mix branches from different companies; use the intercompany flow. |
-| `company.scope_forbidden` | 403 | Semua endpoint ber-scope perusahaan (header `X-Company-Id` / query `company_id`) | You do not have access to the requested company. |
+| `company.scope_forbidden` | 403 | Semua endpoint ber-scope perusahaan (header `X-Company-Id` / query `company_id`); `/api/companies` tanpa `view_all_companies` (perusahaan lain, tambah, hapus, ganti default/induk) | You do not have access to the requested company. |
 | `entity_approval_history.entity_type_not_supported` | 400 | `GET /api/entity-states/{entityType}/{entityId}/approvals` | Entity type is not supported. |
 | `user_guide.not_found` | 404 | `GET /api/user-guide/{slug}` | Guide not found. |
 | `notification.not_found` | 404 | `POST /api/notifications/{notification}/read` | Notification not found. |
@@ -146,6 +146,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `coretax_export.xml_schema_invalid` | 422 | `POST /api/coretax-exports` (async `GenerateCoretaxExportBatchJob`) | The generated XML failed Coretax schema validation: :summary |
 | `coretax_export.vat_output_incomplete` | 422 | `POST /api/coretax-exports` (async `GenerateCoretaxExportBatchJob`) | Output tax invoices lack data required by the official DJP template (branch NPWP, buyer NPWP/NIK, or goods lines). |
 | `coretax_export.bppu_incomplete` | 422 | `POST /api/coretax-exports` (async `GenerateCoretaxExportBatchJob`) | Withholding slips lack data required by the official DJP BPPU template (branch NPWP, recipient NPWP/NIK, tax object code, supplier bill, or a slip date within the tax period). |
+| `coretax_export.bpmp_incomplete` | 422 | `POST /api/coretax-exports` (async `GenerateCoretaxExportBatchJob`) | Payroll data cannot be written to the official DJP BPMP template (branch NPWP, employee NIK/NPWP, position, intern status, December period, or PPh 21 that differs from the TER rate). |
 | `coretax_export.xml_validation_only` | 422 | `POST /api/coretax-exports/{coretax_export_batch}/validate` | Schema validation is only available for XML export batches. |
 | `coretax_export.artifact_not_ready` | 422 | `POST /api/coretax-exports/{coretax_export_batch}/validate` | The export artifact has not been generated yet. |
 | `tax.pjap_disabled` | 422 | `POST /api/coretax-exports/batches/{coretax_export_batch}/submit-pjap` | PJAP submission is not enabled for this company. |
@@ -395,6 +396,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `company.has_work_centers` | 422 | `DELETE /api/companies/{company}` | This company still has work centers and cannot be deleted. |
 | `company.has_bom_routings` | 422 | `DELETE /api/companies/{company}` | This company still has BOM routings and cannot be deleted. |
 | `company.has_depreciation_runs` | 422 | `DELETE /api/companies/{company}` | This company still has asset depreciation runs and cannot be deleted. |
+| `asset_movements.asset_deleted` | 422 | `DELETE /api/asset-movements/{asset_movement}` (asetnya sudah dihapus) | The asset of this movement has been deleted, so its history cannot be deleted. |
 | `branch.has_work_centers` | 422 | `DELETE /api/branches/{branch}` | This branch still has work centers and cannot be deleted. |
 | `branch.has_shift_patterns` | 422 | `DELETE /api/branches/{branch}` | This branch still has shift patterns and cannot be deleted. |
 | `branch.has_shift_swap_requests` | 422 | `DELETE /api/branches/{branch}` | This branch still has shift swap requests and cannot be deleted. |

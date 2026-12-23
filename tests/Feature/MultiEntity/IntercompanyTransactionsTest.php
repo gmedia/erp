@@ -383,6 +383,25 @@ describe('CRUD, validasi domain, dan isolasi perusahaan', function () {
             ->assertJsonPath('error_code', 'company.scope_forbidden');
     });
 
+    it('pengguna tanpa view_all_companies tetap bisa memilih perusahaan lawan dan menyimpan transaksi (#1944)', function () {
+        $world = icWorld();
+        Sanctum::actingAs(icUser($world['a']));
+
+        // Permintaan yang sama dengan dropdown perusahaan di IntercompanyTransactionFormDialog.
+        $pick = fn (Company $company): int => getJson("/api/companies/options?is_active=1&search={$company->code}&per_page=50")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->json('data.0.id');
+
+        postJson('/api/intercompany-transactions', icPayload($world, [
+            'source_company_id' => $pick($world['a']),
+            'target_company_id' => $pick($world['b']),
+        ]))
+            ->assertCreated()
+            ->assertJsonPath('data.source_company_id', $world['a']->id)
+            ->assertJsonPath('data.target_company_id', $world['b']->id);
+    });
+
     it('menegakkan cakupan perusahaan SEBELUM validasi: payload tidak valid tetap 403, bukan 422', function () {
         $world = icWorld();
         Sanctum::actingAs(icUser($world['a']));

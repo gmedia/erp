@@ -130,7 +130,7 @@ export function ConsolidationRunDialog({
                                 name="parent_company_id"
                                 label={p('parent_company')}
                                 placeholder={p('parent_company_placeholder')}
-                                url="/api/companies?is_active=1"
+                                url="/api/companies/options?is_active=1"
                                 labelFn={labelOf}
                                 valueFn={(item) => String(item.id)}
                             />

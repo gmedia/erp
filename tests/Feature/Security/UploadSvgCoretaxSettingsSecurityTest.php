@@ -257,7 +257,7 @@ describe('SafeSvgValidator dan penerapannya (CWE-79)', function (): void {
     });
 
     it('menolak SVG berbahaya pada token company_entity_logo', function (string $label, string $svg): void {
-        $user = createTestUserWithPermissions(['company', 'company.create']);
+        $user = createTestUserWithPermissions(['company', 'company.create', 'view_all_companies']);
         Sanctum::actingAs($user);
         $upload = completedChunkedUpload($user, 'company_entity_logo', 'logo.svg', 'image/svg+xml', $svg);
 
@@ -267,7 +267,7 @@ describe('SafeSvgValidator dan penerapannya (CWE-79)', function (): void {
     })->with(fn (): array => array_map(fn (string $svg, string $label): array => [$label, $svg], secMaliciousSvgs(), array_keys(secMaliciousSvgs())));
 
     it('menerima token company_entity_logo SVG yang bersih', function (): void {
-        $user = createTestUserWithPermissions(['company', 'company.create']);
+        $user = createTestUserWithPermissions(['company', 'company.create', 'view_all_companies']);
         Sanctum::actingAs($user);
         $upload = completedChunkedUpload($user, 'company_entity_logo', 'logo.svg', 'image/svg+xml', secCleanSvg());
 
