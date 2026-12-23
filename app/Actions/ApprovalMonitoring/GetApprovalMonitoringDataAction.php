@@ -4,11 +4,12 @@ namespace App\Actions\ApprovalMonitoring;
 
 use App\Models\ApprovalRequest;
 use App\Models\ApprovalRequestStep;
+use App\Support\Company\DocumentCompanyQueryScope;
 use Carbon\Carbon;
 
 class GetApprovalMonitoringDataAction
 {
-    public function execute(array $filters): array
+    public function execute(array $filters, ?int $companyId = null): array
     {
         $documentType = $filters['document_type'] ?? null;
         $status = $filters['status'] ?? null;
@@ -26,6 +27,8 @@ class GetApprovalMonitoringDataAction
         if ($branchId !== null) {
             $query->where('branch_id', $branchId);
         }
+
+        DocumentCompanyQueryScope::apply($query, $companyId, 'approvable', 'submitted_by');
 
         if ($status) {
             $query->where('status', $status);
@@ -94,6 +97,12 @@ class GetApprovalMonitoringDataAction
         if ($branchId !== null) {
             $overdueQuery->whereHas('request', function ($q) use ($branchId) {
                 $q->where('branch_id', $branchId);
+            });
+        }
+
+        if ($companyId !== null) {
+            $overdueQuery->whereHas('request', function ($q) use ($companyId) {
+                DocumentCompanyQueryScope::apply($q, $companyId, 'approvable', 'submitted_by');
             });
         }
 

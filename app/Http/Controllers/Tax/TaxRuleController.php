@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Tax;
 
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Tax\Concerns\AppliesTaxMasterIndexFilters;
 use App\Http\Requests\Tax\ApproveTaxRuleU6Request;
 use App\Http\Requests\Tax\StoreTaxRuleRequest;
 use App\Http\Requests\Tax\UpdateTaxRuleRequest;
 use App\Http\Resources\Tax\TaxRuleResource;
+use App\Models\TaxGroup;
 use App\Models\TaxRule;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,10 +22,13 @@ use Illuminate\Support\Arr;
  * - store/update TIDAK pernah menerima kolom consultant_* (dibatasi di request + fillable tidak dipakai di sini).
  * - Persetujuan hanya lewat approveU6().
  * - Mengubah parameter kalkulasi/GL/tanggal efektif mereset persetujuan U6.
+ *
+ * Semua perusahaan boleh membaca; hanya perusahaan pemilik yang boleh mengubah, menghapus, atau menyetujui.
  */
 class TaxRuleController extends Controller
 {
     use AppliesTaxMasterIndexFilters;
+    use ResolvesCompanyScope;
 
     /**
      * Relasi yang dibutuhkan TaxRuleResource (label AsyncSelect di form edit).
@@ -72,7 +77,10 @@ class TaxRuleController extends Controller
 
     public function store(StoreTaxRuleRequest $request): JsonResponse
     {
-        $rule = TaxRule::query()->create($this->withoutU6Fields($request->validated()));
+        $payload = $this->withoutU6Fields($request->validated());
+        $this->stampActiveCompany($request, $payload);
+
+        $rule = TaxRule::query()->create($payload);
         $rule->refresh()->load(self::RESOURCE_RELATIONS);
 
         return (new TaxRuleResource($rule))
@@ -124,6 +132,18 @@ class TaxRuleController extends Controller
         ])->save();
 
         return (new TaxRuleResource($taxRule->refresh()->load(self::RESOURCE_RELATIONS)))->response();
+    }
+
+    protected function foreignRecordsAreReadable(): bool
+    {
+        return true;
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'tax_group_id' => TaxGroup::class,
+        ];
     }
 
     /**

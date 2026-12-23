@@ -19,7 +19,9 @@ use App\Http\Requests\CustomerInvoices\StoreCustomerInvoiceRequest;
 use App\Http\Requests\CustomerInvoices\UpdateCustomerInvoiceRequest;
 use App\Http\Resources\CustomerInvoices\CustomerInvoiceCollection;
 use App\Http\Resources\CustomerInvoices\CustomerInvoiceResource;
+use App\Models\Customer;
 use App\Models\CustomerInvoice;
+use App\Models\Product;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -186,6 +188,14 @@ class CustomerInvoiceController extends Controller
         return [
             'customer', 'branch', 'department', 'fiscalYear', 'creator', 'sender',
             'items.product', 'items.account', 'items.unit',
+        ];
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'customer_id' => Customer::class,
+            'items.*.product_id' => Product::class,
         ];
     }
 }

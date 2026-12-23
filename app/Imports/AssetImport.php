@@ -48,7 +48,7 @@ class AssetImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
                 'categories' => ['model' => AssetCategory::class],
                 'models' => ['model' => AssetModel::class, 'key' => 'model_name'],
                 'branches' => ['model' => Branch::class, 'scope' => fn ($query) => CompanyQueryScope::apply($query, $this->companyId)],
-                'locations' => ['model' => AssetLocation::class],
+                'locations' => ['model' => AssetLocation::class, 'scope' => fn ($query) => $query->forCompany($this->companyId)],
                 'departments' => ['model' => Department::class],
                 'employees' => ['model' => Employee::class, 'scope' => fn ($query) => $this->scopeEmployees($query)],
                 'suppliers' => ['model' => Supplier::class, 'scope' => fn ($query) => CompanyQueryScope::apply($query, $this->companyId)],

@@ -6,6 +6,7 @@ use App\Actions\Concerns\InteractsWithInTransitBalance;
 use App\Actions\Concerns\InteractsWithStockSnapshotQuery;
 use App\Actions\Reports\Concerns\HandlesReportQuery;
 use App\Http\Requests\Reports\IndexInventoryValuationReportRequest;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -15,11 +16,12 @@ class IndexInventoryValuationReportAction
     use InteractsWithInTransitBalance;
     use InteractsWithStockSnapshotQuery;
 
-    public function execute(IndexInventoryValuationReportRequest $request): LengthAwarePaginator|Collection
+    public function execute(IndexInventoryValuationReportRequest $request, ?int $companyId = null): LengthAwarePaginator|Collection
     {
         $stockValueExpr = $this->stockSnapshotValueExpression();
         $query = $this->buildStockSnapshotQuery(includeProductUnit: true);
 
+        CompanyQueryScope::applyColumn($query, 'stock_movements.company_id', $companyId);
         $this->applyStockSnapshotFilters($request, $query);
         $this->applyStockSnapshotSorting($request, $query, $stockValueExpr, 'stock_value');
 
@@ -31,8 +33,8 @@ class IndexInventoryValuationReportAction
      *
      * @return array{total_items: int, total_quantity: string, total_value: string, rows: array<int, array<string, string|int>>}
      */
-    public function inTransitSummary(IndexInventoryValuationReportRequest $request): array
+    public function inTransitSummary(IndexInventoryValuationReportRequest $request, ?int $companyId = null): array
     {
-        return $this->buildInTransitSummary($request);
+        return $this->buildInTransitSummary($request, $companyId);
     }
 }

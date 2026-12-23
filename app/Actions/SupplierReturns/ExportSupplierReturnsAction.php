@@ -14,10 +14,10 @@ class ExportSupplierReturnsAction extends ConfiguredTransactionExportAction
     {
         return [
             'search' => null,
-            'purchase_order' => null,
-            'goods_receipt' => null,
-            'supplier' => null,
-            'warehouse' => null,
+            'purchase_order_id' => null,
+            'goods_receipt_id' => null,
+            'supplier_id' => null,
+            'warehouse_id' => null,
             'reason' => null,
             'status' => null,
             'return_date_from' => null,

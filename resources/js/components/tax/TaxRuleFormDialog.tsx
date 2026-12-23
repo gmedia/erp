@@ -99,7 +99,7 @@ function TaxRuleFormFields({ entity }: Readonly<{ entity?: TaxRule | null }>) {
             <AsyncSelectField<{ id: number; code: string; name: string }>
                 name="tax_group_id"
                 label={ft('tax_group', 'Tax group')}
-                url="/api/tax-groups"
+                url="/api/tax-groups?owned=1"
                 placeholder={ft('tax_group_placeholder', 'Select a tax group')}
                 labelFn={(group) => `${group.code} - ${group.name}`}
                 initialLabel={

@@ -17,13 +17,17 @@ class ExportArReceiptsAction extends ConfiguredTransactionExportAction
     {
         return [
             'search' => null,
-            'customer' => null,
-            'branch' => null,
+            'customer_id' => null,
+            'branch_id' => null,
+            'fiscal_year_id' => null,
+            'bank_account_id' => null,
             'status' => null,
             'payment_method' => null,
             'currency' => null,
             'receipt_date_from' => null,
             'receipt_date_to' => null,
+            'total_amount_min' => null,
+            'total_amount_max' => null,
             'sort_by' => 'created_at',
             'sort_direction' => 'desc',
         ];

@@ -17,6 +17,9 @@ class AssetLocationExport extends BaseExport
     {
         $query = AssetLocation::query()->with(['branch', 'parent']);
 
+        $companyId = $this->filters['company_id'] ?? null;
+        $query->forCompany(is_numeric($companyId) ? (int) $companyId : null);
+
         $this->applySearchFilter($query, $this->filters, ['code', 'name']);
         $this->applyExactFilters($query, $this->filters, [
             'branch_id' => 'branch_id',

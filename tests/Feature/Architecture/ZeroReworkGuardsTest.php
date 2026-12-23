@@ -49,7 +49,6 @@ const ZERO_REWORK_LEGACY_BRANCH_ONLY_CONTROLLERS = [
     'Hr/LeaveRequestController.php',
     'Hr/OvertimeRequestController.php',
     'Hr/PayrollRunController.php',
-    'Hr/PublicHolidayController.php',
     'HrProfileController.php',
     'JournalEntryController.php',
     'LandedCostController.php',

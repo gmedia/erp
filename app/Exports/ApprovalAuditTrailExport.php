@@ -4,6 +4,7 @@ namespace App\Exports;
 
 use App\Actions\ApprovalAuditTrail\IndexApprovalAuditTrailAction;
 use App\Exports\Concerns\AbstractActionCollectionExport;
+use App\Exports\Concerns\PassesCompanyToReportAction;
 use App\Http\Requests\ApprovalAuditTrail\IndexApprovalAuditTrailRequest;
 use App\Models\ApprovalAuditLog;
 use Illuminate\Support\Str;
@@ -12,6 +13,8 @@ use Maatwebsite\Excel\Concerns\WithMapping;
 
 class ApprovalAuditTrailExport extends AbstractActionCollectionExport implements WithHeadings, WithMapping
 {
+    use PassesCompanyToReportAction;
+
     public function headings(): array
     {
         return [

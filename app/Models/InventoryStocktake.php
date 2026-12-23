@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Contracts\HasOwningCompany;
+use App\Models\Concerns\DerivesCompanyFromRelation;
 use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\InventoryStocktakeFactory;
 use Illuminate\Database\Eloquent\Collection;
@@ -33,6 +35,7 @@ use Illuminate\Support\Carbon;
  * @property-read Warehouse $warehouse
  *
  * @method static \Database\Factories\InventoryStocktakeFactory factory($count = null, $state = [])
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|InventoryStocktake forCompany(?int $companyId)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|InventoryStocktake newModelQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|InventoryStocktake newQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|InventoryStocktake query()
@@ -51,10 +54,10 @@ use Illuminate\Support\Carbon;
  *
  * @mixin \Eloquent
  */
-class InventoryStocktake extends Model
+class InventoryStocktake extends Model implements HasOwningCompany
 {
     /** @use HasFactory<InventoryStocktakeFactory> */
-    use HasFactory, HasPublicUlid;
+    use DerivesCompanyFromRelation, HasFactory, HasPublicUlid;
 
     /**
      * @var list<string>
@@ -107,5 +110,10 @@ class InventoryStocktake extends Model
     public function completedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'completed_by');
+    }
+
+    protected function companyOwnerRelation(): string
+    {
+        return 'warehouse';
     }
 }

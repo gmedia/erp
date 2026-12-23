@@ -18,12 +18,16 @@ class ExportPurchaseOrdersAction extends ConfiguredTransactionExportAction
     {
         return [
             'search' => null,
-            'supplier' => null,
-            'warehouse' => null,
+            'supplier_id' => null,
+            'warehouse_id' => null,
             'status' => null,
             'currency' => null,
             'order_date_from' => null,
             'order_date_to' => null,
+            'expected_delivery_date_from' => null,
+            'expected_delivery_date_to' => null,
+            'grand_total_min' => null,
+            'grand_total_max' => null,
             'sort_by' => 'created_at',
             'sort_direction' => 'desc',
         ];

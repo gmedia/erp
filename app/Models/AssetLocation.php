@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Contracts\HasOwningCompany;
+use App\Models\Concerns\DerivesCompanyFromRelation;
 use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\AssetLocationFactory;
 use Illuminate\Database\Eloquent\Collection;
@@ -28,6 +30,7 @@ use Illuminate\Support\Carbon;
  * @property-read AssetLocation|null $parent
  *
  * @method static \Database\Factories\AssetLocationFactory factory($count = null, $state = [])
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|AssetLocation forCompany(?int $companyId)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|AssetLocation newModelQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|AssetLocation newQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|AssetLocation query()
@@ -41,10 +44,10 @@ use Illuminate\Support\Carbon;
  *
  * @mixin \Eloquent
  */
-class AssetLocation extends Model
+class AssetLocation extends Model implements HasOwningCompany
 {
     /** @use HasFactory<AssetLocationFactory> */
-    use HasFactory, HasPublicUlid;
+    use DerivesCompanyFromRelation, HasFactory, HasPublicUlid;
 
     /**
      * The attributes that are mass assignable.
@@ -84,5 +87,10 @@ class AssetLocation extends Model
     public function assets(): HasMany
     {
         return $this->hasMany(Asset::class);
+    }
+
+    protected function companyOwnerRelation(): string
+    {
+        return 'branch';
     }
 }

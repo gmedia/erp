@@ -16,12 +16,13 @@ class RecurringJournalFilterService
             $filters,
             [
                 'frequency' => 'frequency',
-                'is_active' => 'is_active',
                 'fiscal_year_id' => 'fiscal_year_id',
             ],
             [
                 'next_run_date' => ['from' => 'next_run_from', 'to' => 'next_run_to'],
             ],
         );
+
+        $this->applyBooleanFilter($query, $filters, 'is_active');
     }
 }

@@ -12,8 +12,9 @@ abstract class AbstractAssetLocationRequest extends AuthorizedFormRequest
     public function rules(): array
     {
         return [
-            'branch_id' => $this->withSometimes('required|exists:branches,id'),
-            'parent_id' => $this->withSometimes('nullable|exists:asset_locations,id'),
+            // Tanpa `integer`, "05" lolos dari pemeriksaan perusahaan padahal MariaDB membacanya sebagai 5.
+            'branch_id' => $this->withSometimes('required|integer|exists:branches,id'),
+            'parent_id' => $this->withSometimes('nullable|integer|exists:asset_locations,id'),
             'code' => $this->withSometimes('required|string|max:50'),
             'name' => $this->withSometimes('required|string|max:255'),
         ];

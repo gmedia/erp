@@ -2,8 +2,12 @@
 
 namespace App\Http\Requests\Reports;
 
+use App\Http\Requests\Reports\Concerns\ForcesBranchScopeOnReportRequest;
+
 abstract class AbstractBookValueDepreciationRequest extends AbstractReportRequest
 {
+    use ForcesBranchScopeOnReportRequest;
+
     protected function bookValueDepreciationFilterRules(): array
     {
         return array_merge(

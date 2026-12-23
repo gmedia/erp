@@ -4,6 +4,7 @@ use App\Actions\Subscriptions\RecognizeDeferredSubscriptionRevenueAction;
 use App\Models\Account;
 use App\Models\Asset;
 use App\Models\AssetCategory;
+use App\Models\AssetLocation;
 use App\Models\BillOfMaterial;
 use App\Models\BomHeader;
 use App\Models\BomVersion;
@@ -658,21 +659,23 @@ describe('Review PR #1137: impor Asset/Supplier tidak menimpa atau membuat data 
         Storage::fake('local');
     });
 
-    it('AssetController::import: kode aset milik perusahaan B tidak ditimpa, cabang B tidak dikenali, aset baru milik perusahaan aktif', function () {
+    it('AssetController::import: kode aset milik perusahaan B tidak ditimpa, cabang dan lokasi B tidak dikenali, aset baru milik perusahaan aktif', function () {
         [$companyA, $companyB] = ccsCompanies();
         $branchB = ccsBranch($companyB);
         $branchA = ccsBranch($companyA);
         $category = AssetCategory::factory()->create();
         $assetB = Asset::factory()->create(['branch_id' => $branchB->id, 'asset_code' => 'AST-B-001', 'name' => 'Aset Perusahaan B']);
+        $locationB = AssetLocation::factory()->create(['branch_id' => $branchB->id, 'name' => 'Gudang Perusahaan B']);
 
         $user = ccsUser($companyA, ['asset', 'asset.create', 'view_all_branches']);
         Sanctum::actingAs($user);
 
         $csv = implode("\n", [
-            'asset_code,name,asset_category,branch,purchase_date,purchase_cost,currency,status',
-            "AST-B-001,Ditimpa Lintas Perusahaan,{$category->name},,2026-01-01,1000000,IDR,active",
-            "AST-A-001,Aset Baru A,{$category->name},{$branchA->name},2026-01-01,2000000,IDR,active",
-            "AST-A-002,Aset Cabang B,{$category->name},{$branchB->name},2026-01-01,3000000,IDR,active",
+            'asset_code,name,asset_category,branch,location,purchase_date,purchase_cost,currency,status',
+            "AST-B-001,Ditimpa Lintas Perusahaan,{$category->name},,,2026-01-01,1000000,IDR,active",
+            "AST-A-001,Aset Baru A,{$category->name},{$branchA->name},,2026-01-01,2000000,IDR,active",
+            "AST-A-002,Aset Cabang B,{$category->name},{$branchB->name},,2026-01-01,3000000,IDR,active",
+            "AST-A-003,Aset Lokasi B,{$category->name},{$branchA->name},{$locationB->name},2026-01-01,3000000,IDR,active",
         ]);
 
         $summary = postJson('/api/assets/import', [
@@ -680,11 +683,11 @@ describe('Review PR #1137: impor Asset/Supplier tidak menimpa atau membuat data 
         ])->assertOk()->json();
 
         expect($summary['errors'])->not->toBe([])
-            ->and($summary['imported'])->toBe(1)->and($summary['skipped'])->toBe(2)
+            ->and($summary['imported'])->toBe(1)->and($summary['skipped'])->toBe(3)
             ->and($assetB->fresh()->name)->toBe('Aset Perusahaan B')
             ->and((int) $assetB->fresh()->company_id)->toBe($companyB->id)
             ->and((int) Asset::query()->where('asset_code', 'AST-A-001')->value('company_id'))->toBe($companyA->id)
-            ->and(Asset::query()->where('asset_code', 'AST-A-002')->exists())->toBeFalse();
+            ->and(Asset::query()->whereIn('asset_code', ['AST-A-002', 'AST-A-003'])->exists())->toBeFalse();
     });
 
     it('SupplierController::import: email milik perusahaan B tidak ditimpa, cabang B tidak dikenali, pemasok baru milik perusahaan aktif', function () {

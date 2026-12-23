@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\ApprovalAuditTrail\ExportApprovalAuditTrailAction;
 use App\Actions\ApprovalAuditTrail\IndexApprovalAuditTrailAction;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\ApprovalAuditTrail\ExportApprovalAuditTrailRequest;
 use App\Http\Requests\ApprovalAuditTrail\IndexApprovalAuditTrailRequest;
 use App\Http\Resources\ApprovalAuditTrail\ApprovalAuditTrailCollection;
@@ -11,6 +12,8 @@ use Illuminate\Http\JsonResponse;
 
 class ApprovalAuditTrailController extends Controller
 {
+    use ResolvesCompanyScope;
+
     /**
      * Display the Approval Audit Trail page.
      */
@@ -18,7 +21,7 @@ class ApprovalAuditTrailController extends Controller
         IndexApprovalAuditTrailRequest $request,
         IndexApprovalAuditTrailAction $action
     ): ApprovalAuditTrailCollection {
-        $logs = $action->execute($request);
+        $logs = $action->execute($request, $this->activeCompanyId($request));
 
         return new ApprovalAuditTrailCollection($logs);
     }
@@ -30,6 +33,6 @@ class ApprovalAuditTrailController extends Controller
         ExportApprovalAuditTrailRequest $request,
         ExportApprovalAuditTrailAction $action,
     ): JsonResponse {
-        return $action->execute($request);
+        return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
     }
 }

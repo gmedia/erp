@@ -12,6 +12,7 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 abstract class AbstractReportIndexExport implements FromCollection, ShouldAutoSize, WithColumnFormatting, WithCustomValueBinder, WithStyles
 {
     use ExportsNumberFormats;
+    use PassesCompanyToReportAction;
     use WritesTextCells;
 
     protected array $filters;
@@ -29,7 +30,7 @@ abstract class AbstractReportIndexExport implements FromCollection, ShouldAutoSi
         $request = new $requestClass;
         $request->merge($this->filters);
 
-        return $action->execute($request);
+        return $this->runAction($action, $request);
     }
 
     /**

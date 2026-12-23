@@ -6,15 +6,17 @@ use App\Actions\EntityStates\AssignPipelineAction;
 use App\Actions\EntityStates\EvaluateGuardAction;
 use App\Actions\EntityStates\ExecuteTransitionAction;
 use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\ResolvesScopedEntity;
 use App\Http\Requests\EntityStates\ExecuteTransitionRequest;
 use App\Http\Resources\EntityStates\EntityStateResource;
 use App\Http\Resources\EntityStates\StateTimelineResource;
-use App\Models\Concerns\HasPublicUlid;
 use App\Models\PipelineTransition;
 use Illuminate\Http\JsonResponse;
 
 class EntityStateController extends Controller
 {
+    use ResolvesScopedEntity;
+
     public function __construct(
         protected AssignPipelineAction $assignPipelineAction,
         protected EvaluateGuardAction $evaluateGuardAction,
@@ -170,25 +172,6 @@ class EntityStateController extends Controller
             abort(404, "Unknown entity type: {$entityType}");
         }
 
-        $modelInstance = app($modelClass);
-
-        // Model ber-ULID: binding sudah menangani fallback numerik (config ulid.numeric_route_fallback);
-        // jangan di-bypass dengan find() agar fallback=false menghasilkan 404.
-        $usesPublicUlid = in_array(HasPublicUlid::class, class_uses_recursive($modelClass), true)
-            || $modelInstance->getRouteKeyName() === 'ulid';
-
-        $entity = $usesPublicUlid
-            ? $modelInstance->resolveRouteBinding($entityId)
-            : ($modelInstance->resolveRouteBinding($entityId) ?? $modelInstance->find($entityId));
-
-        if (! $entity) {
-            throw ApiErrorException::translated(
-                404,
-                'entity_state.entity_not_found',
-                'entity_state_api.entity_not_found',
-            );
-        }
-
-        return $entity;
+        return $this->resolveScopedEntity($modelClass, (string) $entityId);
     }
 }

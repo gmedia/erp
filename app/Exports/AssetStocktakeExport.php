@@ -12,6 +12,9 @@ class AssetStocktakeExport extends BaseExport
     {
         $query = AssetStocktake::query()->with(['branch', 'createdBy']);
 
+        $companyId = $this->filters['company_id'] ?? null;
+        $query->forCompany(is_numeric($companyId) ? (int) $companyId : null);
+
         $this->applySearchFilter($query, $this->filters, ['reference']);
         $this->applyExactFilters($query, $this->filters, [
             'branch' => 'branch_id',

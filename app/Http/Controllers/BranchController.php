@@ -6,6 +6,7 @@ use App\Actions\Branches\ExportBranchesAction;
 use App\Actions\Branches\IndexBranchesAction;
 use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Branches\ExportBranchRequest;
 use App\Http\Requests\Branches\IndexBranchRequest;
 use App\Http\Requests\Branches\StoreBranchRequest;
@@ -33,14 +34,19 @@ use Illuminate\Http\JsonResponse;
  */
 class BranchController extends Controller
 {
+    use ResolvesCompanyScope;
+
     /**
      * Display a listing of the branches.
      *
-     * Supports pagination, search filtering, and sorting.
+     * Supports pagination, search filtering, and sorting. Hanya cabang perusahaan aktif; pemegang `view_all_companies`
+     * bisa meminta semuanya dengan `all_companies=1` (formulir karyawan, untuk mutasi antar perusahaan).
      */
     public function index(IndexBranchRequest $request): JsonResponse
     {
-        $branches = (new IndexBranchesAction)->execute($request);
+        $allCompanies = $request->boolean('all_companies')
+            && $this->companyScopeResolver()->userCanViewAllCompanies($request->user());
+        $branches = (new IndexBranchesAction($allCompanies ? null : $this->activeCompanyId($request)))->execute($request);
 
         return (new BranchCollection($branches))->response();
     }
@@ -135,6 +141,6 @@ class BranchController extends Controller
      */
     public function export(ExportBranchRequest $request): JsonResponse
     {
-        return (new ExportBranchesAction)->execute($request);
+        return (new ExportBranchesAction($this->activeCompanyId($request)))->execute($request);
     }
 }

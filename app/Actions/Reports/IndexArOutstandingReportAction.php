@@ -16,11 +16,11 @@ class IndexArOutstandingReportAction
     use HandlesReportQuery;
     use SumsReportTotals;
 
-    public function execute(FormRequest $request): LengthAwarePaginator|Collection
+    public function execute(FormRequest $request, ?int $companyId = null): LengthAwarePaginator|Collection
     {
-        $this->guardCustomerInvoiceCurrency($request, 'AR Outstanding Report');
+        $this->guardCustomerInvoiceCurrency($request, $companyId, 'AR Outstanding Report');
 
-        $query = $this->buildQuery();
+        $query = $this->buildQuery($companyId);
 
         $this->applyBaseCustomerInvoiceFilters($request, $query);
         $this->applyOutstandingSorting($request, $query);
@@ -33,20 +33,20 @@ class IndexArOutstandingReportAction
      *
      * @return array{as_of_date: string, totals: array<string, string>}
      */
-    public function summarize(FormRequest $request): array
+    public function summarize(FormRequest $request, ?int $companyId = null): array
     {
-        $query = $this->buildQuery();
+        $query = $this->buildQuery($companyId);
 
         $this->applyBaseCustomerInvoiceFilters($request, $query);
 
         return $this->buildReportSummary($query, ['grand_total', 'amount_received', 'credit_note_amount', 'amount_due']);
     }
 
-    protected function buildQuery(): Builder
+    protected function buildQuery(?int $companyId): Builder
     {
         // Outstanding = invoice yang masih punya saldo tagihan; invoice paid/
         // cancelled/void bukan piutang berjalan (W4-23, sejajar AP Outstanding).
-        return $this->buildBaseCustomerInvoiceQuery()
+        return $this->buildBaseCustomerInvoiceQuery($companyId)
             ->whereIn('ci.status', ['sent', 'partially_paid', 'overdue'])
             ->where('ci.amount_due', '>', 0)
             ->withCasts($this->getBaseCasts());

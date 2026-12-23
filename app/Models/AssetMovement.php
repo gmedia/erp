@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Contracts\HasOwningCompany;
+use App\Models\Concerns\DerivesCompanyFromRelation;
 use App\Models\Concerns\HasAssetAndCreatorRelations;
 use App\Models\Concerns\HasPublicUlid;
 use Database\Factories\AssetMovementFactory;
@@ -44,6 +46,7 @@ use Illuminate\Support\Carbon;
  * @property-read AssetLocation|null $toLocation
  *
  * @method static \Database\Factories\AssetMovementFactory factory($count = null, $state = [])
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|AssetMovement forCompany(?int $companyId)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|AssetMovement newModelQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|AssetMovement newQuery()
  * @method static \Illuminate\Database\Eloquent\Builder<static>|AssetMovement query()
@@ -67,10 +70,10 @@ use Illuminate\Support\Carbon;
  *
  * @mixin \Eloquent
  */
-class AssetMovement extends Model
+class AssetMovement extends Model implements HasOwningCompany
 {
     /** @use HasFactory<AssetMovementFactory> */
-    use HasAssetAndCreatorRelations, HasFactory, HasPublicUlid;
+    use DerivesCompanyFromRelation, HasAssetAndCreatorRelations, HasFactory, HasPublicUlid;
 
     /**
      * The attributes that are mass assignable.
@@ -156,5 +159,10 @@ class AssetMovement extends Model
     public function toEmployee(): BelongsTo
     {
         return $this->belongsTo(Employee::class, 'to_employee_id');
+    }
+
+    protected function companyOwnerRelation(): string
+    {
+        return 'asset';
     }
 }

@@ -2,8 +2,12 @@
 
 namespace App\Http\Requests\Reports;
 
+use App\Http\Requests\Reports\Concerns\ForcesBranchScopeOnReportRequest;
+
 abstract class AbstractInventoryValuationReportRequest extends AbstractReportRequest
 {
+    use ForcesBranchScopeOnReportRequest;
+
     protected function inventoryValuationRules(): array
     {
         return array_merge(

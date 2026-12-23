@@ -34,6 +34,7 @@ use App\Http\Resources\BankReconciliations\BankReconciliationCollection;
 use App\Http\Resources\BankReconciliations\BankReconciliationResource;
 use App\Models\BankReconciliation;
 use App\Models\BankReconciliationItem;
+use App\Models\JournalEntryLine;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -46,7 +47,7 @@ class BankReconciliationController extends Controller
 
     public function index(IndexBankReconciliationRequest $request, IndexBankReconciliationsAction $action): JsonResponse
     {
-        return (new BankReconciliationCollection($action->execute($request)))->response();
+        return (new BankReconciliationCollection($action->execute($request, $this->activeCompanyId($request))))->response();
     }
 
     public function store(StoreBankReconciliationRequest $request, StoreBankReconciliationAction $action): JsonResponse
@@ -93,7 +94,7 @@ class BankReconciliationController extends Controller
         ExportBankReconciliationRequest $request,
         ExportBankReconciliationsAction $action,
     ): JsonResponse {
-        return $action->execute($request);
+        return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
     }
 
     public function complete(
@@ -240,6 +241,14 @@ class BankReconciliationController extends Controller
             'items.journalEntryLine.journalEntry',
             'completedBy',
             'creator',
+        ];
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'journal_entry_line_id' => JournalEntryLine::class,
+            'items.*.journal_entry_line_id' => JournalEntryLine::class,
         ];
     }
 }

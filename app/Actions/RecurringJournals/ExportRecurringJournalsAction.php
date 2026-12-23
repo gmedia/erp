@@ -7,6 +7,21 @@ use App\Exports\RecurringJournalExport;
 
 class ExportRecurringJournalsAction extends ConfiguredTransactionExportAction
 {
+    /**
+     * @return array<string, mixed>
+     */
+    protected function filterDefaults(): array
+    {
+        return [
+            'search' => null,
+            'frequency' => null,
+            'is_active' => null,
+            'fiscal_year_id' => null,
+            'next_run_from' => null,
+            'next_run_to' => null,
+        ];
+    }
+
     protected function filenamePrefix(): string
     {
         return 'recurring_journals';

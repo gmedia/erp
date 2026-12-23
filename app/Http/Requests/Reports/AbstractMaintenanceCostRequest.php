@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests\Reports;
 
+use App\Http\Requests\Reports\Concerns\ForcesBranchScopeOnReportRequest;
 use Illuminate\Validation\Rule;
 
 abstract class AbstractMaintenanceCostRequest extends AbstractReportRequest
 {
+    use ForcesBranchScopeOnReportRequest;
+
     protected function maintenanceCostRules(): array
     {
         return array_merge(

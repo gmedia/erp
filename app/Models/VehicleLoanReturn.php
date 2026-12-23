@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Contracts\HasOwningCompany;
+use App\Models\Concerns\DerivesCompanyFromRelation;
 use App\Models\Concerns\HasPublicUlid;
 use Carbon\Carbon;
 use Database\Factories\VehicleLoanReturnFactory;
@@ -30,8 +32,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @mixin \Eloquent
  */
-class VehicleLoanReturn extends Model
+class VehicleLoanReturn extends Model implements HasOwningCompany
 {
+    use DerivesCompanyFromRelation;
+
     /** @use HasFactory<VehicleLoanReturnFactory> */
     use HasFactory;
     use HasPublicUlid;
@@ -83,5 +87,10 @@ class VehicleLoanReturn extends Model
     public function security(): BelongsTo
     {
         return $this->belongsTo(User::class, 'received_by_security_id');
+    }
+
+    protected function companyOwnerRelation(): string
+    {
+        return 'loan';
     }
 }

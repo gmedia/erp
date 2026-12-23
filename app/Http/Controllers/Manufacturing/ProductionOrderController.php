@@ -19,6 +19,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Manufacturing\ProductionOrderActionRequest;
 use App\Http\Requests\Manufacturing\SaveProductionOrderRequest;
 use App\Http\Resources\Manufacturing\ProductionOrderResource;
+use App\Models\Product;
 use App\Models\ProductionOrder;
 use App\Support\Access\BranchScopeResolver;
 use App\Support\Company\CompanyQueryScope;
@@ -197,6 +198,14 @@ class ProductionOrderController extends Controller
     protected function hidesForeignCompanyRecords(): bool
     {
         return true;
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'product_id' => Product::class,
+            'items.*.product_id' => Product::class,
+        ];
     }
 
     /**

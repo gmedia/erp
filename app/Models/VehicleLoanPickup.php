@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Contracts\HasOwningCompany;
+use App\Models\Concerns\DerivesCompanyFromRelation;
 use App\Models\Concerns\HasPublicUlid;
 use Carbon\Carbon;
 use Database\Factories\VehicleLoanPickupFactory;
@@ -30,8 +32,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  *
  * @mixin \Eloquent
  */
-class VehicleLoanPickup extends Model
+class VehicleLoanPickup extends Model implements HasOwningCompany
 {
+    use DerivesCompanyFromRelation;
+
     /** @use HasFactory<VehicleLoanPickupFactory> */
     use HasFactory;
     use HasPublicUlid;
@@ -88,5 +92,10 @@ class VehicleLoanPickup extends Model
     public function returnRecord(): HasOne
     {
         return $this->hasOne(VehicleLoanReturn::class, 'pickup_id');
+    }
+
+    protected function companyOwnerRelation(): string
+    {
+        return 'loan';
     }
 }

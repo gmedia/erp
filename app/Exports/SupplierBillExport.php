@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Exports\Concerns\AppliesNumericRangeFilters;
 use App\Exports\Concerns\BaseExport;
 use App\Exports\Concerns\ExportsNumberFormats;
 use App\Models\SupplierBill;
@@ -10,6 +11,7 @@ use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 
 class SupplierBillExport extends BaseExport implements WithColumnFormatting
 {
+    use AppliesNumericRangeFilters;
     use ExportsNumberFormats;
 
     protected array $defaultSortColumns = ['bill_date', 'bill_number'];
@@ -23,8 +25,9 @@ class SupplierBillExport extends BaseExport implements WithColumnFormatting
             $this->filters,
             ['bill_number', 'supplier_invoice_number', 'payment_terms', 'notes'],
             [
-                'supplier' => 'supplier_id',
-                'branch' => 'branch_id',
+                'supplier_id' => 'supplier_id',
+                'branch_id' => 'branch_id',
+                'fiscal_year_id' => 'fiscal_year_id',
                 'status' => 'status',
                 'currency' => 'currency',
             ],
@@ -44,6 +47,10 @@ class SupplierBillExport extends BaseExport implements WithColumnFormatting
                 'created_at',
             ]
         );
+        $this->applyNumericRangeFilters($query, $this->filters, [
+            'grand_total' => ['min' => 'grand_total_min', 'max' => 'grand_total_max'],
+            'amount_due' => ['min' => 'amount_due_min', 'max' => 'amount_due_max'],
+        ]);
 
         return $query;
     }

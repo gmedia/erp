@@ -17,6 +17,9 @@ class AssetMovementExport extends BaseExport
             'fromDepartment', 'toDepartment', 'fromEmployee', 'toEmployee', 'createdBy',
         ]);
 
+        $companyId = $this->filters['company_id'] ?? null;
+        $query->forCompany(is_numeric($companyId) ? (int) $companyId : null);
+
         $filterService = app(AssetMovementFilterService::class);
 
         if (! empty($this->filters['search'])) {

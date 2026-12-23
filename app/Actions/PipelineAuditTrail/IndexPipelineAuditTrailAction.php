@@ -5,6 +5,7 @@ namespace App\Actions\PipelineAuditTrail;
 use App\Actions\Concerns\InteractsWithAuditTrailIndex;
 use App\Http\Requests\PipelineAuditTrail\IndexPipelineAuditTrailRequest;
 use App\Models\PipelineStateLog;
+use App\Support\Company\DocumentCompanyQueryScope;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -14,7 +15,8 @@ class IndexPipelineAuditTrailAction
     use InteractsWithAuditTrailIndex;
 
     public function execute(
-        IndexPipelineAuditTrailRequest $request
+        IndexPipelineAuditTrailRequest $request,
+        ?int $companyId = null,
     ): LengthAwarePaginator|Collection {
         $query = PipelineStateLog::query()
             ->with([
@@ -24,6 +26,7 @@ class IndexPipelineAuditTrailAction
                 'transition',
                 'performedBy',
             ]);
+        DocumentCompanyQueryScope::apply($query, $companyId, 'entity', 'performed_by');
 
         $this->applyCreatedAtDateRange($request, $query);
 

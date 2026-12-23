@@ -14,8 +14,8 @@ class ExportGoodsReceiptsAction extends ConfiguredTransactionExportAction
     {
         return [
             'search' => null,
-            'purchase_order' => null,
-            'warehouse' => null,
+            'purchase_order_id' => null,
+            'warehouse_id' => null,
             'status' => null,
             'received_by' => null,
             'receipt_date_from' => null,

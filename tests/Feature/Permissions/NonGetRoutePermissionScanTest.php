@@ -92,6 +92,8 @@ function nonGetApiRoutesWithPermissionFlag(): array
             }
 
             $hasPermission = collect($route->gatherMiddleware())
+                // Middleware Closure (mis. penjaga perusahaan di controller) bukan pemeriksaan izin.
+                ->filter(fn (mixed $middleware): bool => is_string($middleware))
                 ->contains(fn (string $middleware): bool => (
                     str_starts_with($middleware, 'permission:') && trim(substr($middleware, 11)) !== ''
                 ) || (

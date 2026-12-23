@@ -5,6 +5,7 @@ namespace App\Actions\Reports;
 use App\Actions\Reports\Concerns\HandlesReportQuery;
 use App\Http\Requests\Reports\IndexStockAdjustmentReportRequest;
 use App\Models\StockAdjustmentItem;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -12,7 +13,7 @@ class IndexStockAdjustmentReportAction
 {
     use HandlesReportQuery;
 
-    public function execute(IndexStockAdjustmentReportRequest $request): LengthAwarePaginator|Collection
+    public function execute(IndexStockAdjustmentReportRequest $request, ?int $companyId = null): LengthAwarePaginator|Collection
     {
         $query = StockAdjustmentItem::query()
             ->from('stock_adjustment_items as sai')
@@ -59,6 +60,7 @@ class IndexStockAdjustmentReportAction
                 'total_adjustment_value' => 'decimal:2',
             ]);
 
+        CompanyQueryScope::applyColumn($query, 'sa.company_id', $companyId);
         $this->applyIntegerFilters($request, $query, [
             'warehouse_id' => 'sa.warehouse_id',
             'branch_id' => 'w.branch_id',

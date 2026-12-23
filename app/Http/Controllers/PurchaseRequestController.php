@@ -14,6 +14,8 @@ use App\Http\Requests\PurchaseRequests\StorePurchaseRequestRequest;
 use App\Http\Requests\PurchaseRequests\UpdatePurchaseRequestRequest;
 use App\Http\Resources\PurchaseRequests\PurchaseRequestCollection;
 use App\Http\Resources\PurchaseRequests\PurchaseRequestResource;
+use App\Models\Employee;
+use App\Models\Product;
 use App\Models\PurchaseRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
@@ -126,5 +128,13 @@ class PurchaseRequestController extends Controller
     public function export(ExportPurchaseRequestRequest $request, ExportPurchaseRequestsAction $action): JsonResponse
     {
         return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'requested_by' => Employee::class,
+            'items.*.product_id' => Product::class,
+        ];
     }
 }

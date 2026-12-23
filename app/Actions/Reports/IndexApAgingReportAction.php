@@ -17,12 +17,12 @@ class IndexApAgingReportAction
     use BuildsSupplierBillReportQuery;
     use SumsReportTotals;
 
-    public function execute(FormRequest $request): LengthAwarePaginator|Collection
+    public function execute(FormRequest $request, ?int $companyId = null): LengthAwarePaginator|Collection
     {
         // Mode base menskalakan grand_total & amount_paid ke IDR; guard boleh dilewati.
-        $this->guardSupplierBillCurrency($request, 'AP Aging Report', allowBaseMode: true);
+        $this->guardSupplierBillCurrency($request, $companyId, 'AP Aging Report', allowBaseMode: true);
 
-        $query = $this->buildFilteredQuery($request);
+        $query = $this->buildFilteredQuery($request, $companyId);
 
         $this->applySupplierBillSorting($request, $query, extraSortMap: [
             'current_amount' => 'current_amount',
@@ -40,9 +40,9 @@ class IndexApAgingReportAction
      *
      * @return array{as_of_date: string, totals: array<string, string>}
      */
-    public function summarize(FormRequest $request): array
+    public function summarize(FormRequest $request, ?int $companyId = null): array
     {
-        return $this->buildReportSummary($this->buildFilteredQuery($request), [
+        return $this->buildReportSummary($this->buildFilteredQuery($request, $companyId), [
             'grand_total',
             'amount_paid',
             'amount_due',
@@ -54,7 +54,7 @@ class IndexApAgingReportAction
         ], $request->filled('as_of_date') ? $request->string('as_of_date')->toString() : null);
     }
 
-    private function buildFilteredQuery(FormRequest $request): Builder
+    private function buildFilteredQuery(FormRequest $request, ?int $companyId): Builder
     {
         $asOfDate = $request->filled('as_of_date')
             ? Carbon::parse($request->string('as_of_date')->toString())->toDateString()
@@ -66,6 +66,7 @@ class IndexApAgingReportAction
             : $this->historicalApDueSql('sb', $asOfDate);
 
         $query = $this->buildBaseSupplierBillQuery(
+            companyId: $companyId,
             extraSelectColumns: [
                 $this->agingBucketSelectSqlWithAliases('sb', [
                     'current' => 'current_amount',

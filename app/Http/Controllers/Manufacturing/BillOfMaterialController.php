@@ -16,6 +16,7 @@ use App\Models\BillOfMaterial;
 use App\Models\BomHeader;
 use App\Models\BomRouting;
 use App\Models\BomVersion;
+use App\Models\Product;
 use App\Services\Manufacturing\BomExploderService;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -165,6 +166,14 @@ class BillOfMaterialController extends Controller
         );
 
         return response()->json(['data' => $result]);
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'finished_product_id' => Product::class,
+            'lines.*.raw_material_id' => Product::class,
+        ];
     }
 
     /**

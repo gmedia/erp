@@ -4,6 +4,7 @@ namespace App\Exports;
 
 use App\Actions\AuditLog\IndexAuditLogAction;
 use App\Exports\Concerns\AbstractActionCollectionExport;
+use App\Exports\Concerns\PassesCompanyToReportAction;
 use App\Http\Requests\AuditLogs\IndexAuditLogRequest;
 use App\Models\User;
 use App\Support\LocaleJsonTranslator;
@@ -13,6 +14,8 @@ use Spatie\Activitylog\Models\Activity;
 
 class AuditLogExport extends AbstractActionCollectionExport implements WithHeadings, WithMapping
 {
+    use PassesCompanyToReportAction;
+
     /**
      * Header mengikuti locale default perusahaan (APP_LOCALE).
      *

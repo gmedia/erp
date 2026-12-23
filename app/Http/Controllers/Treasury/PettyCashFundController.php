@@ -11,6 +11,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Treasury\SavePettyCashFundRequest;
 use App\Http\Resources\Treasury\PettyCashFundResource;
 use App\Models\Branch;
+use App\Models\Employee;
 use App\Models\PettyCashFund;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Http\JsonResponse;
@@ -115,6 +116,13 @@ class PettyCashFundController extends Controller
         $this->ensureRecordInAllowedBranch($pettyCashFund->branch_id, $this->resolveBranchScope(null));
 
         return response()->json(['data' => $summary->execute($pettyCashFund)]);
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'custodian_employee_id' => Employee::class,
+        ];
     }
 
     private function present(PettyCashFund $fund, int $status = 200): JsonResponse

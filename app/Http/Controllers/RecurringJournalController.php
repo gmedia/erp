@@ -14,6 +14,7 @@ use App\Http\Requests\RecurringJournals\UpdateRecurringJournalRequest;
 use App\Http\Resources\JournalEntries\JournalEntryResource;
 use App\Http\Resources\RecurringJournals\RecurringJournalCollection;
 use App\Http\Resources\RecurringJournals\RecurringJournalResource;
+use App\Models\Branch;
 use App\Models\RecurringJournal;
 use Illuminate\Http\JsonResponse;
 
@@ -92,6 +93,13 @@ class RecurringJournalController extends Controller
     public function execute(RecurringJournal $recurringJournal, ExecuteRecurringJournalAction $action): JsonResponse
     {
         return (new JournalEntryResource($action->execute($recurringJournal)))->response()->setStatusCode(201);
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'lines.*.branch_id' => Branch::class,
+        ];
     }
 
     /**

@@ -6,6 +6,7 @@ use App\Actions\Concerns\InteractsWithIndexRequest;
 use App\Domain\Employees\EmployeeFilterService;
 use App\Http\Requests\Employees\IndexEmployeeRequest;
 use App\Models\Employee;
+use App\Support\Company\EmployeeCompanyQueryScope;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 class IndexEmployeesAction
@@ -19,13 +20,15 @@ class IndexEmployeesAction
     /**
      * Execute the action to retrieve paginated employees with filters.
      */
-    public function execute(IndexEmployeeRequest $request): LengthAwarePaginator
+    public function execute(IndexEmployeeRequest $request, ?int $companyId = null): LengthAwarePaginator
     {
         $query = Employee::query()->with([
             'currentEmployment.department',
             'currentEmployment.position',
             'currentEmployment.branch',
         ])->withMin('employments', 'hire_date');
+
+        EmployeeCompanyQueryScope::apply($query, $companyId);
 
         return $this->handleSearchOrPrimaryIndexRequest(
             $request,

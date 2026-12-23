@@ -14,6 +14,8 @@ use App\Http\Requests\SalesQuotations\StoreSalesQuotationRequest;
 use App\Http\Requests\SalesQuotations\UpdateSalesQuotationRequest;
 use App\Http\Resources\SalesOrderResource;
 use App\Http\Resources\SalesQuotationResource;
+use App\Models\Customer;
+use App\Models\Product;
 use App\Models\SalesQuotation;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Http\JsonResponse;
@@ -202,6 +204,14 @@ class SalesQuotationController extends Controller
         return (new SalesOrderResource($order->load(SalesOrderResource::RELATIONS)))
             ->response()
             ->setStatusCode(201);
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'customer_id' => Customer::class,
+            'items.*.product_id' => Product::class,
+        ];
     }
 
     private function present(SalesQuotation $quotation, int $status = 200): JsonResponse

@@ -15,6 +15,7 @@ class UpdateVehicleUnitRequest extends AuthorizedFormRequest
         return [
             'asset_id' => [
                 'required',
+                'integer',
                 'exists:assets,id',
                 Rule::unique('vehicle_units', 'asset_id')->ignore($this->route('vehicle_unit')),
             ],

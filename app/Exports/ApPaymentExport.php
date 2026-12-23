@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Exports\Concerns\AppliesNumericRangeFilters;
 use App\Exports\Concerns\BaseExport;
 use App\Exports\Concerns\ExportsNumberFormats;
 use App\Models\ApPayment;
@@ -10,6 +11,7 @@ use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 
 class ApPaymentExport extends BaseExport implements WithColumnFormatting
 {
+    use AppliesNumericRangeFilters;
     use ExportsNumberFormats;
 
     protected array $defaultSortColumns = ['payment_date', 'payment_number'];
@@ -19,8 +21,10 @@ class ApPaymentExport extends BaseExport implements WithColumnFormatting
         $query = ApPayment::query()->with(['supplier', 'branch', 'bankAccount']);
 
         $this->applyConfiguredFilters($query, $this->filters, ['payment_number', 'reference', 'notes'], [
-            'supplier' => 'supplier_id',
-            'branch' => 'branch_id',
+            'supplier_id' => 'supplier_id',
+            'branch_id' => 'branch_id',
+            'fiscal_year_id' => 'fiscal_year_id',
+            'bank_account_id' => 'bank_account_id',
             'status' => 'status',
             'payment_method' => 'payment_method',
             'currency' => 'currency',
@@ -35,6 +39,9 @@ class ApPaymentExport extends BaseExport implements WithColumnFormatting
             'total_amount',
             'total_allocated',
             'created_at',
+        ]);
+        $this->applyNumericRangeFilters($query, $this->filters, [
+            'total_amount' => ['min' => 'total_amount_min', 'max' => 'total_amount_max'],
         ]);
 
         return $query;

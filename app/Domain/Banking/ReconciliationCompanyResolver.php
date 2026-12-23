@@ -5,7 +5,9 @@ namespace App\Domain\Banking;
 use App\Domain\Company\CompanyScopeResolver;
 use App\Models\BankReconciliation;
 use App\Models\Branch;
+use App\Models\Employment;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Perusahaan pemilik record rekonsiliasi bank (T5B-PR9, #1301).
@@ -44,5 +46,39 @@ class ReconciliationCompanyResolver
         }
 
         return $this->companies->defaultCompanyId();
+    }
+
+    /**
+     * Versi query dari {@see resolve()} untuk daftar dan ekspor. `$companyId` null = tanpa batasan.
+     *
+     * @param  Builder<BankReconciliation>  $query
+     */
+    public function limitQuery(Builder $query, ?int $companyId): void
+    {
+        if ($companyId === null) {
+            return;
+        }
+
+        $branchCompany = Branch::query()
+            ->select('branches.company_id')
+            ->whereColumn('branches.id', 'bank_reconciliations.branch_id');
+        $creatorCompany = Employment::query()
+            ->selectRaw('COALESCE(employments.company_id, branches.company_id)')
+            ->join('employees', 'employees.id', '=', 'employments.employee_id')
+            ->leftJoin('branches', 'branches.id', '=', 'employments.branch_id')
+            ->whereColumn('employees.user_id', 'bank_reconciliations.created_by')
+            ->where('employments.is_current', true)
+            ->orderBy('employments.id')
+            ->limit(1);
+
+        $query->whereRaw(
+            "COALESCE(({$branchCompany->toSql()}), ({$creatorCompany->toSql()}), ?) = ?",
+            [
+                ...$branchCompany->getBindings(),
+                ...$creatorCompany->getBindings(),
+                $this->companies->defaultCompanyId(),
+                $companyId,
+            ],
+        );
     }
 }

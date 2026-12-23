@@ -14,8 +14,8 @@ class ExportPurchaseRequestsAction extends ConfiguredTransactionExportAction
     {
         return [
             'search' => null,
-            'branch' => null,
-            'department' => null,
+            'branch_id' => null,
+            'department_id' => null,
             'requested_by' => null,
             'priority' => null,
             'status' => null,
@@ -23,6 +23,8 @@ class ExportPurchaseRequestsAction extends ConfiguredTransactionExportAction
             'request_date_to' => null,
             'required_date_from' => null,
             'required_date_to' => null,
+            'estimated_amount_min' => null,
+            'estimated_amount_max' => null,
             'sort_by' => 'created_at',
             'sort_direction' => 'desc',
         ];

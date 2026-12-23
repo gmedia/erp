@@ -13,7 +13,8 @@ class StoreVehicleDriverRequest extends AuthorizedFormRequest
     public function rules(): array
     {
         return [
-            'employee_id' => ['required', 'exists:employees,id', Rule::unique('vehicle_drivers', 'employee_id')],
+            // `integer` wajib: tanpa itu "05" lolos `exists` tetapi tidak dikenali pemeriksaan perusahaan di controller.
+            'employee_id' => ['required', 'integer', 'exists:employees,id', Rule::unique('vehicle_drivers', 'employee_id')],
             'license_number' => ['nullable', 'string', 'max:100'],
             'license_type' => ['nullable', 'string', 'max:10'],
             'license_expiry' => ['nullable', 'date', 'after:today'],

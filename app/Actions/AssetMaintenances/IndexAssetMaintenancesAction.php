@@ -16,9 +16,9 @@ class IndexAssetMaintenancesAction
         private AssetMaintenanceFilterService $filterService
     ) {}
 
-    public function execute(IndexAssetMaintenanceRequest $request): LengthAwarePaginator
+    public function execute(IndexAssetMaintenanceRequest $request, ?int $companyId = null): LengthAwarePaginator
     {
-        $query = AssetMaintenance::query()->with(['asset', 'supplier', 'createdBy']);
+        $query = AssetMaintenance::query()->with(['asset', 'supplier', 'createdBy'])->forCompany($companyId);
 
         return $this->handleSearchOrPrimaryIndexRequest(
             $request,

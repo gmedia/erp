@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Exports\Concerns\AppliesNumericRangeFilters;
 use App\Exports\Concerns\BaseExport;
 use App\Exports\Concerns\ExportsNumberFormats;
 use App\Models\PurchaseRequest;
@@ -10,6 +11,7 @@ use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 
 class PurchaseRequestExport extends BaseExport implements WithColumnFormatting
 {
+    use AppliesNumericRangeFilters;
     use ExportsNumberFormats;
 
     protected array $defaultSortColumns = ['request_date', 'pr_number'];
@@ -23,8 +25,8 @@ class PurchaseRequestExport extends BaseExport implements WithColumnFormatting
             $this->filters,
             ['pr_number', 'notes', 'rejection_reason'],
             [
-                'branch' => 'branch_id',
-                'department' => 'department_id',
+                'branch_id' => 'branch_id',
+                'department_id' => 'department_id',
                 'requested_by' => 'requested_by',
                 'priority' => 'priority',
                 'status' => 'status',
@@ -35,6 +37,9 @@ class PurchaseRequestExport extends BaseExport implements WithColumnFormatting
             ],
             ['pr_number', 'request_date', 'required_date', 'priority', 'status', 'estimated_amount', 'created_at'],
         );
+        $this->applyNumericRangeFilters($query, $this->filters, [
+            'estimated_amount' => ['min' => 'estimated_amount_min', 'max' => 'estimated_amount_max'],
+        ]);
 
         return $query;
     }

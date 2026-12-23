@@ -7,6 +7,7 @@ use App\Actions\InventoryStocktakes\ExportInventoryStocktakesAction;
 use App\Actions\InventoryStocktakes\IndexInventoryStocktakesAction;
 use App\Actions\InventoryStocktakes\SyncInventoryStocktakeItemsAction;
 use App\DTOs\InventoryStocktakes\UpdateInventoryStocktakeData;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\InventoryStocktakes\ExportInventoryStocktakeRequest;
 use App\Http\Requests\InventoryStocktakes\IndexInventoryStocktakeRequest;
@@ -15,17 +16,19 @@ use App\Http\Requests\InventoryStocktakes\UpdateInventoryStocktakeRequest;
 use App\Http\Resources\InventoryStocktakes\InventoryStocktakeCollection;
 use App\Http\Resources\InventoryStocktakes\InventoryStocktakeResource;
 use App\Models\InventoryStocktake;
+use App\Models\Product;
 use App\Support\Concurrency\StaleRecordGuard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 
 class InventoryStocktakeController extends Controller
 {
+    use ResolvesCompanyScope;
     use StoresItemsInTransaction;
 
     public function index(IndexInventoryStocktakeRequest $request, IndexInventoryStocktakesAction $action): JsonResponse
     {
-        $stocktakes = $action->execute($request);
+        $stocktakes = $action->execute($request, $this->activeCompanyId($request));
 
         return (new InventoryStocktakeCollection($stocktakes))->response();
     }
@@ -158,6 +161,13 @@ class InventoryStocktakeController extends Controller
         ExportInventoryStocktakeRequest $request,
         ExportInventoryStocktakesAction $action
     ): JsonResponse {
-        return $action->execute($request);
+        return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'items.*.product_id' => Product::class,
+        ];
     }
 }

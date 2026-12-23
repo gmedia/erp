@@ -186,6 +186,18 @@ test('index default order is newest first with id tie-break', function () {
     expect(array_search($newer->id, $ids, true))->toBeLessThan(array_search($older->id, $ids, true));
 });
 
+test('index filters by active status, including inactive', function () {
+    $active = RecurringJournal::factory()->create();
+    $inactive = RecurringJournal::factory()->inactive()->create();
+
+    $ids = fn (string $isActive): array => collect(
+        getJson('/api/recurring-journals?is_active=' . $isActive)->assertOk()->json('data')
+    )->pluck('id')->all();
+
+    expect($ids('1'))->toBe([$active->id])
+        ->and($ids('0'))->toBe([$inactive->id]);
+});
+
 test('it returns 403 without recurring_journal permission', function () {
     $user = createTestUserWithPermissions([]);
     Sanctum::actingAs($user, ['*']);

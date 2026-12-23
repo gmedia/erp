@@ -4,14 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Actions\InventoryStocktakes\SyncInventoryStocktakeItemsAction;
 use App\Http\Controllers\Concerns\HandlesNestedItemsResponse;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\InventoryStocktakes\UpdateInventoryStocktakeItemsRequest;
 use App\Models\InventoryStocktake;
+use App\Models\Product;
 use App\Support\Concurrency\StaleRecordGuard;
 use Illuminate\Http\JsonResponse;
 
 class InventoryStocktakeItemController extends Controller
 {
     use HandlesNestedItemsResponse;
+    use ResolvesCompanyScope;
 
     public function getItems(InventoryStocktake $inventoryStocktake): JsonResponse
     {
@@ -46,6 +49,13 @@ class InventoryStocktakeItemController extends Controller
         $payload['updated_at'] = $inventoryStocktake->updated_at?->toIso8601String();
 
         return response()->json($payload);
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'items.*.product_id' => Product::class,
+        ];
     }
 
     private function mapStocktakeItem(mixed $item): array

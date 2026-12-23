@@ -20,7 +20,10 @@ use App\Http\Requests\Concerns\ValidatesCustomFields;
 use App\Http\Resources\Assets\AssetCollection;
 use App\Http\Resources\Assets\AssetResource;
 use App\Models\Asset;
+use App\Models\AssetLocation;
 use App\Models\AssetMovement;
+use App\Models\Employee;
+use App\Models\Supplier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -189,5 +192,14 @@ class AssetController extends Controller
         );
 
         return response()->json($summary);
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'asset_location_id' => AssetLocation::class,
+            'employee_id' => Employee::class,
+            'supplier_id' => Supplier::class,
+        ];
     }
 }

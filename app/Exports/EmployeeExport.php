@@ -4,6 +4,7 @@ namespace App\Exports;
 
 use App\Exports\Concerns\BaseExport;
 use App\Models\Employee;
+use App\Support\Company\EmployeeCompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 
 class EmployeeExport extends BaseExport
@@ -17,6 +18,9 @@ class EmployeeExport extends BaseExport
             })
             ->with(['currentEmployment.department', 'currentEmployment.position', 'currentEmployment.branch'])
             ->select('employees.*');
+
+        $companyId = $this->filters['company_id'] ?? null;
+        EmployeeCompanyQueryScope::apply($query, is_numeric($companyId) ? (int) $companyId : null);
 
         $this->applySearchFilter($query, $this->filters, [
             'employees.employee_id',

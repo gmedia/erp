@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests\Reports;
 
+use App\Http\Requests\Reports\Concerns\ForcesBranchScopeOnReportRequest;
 use Illuminate\Validation\Rule;
 
 abstract class AbstractGoodsReceiptReportRequest extends AbstractReportRequest
 {
+    use ForcesBranchScopeOnReportRequest;
+
     protected function goodsReceiptRules(): array
     {
         return array_merge(
@@ -13,6 +16,7 @@ abstract class AbstractGoodsReceiptReportRequest extends AbstractReportRequest
             $this->supplierWarehouseProductRules(),
             [
                 'status' => ['nullable', 'string', Rule::in(['draft', 'confirmed', 'cancelled'])],
+                'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             ],
             $this->dateRangeRules(),
             $this->sortByEnumRules([

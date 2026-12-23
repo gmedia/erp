@@ -34,6 +34,18 @@ class InventoryStocktakeExport extends BaseExport
     }
 
     /**
+     * Stocktake tidak punya `company_id`; perusahaannya mengikuti gudang.
+     *
+     * @param  Builder<InventoryStocktake>  $query
+     * @param  array<string, mixed>  $filters
+     */
+    protected function applyCompanyFilter(Builder $query, array $filters): void
+    {
+        $companyId = $filters['company_id'] ?? null;
+        $query->forCompany(is_numeric($companyId) ? (int) $companyId : null);
+    }
+
+    /**
      * @return array<string, callable(mixed): mixed>
      */
     protected function columns(): array

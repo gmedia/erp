@@ -2,14 +2,19 @@
 
 namespace App\Http\Requests\Reports;
 
+use App\Http\Requests\Reports\Concerns\ForcesBranchScopeOnReportRequest;
+
 abstract class AbstractCustomerStatementReportRequest extends AbstractReportRequest
 {
+    use ForcesBranchScopeOnReportRequest;
+
     protected function customerStatementRules(): array
     {
         return array_merge(
             $this->searchRules(),
             [
                 'customer_id' => ['nullable', 'integer', 'exists:customers,id'],
+                'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             ],
             $this->dateRangeRules(),
             $this->sortByEnumRules([

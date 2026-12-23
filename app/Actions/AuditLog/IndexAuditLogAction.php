@@ -3,7 +3,11 @@
 namespace App\Actions\AuditLog;
 
 use App\Actions\Concerns\InteractsWithAuditTrailIndex;
+use App\Domain\Company\CompanyScopeResolver;
 use App\Http\Requests\AuditLogs\IndexAuditLogRequest;
+use App\Models\PortalAccount;
+use App\Models\User;
+use App\Support\Company\UserCompanyQueryScope;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -13,9 +17,10 @@ class IndexAuditLogAction
 {
     use InteractsWithAuditTrailIndex;
 
-    public function execute(IndexAuditLogRequest $request): LengthAwarePaginator|Collection
+    public function execute(IndexAuditLogRequest $request, ?int $companyId = null): LengthAwarePaginator|Collection
     {
         $query = Activity::query()->with('causer');
+        $this->limitToCompany($query, $companyId);
 
         $this->applyCreatedAtDateRange($request, $query);
 
@@ -65,5 +70,35 @@ class IndexAuditLogAction
         );
 
         return $this->exportOrPaginate($request, $query);
+    }
+
+    /**
+     * Baris milik perusahaan pelakunya: user, atau akun portal pelanggan/vendor. Baris tanpa pelaku, termasuk yang
+     * akunnya sudah dihapus, milik perusahaan default.
+     *
+     * @param  Builder<Activity>  $query
+     */
+    private function limitToCompany(Builder $query, ?int $companyId): void
+    {
+        if ($companyId === null) {
+            return;
+        }
+
+        $query->where(function (Builder $scope) use ($companyId): void {
+            // Tipe wajib ikut dicocokkan: id akun portal bisa sama dengan id user perusahaan lain.
+            $scope->where(fn (Builder $user) => $user
+                ->where('activity_log.causer_type', User::class)
+                ->whereIn('activity_log.causer_id', UserCompanyQueryScope::userIds($companyId)));
+
+            $scope->orWhere(fn (Builder $portal) => $portal
+                ->where('activity_log.causer_type', PortalAccount::class)
+                ->whereIn('activity_log.causer_id', PortalAccount::query()->select('id')->where('company_id', $companyId)));
+
+            if ($companyId === app(CompanyScopeResolver::class)->defaultCompanyId()) {
+                $scope->orWhereNull('activity_log.causer_type')
+                    ->orWhereNotIn('activity_log.causer_type', [User::class, PortalAccount::class])
+                    ->orWhereDoesntHaveMorph('causer', [User::class, PortalAccount::class]);
+            }
+        });
     }
 }

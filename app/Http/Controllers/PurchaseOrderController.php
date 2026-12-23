@@ -18,7 +18,10 @@ use App\Http\Requests\PurchaseOrders\StorePurchaseOrderRequest;
 use App\Http\Requests\PurchaseOrders\UpdatePurchaseOrderRequest;
 use App\Http\Resources\PurchaseOrders\PurchaseOrderCollection;
 use App\Http\Resources\PurchaseOrders\PurchaseOrderResource;
+use App\Models\Product;
 use App\Models\PurchaseOrder;
+use App\Models\PurchaseRequestItem;
+use App\Models\Supplier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -134,5 +137,14 @@ class PurchaseOrderController extends Controller
     protected function resourceRelations(): array
     {
         return ['supplier', 'warehouse', 'approver', 'creator', 'items.product', 'items.unit'];
+    }
+
+    protected function payloadReferences(): array
+    {
+        return [
+            'supplier_id' => Supplier::class,
+            'items.*.product_id' => Product::class,
+            'items.*.purchase_request_item_id' => PurchaseRequestItem::class,
+        ];
     }
 }

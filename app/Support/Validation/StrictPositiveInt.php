@@ -9,8 +9,8 @@ use Closure;
  *
  * - `rule()` (validasi): hanya int > 0 atau string digit polos `[1-9]\d{0,17}`; menolak `"+2"`, `2.0`, `true`,
  *   array, dan notasi ilmiah SEBELUM aturan `exists`.
- * - `coerce()` (guard cakupan perusahaan): kebalikannya, menafsirkan bentuk yang bisa dipaksa DB (`"+2"`, `2.0`,
- *   `true`) menjadi id agar rujukan lintas perusahaan ditolak 403 sebelum validasi.
+ * - `coerce()` (guard cakupan perusahaan): kebalikannya, membaca nilai seperti MariaDB membacanya (`"+2"`, `"02"`,
+ *   `"2abc"`, `2.0`, dan `true` cocok dengan sebuah id) agar rujukan lintas perusahaan ditolak 403 sebelum validasi.
  */
 final class StrictPositiveInt
 {
@@ -28,20 +28,8 @@ final class StrictPositiveInt
 
     public static function coerce(mixed $value): ?int
     {
-        if (is_bool($value)) {
-            return $value ? 1 : null;
-        }
+        $id = is_scalar($value) ? (int) $value : 0;
 
-        if (is_int($value)) {
-            return $value > 0 ? $value : null;
-        }
-
-        $number = is_string($value) ? filter_var(trim($value), FILTER_VALIDATE_FLOAT) : $value;
-
-        if (is_float($number) && is_finite($number) && floor($number) === $number && $number >= 1 && $number <= 9.0E15) {
-            return (int) $number;
-        }
-
-        return null;
+        return $id > 0 ? $id : null;
     }
 }

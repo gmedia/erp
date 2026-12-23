@@ -56,7 +56,7 @@ beforeEach(function () {
 function matrixFixtures(): array
 {
     return [
-        'report_link' => ['perm' => 'ar_outstanding_report', 'args' => ['report' => 'ar_outstanding']],
+        'report_link' => ['perm' => 'ar_outstanding_report', 'args' => ['slug' => 'ar-outstanding']],
         'search_user_guide' => ['perm' => null, 'args' => ['query' => 'panduan']],
         'my_pending_approvals' => ['perm' => null, 'args' => []],
         'my_vehicle_loans' => ['perm' => 'vehicle_loan', 'args' => []],
@@ -487,9 +487,17 @@ test('semua tool berhasil dipanggil saat Auth::user() null (queue worker)', func
 
     expect(Auth::user())->toBeNull();
 
+    $failures = [];
+
     foreach (matrixFixtures() as $name => $row) {
-        expect(fn () => matrixInvoke($name, $user, $row['args']))->not->toThrow(Throwable::class);
+        try {
+            matrixInvoke($name, $user, $row['args']);
+        } catch (Throwable $e) {
+            $failures[$name] = $e::class . ': ' . $e->getMessage();
+        }
     }
+
+    expect($failures)->toBe([]);
 });
 
 // ---------------------------------------------------------------------------

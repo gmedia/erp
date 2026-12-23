@@ -20,6 +20,7 @@ class VehicleLoanExport extends BaseExport
         ]);
 
         $filters = $this->filters;
+        $this->applyCompanyFilter($query, $filters);
 
         if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);

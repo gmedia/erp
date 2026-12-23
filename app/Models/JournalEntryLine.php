@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Contracts\HasOwningCompany;
+use App\Models\Concerns\DerivesCompanyFromRelation;
 use App\Models\Concerns\LogsFinancialActivity;
 use Database\Factories\JournalEntryLineFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -46,10 +48,10 @@ use Illuminate\Support\Carbon;
  *
  * @mixin \Eloquent
  */
-class JournalEntryLine extends Model
+class JournalEntryLine extends Model implements HasOwningCompany
 {
     /** @use HasFactory<JournalEntryLineFactory> */
-    use HasFactory;
+    use DerivesCompanyFromRelation, HasFactory;
 
     use LogsFinancialActivity;
 
@@ -132,5 +134,10 @@ class JournalEntryLine extends Model
     public function getAmountAttribute(): float
     {
         return $this->debit > 0 ? (float) $this->debit : (float) $this->credit;
+    }
+
+    protected function companyOwnerRelation(): string
+    {
+        return 'journalEntry';
     }
 }

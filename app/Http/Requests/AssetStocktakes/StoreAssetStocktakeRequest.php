@@ -7,7 +7,8 @@ class StoreAssetStocktakeRequest extends AbstractAssetStocktakeRequest
     protected function branchRules(): array
     {
         return [
-            'branch_id' => ['required', 'exists:branches,id'],
+            // Tanpa `integer`, "05" lolos dari pemeriksaan perusahaan padahal MariaDB membacanya sebagai 5.
+            'branch_id' => ['required', 'integer', 'exists:branches,id'],
         ];
     }
 

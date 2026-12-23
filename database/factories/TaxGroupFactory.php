@@ -19,7 +19,9 @@ class TaxGroupFactory extends Factory
     public function definition(): array
     {
         return [
-            'company_id' => Company::factory(),
+            // Perusahaan default seperti BranchFactory; tes lintas perusahaan memberi `company_id` eksplisit.
+            'company_id' => fn (): int => Company::query()->orderByDesc('is_default')->orderBy('id')->value('id')
+                ?? Company::factory()->create()->id,
             'code' => 'TG-' . strtoupper(fake()->unique()->bothify('????##')),
             'name' => 'Kelompok Pajak ' . fake()->unique()->word(),
             'tax_category' => fake()->randomElement(['vat', 'withholding', 'composite']),

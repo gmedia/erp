@@ -2,25 +2,49 @@
 
 namespace App\Http\Controllers\Hr;
 
-use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
+use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Hr\StorePublicHolidayRequest;
 use App\Http\Requests\Hr\UpdatePublicHolidayRequest;
 use App\Http\Resources\Hr\PublicHolidayResource;
 use App\Models\PublicHoliday;
+use App\Support\Company\CompanyQueryScope;
+use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 class PublicHolidayController extends Controller
 {
-    use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
+    use ResolvesCompanyScope;
+
+    /**
+     * Hanya payload yang diperiksa di sini. Libur nasional tersimpan di perusahaan default tetapi berlaku untuk
+     * semua perusahaan, jadi record diperiksa lewat cabangnya, bukan lewat `company_id`.
+     *
+     * @return array<int, array{middleware: Closure, options: array<string, mixed>}>
+     */
+    public function getMiddleware(): array
+    {
+        return [[
+            'middleware' => function (Request $request, Closure $next): Response {
+                if (! $request->isMethodSafe()) {
+                    $this->ensurePayloadInCompanyScope($request, $request->all());
+                }
+
+                return $next($request);
+            },
+            'options' => [],
+        ]];
+    }
 
     public function index(Request $request): JsonResponse
     {
         $allowedBranchId = $this->resolveBranchScope(null);
+        $companyId = $this->activeCompanyId($request);
         $year = is_numeric($request->query('year')) ? (int) $request->query('year') : null;
         $search = $request->query('search');
         $perPage = min(max((int) $request->query('per_page', 15), 1), 100);
@@ -28,10 +52,11 @@ class PublicHolidayController extends Controller
         $query = PublicHoliday::query()->with('branch')
             ->when($year !== null, fn ($q) => $q->whereYear('holiday_date', $year))
             ->when(is_string($search) && $search !== '', fn ($q) => $q->where('name', 'like', "%{$search}%"))
-            ->when($allowedBranchId !== null, function ($q) use ($allowedBranchId) {
-                // Cabang sendiri + libur nasional (branch_id null) yang berlaku untuk semua cabang.
-                $q->where(fn ($inner) => $inner->whereNull('branch_id')->orWhere('branch_id', $allowedBranchId));
-            })
+            // Libur nasional (branch_id null) berlaku untuk semua cabang dan perusahaan.
+            ->where(fn ($q) => $q->whereNull('branch_id')->orWhereHas('branch', function ($branch) use ($allowedBranchId, $companyId) {
+                CompanyQueryScope::apply($branch, $companyId);
+                $branch->when($allowedBranchId !== null, fn ($own) => $own->whereKey($allowedBranchId));
+            }))
             ->orderBy('holiday_date');
 
         return PublicHolidayResource::collection($query->paginate($perPage))->response();
@@ -50,6 +75,10 @@ class PublicHolidayController extends Controller
         $validated['branch_id'] = $validated['branch_id'] ?? null;
         $validated['is_national'] = $validated['branch_id'] === null;
         $this->ensureHolidayBranchWritable($validated['branch_id'], $this->resolveBranchScope(null));
+
+        if ($validated['branch_id'] !== null) {
+            $validated['company_id'] = $this->activeCompanyId($request);
+        }
 
         $holiday = PublicHoliday::query()->create($validated);
 
@@ -71,6 +100,10 @@ class PublicHolidayController extends Controller
 
         $effectiveBranchId = array_key_exists('branch_id', $validated) ? $validated['branch_id'] : $publicHoliday->branch_id;
         $validated['is_national'] = $effectiveBranchId === null;
+
+        if ($effectiveBranchId !== null) {
+            $validated['company_id'] = $this->activeCompanyId($request);
+        }
 
         $publicHoliday->update($validated);
 
@@ -130,7 +163,7 @@ class PublicHolidayController extends Controller
             return;
         }
 
-        $this->ensureRecordInAllowedBranch($publicHoliday->branch_id, $this->resolveBranchScope(null));
+        $this->abortUnlessBranchInScope($publicHoliday->branch_id);
     }
 
     /**
@@ -146,6 +179,6 @@ class PublicHolidayController extends Controller
             return;
         }
 
-        $this->ensureRecordInAllowedBranch($publicHoliday->branch_id, $allowedBranchId);
+        $this->abortUnlessBranchInScope($publicHoliday->branch_id);
     }
 }

@@ -4,12 +4,13 @@ namespace App\Actions\PipelineDashboard;
 
 use App\Models\Pipeline;
 use App\Models\PipelineEntityState;
+use App\Support\Company\DocumentCompanyQueryScope;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class GetPipelineDashboardDataAction
 {
-    public function execute(array $filters): array
+    public function execute(array $filters, ?int $companyId = null): array
     {
         $pipelineId = $filters['pipeline_id'] ?? null;
         $entityType = $filters['entity_type'] ?? null;
@@ -68,6 +69,8 @@ class GetPipelineDashboardDataAction
             $query->where('branch_id', $branchId);
         }
 
+        DocumentCompanyQueryScope::apply($query, $companyId, 'entity', 'last_transitioned_by');
+
         $aggregatedStateCounts = $query->groupBy('current_state_id')->pluck('count', 'current_state_id');
 
         foreach ($aggregatedStateCounts as $stateId => $count) {
@@ -99,6 +102,8 @@ class GetPipelineDashboardDataAction
         if ($branchId !== null) {
             $staleQuery->where('branch_id', $branchId);
         }
+
+        DocumentCompanyQueryScope::apply($staleQuery, $companyId, 'entity', 'last_transitioned_by');
 
         $staleEntitiesModels = $staleQuery->orderBy('last_transitioned_at', 'asc')
             ->limit(50)

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Budget;
 use App\Models\BudgetLine;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -12,18 +13,22 @@ class BudgetVarianceService
 {
     /**
      * Calculate variance for all lines in a budget.
+     *
+     * Anggaran tidak punya kolom perusahaan maupun cabang, jadi hanya realisasi yang dibatasi ke
+     * $companyId (null = tanpa batasan).
      */
-    public function calculateVariance(Budget $budget): Collection
+    public function calculateVariance(Budget $budget, ?int $companyId = null): Collection
     {
         $budget->loadMissing('lines.account');
 
-        return $budget->lines->map(function (BudgetLine $line) {
+        return $budget->lines->map(function (BudgetLine $line) use ($companyId) {
             $actual = $this->getActualForAccountPeriod(
                 $line->account_id,
                 $line->period_start,
                 $line->period_end,
                 $line->budget->fiscal_year_id,
                 $line->account->type,
+                $companyId,
             );
 
             $allocated = (float) $line->allocated_amount;
@@ -93,13 +98,18 @@ class BudgetVarianceService
         Carbon $periodEnd,
         int $fiscalYearId,
         string $accountType,
+        ?int $companyId,
     ): float {
-        $result = DB::table('journal_entry_lines')
+        $query = DB::table('journal_entry_lines')
             ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
             ->where('journal_entry_lines.account_id', $accountId)
             ->where('journal_entries.fiscal_year_id', $fiscalYearId)
             ->where('journal_entries.status', 'posted')
-            ->whereBetween('journal_entries.entry_date', [$periodStart->format('Y-m-d'), $periodEnd->format('Y-m-d')])
+            ->whereBetween('journal_entries.entry_date', [$periodStart->format('Y-m-d'), $periodEnd->format('Y-m-d')]);
+
+        CompanyQueryScope::applyColumn($query, 'journal_entries.company_id', $companyId);
+
+        $result = $query
             ->selectRaw(
                 'COALESCE(SUM(journal_entry_lines.debit), 0) as total_debit, '
                 . 'COALESCE(SUM(journal_entry_lines.credit), 0) as total_credit',
