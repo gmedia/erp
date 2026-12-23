@@ -9,8 +9,8 @@ use DOMElement;
  *
  * Contoh resmi adalah satu-satunya acuan: nama, urutan, dan tingkatan elemen harus sama persis, tanpa
  * skema buatan sendiri yang dapat menyimpang dari DJP. Isi elemen diperiksa terhadap format kolom
- * templat DJP (petunjuk pengisian Faktur PK, Retur PM, BPPU, BPMP, dan BPA1). Pesan tidak pernah memuat
- * nilai (NPWP/NIK/NITKU).
+ * templat DJP (petunjuk pengisian Faktur PK, Retur PM, Digunggung, BPPU, BPMP, dan BPA1). Pesan tidak
+ * pernah memuat nilai (NPWP/NIK/NITKU).
  */
 final class CoretaxOfficialSampleComparator
 {
@@ -49,8 +49,11 @@ final class CoretaxOfficialSampleComparator
     private const GOODS_OR_SERVICE = '/\A[AB]\z/';
 
     /**
-     * Elemen tanpa entri boleh berisi teks apa pun. `TIN` kosong hanya terjadi pada simulasi tanpa
-     * dokumen; begitu ada dokumen, dataset menolak cabang tanpa NPWP lebih dulu.
+     * Elemen tanpa entri boleh berisi teks apa pun. Kunci `Induk/Elemen` menang atas `Elemen`, untuk nama
+     * yang isinya berbeda antar templat (mis. `TrxCode` Digunggung dan Faktur PK).
+     *
+     * `TIN` kosong hanya terjadi pada simulasi tanpa dokumen; begitu ada dokumen, dataset menolak cabang
+     * tanpa NPWP lebih dulu.
      *
      * @var array<string, string>
      */
@@ -129,6 +132,16 @@ final class CoretaxOfficialSampleComparator
         'ReturnOtherTaxBaseTotal' => self::AMOUNT,
         'ReturnVATTotal' => self::AMOUNT,
         'ReturnSTLGTotal' => self::AMOUNT,
+        'RetailInvoice/TrxCode' => '/\A(Normal|07|08|NoVAT)\z/',
+        'RetailInvoice/BuyerName' => self::FILLED,
+        // Contoh XML dan petunjuk DJP menulis NPWP, sedangkan daftar referensi templat Excel-nya menulis TIN.
+        'BuyerIdOpt' => '/\A(NPWP|TIN|NIK)\z/',
+        'BuyerIdNumber' => self::TIN,
+        'GoodServiceOpt' => self::GOODS_OR_SERVICE,
+        'SerialNo' => self::FILLED,
+        'TransactionDate' => self::DATE,
+        'TaxBaseSellingPrice' => self::AMOUNT,
+        'OtherTaxBaseSellingPrice' => self::AMOUNT,
     ];
 
     /**
@@ -206,7 +219,9 @@ final class CoretaxOfficialSampleComparator
             return [$this->error($element, "{$path}: xsi:nil does not match the official DJP sample.")];
         }
 
-        $format = self::VALUE_FORMATS[$element->nodeName] ?? null;
+        $format = self::VALUE_FORMATS[$element->parentNode?->nodeName . '/' . $element->nodeName]
+            ?? self::VALUE_FORMATS[$element->nodeName]
+            ?? null;
 
         if ($format === null || preg_match($format, $element->textContent) === 1) {
             return [];

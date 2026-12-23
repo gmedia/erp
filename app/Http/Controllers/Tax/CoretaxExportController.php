@@ -189,7 +189,7 @@ class CoretaxExportController extends Controller
     }
 
     /**
-     * Validasi ulang berkas XML batch yang tersimpan terhadap skema XSD Coretax v2026.1.
+     * Validasi ulang berkas XML batch yang tersimpan terhadap contoh resmi DJP.
      *
      * Hanya untuk batch XML yang artefaknya sudah tersimpan di disk privat; batch CSV ditolak 422.
      * Cakupan cabang, isolasi perusahaan (middleware), dan gerbang izin payroll ditegakkan

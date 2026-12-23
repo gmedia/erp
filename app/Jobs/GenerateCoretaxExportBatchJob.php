@@ -93,7 +93,7 @@ class GenerateCoretaxExportBatchJob implements ShouldQueue
 
         $isXml = $this->isXmlType((string) $batch->export_type);
         $content = $isXml
-            ? $xml->render($template, $resolver->exportRows($template, $records), $this->header($batch, $template))
+            ? $xml->render($template, $resolver->exportRows($batch, $template, $records), $this->header($batch, $template))
             : $csv->render($template, $records);
 
         if ($isXml) {

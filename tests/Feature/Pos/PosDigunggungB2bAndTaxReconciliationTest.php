@@ -33,6 +33,7 @@ use App\Models\Warehouse;
 use App\Services\Tax\CoretaxBatchDatasetResolver;
 use App\Services\Tax\CoretaxCsvExporter;
 use App\Services\Tax\CoretaxDigunggungDataset;
+use App\Services\Tax\CoretaxRetailInvoiceTemplate;
 use App\Services\Tax\CoretaxXmlExporter;
 use App\Support\ExportStorage;
 use Database\Seeders\CoretaxExportTemplateSeeder;
@@ -54,7 +55,7 @@ uses(RefreshDatabase::class)->group('pos');
 function pos10World(array $options = []): array
 {
     $company = Company::factory()->create(['name' => 'PT Contoh Ritel Nusantara']);
-    $branch = Branch::factory()->create(['company_id' => $company->id, 'name' => 'Cabang Toko Utama']);
+    $branch = Branch::factory()->create(['company_id' => $company->id, 'name' => 'Cabang Toko Utama', 'npwp_16' => '0999999999999999']);
     $warehouse = Warehouse::factory()->create(['branch_id' => $branch->id]);
 
     $fiscalYear = FiscalYear::query()->firstOrCreate(
@@ -276,22 +277,8 @@ function pos10Batch(array $world, CoretaxExportTemplate $template, bool $simulat
 function pos10DigunggungTemplate(array $world, bool $approved = true): CoretaxExportTemplate
 {
     $template = CoretaxExportTemplate::factory()->create([
+        ...CoretaxRetailInvoiceTemplate::definition(),
         'company_id' => $world['company']->id,
-        'export_type' => CoretaxExportTemplate::TYPE_VAT_DIGUNGGUNG_XML,
-        'xml_namespace' => null,
-        'mapping_config' => [
-            'root_element' => 'DaftarFakturPajakDigunggung',
-            'item_element' => 'FakturPajakDigunggung',
-            'header' => ['schema_version', 'tax_period_month', 'tax_period_year', 'branch_npwp', 'branch_nitku', 'is_simulation'],
-            'fields' => [
-                'KodeAturanPajak' => 'tax_rule_id',
-                'DppBruto' => 'gross_dpp',
-                'PpnBruto' => 'gross_vat',
-                'DppNetto' => 'net_dpp',
-                'PpnNetto' => 'net_vat',
-            ],
-        ],
-        'is_active' => true,
     ]);
 
     $template->forceFill([
@@ -510,7 +497,6 @@ test('B2B standard_tax_invoice menerbitkan Faktur Pajak keluaran dan menautkan p
 test('faktur B2B diekspor ke format resmi DJP dengan harga sebelum PPN dan diskon nota', function (array $rule, array $item, array $expected): void {
     $world = pos10World();
     $world['taxRule']->update($rule);
-    $world['branch']->update(['npwp_16' => '0999999999999999']);
     $order = pos10Order($world, [
         'tax_treatment' => PosOrder::TAX_TREATMENT_STANDARD_TAX_INVOICE,
         'counterparty_name' => 'PT Pembeli Korporat',
@@ -851,8 +837,8 @@ test('POST /api/coretax-exports menerima batch vat_digunggung_xml dan vat_digung
 
     $xml = Storage::disk((string) $xmlBatch->storage_disk)->get((string) $xmlBatch->storage_path);
 
-    expect($xml)->toContain('<FakturPajakDigunggung>')
-        ->and($xml)->toContain('<PpnNetto>11000.00</PpnNetto>');
+    expect($xml)->toContain('<RetailInvoice><TrxCode>Normal</TrxCode>')
+        ->and($xml)->toContain('<VAT>11000</VAT>');
 
     // Gelombang kedua: CSV pada periode yang sama hanya memuat pesanan yang belum diklaim.
     $secondOrder = pos10Order($world);
