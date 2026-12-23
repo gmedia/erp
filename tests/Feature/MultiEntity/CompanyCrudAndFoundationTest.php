@@ -6,6 +6,7 @@ use App\Exceptions\ApiErrorException;
 use App\Models\Account;
 use App\Models\AccountMapping;
 use App\Models\Branch;
+use App\Models\Budget;
 use App\Models\CoaVersion;
 use App\Models\Company;
 use App\Models\Currency;
@@ -672,6 +673,28 @@ describe('Hapus perusahaan: employments dan logo', function () {
 
         expect(Company::query()->whereKey($company->id)->exists())->toBeTrue()
             ->and(Employment::query()->whereKey($employment->id)->exists())->toBeTrue();
+    });
+
+    it('menolak hapus perusahaan yang masih memiliki anggaran dan anggarannya tetap utuh', function () {
+        Sanctum::actingAs(companyUser());
+        Company::factory()->create(['is_default' => true]);
+        $company = Company::factory()->create();
+        $budget = Budget::factory()->create(['company_id' => $company->id]);
+
+        $messages = [
+            'en' => 'This company still has budgets and cannot be deleted.',
+            'id' => 'Perusahaan ini masih memiliki anggaran dan tidak dapat dihapus.',
+        ];
+
+        foreach ($messages as $locale => $message) {
+            deleteJson("/api/companies/{$company->ulid}", [], ['X-Locale' => $locale])
+                ->assertUnprocessable()
+                ->assertJsonPath('error_code', 'company.has_budgets')
+                ->assertJsonPath('message', $message);
+        }
+
+        expect(Company::query()->whereKey($company->id)->exists())->toBeTrue()
+            ->and($budget->fresh()?->company_id)->toBe($company->id);
     });
 
     it('menghapus berkas logo dari storage saat perusahaan dihapus', function () {

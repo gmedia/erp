@@ -15,6 +15,7 @@ use App\Models\AssetDepreciationRun;
 use App\Models\BankReconciliationRule;
 use App\Models\BankStatementImport;
 use App\Models\BomRouting;
+use App\Models\Budget;
 use App\Models\Company;
 use App\Models\ConsolidationElimination;
 use App\Models\ConsolidationRun;
@@ -434,6 +435,11 @@ class CompanyController extends Controller
         // FK asset_depreciation_runs.company_id bersifat RESTRICT: tolak dengan 422 in-use, bukan 500.
         if (AssetDepreciationRun::query()->where('company_id', $company->id)->exists()) {
             throw ApiErrorException::translated(422, 'company.has_depreciation_runs', 'asset_depreciation_runs.company_in_use');
+        }
+
+        // FK budgets.company_id bersifat RESTRICT: tolak dengan 422 in-use, bukan 500.
+        if (Budget::query()->where('company_id', $company->id)->exists()) {
+            throw ApiErrorException::translated(422, 'company.has_budgets', 'company.cannot_delete_has_budgets');
         }
     }
 
