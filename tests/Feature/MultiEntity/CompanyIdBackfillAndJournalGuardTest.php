@@ -469,6 +469,10 @@ describe('Rollback migrasi 000005 dan 000004', function () {
         $mBooks = require database_path('migrations/2027_05_10_000100_create_accounting_books_and_add_book_code_columns.php');
         $mMasterUniques = require database_path('migrations/2027_05_21_000100_scope_master_uniques_per_company.php');
 
+        // Ditandai di awal: file berikutnya selalu migrasi ulang, juga bila pemulihan skema di bawah gagal.
+        RefreshDatabaseState::$migrated = false;
+        $failure = null;
+
         try {
             // Kolom generated `company_scope_key` membaca `company_id`: lepas dulu sebelum `000004` menghapus kolomnya.
             $mMasterUniques->down();
@@ -483,20 +487,26 @@ describe('Rollback migrasi 000005 dan 000004', function () {
 
             expect(Schema::hasColumn('customers', 'company_id'))->toBeTrue()
                 ->and(Schema::hasIndex('period_closings', 'period_closings_company_unique'))->toBeTrue();
-        } finally {
-            if (! Schema::hasColumn('customers', 'company_id')) {
-                $m4->up();
-            }
-            if (! Schema::hasIndex('period_closings', 'period_closings_company_unique')) {
-                $m5->up();
-            }
-            if (! Schema::hasTable('accounting_books')) {
-                $mBooks->up();
-            }
-            if (! Schema::hasColumn('products', 'company_scope_key')) {
-                $mMasterUniques->up();
-            }
-            RefreshDatabaseState::$migrated = false;
+        } catch (Throwable $e) {
+            $failure = $e;
         }
+
+        try {
+            // Semua `up()` idempoten: jalankan semuanya, karena `down()` bisa berhenti di tabel mana pun.
+            foreach ([$m4, $m5, $mBooks, $mMasterUniques] as $migration) {
+                $migration->up();
+            }
+        } catch (Throwable $e) {
+            // Kegagalan rollback lebih dulu terjadi, jadi jangan ditutupi error pemulihan.
+            $failure ??= $e;
+        }
+
+        if ($failure !== null) {
+            throw $failure;
+        }
+
+        expect(Schema::hasIndex('period_closings', 'period_closings_company_book_unique'))->toBeTrue()
+            ->and(Schema::hasIndex('period_closings', 'period_closings_company_unique'))->toBeFalse()
+            ->and(Schema::hasColumn('products', 'company_scope_key'))->toBeTrue();
     });
 });
