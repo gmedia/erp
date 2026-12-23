@@ -9,7 +9,7 @@ use DOMElement;
  *
  * Contoh resmi adalah satu-satunya acuan: nama, urutan, dan tingkatan elemen harus sama persis, tanpa
  * skema buatan sendiri yang dapat menyimpang dari DJP. Isi elemen diperiksa terhadap format kolom
- * templat DJP (petunjuk pengisian Faktur PK dan BPPU). Pesan tidak pernah memuat nilai (NPWP/NIK/NITKU).
+ * templat DJP (petunjuk pengisian Faktur PK, BPPU, dan BPMP). Pesan tidak pernah memuat nilai (NPWP/NIK/NITKU).
  */
 final class CoretaxOfficialSampleComparator
 {
@@ -57,10 +57,14 @@ final class CoretaxOfficialSampleComparator
         'STLG' => self::AMOUNT,
         'TaxPeriodMonth' => '/\A([1-9]|1[0-2])\z/',
         'TaxPeriodYear' => '/\A\d{4}\z/',
+        'CounterpartOpt' => '/\A(Resident|Foreign)\z/',
         'CounterpartTin' => '/\A\d{16}\z/',
+        'StatusTaxExemption' => '/\A(TK|K|HB)\/[0-3]\z/',
+        'Position' => self::FILLED,
         'IDPlaceOfBusinessActivityOfIncomeRecipient' => self::IDTKU,
         'TaxCertificate' => self::FILLED,
         'TaxObjectCode' => '/\A\d{2}-\d{3}-\d{2}\z/',
+        'Gross' => self::AMOUNT,
         'Rate' => '/\A\d+(\.\d{1,4})?\z/',
         'Document' => self::FILLED,
         'DocumentNumber' => self::FILLED,

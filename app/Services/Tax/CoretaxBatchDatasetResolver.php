@@ -26,6 +26,7 @@ class CoretaxBatchDatasetResolver
         private readonly CoretaxDigunggungDataset $digunggung,
         private readonly CoretaxVatOutputDataset $vatOutput,
         private readonly CoretaxBppuDataset $bppu,
+        private readonly CoretaxBpmpDataset $bpmp,
     ) {}
 
     /**
@@ -67,6 +68,7 @@ class CoretaxBatchDatasetResolver
         return match ($template->export_type) {
             CoretaxExportTemplate::TYPE_VAT_OUTPUT_XML => $this->vatOutput->rows($template, $records),
             CoretaxExportTemplate::TYPE_WITHHOLDING_BUPOT_XML => $this->bppu->rows($records),
+            CoretaxExportTemplate::TYPE_BUPOT21_MONTHLY_XML => $this->bpmp->rows($records),
             default => $records,
         };
     }

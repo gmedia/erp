@@ -146,6 +146,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `coretax_export.xml_schema_invalid` | 422 | `POST /api/coretax-exports` (async `GenerateCoretaxExportBatchJob`) | The generated XML failed Coretax schema validation: :summary |
 | `coretax_export.vat_output_incomplete` | 422 | `POST /api/coretax-exports` (async `GenerateCoretaxExportBatchJob`) | Output tax invoices lack data required by the official DJP template (branch NPWP, buyer NPWP/NIK, or goods lines). |
 | `coretax_export.bppu_incomplete` | 422 | `POST /api/coretax-exports` (async `GenerateCoretaxExportBatchJob`) | Withholding slips lack data required by the official DJP BPPU template (branch NPWP, recipient NPWP/NIK, tax object code, supplier bill, or a slip date within the tax period). |
+| `coretax_export.bpmp_incomplete` | 422 | `POST /api/coretax-exports` (async `GenerateCoretaxExportBatchJob`) | Payroll data cannot be written to the official DJP BPMP template (branch NPWP, employee NIK/NPWP, position, intern status, December period, or PPh 21 that differs from the TER rate). |
 | `coretax_export.xml_validation_only` | 422 | `POST /api/coretax-exports/{coretax_export_batch}/validate` | Schema validation is only available for XML export batches. |
 | `coretax_export.artifact_not_ready` | 422 | `POST /api/coretax-exports/{coretax_export_batch}/validate` | The export artifact has not been generated yet. |
 | `tax.pjap_disabled` | 422 | `POST /api/coretax-exports/batches/{coretax_export_batch}/submit-pjap` | PJAP submission is not enabled for this company. |
