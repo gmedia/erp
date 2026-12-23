@@ -113,12 +113,19 @@ class InventoryStocktakeController extends Controller
         $items = $validated['items'] ?? null;
         unset($validated['items']);
 
-        $isCompleting = ($validated['status'] ?? null) === 'completed'
-            && $inventoryStocktake->completed_at === null;
+        $targetStatus = $validated['status'] ?? null;
+
+        // Issue #1959: status ikut diperiksa karena stocktake yang dibuka ulang sebelum perbaikan
+        // ini masih menyimpan completed_at lama.
+        $isCompleting = $targetStatus === 'completed'
+            && ($inventoryStocktake->status !== 'completed' || $inventoryStocktake->completed_at === null);
 
         if ($isCompleting) {
             $validated['completed_by'] = Auth::id();
             $validated['completed_at'] = now()->toIso8601String();
+        } elseif (in_array($targetStatus, ['draft', 'in_progress'], true)) {
+            $validated['completed_by'] = null;
+            $validated['completed_at'] = null;
         }
 
         $this->updateWithSyncedItems(
