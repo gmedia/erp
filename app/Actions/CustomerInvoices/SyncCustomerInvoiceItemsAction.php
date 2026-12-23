@@ -6,12 +6,19 @@ use App\Actions\Concerns\CalculatesTransactionLineTotals;
 use App\Actions\Concerns\RecreatesItems;
 use App\Actions\Concerns\SnapshotsDocumentFx;
 use App\Models\CustomerInvoice;
+use App\Models\CustomerInvoiceItem;
+use App\Support\Validation\StrictPositiveInt;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Arr;
+use Illuminate\Validation\ValidationException;
 
 class SyncCustomerInvoiceItemsAction
 {
     use CalculatesTransactionLineTotals;
     use RecreatesItems;
     use SnapshotsDocumentFx;
+
+    private const SOURCE_LINKS = ['sales_order_item_id', 'delivery_order_item_id'];
 
     public function __construct(
         private readonly SyncCustomerInvoiceTaxLinesAction $syncTaxLines,
@@ -24,6 +31,8 @@ class SyncCustomerInvoiceItemsAction
 
             return;
         }
+
+        $items = $this->withSourceLinks($customerInvoice, $items);
 
         $normalized = $this->recreateItems($customerInvoice->items(), $items, function (array $item): array {
             $quantity = (float) $item['quantity'];
@@ -43,6 +52,8 @@ class SyncCustomerInvoiceItemsAction
                 'discount_percent' => $discountPercent,
                 'tax_percent' => $taxPercent,
                 'line_total' => $lineTotal,
+                'sales_order_item_id' => $item['sales_order_item_id'],
+                'delivery_order_item_id' => $item['delivery_order_item_id'],
                 'notes' => $item['notes'] ?? null,
             ];
         });
@@ -77,6 +88,57 @@ class SyncCustomerInvoiceItemsAction
     public function refreshHeaderFx(CustomerInvoice $customerInvoice, array $changes, bool $currencyChanged): void
     {
         $this->refreshInvoiceLikeFx($customerInvoice, $changes, 'invoice_date', $currencyChanged);
+    }
+
+    /**
+     * Baris draf dibuat ulang setiap disimpan, jadi tautan ke baris pesanan dan surat jalan dibawa dari baris lama.
+     * Tanpa tautan itu, surat jalan yang sama bisa ditagih dua kali (#2006).
+     *
+     * Tautan hanya bisa dipertahankan, tidak bisa dibuat: pasangan yang dikirim harus sudah tersimpan di faktur ini.
+     * Klien yang tidak mengirim field tautan dicocokkan lewat `id` baris; tanpa keduanya, baris dianggap manual.
+     *
+     * @param  array<int, array<string, mixed>>  $items
+     * @return array<int, array<string, mixed>>
+     *
+     * @throws ValidationException 422 bila tautan atau id baris bukan milik faktur ini
+     */
+    private function withSourceLinks(CustomerInvoice $customerInvoice, array $items): array
+    {
+        /** @var EloquentCollection<int, CustomerInvoiceItem> $storedLines */
+        $storedLines = $customerInvoice->items()->get();
+
+        foreach ($items as $index => $item) {
+            $salesOrderItemId = StrictPositiveInt::coerce($item['sales_order_item_id'] ?? null);
+            $deliveryOrderItemId = StrictPositiveInt::coerce($item['delivery_order_item_id'] ?? null);
+            $lineId = Arr::hasAny($item, self::SOURCE_LINKS) ? null : StrictPositiveInt::coerce($item['id'] ?? null);
+
+            if ($salesOrderItemId === null && $deliveryOrderItemId === null && $lineId === null) {
+                $items[$index] = [...$item, ...array_fill_keys(self::SOURCE_LINKS, null)];
+
+                continue;
+            }
+
+            $source = $lineId !== null
+                ? $storedLines->find($lineId)
+                : $storedLines->first(fn (CustomerInvoiceItem $line): bool => $line->sales_order_item_id === $salesOrderItemId
+                    && $line->delivery_order_item_id === $deliveryOrderItemId);
+
+            if ($source === null) {
+                $field = match (true) {
+                    $lineId !== null => 'id',
+                    $storedLines->contains('sales_order_item_id', $salesOrderItemId) => 'delivery_order_item_id',
+                    default => 'sales_order_item_id',
+                };
+
+                throw ValidationException::withMessages([
+                    "items.{$index}.{$field}" => [__('customer_invoices.line_source_mismatch')],
+                ]);
+            }
+
+            $items[$index] = [...$item, ...$source->only(self::SOURCE_LINKS)];
+        }
+
+        return $items;
     }
 
     /**

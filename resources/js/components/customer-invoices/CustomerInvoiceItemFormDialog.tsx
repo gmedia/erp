@@ -14,10 +14,9 @@ import {
 import { ItemPricingFields } from '@/components/common/ItemPricingFields';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useResetFormOnDefaultValues } from '@/hooks/useResetFormOnDefaultValues';
-import { type CustomerInvoiceFormData } from '@/types/customer-invoice';
+import { type CustomerInvoiceItemFormData } from '@/types/customer-invoice';
+import { getCustomerInvoiceItemDefaults } from '@/utils/customer-invoice-item';
 import { customerInvoiceItemSchema } from '@/utils/schemas';
-
-type CustomerInvoiceItemFormData = CustomerInvoiceFormData['items'][number];
 
 interface CustomerInvoiceItemFormDialogProps {
     readonly open: boolean;
@@ -39,39 +38,10 @@ export function CustomerInvoiceItemFormDialog({
             ? fallback
             : translated;
     };
-    const defaultValues = useMemo<CustomerInvoiceItemFormData>(() => {
-        if (!item) {
-            return {
-                product_id: '',
-                product_label: '',
-                account_id: '',
-                account_label: '',
-                unit_id: '',
-                unit_label: '',
-                description: '',
-                quantity: 1,
-                unit_price: 0,
-                discount_percent: 0,
-                tax_percent: 0,
-                notes: '',
-            };
-        }
-
-        return {
-            product_id: item.product_id || '',
-            product_label: item.product_label || '',
-            account_id: item.account_id || '',
-            account_label: item.account_label || '',
-            unit_id: item.unit_id || '',
-            unit_label: item.unit_label || '',
-            description: item.description || '',
-            quantity: Number(item.quantity || 0),
-            unit_price: Number(item.unit_price || 0),
-            discount_percent: Number(item.discount_percent || 0),
-            tax_percent: Number(item.tax_percent || 0),
-            notes: item.notes || '',
-        };
-    }, [item]);
+    const defaultValues = useMemo(
+        () => getCustomerInvoiceItemDefaults(item),
+        [item],
+    );
 
     const form = useForm<
         CustomerInvoiceItemFormData,

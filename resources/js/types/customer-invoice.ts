@@ -23,6 +23,8 @@ export interface CustomerInvoiceItem {
     discount_percent: string;
     tax_percent: string;
     line_total: string;
+    sales_order_item_id?: number | null;
+    delivery_order_item_id?: number | null;
     notes?: string | null;
 }
 
@@ -54,6 +56,23 @@ export interface CustomerInvoice extends BaseEntity {
     items?: CustomerInvoiceItem[];
 }
 
+export interface CustomerInvoiceItemFormData {
+    product_id?: string;
+    product_label?: string;
+    account_id: string;
+    account_label?: string;
+    unit_id?: string;
+    unit_label?: string;
+    description: string;
+    quantity: number;
+    unit_price: number;
+    discount_percent?: number;
+    tax_percent?: number;
+    sales_order_item_id?: string;
+    delivery_order_item_id?: string;
+    notes?: string;
+}
+
 export interface CustomerInvoiceFormData {
     customer_id: string;
     branch_id: string;
@@ -66,20 +85,7 @@ export interface CustomerInvoiceFormData {
     exchange_rate?: string | null;
     status: CustomerInvoiceStatus;
     notes?: string;
-    items: Array<{
-        product_id?: string;
-        product_label?: string;
-        account_id: string;
-        account_label?: string;
-        unit_id?: string;
-        unit_label?: string;
-        description: string;
-        quantity: number;
-        unit_price: number;
-        discount_percent?: number;
-        tax_percent?: number;
-        notes?: string;
-    }>;
+    items: CustomerInvoiceItemFormData[];
 }
 
 export interface CustomerInvoiceFilters {

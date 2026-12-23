@@ -27,6 +27,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read SalesOrderItem|null $salesOrderItem
+ * @property-read DeliveryOrderItem|null $deliveryOrderItem
  * @property-read Account $account
  * @property-read CustomerInvoice $customerInvoice
  * @property-read Product|null $product
@@ -119,6 +120,7 @@ class CustomerInvoiceItem extends Model
     {
         return [
             'sales_order_item_id' => 'integer',
+            'delivery_order_item_id' => 'integer',
             ...$this->decimalCasts([
                 'quantity',
                 'unit_price',

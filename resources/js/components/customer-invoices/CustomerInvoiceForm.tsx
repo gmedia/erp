@@ -23,6 +23,7 @@ import {
     type CustomerInvoice,
     type CustomerInvoiceFormData,
 } from '@/types/customer-invoice';
+import { customerInvoiceItemToFormData } from '@/utils/customer-invoice-item';
 import { toDateInputValue } from '@/utils/date-format';
 import { omitItemDisplayLabels } from '@/utils/entity-form-item';
 import { getRegionalNumberFormatSettings } from '@/utils/number-format';
@@ -86,22 +87,7 @@ const getCustomerInvoiceFormDefaults = (
         exchange_rate: customerInvoice.exchange_rate ?? '',
         status: customerInvoice.status,
         notes: customerInvoice.notes || '',
-        items: (customerInvoice.items || []).length
-            ? (customerInvoice.items || []).map((it) => ({
-                  product_id: it.product_id ? String(it.product_id) : '',
-                  product_label: it.product_name || '',
-                  account_id: it.account_id ? String(it.account_id) : '',
-                  account_label: it.account_name || '',
-                  unit_id: it.unit_id ? String(it.unit_id) : '',
-                  unit_label: it.unit_name || '',
-                  description: it.description || '',
-                  quantity: Number(it.quantity || 0),
-                  unit_price: Number(it.unit_price || 0),
-                  discount_percent: Number(it.discount_percent || 0),
-                  tax_percent: Number(it.tax_percent || 0),
-                  notes: it.notes || '',
-              }))
-            : [],
+        items: (customerInvoice.items || []).map(customerInvoiceItemToFormData),
     };
 };
 

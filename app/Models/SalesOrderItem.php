@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Contracts\HasOwningCompany;
+use App\Models\Concerns\DerivesCompanyFromRelation;
 use Database\Factories\SalesOrderItemFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -54,10 +56,10 @@ use Illuminate\Support\Carbon;
  *
  * @mixin \Eloquent
  */
-class SalesOrderItem extends Model
+class SalesOrderItem extends Model implements HasOwningCompany
 {
     /** @use HasFactory<SalesOrderItemFactory> */
-    use HasFactory;
+    use DerivesCompanyFromRelation, HasFactory;
 
     public const ITEM_TYPE_STOCKABLE = 'stockable';
 
@@ -212,5 +214,10 @@ class SalesOrderItem extends Model
     public function taxDocumentLines(): MorphMany
     {
         return $this->morphMany(TaxDocumentLine::class, 'taxable_item');
+    }
+
+    protected function companyOwnerRelation(): string
+    {
+        return 'salesOrder';
     }
 }

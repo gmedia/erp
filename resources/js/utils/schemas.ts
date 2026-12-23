@@ -1734,6 +1734,8 @@ export const customerInvoiceItemSchema = salesDocumentItemBaseSchema(
     unit_id: z.string().optional(),
     unit_label: z.string().optional(),
     discount_percent: percentField(),
+    sales_order_item_id: z.string().optional(),
+    delivery_order_item_id: z.string().optional(),
 });
 
 export const customerInvoiceFormSchema = z.object({
