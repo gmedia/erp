@@ -23,6 +23,8 @@ export interface SupplierBillItem {
     line_total: string;
     purchase_order_item_id: number | null;
     goods_receipt_item_id: number | null;
+    project_id: number | null;
+    project_task_id: number | null;
     notes?: string | null;
 }
 
@@ -61,6 +63,24 @@ export interface SupplierBill extends BaseEntity {
     items?: SupplierBillItem[];
 }
 
+export interface SupplierBillItemFormData {
+    product_id?: string;
+    product_label?: string;
+    account_id: string;
+    account_label?: string;
+    description: string;
+    quantity: number;
+    unit_price: number;
+    discount_percent?: number;
+    tax_percent?: number;
+    purchase_order_item_id?: string;
+    purchase_order_item_label?: string;
+    goods_receipt_item_id?: string;
+    project_id?: string;
+    project_task_id?: string;
+    notes?: string;
+}
+
 export interface SupplierBillFormData {
     bill_number?: string;
     supplier_id: string;
@@ -78,21 +98,7 @@ export interface SupplierBillFormData {
     exchange_rate?: string | null;
     status: SupplierBillStatus;
     notes?: string;
-    items: Array<{
-        product_id?: string;
-        product_label?: string;
-        account_id: string;
-        account_label?: string;
-        description: string;
-        quantity: number;
-        unit_price: number;
-        discount_percent?: number;
-        tax_percent?: number;
-        purchase_order_item_id?: string;
-        purchase_order_item_label?: string;
-        goods_receipt_item_id?: string;
-        notes?: string;
-    }>;
+    items: SupplierBillItemFormData[];
 }
 
 export interface SupplierBillFilters {

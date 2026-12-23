@@ -47,6 +47,10 @@ import {
 } from '@/utils/number-format';
 import { isPostedDocumentLocked } from '@/utils/posted-document-lock';
 import { supplierBillFormSchema } from '@/utils/schemas';
+import {
+    getSupplierBillItemDefaults,
+    supplierBillItemToFormData,
+} from '@/utils/supplier-bill-item';
 import { SupplierBillItemFormDialog } from './SupplierBillItemFormDialog';
 
 interface SupplierBillFormProps {
@@ -63,22 +67,10 @@ type PurchaseOrderOption = {
     po_number: string;
 };
 
-const createEmptySupplierBillItem =
-    (): SupplierBillFormData['items'][number] => ({
-        product_id: '',
-        product_label: '',
-        account_id: '',
-        account_label: '',
-        description: '',
-        quantity: 1,
-        unit_price: 0,
-        discount_percent: 0,
-        tax_percent: 0,
-        purchase_order_item_id: '',
-        purchase_order_item_label: '',
-        goods_receipt_item_id: '',
-        notes: '',
-    });
+type GoodsReceiptOption = {
+    id: number;
+    gr_number: string | null;
+};
 
 const getSupplierBillFormDefaults = (
     supplierBill?: SupplierBill | null,
@@ -143,29 +135,7 @@ const getSupplierBillFormDefaults = (
         exchange_rate: supplierBill.exchange_rate ?? '',
         status: supplierBill.status,
         notes: supplierBill.notes || '',
-        items: (supplierBill.items || []).length
-            ? (supplierBill.items || []).map((it) => ({
-                  product_id: it.product_id ? String(it.product_id) : '',
-                  product_label: it.product_name || '',
-                  account_id: it.account_id ? String(it.account_id) : '',
-                  account_label: it.account_name || '',
-                  description: it.description || '',
-                  quantity: Number(it.quantity || 0),
-                  unit_price: Number(it.unit_price || 0),
-                  discount_percent: Number(it.discount_percent || 0),
-                  tax_percent: Number(it.tax_percent || 0),
-                  purchase_order_item_id: it.purchase_order_item_id
-                      ? String(it.purchase_order_item_id)
-                      : '',
-                  purchase_order_item_label: it.purchase_order_item_id
-                      ? it.product_name || it.description || ''
-                      : '',
-                  goods_receipt_item_id: it.goods_receipt_item_id
-                      ? String(it.goods_receipt_item_id)
-                      : '',
-                  notes: it.notes || '',
-              }))
-            : [],
+        items: (supplierBill.items || []).map(supplierBillItemToFormData),
     };
 };
 
@@ -337,7 +307,7 @@ export const SupplierBillForm = memo<SupplierBillFormProps>(
                         onItemSelect={handlePurchaseOrderSelect}
                     />
 
-                    <AsyncSelectField
+                    <AsyncSelectField<GoodsReceiptOption>
                         name="goods_receipt_id"
                         label={fl('goods_receipt', 'Goods Receipt')}
                         url="/api/goods-receipts"
@@ -345,6 +315,12 @@ export const SupplierBillForm = memo<SupplierBillFormProps>(
                             'goods_receipt_placeholder',
                             'Select goods receipt',
                         )}
+                        labelFn={(gr) =>
+                            formatItemReference(
+                                gr.gr_number ?? undefined,
+                                String(gr.id),
+                            )
+                        }
                     />
 
                     <InputField
@@ -443,7 +419,7 @@ export const SupplierBillForm = memo<SupplierBillFormProps>(
                                 {fields.map((field, index) => {
                                     const supplierBillItem =
                                         watchedItems?.[index] ??
-                                        createEmptySupplierBillItem();
+                                        getSupplierBillItemDefaults(null);
 
                                     return (
                                         <TableRow key={field.id}>

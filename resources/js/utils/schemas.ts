@@ -1595,6 +1595,28 @@ export const supplierReturnFormSchema = z.object({
 
 export type SupplierReturnFormData = z.infer<typeof supplierReturnFormSchema>;
 
+/** Dipakai form dan dialog baris: field yang tidak terdaftar di sini dibuang Zod saat disimpan. */
+export const supplierBillItemSchema = z.object({
+    product_id: z.string().optional(),
+    product_label: z.string().optional(),
+    account_id: z.string().min(1, {
+        message: 'validation.supplier_bill.account_required',
+    }),
+    account_label: z.string().optional(),
+    description: z.string().min(1, {
+        message: 'validation.supplier_bill.description_required',
+    }),
+    ...linePricingFields({
+        quantity: 'validation.transaction_item_pricing.quantity_gt_zero',
+        unitPrice: 'validation.transaction_item_pricing.unit_price_min_zero',
+    }),
+    purchase_order_item_id: z.string().optional(),
+    purchase_order_item_label: z.string().optional(),
+    goods_receipt_item_id: z.string().optional(),
+    project_id: z.string().optional(),
+    project_task_id: z.string().optional(),
+});
+
 export const supplierBillFormSchema = z.object({
     bill_number: z.string().optional(),
     supplier_id: z
@@ -1627,29 +1649,7 @@ export const supplierBillFormSchema = z.object({
         .min(1, { message: 'validation.supplier_bill.status_required' }),
     notes: z.string().optional(),
     items: z
-        .array(
-            z.object({
-                product_id: z.string().optional(),
-                product_label: z.string().optional(),
-                account_id: z.string().min(1, {
-                    message: 'validation.supplier_bill.account_required',
-                }),
-                account_label: z.string().optional(),
-                description: z.string().min(1, {
-                    message: 'validation.supplier_bill.description_required',
-                }),
-                quantity: z.coerce.number().gt(0, {
-                    message: 'validation.supplier_bill.quantity_gt_zero',
-                }),
-                unit_price: z.coerce.number().min(0),
-                discount_percent: percentField(),
-                tax_percent: percentField(),
-                purchase_order_item_id: z.string().optional(),
-                purchase_order_item_label: z.string().optional(),
-                goods_receipt_item_id: z.string().optional(),
-                notes: z.string().optional(),
-            }),
-        )
+        .array(supplierBillItemSchema)
         .min(1, { message: 'validation.supplier_bill.items_min_one' }),
 });
 
@@ -1856,17 +1856,6 @@ export const creditNoteFormSchema = z.object({
 });
 
 export type CreditNoteFormData = z.infer<typeof creditNoteFormSchema>;
-
-export const transactionItemPricingSchema = {
-    quantity: z.coerce.number().gt(0, {
-        message: 'validation.transaction_item_pricing.quantity_gt_zero',
-    }),
-    unit_price: z.coerce.number().min(0, {
-        message: 'validation.transaction_item_pricing.unit_price_min_zero',
-    }),
-    discount_percent: z.coerce.number().min(0).max(100).optional().default(0),
-    tax_percent: z.coerce.number().min(0).max(100).optional().default(0),
-};
 
 export const budgetLineFormSchema = z.object({
     id: z.number().optional(),
