@@ -8,6 +8,7 @@ use App\Models\Budget;
 use App\Models\Customer;
 use App\Models\CustomerInvoice;
 use App\Models\FiscalYear;
+use App\Support\Company\CompanyQueryScope;
 
 /**
  * Resolves default filter values so report pages can show data on first open
@@ -37,12 +38,12 @@ class GetReportDefaultFiltersAction
      *     }
      * }
      */
-    public function execute(): array
+    public function execute(int $companyId): array
     {
         $fiscalYears = FiscalYear::query()->orderByDesc('start_date')->get();
         $fiscalYear = app(GetPreferredFiscalYearAction::class)->execute($fiscalYears);
 
-        $budget = $this->preferredBudget($fiscalYear?->id);
+        $budget = $this->preferredBudget($companyId, $fiscalYear?->id);
         $account = $this->preferredAccount($fiscalYear?->id);
         $customer = $this->preferredCustomer();
 
@@ -62,10 +63,13 @@ class GetReportDefaultFiltersAction
         ];
     }
 
-    private function preferredBudget(?int $fiscalYearId): ?Budget
+    private function preferredBudget(int $companyId, ?int $fiscalYearId): ?Budget
     {
-        $approved = Budget::query()
-            ->when($fiscalYearId !== null, fn ($query) => $query->where('fiscal_year_id', $fiscalYearId))
+        $budgets = Budget::query()
+            ->when($fiscalYearId !== null, fn ($query) => $query->where('fiscal_year_id', $fiscalYearId));
+        CompanyQueryScope::apply($budgets, $companyId);
+
+        $approved = (clone $budgets)
             ->where('status', 'approved')
             ->orderByDesc('approved_at')
             ->orderByDesc('created_at')
@@ -75,10 +79,7 @@ class GetReportDefaultFiltersAction
             return $approved;
         }
 
-        return Budget::query()
-            ->when($fiscalYearId !== null, fn ($query) => $query->where('fiscal_year_id', $fiscalYearId))
-            ->orderByDesc('created_at')
-            ->first();
+        return $budgets->orderByDesc('created_at')->first();
     }
 
     private function preferredAccount(?int $fiscalYearId): ?Account

@@ -7,6 +7,7 @@ use App\Models\Budget;
 use App\Models\BudgetLine;
 use App\Models\FiscalYear;
 use App\Models\User;
+use App\Support\Company\CompanyQueryScope;
 use App\Support\Demo\DemoCalendar;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
@@ -192,6 +193,7 @@ class BudgetSampleDataSeeder extends Seeder
 
         $budget = Budget::updateOrCreate(
             [
+                'company_id' => Budget::defaultCompanyId(),
                 'fiscal_year_id' => $fiscalYear->id,
                 'name' => $name,
             ],
@@ -261,12 +263,15 @@ class BudgetSampleDataSeeder extends Seeder
 
     private function actualFor(Account $account, Carbon $start, Carbon $end, FiscalYear $fiscalYear): float
     {
-        $row = DB::table('journal_entry_lines as l')
+        $query = DB::table('journal_entry_lines as l')
             ->join('journal_entries as e', 'e.id', '=', 'l.journal_entry_id')
             ->where('l.account_id', $account->id)
             ->where('e.fiscal_year_id', $fiscalYear->id)
             ->where('e.status', 'posted')
-            ->whereBetween('e.entry_date', [$start->toDateString(), $end->toDateString()])
+            ->whereBetween('e.entry_date', [$start->toDateString(), $end->toDateString()]);
+        CompanyQueryScope::applyColumn($query, 'e.company_id', Budget::defaultCompanyId());
+
+        $row = $query
             ->selectRaw('COALESCE(SUM(l.debit), 0) as debit')
             ->selectRaw('COALESCE(SUM(l.credit), 0) as credit')
             ->first();
