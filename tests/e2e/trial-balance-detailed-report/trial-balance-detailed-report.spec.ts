@@ -125,6 +125,11 @@ test.describe('Trial Balance Detailed Report', () => {
             timeout: 30000,
         });
 
+        const defaultYearChip = page.getByTestId(
+            'report-active-filter-fiscal_year_id',
+        );
+        await expect(defaultYearChip).toBeVisible({ timeout: 15000 });
+
         await page.getByRole('button', { name: /filters/i }).click();
         const filtersDialog = page.getByRole('dialog');
         await expect(filtersDialog).toBeVisible();
@@ -132,14 +137,30 @@ test.describe('Trial Balance Detailed Report', () => {
         const fiscalYearTrigger = filtersDialog
             .locator('button[role="combobox"]')
             .first();
+        await expect(fiscalYearTrigger).toHaveText(/\S+/, { timeout: 10000 });
+        await expect(fiscalYearTrigger).not.toHaveText(
+            /Select fiscal year|Pilih tahun fiskal/i,
+        );
+        const currentYear = (await fiscalYearTrigger.innerText()).trim();
+        await expect(defaultYearChip).toContainText(currentYear);
         await fiscalYearTrigger.click({ force: true });
 
-        const option = page
-            .locator(
-                '[role="option"]:visible, ul[aria-busy]:visible button:visible',
-            )
-            .nth(1);
-        await expect(option).toBeVisible({ timeout: 10000 });
+        // Pilih berdasarkan label, bukan posisi: daftar diurutkan dari yang
+        // terbaru dibuat, jadi tahun fiskal dari spec lain menggeser urutannya.
+        // Memilih ulang tahun yang aktif tidak memicu permintaan baru.
+        const options = page.locator(
+            'ul[aria-busy="false"]:visible button:visible',
+        );
+        await expect(options.nth(1)).toBeVisible({ timeout: 10000 });
+        const labels = (await options.allInnerTexts()).map((label) =>
+            label.trim(),
+        );
+        expect(new Set(labels).size).toBeGreaterThanOrEqual(2);
+        const nextIndex = labels.findIndex((label) => label !== currentYear);
+        const nextYear = labels[nextIndex];
+
+        await options.nth(nextIndex).click();
+        await expect(fiscalYearTrigger).toHaveText(nextYear);
 
         const listResponse = page.waitForResponse(
             (r) =>
@@ -148,11 +169,19 @@ test.describe('Trial Balance Detailed Report', () => {
                 r.request().method() === 'GET',
             { timeout: 30000 },
         );
-        await option.click({ force: true });
         await filtersDialog
             .getByRole('button', { name: 'Apply Filters' })
             .click();
         await expectResponseOk(await listResponse);
+        await expect(filtersDialog).toBeHidden();
+
+        // Chip hanya tampil selama filter masih bernilai default, jadi tahun
+        // yang baru diterapkan diperiksa dengan membuka ulang dialog filter.
+        await expect(defaultYearChip).toHaveCount(0);
+        await page.getByTestId('filter-button').click();
+        await expect(fiscalYearTrigger).toHaveText(nextYear, {
+            timeout: 10000,
+        });
     });
 
     test('keeps the last column visible at 1440 and 1920', async ({ page }) => {
