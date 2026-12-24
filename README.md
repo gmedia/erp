@@ -105,7 +105,7 @@ sail artisan ide-helper:models -RW
 | Dokumen | Isi |
 |---------|-----|
 | [CHANGELOG.md](CHANGELOG.md) | Riwayat rilis dan catatan perubahan lengkap |
-| [docs/upgrade/v3.4-to-v3.5.md](docs/upgrade/v3.4-to-v3.5.md) | Panduan upgrade terbaru |
+| [docs/upgrade/v3.5-to-v3.6.md](docs/upgrade/v3.5-to-v3.6.md) | Panduan upgrade terbaru (`v3.6.0`) |
 | [docs/database/IMPLEMENTATION_STATUS.md](docs/database/IMPLEMENTATION_STATUS.md) | Status implementasi dan baseline per modul |
 | [docs/operations/on-premise-production-install.md](docs/operations/on-premise-production-install.md) | Panduan instalasi produksi on-premise |
 | [docs/operations/pilot-go-live-checklist.md](docs/operations/pilot-go-live-checklist.md) | Checklist pilot go-live |

@@ -1,6 +1,6 @@
-# Checklist Pilot Go-Live On-Premise (`v3.5.0`)
+# Checklist Pilot Go-Live On-Premise (`v3.6.0`)
 
-Checklist operasional ringkas untuk instalasi pilot/produksi baru ERP on-premise. Berlaku untuk pilot go-live sejak rilis target `v3.5.0` (status tag mengikuti proses rilis; checklist ini tidak mengandaikan tag sudah tersedia). Jalankan berurutan dan simpan bukti (keluaran perintah, tangkapan layar, atau checksum) di tiket operasi.
+Checklist operasional ringkas untuk instalasi pilot/produksi baru ERP on-premise. Berlaku untuk pilot go-live sejak rilis target `v3.6.0` (status tag mengikuti proses rilis; checklist ini tidak mengandaikan tag sudah tersedia). Jalankan berurutan dan simpan bukti (keluaran perintah, tangkapan layar, atau checksum) di tiket operasi.
 
 > Jangan pernah menyalin isi `.env.production` atau rahasia apa pun ke tiket, log, atau repositori.
 
@@ -8,6 +8,7 @@ Berkas terkait:
 
 - [Instalasi Produksi On-Premise](./on-premise-production-install.md)
 - [Upgrade Rolling dan Rollback On-Premise](./on-premise-upgrade-rollback.md)
+- [Panduan Upgrade v3.5 → v3.6](../upgrade/v3.5-to-v3.6.md)
 - [Panduan Upgrade v3.4 → v3.5](../upgrade/v3.4-to-v3.5.md)
 - [Panduan Upgrade v3.3 → v3.4](../upgrade/v3.3-to-v3.4.md)
 - [Panduan Upgrade v3.2 → v3.3](../upgrade/v3.2-to-v3.3.md)

@@ -7,14 +7,85 @@ Semua perubahan penting pada produk ERP ini dicatat di berkas ini. Format mengik
 
 ## [Unreleased]
 
+## [3.6.0] - 2026-12-24
+
+Rilis minor `v3.6.0` menuntaskan pekerjaan kode Tahap 1 dari rencana [#1951](https://github.com/gmedia/erp/issues/1951) (dasar: perbandingan fitur [#1952](https://github.com/gmedia/erp/issues/1952)): data dipisah per perusahaan dan cabang, enam ekspor XML Coretax mengikuti contoh resmi DJP, PPN/piutang/nota kredit diperbaiki, dan instalasi baru langsung bisa dipakai. Tindak lanjut [#1999](https://github.com/gmedia/erp/issues/1999)–[#2002](https://github.com/gmedia/erp/issues/2002) dan Paket 1A [#2030](https://github.com/gmedia/erp/issues/2030)–[#2033](https://github.com/gmedia/erp/issues/2033) ikut dirilis. **Belum ada uji impor nyata ke portal Coretax**, sehingga syarat lulus Tahap 1 itu masih terbuka.
+
+**Bukan drop-in:** ada `14` migrasi aditif (`373` → `387`) dan pekerjaan operator sebelum dan sesudah upgrade. Ikuti [docs/upgrade/v3.5-to-v3.6.md](./docs/upgrade/v3.5-to-v3.6.md). Issue rilis: [#2038](https://github.com/gmedia/erp/issues/2038).
+
+Baseline empiris `main @ 1f24512de` (`63` commit, `811` berkas, `+38.869 / -4.913` sejak `v3.5.0`): `160` berkas route API, `308` berkas controller, `288` model (`300` berkas termasuk `12` trait), `212` kelas model ber-ULID, `387` migrasi, `136` seeder, `180` factory, `207` entri menu, `635` izin, `302` tabel, `97` panduan pengguna, `224` halaman React, `74` berkas layanan & `26` tool Asisten AI, `1.248` berkas `*Test.php` (`+76`; `10` shard), `24` berkas unit test frontend (`+4`), `336` spec Playwright web aktif CI (`+3`; `7` shard), dan `6` berkas contoh resmi DJP sebagai acuan Coretax (menggantikan `6` XSD buatan sendiri).
+
+### Security
+
+- **Audit dependensi tidak bersih pada tanggal rilis.** `composer audit --locked`: `1` advisory medium pada `spomky-labs/pki-framework` `1.6.4` (`GHSA-p4fv-3wh4-fgcj`, diperbaiki di `1.6.5`). `npm audit`: `4` temuan high dari `domutils` lewat `@capacitor/assets` (dependensi pengembangan); `npm audit --omit=dev` `0 vulnerabilities`. Lockfile tidak berubah dari `v3.5.0`.
+- **Pengelolaan perusahaan dibatasi** ([#1956](https://github.com/gmedia/erp/pull/1956)): tanpa `view_all_companies`, pengguna hanya bisa melihat dan mengubah perusahaannya sendiri, serta tidak bisa menambah atau menghapus perusahaan.
+
+### Added
+
+- **Instalasi baru siap dipakai** ([#1957](https://github.com/gmedia/erp/pull/1957)): `erp:bootstrap-company` mengisi satuan, jenis cuti, tarif BPJS/PPh 21/lembur, komponen gaji, pipeline pembelian, dan alur persetujuan selama masih kosong. Gaji karyawan menjadi komponen Gaji Pokok, akun pendapatan bawaan `41000`, dan Go-Live Readiness bertambah dari `8` menjadi `13` cek.
+- **Anggaran per perusahaan** ([#1966](https://github.com/gmedia/erp/pull/1966)): anggaran, realisasi, laporan varians, dan target Business Health Check memakai perusahaan yang sama.
+- **Isian penyusutan di formulir aset dan templat impor Excel** ([#2026](https://github.com/gmedia/erp/pull/2026)): metode, tanggal mulai, masa manfaat, nilai residu, dan dua akun.
+- **Sel tanggal Excel dan masa manfaat bawaan kategori** ([#2035](https://github.com/gmedia/erp/pull/2035)): impor aset menerima sel tanggal asli dan menolak angka yang bukan tanggal; aset baru memakai masa manfaat kategorinya bila tidak diisi.
+- **Batas upah BPJS Jaminan Pensiun 2026 untuk instalasi lama** ([#2013](https://github.com/gmedia/erp/pull/2013)): Rp11.086.300 sejak 1 Maret 2026. Tarif yang sudah diubah operator tidak disentuh.
+- **Perusahaan pemilik di log audit** ([#2025](https://github.com/gmedia/erp/pull/2025)): kolom `activity_log.company_id` berindeks mempercepat daftar log per perusahaan.
+
 ### Changed
 
-- **Delapan daftar mengikuti cabang pengguna** (issue [#1941](https://github.com/gmedia/erp/issues/1941)): karyawan, faktur pelanggan, nota kredit, tagihan pemasok, permintaan pembelian, jurnal, rekonsiliasi bank, dan mutasi aset. **Sebelum upgrade, beri izin `view_all_branches` kepada staf kantor pusat yang tercatat di satu cabang**; tanpa izin itu mereka hanya melihat cabangnya. Rincian: [docs/upgrade-branch-scoped-lists.md](./docs/upgrade-branch-scoped-lists.md).
+- **Delapan daftar mengikuti cabang pengguna** ([#1981](https://github.com/gmedia/erp/pull/1981), issue [#1941](https://github.com/gmedia/erp/issues/1941)): karyawan, faktur pelanggan, nota kredit, tagihan pemasok, permintaan pembelian, jurnal, rekonsiliasi bank, dan mutasi aset. **Sebelum upgrade, beri izin `view_all_branches` kepada staf kantor pusat yang tercatat di satu cabang**; tanpa izin itu mereka hanya melihat cabangnya. Rincian: [docs/upgrade-branch-scoped-lists.md](./docs/upgrade-branch-scoped-lists.md).
+- **Daftar, ekspor, laporan, formulir, dan riwayat mengikuti perusahaan aktif** ([#1953](https://github.com/gmedia/erp/pull/1953)): rujukan ke data perusahaan lain ditolak dengan `403 company.scope_forbidden`.
+- **Pajak per perusahaan** ([#1984](https://github.com/gmedia/erp/pull/1984)): setiap perusahaan memakai grup dan aturan pajaknya sendiri. Saat upgrade, perusahaan yang sudah punya terminal kasir mendapat grup PPN **nonaktif** supaya harga kasir tidak berubah.
+- **Penyusutan per perusahaan dan saldo menurun ganda** ([#1961](https://github.com/gmedia/erp/pull/1961)): dua perusahaan bisa menghitung bulan yang sama, dan aset dari API atau impor kini ikut disusutkan.
+- **Kode dan email data master unik per perusahaan** ([#1970](https://github.com/gmedia/erp/pull/1970)): produk, aset, pelanggan, pemasok, cabang, dan grup pajak. Kode produk bersama tetap unik untuk semua perusahaan.
+- **Label PSAK mengikuti penomoran 2024** ([#2028](https://github.com/gmedia/erp/pull/2028)): `PSAK 10/72/73` menjadi `PSAK 221/115/116`. Jalankan `PermissionSeeder` agar label izin sewa ikut berubah.
 
 ### Fixed
 
-- **Rujukan dan pencocokan lintas cabang** (issue [#2020](https://github.com/gmedia/erp/issues/2020)): untuk pengguna satu cabang, API penerimaan piutang, pembayaran utang, dan nota kredit menolak (404) faktur atau tagihan cabang lain, dan rekonsiliasi bank hanya menawarkan serta mencocokkan otomatis baris jurnal cabangnya. Pemegang `view_all_branches` dan pengguna tanpa cabang tidak berubah.
-- **Pencocokan manual rekonsiliasi bank lintas cabang** (issue [#2033](https://github.com/gmedia/erp/issues/2033)): untuk pengguna satu cabang, API menolak (404) baris jurnal cabang lain atau tanpa cabang saat mencocokkan item, mengonfirmasi mutasi bank (termasuk usulan yang sudah tersimpan), dan menyimpan item rekonsiliasi. Konfirmasi mutasi dengan baris jurnal perusahaan lain kini 403 `company.scope_forbidden`, sebelumnya 422.
+- **Enam ekspor XML Coretax mengikuti contoh resmi DJP.** Persetujuan U6 setiap templat direset dan ekspor produksi tertahan sampai disetujui ulang:
+  - Faktur Keluaran, Faktur PK v1.4 ([#1954](https://github.com/gmedia/erp/pull/1954)).
+  - Bukti Potong PPh, BPPU ([#1965](https://github.com/gmedia/erp/pull/1965)).
+  - PPh 21 bulanan, BPMP ([#1973](https://github.com/gmedia/erp/pull/1973)).
+  - 1721-A1, BPA1 ([#1980](https://github.com/gmedia/erp/pull/1980)).
+  - Nota Retur, Retur PM v1.1 ([#1987](https://github.com/gmedia/erp/pull/1987)); belum bisa dipakai untuk produksi karena ERP belum bisa mencatat nota retur pembelian.
+  - Digunggung, `RetailInvoiceBulk` ([#1991](https://github.com/gmedia/erp/pull/1991)); baru bisa dibuat lewat API.
+- **PPN, piutang, dan nota kredit.** Dokumen yang sudah diposting tidak dikoreksi otomatis; jalankan audit di panduan upgrade §9:
+  - PPN dokumen penjualan dengan grup `PPN-STD` menjadi 11%, sebelumnya 22% ([#1992](https://github.com/gmedia/erp/pull/1992)).
+  - Mengirim faktur yang sudah diubah membukukan piutang yang benar dan mengisi `amount_due` ([#1996](https://github.com/gmedia/erp/pull/1996)).
+  - Nota kredit yang diubah membukukan kredit piutang yang benar ([#1998](https://github.com/gmedia/erp/pull/1998)).
+  - Faktur pelanggan manual membentuk rincian PPN keluaran dan bisa diekspor ke Coretax ([#2024](https://github.com/gmedia/erp/pull/2024)).
+  - Nilai nota kredit dari retur penjualan dikunci, dan `ppn_output` tidak lagi masuk rincian pajak pembelian ([#2014](https://github.com/gmedia/erp/pull/2014)).
+- **Penagihan penjualan dan proyek:**
+  - Mengubah draf faktur mempertahankan tautan pesanan dan surat jalan ([#2008](https://github.com/gmedia/erp/pull/2008)), serta produk dan satuannya ([#2015](https://github.com/gmedia/erp/pull/2015)).
+  - Menghapus, membatalkan, atau mengurangi draf faktur mengembalikan jumlah tertagih ([#2018](https://github.com/gmedia/erp/pull/2018)) dan milestone-nya ([#2036](https://github.com/gmedia/erp/pull/2036)).
+  - Produk bersama bisa dipakai di pesanan penjualan perusahaan kedua ([#2012](https://github.com/gmedia/erp/pull/2012)).
+  - Nomor dokumen perusahaan kedua tidak lagi bentrok dengan `409` ([#1964](https://github.com/gmedia/erp/pull/1964)).
+- **Batas cabang:**
+  - Rujukan dan pencocokan lintas cabang ([#2022](https://github.com/gmedia/erp/pull/2022), issue [#2020](https://github.com/gmedia/erp/issues/2020)): untuk pengguna satu cabang, API penerimaan piutang, pembayaran utang, dan nota kredit menolak (404) faktur atau tagihan cabang lain, dan rekonsiliasi bank hanya menawarkan serta mencocokkan otomatis baris jurnal cabangnya. Pemegang `view_all_branches` dan pengguna tanpa cabang tidak berubah.
+  - Pencocokan manual rekonsiliasi bank ([#2037](https://github.com/gmedia/erp/pull/2037), issue [#2033](https://github.com/gmedia/erp/issues/2033)): API menolak (404) baris jurnal cabang lain atau tanpa cabang saat mencocokkan item, mengonfirmasi mutasi bank (termasuk usulan yang sudah tersimpan), dan menyimpan item rekonsiliasi. Konfirmasi mutasi dengan baris jurnal perusahaan lain kini 403 `company.scope_forbidden`, sebelumnya 422.
+- **Pembelian:** formulir tagihan pemasok mengirim baris pesanan pembelian ([#1977](https://github.com/gmedia/erp/pull/1977)) dan mempertahankan tag proyek ([#2019](https://github.com/gmedia/erp/pull/2019)); pilihan PO dan penerimaan barang di filter tidak lagi kosong ([#2034](https://github.com/gmedia/erp/pull/2034)).
+- **Persediaan dan aset:** stock opname yang dibuka lagi membuat draf penyesuaian saat diselesaikan dengan selisih ([#1976](https://github.com/gmedia/erp/pull/1976)); riwayat aset tetap terbaca setelah asetnya dihapus ([#1972](https://github.com/gmedia/erp/pull/1972)).
+- **Daftar, ekspor, laporan, dan log:**
+  - Semua filter dan urutan yang diterima daftar transaksi kini dipakai ([#1962](https://github.com/gmedia/erp/pull/1962)), dan ekspornya memuat baris dan urutan yang sama ([#1967](https://github.com/gmedia/erp/pull/1967)).
+  - Filter tanggal log dengan urutan pengguna ([#1969](https://github.com/gmedia/erp/pull/1969)) dan filter lokasi aset dengan urutan cabang atau induk ([#1974](https://github.com/gmedia/erp/pull/1974)) tidak lagi menjawab `500`.
+  - Pilihan pemasok dan cabang di tiga laporan utang kini terisi ([#1971](https://github.com/gmedia/erp/pull/1971)).
+- **API:** `26` route impor yang selalu menjawab `500` dihapus ([#1963](https://github.com/gmedia/erp/pull/1963)); menghapus perusahaan yang masih punya anggaran dijawab `422` ([#1979](https://github.com/gmedia/erp/pull/1979)).
+- **Tampilan dan bahasa:** perbaikan audit visual ([#1911](https://github.com/gmedia/erp/pull/1911), [#1916](https://github.com/gmedia/erp/pull/1916), [#1919](https://github.com/gmedia/erp/pull/1919), [#1924](https://github.com/gmedia/erp/pull/1924)), keterangan jurnal otomatis EN/ID ([#1927](https://github.com/gmedia/erp/pull/1927)), dan URL menu berawalan garis miring ([#1931](https://github.com/gmedia/erp/pull/1931)).
+
+### Changed / Operations
+
+- **CI:** jumlah shard terpusat di `.github/ci/shards.config.json` ([#1914](https://github.com/gmedia/erp/pull/1914)), Pest paralel dengan slot terisolasi di `fleet-attest.sh` ([#1921](https://github.com/gmedia/erp/pull/1921), [#1926](https://github.com/gmedia/erp/pull/1926)), serta penyesuaian attestation ([#1909](https://github.com/gmedia/erp/pull/1909), [#1918](https://github.com/gmedia/erp/pull/1918)).
+- **Test:** satu test berjalan dari instalasi kosong sampai tutup buku untuk dua perusahaan ([#1989](https://github.com/gmedia/erp/pull/1989)); factory dan test yang gagal acak distabilkan ([#1958](https://github.com/gmedia/erp/pull/1958), [#1975](https://github.com/gmedia/erp/pull/1975), [#1983](https://github.com/gmedia/erp/pull/1983), [#1986](https://github.com/gmedia/erp/pull/1986), [#2029](https://github.com/gmedia/erp/pull/2029)).
+- **Dokumentasi:** `README.md` diringkas ([#1929](https://github.com/gmedia/erp/pull/1929)) dan analisis kompetitif diselaraskan dengan status yang terverifikasi ([#1995](https://github.com/gmedia/erp/pull/1995)).
+- **Android:** `versionCode 21`, `versionName "3.6.0"`; `:capacitor-app` terdaftar di Gradle ([#2034](https://github.com/gmedia/erp/pull/2034)).
+- **Image produksi:** default `APP_IMAGE` pada `docker/compose/docker-compose.prod.yml` (5 service aplikasi) naik ke `ghcr.io/gmedia/erp/app:v3.6.0`; `.env.production.example` memakai placeholder netral `registry.example.com/erp/app:v3.6.0`.
+
+### Upgrade Notes
+
+- **Sebelum upgrade:** beri `view_all_branches` kepada staf kantor pusat, dan buat backup penuh. Jangan memakai `--skip-backup`.
+- **Migrasi:** `14` migrasi aditif `2027_05_17_000100` sampai `2027_05_28_000100`, tanpa tabel, izin, menu, atau kunci `.env` baru.
+- **Sesudah upgrade:** jalankan `PermissionSeeder`, empat audit data hanya-baca (#1992, #1996, #1998, #2024), dan persetujuan U6 ulang untuk enam templat XML Coretax.
+- **Rollback image saja terbatas:** pada kode `v3.5.0` dengan skema baru, pembuatan anggaran, perhitungan penyusutan, dan ekspor XML Coretax gagal. Rollback penuh memerlukan backup sebelum migrasi.
+- **Build aset wajib diulang** (`npm ci && npm run build`).
+- **Panduan lengkap:** [docs/upgrade/v3.5-to-v3.6.md](./docs/upgrade/v3.5-to-v3.6.md).
 
 ## [3.5.0] - 2026-12-22
 
