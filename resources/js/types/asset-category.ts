@@ -4,7 +4,7 @@ export interface AssetCategory extends BaseEntity {
     ulid: string;
     code: string;
     name: string;
-    useful_life_months_default: number;
+    useful_life_months_default: number | null;
 }
 
 export interface AssetCategoryFormData {

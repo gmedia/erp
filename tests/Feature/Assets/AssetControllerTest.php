@@ -255,3 +255,30 @@ test('it returns the depreciation accounts the edit form shows', function () {
     getJson("/api/assets/{$asset->ulid}")->assertOk()
         ->assertJsonPath('data.depreciation_expense_account', $account);
 });
+
+test('it fills the useful life of a new asset from its category unless one is sent', function (?int $categoryDefault, array $fields, ?int $expected) {
+    $response = postJson('/api/assets', [
+        'asset_code' => 'FA-2026-0042',
+        'name' => 'Mesin Fotokopi Kantor',
+        'asset_category_id' => AssetCategory::factory()->create(['useful_life_months_default' => $categoryDefault])->id,
+        'branch_id' => Branch::factory()->create()->id,
+        'purchase_date' => '2026-01-15',
+        'purchase_cost' => 12000000,
+        'currency' => 'IDR',
+        'status' => 'active',
+        'depreciation_method' => 'declining_balance',
+        ...$fields,
+    ])->assertCreated()->assertJsonPath('data.useful_life_months', $expected);
+
+    expect(Asset::query()->findOrFail($response->json('data.id')))
+        ->useful_life_months->toBe($expected)
+        ->depreciation_method->toBe('declining_balance');
+})->with([
+    'left out' => [36, [], 36],
+    'null' => [36, ['useful_life_months' => null], 36],
+    // Form tambah mengirim string kosong untuk kolom yang tidak diisi.
+    'blank' => [36, ['useful_life_months' => ''], 36],
+    'sent' => [36, ['useful_life_months' => 60], 60],
+    'zero means not depreciated' => [36, ['useful_life_months' => 0], 0],
+    'category without a default' => [null, [], null],
+]);

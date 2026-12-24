@@ -17,6 +17,7 @@ import { useTranslation } from '@/contexts/i18n-context';
 
 import { AssetDepreciationFields } from '@/components/assets/AssetDepreciationFields';
 import { Asset } from '@/types/asset';
+import { type AssetCategory } from '@/types/asset-category';
 import { toDateInputValue } from '@/utils/date-format';
 import { getRegionalNumberFormatSettings } from '@/utils/number-format';
 import { AssetFormData, assetFormSchema } from '@/utils/schemas';
@@ -224,6 +225,25 @@ export const AssetForm = memo<AssetFormProps>(function AssetForm({
         prevBranchIdRef.current = branchId;
     }, [branchId, entity, form]);
 
+    // Aset baru mengikuti masa manfaat kategorinya sampai pengguna mengetik angka lain. `isDirty` tidak bisa dipakai:
+    // react-hook-form dapat menandai nilai yang diisi dari sini sebagai dirty saat kolom lain berubah.
+    const categoryUsefulLifeRef = useRef('');
+    const fillUsefulLifeFromCategory = (category: AssetCategory) => {
+        const current = form.getValues('useful_life_months') ?? '';
+
+        if (
+            entity ||
+            (current !== '' && current !== categoryUsefulLifeRef.current)
+        ) {
+            return;
+        }
+
+        categoryUsefulLifeRef.current = String(
+            category.useful_life_months_default ?? '',
+        );
+        form.setValue('useful_life_months', categoryUsefulLifeRef.current);
+    };
+
     const handleFormSubmit = (data: AssetFormData) => {
         onSubmit({
             ...data,
@@ -279,7 +299,7 @@ export const AssetForm = memo<AssetFormProps>(function AssetForm({
                                 'Laptop Dell Latitude',
                             )}
                         />
-                        <AsyncSelectField
+                        <AsyncSelectField<AssetCategory>
                             name="asset_category_id"
                             label={fl('category', 'Category')}
                             url="/api/asset-categories"
@@ -288,6 +308,7 @@ export const AssetForm = memo<AssetFormProps>(function AssetForm({
                                 'Select a category',
                             )}
                             initialLabel={entity?.category?.name}
+                            onItemSelect={fillUsefulLifeFromCategory}
                         />
                         <AsyncSelectField
                             name="asset_model_id"
