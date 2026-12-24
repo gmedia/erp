@@ -1,5 +1,6 @@
 import { Page, expect } from '@playwright/test';
-import { expectResponseOk } from '../helpers';
+import { sendJson } from '../business-flows/helpers';
+import { expectResponseOk, selectAsyncOption } from '../helpers';
 
 export async function pickFirstAsyncOption(page: Page, searchText?: string): Promise<void> {
   const list = page.locator('[role="listbox"]:visible, ul[aria-busy]:visible').last();
@@ -14,6 +15,67 @@ export async function pickFirstAsyncOption(page: Page, searchText?: string): Pro
   await expect(option).toBeVisible({ timeout: 10000 });
   await option.click({ force: true });
   await expect(list).toBeHidden({ timeout: 5000 }).catch(() => null);
+}
+
+export interface AssetMovementFixture {
+  assetName: string;
+  branchName: string;
+  locationName: string;
+}
+
+function uniqueSuffix(): string {
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`.toUpperCase();
+}
+
+/**
+ * Create the asset, destination branch, and location needed by a transfer
+ * movement through the API so the spec never depends on seed rows or on
+ * branches created by other specs.
+ */
+export async function createAssetMovementFixture(page: Page): Promise<AssetMovementFixture> {
+  const suffix = uniqueSuffix();
+  const branchName = `Cabang Mutasi ${suffix}`;
+  const branch = await sendJson(page, 'POST', '/api/branches', {
+    name: branchName,
+  });
+  expect(branch.status, JSON.stringify(branch.json)).toBe(201);
+  const branchId = Number((branch.json.data as { id: number }).id);
+
+  const locationName = `Lokasi Mutasi ${suffix}`;
+  const location = await sendJson(page, 'POST', '/api/asset-locations', {
+    branch_id: branchId,
+    code: `MUT-LOC-${suffix}`,
+    name: locationName,
+  });
+  expect(location.status, JSON.stringify(location.json)).toBe(201);
+  const locationId = Number((location.json.data as { id: number }).id);
+
+  const category = await sendJson(page, 'POST', '/api/asset-categories', {
+    code: `MUT-CAT-${suffix}`,
+    name: `Kategori Mutasi ${suffix}`,
+    useful_life_months_default: 36,
+  });
+  expect(category.status, JSON.stringify(category.json)).toBe(201);
+  const categoryId = Number((category.json.data as { id: number }).id);
+
+  const assetName = `Aset Mutasi ${suffix}`;
+  const asset = await sendJson(page, 'POST', '/api/assets', {
+    asset_code: `MUT-AST-${suffix}`,
+    name: assetName,
+    asset_category_id: categoryId,
+    branch_id: branchId,
+    asset_location_id: locationId,
+    purchase_date: new Date().toISOString().slice(0, 10),
+    purchase_cost: 1500000,
+    currency: 'IDR',
+    status: 'active',
+    depreciation_method: 'straight_line',
+    useful_life_months: 36,
+    salvage_value: 0,
+  });
+  expect(asset.status, JSON.stringify(asset.json)).toBe(201);
+
+  return { assetName, branchName, locationName };
 }
 
 // ---------------------------------------------------
@@ -44,9 +106,17 @@ export async function createAssetMovement(
   await expect(dialog).toBeVisible();
 
   // Select Asset (AsyncSelect)
-  const assetTrigger = dialog.locator('button').filter({ hasText: /Select asset/i });
-  await assetTrigger.click();
-  await pickFirstAsyncOption(page, overrides.asset_id);
+  if (overrides.asset_id) {
+    await selectAsyncOption(
+      page,
+      dialog.getByRole('combobox', { name: 'Asset', exact: true }),
+      overrides.asset_id,
+    );
+  } else {
+    const assetTrigger = dialog.locator('button').filter({ hasText: /Select asset/i });
+    await assetTrigger.click();
+    await pickFirstAsyncOption(page);
+  }
 
   // Select Movement Type (Select)
   // Default is usually 'Transfer'
@@ -66,25 +136,57 @@ export async function createAssetMovement(
   // Handle specific fields based on movement type
   if (targetType.toLowerCase() === 'transfer') {
     // Branch
-    const branchTrigger = dialog.locator('button').filter({ hasText: /Select destination branch/i });
-    await branchTrigger.click();
-    await pickFirstAsyncOption(page, overrides.to_branch_id);
+    if (overrides.to_branch_id) {
+      await selectAsyncOption(
+        page,
+        dialog.getByRole('combobox', { name: 'To Branch', exact: true }),
+        overrides.to_branch_id,
+      );
+    } else {
+      const branchTrigger = dialog.locator('button').filter({ hasText: /Select destination branch/i });
+      await branchTrigger.click();
+      await pickFirstAsyncOption(page);
+    }
 
     // Location
-    const locationTrigger = dialog.locator('button').filter({ hasText: /Select destination location/i });
-    await locationTrigger.click();
-    await pickFirstAsyncOption(page, overrides.to_location_id);
+    if (overrides.to_location_id) {
+      await selectAsyncOption(
+        page,
+        dialog.getByRole('combobox', { name: 'To Location', exact: true }),
+        overrides.to_location_id,
+      );
+    } else {
+      const locationTrigger = dialog.locator('button').filter({ hasText: /Select destination location/i });
+      await locationTrigger.click();
+      await pickFirstAsyncOption(page);
+    }
     await expect(dialog.getByRole('combobox', { name: /To Location/i })).not.toContainText(/Select destination location/i);
   } else if (targetType.toLowerCase() === 'assign') {
     // Department
-    const deptTrigger = dialog.locator('button').filter({ hasText: /Select department/i });
-    await deptTrigger.click();
-    await pickFirstAsyncOption(page, overrides.to_department_id);
+    if (overrides.to_department_id) {
+      await selectAsyncOption(
+        page,
+        dialog.getByRole('combobox', { name: 'To Department', exact: true }),
+        overrides.to_department_id,
+      );
+    } else {
+      const deptTrigger = dialog.locator('button').filter({ hasText: /Select department/i });
+      await deptTrigger.click();
+      await pickFirstAsyncOption(page);
+    }
 
     // Employee
-    const empTrigger = dialog.locator('button').filter({ hasText: /Select employee/i });
-    await empTrigger.click();
-    await pickFirstAsyncOption(page, overrides.to_employee_id);
+    if (overrides.to_employee_id) {
+      await selectAsyncOption(
+        page,
+        dialog.getByRole('combobox', { name: 'To Employee', exact: true }),
+        overrides.to_employee_id,
+      );
+    } else {
+      const empTrigger = dialog.locator('button').filter({ hasText: /Select employee/i });
+      await empTrigger.click();
+      await pickFirstAsyncOption(page);
+    }
   }
 
   const reference = overrides.reference ?? `MOV-${Date.now()}`;
