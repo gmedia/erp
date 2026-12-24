@@ -16,10 +16,15 @@ sandi, dan memeriksa apakah suatu akun sudah terhubung ke karyawan.
 | Melihat daftar dan detail pengguna | `user` |
 | Menambah pengguna baru | `user.edit` |
 | Mengubah nama, email, atau kata sandi | `user.edit` |
+| Mereset 2FA pengguna lain | `user.reset_two_factor` |
 
 Permission `user.edit` juga dipakai untuk menyimpan izin akses karyawan dan menghubungkan akun
 dengan karyawan. Tanpa permission tersebut, tombol **Tambah Pengguna** dan ikon pensil tidak
 ditampilkan.
+
+Permission `user.reset_two_factor` terpisah dari `user.edit` dan tidak diberikan otomatis saat pembaruan.
+Admin hanya bisa memberikan permission yang ia miliki sendiri, jadi setelah pembaruan pengelola server perlu
+memberikannya ke admin pertama.
 
 ## Menu & Navigasi
 
@@ -37,7 +42,7 @@ Tabel menampilkan kolom berikut:
 | **Email** | Alamat email yang dipakai untuk masuk. |
 | **Karyawan** | Nama karyawan yang terhubung, atau **Belum ada karyawan terhubung**. |
 | **Status** | **Terhubung** atau **Belum terhubung**. |
-| **Aksi** | Ikon pensil untuk mengubah pengguna. |
+| **Aksi** | Ikon pensil untuk mengubah pengguna. Menu **⋯** berisi **Reset 2FA** bila tersedia. |
 
 Gunakan kolom pencarian **Cari pengguna...** untuk mencari berdasarkan nama atau email. Pencarian
 berjalan otomatis setelah jeda singkat dan mengembalikan halaman ke halaman pertama. Ubah jumlah
@@ -91,8 +96,28 @@ Setiap pengguna bisa meminta kode dari ponsel, selain kata sandi, saat masuk:
 Lima kode salah membatalkan proses masuk, dan pengguna harus memasukkan kata sandi lagi. Sepuluh kode salah
 mengunci langkah kode untuk akun itu selama 15 menit.
 
-Admin **tidak** bisa mematikan 2FA pengguna lain dari aplikasi. Pengguna yang kehilangan ponsel dan kode
-pemulihannya perlu bantuan pengelola server.
+### Mereset 2FA pengguna lain
+
+Untuk pengguna yang kehilangan ponsel **dan** kode pemulihannya. Pastikan dulu permintaan itu benar dari pemilik
+akun, misalnya lewat telepon atau bertemu langsung.
+
+1. Cari pengguna pada tabel, buka menu **⋯** di kolom **Aksi**, lalu pilih **Reset 2FA**.
+2. Periksa nama pengguna pada dialog, lalu masukkan **kata sandi Anda sendiri**.
+3. Tekan **Reset 2FA**.
+
+Setelah reset:
+
+- 2FA pengguna mati dan kode pemulihannya terhapus. Pengguna masuk dengan kata sandi saja.
+- Pengguna dikeluarkan dari semua perangkat, termasuk ponsel yang hilang.
+- Pengguna menerima notifikasi di aplikasi dan email, dan sebaiknya segera mengaktifkan 2FA lagi.
+- Kejadian tercatat di **Log Keamanan** beserta ID admin yang melakukannya.
+
+Menu ini hanya muncul bila Anda memiliki permission `user.reset_two_factor` dan 2FA pengguna itu aktif. Reset
+ditolak untuk:
+
+- akun Anda sendiri; gunakan **Pengaturan > Autentikasi Dua Faktor**;
+- pengguna yang memegang permission yang tidak Anda miliki; minta admin dengan akses yang setara;
+- pengguna di luar perusahaan aktif Anda.
 
 ## Tanya jawab singkat
 
@@ -110,5 +135,5 @@ Buka **Admin > Izin Akses**, pilih karyawan yang terhubung dengan akun tersebut,
 permission yang diperlukan.
 
 **Apakah perubahan akun tercatat?**
-Pembuatan akun dicatat pada security log. Perubahan data lain dapat ditelusuri melalui audit log
+Pembuatan akun dan reset 2FA dicatat pada security log. Perubahan data lain dapat ditelusuri melalui audit log
 sesuai kebijakan retensi perusahaan.

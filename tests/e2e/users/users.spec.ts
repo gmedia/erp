@@ -229,12 +229,14 @@ test.describe('User Management', () => {
 
 const USER_VIEWER_EMAIL = 'user-viewer@example.com';
 const USER_FULL_EMAIL = 'user-full@example.com';
+const USER_RESET_EMAIL = 'user-reset-2fa@example.com';
+const USER_LOCKED_OUT_EMAIL = 'user-locked-out@example.com';
 const USER_FIXTURE_PASSWORD = 'password';
 
 function ensureUserActionFixtures(): void {
     const php = [
         `$hash = \\Illuminate\\Support\\Facades\\Hash::make('${USER_FIXTURE_PASSWORD}');`,
-        `$perms = \\App\\Models\\Permission::whereIn('name', ['user', 'user.edit'])->get()->keyBy('name');`,
+        `$perms = \\App\\Models\\Permission::whereIn('name', ['user', 'user.edit', 'user.reset_two_factor'])->get()->keyBy('name');`,
         `$make = function (string $email, string $name, array $names) use ($hash, $perms) {`,
         `    $user = \\App\\Models\\User::updateOrCreate(['email' => $email], [`,
         `        'name' => $name, 'password' => $hash, 'email_verified_at' => now(),`,
@@ -247,6 +249,11 @@ function ensureUserActionFixtures(): void {
         `};`,
         `$make('${USER_VIEWER_EMAIL}', 'User Viewer', ['user']);`,
         `$make('${USER_FULL_EMAIL}', 'User Full', ['user', 'user.edit']);`,
+        `$make('${USER_RESET_EMAIL}', 'User Reset', ['user', 'user.reset_two_factor']);`,
+        `$make('${USER_LOCKED_OUT_EMAIL}', 'User Locked Out', []);`,
+        `\\App\\Models\\User::where('email', '${USER_LOCKED_OUT_EMAIL}')->firstOrFail()->forceFill([`,
+        `    'two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP'), 'two_factor_confirmed_at' => now(),`,
+        `])->save();`,
     ].join('\n');
 
     execFileSync(
@@ -297,5 +304,44 @@ test.describe('User action permissions', () => {
         await expect(
             firstRow.getByRole('button', { name: 'Edit User' }),
         ).toBeVisible();
+    });
+
+    test('admin berizin mereset 2FA pengguna setelah memasukkan kata sandinya', async ({
+        page,
+    }) => {
+        await login(page, USER_RESET_EMAIL, USER_FIXTURE_PASSWORD, {
+            requireDashboard: false,
+        });
+        await openUsersPage(page);
+        await searchUsers(page, 'User Locked Out');
+
+        const actions = page
+            .getByTestId('user-row')
+            .filter({ hasText: USER_LOCKED_OUT_EMAIL })
+            .getByRole('button', { name: 'Actions' });
+        await actions.click();
+        await page.getByRole('menuitem', { name: 'Reset 2FA' }).click();
+
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toContainText(
+            'User Locked Out will be signed out everywhere',
+        );
+
+        await dialog.getByLabel('Current password').fill('wrong-password');
+        await dialog.getByRole('button', { name: 'Reset 2FA' }).click();
+        await expect(
+            dialog.getByText('Your password is incorrect.'),
+        ).toBeVisible();
+
+        await dialog.getByLabel('Current password').fill(USER_FIXTURE_PASSWORD);
+        await dialog.getByRole('button', { name: 'Reset 2FA' }).click();
+
+        await expect(
+            page.getByText(
+                "The user's two-factor authentication has been reset.",
+            ),
+        ).toBeVisible();
+        await expect(dialog).toHaveCount(0);
+        await expect(actions).toHaveCount(0);
     });
 });

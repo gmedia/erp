@@ -23,6 +23,7 @@ class UserResource extends JsonResource
             'ulid' => $this->ulid,
             'name' => $this->name,
             'email' => $this->email,
+            'two_factor_enabled' => $this->hasConfirmedTwoFactor(),
             'employee' => $this->whenLoaded('employee', fn () => $this->employee
                 ? [
                     'id' => $this->employee->id,

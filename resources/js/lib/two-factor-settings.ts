@@ -58,3 +58,13 @@ export async function regenerateRecoveryCodes(
 
     return data.recovery_codes;
 }
+
+/** For administrators: turns 2FA off for another user, confirmed with the administrator's own password. */
+export async function resetUserTwoFactor(
+    userUlid: string,
+    currentPassword: string,
+): Promise<void> {
+    await axios.post(`/api/users/${userUlid}/two-factor/reset`, {
+        current_password: currentPassword,
+    });
+}

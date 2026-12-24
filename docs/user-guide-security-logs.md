@@ -17,6 +17,7 @@ Halaman hanya bisa diakses pengguna yang memiliki izin akses **`security_log`**.
 | Perubahan hak akses | Izin akses yang ditambah atau dicabut dari karyawan/pengguna. |
 | Pembuatan akun | Akun pengguna baru dibuat dari data karyawan. |
 | Autentikasi dua faktor diaktifkan / dinonaktifkan | Pengguna mengubah 2FA akunnya sendiri. |
+| Autentikasi dua faktor direset admin | Admin mematikan 2FA pengguna lain dari halaman **Pengguna**. Kolom **Pengguna** berisi pemilik akun; ID admin yang melakukannya ada di kolom metadata pada hasil ekspor (`reset_by_user_id`). |
 
 Kata sandi, token, dan rahasia lain **tidak pernah disimpan** dalam log, dalam bentuk apa pun.
 

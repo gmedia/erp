@@ -947,8 +947,14 @@ Langkah kedua login password. `POST /api/login` untuk akun ber-2FA aktif menjawa
 | `concurrency.conflict` | 409 | `POST /api/login/two-factor/verify` (akun yang sama sedang diverifikasi) | The data is being processed by another user. Reload the page and try again. |
 | `two_factor.already_enabled` | 409 | `POST /api/two-factor`, `POST /api/two-factor/confirm` | Two-factor authentication is already on for this account. |
 | `two_factor.setup_not_started` | 422 | `POST /api/two-factor/confirm` | Start the two-factor setup again to get a new QR code. |
-| `two_factor.not_enabled` | 422 | `POST`/`PUT /api/two-factor/recovery-codes` | Two-factor authentication is not on for this account. |
-| `two_factor.password_required` | 422 | `POST`/`DELETE /api/two-factor`, `POST`/`PUT /api/two-factor/recovery-codes` (akun tanpa kata sandi) | Set a password for this account before managing two-factor authentication. |
+| `two_factor.not_enabled` | 422 | `POST`/`PUT /api/two-factor/recovery-codes`, `POST /api/users/{user}/two-factor/reset` | Two-factor authentication is not on for this account. |
+| `two_factor.password_required` | 422 | `POST`/`DELETE /api/two-factor`, `POST`/`PUT /api/two-factor/recovery-codes`, `POST /api/users/{user}/two-factor/reset` (akun tanpa kata sandi) | Set a password for this account before managing two-factor authentication. |
+| `two_factor.user_not_found` | 404 | `POST /api/users/{user}/two-factor/reset` (tidak ada, atau di luar perusahaan aktif; jawabannya sama) | User not found. |
+| `two_factor.reset_self_forbidden` | 422 | `POST /api/users/{user}/two-factor/reset` (akun sendiri) | You can't reset your own two-factor authentication here. Use Settings > Two-Factor Authentication instead. |
+| `two_factor.reset_escalation_forbidden` | 403 | `POST /api/users/{user}/two-factor/reset` (pengguna memegang izin yang tidak dimiliki admin) | This user has permissions you don't have, so you can't reset their two-factor authentication. |
+| `two_factor.password_invalid` | 422 | `POST /api/users/{user}/two-factor/reset` (kata sandi admin sendiri salah atau kosong) | Your password is incorrect. |
+
+Pemeriksaan `POST /api/users/{user}/two-factor/reset` berurutan: `user_not_found`, `reset_self_forbidden`, `reset_escalation_forbidden`, `password_required`/`password_invalid`, lalu `not_enabled`.
 
 ## Lampiran dokumen (#2075)
 
