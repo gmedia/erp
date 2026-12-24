@@ -31,6 +31,8 @@ class ProjectMilestone extends Model
 {
     use BuildsAttributeCasts, HasFactory, HasPublicUlid, LogsFinancialActivity;
 
+    public const STATUS_ACHIEVED = 'achieved';
+
     public const STATUS_BILLED = 'billed';
 
     /** Status yang boleh diisi lewat API tulis; `billed` hanya lewat alur penagihan. */

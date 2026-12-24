@@ -11,6 +11,7 @@ use App\Models\CustomerInvoiceItem;
 use App\Models\DeliveryOrder;
 use App\Models\DeliveryOrderItem;
 use App\Models\FiscalYear;
+use App\Models\JournalEntry;
 use App\Models\Product;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
@@ -593,6 +594,27 @@ test('faktur yang sudah dijurnal tidak mengubah penagihan pesanan', function () 
     putJson("/api/customer-invoices/{$invoice->ulid}", ['status' => 'cancelled'])->assertOk();
     expect(sourceLinkBilling($source))->toBe($billed);
 });
+
+test('membatalkan faktur yang sudah dijurnal membalik jurnalnya tetapi tidak membuka lagi kuantitas pesanan', function (string $status) {
+    $source = sourceLinkDeliveredOrder($this->branch, $this->fiscalYear, $this->revenue);
+    $invoice = sourceLinkDraft($source);
+    sourceLinkDraft([...$source, 'delivery' => $source['secondDelivery']]);
+    $billed = ['cable' => '10.00', 'connector' => '5.00', 'amount' => '1250000.00', 'status' => SalesOrder::STATUS_COMPLETED];
+
+    putJson("/api/customer-invoices/{$invoice->ulid}", ['status' => 'sent'])->assertOk();
+    putJson("/api/customer-invoices/{$invoice->ulid}", ['status' => $status])->assertOk();
+    putJson("/api/customer-invoices/{$invoice->ulid}", ['status' => $status])->assertUnprocessable();
+
+    // Dua jurnal: posting awal dan satu pembalik, walau pembatalan diminta dua kali.
+    expect(JournalEntry::query()->where('source_type', CustomerInvoice::class)->where('source_id', $invoice->id)->count())->toBe(2)
+        ->and(sourceLinkBilling($source))->toBe($billed);
+
+    postJson("/api/sales-orders/{$source['order']->ulid}/create-invoice", [
+        'delivery_order_id' => $source['delivery']->ulid,
+    ])->assertUnprocessable();
+
+    expect(sourceLinkBilling($source))->toBe($billed);
+})->with(['cancelled', 'void']);
 
 test('faktur yang terkirim di tengah permintaan hapus tidak ikut terhapus', function () {
     $source = sourceLinkDeliveredOrder($this->branch, $this->fiscalYear, $this->revenue);

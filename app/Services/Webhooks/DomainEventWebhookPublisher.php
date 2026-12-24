@@ -90,7 +90,8 @@ class DomainEventWebhookPublisher
                 'customer_invoice_id' => $milestone->customer_invoice_id,
                 'branch_id' => $project->branch_id,
             ],
-            'project.milestone_billed:' . $milestone->ulid,
+            // Milestone bisa ditagih ulang setelah faktur drafnya dihapus atau dibatalkan (#2032): tiap faktur satu kejadian.
+            "project.milestone_billed:{$milestone->ulid}:{$milestone->customer_invoice_id}",
         );
     }
 

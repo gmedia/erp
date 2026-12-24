@@ -9,6 +9,7 @@ use App\Actions\CustomerInvoices\ExportCustomerInvoicesAction;
 use App\Actions\CustomerInvoices\IndexCustomerInvoicesAction;
 use App\Actions\CustomerInvoices\SyncCustomerInvoiceItemsAction;
 use App\Actions\CustomerInvoices\SyncCustomerInvoiceTaxLinesAction;
+use App\Actions\Projects\ReleaseProjectMilestonesFromInvoiceAction;
 use App\Actions\SalesOrders\SyncSalesOrderBillingFromInvoiceAction;
 use App\DTOs\CustomerInvoices\UpdateCustomerInvoiceData;
 use App\Http\Controllers\Concerns\CancelsPostedDocuments;
@@ -110,6 +111,7 @@ class CustomerInvoiceController extends Controller
         PostCustomerInvoiceJournalAction $postJournal,
         ReverseDocumentJournalAction $reverseJournal,
         SyncSalesOrderBillingFromInvoiceAction $syncBilling,
+        ReleaseProjectMilestonesFromInvoiceAction $releaseMilestones,
     ): JsonResponse {
         $this->abortUnlessBranchInScope($customerInvoice->branch_id);
 
@@ -165,9 +167,10 @@ class CustomerInvoiceController extends Controller
 
         // Blocker #2b: header, FX, dan jurnal dalam SATU transaksi agar error 422 tidak menyisakan
         // DB ter-commit sebagian. Urutan: update header -> syncItems ATAU refreshHeaderFx -> postJournal.
-        DB::transaction(function () use ($customerInvoice, $validated, $items, $syncItems, $syncTaxLines, $postJournal, $isNewlySent, $currencyChanged, $syncBilling): void {
+        DB::transaction(function () use ($customerInvoice, $validated, $items, $syncItems, $syncTaxLines, $postJournal, $isNewlySent, $currencyChanged, $syncBilling, $releaseMilestones): void {
             // #2010: baris tertaut yang dikurangi, dibuang, atau dibatalkan mengembalikan kuantitasnya ke pesanan.
-            $syncBilling->execute($customerInvoice, fn () => $this->updateWithSyncedItems(
+            // #2032: draf yang dibatalkan melepas termin proyek yang ditagihnya.
+            $releaseMilestones->execute($customerInvoice, fn () => $syncBilling->execute($customerInvoice, fn () => $this->updateWithSyncedItems(
                 model: $customerInvoice,
                 attributes: $validated,
                 items: $items,
@@ -179,7 +182,7 @@ class CustomerInvoiceController extends Controller
                     $syncItems->execute($customerInvoice, $items);
                 },
                 afterCommit: null,
-            ));
+            )));
 
             // B4 + Blocker #2a: PUT tanpa items (termasuk saat status ikut sent) -> ulang kurs & base_*.
             if ($items === null) {

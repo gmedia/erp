@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\CustomerInvoices\DeleteDraftCustomerInvoiceAction;
 use App\Jobs\DispatchWebhookDeliveryJob;
 use App\Models\ApiKey;
 use App\Models\Branch;
@@ -453,6 +454,14 @@ describe('jembatan event domain -> webhook', function () {
             ->and($delivery->payload['data']['status'])->toBe('billed')
             ->and(WebhookDelivery::query()->where('webhook_endpoint_id', $endpointB->id)->count())->toBe(0)
             ->and(json_encode($delivery->payload))->not->toContain(WB_PII['note']);
+
+        // #2032: setelah drafnya dihapus, tagihan pengganti adalah kejadian baru dengan faktur yang berbeda.
+        $firstInvoiceId = $milestone->refresh()->customer_invoice_id;
+        app(DeleteDraftCustomerInvoiceAction::class)->execute(CustomerInvoice::query()->findOrFail($firstInvoiceId));
+        $secondInvoiceId = postJson("/api/projects/{$project->ulid}/bill", ['invoice_date' => '2026-03-15'])->assertCreated()->json('data.id');
+
+        expect(WebhookDelivery::query()->where('event', 'project.milestone_billed')->orderBy('id')->get()->pluck('payload.data.customer_invoice_id')->all())
+            ->toBe([$firstInvoiceId, $secondInvoiceId]);
     });
 });
 
