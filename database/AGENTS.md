@@ -2,15 +2,15 @@
 
 ## OVERVIEW
 
-373 migrations, 180 factories for 288 models, 135 seeder PHP files. Migrations are append-only after merge. Seeders are idempotent. New module: start from NEW MODULE CHECKLIST in the root `AGENTS.md`.
+388 migrations, 181 factories for 289 models, 137 seeder PHP files. Migrations are append-only after merge. Seeders are idempotent. New module: start from NEW MODULE CHECKLIST in the root `AGENTS.md`.
 
 ## STRUCTURE
 
 ```
 database/
-├── migrations/       # 373 anonymous-class files, dated ahead of the calendar
-├── factories/        # 180, named `{Model}Factory.php`
-└── seeders/          # 94 at top level; most demo ones are `Demo*`, `*DemoSeeder` or `*SampleDataSeeder`
+├── migrations/       # 388 anonymous-class files, dated ahead of the calendar
+├── factories/        # 181, named `{Model}Factory.php`
+└── seeders/          # 96 at top level; most demo ones are `Demo*`, `*DemoSeeder` or `*SampleDataSeeder`
     ├── menus/        # 13 menu drop-ins
     ├── permissions/  # 18 permission drop-ins
     ├── demo/         # 6 demo drop-ins
@@ -50,6 +50,9 @@ database/
 - **Demo values**: dates from `DemoCalendar` (current month plus the 12 before it), never fixed. Branch, warehouse, department, position and product names from `DemoMasterData` constants, never literals.
 - **Other traits** in `Concerns/`: `SeedsApprovalRequests` writes an approval request and its steps for a demo document. `BuildsFxTreasuryDemoData` holds FX, treasury and landed cost helpers. `ReopensDemoPeriodClosings` reopens nothing despite its name; it only maps `run()` to `seedDemoData()`.
 - **Production**: never a full `db:seed`. Current install and upgrade docs seed only `PermissionSeeder` and `MenuSeeder`; `upgrade-onprem.sh` only migrates. Rows that existing installs need go in a migration, and a new menu needs a `MenuSeeder` step in the upgrade guide. Keep `RUN_MIGRATIONS=false`: `true` makes the release image run `migrate --seed`, demo data included.
+- **After an upgrade**: `upgrade-onprem.sh` does neither step below, so list the ones that apply in the upgrade guide.
+  - New or changed built-in permission presets: `php artisan db:seed --class=PermissionPresetSeeder --force`, after `PermissionSeeder`. The migration only creates the tables (#2046).
+  - New permissions: most migrations grant them to nobody, and an admin can only grant what they hold (#2053). List permissions without a holder: `php artisan tinker --execute='dump(App\Models\Permission::doesntHave("employees")->pluck("name")->all());'`. Then grant them explicitly to a trusted admin with `$employee->permissions()->syncWithoutDetaching($ids)`.
 - **Factories**: `definition(): array` returns relations as `Model::factory()`, never hard-coded IDs. Add `@extends Factory<Model>`. Some older files set `'company_id' => 1` or lack the generic; don't copy those.
 
 ### Seeder Data Rules (MANDATORY)
