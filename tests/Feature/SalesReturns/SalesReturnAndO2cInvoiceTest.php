@@ -380,6 +380,33 @@ test('konfirmasi retur menghasilkan StockMovement sales_return dengan kuantitas 
         ->and($confirmed->status)->toBe(SalesReturn::STATUS_CONFIRMED);
 });
 
+/*
+ * #2032: retur terkonfirmasi tidak menurunkan `delivered_quantity`, dan nota kreditnya (belum diterapkan) tidak menahan
+ * pembatalan faktur. Bila pembatalan faktur terjurnal ikut menurunkan `billed_quantity`, barang yang sudah kembali akan
+ * bisa ditagih lagi.
+ */
+test('membatalkan faktur terjurnal setelah retur tidak membuka tagihan atas barang yang sudah kembali', function () {
+    $fiscalYear = sotFiscalYear();
+    $accounts = sotAccounts($fiscalYear);
+    ['invoice' => $invoice, 'order' => $order, 'do' => $do, 'doItem' => $doItem, 'soItem' => $soItem] = sotBilledFromDelivery($fiscalYear, $accounts['revenue'], '10.00');
+    Sanctum::actingAs(createTestUserWithPermissions(['sales_order', 'sales_order.edit', 'customer_invoice', 'customer_invoice.edit']), ['*']);
+
+    putJson("/api/customer-invoices/{$invoice->ulid}", ['status' => 'sent'])->assertOk();
+    $creditNote = CreditNote::query()->findOrFail(sotConfirmedReturn($do, $doItem, '4.00')->credit_note_id);
+
+    expect($creditNote->status)->toBe('confirmed')
+        ->and($creditNote->customer_invoice_id)->toBe($invoice->id)
+        ->and($creditNote->journal_entry_id)->toBeNull()
+        ->and((string) $soItem->refresh()->delivered_quantity)->toBe('10.00');
+
+    putJson("/api/customer-invoices/{$invoice->ulid}", ['status' => 'cancelled'])->assertOk();
+
+    expect((string) $soItem->refresh()->billed_quantity)->toBe('10.00')
+        ->and((string) $order->refresh()->billed_amount)->toBe('1000000.00');
+
+    postJson("/api/sales-orders/{$order->ulid}/create-invoice", ['delivery_order_id' => $do->ulid])->assertUnprocessable();
+});
+
 test('konfirmasi retur membuat CreditNote tertaut (sales_return_id) dan retur mencatat credit_note_id', function () {
     $fiscalYear = sotFiscalYear();
     $accounts = sotAccounts($fiscalYear);

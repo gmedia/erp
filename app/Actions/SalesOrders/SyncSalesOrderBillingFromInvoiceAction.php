@@ -8,6 +8,7 @@ use App\Actions\SalesOrders\Concerns\ResolvesSalesOrderBilledStatus;
 use App\Models\CustomerInvoice;
 use App\Models\CustomerInvoiceItem;
 use App\Models\SalesOrder;
+use App\Models\SalesOrderBillingMilestone;
 use App\Models\SalesOrderItem;
 use App\Support\Database\TransactionRetrier;
 use Closure;
@@ -22,7 +23,12 @@ use Illuminate\Validation\ValidationException;
  * baris faktur. Draf yang disunting sebelum #2006 kehilangan tautannya, jadi hitung ulang akan menganggap kuantitasnya
  * belum ditagih dan membuka tagihan ganda.
  *
- * Urutan kunci sama dengan penagihan: sales_orders, sales_order_items, lalu faktur.
+ * Faktur termin tidak punya baris bertautan: terminnya dilepas utuh saat faktur draf dihapus atau dibatalkan (#2032).
+ *
+ * Faktur yang sudah dijurnal tidak lewat sini saat dibatalkan, dan penagihannya sengaja dibiarkan: retur terkonfirmasi
+ * tidak menurunkan `delivered_quantity`, jadi melepas kuantitasnya akan membuka tagihan atas barang yang sudah kembali.
+ *
+ * Urutan kunci sama dengan penagihan: sales_orders, sales_order_items atau termin, lalu faktur.
  */
 class SyncSalesOrderBillingFromInvoiceAction
 {
@@ -55,12 +61,43 @@ class SyncSalesOrderBillingFromInvoiceAction
             }
 
             $orderLines = $order->items()->with('product')->lockForUpdate()->get();
-            $before = $this->invoicedQuantities($invoice);
+            $milestone = $this->lockInvoicedMilestone($order, $invoice);
+            $current = $this->lockInvoice($invoice);
+            $before = $this->invoicedQuantities($current);
+            $wasDraft = $current?->status === 'draft';
 
             $change();
 
-            $this->applyDifference($order, $orderLines, $before, $this->invoicedQuantities($invoice));
+            $current = $this->lockInvoice($invoice);
+            $this->applyDifference($order, $orderLines, $before, $this->invoicedQuantities($current));
+
+            if ($milestone !== null && $wasDraft && ! $this->isActive($current)) {
+                $this->releaseMilestone($order, $milestone);
+            }
         }, 'concurrency.conflict');
+    }
+
+    private function lockInvoicedMilestone(SalesOrder $order, CustomerInvoice $invoice): ?SalesOrderBillingMilestone
+    {
+        return SalesOrderBillingMilestone::query()
+            ->where('sales_order_id', $order->getKey())
+            ->where('customer_invoice_id', $invoice->getKey())
+            ->where('status', SalesOrderBillingMilestone::STATUS_INVOICED)
+            ->lockForUpdate()
+            ->first();
+    }
+
+    private function lockInvoice(CustomerInvoice $invoice): ?CustomerInvoice
+    {
+        return CustomerInvoice::query()->whereKey($invoice->getKey())->lockForUpdate()->first();
+    }
+
+    /**
+     * @phpstan-assert-if-true CustomerInvoice $invoice
+     */
+    private function isActive(?CustomerInvoice $invoice): bool
+    {
+        return $invoice !== null && ! in_array($invoice->status, self::INACTIVE_INVOICE_STATUSES, true);
     }
 
     /**
@@ -68,18 +105,16 @@ class SyncSalesOrderBillingFromInvoiceAction
      *
      * @return array<int, string>
      */
-    private function invoicedQuantities(CustomerInvoice $invoice): array
+    private function invoicedQuantities(?CustomerInvoice $invoice): array
     {
-        $locked = CustomerInvoice::query()->whereKey($invoice->getKey())->lockForUpdate()->first();
-
-        if ($locked === null || in_array($locked->status, self::INACTIVE_INVOICE_STATUSES, true)) {
+        if (! $this->isActive($invoice)) {
             return [];
         }
 
         $quantities = [];
 
         /** @var CustomerInvoiceItem $line */
-        foreach ($locked->items()->whereNotNull('sales_order_item_id')->lockForUpdate()->get() as $line) {
+        foreach ($invoice->items()->whereNotNull('sales_order_item_id')->lockForUpdate()->get() as $line) {
             $orderLineId = (int) $line->sales_order_item_id;
             $quantities[$orderLineId] = bcadd($quantities[$orderLineId] ?? '0', (string) $line->quantity, self::QUANTITY_SCALE);
         }
@@ -159,6 +194,28 @@ class SyncSalesOrderBillingFromInvoiceAction
     }
 
     /**
+     * Mengembalikan termin ke `pending` dan mengurangi `billed_amount` sebesar nilai termin, yaitu nilai yang
+     * ditambahkan BillSalesOrderMilestoneAction (bukan nilai faktur, yang bisa berubah selagi draf).
+     */
+    private function releaseMilestone(SalesOrder $order, SalesOrderBillingMilestone $milestone): void
+    {
+        $milestone->forceFill([
+            'customer_invoice_id' => null,
+            'status' => SalesOrderBillingMilestone::STATUS_PENDING,
+        ])->save();
+
+        $billedAmount = bcsub((string) $order->billed_amount, (string) $milestone->amount, self::MONEY_SCALE);
+
+        if (bccomp($billedAmount, '0', self::MONEY_SCALE) > 0) {
+            $this->markBilled($order, $billedAmount);
+
+            return;
+        }
+
+        $this->markUnbilled($order);
+    }
+
+    /**
      * Nilai menurut harga pesanan, bukan harga faktur: mengubah harga di draf tidak mengubah berapa bagian pesanan
      * yang sudah ditagih.
      */
@@ -179,17 +236,29 @@ class SyncSalesOrderBillingFromInvoiceAction
         );
 
         if ($stillBilled) {
-            $billedAmount = $this->notNegative($billedAmount);
-            $order->forceFill([
-                'billed_amount' => $billedAmount,
-                'status' => $this->nextBilledStatus($order, $billedAmount),
-            ])->save();
+            $this->markBilled($order, $this->notNegative($billedAmount));
 
             return;
         }
 
         // Tanpa kuantitas tertagih, nilainya pasti nol: sisa pembulatan PPN tidak boleh ikut memblokir tagihan
-        // berikutnya. Status kembali mengikuti pengiriman.
+        // berikutnya.
+        $this->markUnbilled($order);
+    }
+
+    private function markBilled(SalesOrder $order, string $billedAmount): void
+    {
+        $order->forceFill([
+            'billed_amount' => $billedAmount,
+            'status' => $this->nextBilledStatus($order, $billedAmount),
+        ])->save();
+    }
+
+    /**
+     * Pesanan yang tidak lagi punya tagihan: status kembali mengikuti pengiriman.
+     */
+    private function markUnbilled(SalesOrder $order): void
+    {
         $order->forceFill([
             'billed_amount' => '0.00',
             'status' => SalesOrder::STATUS_CONFIRMED,
