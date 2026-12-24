@@ -11,10 +11,12 @@ class SyncEmployeePermissionsAction
 {
     /**
      * Sync permissions for the given employee.
+     *
+     * @param  array<string, mixed>  $context  Keterangan tambahan untuk log keamanan, mis. paket izin asal perubahan.
      */
-    public function execute(Employee $employee, array $permissionIds): void
+    public function execute(Employee $employee, array $permissionIds, array $context = []): void
     {
-        DB::transaction(function () use ($employee, $permissionIds) {
+        DB::transaction(function () use ($employee, $permissionIds, $context) {
             $before = $employee->permissions()->pluck('permissions.id')->map(fn ($id) => (int) $id)->sort()->values();
 
             // sync() expects an array of IDs.
@@ -31,6 +33,7 @@ class SyncEmployeePermissionsAction
                 SecurityLog::EVENT_ROLE_CHANGED,
                 userId: $employee->user_id,
                 metadata: [
+                    ...$context,
                     'employee_id' => $employee->id,
                     'added' => $after->diff($before)->values()->all(),
                     'removed' => $before->diff($after)->values()->all(),

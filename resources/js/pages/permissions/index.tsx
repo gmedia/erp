@@ -1,7 +1,10 @@
 import { PageHeader } from '@/components/common/PageHeader';
+import { ApplyPresetDialog } from '@/components/permissions/ApplyPresetDialog';
 import { EmployeeSelector } from '@/components/permissions/EmployeeSelector';
 import { PermissionManager } from '@/components/permissions/PermissionManager';
+import { PermissionPresetsPanel } from '@/components/permissions/PermissionPresetsPanel';
 import { Card, CardContent } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useEmployeePermissions } from '@/hooks/permissions/useEmployeePermissions';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -9,6 +12,7 @@ import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
 import { BreadcrumbItem } from '@/types';
 import { Permission } from '@/types/permission';
+import { haveSamePermissionIds } from '@/utils/permissionPresets';
 import { useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { FormProvider, useForm } from 'react-hook-form';
@@ -29,9 +33,13 @@ function PermissionsEmptyState() {
 }
 
 export default function PermissionsIndex() {
+    const { t } = useTranslation();
     const { can } = usePermissions();
     const canEdit = can('user.edit');
+    const canViewPresets = can('permission');
+    const canManagePresets = canViewPresets && canEdit;
     const [permissions, setPermissions] = useState<Permission[]>([]);
+    const [applyPresetOpen, setApplyPresetOpen] = useState(false);
 
     useEffect(() => {
         axios
@@ -54,6 +62,7 @@ export default function PermissionsIndex() {
         loading,
         selectedPermissions,
         setSelectedPermissions,
+        savedPermissions,
         fetchPermissions,
         updatePermissions,
     } = useEmployeePermissions();
@@ -65,6 +74,10 @@ export default function PermissionsIndex() {
     });
 
     const selectedEmployeeId = form.watch('employee_id');
+    const savedIds =
+        savedPermissions?.employeeId === selectedEmployeeId
+            ? savedPermissions.ids
+            : null;
 
     useEffect(() => {
         if (selectedEmployeeId) {
@@ -78,6 +91,46 @@ export default function PermissionsIndex() {
         void updatePermissions(selectedEmployeeId, selectedPermissions);
     };
 
+    const handlePresetApplied = () => {
+        setApplyPresetOpen(false);
+        void fetchPermissions(selectedEmployeeId);
+    };
+
+    const employeePermissions = (
+        <div className="grid auto-rows-min gap-4 md:grid-cols-1">
+            <Card>
+                <CardContent className="space-y-6 pt-6">
+                    <div className="max-w-md space-y-4">
+                        <FormProvider {...form}>
+                            <form className="space-y-4">
+                                <EmployeeSelector />
+                            </form>
+                        </FormProvider>
+                    </div>
+
+                    {selectedEmployeeId ? (
+                        <PermissionManager
+                            permissions={permissions}
+                            selectedPermissions={selectedPermissions}
+                            onSelectionChange={setSelectedPermissions}
+                            onSave={handleSave}
+                            loading={loading}
+                            canEdit={canEdit}
+                            onApplyPreset={
+                                canManagePresets
+                                    ? () => setApplyPresetOpen(true)
+                                    : undefined
+                            }
+                            applyPresetDisabled={loading || !savedIds}
+                        />
+                    ) : (
+                        <PermissionsEmptyState />
+                    )}
+                </CardContent>
+            </Card>
+        </div>
+    );
+
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Helmet>
@@ -88,33 +141,43 @@ export default function PermissionsIndex() {
                     title="Permissions"
                     description="Manage system permissions for employees."
                 />
-                <div className="grid auto-rows-min gap-4 md:grid-cols-1">
-                    <Card>
-                        <CardContent className="space-y-6 pt-6">
-                            <div className="max-w-md space-y-4">
-                                <FormProvider {...form}>
-                                    <form className="space-y-4">
-                                        <EmployeeSelector />
-                                    </form>
-                                </FormProvider>
-                            </div>
-
-                            {selectedEmployeeId ? (
-                                <PermissionManager
-                                    permissions={permissions}
-                                    selectedPermissions={selectedPermissions}
-                                    onSelectionChange={setSelectedPermissions}
-                                    onSave={handleSave}
-                                    loading={loading}
-                                    canEdit={canEdit}
-                                />
-                            ) : (
-                                <PermissionsEmptyState />
-                            )}
-                        </CardContent>
-                    </Card>
-                </div>
+                {canViewPresets ? (
+                    <Tabs defaultValue="employees" className="gap-4">
+                        <TabsList>
+                            <TabsTrigger value="employees">
+                                {t('permission_presets.ui.tab_employees')}
+                            </TabsTrigger>
+                            <TabsTrigger value="presets">
+                                {t('permission_presets.ui.tab_presets')}
+                            </TabsTrigger>
+                        </TabsList>
+                        <TabsContent value="employees">
+                            {employeePermissions}
+                        </TabsContent>
+                        <TabsContent value="presets">
+                            <PermissionPresetsPanel
+                                permissions={permissions}
+                                canManage={canManagePresets}
+                            />
+                        </TabsContent>
+                    </Tabs>
+                ) : (
+                    employeePermissions
+                )}
             </div>
+            {canManagePresets && (
+                <ApplyPresetDialog
+                    open={applyPresetOpen}
+                    onOpenChange={setApplyPresetOpen}
+                    employeeUlid={selectedEmployeeId}
+                    currentIds={savedIds ?? []}
+                    hasUnsavedChanges={
+                        !!savedIds &&
+                        !haveSamePermissionIds(savedIds, selectedPermissions)
+                    }
+                    onApplied={handlePresetApplied}
+                />
+            )}
         </AppLayout>
     );
 }

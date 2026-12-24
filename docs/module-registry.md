@@ -719,7 +719,7 @@ Semua modul simple CRUD memiliki konfigurasi E2E yang identik kecuali nama:
   route: /permissions
   api: /api/permissions
   view_type: page
-  note: "Permission management page for role-based access control."
+  note: "Permission management page for role-based access control. Tab paket izin (#2039): /api/permission-presets dan POST /api/employees/{employee}/apply-permission-preset; paket hanya cetakan, izin yang berlaku tetap employee_permission."
   tests:
     - tests/e2e/permissions/permission.spec.ts
 
@@ -1071,7 +1071,7 @@ E2E testing uses Playwright. Tests are organized by module in `tests/e2e/`.
 | 1 | Auth | `auth` | `Feature/Auth/*.php` (3 files) | Sudah di subfolder |
 | 2 | Settings | `settings` | — | Direktori belum ada, test Settings tidak ditemukan |
 | 3 | Dashboard | `dashboard` | `Feature/Dashboard/DashboardTest.php` | — |
-| 4 | Permissions | `permissions` | `Feature/Permissions/PermissionControllerTest.php` | — |
+| 4 | Permissions | `permissions` | `Feature/Permissions/PermissionControllerTest.php`, `PermissionPresetControllerTest.php`, `PermissionPresetSeederTest.php`, `ApplyPermissionPresetTest.php` | — |
 | 5 | Users | `users` | `Feature/Users/UserControllerTest.php` | — |
 | 6 | Reports | `reports` | `Feature/Reports/*.php` (25 files) | Ada legacy + new tests |
 | 7 | Posting Journals | `posting-journals` | `Feature/PostingJournals/PostingJournalTest.php` | — |

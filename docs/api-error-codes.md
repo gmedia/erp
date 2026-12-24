@@ -913,3 +913,11 @@ endpoint final diisi saat modul terkait diimplementasikan.
 | `mes.invalid_gs1_lot` | 422 | TBD (T9C) | The GS1 lot identifier is invalid. |
 | `itgc_audit.archive_not_ready` | 422 | TBD (T9C) | The audit archive is not ready for export. |
 | `itgc_audit.package_not_found` | 404 | TBD (T9C) | The audit package was not found. |
+
+## Paket izin (#2039)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `permission_preset.system_read_only` | 422 | `PUT`/`DELETE /api/permission-presets/{preset}` | Built-in permission presets cannot be changed or deleted. |
+| `permission_preset.empty` | 422 | `POST /api/employees/{employee}/apply-permission-preset` | This permission preset has no permissions and cannot be applied. |
+| `permission_preset.escalation_forbidden` | 403 | `POST /api/employees/{employee}/apply-permission-preset` | You cannot grant :count permission(s) you do not hold yourself: :permissions. |
