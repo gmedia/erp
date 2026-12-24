@@ -257,7 +257,7 @@ A: Daftar Jurnal Posting hanya menampilkan jurnal berstatus draf. Jika jurnal di
 A: Setelah diposting, status jurnal berubah dari draft menjadi posted, saldo akun di buku besar (general ledger) diperbarui, dan kolom posted_at serta posted_by terisi. Jurnal yang sudah diposting tidak lagi muncul di daftar Jurnal Posting.
 
 **Q: Bagaimana cara membatalkan posting yang sudah dilakukan?**
-A: Tidak ada fitur pembatalan posting langsung karena posting bersifat permanen. Untuk mengoreksi jurnal yang sudah diposting, buat jurnal pembalik (reversing entry) di modul Entri Jurnal dengan mereferensikan jurnal asli, lalu posting jurnal pembalik tersebut.
+A: Tidak ada fitur pembatalan posting langsung karena posting bersifat permanen. Untuk mengoreksi jurnal manual yang sudah diposting, buka rinciannya di modul Entri Jurnal lalu klik **Balik Jurnal**. Jurnal pembaliknya langsung diposting.
 
 **Q: Apa tips untuk posting di akhir bulan atau akhir periode?**
 A: Pastikan semua transaksi sudah dicatat sebagai draf sebelum mulai posting, posting secara bertahap per jenis transaksi, dan verifikasi daftar Jurnal Posting kosong sebelum melakukan tutup buku (penutupan periode). Koordinasikan dengan tim akuntansi agar tidak ada jurnal yang tertinggal.

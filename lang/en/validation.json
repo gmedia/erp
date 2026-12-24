@@ -57,6 +57,8 @@
     "validation.intercompany.source_required": "Select the source company.",
     "validation.intercompany.target_required": "Select the target company.",
     "validation.intercompany.type_required": "Select the transaction type.",
+    "validation.journal_entry_reversal.date_before_entry": "The reversal date cannot be earlier than the journal date.",
+    "validation.journal_entry_reversal.reason_max": "The reason may not be longer than 180 characters.",
     "validation.manufacturing.bom_effective_range": "The effective-to date must not be before the effective-from date.",
     "validation.manufacturing.mrp_line_mismatch": "One or more selected lines do not belong to this MRP run.",
     "validation.manufacturing.mrp_warehouse_branch_mismatch": "The selected warehouse does not belong to the selected branch.",

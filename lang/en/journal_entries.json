@@ -1,0 +1,16 @@
+{
+    "journal_entry.already_reversed": "This journal entry has already been reversed by :number.",
+    "journal_entry.not_manual": "Only manual journal entries can be reversed here. Reverse this journal from its source document.",
+    "journal_entry.not_posted": "Only posted journal entries can be reversed.",
+    "journal_entry.reversal_not_reversible": "A reversal journal entry cannot be reversed. Create a new journal entry instead.",
+    "page.journal_entries.reverse.action": "Reverse Journal",
+    "page.journal_entries.reverse.date": "Reversal Date (optional)",
+    "page.journal_entries.reverse.description": "A new journal entry with debit and credit swapped on every line will be posted. {number} itself does not change. This cannot be undone.",
+    "page.journal_entries.reverse.failed": "Failed to reverse the journal entry.",
+    "page.journal_entries.reverse.reason": "Reason (optional)",
+    "page.journal_entries.reverse.reason_placeholder": "e.g., Posted to the wrong account",
+    "page.journal_entries.reverse.reversed_by": "Reversed by",
+    "page.journal_entries.reverse.reverses": "Reversal of",
+    "page.journal_entries.reverse.success": "Reversal journal entry {number} has been posted.",
+    "page.journal_entries.reverse.title": "Reverse Journal Entry"
+}

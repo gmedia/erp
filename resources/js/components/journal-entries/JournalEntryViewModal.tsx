@@ -1,7 +1,9 @@
 import { StatusText } from '@/components/common/StatusBadgeLabel';
 import { ViewModalShell } from '@/components/common/ViewModalShell';
 import { JournalEntryAuditHistory } from '@/components/journal-entries/JournalEntryAuditHistory';
+import { JournalEntryReverseDialog } from '@/components/journal-entries/JournalEntryReverseDialog';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
     Table,
     TableBody,
@@ -12,11 +14,14 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useTranslation } from '@/contexts/i18n-context';
+import { useJournalEntryDetail } from '@/hooks/useJournalEntryReversal';
+import { usePermissions } from '@/hooks/usePermissions';
 import { statusBadgeVariant } from '@/lib/status-badge';
 import { JournalEntry } from '@/types/journal-entry';
 import { formatDateByRegionalSettings } from '@/utils/date-format';
 import { FORMAT_LOCALE } from '@/utils/formatters';
 import { formatCurrencyByRegionalSettings } from '@/utils/number-format';
+import { useState } from 'react';
 
 interface JournalEntryViewModalProps {
     item: JournalEntry | null;
@@ -30,12 +35,29 @@ export function JournalEntryViewModal({
     onClose,
 }: Readonly<JournalEntryViewModalProps>) {
     const { t } = useTranslation();
+    const { can } = usePermissions();
+    const [reverseOpen, setReverseOpen] = useState(false);
+    const { data: detail } = useJournalEntryDetail(item?.ulid, open);
     const tr = (key: string, fallback: string) => {
         const translated = t(key);
         return translated === key ? fallback : translated;
     };
 
     if (!item) return null;
+
+    const entry = detail ?? item;
+    const canReverse =
+        detail?.can_be_reversed === true && can('posting_journal.edit');
+    const linkedEntries = [
+        {
+            labelKey: 'page.journal_entries.reverse.reversed_by',
+            link: entry.reversed_by,
+        },
+        {
+            labelKey: 'page.journal_entries.reverse.reverses',
+            link: entry.reverses,
+        },
+    ];
 
     return (
         <ViewModalShell
@@ -50,6 +72,17 @@ export function JournalEntryViewModal({
                 'View complete details of this journal entry',
             )}
             contentClassName="sm:max-w-7xl"
+            footer={
+                canReverse ? (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setReverseOpen(true)}
+                    >
+                        {t('page.journal_entries.reverse.action')}
+                    </Button>
+                ) : undefined
+            }
         >
             <div className="min-h-0 flex-1 overflow-y-auto sm:pr-4">
                 <div className="space-y-6 py-2">
@@ -58,36 +91,52 @@ export function JournalEntryViewModal({
                             <p className="text-sm font-medium text-muted-foreground">
                                 {tr('column.entry_number', 'Entry Number')}
                             </p>
-                            <p>{item.entry_number}</p>
+                            <p>{entry.entry_number}</p>
                         </div>
                         <div className="min-w-0">
                             <p className="text-sm font-medium text-muted-foreground">
                                 {tr('column.date', 'Date')}
                             </p>
                             <p>
-                                {formatDateByRegionalSettings(item.entry_date)}
+                                {formatDateByRegionalSettings(entry.entry_date)}
                             </p>
                         </div>
                         <div className="min-w-0">
                             <p className="text-sm font-medium text-muted-foreground">
                                 {tr('column.reference', 'Reference')}
                             </p>
-                            <p>{item.reference || '-'}</p>
+                            <p>{entry.reference || '-'}</p>
                         </div>
                         <div className="min-w-0">
                             <p className="text-sm font-medium text-muted-foreground">
                                 {tr('column.status', 'Status')}
                             </p>
-                            <Badge variant={statusBadgeVariant(item.status)}>
-                                <StatusText status={item.status} />
+                            <Badge variant={statusBadgeVariant(entry.status)}>
+                                <StatusText status={entry.status} />
                             </Badge>
                         </div>
                         <div className="min-w-0 sm:col-span-2">
                             <p className="text-sm font-medium text-muted-foreground">
                                 {tr('column.description', 'Description')}
                             </p>
-                            <p>{item.description}</p>
+                            <p>{entry.description}</p>
                         </div>
+                        {linkedEntries.map(({ labelKey, link }) =>
+                            link ? (
+                                <div key={labelKey} className="min-w-0">
+                                    <p className="text-sm font-medium text-muted-foreground">
+                                        {t(labelKey)}
+                                    </p>
+                                    <p>
+                                        {link.entry_number} (
+                                        {formatDateByRegionalSettings(
+                                            link.entry_date,
+                                        )}
+                                        )
+                                    </p>
+                                </div>
+                            ) : null,
+                        )}
                     </div>
 
                     <div className="min-w-0 rounded-md border">
@@ -118,7 +167,7 @@ export function JournalEntryViewModal({
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {item.lines.map((line) => (
+                                {entry.lines.map((line) => (
                                     <TableRow key={line.id}>
                                         <TableCell>
                                             <div>{line.account_code}</div>
@@ -153,13 +202,13 @@ export function JournalEntryViewModal({
                                     <TableCell></TableCell>
                                     <TableCell className="text-right font-bold tabular-nums">
                                         {formatCurrencyByRegionalSettings(
-                                            item.total_debit,
+                                            entry.total_debit,
                                             { locale: FORMAT_LOCALE },
                                         )}
                                     </TableCell>
                                     <TableCell className="text-right font-bold tabular-nums">
                                         {formatCurrencyByRegionalSettings(
-                                            item.total_credit,
+                                            entry.total_credit,
                                             { locale: FORMAT_LOCALE },
                                         )}
                                     </TableCell>
@@ -177,6 +226,13 @@ export function JournalEntryViewModal({
                     </div>
                 </div>
             </div>
+            {detail ? (
+                <JournalEntryReverseDialog
+                    open={reverseOpen}
+                    onOpenChange={setReverseOpen}
+                    entry={detail}
+                />
+            ) : null}
         </ViewModalShell>
     );
 }

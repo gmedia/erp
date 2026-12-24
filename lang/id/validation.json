@@ -57,6 +57,8 @@
     "validation.intercompany.source_required": "Pilih perusahaan sumber.",
     "validation.intercompany.target_required": "Pilih perusahaan target.",
     "validation.intercompany.type_required": "Pilih jenis transaksi.",
+    "validation.journal_entry_reversal.date_before_entry": "Tanggal pembalik tidak boleh sebelum tanggal jurnal.",
+    "validation.journal_entry_reversal.reason_max": "Alasan maksimal 180 karakter.",
     "validation.manufacturing.bom_effective_range": "Tanggal berlaku sampai tidak boleh sebelum tanggal berlaku mulai.",
     "validation.manufacturing.mrp_line_mismatch": "Satu atau lebih baris yang dipilih bukan milik MRP Run ini.",
     "validation.manufacturing.mrp_warehouse_branch_mismatch": "Gudang yang dipilih bukan milik cabang yang dipilih.",

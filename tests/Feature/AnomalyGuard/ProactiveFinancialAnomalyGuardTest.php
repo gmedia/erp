@@ -377,6 +377,13 @@ test('flags off-hours manual journals in WIB while excluding cutover, closing, a
         'posted_at' => Carbon::parse('2026-06-15 23:00:00', 'Asia/Jakarta')->utc(),
     ]);
 
+    // Pembalik jurnal manual juga diposting pengguna, walau `source_type`-nya terisi (#2048).
+    $reversal = anomalyGuardJournal($company, $branch, '15000000.00', [
+        'entry_number' => 'JV-REVERSAL-001',
+        'source_type' => JournalEntry::class,
+        'source_id' => $sundayMidnight->id,
+    ]);
+
     anomalyGuardJournal($company, $branch, '20000000.00', [
         'entry_number' => 'JV-DAY-001',
         'entry_date' => '2026-06-15',
@@ -409,16 +416,16 @@ test('flags off-hours manual journals in WIB while excluding cutover, closing, a
 
     $result = app(ScanFinancialAnomaliesAction::class)->execute($company->id, $branch->id, 30);
 
-    expect($result['created_count'])->toBe(2)
-        ->and($result['open_count'])->toBe(2);
+    expect($result['created_count'])->toBe(3)
+        ->and($result['open_count'])->toBe(3);
 
     $alerts = FinancialAnomalyAlert::query()
         ->where('rule_code', FinancialAnomalyAlert::RULE_OFF_HOURS_MANUAL_JOURNAL)
         ->orderBy('subject_id')
         ->get();
 
-    expect($alerts)->toHaveCount(2)
-        ->and($alerts->pluck('subject_id')->all())->toBe([$sundayMidnight->id, $mondayNight->id])
+    expect($alerts)->toHaveCount(3)
+        ->and($alerts->pluck('subject_id')->all())->toBe([$sundayMidnight->id, $mondayNight->id, $reversal->id])
         ->and($alerts->every(fn (FinancialAnomalyAlert $alert): bool => $alert->severity === FinancialAnomalyAlert::SEVERITY_MEDIUM
             && $alert->subject_type === 'journal_entry'))->toBeTrue();
 

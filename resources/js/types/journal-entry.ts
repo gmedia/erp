@@ -12,6 +12,13 @@ export interface JournalEntryLine {
     department_name?: string | null;
 }
 
+export interface JournalEntryLink {
+    id: number;
+    ulid: string;
+    entry_number: string;
+    entry_date: string;
+}
+
 export interface JournalEntry {
     id: number;
     ulid: string;
@@ -34,6 +41,9 @@ export interface JournalEntry {
     };
     created_at: string;
     updated_at: string;
+    can_be_reversed?: boolean;
+    reversed_by?: JournalEntryLink | null;
+    reverses?: JournalEntryLink | null;
 }
 
 export interface JournalEntryFormData {

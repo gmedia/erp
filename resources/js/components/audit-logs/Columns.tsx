@@ -28,12 +28,14 @@ const EVENT_LABELS: Record<string, string> = {
     created: 'Created',
     updated: 'Updated',
     deleted: 'Deleted',
+    reversed: 'Reversed',
 };
 
 const EVENT_BADGE_CLASS: Record<string, string> = {
     created: 'bg-success-soft text-success',
     updated: 'bg-warning-soft text-warning',
     deleted: 'bg-destructive-soft text-destructive',
+    reversed: 'bg-warning-soft text-warning',
 };
 
 function columnLabel(column: string, fallback: string): TranslatableLabel {

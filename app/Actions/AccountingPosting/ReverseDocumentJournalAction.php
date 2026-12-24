@@ -25,6 +25,8 @@ class ReverseDocumentJournalAction
     /**
      * @param  string|null  $entryDate  Tanggal pembalik; null = hari ini (pembatalan dokumen).
      * @param  string|null  $journalType  Tipe jurnal pembalik; null = 'system'.
+     * @param  string|null  $description  Deskripsi jurnal pembalik; null = dari $label dan $reference.
+     * @param  bool  $keepLineMemos  true = memo baris asli dipakai apa adanya, tanpa awalan "Pembalik:".
      */
     public function execute(
         Model $document,
@@ -34,6 +36,8 @@ class ReverseDocumentJournalAction
         ?string $journalType = null,
         ?int $journalEntryId = null,
         bool $isPeriodClosingEntry = false,
+        ?string $description = null,
+        bool $keepLineMemos = false,
     ): ?JournalEntry {
         $journalEntryId ??= $document->getAttribute('journal_entry_id');
 
@@ -49,6 +53,8 @@ class ReverseDocumentJournalAction
             $entryDate,
             $journalType,
             $isPeriodClosingEntry,
+            $description,
+            $keepLineMemos,
         ): JournalEntry {
             /** @var JournalEntry $original */
             $original = JournalEntry::query()
@@ -70,13 +76,13 @@ class ReverseDocumentJournalAction
                 'project_task_id' => $line->project_task_id,
                 'debit' => (string) $line->credit,
                 'credit' => (string) $line->debit,
-                'memo' => 'Pembalik: ' . ($line->memo ?? $reference),
+                'memo' => $keepLineMemos ? $line->memo : 'Pembalik: ' . ($line->memo ?? $reference),
             ])->all();
 
             return $this->createJournalEntry->execute([
                 'entry_date' => $entryDate ?? now()->format('Y-m-d'),
                 'reference' => $reference,
-                'description' => __('accounting_posting.reversal_description', [
+                'description' => $description ?? __('accounting_posting.reversal_description', [
                     'description' => "{$label} {$reference}",
                 ]),
                 'status' => 'posted',

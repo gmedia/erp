@@ -16,5 +16,10 @@ Route::middleware('permission:journal_entry,true')->group(function () {
 
     Route::delete('journal-entries/{journal_entry}', [JournalEntryController::class, 'destroy'])
         ->middleware('permission:journal_entry.delete,true');
+
+    // Pembalik langsung berstatus posted, jadi izinnya sama dengan posting jurnal (SoD: pembuat draf bukan pemosting).
+    Route::post('journal-entries/{journal_entry}/reverse', [JournalEntryController::class, 'reverse'])
+        ->middleware('permission:posting_journal.edit,true');
+
     Route::post('journal-entries/export', [JournalEntryController::class, 'export']);
 });

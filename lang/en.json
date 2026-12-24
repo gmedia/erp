@@ -1581,6 +1581,7 @@
         "audit_event_created": "Created",
         "audit_event_updated": "Updated",
         "audit_event_deleted": "Deleted",
+        "audit_event_reversed": "Reversed",
         "security_event_login_failed": "Login Failed",
         "security_event_logout": "Logout",
         "security_event_password_reset": "Password Reset",
