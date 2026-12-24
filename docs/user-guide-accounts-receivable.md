@@ -106,6 +106,8 @@ Cancelled         Overdue (jika melewati due date)
 - **Pembatalan ditolak bila masih ada turunan aktif.** Faktur tidak dapat dibatalkan selama masih
   memiliki alokasi penerimaan berstatus **Dikonfirmasi**/**Direkonsiliasi**, atau nota kredit
   berstatus **Diterapkan**. Lepaskan atau batalkan dokumen tersebut terlebih dahulu.
+- **Faktur dari pesanan penjualan bisa ditagih ulang setelah dibatalkan.** Kuantitasnya kembali ke pesanan, kecuali
+  barang yang sudah diretur. Faktur termin yang sudah dikirim tidak melepas terminnya.
 - **Hapus hanya untuk Draf.** Faktur yang sudah dikirim atau memiliki jurnal tidak dapat dihapus;
   gunakan pembatalan agar jurnal pembalik tercatat.
 
@@ -239,9 +241,10 @@ memposting jurnal dan menyesuaikan sisa tagihan.
 4. Klik **Simpan** — nota kredit dibuat dengan status `Draft` dan nomor otomatis (CN-2026-000001)
 
 > **Nota kredit dari retur penjualan** mengikuti returnya. Item, kuantitas, harga, pajak, dan data utamanya terkunci;
-> yang bisa diubah hanya catatan, deskripsi baris, dan status. Bila returnya belum difakturkan, faktur pelanggan masih
-> bisa ditautkan supaya nota kreditnya dapat diterapkan. Untuk mengoreksi kuantitas atau harga, batalkan retur
-> penjualannya lalu buat retur baru.
+> yang bisa diubah hanya catatan, deskripsi baris, dan status. Bila returnya belum tertaut ke faktur, faktur pelanggan
+> masih bisa ditautkan supaya nota kreditnya dapat diterapkan. Lakukan ini hanya bila faktur itu memang memuat barang
+> yang diretur. Faktur dari pesanan yang dibuat setelah retur sudah tidak memuatnya, jadi batalkan nota kreditnya.
+> Untuk mengoreksi kuantitas atau harga, batalkan retur penjualannya lalu buat retur baru.
 
 ### Siklus Status
 

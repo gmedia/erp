@@ -4,6 +4,7 @@ namespace App\Actions\SalesReturns;
 
 use App\Actions\AccountingPosting\PostSalesReturnCogsJournalAction;
 use App\Actions\DocumentSequences\GenerateDefaultDocumentNumberAction;
+use App\Actions\SalesOrders\RefreshSalesOrderBilledStatusAction;
 use App\Actions\Tax\CreateNotaReturAction;
 use App\Actions\Tax\SyncDocumentTaxLinesAction;
 use App\Exceptions\ApiErrorException;
@@ -18,20 +19,20 @@ use App\Models\SalesReturnItem;
 use App\Models\TaxDocumentLine;
 use App\Models\TaxInvoice;
 use App\Services\StockPostingService;
-use App\Support\Database\TransactionRetrier;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Carbon;
 
 /**
  * Konfirmasi retur penjualan `draft -> confirmed` (T1B-PR8, blueprint §3.3 #4).
  *
- * Satu transaksi, urutan kunci: sales_return -> delivery_order_items (anti over-return) -> stok -> jurnal.
+ * Satu transaksi, urutan kunci: sales_order -> sales_return -> delivery_order_items (anti over-return) -> stok -> jurnal.
  *
  *   1. Kunci retur dan baris DO asal; ulangi cek batas retur (anti over-return di bawah kunci).
  *   2. Posting stok `sales_return` (masuk) dengan biaya dari HPP DO.
  *   3. Posting jurnal HPP pembalik (Dr Persediaan / Cr HPP, 1999-IBC bila lintas cabang).
  *   4. Buat & tautkan CreditNote `confirmed` (+ baris pajak bila ada tax_group).
  *   5. Bila faktur keluaran asal sudah terbit, buat Nota Retur (NR) yang terikat pada faktur itu.
+ *   6. Hitung ulang status tagih SO, karena barang yang diretur tidak lagi bisa ditagih (#2058).
  */
 class ConfirmSalesReturnAction
 {
@@ -49,11 +50,12 @@ class ConfirmSalesReturnAction
         private readonly SyncDocumentTaxLinesAction $syncTaxLines,
         private readonly CreateNotaReturAction $createNotaRetur,
         private readonly GenerateDefaultDocumentNumberAction $numbers,
+        private readonly RefreshSalesOrderBilledStatusAction $refreshBilledStatus,
     ) {}
 
     public function execute(SalesReturn $salesReturn, ?int $confirmedBy): SalesReturn
     {
-        return TransactionRetrier::run(function () use ($salesReturn, $confirmedBy): SalesReturn {
+        return $this->refreshBilledStatus->execute($salesReturn->sales_order_id, function () use ($salesReturn, $confirmedBy): SalesReturn {
             /** @var SalesReturn $locked */
             $locked = SalesReturn::query()->whereKey($salesReturn->getKey())->lockForUpdate()->firstOrFail();
 
@@ -84,7 +86,7 @@ class ConfirmSalesReturnAction
             $this->linkNotaReturIfIssued($locked, $creditNote);
 
             return $locked->refresh();
-        }, 'concurrency.conflict');
+        });
     }
 
     /**

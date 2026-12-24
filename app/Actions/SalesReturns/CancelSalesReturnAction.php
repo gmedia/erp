@@ -3,19 +3,20 @@
 namespace App\Actions\SalesReturns;
 
 use App\Actions\AccountingPosting\PostSalesReturnCogsJournalAction;
+use App\Actions\SalesOrders\RefreshSalesOrderBilledStatusAction;
 use App\Exceptions\ApiErrorException;
 use App\Models\CreditNote;
 use App\Models\SalesReturn;
 use App\Models\TaxInvoice;
 use App\Services\StockPostingService;
-use App\Support\Database\TransactionRetrier;
 use Illuminate\Support\Carbon;
 
 /**
  * Batal retur penjualan (T1B-PR8). Status-gated: hanya `draft` atau `confirmed`.
  *
  *   - draft    : cukup ubah status menjadi `cancelled`.
- *   - confirmed: balikkan stok (`sales_return_reversal`), balikkan jurnal HPP, dan batalkan CreditNote.
+ *   - confirmed: balikkan stok (`sales_return_reversal`), balikkan jurnal HPP, batalkan CreditNote, dan hitung ulang
+ *     status tagih SO karena barangnya bisa ditagih lagi (#2058).
  *
  * Ditolak 422 bila CreditNote sudah diaplikasikan (`applied`) atau Faktur Pajak / Nota Retur terkait
  * sudah diekspor atau dilaporkan. Pembatalan tidak menghapus baris retur.
@@ -31,6 +32,7 @@ class CancelSalesReturnAction
     public function __construct(
         private readonly StockPostingService $stockPosting,
         private readonly PostSalesReturnCogsJournalAction $cogsJournal,
+        private readonly RefreshSalesOrderBilledStatusAction $refreshBilledStatus,
     ) {}
 
     /**
@@ -39,7 +41,7 @@ class CancelSalesReturnAction
      */
     public function execute(SalesReturn $salesReturn, ?int $cancelledBy, bool $canEdit = true, bool $canConfirm = true): SalesReturn
     {
-        return TransactionRetrier::run(function () use ($salesReturn, $cancelledBy, $canEdit, $canConfirm): SalesReturn {
+        return $this->refreshBilledStatus->execute($salesReturn->sales_order_id, function () use ($salesReturn, $cancelledBy, $canEdit, $canConfirm): SalesReturn {
             /** @var SalesReturn $locked */
             $locked = SalesReturn::query()->whereKey($salesReturn->getKey())->lockForUpdate()->firstOrFail();
 
@@ -65,7 +67,7 @@ class CancelSalesReturnAction
             ])->save();
 
             return $locked->refresh();
-        }, 'concurrency.conflict');
+        });
     }
 
     /**

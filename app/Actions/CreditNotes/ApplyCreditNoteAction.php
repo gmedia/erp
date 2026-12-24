@@ -3,6 +3,7 @@
 namespace App\Actions\CreditNotes;
 
 use App\Actions\AccountingPosting\PostCreditNoteJournalAction;
+use App\Actions\SalesOrders\RefreshSalesOrderBilledStatusAction;
 use App\Models\CreditNote;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -12,6 +13,7 @@ class ApplyCreditNoteAction
     public function __construct(
         private PostCreditNoteJournalAction $postJournal,
         private SyncCreditNoteTaxLinesAction $syncTaxLines,
+        private RefreshSalesOrderBilledStatusAction $refreshBilledStatus,
     ) {}
 
     public function execute(CreditNote $creditNote): CreditNote
@@ -25,7 +27,9 @@ class ApplyCreditNoteAction
             throw new InvalidArgumentException('Credit note must be linked to an invoice.');
         }
 
-        return DB::transaction(function () use ($creditNote, $invoice) {
+        // DB::transaction terluar mematikan coba ulang: $creditNote dimuat di luar transaksi, jadi percobaan kedua akan
+        // menganggap status `applied` sudah tersimpan.
+        return DB::transaction(fn () => $this->refreshBilledStatus->execute($creditNote->salesReturn?->sales_order_id, function () use ($creditNote, $invoice) {
             // Sebelum cek sisa tagihan: perbaikan baris pajak bisa mengubah grand_total (#1997).
             $this->syncTaxLines->repairOrphans($creditNote);
 
@@ -49,6 +53,6 @@ class ApplyCreditNoteAction
             $invoice->updatePaymentStatus();
 
             return $creditNote->fresh();
-        });
+        }));
     }
 }

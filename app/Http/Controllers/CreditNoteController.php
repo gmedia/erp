@@ -7,6 +7,7 @@ use App\Actions\CreditNotes\ApplyCreditNoteAction;
 use App\Actions\CreditNotes\ExportCreditNotesAction;
 use App\Actions\CreditNotes\IndexCreditNotesAction;
 use App\Actions\CreditNotes\SyncCreditNoteItemsAction;
+use App\Actions\SalesOrders\RefreshSalesOrderBilledStatusAction;
 use App\DTOs\CreditNotes\UpdateCreditNoteData;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\CancelsPostedDocuments;
@@ -104,6 +105,7 @@ class CreditNoteController extends Controller
         SyncCreditNoteItemsAction $syncItems,
         ApplyCreditNoteAction $applyAction,
         ReverseDocumentJournalAction $reverseJournal,
+        RefreshSalesOrderBilledStatusAction $refreshBilledStatus,
     ): JsonResponse {
         $this->abortUnlessBranchInScope($creditNote->branch_id);
 
@@ -124,7 +126,8 @@ class CreditNoteController extends Controller
             && $creditNote->status !== $targetStatus;
 
         if ($isPostedCancel) {
-            $this->cancelPostedDocument(
+            // #2058: nota kredit retur yang batal mengubah batas tagih pesanan asalnya.
+            $refreshBilledStatus->execute($creditNote->salesReturn?->sales_order_id, fn () => $this->cancelPostedDocument(
                 document: $creditNote,
                 attributes: $validated,
                 blockers: [],
@@ -154,7 +157,7 @@ class CreditNoteController extends Controller
                     ]);
                     $invoice->updatePaymentStatus();
                 },
-            );
+            ));
 
             return (new CreditNoteResource($this->loadResourceRelations($creditNote)))->response();
         }

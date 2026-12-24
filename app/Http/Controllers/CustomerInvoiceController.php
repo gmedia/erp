@@ -138,7 +138,8 @@ class CustomerInvoiceController extends Controller
             );
 
         if ($isPostedCancel) {
-            $this->cancelPostedDocument(
+            // #2058: SO dikunci lebih dulu, lalu kuantitas faktur ini dilepas. Penolakan di `blockers` membatalkan semuanya.
+            $syncBilling->execute($customerInvoice, fn () => $this->cancelPostedDocument(
                 document: $customerInvoice,
                 attributes: $validated,
                 blockers: [
@@ -158,7 +159,7 @@ class CustomerInvoiceController extends Controller
                 reference: $customerInvoice->invoice_number,
                 label: 'Invoice',
                 reverseJournal: $reverseJournal,
-            );
+            ));
 
             return (new CustomerInvoiceResource($this->loadResourceRelations($customerInvoice)))->response();
         }

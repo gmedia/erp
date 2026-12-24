@@ -23,10 +23,11 @@ use Illuminate\Validation\ValidationException;
  * baris faktur. Draf yang disunting sebelum #2006 kehilangan tautannya, jadi hitung ulang akan menganggap kuantitasnya
  * belum ditagih dan membuka tagihan ganda.
  *
- * Faktur termin tidak punya baris bertautan: terminnya dilepas utuh saat faktur draf dihapus atau dibatalkan (#2032).
+ * Pembatalan faktur yang sudah dijurnal juga lewat sini (#2058). Seluruh kuantitasnya dilepas; barang yang sudah
+ * diretur tetap tidak bisa ditagih lagi karena batas tagihnya dikurangi retur (ResolvesSalesOrderBillableQuantity).
  *
- * Faktur yang sudah dijurnal tidak lewat sini saat dibatalkan, dan penagihannya sengaja dibiarkan: retur terkonfirmasi
- * tidak menurunkan `delivered_quantity`, jadi melepas kuantitasnya akan membuka tagihan atas barang yang sudah kembali.
+ * Faktur termin tidak punya baris bertautan: terminnya dilepas utuh saat faktur draf dihapus atau dibatalkan (#2032).
+ * Termin di faktur yang sudah dikirim tidak dilepas.
  *
  * Urutan kunci sama dengan penagihan: sales_orders, sales_order_items atau termin, lalu faktur.
  */
@@ -155,12 +156,12 @@ class SyncSalesOrderBillingFromInvoiceAction
     /**
      * Menambah kuantitas tertagih dan mengembalikan nilainya menurut harga pesanan.
      *
-     * @throws ValidationException 422 bila melewati kuantitas terkirim (stok) atau kuantitas pesanan (jasa)
+     * @throws ValidationException 422 bila melewati kuantitas terkirim dikurangi retur (stok) atau kuantitas pesanan (jasa)
      */
     private function bill(SalesOrderItem $line, string $quantity, string $invoicedBefore): string
     {
         $billed = bcadd((string) $line->billed_quantity, $quantity, self::QUANTITY_SCALE);
-        $limit = (string) ($line->isStockable() ? $line->delivered_quantity : $line->quantity);
+        $limit = $this->billableLimit($line, $this->uncreditedReturns(new EloquentCollection([$line])));
 
         if (bccomp($billed, $limit, self::QUANTITY_SCALE) > 0) {
             $billedElsewhere = bcsub((string) $line->billed_quantity, $invoicedBefore, self::QUANTITY_SCALE);

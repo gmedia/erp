@@ -110,7 +110,8 @@ class CustomerPortalOrderController extends Controller
      */
     private function serializeOrder(SalesOrder $order, array $deliveries): array
     {
-        $unbilled = $order->status === SalesOrder::STATUS_CANCELLED
+        // Pesanan `completed` bisa bernilai tagih di bawah totalnya bila sebagian barang diretur sebelum ditagih.
+        $unbilled = in_array($order->status, [SalesOrder::STATUS_CANCELLED, SalesOrder::STATUS_COMPLETED], true)
             ? '0.00'
             : bcsub($this->decimal($order->grand_total), $this->decimal($order->billed_amount), 2);
 

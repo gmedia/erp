@@ -36,10 +36,12 @@ use App\Services\InterBranchClearingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 use Tests\Traits\CreatesBranchScopedUser;
 
+use function Pest\Laravel\deleteJson;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
 use function Pest\Laravel\putJson;
@@ -381,30 +383,361 @@ test('konfirmasi retur menghasilkan StockMovement sales_return dengan kuantitas 
 });
 
 /*
- * #2032: retur terkonfirmasi tidak menurunkan `delivered_quantity`, dan nota kreditnya (belum diterapkan) tidak menahan
- * pembatalan faktur. Bila pembatalan faktur terjurnal ikut menurunkan `billed_quantity`, barang yang sudah kembali akan
- * bisa ditagih lagi.
+ |--------------------------------------------------------------------------
+ | Batas tagih dikurangi retur (#2058)
+ |--------------------------------------------------------------------------
+ |
+ | Yang bisa ditagih = terkirim - retur terkonfirmasi yang nota kreditnya belum diterapkan - yang sudah ditagih.
+ | `delivered_quantity` sendiri tidak pernah diturunkan oleh retur.
  */
-test('membatalkan faktur terjurnal setelah retur tidak membuka tagihan atas barang yang sudah kembali', function () {
+
+function sotActAsBiller(): void
+{
+    Sanctum::actingAs(createTestUserWithPermissions([
+        'sales_order', 'sales_order.edit',
+        'customer_invoice', 'customer_invoice.edit', 'customer_invoice.delete',
+        'credit_note', 'credit_note.edit',
+    ]), ['*']);
+}
+
+/** Faktur baru dari endpoint create-invoice; tanpa $do mencakup semua surat jalan. */
+function sotCreateInvoice(SalesOrder $order, ?DeliveryOrder $do = null): CustomerInvoice
+{
+    $id = postJson("/api/sales-orders/{$order->ulid}/create-invoice", array_filter(['delivery_order_id' => $do?->ulid]))
+        ->assertCreated()
+        ->json('data.id');
+
+    return CustomerInvoice::query()->findOrFail($id);
+}
+
+function sotSend(CustomerInvoice $invoice): void
+{
+    putJson("/api/customer-invoices/{$invoice->ulid}", ['status' => 'sent'])->assertOk();
+}
+
+function sotInvoicedQuantity(CustomerInvoice $invoice): string
+{
+    return (string) $invoice->items()->sole()->quantity;
+}
+
+/** @return array{delivered: string, billed: string, amount: string, status: string} */
+function sotBillingState(SalesOrder $order): array
+{
+    $order->refresh();
+    $line = $order->items()->where('item_type', SalesOrderItem::ITEM_TYPE_STOCKABLE)->sole();
+
+    return [
+        'delivered' => (string) $line->delivered_quantity,
+        'billed' => (string) $line->billed_quantity,
+        'amount' => (string) $order->billed_amount,
+        'status' => $order->status,
+    ];
+}
+
+/** Menyimpan draf faktur satu baris dengan kuantitas lain. */
+function sotEditQuantity(CustomerInvoice $invoice, string $quantity): TestResponse
+{
+    $line = $invoice->items()->sole();
+
+    return putJson("/api/customer-invoices/{$invoice->ulid}", ['items' => [[
+        'id' => $line->id,
+        'account_id' => $line->account_id,
+        'description' => $line->description,
+        'quantity' => $quantity,
+        'unit_price' => $line->unit_price,
+    ]]]);
+}
+
+/** Pengiriman susulan untuk baris SO yang sama. */
+function sotDeliverMore(DeliveryOrder $first, SalesOrderItem $soItem, string $quantity): DeliveryOrder
+{
+    $delivery = $first->replicate(['ulid'])->fill([
+        'delivery_number' => 'DO-2026-' . str_pad((string) random_int(1, 999999), 6, '0', STR_PAD_LEFT),
+        'delivery_date' => '2026-01-25',
+        'status' => DeliveryOrder::STATUS_DISPATCHED,
+    ]);
+    $delivery->save();
+    $delivery->items()->create([
+        'sales_order_item_id' => $soItem->id,
+        'product_id' => $soItem->product_id,
+        'quantity_ordered' => $soItem->quantity,
+        'quantity_delivered' => $quantity,
+        'unit_cost' => '50000.00',
+        'cogs_amount' => '0.00',
+    ]);
+    $soItem->refresh()->update(['delivered_quantity' => bcadd((string) $soItem->delivered_quantity, $quantity, 2)]);
+
+    return $delivery;
+}
+
+test('barang yang sudah diretur tidak bisa ditagih lagi setelah fakturnya batal atau dihapus', function (?string $sentFirst, string $undo, bool $explicitDelivery) {
     $fiscalYear = sotFiscalYear();
     $accounts = sotAccounts($fiscalYear);
-    ['invoice' => $invoice, 'order' => $order, 'do' => $do, 'doItem' => $doItem, 'soItem' => $soItem] = sotBilledFromDelivery($fiscalYear, $accounts['revenue'], '10.00');
-    Sanctum::actingAs(createTestUserWithPermissions(['sales_order', 'sales_order.edit', 'customer_invoice', 'customer_invoice.edit']), ['*']);
+    ['invoice' => $invoice, 'order' => $order, 'do' => $do, 'doItem' => $doItem] = sotBilledFromDelivery($fiscalYear, $accounts['revenue'], '10.00');
+    sotActAsBiller();
 
-    putJson("/api/customer-invoices/{$invoice->ulid}", ['status' => 'sent'])->assertOk();
+    if ($sentFirst !== null) {
+        sotSend($invoice);
+        expect($invoice->refresh()->journal_entry_id)->not->toBeNull();
+    }
+
+    expect(CreditNote::query()->findOrFail(sotConfirmedReturn($do, $doItem, '4.00')->credit_note_id)->status)->toBe('confirmed');
+
+    $undo === 'delete'
+        ? deleteJson("/api/customer-invoices/{$invoice->ulid}")->assertNoContent()
+        : putJson("/api/customer-invoices/{$invoice->ulid}", ['status' => $undo])->assertOk();
+
+    expect(sotBillingState($order))->toBe([
+        'delivered' => '10.00', 'billed' => '0.00', 'amount' => '0.00', 'status' => SalesOrder::STATUS_DELIVERED,
+    ]);
+
+    $replacement = sotCreateInvoice($order, $explicitDelivery ? $do : null);
+
+    expect(sotInvoicedQuantity($replacement))->toBe('6.00')
+        ->and((string) $replacement->grand_total)->toBe('600000.00')
+        ->and(sotBillingState($order))->toBe([
+            'delivered' => '10.00', 'billed' => '6.00', 'amount' => '600000.00', 'status' => SalesOrder::STATUS_COMPLETED,
+        ]);
+
+    postJson("/api/sales-orders/{$order->ulid}/create-invoice")->assertUnprocessable();
+})->with([
+    'terjurnal lalu dibatalkan' => ['sent', 'cancelled'],
+    'terjurnal lalu di-void' => ['sent', 'void'],
+    'draf dibatalkan' => [null, 'cancelled'],
+    'draf dihapus' => [null, 'delete'],
+])->with(['semua surat jalan' => false, 'satu surat jalan' => true]);
+
+test('barang yang diretur sebelum difakturkan tidak ikut ditagih dan nota kreditnya bisa dibatalkan', function () {
+    $fiscalYear = sotFiscalYear();
+    $accounts = sotAccounts($fiscalYear);
+    ['order' => $order, 'do' => $do, 'doItem' => $doItem] = sotDispatchedDelivery($fiscalYear, $accounts['revenue'], '10.00');
+    sotActAsBiller();
     $creditNote = CreditNote::query()->findOrFail(sotConfirmedReturn($do, $doItem, '4.00')->credit_note_id);
+    $billed = ['delivered' => '10.00', 'billed' => '6.00', 'amount' => '600000.00', 'status' => SalesOrder::STATUS_COMPLETED];
 
-    expect($creditNote->status)->toBe('confirmed')
-        ->and($creditNote->customer_invoice_id)->toBe($invoice->id)
-        ->and($creditNote->journal_entry_id)->toBeNull()
-        ->and((string) $soItem->refresh()->delivered_quantity)->toBe('10.00');
+    expect($creditNote->customer_invoice_id)->toBeNull()
+        ->and(sotInvoicedQuantity(sotCreateInvoice($order, $do)))->toBe('6.00')
+        ->and(sotBillingState($order))->toBe($billed);
+
+    putJson("/api/credit-notes/{$creditNote->ulid}", ['status' => 'cancelled'])->assertOk();
+
+    expect(sotBillingState($order))->toBe($billed);
+    postJson("/api/sales-orders/{$order->ulid}/create-invoice")->assertUnprocessable();
+});
+
+test('membatalkan satu dari dua faktur hanya membuka kuantitasnya yang tidak diretur', function () {
+    $fiscalYear = sotFiscalYear();
+    $accounts = sotAccounts($fiscalYear);
+    ['invoice' => $first, 'order' => $order, 'do' => $do, 'doItem' => $doItem, 'soItem' => $soItem] = sotBilledFromDelivery($fiscalYear, $accounts['revenue'], '6.00');
+    sotActAsBiller();
+    sotSend($first);
+    $secondDelivery = sotDeliverMore($do, $soItem, '4.00');
+    sotSend(sotCreateInvoice($order, $secondDelivery));
+    sotConfirmedReturn($do, $doItem, '2.00');
+
+    putJson("/api/customer-invoices/{$first->ulid}", ['status' => 'cancelled'])->assertOk();
+
+    expect(sotBillingState($order))->toBe([
+        'delivered' => '10.00', 'billed' => '4.00', 'amount' => '400000.00', 'status' => SalesOrder::STATUS_PARTIALLY_BILLED,
+    ]);
+    postJson("/api/sales-orders/{$order->ulid}/create-invoice", ['delivery_order_id' => $secondDelivery->ulid])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('items');
+
+    expect(sotInvoicedQuantity(sotCreateInvoice($order, $do)))->toBe('4.00')
+        ->and(sotBillingState($order))->toBe([
+            'delivered' => '10.00', 'billed' => '8.00', 'amount' => '800000.00', 'status' => SalesOrder::STATUS_COMPLETED,
+        ]);
+});
+
+test('nota kredit yang sudah diterapkan tetap menahan pembatalan faktur dan tidak melepas kuantitasnya', function () {
+    $fiscalYear = sotFiscalYear();
+    $accounts = sotAccounts($fiscalYear);
+    ['invoice' => $invoice, 'order' => $order, 'do' => $do, 'doItem' => $doItem] = sotBilledFromDelivery($fiscalYear, $accounts['revenue'], '10.00');
+    sotActAsBiller();
+    sotSend($invoice);
+    $creditNote = CreditNote::query()->findOrFail(sotConfirmedReturn($do, $doItem, '4.00')->credit_note_id);
+    postJson("/api/credit-notes/{$creditNote->ulid}/apply")->assertOk();
+    $billed = sotBillingState($order);
+    $statusBefore = $invoice->refresh()->status;
+
+    putJson("/api/customer-invoices/{$invoice->ulid}", ['status' => 'cancelled'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('status');
+
+    expect($invoice->refresh()->status)->toBe($statusBefore)
+        ->and($billed)->toBe([
+            'delivered' => '10.00', 'billed' => '10.00', 'amount' => '1000000.00', 'status' => SalesOrder::STATUS_COMPLETED,
+        ])
+        ->and(sotBillingState($order))->toBe($billed);
+
+    // Setelah nota kreditnya di-void, faktur bisa dibatalkan dan returnya kembali mengurangi batas tagih.
+    putJson("/api/credit-notes/{$creditNote->ulid}", ['status' => 'void'])->assertOk();
+    putJson("/api/customer-invoices/{$invoice->ulid}", ['status' => 'cancelled'])->assertOk();
+
+    expect(sotInvoicedQuantity(sotCreateInvoice($order, $do)))->toBe('6.00');
+});
+
+test('retur yang belum dikonfirmasi atau sudah dibatalkan tidak mengurangi batas tagih', function (bool $confirm, bool $cancel) {
+    $fiscalYear = sotFiscalYear();
+    $accounts = sotAccounts($fiscalYear);
+    ['invoice' => $invoice, 'order' => $order, 'do' => $do, 'doItem' => $doItem] = sotBilledFromDelivery($fiscalYear, $accounts['revenue'], '10.00');
+    sotActAsBiller();
+    sotSend($invoice);
+
+    $return = app(SaveSalesReturnDraftAction::class)->create($do, sotReturnHeader(), sotReturnItems($doItem->id, '4.00'), null);
+
+    if ($confirm) {
+        app(ConfirmSalesReturnAction::class)->execute($return, null);
+    }
+
+    if ($cancel) {
+        app(CancelSalesReturnAction::class)->execute($return->refresh(), null);
+    }
 
     putJson("/api/customer-invoices/{$invoice->ulid}", ['status' => 'cancelled'])->assertOk();
 
-    expect((string) $soItem->refresh()->billed_quantity)->toBe('10.00')
-        ->and((string) $order->refresh()->billed_amount)->toBe('1000000.00');
+    expect(sotInvoicedQuantity(sotCreateInvoice($order, $do)))->toBe('10.00')
+        ->and(sotBillingState($order)['status'])->toBe(SalesOrder::STATUS_COMPLETED);
+})->with([
+    'draf' => [false, false],
+    'draf dibatalkan' => [false, true],
+    'terkonfirmasi lalu dibatalkan' => [true, true],
+]);
 
-    postJson("/api/sales-orders/{$order->ulid}/create-invoice", ['delivery_order_id' => $do->ulid])->assertUnprocessable();
+test('status pesanan mengikuti retur: selesai saat sisanya diretur, terbuka lagi saat returnya batal', function () {
+    $fiscalYear = sotFiscalYear();
+    $accounts = sotAccounts($fiscalYear);
+    ['invoice' => $invoice, 'order' => $order, 'do' => $do, 'doItem' => $doItem] = sotBilledFromDelivery($fiscalYear, $accounts['revenue'], '10.00');
+    sotActAsBiller();
+    sotEditQuantity($invoice, '6.00')->assertOk();
+    $partial = ['delivered' => '10.00', 'billed' => '6.00', 'amount' => '600000.00', 'status' => SalesOrder::STATUS_PARTIALLY_BILLED];
+
+    expect(sotBillingState($order))->toBe($partial);
+
+    $return = sotConfirmedReturn($do, $doItem, '4.00');
+    expect(sotBillingState($order))->toBe([...$partial, 'status' => SalesOrder::STATUS_COMPLETED]);
+
+    app(CancelSalesReturnAction::class)->execute($return, null);
+    expect(sotBillingState($order))->toBe($partial)
+        ->and(sotInvoicedQuantity(sotCreateInvoice($order)))->toBe('4.00')
+        ->and(sotBillingState($order)['status'])->toBe(SalesOrder::STATUS_COMPLETED);
+});
+
+test('retur sebagian yang belum menghabiskan sisa tagih tidak menandai pesanan selesai', function () {
+    $fiscalYear = sotFiscalYear();
+    $accounts = sotAccounts($fiscalYear);
+    ['invoice' => $invoice, 'order' => $order, 'do' => $do, 'doItem' => $doItem] = sotBilledFromDelivery($fiscalYear, $accounts['revenue'], '10.00');
+    sotActAsBiller();
+    sotEditQuantity($invoice, '6.00')->assertOk();
+
+    sotConfirmedReturn($do, $doItem, '3.00');
+
+    expect(sotBillingState($order)['status'])->toBe(SalesOrder::STATUS_PARTIALLY_BILLED)
+        ->and(sotInvoicedQuantity(sotCreateInvoice($order)))->toBe('1.00')
+        ->and(sotBillingState($order)['status'])->toBe(SalesOrder::STATUS_COMPLETED);
+});
+
+test('draf yang diturunkan setelah retur tidak bisa dinaikkan melewati barang yang masih di pelanggan', function () {
+    $fiscalYear = sotFiscalYear();
+    $accounts = sotAccounts($fiscalYear);
+    ['invoice' => $invoice, 'order' => $order, 'do' => $do, 'doItem' => $doItem, 'soItem' => $soItem] = sotBilledFromDelivery($fiscalYear, $accounts['revenue'], '10.00');
+    sotActAsBiller();
+    sotConfirmedReturn($do, $doItem, '4.00');
+
+    sotEditQuantity($invoice, '5.00')->assertOk();
+    sotEditQuantity($invoice, '7.00')
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['items' => __('customer_invoices.line_quantity_exceeds_billable', [
+            'item' => $soItem->description, 'max' => '6.00',
+        ])]);
+    expect(sotInvoicedQuantity($invoice))->toBe('5.00');
+
+    sotEditQuantity($invoice, '6.00')->assertOk();
+    expect(sotBillingState($order))->toBe([
+        'delivered' => '10.00', 'billed' => '6.00', 'amount' => '600000.00', 'status' => SalesOrder::STATUS_COMPLETED,
+    ]);
+    postJson("/api/sales-orders/{$order->ulid}/create-invoice")->assertUnprocessable();
+});
+
+test('retur yang nota kreditnya sudah diterapkan tidak dikurangkan dua kali dari pengiriman susulan', function () {
+    $fiscalYear = sotFiscalYear();
+    $accounts = sotAccounts($fiscalYear);
+    ['invoice' => $first, 'order' => $order, 'do' => $do, 'doItem' => $doItem, 'soItem' => $soItem] = sotBilledFromDelivery($fiscalYear, $accounts['revenue'], '6.00');
+    sotActAsBiller();
+    sotSend($first);
+    $creditNote = CreditNote::query()->findOrFail(sotConfirmedReturn($do, $doItem, '2.00')->credit_note_id);
+    postJson("/api/credit-notes/{$creditNote->ulid}/apply")->assertOk();
+
+    $second = sotCreateInvoice($order, sotDeliverMore($do, $soItem, '4.00'));
+
+    // Ditagih 6 + 4, dikreditkan 2: pelanggan membayar 8 barang yang masih dipegangnya.
+    expect(sotInvoicedQuantity($second))->toBe('4.00')
+        ->and((string) $first->refresh()->amount_due)->toBe('400000.00')
+        ->and(sotBillingState($order))->toBe([
+            'delivered' => '10.00', 'billed' => '10.00', 'amount' => '1000000.00', 'status' => SalesOrder::STATUS_COMPLETED,
+        ]);
+});
+
+test('menerapkan nota kredit setelah tagihan dikurangi retur membuka lagi kuantitas yang sama', function () {
+    $fiscalYear = sotFiscalYear();
+    $accounts = sotAccounts($fiscalYear);
+    ['invoice' => $first, 'order' => $order, 'do' => $do, 'doItem' => $doItem, 'soItem' => $soItem] = sotBilledFromDelivery($fiscalYear, $accounts['revenue'], '6.00');
+    sotActAsBiller();
+    sotSend($first);
+    $creditNote = CreditNote::query()->findOrFail(sotConfirmedReturn($do, $doItem, '2.00')->credit_note_id);
+    $secondDelivery = sotDeliverMore($do, $soItem, '4.00');
+
+    // Selagi nota kreditnya belum diterapkan, returnya mengurangi tagihan berikutnya.
+    expect(sotInvoicedQuantity(sotCreateInvoice($order, $secondDelivery)))->toBe('2.00')
+        ->and(sotBillingState($order)['status'])->toBe(SalesOrder::STATUS_COMPLETED);
+
+    postJson("/api/credit-notes/{$creditNote->ulid}/apply")->assertOk();
+    expect(sotBillingState($order)['status'])->toBe(SalesOrder::STATUS_PARTIALLY_BILLED);
+
+    putJson("/api/credit-notes/{$creditNote->ulid}", ['status' => 'void'])->assertOk();
+    expect(sotBillingState($order)['status'])->toBe(SalesOrder::STATUS_COMPLETED);
+});
+
+test('retur dari surat jalan yang dibatalkan tidak mengurangi tagihan pengiriman penggantinya', function () {
+    $fiscalYear = sotFiscalYear();
+    $accounts = sotAccounts($fiscalYear);
+    ['order' => $order, 'do' => $do, 'doItem' => $doItem, 'soItem' => $soItem] = sotDispatchedDelivery($fiscalYear, $accounts['revenue'], '10.00');
+    sotActAsBiller();
+    sotConfirmedReturn($do, $doItem, '4.00');
+
+    // Hasil DeliverAndCancelDeliveryOrderAction::cancel(): seluruh isi surat jalan keluar dari `delivered_quantity`.
+    $do->update(['status' => DeliveryOrder::STATUS_CANCELLED]);
+    $soItem->update(['delivered_quantity' => '0.00']);
+    sotDeliverMore($do, $soItem, '10.00');
+
+    expect(sotInvoicedQuantity(sotCreateInvoice($order)))->toBe('10.00');
+});
+
+test('barang stok yang diretur seluruhnya tidak menghalangi penagihan jasa di pesanan yang sama', function () {
+    $fiscalYear = sotFiscalYear();
+    $accounts = sotAccounts($fiscalYear);
+    ['order' => $order, 'do' => $do, 'doItem' => $doItem] = sotDispatchedDelivery($fiscalYear, $accounts['revenue'], '10.00');
+    $order->update(['subtotal' => '1250000.00', 'grand_total' => '1250000.00']);
+    $service = SalesOrderItem::factory()->create([
+        'sales_order_id' => $order->id,
+        'product_id' => Product::factory()->service()->create()->id,
+        'item_type' => SalesOrderItem::ITEM_TYPE_SERVICE,
+        'account_id' => $accounts['revenue']->id,
+        'quantity' => '1.00',
+        'unit_price' => '250000.00',
+        'line_total' => '250000.00',
+    ]);
+    sotActAsBiller();
+    sotConfirmedReturn($do, $doItem, '10.00');
+
+    $invoice = sotCreateInvoice($order);
+
+    expect($invoice->items()->sole()->sales_order_item_id)->toBe($service->id)
+        ->and((string) $invoice->grand_total)->toBe('250000.00')
+        ->and(sotBillingState($order))->toBe([
+            'delivered' => '10.00', 'billed' => '0.00', 'amount' => '250000.00', 'status' => SalesOrder::STATUS_COMPLETED,
+        ]);
 });
 
 test('konfirmasi retur membuat CreditNote tertaut (sales_return_id) dan retur mencatat credit_note_id', function () {

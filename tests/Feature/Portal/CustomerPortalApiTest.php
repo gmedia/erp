@@ -775,6 +775,17 @@ test('surat jalan draf dan batal tidak bocor ke pelacakan pesanan', function () 
     getJson('/api/portal/v1/customer/orders/' . $cancelledOrder->ulid, $headers)
         ->assertOk()
         ->assertJsonPath('data.unbilled_amount', '0.00');
+
+    // Selesai dengan sebagian barang diretur sebelum ditagih: sisanya tidak akan pernah ditagih.
+    $completedOrder = customerPortalOrder($world, [
+        'status' => SalesOrder::STATUS_COMPLETED,
+        'grand_total' => '1000000.00',
+        'billed_amount' => '600000.00',
+    ]);
+
+    getJson('/api/portal/v1/customer/orders/' . $completedOrder->ulid, $headers)
+        ->assertOk()
+        ->assertJsonPath('data.unbilled_amount', '0.00');
 });
 
 test('anti-IDOR: ULID pelanggan lain pada perusahaan sama dan lintas perusahaan selalu 404', function () {

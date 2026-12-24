@@ -138,9 +138,20 @@ Klik **Konfirmasi** pada retur draft. Dalam satu transaksi, sistem:
 
 Nota Retur tidak selalu terbit. Bila faktur asal belum berstatus tersebut, retur tetap terkonfirmasi tanpa Nota Retur. Nota Retur dapat dibuat kemudian sesuai alur faktur pajak.
 
+### Pengaruh retur ke penagihan pesanan
+
+Barang yang sudah diretur tidak ditagih lagi. Kuantitas yang bisa ditagih dari pesanan adalah kuantitas terkirim, dikurangi retur terkonfirmasi, dikurangi yang sudah ditagih. Retur yang masih draft atau sudah dibatalkan tidak mengurangi.
+
+Contoh: 10 unit terkirim dan difakturkan, lalu 4 unit diretur. Bila fakturnya dihapus selagi draf atau dibatalkan, faktur penggantinya hanya memuat 6 unit.
+
+- **Faktur sudah dikirim saat barang diretur:** terapkan **Nota Kredit**-nya ke faktur itu. Lakukan sebelum menagih pengiriman berikutnya. Selama belum diterapkan, retur tersebut mengurangi tagihan berikutnya.
+- **Barang diretur sebelum difakturkan:** faktur dari pesanan sudah tidak memuat barang itu, jadi nota kreditnya tidak perlu diterapkan. Batalkan nota kreditnya supaya pelanggan tidak mendapat potongan dua kali.
+
+Pesanan berstatus **Selesai** bila semua barang sudah dikirim dan yang tidak diretur sudah ditagih. Status dihitung ulang saat retur dikonfirmasi atau dibatalkan.
+
 ### Membatalkan retur
 
-Retur **draft** atau **terkonfirmasi** dapat dibatalkan. Pembatalan retur terkonfirmasi membalik stok dan jurnal HPP-nya.
+Retur **draft** atau **terkonfirmasi** dapat dibatalkan. Pembatalan retur terkonfirmasi membalik stok dan jurnal HPP-nya, dan barangnya bisa ditagih lagi.
 
 Pembatalan **ditolak** bila:
 
