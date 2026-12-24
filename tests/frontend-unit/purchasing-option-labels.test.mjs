@@ -1,4 +1,5 @@
-// Label pilihan Purchase Order dan Penerimaan Barang pada filter dan form penerimaan serta retur pemasok (#2030).
+// Label pilihan Purchase Order dan Penerimaan Barang pada filter dan form penerimaan serta retur pemasok (#2030),
+// dan pilihan stok opname pada filter Laporan Selisih Stok Opname (#2060).
 //
 // Filter dan form yang asli dirender ke string. Hanya AsyncSelect yang diganti, untuk menangkap props select,
 // beserta kerangka dialog dan dialog baris yang tidak relevan di sini.
@@ -70,6 +71,7 @@ before(async () => {
                 export { renderToStaticMarkup } from 'react-dom/server';
                 export { createGoodsReceiptFilterFields } from '@/components/goods-receipts/GoodsReceiptFilters';
                 export { GoodsReceiptForm } from '@/components/goods-receipts/GoodsReceiptForm';
+                export { createInventoryStocktakeVarianceFilterFields } from '@/components/reports/inventory-stocktake-variance/Filters';
                 export { createSupplierReturnFilterFields } from '@/components/supplier-returns/SupplierReturnFilters';
                 export { SupplierReturnForm } from '@/components/supplier-returns/SupplierReturnForm';`,
             resolveDir: root,
@@ -129,6 +131,14 @@ const GOODS_RECEIPT = {
     reference: '#8',
 };
 
+const INVENTORY_STOCKTAKE = {
+    url: '/api/inventory-stocktakes',
+    numbered: { id: 5, stocktake_number: 'SO-2026-0005' },
+    unnumbered: { id: 5, stocktake_number: null },
+    number: 'SO-2026-0005',
+    reference: '#5',
+};
+
 const SELECTS = [
     [
         'filter Purchase Order pada penerimaan barang',
@@ -172,11 +182,20 @@ const SELECTS = [
         GOODS_RECEIPT,
         () => renderForm(ui.SupplierReturnForm),
     ],
+    [
+        'filter stok opname pada laporan selisih stok opname',
+        INVENTORY_STOCKTAKE,
+        () =>
+            renderFilter(
+                ui.createInventoryStocktakeVarianceFilterFields(),
+                'inventory_stocktake_id',
+            ),
+    ],
 ];
 
 for (const [title, source, render] of SELECTS) {
     describe(title, () => {
-        // Tanpa labelFn, AsyncSelect membaca `name`, yang tidak dikirim kedua endpoint ini.
+        // Tanpa labelFn, AsyncSelect membaca `name`, yang tidak dikirim ketiga endpoint ini.
         const optionLabel = (option) => {
             render();
             const { labelFn = (item) => item.name } =

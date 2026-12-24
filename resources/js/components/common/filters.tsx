@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/select';
 import {
     goodsReceiptOptionLabel,
+    inventoryStocktakeOptionLabel,
     purchaseOrderOptionLabel,
 } from '@/utils/entity-form-item';
 import * as React from 'react';
@@ -1367,6 +1368,7 @@ export function createInventoryStocktakeReportFilterField(
         { key: 'filter_field.stocktake', fallback: 'Stocktake' },
         '/api/inventory-stocktakes',
         placeholder,
+        inventoryStocktakeOptionLabel,
     );
 }
 
