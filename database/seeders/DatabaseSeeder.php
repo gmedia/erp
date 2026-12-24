@@ -196,6 +196,7 @@ class DatabaseSeeder extends Seeder
 
         $this->call([
             PermissionSeeder::class,
+            PermissionPresetSeeder::class,
             MenuSeeder::class,
             OvertimeRateConfigSeeder::class,
             Pph21TerSeeder::class,

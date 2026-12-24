@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Carbon;
 
@@ -43,6 +44,7 @@ use Illuminate\Support\Carbon;
  * @property-read int|null $lines_count
  * @property-read User|null $postedBy
  * @property-read Model|Eloquent|null $source
+ * @property-read JournalEntry|null $reversal
  *
  * @method static \Illuminate\Database\Eloquent\Builder<static>|JournalEntry draft()
  * @method static \Database\Factories\JournalEntryFactory factory($count = null, $state = [])
@@ -75,6 +77,9 @@ class JournalEntry extends Model
     use AssignsCompanyId, HasFactory, HasPublicUlid;
 
     use LogsFinancialActivity;
+
+    /** Tipe jurnal yang ditulis pengguna, bukan dibuat modul lain. */
+    public const MANUAL_JOURNAL_TYPES = ['general', 'adjusting'];
 
     /**
      * @var array<string, mixed>
@@ -142,6 +147,36 @@ class JournalEntry extends Model
     public function source(): MorphTo
     {
         return $this->morphTo();
+    }
+
+    /**
+     * Jurnal pembalik dari jurnal ini: jurnal yang `source_type`/`source_id`-nya menunjuk ke sini.
+     *
+     * @return MorphOne<self, $this>
+     */
+    public function reversal(): MorphOne
+    {
+        return $this->morphOne(self::class, 'source');
+    }
+
+    public function isReversal(): bool
+    {
+        return $this->source_type === $this->getMorphClass();
+    }
+
+    /**
+     * Jurnal penyusutan aset bertipe `general` tanpa `source_type`, jadi hanya dikenali dari run penyusutannya.
+     */
+    public function isManual(): bool
+    {
+        return blank($this->source_type)
+            && in_array($this->journal_type, self::MANUAL_JOURNAL_TYPES, true)
+            && ! AssetDepreciationRun::query()->where('journal_entry_id', $this->id)->exists();
+    }
+
+    public function isReversible(): bool
+    {
+        return $this->status === 'posted' && $this->isManual() && $this->reversal === null;
     }
 
     /**

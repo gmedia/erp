@@ -179,7 +179,9 @@ class FinancialAnomalyRuleEvaluator
             ->where(function (Builder $inner): void {
                 $inner->whereNull('source_type')
                     ->orWhere('source_type', '')
-                    ->orWhere('source_type', 'manual');
+                    ->orWhere('source_type', 'manual')
+                    // Pembalik jurnal manual juga diposting langsung oleh pengguna (#2048).
+                    ->orWhere('source_type', (new JournalEntry)->getMorphClass());
             })
             ->where(function (Builder $inner) use ($since): void {
                 $inner->where('posted_at', '>=', $since)

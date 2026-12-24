@@ -51,7 +51,7 @@ Files are in `common/` unless a path is given (paths start at `resources/js/`), 
 | Dialog: view record               | `ViewModalShell`, `ViewField`                                  | `ViewField` prints `-` for empty values, and for the number `0`                                    |
 | Dialog: line item                 | `ItemFormDialogShell` (`ItemFormDialog`)                       | Same file has product, unit, account and notes fields; pair with `useEntityFormItemDialog`         |
 | Dialog: confirm                   | `DeleteConfirmationDialog`, `StatusActionDialog`               | CRUD pages, `CrudTabPanel` and `StatusRowActions` already include them                             |
-| Dialog: Excel import              | `ImportDialog`                                                 | Chunked upload, CSV template, row errors; set `permission`                                         |
+| Dialog: Excel import              | `ImportDialog`                                                 | Chunked upload, CSV or server `template`, row errors; set `permission`                             |
 | Status: badge                     | `StatusBadgeLabel`                                             | New status: add it to the `switch` and to `STATUS_TRANSLATION_KEYS` in `lib/status-badge.ts`       |
 | Upload: file, photo               | `ChunkedFileInput`                                             | Wraps `useChunkedUpload`; submit `uploadId` as `upload_id`, pass the result back as `value`        |
 | Dashboard: page                   | `DashboardPageShell`                                           | Header, refresh button, error banner; loading state is up to the page                              |

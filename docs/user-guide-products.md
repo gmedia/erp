@@ -13,7 +13,7 @@ dipakai dalam operasional.
 ## Akses & Izin
 
 - Melihat daftar dan detail: permission **`product`**.
-- Menambah produk: permission **`product.create`**.
+- Menambah dan mengimpor produk: permission **`product.create`**.
 - Mengubah produk: permission **`product.edit`**.
 - Menghapus produk: permission **`product.delete`**.
 - Tombol **Ekspor** memakai permission baca **`product`**; tidak ada permission ekspor terpisah.
@@ -23,7 +23,7 @@ Pengguna tanpa permission yang sesuai akan melihat pesan akses ditolak atau tomb
 ## Menu & Navigasi
 
 Buka menu **Master Data > Produk**. Halaman menampilkan tabel produk, kolom pencarian, tombol
-filter, serta tombol **Tambah** dan **Ekspor**.
+filter, serta tombol **Tambah**, **Impor**, dan **Ekspor**.
 
 ## Menambah produk
 
@@ -70,6 +70,38 @@ status, dan catatan.
 
 Klik **Ekspor** untuk mengunduh hasil sesuai filter ke Excel. Kolom yang diekspor: ID, Kode, Nama,
 Jenis, Kategori, Satuan, Harga Pokok, Harga Jual, Status, dan Dibuat Pada.
+
+## Impor
+
+Klik **Impor** untuk menambah banyak produk sekaligus dari berkas Excel (.xlsx) atau CSV, maksimal 10 MB.
+
+1. Klik **Unduh Templat** dan isi mulai baris 2, satu produk per baris. Jangan mengubah judul kolom.
+2. Pilih berkas, lalu klik **Impor**.
+3. Periksa ringkasan. Baris yang bermasalah tidak disimpan dan ditampilkan dengan nomor baris Excel
+   serta alasannya.
+
+| Kolom | Wajib | Isi |
+|-------|-------|-----|
+| code | Ya | Kode unik di dalam perusahaan |
+| name | Ya | Nama produk |
+| description | Tidak | Deskripsi |
+| type | Ya | `raw_material`, `work_in_progress`, `finished_good`, `purchased_good`, atau `service` |
+| category | Ya | Nama kategori produk, sama persis dengan yang terdaftar |
+| unit | Ya | Nama satuan, sama persis dengan yang terdaftar |
+| branch | Tidak | Nama cabang di perusahaan ini |
+| cost | Ya | Harga pokok, angka minimal 0 |
+| selling_price | Ya | Harga jual, angka minimal 0 |
+| billing_model | Ya | `one_time`, `subscription`, atau `both` |
+| status | Ya | `active`, `inactive`, atau `discontinued` |
+| notes | Tidak | Catatan |
+
+- Impor hanya menambah produk baru di perusahaan yang sedang aktif. Produk yang sudah ada tidak
+  diubah: kode yang sudah dipakai dilaporkan sebagai galat.
+- Setelah memperbaiki baris yang ditolak, berkas yang sama boleh diimpor lagi. Baris yang sudah masuk
+  dilaporkan sebagai duplikat dan tidak digandakan.
+- Tulis angka tanpa `Rp` dan tanpa pemisah ribuan, mis. `45000`. Rumus Excel tidak dihitung; tempel
+  hasilnya sebagai nilai.
+- Hanya sheet pertama yang dibaca.
 
 ## Aturan & validasi penting
 

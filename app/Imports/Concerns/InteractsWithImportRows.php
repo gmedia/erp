@@ -192,7 +192,7 @@ trait InteractsWithImportRows
         $this->errors[] = [
             'row' => $rowNumber,
             'field' => $field,
-            'message' => $entity . " '" . $value . "' not found.",
+            'message' => __('import_rows.lookup_not_found', ['entity' => $entity, 'value' => $value]),
         ];
     }
 
@@ -217,7 +217,7 @@ trait InteractsWithImportRows
         $this->errors[] = [
             'row' => $rowNumber,
             'field' => 'Duplicate',
-            'message' => $keyLabel . " '" . $keyValue . "' already appears in an earlier row of this file.",
+            'message' => __('import_rows.duplicate_in_file', ['column' => $keyLabel, 'value' => $keyValue]),
         ];
         $this->skippedCount++;
     }

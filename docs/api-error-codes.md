@@ -21,6 +21,10 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `account.has_child_accounts` | 422 | `DELETE /api/accounts/{account}` | Cannot delete account with child accounts. |
 | `account.has_journal_entries` | 422 | `DELETE /api/accounts/{account}` | Cannot delete account with journal entries. |
 | `journal_entry.posted_cannot_be_deleted` | 403 | `DELETE /api/journal-entries/{journal_entry}` | Posted journal entries cannot be deleted. |
+| `journal_entry.not_posted` | 422 | `POST /api/journal-entries/{journal_entry}/reverse` | Only posted journal entries can be reversed. |
+| `journal_entry.already_reversed` | 422 | `POST /api/journal-entries/{journal_entry}/reverse` | This journal entry has already been reversed by :number. |
+| `journal_entry.reversal_not_reversible` | 422 | `POST /api/journal-entries/{journal_entry}/reverse` | A reversal journal entry cannot be reversed. |
+| `journal_entry.not_manual` | 422 | `POST /api/journal-entries/{journal_entry}/reverse` | Only manual journal entries can be reversed here; reverse this journal from its source document. |
 | `journal_entry.cross_company_branch_mismatch` | 422 | `POST /api/journal-entries`, `PUT /api/journal-entries/{journal_entry}` | A journal entry cannot mix branches from different companies; use the intercompany flow. |
 | `company.scope_forbidden` | 403 | Semua endpoint ber-scope perusahaan (header `X-Company-Id` / query `company_id`); `/api/companies` tanpa `view_all_companies` (perusahaan lain, tambah, hapus, ganti default/induk) | You do not have access to the requested company. |
 | `entity_approval_history.entity_type_not_supported` | 400 | `GET /api/entity-states/{entityType}/{entityId}/approvals` | Entity type is not supported. |
@@ -913,5 +917,18 @@ endpoint final diisi saat modul terkait diimplementasikan.
 | `mes.invalid_gs1_lot` | 422 | TBD (T9C) | The GS1 lot identifier is invalid. |
 | `itgc_audit.archive_not_ready` | 422 | TBD (T9C) | The audit archive is not ready for export. |
 | `itgc_audit.package_not_found` | 404 | TBD (T9C) | The audit package was not found. |
+
+## Paket izin (#2039)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `permission_preset.system_read_only` | 422 | `PUT`/`DELETE /api/permission-presets/{preset}` | Built-in permission presets cannot be changed or deleted. |
+| `permission_preset.empty` | 422 | `POST /api/employees/{employee}/apply-permission-preset` | This permission preset has no permissions and cannot be applied. |
+| `permission_preset.escalation_forbidden` | 403 | `POST /api/employees/{employee}/apply-permission-preset`, `POST /api/employees/{employee}/permissions` | You cannot grant :count permission(s) you do not hold yourself: :permissions. |
+
+## Kirim dokumen lewat email (#2050)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
 | `document_email.smtp_not_configured` | 422 | `POST /api/sales-quotations/{sales_quotation}/send-email`, `POST /api/customer-invoices/{customer_invoice}/send-email`, `POST /api/purchase-orders/{purchaseOrder}/send-email` | Outgoing email is not set up. Ask an administrator to fill in the SMTP host and sender address in Settings. |
 | `document_email.send_failed` | 422 | `POST /api/sales-quotations/{sales_quotation}/send-email`, `POST /api/customer-invoices/{customer_invoice}/send-email`, `POST /api/purchase-orders/{purchaseOrder}/send-email` | The mail server could not send this email. Check the recipient address, or ask an administrator to check the SMTP settings. |

@@ -1,0 +1,19 @@
+{
+    "import_rows.already_exists": ":column ':value' sudah dipakai di perusahaan ini.",
+    "import_rows.duplicate_in_file": ":column ':value' sudah ada di baris sebelumnya dalam berkas ini.",
+    "import_rows.entity_branch": "Cabang",
+    "import_rows.entity_category": "Kategori",
+    "import_rows.entity_unit": "Satuan",
+    "import_rows.invalid_option": ":column harus salah satu dari: :options.",
+    "import_rows.lookup_not_found": ":entity ':value' tidak ditemukan.",
+    "import_rows.result_errors": "Galat: {count}",
+    "import_rows.result_field": "Kolom",
+    "import_rows.result_imported": "Diimpor: {count}",
+    "import_rows.result_message": "Pesan",
+    "import_rows.result_row": "Baris",
+    "import_rows.result_skipped": "Dilewati: {count}",
+    "import_rows.row_not_saved": "Baris ini tidak dapat disimpan. Periksa isinya lalu coba lagi.",
+    "import_rows.template_failed": "Gagal mengunduh templat. Silakan coba lagi.",
+    "page.customers.import_title": "Impor Pelanggan",
+    "page.products.import_title": "Impor Produk"
+}

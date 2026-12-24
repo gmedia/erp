@@ -133,6 +133,33 @@ File Excel berisi kolom:
 
 Ekspor menggunakan endpoint `/api/customers/export` dan mengikuti filter yang aktif di tabel.
 
+### Impor Data Pelanggan
+
+Tombol **Impor** menambah banyak pelanggan sekaligus dari berkas Excel (.xlsx) atau CSV, maksimal 10 MB. Tombol ini memerlukan izin `customer.create`.
+
+1. Klik **Impor**, lalu **Unduh Templat**
+2. Isi templat mulai baris 2, satu pelanggan per baris. Jangan mengubah judul kolom
+3. Pilih berkas, lalu klik **Impor**
+4. Periksa ringkasan. Baris yang bermasalah tidak disimpan dan ditampilkan dengan nomor baris Excel serta alasannya
+
+| Kolom | Wajib | Isi |
+|-------|-------|-----|
+| name | Ya | Nama pelanggan |
+| email | Ya | Alamat email, belum dipakai pelanggan lain di perusahaan ini |
+| phone | Tidak | Maksimal 20 karakter |
+| address | Ya | Alamat lengkap |
+| branch | Ya | Nama cabang, sama persis dengan yang terdaftar di perusahaan ini |
+| category | Ya | Nama kategori pelanggan, sama persis dengan yang terdaftar |
+| status | Ya | `active` atau `inactive` |
+| credit_limit | Tidak | Batas kredit, angka minimal 0. Kosong atau 0 berarti tanpa batas |
+| payment_terms_days | Tidak | Jangka waktu pembayaran dalam hari. Kosong berarti 30 |
+| notes | Tidak | Catatan |
+
+- Impor hanya menambah pelanggan baru di perusahaan yang sedang aktif. Pelanggan yang sudah ada tidak diubah: email yang sudah dipakai dilaporkan sebagai galat.
+- Setelah memperbaiki baris yang ditolak, berkas yang sama boleh diimpor lagi. Baris yang sudah masuk akan dilaporkan sebagai duplikat dan tidak digandakan.
+- Tulis angka tanpa `Rp` dan tanpa pemisah ribuan, mis. `50000000`. Rumus Excel tidak dihitung; tempel hasilnya sebagai nilai.
+- Hanya sheet pertama yang dibaca.
+
 ---
 
 ## 7. Integrasi dengan Modul AR
@@ -180,7 +207,7 @@ Gunakan kolom **Pencarian** di filter. Ketik bagian dari nama, email, atau telep
 
 ### Bisakah impor pelanggan dari file?
 
-Modul Pelanggan saat ini belum memiliki fitur impor massal. Pelanggan harus ditambah satu per satu melalui formulir Tambah.
+Bisa. Gunakan tombol **Impor** di atas tabel. Lihat bagian **Impor Data Pelanggan**.
 
 ---
 
