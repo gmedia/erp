@@ -10,6 +10,24 @@ export const formatItemReference = (label?: string, id?: string) => {
     return '-';
 };
 
+export const purchaseOrderOptionLabel = (purchaseOrder: {
+    id: number;
+    po_number?: string | null;
+}) =>
+    formatItemReference(
+        purchaseOrder.po_number ?? undefined,
+        String(purchaseOrder.id),
+    );
+
+export const goodsReceiptOptionLabel = (goodsReceipt: {
+    id: number;
+    gr_number?: string | null;
+}) =>
+    formatItemReference(
+        goodsReceipt.gr_number ?? undefined,
+        String(goodsReceipt.id),
+    );
+
 export const omitItemDisplayLabels = <
     T extends {
         product_label?: string;

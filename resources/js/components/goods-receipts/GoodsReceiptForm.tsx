@@ -33,6 +33,7 @@ import { toDateInputValue } from '@/utils/date-format';
 import {
     formatItemReference,
     omitItemDisplayLabels,
+    purchaseOrderOptionLabel,
 } from '@/utils/entity-form-item';
 import { goodsReceiptFormSchema } from '@/utils/schemas';
 import { GoodsReceiptItemFormDialog } from './GoodsReceiptItemFormDialog';
@@ -85,7 +86,7 @@ const GOODS_RECEIPT_ITEM_COLUMNS: readonly ItemTableColumn[] = [
 type PurchaseOrderOption = {
     id: number;
     ulid?: string;
-    po_number: string;
+    po_number: string | null;
     status?: string;
 };
 
@@ -315,7 +316,7 @@ export const GoodsReceiptForm = memo<GoodsReceiptFormProps>(
                                 'purchase_order_placeholder',
                                 'Select purchase order',
                             )}
-                            labelFn={(po) => po.po_number}
+                            labelFn={purchaseOrderOptionLabel}
                             onItemSelect={(po) =>
                                 setPickedPo({
                                     id: String(po.id),

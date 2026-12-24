@@ -31,7 +31,9 @@ import {
 import { toDateInputValue } from '@/utils/date-format';
 import {
     formatItemReference,
+    goodsReceiptOptionLabel,
     omitItemDisplayLabels,
+    purchaseOrderOptionLabel,
 } from '@/utils/entity-form-item';
 import { supplierReturnFormSchema } from '@/utils/schemas';
 import { SupplierReturnItemFormDialog } from './SupplierReturnItemFormDialog';
@@ -259,7 +261,7 @@ export const SupplierReturnForm = memo<SupplierReturnFormProps>(
                         statuses={SUPPLIER_RETURN_STATUSES}
                     />
 
-                    <AsyncSelectField<{ po_number: string }>
+                    <AsyncSelectField<{ id: number; po_number: string | null }>
                         name="purchase_order_id"
                         label={fl('purchase_order', 'Purchase Order')}
                         url="/api/purchase-orders"
@@ -267,12 +269,12 @@ export const SupplierReturnForm = memo<SupplierReturnFormProps>(
                             'purchase_order_placeholder',
                             'Select purchase order',
                         )}
-                        labelFn={(po) => po.po_number}
+                        labelFn={purchaseOrderOptionLabel}
                     />
 
                     <AsyncSelectField<{
                         id: number;
-                        gr_number: string;
+                        gr_number: string | null;
                         ulid?: string;
                     }>
                         name="goods_receipt_id"
@@ -282,7 +284,7 @@ export const SupplierReturnForm = memo<SupplierReturnFormProps>(
                             'goods_receipt_placeholder',
                             'Select goods receipt',
                         )}
-                        labelFn={(gr) => gr.gr_number}
+                        labelFn={goodsReceiptOptionLabel}
                         onItemSelect={(gr) =>
                             setPickedGr({ id: String(gr.id), ulid: gr.ulid })
                         }
