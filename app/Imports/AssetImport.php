@@ -15,6 +15,7 @@ use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Supplier;
 use App\Support\Company\CompanyQueryScope;
+use App\Support\Validation\SpreadsheetDate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
@@ -25,6 +26,8 @@ class AssetImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
 {
     use HasSupportedCurrencyRules;
     use InteractsWithImportRows;
+
+    private const DATE_COLUMNS = ['purchase_date', 'warranty_end_date', 'depreciation_start_date'];
 
     public int $importedCount = 0;
     public int $skippedCount = 0;
@@ -63,7 +66,7 @@ class AssetImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
     public function collection(Collection $rows)
     {
         $this->processImportCollection(
-            $rows,
+            $rows->map($this->normalizeDateCells(...)),
             [
                 'asset_code' => 'required|string|max:255',
                 'name' => 'required|string|max:255',
@@ -76,15 +79,15 @@ class AssetImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
                 'supplier' => 'nullable|string',
                 'serial_number' => 'nullable|string|max:255',
                 'barcode' => 'nullable|string|max:255',
-                'purchase_date' => 'required|date',
+                'purchase_date' => ['required', SpreadsheetDate::rule()],
                 'purchase_cost' => 'required|numeric',
                 'currency' => ['required', ...$this->supportedCurrencyRules()],
-                'warranty_end_date' => 'nullable|date',
+                'warranty_end_date' => ['nullable', SpreadsheetDate::rule()],
                 'status' => 'required|in:draft,active,maintenance,disposed,lost',
                 'condition' => 'nullable|in:good,needs_repair,damaged',
                 'notes' => 'nullable|string',
                 'depreciation_method' => 'nullable|in:straight_line,declining_balance',
-                'depreciation_start_date' => 'nullable|date',
+                'depreciation_start_date' => ['nullable', SpreadsheetDate::rule()],
                 'useful_life_months' => 'nullable|integer|min:0',
                 'salvage_value' => 'nullable|numeric|min:0',
             ],
@@ -135,6 +138,22 @@ class AssetImport implements SkipsEmptyRows, ToCollection, WithHeadingRow
             true,
             fn (array $rowData): array => ['asset_code', $rowData['asset_code']]
         );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function normalizeDateCells(mixed $row): array
+    {
+        $rowData = $this->rowToArray($row);
+
+        foreach (self::DATE_COLUMNS as $column) {
+            if (isset($rowData[$column])) {
+                $rowData[$column] = SpreadsheetDate::normalize($rowData[$column]);
+            }
+        }
+
+        return $rowData;
     }
 
     /**

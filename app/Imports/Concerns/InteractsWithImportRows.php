@@ -84,7 +84,7 @@ trait InteractsWithImportRows
     }
 
     /**
-     * @param  array<string, string|array<int, string>>  $rules
+     * @param  array<string, string|array<int, string|object>>  $rules
      * @param  array<int, array<string, mixed>>  $lookupConfigs
      * @param  callable(array<string, mixed>, array<string, mixed>): void  $operation
      */
@@ -133,7 +133,7 @@ trait InteractsWithImportRows
     }
 
     /**
-     * @param  array<string, string|array<int, string>>  $rules
+     * @param  array<string, string|array<int, string|object>>  $rules
      */
     protected function validateImportRow(
         mixed $row,

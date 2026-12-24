@@ -17,6 +17,9 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 uses(RefreshDatabase::class)->group('assets');
 
@@ -402,4 +405,82 @@ test('rejects a row with an invalid depreciation value', function (string $colum
     'inactive account' => ['depreciation_expense_account', '53100', 'depreciation_expense_account'],
     'group account' => ['depreciation_expense_account', '50000', 'depreciation_expense_account'],
     'account only in an old chart of accounts' => ['accumulated_depr_account', '53900', 'accumulated_depr_account'],
+]);
+
+/**
+ * Impor satu baris lewat berkas .xlsx asli. Nilai DateTimeInterface ditulis sebagai sel tanggal Excel, sama seperti
+ * tanggal yang diketik pengguna di Excel.
+ *
+ * @param  array<string, mixed>  $columns
+ */
+function importAssetWorkbook(array $columns): TestResponse
+{
+    $row = [...array_combine(explode(',', test()->csvHeader), explode(',', test()->csvRowValid)), ...$columns];
+    $spreadsheet = new Spreadsheet;
+    $sheet = $spreadsheet->getActiveSheet();
+
+    foreach (array_keys($row) as $index => $column) {
+        $value = $row[$column];
+        $sheet->setCellValue([$index + 1, 1], $column);
+        $sheet->setCellValue([$index + 1, 2], $value instanceof DateTimeInterface ? ExcelDate::PHPToExcel($value) : $value);
+
+        if ($value instanceof DateTimeInterface) {
+            $sheet->getStyle([$index + 1, 2])->getNumberFormat()->setFormatCode('dd/mm/yyyy');
+        }
+    }
+
+    ob_start();
+    (new Xlsx($spreadsheet))->save('php://output');
+    $upload = completedChunkedUpload(test()->user, 'import_spreadsheet', 'aset.xlsx', 'application/zip', (string) ob_get_clean());
+
+    return test()->postJson('/api/assets/import', ['upload_id' => $upload->id])->assertOk();
+}
+
+test('imports dates from an Excel workbook', function (mixed $purchase, mixed $warranty, mixed $start) {
+    importAssetWorkbook([
+        'purchase_date' => $purchase,
+        'warranty_end_date' => $warranty,
+        'depreciation_start_date' => $start,
+    ])->assertJson(['imported' => 1, 'skipped' => 0, 'errors' => []]);
+
+    $asset = Asset::query()->where('asset_code', 'AST-001')->firstOrFail();
+
+    expect($asset->purchase_date->toDateString())->toBe('2026-01-15')
+        ->and($asset->warranty_end_date?->toDateString())->toBe('2028-02-29')
+        ->and($asset->depreciation_start_date?->toDateString())->toBe('2026-02-01');
+})->with([
+    'date cells' => fn (): array => [new DateTime('2026-01-15'), new DateTime('2028-02-29'), new DateTime('2026-02-01')],
+    'date cells with a time' => fn (): array => [new DateTime('2026-01-15 08:30'), new DateTime('2028-02-29 12:00'), new DateTime('2026-02-01 23:59:59')],
+    'YYYY-MM-DD text' => ['2026-01-15', '2028-02-29', '2026-02-01'],
+    'other date text' => ['2026/01/15', '29-02-2028', '1 February 2026'],
+]);
+
+test('leaves blank optional dates empty', function () {
+    importAssetWorkbook(['purchase_date' => new DateTime('2026-01-15'), 'warranty_end_date' => null, 'depreciation_start_date' => null])
+        ->assertJson(['imported' => 1, 'errors' => []]);
+
+    expect(Asset::query()->where('asset_code', 'AST-001')->firstOrFail())
+        ->warranty_end_date->toBeNull()
+        ->depreciation_start_date->toBeNull();
+});
+
+test('rejects a cell that is not a date instead of saving a wrong one', function (string $column, mixed $value) {
+    importAssetWorkbook([$column => $value])
+        ->assertJson(['imported' => 0, 'skipped' => 1, 'errors' => [[
+            'row' => 2,
+            'field' => 'Validation',
+            'message' => __('assets.import_invalid_date', ['column' => $column, 'value' => $value]),
+        ]]])
+        ->assertJsonCount(1, 'errors');
+
+    expect(Asset::query()->where('asset_code', 'AST-001')->exists())->toBeFalse();
+})->with(['purchase_date', 'warranty_end_date', 'depreciation_start_date'])->with([
+    'text' => 'bulan depan sekali',
+    'day that does not exist' => '2026-02-30',
+    // Sebagai nomor seri, 2026 berarti 18 Juli 1905.
+    'year only' => 2026,
+    // Eloquent membaca angka sebagai detik sejak 1970.
+    'digits without separators' => 20260115,
+    'zero' => 0,
+    'negative number' => -5,
 ]);
