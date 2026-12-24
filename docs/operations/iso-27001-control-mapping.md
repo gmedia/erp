@@ -24,12 +24,12 @@ pengelolaan pemasok, kontinuitas bisnis, dan runbook DR (`T5D-PR6`).
 | `A.5.15` | Kendali akses berbasis peran | Izin RBAC di `database/seeders/PermissionSeeder.php`; penegakan `app/Http/Middleware/CheckPermission.php` (alias `permission` di `bootstrap/app.php`); `Employee::hasPermission()` di `app/Models/Employee.php`. | `tests/Feature/Permissions/NonGetRoutePermissionScanTest.php`; `docs/user-guide-permissions.md`. |
 | `A.8.2` | Hak istimewa dibatasi | Izin `view_all_companies`/`view_all_branches`; resolusi perusahaan fail-closed di `app/Domain/Company/CompanyScopeResolver.php`; pembatasan cabang di `app/Support/Access/BranchScopeResolver.php`. | `tests/Feature/Permissions/`; `docs/user-guide-users.md`. |
 | `A.8.3` | Pembatasan akses informasi | Query perusahaan dipusatkan di `app/Support/Company/CompanyQueryScope.php`; cabang user dipaksa ke cabang yang diizinkan; akses lintas perusahaan ditolak `403`. | `docs/development-patterns.md`. |
-| `A.8.5` | Autentikasi aman | Sanctum (`config/sanctum.php`); TOTP `TwoFactorAuthenticatable` di `app/Models/User.php`, diverifikasi `app/Http/Controllers/Api/SocialAuthController.php` dan `app/Http/Controllers/Pos/V1/PosPkceAuthController.php`; PKCE S256 + `pos_terminal_id`; token terminal ditolak di API umum oleh `app/Http/Middleware/RejectRestrictedTokenOnGeneralApi.php`. | `tests/Feature/SocialAuth/SocialTwoFactorTest.php`; `tests/Feature/Pos/PosPkceAuthAndTokenScopeRestrictionTest.php`. |
+| `A.8.5` | Autentikasi aman | Sanctum (`config/sanctum.php`); TOTP `TwoFactorAuthenticatable` di `app/Models/User.php`, diverifikasi di login password (`app/Services/TwoFactor/LoginTwoFactorChallenge.php`), login sosial (`app/Http/Controllers/Api/SocialAuthController.php`), dan login POS (`app/Http/Controllers/Pos/V1/PosPkceAuthController.php`); PKCE S256 + `pos_terminal_id`; token terminal ditolak di API umum oleh `app/Http/Middleware/RejectRestrictedTokenOnGeneralApi.php`. | `tests/Feature/Auth/LoginTwoFactorTest.php`; `tests/Feature/SocialAuth/SocialTwoFactorTest.php`; `tests/Feature/Pos/PosPkceAuthAndTokenScopeRestrictionTest.php`. |
 
-Catatan: login password (`app/Http/Controllers/Api/AuthController.php`) tidak
-memeriksa `two_factor_secret` (lihat `config/fortify.php`). Organisasi yang
-mewajibkan 2FA harus memakai social/POS TOTP, menonaktifkan password login via
-`app/Services/SocialAuth/SocialLoginPolicy.php`, atau kontrol kompensasi (§5).
+Catatan: 2FA diaktifkan sendiri oleh tiap pengguna di `/settings/two-factor` dan,
+setelah aktif, wajib di semua jalur login. Belum ada pengaturan untuk mewajibkan
+2FA per peran atau perusahaan; organisasi yang mewajibkannya perlu kontrol
+kompensasi (§5).
 
 ### 2.2 Pemisahan Tugas (Segregation of Duties)
 
@@ -130,14 +130,14 @@ Checklist operator:
 1. Tetapkan `audit_log_retention_days`/`security_log_retention_days`; arsipkan log sebelum pruning.
 2. Backup + media penyimpanan mencakup **minimal `10` tahun** untuk tabel fiskal.
 3. Cabut `DELETE`/`TRUNCATE` tabel fiskal dari akun aplikasi/operasional; batasi ke perubahan tervalidasi.
-4. Tinjau `view_all_companies`/`view_all_branches`; aktifkan 2FA social/POS; nonaktifkan password login bila 2FA wajib.
+4. Tinjau `view_all_companies`/`view_all_branches`; minta pengguna berhak tinggi mengaktifkan 2FA.
 5. Tinjau `security_logs`, ekspor `activity_log`, dan simpan arsip di penyimpanan privat (`config/filesystems.php`).
 6. Dokumentasikan SoA, risiko, audit internal, dan pelatihan dalam ISMS; dokumen ini hanya komponen teknis.
 
 ## 5. Kesenjangan dan Tanggung Jawab Operator
 
 - Sertifikasi, SoA, audit internal, dan audit badan sertifikasi tidak berada di repositori ini (`docs/roadmap/v1.9-v2.0-roadmap.md` §6).
-- Login password belum menegakkan TOTP (`config/fortify.php`); gunakan social/POS 2FA, nonaktifkan password login, atau kontrol kompensasi.
+- 2FA bersifat opsional per pengguna dan tidak bisa diwajibkan lewat pengaturan; pantau kejadian `two_factor_enabled`/`two_factor_disabled` di log keamanan sebagai kontrol kompensasi.
 - Penghapusan manual `fiscal_years`/`journal_entries` memicu cascade; larang dan cabut dari hak DB produksi.
 - Retensi backup, pemantauan eksternal, NTP, dan keamanan fisik adalah tanggung jawab operator.
 - Fitur biometrik HRM belum tersedia; jangan menyimpan template biometrik sebelum desain privasi disetujui.

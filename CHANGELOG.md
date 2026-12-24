@@ -7,6 +7,14 @@ Semua perubahan penting pada produk ERP ini dicatat di berkas ini. Format mengik
 
 ## [Unreleased]
 
+### Added
+
+- **2FA pada login password dan halaman pengaturannya** (issue [#2076](https://github.com/gmedia/erp/issues/2076)): pengguna mengaktifkan autentikasi dua faktor di `/settings/two-factor`. Untuk akun itu `POST /api/login` tidak lagi mengirim `token`, melainkan `requires_two_factor` dan `two_factor_ticket`; token diterbitkan `POST /api/login/two-factor/verify` setelah kode TOTP atau kode pemulihan diterima. Akun tanpa 2FA tidak berubah. Klien API yang login dengan akun ber-2FA perlu menangani langkah kedua ini.
+
+### Security
+
+- **Login sosial tidak bisa lagi melewati 2FA** (issue [#2076](https://github.com/gmedia/erp/issues/2076)): tiket pada URL tantangan 2FA sebelumnya bisa langsung ditukar menjadi token lewat `POST /api/social/exchange`. Kini dijawab `403 two_factor_required`.
+
 ## [3.7.1] - 2026-12-24
 
 Rilis patch `v3.7.1` memuat `3` perbaikan sejak `v3.7.0` untuk instalasi, email dokumen, API pelanggan, log, dan scheduler. **Tidak ada migrasi** (`388` tetap), tetapi ada dua perubahan perilaku dan log lama perlu disalin sebelum upgrade. Ikuti [docs/upgrade/v3.7-to-v3.7.1.md](./docs/upgrade/v3.7-to-v3.7.1.md). Issue rilis: [#2072](https://github.com/gmedia/erp/issues/2072).

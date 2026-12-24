@@ -80,6 +80,20 @@ data karyawan terlebih dahulu.
   karyawan atau izin akses bila akun tidak boleh dipakai lagi.
 - Perubahan izin akses dilakukan di halaman **Izin Akses**, bukan di halaman Pengguna.
 
+## Autentikasi dua faktor (2FA)
+
+Setiap pengguna bisa meminta kode dari ponsel, selain kata sandi, saat masuk:
+
+1. Buka **Pengaturan > Autentikasi Dua Faktor**, lalu tekan **Aktifkan dua faktor** dan masukkan kata sandi.
+2. Pindai kode QR dengan aplikasi autentikator, lalu masukkan kode 6 digit yang tampil.
+3. Simpan **kode pemulihan** yang muncul. Setiap kode bisa dipakai sekali untuk masuk saat ponsel tidak ada.
+
+Lima kode salah membatalkan proses masuk, dan pengguna harus memasukkan kata sandi lagi. Sepuluh kode salah
+mengunci langkah kode untuk akun itu selama 15 menit.
+
+Admin **tidak** bisa mematikan 2FA pengguna lain dari aplikasi. Pengguna yang kehilangan ponsel dan kode
+pemulihannya perlu bantuan pengelola server.
+
 ## Tanya jawab singkat
 
 **Mengapa tombol tambah tidak muncul?**

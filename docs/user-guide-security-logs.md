@@ -10,12 +10,13 @@ Halaman hanya bisa diakses pengguna yang memiliki izin akses **`security_log`**.
 
 | Kejadian | Keterangan |
 |---|---|
-| Masuk berhasil | Masuk dengan kata sandi atau masuk sosial (ditandai penyedia, misalnya Google). |
-| Gagal masuk | Kredensial salah, akun nonaktif, atau terkunci oleh pembatas percobaan. Email yang dicoba ikut tercatat. |
+| Masuk berhasil | Masuk dengan kata sandi atau masuk sosial (ditandai penyedia, misalnya Google). Untuk akun ber-2FA, dicatat setelah kode dua faktor diterima. |
+| Gagal masuk | Kredensial salah, akun nonaktif, atau terkunci oleh pembatas percobaan. Email yang dicoba ikut tercatat. Kode dua faktor yang salah juga masuk di sini; artinya kata sandinya sudah benar. |
 | Keluar | Pengguna keluar dari sesi. |
 | Ganti kata sandi / atur ulang | Perubahan kata sandi oleh pengguna atau lewat atur ulang. |
 | Perubahan hak akses | Izin akses yang ditambah atau dicabut dari karyawan/pengguna. |
 | Pembuatan akun | Akun pengguna baru dibuat dari data karyawan. |
+| Autentikasi dua faktor diaktifkan / dinonaktifkan | Pengguna mengubah 2FA akunnya sendiri. |
 
 Kata sandi, token, dan rahasia lain **tidak pernah disimpan** dalam log, dalam bentuk apa pun.
 
