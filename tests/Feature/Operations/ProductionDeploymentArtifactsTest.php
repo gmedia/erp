@@ -265,7 +265,7 @@ test('script ops lolos bash -n serta mematuhi aturan migrasi, seed, dan rahasia'
     expect($install)->not->toContain('cat "$ENV_FILE"');
 
     expect($install)
-        ->toContain('for seeder in PermissionSeeder MenuSeeder; do')
+        ->toContain('for seeder in PermissionSeeder MenuSeeder PermissionPresetSeeder; do')
         ->not->toContain('CoaSeeder')
         ->toContain('php artisan erp:bootstrap-company');
 
