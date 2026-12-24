@@ -1071,7 +1071,7 @@ E2E testing uses Playwright. Tests are organized by module in `tests/e2e/`.
 
 | # | Modul | Group | Files | Catatan |
 |---|-------|-------|-------|---------|
-| 1 | Auth | `auth` | `Feature/Auth/*.php` (3 files) | Sudah di subfolder |
+| 1 | Auth | `auth` | `Feature/Auth/*.php` | Login, `/api/me`, reset password, profil, 2FA login password (`LoginTwoFactorTest`) dan pengaturannya (`TwoFactorSettingsTest`) |
 | 2 | Settings | `settings` | — | Direktori belum ada, test Settings tidak ditemukan |
 | 3 | Dashboard | `dashboard` | `Feature/Dashboard/DashboardTest.php` | — |
 | 4 | Permissions | `permissions` | `Feature/Permissions/PermissionControllerTest.php`, `PermissionPresetControllerTest.php`, `PermissionPresetSeederTest.php`, `ApplyPermissionPresetTest.php` | — |

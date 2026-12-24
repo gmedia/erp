@@ -45,7 +45,7 @@ tanggung jawab operator. **Status: operator-policy.**
 
 | Tema | Kapabilitas di repo | Bukti | Status |
 |---|---|---|---|
-| Identitas & autentikasi (A.8.5) | Sanctum token; TOTP pada social/POS login | `app/Models/User.php` (`TwoFactorAuthenticatable`); `app/Http/Controllers/Api/SocialAuthController.php`; `tests/Feature/SocialAuth/SocialTwoFactorTest.php` | partial (login password belum menegakkan TOTP; lihat `config/fortify.php`) |
+| Identitas & autentikasi (A.8.5) | Sanctum token; TOTP pada login password, sosial, dan POS | `app/Services/TwoFactor/LoginTwoFactorChallenge.php`; `app/Http/Controllers/Api/SocialAuthController.php`; `tests/Feature/Auth/LoginTwoFactorTest.php`; `tests/Feature/SocialAuth/SocialTwoFactorTest.php` | partial (2FA opsional per pengguna; belum bisa diwajibkan) |
 | Hak istimewa (A.8.2) | Izin `view_all_companies`/`view_all_branches`; fail-closed scope perusahaan | `app/Domain/Company/CompanyScopeResolver.php`; `app/Support/Access/BranchScopeResolver.php`; `tests/Feature/Permissions/` | implemented |
 | Pembatasan akses informasi (A.8.3) | Scope query perusahaan/cabang terpusat | `app/Support/Company/CompanyQueryScope.php` | implemented |
 | Token terminal (A.8.5) | Token POS dibatasi | `app/Http/Middleware/RejectRestrictedTokenOnGeneralApi.php`; `tests/Feature/Pos/PosPkceAuthAndTokenScopeRestrictionTest.php` | implemented |
@@ -83,7 +83,7 @@ pada instalasi nyata dapat berbeda karena setting database dan `.env` operator.
 Keputusan yang wajib ditetapkan dan didokumentasikan oleh organisasi pemasang:
 
 - [ ] **Kebijakan password:** panjang minimum dan kompleksitas. Kode saat ini hanya `min:8` pada reset password (`app/Http/Controllers/Api/AuthController.php`).
-- [ ] **Penegakan 2FA:** tentukan apakah 2FA wajib. Login password belum memeriksa TOTP (`config/fortify.php`). Pilih: aktifkan social/POS login dengan TOTP, nonaktifkan password login (`app/Services/SocialAuth/SocialLoginPolicy.php`), atau kontrol kompensasi.
+- [ ] **Penegakan 2FA:** tentukan apakah 2FA wajib. Pengguna mengaktifkannya sendiri di `/settings/two-factor`; sistem belum bisa mewajibkannya. Bila wajib, tetapkan prosedur dan pantau kejadian 2FA di log keamanan.
 - [ ] **Tujuan backup:** tetapkan disk/bucket tujuan (`config/backup.php` `destination`) dan lokasi di luar server aplikasi.
 - [ ] **Uji restore:** jadwalkan uji pemulihan backup berkala dan catat hasilnya.
 - [ ] **Log shipping:** tentukan apakah `activity_log`/`security_logs` dikirim ke penyimpanan terpusat atau SIEM.
@@ -100,7 +100,7 @@ Keputusan yang wajib ditetapkan dan didokumentasikan oleh organisasi pemasang:
 
 | No | Prioritas | Gap | Dampak | Tindak lanjut yang disarankan (tanpa perubahan kode di PR ini) |
 |---|---|---|---|---|
-| G1 | Tinggi | Login password tidak menegakkan TOTP (A.8.5) | Autentikasi satu faktor pada akun dengan hak tinggi | Issue baru: opsi wajib 2FA per peran/perusahaan. |
+| G1 | Tinggi | 2FA tidak bisa diwajibkan (A.8.5); login password menegakkannya hanya bila pengguna mengaktifkannya (#2076) | Autentikasi satu faktor pada akun berhak tinggi yang belum mengaktifkan 2FA | Issue baru: opsi wajib 2FA per peran/perusahaan. |
 | G2 | Tinggi | Tidak ada kebijakan password selain `min:8` pada reset (A.5.17/A.8.5) | Password lemah diterima | Issue baru: aturan kompleksitas + cek password bocor di FormRequest auth. |
 | G3 | Tinggi | Tes `tests/Feature/Privacy/` yang dirujuk `iso-27001-control-mapping.md` §2.5 dan §4 **tidak ada** (direktori tidak ditemukan) | Klaim privasi di dokumen belum berbukti | Issue baru: tambah tes privasi (PiiMasker, blind index) atau perbaiki rujukan. |
 | G4 | Sedang | Tidak ada tinjauan hak akses berkala tercatat (A.5.18) | Hak berlebih tidak terdeteksi | Issue baru: laporan access review + pengingat periodik. |

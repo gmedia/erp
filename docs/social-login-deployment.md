@@ -86,7 +86,7 @@ Masuk sebagai admin → **Admin Settings → Authentication**.
    /auth/social/callback#ticket=<single-use-ticket>
    ```
 5. Halaman callback menukar tiket via `POST /api/social/exchange` dengan header `X-Social-Ticket-Token`, menyimpan Sanctum token, lalu masuk dashboard.
-6. Jika user memiliki 2FA aktif, alur melewati `/two-factor-challenge?social_ticket=...` terlebih dahulu.
+6. Jika user memiliki 2FA aktif, alur melewati `/two-factor-challenge?social_ticket=...` terlebih dahulu. Tiket di URL itu tidak bisa ditukar menjadi token; hanya tiket hasil verifikasi kode yang bisa.
 
 Token **tidak pernah** dikirim lewat query string.
 

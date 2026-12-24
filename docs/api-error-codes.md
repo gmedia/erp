@@ -934,6 +934,22 @@ endpoint final diisi saat modul terkait diimplementasikan.
 | `document_email.smtp_not_configured` | 422 | `POST /api/sales-quotations/{sales_quotation}/send-email`, `POST /api/customer-invoices/{customer_invoice}/send-email`, `POST /api/purchase-orders/{purchaseOrder}/send-email` | Outgoing email is not set up. Ask an administrator to fill in the SMTP host and sender address in Settings. |
 | `document_email.send_failed` | 422 | `POST /api/sales-quotations/{sales_quotation}/send-email`, `POST /api/customer-invoices/{customer_invoice}/send-email`, `POST /api/purchase-orders/{purchaseOrder}/send-email` | The mail server could not send this email. Check the recipient address, or ask an administrator to check the SMTP settings. |
 
+## Autentikasi dua faktor (#2076)
+
+Langkah kedua login password. `POST /api/login` untuk akun ber-2FA aktif menjawab `200` berisi `requires_two_factor` dan `two_factor_ticket`, tanpa `token`.
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `two_factor.code_invalid` | 422 | `POST /api/login/two-factor/verify` | The code is incorrect or has already been used. |
+| `two_factor.attempts_exceeded` | 422 | `POST /api/login/two-factor/verify` (kode salah ke-5 pada tiket yang sama; tiket hangus) | Too many incorrect codes. Sign in again with your password. |
+| `two_factor.ticket_invalid` | 422 | `POST /api/login/two-factor/verify` (tiket tidak dikenal, kedaluwarsa, sudah dipakai, atau kata sandi/2FA berubah) | This sign-in attempt has expired. Sign in again with your password. |
+| `two_factor.account_locked` | 429 | `POST /api/login/two-factor/verify` (10 kode salah per akun dalam 15 menit) | Too many incorrect codes for this account. Try again in 15 minutes. |
+| `concurrency.conflict` | 409 | `POST /api/login/two-factor/verify` (akun yang sama sedang diverifikasi) | The data is being processed by another user. Reload the page and try again. |
+| `two_factor.already_enabled` | 409 | `POST /api/two-factor`, `POST /api/two-factor/confirm` | Two-factor authentication is already on for this account. |
+| `two_factor.setup_not_started` | 422 | `POST /api/two-factor/confirm` | Start the two-factor setup again to get a new QR code. |
+| `two_factor.not_enabled` | 422 | `POST`/`PUT /api/two-factor/recovery-codes` | Two-factor authentication is not on for this account. |
+| `two_factor.password_required` | 422 | `POST`/`DELETE /api/two-factor`, `POST`/`PUT /api/two-factor/recovery-codes` (akun tanpa kata sandi) | Set a password for this account before managing two-factor authentication. |
+
 ## Lampiran dokumen (#2075)
 
 | error_code | HTTP | Endpoint | Pesan (en) |

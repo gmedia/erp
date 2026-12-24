@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Actions\SecurityLogs\RecordSecurityLogAction;
 use App\Actions\SocialAuth\CreateSocialLoginTicketAction;
 use App\Actions\SocialAuth\ResolveSocialUserAction;
+use App\Actions\TwoFactor\VerifyTwoFactorCredentialAction;
 use App\Exceptions\SocialAuthException;
 use App\Http\Controllers\Controller;
 use App\Models\SecurityLog;
@@ -18,10 +19,10 @@ use App\Services\SocialAuth\StatelessSocialiteFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
-use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use Throwable;
 
 class SocialAuthController extends Controller
@@ -92,7 +93,7 @@ class SocialAuthController extends Controller
             $result = $this->resolver->execute($provider, $socialUser);
 
             $user = $result['user'];
-            if ($this->hasTwoFactor($user)) {
+            if ($user->hasConfirmedTwoFactor()) {
                 $ticket = $this->ticketCreator->execute(
                     $user,
                     $request,
@@ -147,6 +148,13 @@ class SocialAuthController extends Controller
         }
 
         $user = User::query()->findOrFail($ticket->user_id);
+
+        // callback() puts an ordinary ticket in the challenge URL. Only the one verifyTwoFactor()
+        // returns may become a token, otherwise posting that first ticket here would skip 2FA.
+        if ($user->hasConfirmedTwoFactor() && Cache::pull($this->twoFactorVerifiedKey($ticketToken)) !== true) {
+            throw SocialAuthException::twoFactorRequired();
+        }
+
         $token = $user->createToken('social_login');
 
         // Social login mints a Sanctum token directly and does not dispatch Laravel's Login event.
@@ -210,13 +218,14 @@ class SocialAuthController extends Controller
     }
 
     /**
-     * Verify a Fortify 2FA code during a social login.
+     * Verify a TOTP or recovery code during a social login.
      */
-    public function verifyTwoFactor(Request $request): JsonResponse
+    public function verifyTwoFactor(Request $request, VerifyTwoFactorCredentialAction $verifier): JsonResponse
     {
         $validated = $request->validate([
             'social_ticket' => ['required', 'string'],
-            'code' => ['required', 'string'],
+            'code' => ['nullable', 'required_without:recovery_code', 'string'],
+            'recovery_code' => ['nullable', 'required_without:code', 'prohibits:code', 'string', 'max:64'],
         ]);
 
         $ticket = SocialLoginTicket::consume((string) $validated['social_ticket'], $request);
@@ -225,12 +234,9 @@ class SocialAuthController extends Controller
         }
 
         $user = User::query()->findOrFail($ticket->user_id);
-        $verified = app(TwoFactorAuthenticationProvider::class)->verify(
-            decrypt($user->two_factor_secret),
-            (string) $validated['code']
-        );
+        $factor = $verifier->execute($user, $validated['code'] ?? null, $validated['recovery_code'] ?? null);
 
-        if (! $this->hasTwoFactor($user) || ! $verified) {
+        if ($factor === null) {
             throw new SocialAuthException('invalid_two_factor_code', 422);
         }
 
@@ -240,6 +246,12 @@ class SocialAuthController extends Controller
             $ticket->state_nonce,
             $ticket->provider,
             $ticket->account_type,
+        );
+
+        Cache::put(
+            $this->twoFactorVerifiedKey($newTicket),
+            true,
+            (int) config('social_login.ticket_ttl_seconds', 60),
         );
 
         return response()->json(['ticket' => $newTicket]);
@@ -257,9 +269,9 @@ class SocialAuthController extends Controller
         }
     }
 
-    private function hasTwoFactor(User $user): bool
+    private function twoFactorVerifiedKey(string $ticketToken): string
     {
-        return $user->two_factor_secret !== null && $user->two_factor_confirmed_at !== null;
+        return 'social-login:2fa-verified:' . SocialLoginTicket::hashToken($ticketToken);
     }
 
     private function spaUrl(string $path): string

@@ -169,7 +169,7 @@ Lulus bila `bccomp(total_debit, total_credit, 2) === 0`. Selisih berarti restore
 ### 4.3 Sampel dokumen privat dan autentikasi
 
 1. Unduh satu lampiran privat melalui aplikasi (URL bertanda tangan). Pastikan akses anonim tanpa tanda tangan ditolak (403).
-2. Login dengan akun uji. Pada kanal yang menegakkan 2FA (POS/SSO), verifikasi kode 2FA. Catatan: `/api/login` standar tidak memeriksa `two_factor_secret` (lihat [config/fortify.php](../../config/fortify.php)).
+2. Login dengan akun uji. Pakai akun yang mengaktifkan 2FA dan verifikasi kode 2FA-nya; kode yang diterima membuktikan `APP_KEY` cocok dengan data yang dipulihkan.
 3. Buka satu halaman laporan keuangan dan satu dokumen pajak untuk memastikan data dan berkas terbaca.
 
 ### 4.4 Berita Acara DR drill

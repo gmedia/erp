@@ -198,12 +198,14 @@ export function securityEventBadgeVariant(
 ): BadgeVariant {
     switch (event) {
         case 'login_success':
+        case 'two_factor_enabled':
             return POSITIVE;
         case 'login_failed':
         case 'user_deactivated':
             return DANGER;
         case 'role_changed':
         case 'password_reset':
+        case 'two_factor_disabled':
             return PENDING;
         default:
             return NEUTRAL;

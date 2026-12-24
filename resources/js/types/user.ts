@@ -6,6 +6,8 @@ export interface User {
     avatar?: string;
     email_verified_at?: string;
     must_verify_email?: boolean;
+    // Only sent by /api/me
+    two_factor_enabled?: boolean;
     created_at: string;
     updated_at: string;
 }

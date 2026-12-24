@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\Route;
 // All routes here are automatically prefixed with /api/ by Laravel
 // === AUTH (public) ===
 Route::post('login', [AuthController::class, 'login']);
+Route::post('login/two-factor/verify', [AuthController::class, 'verifyTwoFactor'])
+    ->middleware('throttle:10,1');
 Route::post('forgot-password', [AuthController::class, 'forgotPassword']);
 Route::post('reset-password', [AuthController::class, 'resetPassword']);
 Route::get('social/policy', [SocialAuthController::class, 'policy']);

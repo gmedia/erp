@@ -9,7 +9,12 @@ Semua perubahan penting pada produk ERP ini dicatat di berkas ini. Format mengik
 
 ### Added
 
+- **2FA pada login password dan halaman pengaturannya** (issue [#2076](https://github.com/gmedia/erp/issues/2076)): pengguna mengaktifkan autentikasi dua faktor di `/settings/two-factor`. Untuk akun itu `POST /api/login` tidak lagi mengirim `token`, melainkan `requires_two_factor` dan `two_factor_ticket`; token diterbitkan `POST /api/login/two-factor/verify` setelah kode TOTP atau kode pemulihan diterima. Akun tanpa 2FA tidak berubah. Klien API yang login dengan akun ber-2FA perlu menangani langkah kedua ini.
 - **Lampiran jurnal dan faktur pelanggan** (issue [#2075](https://github.com/gmedia/erp/issues/2075)): satu berkas PDF atau gambar (maksimal 10 MB) per dokumen, bisa dipasang, diganti, diunduh, dan dihapus dari dialog rincian. Berlaku juga untuk jurnal yang sudah diposting dan faktur yang sudah dikirim atau dibayar, tanpa mengubah nilai atau statusnya. Berkas disimpan di disk privat dan setiap perubahan tercatat di log audit. **Migrasi:** dua kolom nullable di `journal_entries` dan `customer_invoices`.
+
+### Security
+
+- **Login sosial tidak bisa lagi melewati 2FA** (issue [#2076](https://github.com/gmedia/erp/issues/2076)): tiket pada URL tantangan 2FA sebelumnya bisa langsung ditukar menjadi token lewat `POST /api/social/exchange`. Kini dijawab `403 two_factor_required`.
 
 ## [3.7.1] - 2026-12-24
 

@@ -1588,6 +1588,8 @@
         "security_event_role_changed": "Hak Akses Diubah",
         "security_event_user_created": "Pengguna Dibuat",
         "security_event_user_deactivated": "Pengguna Dinonaktifkan",
+        "security_event_two_factor_enabled": "Autentikasi Dua Faktor Diaktifkan",
+        "security_event_two_factor_disabled": "Autentikasi Dua Faktor Dinonaktifkan",
         "stock_movement_search_placeholder": "Cari produk, kategori, gudang, cabang...",
         "stocktake_variance_search_placeholder": "Cari opname, produk, kategori, gudang...",
         "valuation_search_placeholder": "Cari produk, kategori, gudang, cabang...",
