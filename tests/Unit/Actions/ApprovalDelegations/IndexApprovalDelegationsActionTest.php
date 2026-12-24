@@ -19,8 +19,8 @@ test('executes query with sorting and pagination', function () {
         'sort_by' => 'created_at',
         'sort_direction' => 'desc',
     ]);
-    $request->shouldReceive('get')->with('per_page', 10)->once()->andReturn(10);
-    $request->shouldReceive('get')->with('page', 1)->once()->andReturn(1);
+    $request->shouldReceive('input')->with('per_page', 10)->once()->andReturn(10);
+    $request->shouldReceive('input')->with('page', 1)->once()->andReturn(1);
 
     $result = $action->execute($request);
 
@@ -35,8 +35,8 @@ test('executes query with search filter', function () {
     $action = app(IndexApprovalDelegationsAction::class);
     $request = Mockery::mock(IndexApprovalDelegationRequest::class);
     $request->shouldReceive('validated')->once()->andReturn(['search' => 'Cuti']);
-    $request->shouldReceive('get')->with('per_page', 10)->once()->andReturn(10);
-    $request->shouldReceive('get')->with('page', 1)->once()->andReturn(1);
+    $request->shouldReceive('input')->with('per_page', 10)->once()->andReturn(10);
+    $request->shouldReceive('input')->with('page', 1)->once()->andReturn(1);
     $result = $action->execute($request);
 
     expect($result->total())->toBe(1)
@@ -51,8 +51,8 @@ test('executes query with delegator filter', function () {
     $action = app(IndexApprovalDelegationsAction::class);
     $request = Mockery::mock(IndexApprovalDelegationRequest::class);
     $request->shouldReceive('validated')->once()->andReturn(['delegator_user_id' => $delegator->id]);
-    $request->shouldReceive('get')->with('per_page', 10)->once()->andReturn(10);
-    $request->shouldReceive('get')->with('page', 1)->once()->andReturn(1);
+    $request->shouldReceive('input')->with('per_page', 10)->once()->andReturn(10);
+    $request->shouldReceive('input')->with('page', 1)->once()->andReturn(1);
     $result = $action->execute($request);
 
     expect($result->total())->toBe(1)
@@ -65,8 +65,8 @@ test('uses the approval delegation default pagination when per page is missing',
     $action = app(IndexApprovalDelegationsAction::class);
     $request = Mockery::mock(IndexApprovalDelegationRequest::class);
     $request->shouldReceive('validated')->once()->andReturn([]);
-    $request->shouldReceive('get')->with('per_page', 10)->once()->andReturn(10);
-    $request->shouldReceive('get')->with('page', 1)->once()->andReturn(1);
+    $request->shouldReceive('input')->with('per_page', 10)->once()->andReturn(10);
+    $request->shouldReceive('input')->with('page', 1)->once()->andReturn(1);
     $result = $action->execute($request);
 
     expect($result->total())->toBe(15)

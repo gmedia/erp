@@ -18,7 +18,7 @@ test('it can index with filters', function () {
 
     $request->shouldReceive('filled')->with('search')->andReturn(false);
 
-    $request->shouldReceive('get')->andReturnUsing(function ($key, $default = null) {
+    $request->shouldReceive('input')->andReturnUsing(function ($key, $default = null) {
         $map = [
             'asset_id' => null,
             'maintenance_type' => null,

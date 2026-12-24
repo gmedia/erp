@@ -18,20 +18,20 @@ test('execute returns paginated employees without filters', function () {
     // Mock request
     $request = Mockery::mock(IndexEmployeeRequest::class);
     $request->shouldReceive('filled')->with('search')->andReturn(false);
-    $request->shouldReceive('get')->with('search')->andReturn(null);
-    $request->shouldReceive('get')->with('department_id')->andReturn(null);
-    $request->shouldReceive('get')->with('position_id')->andReturn(null);
-    $request->shouldReceive('get')->with('branch_id')->andReturn(null);
-    $request->shouldReceive('get')->with('employment_status')->andReturn(null);
-    $request->shouldReceive('get')->with('company_id')->andReturn(null);
-    $request->shouldReceive('get')->with('salary_min')->andReturn(null);
-    $request->shouldReceive('get')->with('salary_max')->andReturn(null);
-    $request->shouldReceive('get')->with('hire_date_from')->andReturn(null);
-    $request->shouldReceive('get')->with('hire_date_to')->andReturn(null);
-    $request->shouldReceive('get')->with('sort_by', 'employees.created_at')->andReturn('employees.created_at');
-    $request->shouldReceive('get')->with('sort_direction', 'desc')->andReturn('desc');
-    $request->shouldReceive('get')->with('per_page', 15)->andReturn(15);
-    $request->shouldReceive('get')->with('page', 1)->andReturn(1);
+    $request->shouldReceive('input')->with('search')->andReturn(null);
+    $request->shouldReceive('input')->with('department_id')->andReturn(null);
+    $request->shouldReceive('input')->with('position_id')->andReturn(null);
+    $request->shouldReceive('input')->with('branch_id')->andReturn(null);
+    $request->shouldReceive('input')->with('employment_status')->andReturn(null);
+    $request->shouldReceive('input')->with('company_id')->andReturn(null);
+    $request->shouldReceive('input')->with('salary_min')->andReturn(null);
+    $request->shouldReceive('input')->with('salary_max')->andReturn(null);
+    $request->shouldReceive('input')->with('hire_date_from')->andReturn(null);
+    $request->shouldReceive('input')->with('hire_date_to')->andReturn(null);
+    $request->shouldReceive('input')->with('sort_by', 'employees.created_at')->andReturn('employees.created_at');
+    $request->shouldReceive('input')->with('sort_direction', 'desc')->andReturn('desc');
+    $request->shouldReceive('input')->with('per_page', 15)->andReturn(15);
+    $request->shouldReceive('input')->with('page', 1)->andReturn(1);
 
     // Mock filter service calls
     $filterService->shouldReceive('applyAdvancedFilters')
@@ -77,16 +77,16 @@ test('execute applies search filter when provided', function () {
     // Mock request with search
     $request = Mockery::mock(IndexEmployeeRequest::class);
     $request->shouldReceive('filled')->with('search')->andReturn(true);
-    $request->shouldReceive('get')->with('search')->andReturn('john');
-    $request->shouldReceive('get')->with('branch_id')->andReturn(null);
-    $request->shouldReceive('get')->with('salary_min')->andReturn(null);
-    $request->shouldReceive('get')->with('salary_max')->andReturn(null);
-    $request->shouldReceive('get')->with('hire_date_from')->andReturn(null);
-    $request->shouldReceive('get')->with('hire_date_to')->andReturn(null);
-    $request->shouldReceive('get')->with('sort_by', 'employees.created_at')->andReturn('employees.created_at');
-    $request->shouldReceive('get')->with('sort_direction', 'desc')->andReturn('desc');
-    $request->shouldReceive('get')->with('per_page', 15)->andReturn(15);
-    $request->shouldReceive('get')->with('page', 1)->andReturn(1);
+    $request->shouldReceive('input')->with('search')->andReturn('john');
+    $request->shouldReceive('input')->with('branch_id')->andReturn(null);
+    $request->shouldReceive('input')->with('salary_min')->andReturn(null);
+    $request->shouldReceive('input')->with('salary_max')->andReturn(null);
+    $request->shouldReceive('input')->with('hire_date_from')->andReturn(null);
+    $request->shouldReceive('input')->with('hire_date_to')->andReturn(null);
+    $request->shouldReceive('input')->with('sort_by', 'employees.created_at')->andReturn('employees.created_at');
+    $request->shouldReceive('input')->with('sort_direction', 'desc')->andReturn('desc');
+    $request->shouldReceive('input')->with('per_page', 15)->andReturn(15);
+    $request->shouldReceive('input')->with('page', 1)->andReturn(1);
 
     // Mock filter service calls
     $filterService->shouldReceive('applySearch')
@@ -144,20 +144,20 @@ test('execute applies advanced filters when no search provided', function () {
     // Mock request with filters but no search
     $request = Mockery::mock(IndexEmployeeRequest::class);
     $request->shouldReceive('filled')->with('search')->andReturn(false);
-    $request->shouldReceive('get')->with('search')->andReturn(null);
-    $request->shouldReceive('get')->with('department_id')->andReturn(1);
-    $request->shouldReceive('get')->with('position_id')->andReturn(2);
-    $request->shouldReceive('get')->with('branch_id')->andReturn(3);
-    $request->shouldReceive('get')->with('employment_status')->andReturn('regular');
-    $request->shouldReceive('get')->with('company_id')->andReturn(null);
-    $request->shouldReceive('get')->with('salary_min')->andReturn(50000);
-    $request->shouldReceive('get')->with('salary_max')->andReturn(80000);
-    $request->shouldReceive('get')->with('hire_date_from')->andReturn('2023-01-01');
-    $request->shouldReceive('get')->with('hire_date_to')->andReturn('2023-12-31');
-    $request->shouldReceive('get')->with('sort_by', 'employees.created_at')->andReturn('employees.created_at');
-    $request->shouldReceive('get')->with('sort_direction', 'desc')->andReturn('desc');
-    $request->shouldReceive('get')->with('per_page', 15)->andReturn(15);
-    $request->shouldReceive('get')->with('page', 1)->andReturn(1);
+    $request->shouldReceive('input')->with('search')->andReturn(null);
+    $request->shouldReceive('input')->with('department_id')->andReturn(1);
+    $request->shouldReceive('input')->with('position_id')->andReturn(2);
+    $request->shouldReceive('input')->with('branch_id')->andReturn(3);
+    $request->shouldReceive('input')->with('employment_status')->andReturn('regular');
+    $request->shouldReceive('input')->with('company_id')->andReturn(null);
+    $request->shouldReceive('input')->with('salary_min')->andReturn(50000);
+    $request->shouldReceive('input')->with('salary_max')->andReturn(80000);
+    $request->shouldReceive('input')->with('hire_date_from')->andReturn('2023-01-01');
+    $request->shouldReceive('input')->with('hire_date_to')->andReturn('2023-12-31');
+    $request->shouldReceive('input')->with('sort_by', 'employees.created_at')->andReturn('employees.created_at');
+    $request->shouldReceive('input')->with('sort_direction', 'desc')->andReturn('desc');
+    $request->shouldReceive('input')->with('per_page', 15)->andReturn(15);
+    $request->shouldReceive('input')->with('page', 1)->andReturn(1);
 
     // Mock filter service calls - should be called twice for different filter groups
     $filterService->shouldReceive('applyAdvancedFilters')
@@ -212,8 +212,8 @@ test('getPaginationParams returns default values', function () {
     $action = new IndexEmployeesAction($filterService);
 
     $request = Mockery::mock(IndexEmployeeRequest::class);
-    $request->shouldReceive('get')->with('per_page', 15)->andReturn(15);
-    $request->shouldReceive('get')->with('page', 1)->andReturn(1);
+    $request->shouldReceive('input')->with('per_page', 15)->andReturn(15);
+    $request->shouldReceive('input')->with('page', 1)->andReturn(1);
 
     $reflection = new ReflectionClass($action);
     $method = $reflection->getMethod('getPaginationParams');
@@ -231,8 +231,8 @@ test('getPaginationParams returns custom values', function () {
     $action = new IndexEmployeesAction($filterService);
 
     $request = Mockery::mock(IndexEmployeeRequest::class);
-    $request->shouldReceive('get')->with('per_page', 15)->andReturn(50);
-    $request->shouldReceive('get')->with('page', 1)->andReturn(3);
+    $request->shouldReceive('input')->with('per_page', 15)->andReturn(50);
+    $request->shouldReceive('input')->with('page', 1)->andReturn(3);
 
     $reflection = new ReflectionClass($action);
     $method = $reflection->getMethod('getPaginationParams');
