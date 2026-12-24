@@ -20,7 +20,7 @@ test('rules returns correct validation rules', function () {
         'name' => 'required|string|max:255',
         'email' => ['required', 'email'],
         'phone' => 'nullable|string|max:20',
-        'address' => 'nullable|string',
+        'address' => 'required|string',
         'branch_id' => 'required|exists:branches,id',
         'category_id' => 'required|exists:customer_categories,id',
         'status' => 'required|in:active,inactive',

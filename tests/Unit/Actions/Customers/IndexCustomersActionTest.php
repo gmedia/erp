@@ -14,19 +14,19 @@ test('execute calls filter service with correct parameters', function () {
     $action = new IndexCustomersAction($filterService);
 
     $request = Mockery::mock(IndexCustomerRequest::class);
-    $request->shouldReceive('get')->with('per_page', 15)->andReturn(15);
-    $request->shouldReceive('get')->with('page', 1)->andReturn(1);
+    $request->shouldReceive('input')->with('per_page', 15)->andReturn(15);
+    $request->shouldReceive('input')->with('page', 1)->andReturn(1);
     $request->shouldReceive('filled')->with('search')->andReturn(true);
     $request->shouldReceive('string')->with('search')->andReturn(new Stringable('test'));
 
     // Advanced filters
-    $request->shouldReceive('get')->with('branch_id')->andReturn(1);
-    $request->shouldReceive('get')->with('category_id')->andReturn(1);
-    $request->shouldReceive('get')->with('status')->andReturn('active');
+    $request->shouldReceive('input')->with('branch_id')->andReturn(1);
+    $request->shouldReceive('input')->with('category_id')->andReturn(1);
+    $request->shouldReceive('input')->with('status')->andReturn('active');
 
     // Sorting
-    $request->shouldReceive('get')->with('sort_by', 'created_at')->andReturn('created_at');
-    $request->shouldReceive('get')->with('sort_direction', 'desc')->andReturn('desc');
+    $request->shouldReceive('input')->with('sort_by', 'created_at')->andReturn('created_at');
+    $request->shouldReceive('input')->with('sort_direction', 'desc')->andReturn('desc');
 
     // Expect calls to filter service
     $filterService->shouldReceive('applySearch')
@@ -70,8 +70,8 @@ test('getPaginationParams returns default values', function () {
     $action = new IndexCustomersAction($filterService);
 
     $request = Mockery::mock(IndexCustomerRequest::class);
-    $request->shouldReceive('get')->with('per_page', 15)->andReturn(15);
-    $request->shouldReceive('get')->with('page', 1)->andReturn(1);
+    $request->shouldReceive('input')->with('per_page', 15)->andReturn(15);
+    $request->shouldReceive('input')->with('page', 1)->andReturn(1);
 
     $reflection = new ReflectionClass($action);
     $method = $reflection->getMethod('getPaginationParams');

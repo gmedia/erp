@@ -17,12 +17,12 @@ test('execute returns paginated fiscal years', function () {
 
     $request = Mockery::mock(IndexFiscalYearRequest::class);
     $request->shouldReceive('filled')->with('search')->andReturn(false);
-    $request->shouldReceive('get')->with('search')->andReturn(null);
-    $request->shouldReceive('get')->with('status')->andReturn(null);
-    $request->shouldReceive('get')->with('sort_by', 'created_at')->andReturn('created_at');
-    $request->shouldReceive('get')->with('sort_direction', 'desc')->andReturn('desc');
-    $request->shouldReceive('get')->with('per_page', 15)->andReturn(15);
-    $request->shouldReceive('get')->with('page', 1)->andReturn(1);
+    $request->shouldReceive('input')->with('search')->andReturn(null);
+    $request->shouldReceive('input')->with('status')->andReturn(null);
+    $request->shouldReceive('input')->with('sort_by', 'created_at')->andReturn('created_at');
+    $request->shouldReceive('input')->with('sort_direction', 'desc')->andReturn('desc');
+    $request->shouldReceive('input')->with('per_page', 15)->andReturn(15);
+    $request->shouldReceive('input')->with('page', 1)->andReturn(1);
 
     $filterService->shouldReceive('applyAdvancedFilters')
         ->once()
@@ -49,12 +49,12 @@ test('execute applies search filter', function () {
 
     $request = Mockery::mock(IndexFiscalYearRequest::class);
     $request->shouldReceive('filled')->with('search')->andReturn(true);
-    $request->shouldReceive('get')->with('search')->andReturn('2025');
-    $request->shouldReceive('get')->with('status')->andReturn(null);
-    $request->shouldReceive('get')->with('sort_by', 'created_at')->andReturn('created_at');
-    $request->shouldReceive('get')->with('sort_direction', 'desc')->andReturn('desc');
-    $request->shouldReceive('get')->with('per_page', 15)->andReturn(15);
-    $request->shouldReceive('get')->with('page', 1)->andReturn(1);
+    $request->shouldReceive('input')->with('search')->andReturn('2025');
+    $request->shouldReceive('input')->with('status')->andReturn(null);
+    $request->shouldReceive('input')->with('sort_by', 'created_at')->andReturn('created_at');
+    $request->shouldReceive('input')->with('sort_direction', 'desc')->andReturn('desc');
+    $request->shouldReceive('input')->with('per_page', 15)->andReturn(15);
+    $request->shouldReceive('input')->with('page', 1)->andReturn(1);
 
     $filterService->shouldReceive('applySearch')
         ->once()

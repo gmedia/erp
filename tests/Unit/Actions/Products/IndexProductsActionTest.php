@@ -17,17 +17,17 @@ test('execute returns paginated products without filters', function () {
 
     $request = Mockery::mock(IndexProductRequest::class);
     $request->shouldReceive('filled')->with('search')->andReturn(false);
-    $request->shouldReceive('get')->with('search')->andReturn(null);
-    $request->shouldReceive('get')->with('product_category_id')->andReturn(null);
-    $request->shouldReceive('get')->with('unit_id')->andReturn(null);
-    $request->shouldReceive('get')->with('branch_id')->andReturn(null);
-    $request->shouldReceive('get')->with('type')->andReturn(null);
-    $request->shouldReceive('get')->with('status')->andReturn(null);
-    $request->shouldReceive('get')->with('billing_model')->andReturn(null);
-    $request->shouldReceive('get')->with('sort_by', 'created_at')->andReturn('created_at');
-    $request->shouldReceive('get')->with('sort_direction', 'desc')->andReturn('desc');
-    $request->shouldReceive('get')->with('per_page', 15)->andReturn(15);
-    $request->shouldReceive('get')->with('page', 1)->andReturn(1);
+    $request->shouldReceive('input')->with('search')->andReturn(null);
+    $request->shouldReceive('input')->with('product_category_id')->andReturn(null);
+    $request->shouldReceive('input')->with('unit_id')->andReturn(null);
+    $request->shouldReceive('input')->with('branch_id')->andReturn(null);
+    $request->shouldReceive('input')->with('type')->andReturn(null);
+    $request->shouldReceive('input')->with('status')->andReturn(null);
+    $request->shouldReceive('input')->with('billing_model')->andReturn(null);
+    $request->shouldReceive('input')->with('sort_by', 'created_at')->andReturn('created_at');
+    $request->shouldReceive('input')->with('sort_direction', 'desc')->andReturn('desc');
+    $request->shouldReceive('input')->with('per_page', 15)->andReturn(15);
+    $request->shouldReceive('input')->with('page', 1)->andReturn(1);
 
     $filterService->shouldReceive('applyAdvancedFilters')
         ->twice()
@@ -69,14 +69,14 @@ test('execute applies search filter when provided', function () {
 
     $request = Mockery::mock(IndexProductRequest::class);
     $request->shouldReceive('filled')->with('search')->andReturn(true);
-    $request->shouldReceive('get')->with('search')->andReturn('widget');
-    $request->shouldReceive('get')->with('type')->andReturn(null);
-    $request->shouldReceive('get')->with('status')->andReturn(null);
-    $request->shouldReceive('get')->with('billing_model')->andReturn(null);
-    $request->shouldReceive('get')->with('sort_by', 'created_at')->andReturn('created_at');
-    $request->shouldReceive('get')->with('sort_direction', 'desc')->andReturn('desc');
-    $request->shouldReceive('get')->with('per_page', 15)->andReturn(15);
-    $request->shouldReceive('get')->with('page', 1)->andReturn(1);
+    $request->shouldReceive('input')->with('search')->andReturn('widget');
+    $request->shouldReceive('input')->with('type')->andReturn(null);
+    $request->shouldReceive('input')->with('status')->andReturn(null);
+    $request->shouldReceive('input')->with('billing_model')->andReturn(null);
+    $request->shouldReceive('input')->with('sort_by', 'created_at')->andReturn('created_at');
+    $request->shouldReceive('input')->with('sort_direction', 'desc')->andReturn('desc');
+    $request->shouldReceive('input')->with('per_page', 15)->andReturn(15);
+    $request->shouldReceive('input')->with('page', 1)->andReturn(1);
 
     $filterService->shouldReceive('applySearch')
         ->once()

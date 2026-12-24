@@ -18,8 +18,8 @@ trait InteractsWithIndexRequest
     private function getPaginationParams(Request $request, int $defaultPerPage = 15): array
     {
         return [
-            'perPage' => (int) $request->get('per_page', $defaultPerPage),
-            'page' => (int) $request->get('page', 1),
+            'perPage' => (int) $request->input('per_page', $defaultPerPage),
+            'page' => (int) $request->input('page', 1),
         ];
     }
 
@@ -91,7 +91,7 @@ trait InteractsWithIndexRequest
         array $primaryFilterKeys
     ): void {
         if ($request->filled('search')) {
-            $filterService->applySearch($query, $request->get('search'), $searchFields);
+            $filterService->applySearch($query, $request->input('search'), $searchFields);
 
             return;
         }
@@ -132,8 +132,8 @@ trait InteractsWithIndexRequest
     ): void {
         $filterService->applySorting(
             $query,
-            $request->get('sort_by', $defaultSortBy),
-            $this->normalizeIndexSortDirection($request->get($sortDirectionField, 'desc')),
+            $request->input('sort_by', $defaultSortBy),
+            $this->normalizeIndexSortDirection($request->input($sortDirectionField, 'desc')),
             $allowedSorts,
         );
     }
@@ -346,7 +346,7 @@ trait InteractsWithIndexRequest
         $filters = [];
 
         foreach ($filterKeys as $filterKey) {
-            $filters[$filterKey] = $request->get($filterKey);
+            $filters[$filterKey] = $request->input($filterKey);
         }
 
         return $filters;

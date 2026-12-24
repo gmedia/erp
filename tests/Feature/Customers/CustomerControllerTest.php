@@ -5,6 +5,7 @@ use App\Models\Customer;
 use App\Models\CustomerCategory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\assertDatabaseHas;
@@ -225,10 +226,44 @@ describe('Customer API Endpoints', function () {
             ->assertJsonValidationErrors([
                 'name',
                 'email',
+                'address',
                 'branch_id',
                 'category_id',
                 'status',
             ]);
+    });
+
+    test('store and update reject a blank address', function (?string $address) {
+        $customer = Customer::factory()->create(['address' => 'Jl. Diponegoro No. 7']);
+
+        postJson('/api/customers', customerPayload(['address' => $address]))
+            ->assertUnprocessable()
+            ->assertOnlyJsonValidationErrors(['address']);
+        putJson("/api/customers/{$customer->ulid}", ['address' => $address])
+            ->assertUnprocessable()
+            ->assertOnlyJsonValidationErrors(['address']);
+
+        expect($customer->refresh()->address)->toBe('Jl. Diponegoro No. 7')
+            ->and(Customer::query()->count())->toBe(1);
+    })->with([
+        'null' => [null],
+        'empty string' => [''],
+    ]);
+
+    test('store without an address is rejected instead of failing on the database', function () {
+        postJson('/api/customers', Arr::except(customerPayload(), 'address'))
+            ->assertUnprocessable()
+            ->assertOnlyJsonValidationErrors(['address']);
+    });
+
+    test('update without an address keeps the stored one', function () {
+        $customer = Customer::factory()->create(['address' => 'Jl. Diponegoro No. 7']);
+
+        putJson("/api/customers/{$customer->ulid}", ['name' => 'Nama Baru'])
+            ->assertOk()
+            ->assertJsonPath('data.address', 'Jl. Diponegoro No. 7');
+
+        expect($customer->refresh()->address)->toBe('Jl. Diponegoro No. 7');
     });
 
     test('store validates unique email constraint', function () {

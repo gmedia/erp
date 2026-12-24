@@ -123,6 +123,15 @@ return [
             'handler' => NullHandler::class,
         ],
 
+        // Wajib didefinisikan di sini. Tanpa ini Laravel menambahkannya saat runtime ke config aplikasi dasar,
+        // sedangkan LogManager di Octane membaca salinan config per request: "Log [deprecations] is not defined".
+        // `?:` karena env() mengubah nilai "null" menjadi null.
+        'deprecations' => [
+            'driver' => 'stack',
+            'channels' => [env('LOG_DEPRECATIONS_CHANNEL') ?: 'null'],
+            'ignore_exceptions' => false,
+        ],
+
         'emergency' => [
             'path' => storage_path('logs/laravel.log'),
         ],

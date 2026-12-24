@@ -26,7 +26,7 @@ test('it can index asset stocktakes with filters', function () {
 
     $request = Mockery::mock(IndexAssetStocktakeRequest::class);
     $request->shouldReceive('filled')->with('search')->andReturn(false);
-    $request->shouldReceive('get')->andReturnUsing(function ($key, $default = null) use ($branchA) {
+    $request->shouldReceive('input')->andReturnUsing(function ($key, $default = null) use ($branchA) {
         $map = [
             'branch_id' => $branchA->id,
             'status' => 'draft',

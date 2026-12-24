@@ -35,7 +35,7 @@ test('rules returns correct validation rules', function () {
             'email',
         ],
         'phone' => 'nullable|string|max:20',
-        'address' => 'nullable|string',
+        'address' => 'sometimes|required|string',
         'branch_id' => 'sometimes|required|exists:branches,id',
         'category_id' => 'sometimes|required|exists:customer_categories,id',
         'status' => 'sometimes|required|in:active,inactive',

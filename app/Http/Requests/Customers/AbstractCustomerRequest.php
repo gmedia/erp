@@ -25,7 +25,7 @@ abstract class AbstractCustomerRequest extends AuthorizedFormRequest
             'name' => $this->withSometimes('required|string|max:255'),
             'email' => $this->emailRules(),
             'phone' => 'nullable|string|max:20',
-            'address' => 'nullable|string',
+            'address' => $this->withSometimes('required|string'),
             'branch_id' => $this->withSometimes('required|exists:branches,id'),
             'category_id' => $this->withSometimes('required|exists:customer_categories,id'),
             'status' => $this->withSometimes('required|in:active,inactive'),
