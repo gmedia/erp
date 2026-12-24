@@ -3948,7 +3948,7 @@
             },
             "useful_life_months": {
                 "label": "Masa Manfaat (Bulan)",
-                "description": "Jumlah bulan untuk menyusutkan harga perolehan. Jika kosong atau 0, aset tidak disusutkan."
+                "description": "Jumlah bulan untuk menyusutkan harga perolehan. Pada aset baru, kolom kosong diisi dari default kategori. Jika 0 atau tanpa nilai, aset tidak disusutkan."
             },
             "salvage_value": {
                 "label": "Nilai Sisa",

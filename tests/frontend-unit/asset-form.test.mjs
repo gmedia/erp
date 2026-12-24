@@ -240,6 +240,86 @@ describe('kolom penyusutan pada form aset', () => {
     });
 });
 
+describe('masa manfaat dari kategori', () => {
+    const IT = { id: 1, name: 'Peralatan IT', useful_life_months_default: 36 };
+    const VEHICLE = {
+        id: 2,
+        name: 'Kendaraan',
+        useful_life_months_default: 96,
+    };
+    const LAND = { id: 3, name: 'Tanah', useful_life_months_default: null };
+
+    /** Lewat jalur onChange yang dipakai kolom asli, supaya status form sama dengan saat pengguna mengetik. */
+    const type = ({ form }, name, value) =>
+        form.register(name).onChange({ target: { name, value } });
+
+    /** Urutannya sama dengan AsyncSelect: nilai kolom dulu, lalu onItemSelect. */
+    const pickCategory = async (view, category) => {
+        await type(view, 'asset_category_id', String(category.id));
+        view.fields.asset_category_id.onItemSelect?.(category);
+    };
+
+    const usefulLife = ({ form }) => form.getValues('useful_life_months');
+
+    it('mengisi aset baru dan mengikuti pergantian kategori', async () => {
+        const view = renderForm(null);
+
+        await pickCategory(view, IT);
+        assert.equal(usefulLife(view), '36');
+
+        await pickCategory(view, VEHICLE);
+        assert.equal(usefulLife(view), '96');
+
+        await pickCategory(view, LAND);
+        assert.equal(usefulLife(view), '');
+    });
+
+    it('tetap mengikuti kategori setelah kolom lain diisi lalu dikosongkan', async () => {
+        const view = renderForm(null);
+        await pickCategory(view, IT);
+        await type(view, 'name', 'Laptop');
+        await type(view, 'name', '');
+
+        await pickCategory(view, VEHICLE);
+        assert.equal(usefulLife(view), '96');
+    });
+
+    it('tidak menimpa angka yang diketik pengguna, termasuk 0', async () => {
+        for (const typed of ['60', '0']) {
+            const before = renderForm(null);
+            await type(before, 'useful_life_months', typed);
+            await pickCategory(before, IT);
+            assert.equal(usefulLife(before), typed);
+
+            const after = renderForm(null);
+            await pickCategory(after, IT);
+            await type(after, 'useful_life_months', typed);
+            await pickCategory(after, VEHICLE);
+            assert.equal(usefulLife(after), typed);
+        }
+    });
+
+    it('mengisi lagi bila angkanya dikosongkan pengguna', async () => {
+        const view = renderForm(null);
+        await type(view, 'useful_life_months', '60');
+        await type(view, 'useful_life_months', '');
+
+        await pickCategory(view, IT);
+        assert.equal(usefulLife(view), '36');
+    });
+
+    it('tidak mengubah aset yang sudah ada', async () => {
+        for (const useful_life_months of [48, null]) {
+            const view = renderForm({ ...asset, useful_life_months });
+            await pickCategory(view, IT);
+            assert.equal(
+                usefulLife(view),
+                useful_life_months ? String(useful_life_months) : '',
+            );
+        }
+    });
+});
+
 describe('templat impor aset', () => {
     it('memuat kolom penyusutan setelah kolom lama', () => {
         ui.renderToStaticMarkup(ui.createElement(ui.AssetsPage));

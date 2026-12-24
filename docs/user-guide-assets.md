@@ -86,7 +86,7 @@ Klik tombol "Tambah" di bilah alat untuk membuka formulir tambah aset.
 - Condition: default "baik"
 - Depreciation Method: garis lurus (default) atau saldo menurun
 - Depreciation Start Date: bulan pertama aset disusutkan. Jika kosong, aset tidak disusutkan
-- Useful Life (Months): masa manfaat dalam bulan. Jika kosong atau 0, aset tidak disusutkan
+- Useful Life (Months): masa manfaat dalam bulan. Terisi otomatis dari default kategori saat kategori dipilih, dan bisa diganti. Jika dikosongkan, aset baru tetap memakai default kategori. Isi 0 agar aset tidak disusutkan
 - Salvage Value: nilai residu (opsional)
 - Depreciation Expense Account: akun beban penyusutan (wajib sebelum penyusutan diposting)
 - Accumulated Depreciation Account: akun akumulasi penyusutan (wajib sebelum penyusutan diposting)
@@ -200,9 +200,16 @@ Klik tombol "Impor" di bilah alat untuk impor batch aset dari Excel.
 | depreciation_expense_account | Tidak | 53000 |
 | accumulated_depr_account | Tidak | 12200 |
 
+**Kolom tanggal** (purchase_date, warranty_end_date, depreciation_start_date):
+- Isi dengan sel tanggal Excel biasa atau teks YYYY-MM-DD, misalnya 2024-01-15.
+- Teks dengan garis miring dibaca bulan lebih dulu: 01/02/2024 berarti 2 Januari 2024. Gunakan sel tanggal atau YYYY-MM-DD agar tidak tertukar.
+- Tanggal sebelum Oktober 1954 harus ditulis sebagai teks YYYY-MM-DD.
+- Isi yang bukan tanggal, misalnya 2024 atau 20240115, ditolak dengan pesan galat pada baris itu.
+
 **Kolom penyusutan:**
 - Kedua kolom akun diisi kode akun. Akunnya harus aktif, bukan akun induk, dan berada di COA yang aktif.
 - Berkas lama tanpa kolom ini tetap bisa diimpor.
+- Impor tidak mengambil masa manfaat dari default kategori. Isi useful_life_months agar aset disusutkan.
 - Jika aset sudah ada, kolom yang tidak ada atau selnya kosong tidak mengubah pengaturan penyusutan aset itu. Untuk mengosongkannya, gunakan formulir ubah.
 
 **Proses impor:**

@@ -20,6 +20,7 @@ use App\Http\Requests\Concerns\ValidatesCustomFields;
 use App\Http\Resources\Assets\AssetCollection;
 use App\Http\Resources\Assets\AssetResource;
 use App\Models\Asset;
+use App\Models\AssetCategory;
 use App\Models\AssetLocation;
 use App\Models\AssetMovement;
 use App\Models\Employee;
@@ -48,6 +49,8 @@ class AssetController extends Controller
         $customFields = ValidatesCustomFields::extractCustomFields($validated);
         $this->ensureTargetBranchAllowed($validated['branch_id'] ?? null, $this->resolveBranchScope(null));
         $companyId = $this->stampActiveCompany($request, $validated);
+        // Angka 0 dari pengguna (aset tidak disusutkan) tetap dipakai; hanya nilai kosong yang diisi dari kategori.
+        $validated['useful_life_months'] ??= AssetCategory::query()->find($validated['asset_category_id'])?->useful_life_months_default;
 
         $asset = DB::transaction(function () use ($request, $validated, $customFields, $companyId): Asset {
             $asset = Asset::create($validated);

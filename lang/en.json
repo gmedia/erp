@@ -3948,7 +3948,7 @@
             },
             "useful_life_months": {
                 "label": "Useful Life (Months)",
-                "description": "Number of months over which the cost is depreciated. If empty or 0, the asset is not depreciated."
+                "description": "Number of months over which the cost is depreciated. For a new asset, an empty field takes the category default. With 0 or no value, the asset is not depreciated."
             },
             "salvage_value": {
                 "label": "Salvage Value",
