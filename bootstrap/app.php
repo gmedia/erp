@@ -28,6 +28,8 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__ . '/../routes/console.php',
         health: '/up',
     )
+    // App\Providers\EventServiceProvider registers every listener. Discovery would register them again.
+    ->withEvents(discover: false)
     ->withMiddleware(function (Middleware $middleware) {
         // This is a JSON API + SPA with no named login route. Returning null
         // lets unauthenticated API requests raise AuthenticationException

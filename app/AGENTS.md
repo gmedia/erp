@@ -29,7 +29,7 @@ app/
 ├── Health/                    # Health checks and alerts, registered in SystemHealthServiceProvider
 ├── Exceptions/                # ApiErrorException and domain exceptions
 ├── Console/Commands/          # Backfills, pruning, erp:doctor, scheduled runs
-├── Providers/                 # EventServiceProvider wires approval listeners and the webhook bridge
+├── Providers/                 # EventServiceProvider wires every listener (event discovery is off) and the webhook bridge
 ├── Casts/ Traits/             # SafeEncryptedString; HasPipeline, HandlesConditions
 └── Assistant/ Backup/ Theme/  # Setting keys and defaults, one class each
 ```

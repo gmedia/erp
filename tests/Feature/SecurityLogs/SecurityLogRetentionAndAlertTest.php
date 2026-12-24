@@ -118,6 +118,27 @@ describe('failed login burst alert', function () {
         expect(DatabaseNotification::query()->where('data->event_key', 'security.failed_login_burst')->exists())
             ->toBeTrue();
     });
+
+    it('alerts on the login attempt that reaches the threshold, not earlier', function () {
+        Setting::updateOrCreate(['key' => 'security_log_failed_login_threshold'], [
+            'group' => 'security',
+            'value' => '4',
+            'type' => 'integer',
+        ]);
+
+        $credentials = ['email' => User::factory()->create()->email, 'password' => 'salah-sekali'];
+        $alerted = fn (): bool => DatabaseNotification::query()
+            ->where('data->event_key', 'security.failed_login_burst')
+            ->exists();
+
+        foreach (range(1, 3) as $attempt) {
+            $this->postJson('/api/login', $credentials)->assertStatus(422);
+            expect($alerted())->toBeFalse("alerted after {$attempt} of 4 failed logins");
+        }
+
+        $this->postJson('/api/login', $credentials)->assertStatus(422);
+        expect($alerted())->toBeTrue();
+    });
 });
 
 describe('index and export access', function () {

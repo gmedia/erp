@@ -9,6 +9,7 @@ use App\Models\ApprovalRequest;
 use App\Models\ApprovalRequestStep;
 use App\Models\Permission;
 use App\Models\VehicleLoan;
+use App\Models\VehicleLoanActivityLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Mail;
@@ -292,3 +293,66 @@ it('rejects without changing assignments even when the assignment is invalid', f
         ->and((int) $loan->driver_id)->toBe($originalDriverId)
         ->and((int) $loan->vehicle_unit_id)->toBe($originalUnitId);
 });
+
+it('writes one activity log row per approval decision', function (string $finalDecision, string $finalEvent) {
+    $approver = $this->createTestUserWithPermissions(['my_approvals']);
+
+    $flow = ApprovalFlow::create([
+        'code' => 'vehicle-loan.activity-log-test',
+        'name' => 'Vehicle Loan Activity Log Test',
+        'approvable_type' => VehicleLoan::class,
+        'is_active' => true,
+        'created_by' => $this->user->id,
+    ]);
+
+    $loan = VehicleLoan::factory()->create([
+        'requester_id' => $this->user->id,
+        'status' => 'pending',
+    ]);
+
+    $approval = ApprovalRequest::create([
+        'approval_flow_id' => $flow->id,
+        'approvable_type' => VehicleLoan::class,
+        'approvable_id' => $loan->id,
+        'current_step_order' => 1,
+        'status' => 'pending',
+        'submitted_by' => $this->user->id,
+        'submitted_at' => now()->subHour(),
+    ]);
+
+    foreach ([1, 2] as $stepOrder) {
+        $flowStep = ApprovalFlowStep::create([
+            'approval_flow_id' => $flow->id,
+            'step_order' => $stepOrder,
+            'name' => "Approve {$stepOrder}",
+            'approver_type' => 'user',
+            'approver_user_id' => $approver->id,
+            'required_action' => 'approve',
+            'can_reject' => true,
+        ]);
+
+        ApprovalRequestStep::create([
+            'approval_request_id' => $approval->id,
+            'approval_flow_step_id' => $flowStep->id,
+            'step_order' => $stepOrder,
+            'status' => 'pending',
+        ]);
+    }
+
+    $events = fn (): array => VehicleLoanActivityLog::query()
+        ->where('vehicle_loan_id', $loan->id)
+        ->orderBy('id')
+        ->pluck('event')
+        ->all();
+
+    Sanctum::actingAs($approver, ['*']);
+
+    postJson("/api/my-approvals/{$approval->ulid}/approve", ['comments' => 'Jadwal sesuai.'])->assertOk();
+    expect($events())->toBe(['approval_step_advanced']);
+
+    postJson("/api/my-approvals/{$approval->ulid}/{$finalDecision}", ['comments' => 'Sudah diperiksa.'])->assertOk();
+    expect($events())->toBe(['approval_step_advanced', $finalEvent]);
+})->with([
+    'approved' => ['approve', 'approval_completed'],
+    'rejected' => ['reject', 'approval_rejected'],
+]);
