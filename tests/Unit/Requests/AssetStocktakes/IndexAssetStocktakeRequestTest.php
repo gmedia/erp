@@ -2,9 +2,10 @@
 
 use App\Http\Requests\AssetStocktakes\IndexAssetStocktakeRequest;
 use App\Models\Branch;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Validator;
 
-uses()->group('asset-stocktakes');
+uses(RefreshDatabase::class)->group('asset-stocktakes');
 
 test('asset stocktake request authorizes access', function () {
     $request = new IndexAssetStocktakeRequest;

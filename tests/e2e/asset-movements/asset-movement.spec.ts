@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
 
-import { expectResponseOk } from '../helpers';
+import { expectResponseOk, selectAsyncOption } from '../helpers';
 import { generateModuleTests } from '../shared-test-factories';
 import {
   createAssetMovement,
+  createAssetMovementFixture,
   editAssetMovement,
-  pickFirstAsyncOption,
   searchAssetMovement,
 } from './helpers';
 
@@ -15,8 +15,16 @@ generateModuleTests({
   route: '/asset-movements',
   apiPath: '/api/asset-movements',
   exportApiPath: '/api/asset-movements/export',
-  
-  createEntity: createAssetMovement,
+
+  createEntity: async (page) => {
+    const fixture = await createAssetMovementFixture(page);
+
+    return createAssetMovement(page, {
+      asset_id: fixture.assetName,
+      to_branch_id: fixture.branchName,
+      to_location_id: fixture.locationName,
+    });
+  },
   searchEntity: searchAssetMovement,
   editEntity: editAssetMovement,
   editUpdates: { reference: `UPDATED-MOV-${Date.now()}` },
@@ -54,13 +62,17 @@ generateModuleTests({
 
 test('uploads a supporting document with an asset movement', async ({ page }) => {
   await page.goto('/asset-movements');
+  const fixture = await createAssetMovementFixture(page);
   await page.getByRole('button', { name: /Add/i }).click();
 
   const dialog = page.getByRole('dialog', { name: /movement/i });
   await expect(dialog).toBeVisible();
 
-  await dialog.locator('button').filter({ hasText: /Select asset/i }).click();
-  await pickFirstAsyncOption(page);
+  await selectAsyncOption(
+    page,
+    dialog.getByRole('combobox', { name: 'Asset', exact: true }),
+    fixture.assetName,
+  );
 
   const typeTrigger = dialog.locator('button').filter({ hasText: /Transfer|Adjustment/i }).first();
   await typeTrigger.click();
