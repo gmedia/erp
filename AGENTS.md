@@ -271,8 +271,8 @@ ERP ini dipasang di banyak perusahaan berbeda (on premise). Kode, UI, dan dokume
 
 # PROJECT KNOWLEDGE BASE
 
-**Generated:** 2026-12-22 (counts refreshed for baseline `v3.7.0`, 2026-12-24)
-**Commit:** `main @ 253aaa208` (counts: see `docs/database/IMPLEMENTATION_STATUS.md`)
+**Generated:** 2026-12-22 (counts refreshed for baseline `v3.7.1`, 2026-12-24)
+**Commit:** `main @ 8fc279223` (counts: see `docs/database/IMPLEMENTATION_STATUS.md`)
 **Branch:** main
 
 ## OVERVIEW
@@ -448,8 +448,8 @@ sail artisan ide-helper:models -RW    # Model PHPDoc
 
 ## NOTES
 
-- **Large codebase** — lihat `docs/database/IMPLEMENTATION_STATUS.md` untuk baseline `v3.7.0` (`main @ 253aaa208`).
-- **289 models** (+ `12` trait di `app/Models/Concerns/`), **388 migrations**, **181 factories**, **137 seeders**, **207 menu entries** (`MenuSeeder.php` + drop-in `database/seeders/menus/*.php`, termasuk child), **635 permissions**, **26 AI tools**, **1.260 berkas test Pest** (`10` shard), **E2E specs** (cakupan direktori aktif ditemukan otomatis oleh CI; pengecualian di `.github/ci/e2e-excluded.txt`; `7` shard time-balanced — jumlah direktori/spec tidak ditulis tetap di dokumen ini), **224 React pages**, **97 user guides**.
+- **Large codebase** — lihat `docs/database/IMPLEMENTATION_STATUS.md` untuk baseline `v3.7.1` (`main @ 8fc279223`).
+- **289 models** (+ `12` trait di `app/Models/Concerns/`), **388 migrations**, **181 factories**, **137 seeders**, **207 menu entries** (`MenuSeeder.php` + drop-in `database/seeders/menus/*.php`, termasuk child), **635 permissions**, **26 AI tools**, **1.262 berkas test Pest** (`10` shard), **E2E specs** (cakupan direktori aktif ditemukan otomatis oleh CI; pengecualian di `.github/ci/e2e-excluded.txt`; `7` shard time-balanced — jumlah direktori/spec tidak ditulis tetap di dokumen ini), **224 React pages**, **97 user guides**.
 - **Merge gate** — the only required check is `Test suite via Sail`; what feeds it: `.github/AGENTS.md`.
 - **Playwright wipes data** — every web run, even a single spec, executes `migrate:fresh` + seed on the app database (`tests/e2e/global-setup.ts`). Never run it against a live demo or production.
 - **Migration filenames run ahead of the calendar** — rename what `make:migration` generates so it sorts last; see `database/AGENTS.md`.

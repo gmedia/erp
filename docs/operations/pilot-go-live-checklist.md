@@ -1,6 +1,6 @@
-# Checklist Pilot Go-Live On-Premise (`v3.7.0`)
+# Checklist Pilot Go-Live On-Premise (`v3.7.1`)
 
-Checklist operasional ringkas untuk instalasi pilot/produksi baru ERP on-premise. Berlaku untuk pilot go-live sejak rilis target `v3.7.0` (status tag mengikuti proses rilis; checklist ini tidak mengandaikan tag sudah tersedia). Jalankan berurutan dan simpan bukti (keluaran perintah, tangkapan layar, atau checksum) di tiket operasi.
+Checklist operasional ringkas untuk instalasi pilot/produksi baru ERP on-premise. Berlaku untuk pilot go-live sejak rilis target `v3.7.1` (status tag mengikuti proses rilis; checklist ini tidak mengandaikan tag sudah tersedia). Jalankan berurutan dan simpan bukti (keluaran perintah, tangkapan layar, atau checksum) di tiket operasi.
 
 > Jangan pernah menyalin isi `.env.production` atau rahasia apa pun ke tiket, log, atau repositori.
 
@@ -8,6 +8,7 @@ Berkas terkait:
 
 - [Instalasi Produksi On-Premise](./on-premise-production-install.md)
 - [Upgrade Rolling dan Rollback On-Premise](./on-premise-upgrade-rollback.md)
+- [Panduan Upgrade v3.7.0 → v3.7.1](../upgrade/v3.7-to-v3.7.1.md)
 - [Panduan Upgrade v3.6 → v3.7](../upgrade/v3.6-to-v3.7.md)
 - [Panduan Upgrade v3.5 → v3.6](../upgrade/v3.5-to-v3.6.md)
 - [Panduan Upgrade v3.4 → v3.5](../upgrade/v3.4-to-v3.5.md)
@@ -35,7 +36,7 @@ Berkas terkait:
     bash scripts/ops/install-onprem.sh --env-file .env.production --init-reference
     ```
 
-    Installer memvalidasi env, menyalakan data tier dan bucket privat, membuat `APP_KEY`, menjalankan `migrate --force` sekali, lalu bila `--init-reference` diberikan, menyemai hanya `PermissionSeeder`, `MenuSeeder`, dan `PermissionPresetSeeder` (tanpa `CoaSeeder`; `PermissionPresetSeeder` ikut mulai rilis patch setelah `v3.7.0`). Installer kemudian menyalakan stack, memicu heartbeat antrean/scheduler, menjalankan backup awal, dan menjalankan `system-health:run` agar hasil pemeriksaan kesehatan tersimpan langsung tersedia sehingga cek `operational_health` mulai `ok` tanpa menunggu jadwal 5 menit, lalu menjalankan `erp:doctor --strict` (`12/12` OK) serta cek `/up`.
+    Installer memvalidasi env, menyalakan data tier dan bucket privat, membuat `APP_KEY`, menjalankan `migrate --force` sekali, lalu bila `--init-reference` diberikan, menyemai hanya `PermissionSeeder`, `MenuSeeder`, dan `PermissionPresetSeeder` (tanpa `CoaSeeder`; `PermissionPresetSeeder` ikut mulai `v3.7.1`). Installer kemudian menyalakan stack, memicu heartbeat antrean/scheduler, menjalankan backup awal, dan menjalankan `system-health:run` agar hasil pemeriksaan kesehatan tersimpan langsung tersedia sehingga cek `operational_health` mulai `ok` tanpa menunggu jadwal 5 menit, lalu menjalankan `erp:doctor --strict` (`12/12` OK) serta cek `/up`.
 
 - [ ] `--init-reference` aman dipakai sebelum `php artisan erp:bootstrap-company` karena tidak menjalankan `CoaSeeder`; `CoaSeeder` mem-posting jurnal modal pembukaan fiktif (Rp 1 miliar) dan meng-hardcode tahun fiskal 2025/2026 sehingga tidak dipakai untuk pilot/produksi baru.
 - [ ] Alternatif tanpa `--init-reference`: semai hanya izin dan menu (idempoten) sebelum bootstrap perusahaan:
@@ -48,7 +49,7 @@ Berkas terkait:
       php artisan db:seed --class=MenuSeeder --force --no-interaction
     ```
 
-- [ ] **Wajib bila tidak memakai `--init-reference`, atau bila memakai installer `v3.7.0`:** pasang enam paket izin bawaan setelah `PermissionSeeder`. Installer `v3.7.0` tidak menjalankannya; mulai rilis patch berikutnya, `--init-reference` menjalankannya otomatis. Tanpa paket bawaan, tab **Paket Izin** kosong. Aman dijalankan ulang:
+- [ ] **Wajib bila tidak memakai `--init-reference`, atau bila memakai installer `v3.7.0`:** pasang enam paket izin bawaan setelah `PermissionSeeder`. Installer `v3.7.0` tidak menjalankannya; mulai `v3.7.1`, `--init-reference` menjalankannya otomatis. Tanpa paket bawaan, tab **Paket Izin** kosong. Aman dijalankan ulang:
 
     ```bash
     docker compose --env-file .env.production -f docker/compose/docker-compose.prod.yml exec -T app-1 \
@@ -100,7 +101,7 @@ Berkas terkait:
 - [ ] Verifikasi profil perusahaan: nama legal, NPWP, mata uang dasar, cabang, gudang, tahun fiskal terbuka, CoaVersion aktif, dan aturan pajak company-scoped.
 - [ ] Tinjau pengguna, role, dan permission; lengkapi pengaturan wajib lain (notifikasi, backup bucket, profil `assistant` bila dipakai).
 - [ ] Beri izin karyawan lewat **Paket Izin** (`/permissions`), lalu tambahkan hak menyetujui atau menghapus satu per satu. Seseorang hanya bisa memberikan izin yang ia miliki sendiri, jadi pertahankan minimal satu administrator tepercaya yang memegang semua izin.
-- [ ] Isi SMTP di **Pengaturan** atau `MAIL_*` di `.env.production`, dan ganti alamat pengirim contoh. Aplikasi menolak `hello@example.com`. `no-reply@example.com` dari `.env.production.example` baru ditolak mulai rilis patch setelah `v3.7.0`; `v3.7.0` **tidak** menolaknya. `app-1` dan `app-2` harus bisa menjangkau server SMTP, karena dokumen dikirim langsung saat tombol ditekan.
+- [ ] Isi SMTP di **Pengaturan** atau `MAIL_*` di `.env.production`, dan ganti alamat pengirim contoh. Tombol **Kirim Email** menolak `hello@example.com` dan, mulai `v3.7.1`, juga `no-reply@example.com` dari `.env.production.example`. `app-1` dan `app-2` harus bisa menjangkau server SMTP, karena dokumen dikirim langsung saat tombol ditekan.
 - [ ] Uji **Kirim Email** dan **Unduh PDF** pada satu penawaran dengan alamat penerima internal. Pastikan email diterima, dan logo, nama, serta NPWP di kop PDF benar.
 - [ ] Bila bootstrap dijalankan dengan `--skip-tax-rules`, buat aturan pajak manual sebelum sign-off.
 - [ ] Isi data yang berbeda di setiap perusahaan dan sengaja tidak dibuatkan bootstrap: departemen, jabatan, serta kategori pelanggan, pemasok, dan produk. Formulir karyawan, pelanggan, pemasok, dan produk membutuhkannya.

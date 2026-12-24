@@ -18,7 +18,7 @@ name: '${COMPOSE_PROJECT_NAME:-erp-prod}'
 
 services:
     app-1:
-        image: '${APP_IMAGE:-ghcr.io/gmedia/erp/app:v3.7.0}'
+        image: '${APP_IMAGE:-ghcr.io/gmedia/erp/app:v3.7.1}'
         restart: unless-stopped
         env_file:
             - path: '${ERP_ENV_FILE:-../../.env.production}'
@@ -45,7 +45,7 @@ services:
             - erp_net
 
     app-2:
-        image: '${APP_IMAGE:-ghcr.io/gmedia/erp/app:v3.7.0}'
+        image: '${APP_IMAGE:-ghcr.io/gmedia/erp/app:v3.7.1}'
         restart: unless-stopped
         env_file:
             - path: '${ERP_ENV_FILE:-../../.env.production}'
@@ -93,7 +93,7 @@ services:
             - erp_net
 
     queue:
-        image: '${APP_IMAGE:-ghcr.io/gmedia/erp/app:v3.7.0}'
+        image: '${APP_IMAGE:-ghcr.io/gmedia/erp/app:v3.7.1}'
         restart: unless-stopped
         env_file:
             - path: '${ERP_ENV_FILE:-../../.env.production}'
@@ -115,7 +115,7 @@ services:
             - erp_net
 
     scheduler:
-        image: '${APP_IMAGE:-ghcr.io/gmedia/erp/app:v3.7.0}'
+        image: '${APP_IMAGE:-ghcr.io/gmedia/erp/app:v3.7.1}'
         restart: unless-stopped
         env_file:
             - path: '${ERP_ENV_FILE:-../../.env.production}'
@@ -137,7 +137,7 @@ services:
             - erp_net
 
     assistant-queue:
-        image: '${APP_IMAGE:-ghcr.io/gmedia/erp/app:v3.7.0}'
+        image: '${APP_IMAGE:-ghcr.io/gmedia/erp/app:v3.7.1}'
         profiles: ["assistant"]
         restart: unless-stopped
         env_file:
