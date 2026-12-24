@@ -444,6 +444,7 @@ Semua modul simple CRUD memiliki konfigurasi E2E yang identik kecuali nama:
   route: /accounts
   api: /api/accounts
   export_api: /api/accounts/export
+  import_api: /api/accounts/import
   search_placeholder: "Search accounts..."
   sortable_columns: [Code, Name, Type, Parent Account, Level, Status]
   view_type: page

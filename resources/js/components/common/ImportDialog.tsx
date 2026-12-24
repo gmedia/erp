@@ -45,6 +45,8 @@ interface ImportDialogProps {
     title?: string;
     trigger?: React.ReactNode;
     importRoute: string;
+    /** Extra fields sent with the upload token, e.g. `{ coa_version_id: '2' }`. */
+    payload?: Record<string, string>;
     /** Columns of the CSV template built in the browser. Not used when `template` is set. */
     templateHeaders?: string[];
     sampleData?: Record<string, unknown>[];
@@ -77,6 +79,7 @@ function ImportDialogContent({
     title,
     trigger,
     importRoute,
+    payload,
     templateHeaders = [],
     sampleData = [],
     template,
@@ -186,6 +189,7 @@ function ImportDialogContent({
 
     const postImport = async (uploadId: string) => {
         const response = await axios.post(importRoute, {
+            ...payload,
             upload_id: uploadId,
         });
 

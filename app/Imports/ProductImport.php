@@ -36,10 +36,10 @@ class ProductImport extends CompanyMasterImport
     /**
      * Sama dengan aturan formulir produk: kode produk bersama (tanpa perusahaan) juga tidak boleh dipakai lagi.
      */
-    protected function identityIsTaken(string $value): bool
+    protected function identityIsTaken(array $row, array $lookups): bool
     {
         return Product::query()
-            ->where('code', $value)
+            ->where('code', $row['code'])
             ->where(fn ($query) => $query->where('company_id', $this->companyId)->orWhereNull('company_id'))
             ->exists();
     }

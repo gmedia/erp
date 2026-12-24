@@ -185,6 +185,27 @@ final class CoaIndustryPresetCatalog
     }
 
     /**
+     * Kode akun daun struktur dasar. Banyak modul memposting jurnal otomatis ke akun-akun ini lewat kodenya, jadi akun
+     * ini harus tetap akun daun.
+     *
+     * @return list<string>
+     */
+    public static function baseLeafCodes(): array
+    {
+        $codes = [];
+
+        foreach (self::baseSpecs() as $spec) {
+            [$kind, $code] = explode('|', $spec);
+
+            if ($kind === 'leaf') {
+                $codes[] = $code;
+            }
+        }
+
+        return $codes;
+    }
+
+    /**
      * @param  list<array<string, mixed>>  $nodes
      * @param  array<string, list<array<string, mixed>>>  $additions
      * @return list<array<string, mixed>>
@@ -377,7 +398,15 @@ final class CoaIndustryPresetCatalog
      */
     private static function baseTree(): array
     {
-        return self::buildTreeFromSpecs([
+        return self::buildTreeFromSpecs(self::baseSpecs());
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function baseSpecs(): array
+    {
+        return [
             ...self::ASSET_TREE_SPECS,
             ...self::LIABILITY_TREE_SPECS,
             ...self::EQUITY_TREE_SPECS,
@@ -385,6 +414,6 @@ final class CoaIndustryPresetCatalog
             ...self::EXPENSE_TREE_SPECS,
             ...self::OTHER_INCOME_TREE_SPECS,
             ...self::OTHER_EXPENSE_TREE_SPECS,
-        ]);
+        ];
     }
 }

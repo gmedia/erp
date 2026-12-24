@@ -2,7 +2,7 @@
 
 namespace App\Actions\Imports;
 
-use App\Imports\CompanyMasterImport;
+use App\Imports\MasterImport;
 use App\Services\DataMigration\MigrationTemplateExporter;
 use Illuminate\Http\Response;
 
@@ -14,7 +14,7 @@ class DownloadImportTemplateAction
     public function __construct(private readonly MigrationTemplateExporter $exporter) {}
 
     /**
-     * @param  class-string<CompanyMasterImport>  $import
+     * @param  class-string<MasterImport>  $import
      */
     public function execute(string $import, string $filename): Response
     {
