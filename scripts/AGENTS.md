@@ -30,7 +30,7 @@ scripts/
 | Coverage for Sonar | `ci/merge-pest-coverage.php`, called by job `pest-sonar` |
 | New slash command or agent | `sync-opencode.sh`, overwrites `opencode.json` |
 | Company APK or AAB | `build-company-mobile.sh`, builds committed `HEAD` in a temporary worktree. `copy-mobile-public.mjs` lists the public files to ship, called by `npm run build:mobile` |
-| Install on a customer server | `ops/install-onprem.sh`, migrates without demo data. `--init-reference` seeds permissions and menus |
+| Install on a customer server | `ops/install-onprem.sh`, migrates without demo data. `--init-reference` seeds permissions, menus and the built-in permission presets |
 | Upgrade or roll back a customer server | `ops/upgrade-onprem.sh`, `--dry-run` first |
 | Prove that a backup restores | `ops/backup-restore-drill.sh` [WIPES] the `--drill-db` database. Weekly in `dr-backup-restore.yml` |
 | Load test the two-node Octane stack | `ops/run-octane-soak.sh` |

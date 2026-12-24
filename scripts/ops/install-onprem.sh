@@ -18,7 +18,8 @@ Usage: scripts/ops/install-onprem.sh [--env-file <path>] [--init-reference]
 Options:
   --env-file <path>  Berkas env produksi (default: <root>/.env.production).
   --init-reference   Setelah migrasi, semai hanya data referensi:
-                     PermissionSeeder dan MenuSeeder (idempoten).
+                     PermissionSeeder, MenuSeeder, dan
+                     PermissionPresetSeeder (idempoten).
   --help             Tampilkan bantuan ini.
 
 Prasyarat:
@@ -240,8 +241,9 @@ log "Menjalankan migrasi database..."
 compose run --rm --no-deps --entrypoint php app-1 artisan migrate --force --no-interaction
 
 if [ "$INIT_REFERENCE" -eq 1 ]; then
-    log "Menyemai data referensi (PermissionSeeder, MenuSeeder)..."
-    for seeder in PermissionSeeder MenuSeeder; do
+    log "Menyemai data referensi (PermissionSeeder, MenuSeeder, PermissionPresetSeeder)..."
+    # PermissionPresetSeeder merujuk katalog izin, jadi harus setelah PermissionSeeder.
+    for seeder in PermissionSeeder MenuSeeder PermissionPresetSeeder; do
         compose run --rm --no-deps --entrypoint php app-1 artisan db:seed --class="$seeder" --force --no-interaction
     done
     log "Untuk instalasi pilot/produksi baru, jalankan 'php artisan erp:bootstrap-company' guna menyiapkan perusahaan pertama (tanpa akun demo dan tanpa jurnal pembukaan fiktif)."

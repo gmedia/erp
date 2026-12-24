@@ -224,9 +224,11 @@ test('smtp yang belum diatur dijawab 422 yang jelas', function (Closure $configu
     Mail::assertNothingSent();
     expect(Activity::query()->where('event', 'emailed')->exists())->toBeFalse();
 })->with([
-    'nilai bawaan migrasi' => [fn () => fn () => null],
-    'host loopback' => [fn () => fn () => docEmailConfigureSmtp(host: 'localhost')],
-    'alamat pengirim bawaan' => [fn () => fn () => docEmailConfigureSmtp(from: 'hello@example.com')],
+    'nilai bawaan migrasi' => [fn () => null],
+    'host loopback' => [fn () => docEmailConfigureSmtp(host: 'localhost')],
+    'alamat pengirim bawaan' => [fn () => docEmailConfigureSmtp(from: 'hello@example.com')],
+    'alamat pengirim bawaan env produksi' => [fn () => docEmailConfigureSmtp(from: 'no-reply@example.com')],
+    'alamat pengirim bawaan dengan huruf besar dan spasi' => [fn () => docEmailConfigureSmtp(from: ' No-Reply@Example.COM ')],
 ]);
 
 test('server smtp yang gagal dijawab 422 tanpa membocorkan host atau kredensial', function () {

@@ -27,8 +27,8 @@ final class OutgoingMailSettings
 
     private const LOOPBACK_HOSTS = ['127.0.0.1', 'localhost', '::1'];
 
-    /** Alamat pengirim bawaan migrasi dan `.env.example`; bukan alamat perusahaan mana pun. */
-    private const PLACEHOLDER_SENDER = 'hello@example.com';
+    /** Alamat pengirim bawaan `.env.example` dan `.env.production.example`; bukan alamat perusahaan mana pun. */
+    private const PLACEHOLDER_SENDERS = ['hello@example.com', 'no-reply@example.com'];
 
     /** Transport yang tidak pernah mengirim email ke penerima. */
     private const NON_DELIVERING_TRANSPORTS = ['log', 'array'];
@@ -78,7 +78,7 @@ final class OutgoingMailSettings
             return false;
         }
 
-        return $sender !== '' && $sender !== self::PLACEHOLDER_SENDER;
+        return $sender !== '' && ! in_array($sender, self::PLACEHOLDER_SENDERS, true);
     }
 
     /**

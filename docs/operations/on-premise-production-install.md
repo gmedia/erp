@@ -51,14 +51,14 @@ Untuk memakai berkas env di luar lokasi default (`<root>/.env.production`), tamb
 bash scripts/ops/install-onprem.sh --env-file /path/to/.env.production
 ```
 
-Installer menyediakan opsi `--init-reference` yang menyemai hanya `PermissionSeeder` dan `MenuSeeder` (idempoten). Opsi ini tidak menjalankan `CoaSeeder`: seeder tersebut mem-posting jurnal modal pembukaan fiktif (Rp 1 miliar) dan meng-hardcode tahun fiskal 2025/2026, sehingga tidak dipakai untuk instalasi pilot/produksi baru. Opsi `--init-reference` aman dipakai sebelum `php artisan erp:bootstrap-company`; alternatifnya, semai `PermissionSeeder` dan `MenuSeeder` secara terpisah lalu bootstrap perusahaan dengan `php artisan erp:bootstrap-company` (lihat [Bootstrap Perusahaan Pertama](#bootstrap-perusahaan-pertama-pilotproduksi-baru)).
+Installer menyediakan opsi `--init-reference` yang menyemai hanya `PermissionSeeder`, `MenuSeeder`, dan `PermissionPresetSeeder` (idempoten). `PermissionPresetSeeder` ikut dijalankan mulai rilis patch setelah `v3.7.0`; pada `v3.7.0`, jalankan sendiri sesuai [Checklist Pilot Go-Live](./pilot-go-live-checklist.md) §2. Opsi ini tidak menjalankan `CoaSeeder`: seeder tersebut mem-posting jurnal modal pembukaan fiktif (Rp 1 miliar) dan meng-hardcode tahun fiskal 2025/2026, sehingga tidak dipakai untuk instalasi pilot/produksi baru. Opsi `--init-reference` aman dipakai sebelum `php artisan erp:bootstrap-company`; alternatifnya, semai `PermissionSeeder`, `MenuSeeder`, lalu `PermissionPresetSeeder` secara terpisah, kemudian bootstrap perusahaan dengan `php artisan erp:bootstrap-company` (lihat [Bootstrap Perusahaan Pertama](#bootstrap-perusahaan-pertama-pilotproduksi-baru)).
 
 Installer bersifat idempoten dan melakukan:
 
 1. Validasi `.env.production` (keberadaan file, `APP_ENV=production`, `APP_DEBUG=false`, rahasia tidak kosong/placeholder, bucket valid).
 2. Pull dan nyalakan data tier (`mariadb`, `valkey`, `minio`) hingga sehat, lalu memastikan bucket privat MinIO tanpa akses anonim (memakai `AWS_PRIVATE_BUCKET`, fallback ke `AWS_BUCKET`; dan bucket publik bila dikonfigurasi).
 3. Pull image aplikasi dan membuat `APP_KEY` bila masih kosong (nilai tidak dicetak).
-4. Menjalankan `php artisan migrate --force` sekali. Installer tidak pernah memakai seed demo; opsi `--init-reference` hanya menjalankan `PermissionSeeder` dan `MenuSeeder` (tanpa `CoaSeeder`).
+4. Menjalankan `php artisan migrate --force` sekali. Installer tidak pernah memakai seed demo; opsi `--init-reference` hanya menjalankan `PermissionSeeder`, `MenuSeeder`, dan `PermissionPresetSeeder` (tanpa `CoaSeeder`).
 5. Menyalakan seluruh service, lalu menjalankan bootstrap kesiapan operasional hari pertama: memicu `health:queue-check-heartbeat` dan menunggu worker `queue` memprosesnya (maks 30 detik), mengisi `health:schedule-check-heartbeat` lewat service `scheduler`, menjalankan `backup:run --only-db --no-interaction` (dump database terenkripsi ke bucket privat), lalu menjalankan `system-health:run` agar hasil pemeriksaan kesehatan Spatie tersimpan langsung tersedia sehingga cek `operational_health` pada Go-Live Readiness mulai `ok` tanpa menunggu jadwal 5 menit.
 6. Menjalankan `php artisan erp:doctor --strict` (12/12 OK) bila command tersedia, lalu memeriksa endpoint `/up` melalui nginx.
 
