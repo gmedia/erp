@@ -13,10 +13,8 @@ test('authorize returns true', function () {
 test('rules returns permissions array validation', function () {
     $request = new SyncPermissionsRequest;
 
-    expect($request->rules())->toEqual([
-        'permissions' => 'array',
-        'permissions.*' => 'exists:permissions,id',
-    ]);
+    expect($request->rules()['permissions'])->toBe('array')
+        ->and($request->rules()['permissions.*'])->toContain('bail', 'exists:permissions,id');
 });
 
 test('messages returns custom permission validation messages', function () {

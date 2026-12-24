@@ -1,5 +1,6 @@
 import axios from '@/lib/axios';
 import { useHookToast } from '@/utils/i18nFallback';
+import { isAxiosError } from 'axios';
 import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -63,11 +64,16 @@ export const useEmployeePermissions = () => {
                 );
             } catch (error) {
                 console.error('Failed to update permissions', error);
+                // The server says which permissions the user may not grant.
+                const message = isAxiosError<{ message?: string }>(error)
+                    ? error.response?.data?.message
+                    : undefined;
                 toast.error(
-                    tToast(
-                        'employee_permissions_update_failed',
-                        'Failed to update permissions.',
-                    ),
+                    message ||
+                        tToast(
+                            'employee_permissions_update_failed',
+                            'Failed to update permissions.',
+                        ),
                 );
             } finally {
                 setLoading(false);
