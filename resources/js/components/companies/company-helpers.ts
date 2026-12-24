@@ -12,6 +12,7 @@ export const COMPANIES_QUERY_KEY = ['companies'];
 export const COMPANY_SUMMARY_QUERY_KEY = ['companies', 'summary'];
 /** Purpose chunk upload logo entitas; BUKAN `company_logo` (SVG-only, branding aplikasi). */
 export const COMPANY_LOGO_PURPOSE = 'company_entity_logo';
+export const COMPANY_SIGNATURE_PURPOSE = 'company_signature';
 
 export const CONSOLIDATION_VARIANT: Record<ConsolidationMethod, BadgeVariant> =
     {
@@ -50,12 +51,31 @@ export function getCompanyFormDefaults(
         portal_enabled: entity?.portal_enabled ?? false,
         // Logo lama tidak dikirim ulang: token baru hanya bila pengguna mengunggah berkas.
         logo_upload_id: '',
+        address: entity?.address ?? '',
+        phone: entity?.phone ?? '',
+        email: entity?.email ?? '',
+        website: entity?.website ?? '',
+        pdf_signer_name: entity?.pdf_signer_name ?? '',
+        pdf_signer_title: entity?.pdf_signer_title ?? '',
+        pdf_signature_upload_id: '',
+        clear_pdf_signature: false,
     };
 }
 
 const orNull = (value: string): string | null => (value === '' ? null : value);
 const idOrNull = (value: string): number | null =>
     value === '' ? null : Number(value);
+
+/** Berkas baru selalu menggantikan yang lama, jadi penghapusan hanya dikirim bila tidak ada unggahan. */
+function signaturePayload(
+    data: CompanyFormData,
+): Pick<CompanyPayload, 'pdf_signature_upload_id' | 'clear_pdf_signature'> {
+    if (data.pdf_signature_upload_id !== '') {
+        return { pdf_signature_upload_id: data.pdf_signature_upload_id };
+    }
+
+    return data.clear_pdf_signature ? { clear_pdf_signature: true } : {};
+}
 
 /** Ubah nilai form menjadi payload API; FK tetap ID numerik (bukan ULID). */
 export function toCompanyPayload(data: CompanyFormData): CompanyPayload {
@@ -76,6 +96,13 @@ export function toCompanyPayload(data: CompanyFormData): CompanyPayload {
         ...(data.logo_upload_id === ''
             ? {}
             : { logo_upload_id: data.logo_upload_id }),
+        address: orNull(data.address),
+        phone: orNull(data.phone),
+        email: orNull(data.email),
+        website: orNull(data.website),
+        pdf_signer_name: orNull(data.pdf_signer_name),
+        pdf_signer_title: orNull(data.pdf_signer_title),
+        ...signaturePayload(data),
     };
 }
 

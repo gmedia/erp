@@ -503,6 +503,15 @@ submit({ name, photo_upload_id: photo?.uploadId ?? '' });
 - Logika unggah (init, potongan berurutan, retry 5xx/jaringan, resume lewat `received_indexes`, batal) ada di hook `useChunkedUpload`. Jangan menulis ulang logika itu di komponen.
 - `chunkSize` harus sama dengan `uploads.chunk_size` (default 1 MB).
 
+### Satu lampiran per dokumen (#2075)
+
+Jurnal dan faktur pelanggan memakai komponen yang sama. Untuk dokumen berikutnya, pakai ulang; jangan menyalin alurnya.
+
+- Model: trait `HasDocumentAttachment` dan konstanta `ATTACHMENT_PURPOSE`. Kolom `attachment_path` dan `attachment_original_name` tidak masuk `$fillable`.
+- Tulis: `SetDocumentAttachmentAction` (pasang, ganti, hapus, log audit). Tambahkan model baru ke tipe parameternya.
+- Endpoint: trait controller `ManagesDocumentAttachment`; `POST`/`DELETE {resource}/{ulid}/attachment` wajib ber-permission `.edit`.
+- UI: `DocumentAttachmentSection` di dialog rincian; daftarkan purpose dan izinnya di `RESOURCES`.
+
 ### Testing
 
 - Pest group `uploads` (`tests/Feature/Uploads/ChunkedUploadApiTest.php`) mencakup init, chunk idempoten, resume, complete dengan MIME isi, kepemilikan, purpose, token sekali pakai, dan kedaluwarsa.

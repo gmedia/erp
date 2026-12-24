@@ -120,6 +120,14 @@ return [
             'mimes' => ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml', 'text/plain'],
             'max_kb' => 2048,
         ],
+        // Gambar tanda tangan penanda tangan dokumen PDF perusahaan (#2074). Disk, format, dan batas sama dengan logo entitas.
+        'company_signature' => [
+            'disk' => 'branding',
+            'folder' => 'companies/signatures',
+            'extensions' => ['png', 'jpg', 'jpeg', 'webp', 'svg'],
+            'mimes' => ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml', 'text/plain'],
+            'max_kb' => 2048,
+        ],
         'company_favicon' => [
             'disk' => 'branding',
             'folder' => 'branding/favicons',
@@ -187,6 +195,23 @@ return [
             'disk' => 'export_private',
             'extensions' => ['pdf', 'jpg', 'jpeg', 'png'],
             'mimes' => ['application/pdf', 'image/jpeg', 'image/png'],
+            'max_kb' => 10240,
+        ],
+
+        // Lampiran pendukung jurnal dan faktur pelanggan (#2075): bukti transfer, faktur pajak, memo.
+        // Disk ekspor privat; hanya diunduh lewat endpoint ber-izin. Batas 10 MB.
+        'journal_entry_attachment' => [
+            'folder' => 'accounting/journal-entries',
+            'disk' => 'export_private',
+            'extensions' => ['pdf', 'jpg', 'jpeg', 'png', 'webp'],
+            'mimes' => ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
+            'max_kb' => 10240,
+        ],
+        'customer_invoice_attachment' => [
+            'folder' => 'receivables/customer-invoices',
+            'disk' => 'export_private',
+            'extensions' => ['pdf', 'jpg', 'jpeg', 'png', 'webp'],
+            'mimes' => ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
             'max_kb' => 10240,
         ],
 

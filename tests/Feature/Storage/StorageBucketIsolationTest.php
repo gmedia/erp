@@ -142,6 +142,16 @@ it('copies branding logos to the public disk, keeps sources, and stays idempoten
     Storage::disk('isolation_private')->assertExists('exports/coretax/rahasia.xlsx');
 });
 
+it('copies company signature images to the public disk', function () {
+    fakeBucketDisks();
+    $company = Company::factory()->create(['pdf_signature_path' => 'companies/signatures/ttd.png']);
+    Storage::disk('isolation_private')->put('companies/signatures/ttd.png', 'png-bytes');
+
+    $this->artisan('storage:isolate-buckets', ['--source' => 'isolation_private', '--target' => 'isolation_public'])->assertSuccessful();
+
+    Storage::disk('isolation_public')->assertExists($company->pdf_signature_path);
+});
+
 it('does nothing when both disks share one bucket', function () {
     config([
         'filesystems.disks.isolation_a' => ['driver' => 'local', 'root' => storage_path('framework/testing/disks/isolation_a'), 'bucket' => 'sama'],
@@ -268,6 +278,7 @@ it('promotes branding uploads from the temp disk to the public assets disk', fun
     ['company_logo', 'branding/logos'],
     ['company_favicon', 'branding/favicons'],
     ['company_entity_logo', 'companies/logos'],
+    ['company_signature', 'companies/signatures'],
 ]);
 
 /**

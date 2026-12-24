@@ -17,6 +17,7 @@ use App\DTOs\CustomerInvoices\UpdateCustomerInvoiceData;
 use App\Http\Controllers\Concerns\CancelsPostedDocuments;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
+use App\Http\Controllers\Concerns\ManagesDocumentAttachment;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\RespondsWithDocumentPdf;
@@ -40,12 +41,14 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CustomerInvoiceController extends Controller
 {
     use CancelsPostedDocuments;
     use DeletesOnlyDraftDocuments;
     use LoadsResourceRelations;
+    use ManagesDocumentAttachment;
     use ResolvesBranchScope;
     use ResolvesCompanyScope;
     use RespondsWithDocumentPdf;
@@ -230,6 +233,21 @@ class CustomerInvoiceController extends Controller
         $this->abortUnlessBranchInScope($customerInvoice->branch_id);
 
         return $this->documentEmailResponse($request, $customerInvoice, $action);
+    }
+
+    public function storeAttachment(Request $request, CustomerInvoice $customerInvoice): JsonResponse
+    {
+        return $this->storeDocumentAttachment($request, $customerInvoice);
+    }
+
+    public function downloadAttachment(CustomerInvoice $customerInvoice): StreamedResponse
+    {
+        return $this->downloadDocumentAttachment($customerInvoice);
+    }
+
+    public function destroyAttachment(CustomerInvoice $customerInvoice): JsonResponse
+    {
+        return $this->destroyDocumentAttachment($customerInvoice);
     }
 
     public function export(ExportCustomerInvoiceRequest $request, ExportCustomerInvoicesAction $action): JsonResponse

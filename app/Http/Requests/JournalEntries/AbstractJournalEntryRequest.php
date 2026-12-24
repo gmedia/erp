@@ -3,7 +3,9 @@
 namespace App\Http\Requests\JournalEntries;
 
 use App\Http\Requests\AuthorizedFormRequest;
+use App\Models\JournalEntry;
 use App\Support\Accounting\DepartmentPostingRule;
+use App\Support\Uploads\UploadTokenRule;
 
 abstract class AbstractJournalEntryRequest extends AuthorizedFormRequest
 {
@@ -33,6 +35,7 @@ abstract class AbstractJournalEntryRequest extends AuthorizedFormRequest
             'reference' => ['nullable', 'string', 'max:255'],
             'description' => ['required', 'string', 'max:255'],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
+            'attachment_upload_id' => ['bail', 'nullable', 'string', new UploadTokenRule(JournalEntry::ATTACHMENT_PURPOSE)],
             'lines' => ['required', 'array', 'min:2'],
             'lines.*.account_id' => ['bail', 'required', 'integer', 'exists:accounts,id'],
             'lines.*.branch_id' => ['nullable', 'integer', 'exists:branches,id'],

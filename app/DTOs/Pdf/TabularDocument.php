@@ -22,6 +22,7 @@ final readonly class TabularDocument
      * @param  list<PdfField>  $totals
      * @param  PdfField|null  $grandTotal
      * @param  list<string>  $signatures
+     * @param  int  $signerIndex  urutan kotak di `$signatures` milik perusahaan penerbit
      */
     public function __construct(
         public string $title,
@@ -39,5 +40,6 @@ final readonly class TabularDocument
         public ?array $grandTotal,
         public ?string $notes,
         public array $signatures,
+        public int $signerIndex,
     ) {}
 }

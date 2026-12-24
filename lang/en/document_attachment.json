@@ -1,0 +1,22 @@
+{
+    "document_attachment.not_found": "This document has no attachment.",
+    "document_attachment.ui.choose": "Choose File",
+    "document_attachment.ui.choose_replacement": "Choose Replacement File",
+    "document_attachment.ui.download": "Download Attachment",
+    "document_attachment.ui.download_failed": "The attachment could not be downloaded. Try again.",
+    "document_attachment.ui.empty": "No attachment yet.",
+    "document_attachment.ui.hint": "PDF, JPG, PNG, or WebP, up to 10 MB. Amounts and status do not change.",
+    "document_attachment.ui.remove": "Remove Attachment",
+    "document_attachment.ui.remove_description": "{name} will be permanently deleted. This cannot be undone.",
+    "document_attachment.ui.remove_failed": "The attachment could not be removed. Try again.",
+    "document_attachment.ui.remove_title": "Remove this attachment?",
+    "document_attachment.ui.removed": "Attachment removed.",
+    "document_attachment.ui.replace": "Replace Attachment",
+    "document_attachment.ui.save": "Save Attachment",
+    "document_attachment.ui.save_failed": "The attachment could not be saved. Try again.",
+    "document_attachment.ui.saved": "Attachment saved.",
+    "document_attachment.ui.title": "Attachment",
+    "filter.audit_event_attachment_added": "Attachment added",
+    "filter.audit_event_attachment_removed": "Attachment removed",
+    "filter.audit_event_attachment_replaced": "Attachment replaced"
+}

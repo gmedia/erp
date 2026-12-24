@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useState } from 'react';
+import { memo, useState, type ReactNode } from 'react';
 import { useFormContext } from 'react-hook-form';
 
 import AsyncSelectField from '@/components/common/AsyncSelectField';
@@ -10,6 +10,7 @@ import EntityForm from '@/components/common/EntityForm';
 import { InputField } from '@/components/common/InputField';
 import SelectField from '@/components/common/SelectField';
 import { SwitchField } from '@/components/common/SwitchField';
+import { TextareaField } from '@/components/common/TextareaField';
 import { useFormOpenCycleKey } from '@/components/tax/useTaxFormText';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useTranslation } from '@/contexts/i18n-context';
@@ -25,6 +26,7 @@ import { AlertCircleIcon } from 'lucide-react';
 import {
     COMPANIES_API,
     COMPANY_LOGO_PURPOSE,
+    COMPANY_SIGNATURE_PURPOSE,
     companyOptionLabel,
     getCompanyFormDefaults,
 } from './company-helpers';
@@ -45,38 +47,160 @@ function label(key: string, fallback: string) {
     return { key: `${FP}.${key}`, fallback };
 }
 
-/** Logo memakai chunk upload (Rule 9): form hanya menyimpan `logo_upload_id`. */
-function LogoField({
-    hasExistingLogo,
-}: Readonly<{ hasExistingLogo: boolean }>) {
+interface ImageUploadFieldProps {
+    name: 'logo_upload_id' | 'pdf_signature_upload_id';
+    purpose: string;
+    /** Awalan kunci terjemahan: `{textKey}`, `{textKey}_hint`, dan `{textKey}_attached`. */
+    textKey: 'logo' | 'signature';
+    hasExisting: boolean;
+    buttonLabel?: string;
+    /** Tampil hanya saat gambar lama masih berlaku, yaitu sebelum ada berkas baru. */
+    existingAction?: ReactNode;
+}
+
+/** Gambar memakai chunk upload (Rule 9): form hanya menyimpan token `*_upload_id`. */
+function ImageUploadField({
+    name,
+    purpose,
+    textKey,
+    hasExisting,
+    buttonLabel,
+    existingAction,
+}: Readonly<ImageUploadFieldProps>) {
     const { t } = useTranslation();
     const { setValue } = useFormContext<CompanyFormData>();
     const [upload, setUpload] = useState<ChunkedUploadResult | null>(null);
 
     const handleChange = (result: ChunkedUploadResult | null) => {
         setUpload(result);
-        setValue('logo_upload_id', result?.uploadId ?? '', {
-            shouldDirty: true,
-        });
+        setValue(name, result?.uploadId ?? '', { shouldDirty: true });
     };
+    const showsExisting = hasExisting && upload === null;
 
     return (
         <div className="space-y-1">
-            <p className="text-sm font-medium">{t(`${FP}.logo`)}</p>
-            {hasExistingLogo && upload === null ? (
+            <p className="text-sm font-medium">{t(`${FP}.${textKey}`)}</p>
+            {showsExisting ? (
                 <p className="text-xs text-muted-foreground">
-                    {t(`${FP}.logo_attached`)}
+                    {t(`${FP}.${textKey}_attached`)}
                 </p>
             ) : null}
             <ChunkedFileInput
-                purpose={COMPANY_LOGO_PURPOSE}
+                purpose={purpose}
                 value={upload}
                 accept="image/png,image/jpeg,image/webp,image/svg+xml"
                 maxMb={2}
-                hint={t(`${FP}.logo_hint`)}
+                buttonLabel={buttonLabel}
+                hint={t(`${FP}.${textKey}_hint`)}
                 onChange={handleChange}
             />
+            {showsExisting ? existingAction : null}
         </div>
+    );
+}
+
+/** Kontak di kop dan penanda tangan dokumen PDF perusahaan ini (#2074). */
+function PdfBrandingFields({
+    hasSignature,
+}: Readonly<{ hasSignature: boolean }>) {
+    const { t } = useTranslation();
+
+    return (
+        <>
+            <div className="space-y-1">
+                <h3 className="text-sm font-semibold text-foreground">
+                    {t(`${FP}.section_contact`)}
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                    {t(`${FP}.contact_hint`)}
+                </p>
+            </div>
+            <TextareaField
+                name="address"
+                label={label('address', 'Address')}
+                placeholder={label(
+                    'address_placeholder',
+                    'Street, city, and postal code',
+                )}
+                maxLength={1000}
+            />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <InputField
+                    name="phone"
+                    label={label('phone', 'Phone')}
+                    placeholder={label(
+                        'phone_placeholder',
+                        'e.g., +62 21 555 0100',
+                    )}
+                    inputMode="tel"
+                    maxLength={50}
+                />
+                <InputField
+                    name="email"
+                    label={label('email', 'Email')}
+                    placeholder={label(
+                        'email_placeholder',
+                        'e.g., finance@example.com',
+                    )}
+                    inputMode="email"
+                    maxLength={255}
+                />
+                <InputField
+                    name="website"
+                    label={label('website', 'Website')}
+                    placeholder={label(
+                        'website_placeholder',
+                        'e.g., www.example.com',
+                    )}
+                    inputMode="url"
+                    maxLength={255}
+                />
+            </div>
+            <div className="space-y-1">
+                <h3 className="text-sm font-semibold text-foreground">
+                    {t(`${FP}.section_signer`)}
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                    {t(`${FP}.signer_hint`)}
+                </p>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <InputField
+                    name="pdf_signer_name"
+                    label={label('pdf_signer_name', 'Signer name')}
+                    placeholder={label(
+                        'pdf_signer_name_placeholder',
+                        'Full name',
+                    )}
+                    maxLength={255}
+                />
+                <InputField
+                    name="pdf_signer_title"
+                    label={label('pdf_signer_title', 'Signer position')}
+                    placeholder={label(
+                        'pdf_signer_title_placeholder',
+                        'e.g., Finance Director',
+                    )}
+                    maxLength={255}
+                />
+            </div>
+            <ImageUploadField
+                name="pdf_signature_upload_id"
+                purpose={COMPANY_SIGNATURE_PURPOSE}
+                textKey="signature"
+                hasExisting={hasSignature}
+                buttonLabel={t(`${FP}.signature_choose`)}
+                existingAction={
+                    <SwitchField
+                        name="clear_pdf_signature"
+                        label={label(
+                            'clear_pdf_signature',
+                            'Remove the current signature',
+                        )}
+                    />
+                }
+            />
+        </>
     );
 }
 
@@ -218,7 +342,15 @@ function CompanyFormFields({ entity }: Readonly<{ entity?: Company | null }>) {
                     'Enable customer and supplier portal',
                 )}
             />
-            <LogoField hasExistingLogo={Boolean(entity?.logo_path)} />
+            <ImageUploadField
+                name="logo_upload_id"
+                purpose={COMPANY_LOGO_PURPOSE}
+                textKey="logo"
+                hasExisting={Boolean(entity?.logo_path)}
+            />
+            <PdfBrandingFields
+                hasSignature={Boolean(entity?.has_pdf_signature)}
+            />
         </>
     );
 }

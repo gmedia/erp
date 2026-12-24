@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\DTOs\Pdf;
 
 /**
- * Identitas perusahaan penerbit pada kop PDF. `logoDataUri` null berarti template menampilkan monogram.
+ * Identitas perusahaan penerbit pada kop PDF. `logoDataUri` null berarti template menampilkan monogram. Data penanda
+ * tangan hanya terisi bila pemanggil memintanya; `signatureDataUri` null berarti kotaknya kosong untuk diisi tangan.
  */
 final readonly class CompanyBranding
 {
@@ -18,5 +19,9 @@ final readonly class CompanyBranding
         public ?string $phone = null,
         public ?string $email = null,
         public ?string $taxId = null,
+        public ?string $website = null,
+        public ?string $signerName = null,
+        public ?string $signerTitle = null,
+        public ?string $signatureDataUri = null,
     ) {}
 }

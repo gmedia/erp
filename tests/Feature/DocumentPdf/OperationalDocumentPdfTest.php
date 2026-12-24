@@ -20,8 +20,11 @@ use App\Models\SalesOrderItem;
 use App\Models\Unit;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Support\BrandingStorage;
 use Database\Factories\EmployeeHrProfileFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\Traits\CreatesBranchScopedUser;
 
 require_once __DIR__ . '/../../Support/DocumentPdfFixtures.php';
@@ -277,6 +280,56 @@ test('bukti penerimaan mencetak alokasi faktur dan total yang diterima', functio
         ->not->toContain($receipt->bankAccount->name)
         ->and(docPdfText(docPdfGet('ar-receipts', $receipt->ulid, locale: 'en')->getContent()))
         ->toContain('Payment Receipt', 'Bank Transfer', 'Total Received IDR 1.000.000,00');
+});
+
+/**
+ * Penanda tangan lengkap dengan gambar sah, supaya ketiadaannya di dokumen bukan karena datanya kosong.
+ */
+function opPdfSignedBranch(): Branch
+{
+    Storage::fake(BrandingStorage::diskName());
+    BrandingStorage::disk()->put('companies/signatures/rina.png', UploadedFile::fake()->image('rina.png', 300, 120)->getContent());
+    $company = docPdfDefaultCompany();
+    $company->update([
+        'legal_name' => 'PT Maju Contoh Bersama Sejahtera',
+        'address' => "Gedung Kenanga Lantai 3\nJalan Kenanga 12\nYogyakarta 55281",
+        'phone' => '+62 274 555 010',
+        'email' => 'halo@example.com',
+        'website' => 'www.example.com',
+        'pdf_signer_name' => 'Rina Wijaya',
+        'pdf_signer_title' => 'Direktur Keuangan',
+        'pdf_signature_path' => 'companies/signatures/rina.png',
+    ]);
+
+    return opPdfBranch($company);
+}
+
+test('penanda tangan perusahaan tidak pernah mengisi kotak sopir, penerima barang, atau pembayar', function (string $kind, string $expected) {
+    $branch = opPdfSignedBranch();
+    ['path' => $path, 'permission' => $permission] = opPdfTarget($kind, $branch);
+    docPdfActAs($branch, [$permission]);
+
+    $pdf = docPdfGetPath($path)->assertOk()->getContent();
+
+    expect($pdf)->toContain('/Subtype /Image')
+        ->and(docPdfText($pdf))->toContain($expected);
+})->with([
+    ['delivery-orders', 'Dibuat oleh Rina Wijaya Direktur Keuangan Dikirim oleh Nama dan tanggal Diterima oleh Nama dan tanggal'],
+    ['ar-receipts', 'Dibayar oleh Nama dan tanggal Diterima oleh Rina Wijaya Direktur Keuangan'],
+]);
+
+test('slip gaji tidak memuat penanda tangan dan tetap satu halaman dengan kop lengkap', function () {
+    $branch = opPdfSignedBranch();
+    ['path' => $path] = opPdfTarget('payslip', $branch);
+    docPdfActAs($branch, ['hr_payroll']);
+
+    $pdf = docPdfGetPath($path)->assertOk()->getContent();
+
+    expect(preg_match_all('/\/Type \/Page\b/', $pdf))->toBe(1)
+        ->and($pdf)->not->toContain('/Subtype /Image')
+        ->and(docPdfText($pdf))->toContain('Yogyakarta 55281', 'Situs Web: www.example.com', 'Iuran Pemberi Kerja')
+        ->not->toContain('Rina Wijaya')
+        ->not->toContain('Direktur Keuangan');
 });
 
 test('slip gaji merinci penghasilan dan potongan yang cocok dengan gaji bersih', function () {

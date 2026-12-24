@@ -67,7 +67,10 @@
         </div>
     @endif
 
-    @include('pdf.partials.signatures', ['labels' => $document->signatures])
+    @include('pdf.partials.signatures', [
+        'labels' => $document->signatures,
+        'signerIndex' => $document->signerIndex,
+    ])
 </body>
 
 </html>

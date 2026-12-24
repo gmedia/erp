@@ -77,6 +77,7 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `company.has_pjap_submissions` | 422 | `DELETE /api/companies/{company}` | This company still has PJAP submission history and cannot be deleted. |
 | `company.has_warehouse_locations` | 422 | `DELETE /api/companies/{company}` | This company still has warehouse zones, racks, or bins and cannot be deleted. |
 | `company.logo_upload_failed` | 422 | `POST/PUT /api/companies` | Failed to store the company logo. Please upload it again. |
+| `company.signature_upload_failed` | 422 | `POST/PUT /api/companies` | Failed to store the signature image. Please upload it again. |
 | `api_key.invalid` | 401 | `/api/external/v1/*` | The API key is missing or invalid. |
 | `api_key.revoked` | 401 | `/api/external/v1/*` | This API key has been revoked. |
 | `api_key.expired` | 401 | `/api/external/v1/*` | This API key has expired. |
@@ -948,3 +949,9 @@ Langkah kedua login password. `POST /api/login` untuk akun ber-2FA aktif menjawa
 | `two_factor.setup_not_started` | 422 | `POST /api/two-factor/confirm` | Start the two-factor setup again to get a new QR code. |
 | `two_factor.not_enabled` | 422 | `POST`/`PUT /api/two-factor/recovery-codes` | Two-factor authentication is not on for this account. |
 | `two_factor.password_required` | 422 | `POST`/`DELETE /api/two-factor`, `POST`/`PUT /api/two-factor/recovery-codes` (akun tanpa kata sandi) | Set a password for this account before managing two-factor authentication. |
+
+## Lampiran dokumen (#2075)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `document_attachment.not_found` | 404 | `GET`/`DELETE /api/journal-entries/{journal_entry}/attachment`, `GET`/`DELETE /api/customer-invoices/{customer_invoice}/attachment` | This document has no attachment. |

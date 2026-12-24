@@ -233,8 +233,22 @@
         text-align: center;
     }
 
+    .signatures .space {
+        height: 17mm;
+    }
+
+    .signatures .space img {
+        margin-top: 1mm;
+        max-width: 50mm;
+        max-height: 15mm;
+    }
+
+    .signatures .signer {
+        font-weight: bold;
+        color: #0f172a;
+    }
+
     .signatures .line {
-        margin-top: 17mm;
         border-top: 1px solid #475569;
         padding-top: 1mm;
         font-size: 7.5pt;
