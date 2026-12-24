@@ -20,7 +20,7 @@ use App\Models\SalesOrderItem;
 use App\Models\Unit;
 use App\Models\User;
 use App\Models\Warehouse;
-use App\Support\BrandingStorage;
+use App\Support\ExportStorage;
 use Database\Factories\EmployeeHrProfileFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -287,8 +287,8 @@ test('bukti penerimaan mencetak alokasi faktur dan total yang diterima', functio
  */
 function opPdfSignedBranch(): Branch
 {
-    Storage::fake(BrandingStorage::diskName());
-    BrandingStorage::disk()->put('companies/signatures/rina.png', UploadedFile::fake()->image('rina.png', 300, 120)->getContent());
+    Storage::fake(ExportStorage::privateDiskName());
+    Storage::disk(ExportStorage::privateDiskName())->put('companies/signatures/rina.png', UploadedFile::fake()->image('rina.png', 300, 120)->getContent());
     $company = docPdfDefaultCompany();
     $company->update([
         'legal_name' => 'PT Maju Contoh Bersama Sejahtera',

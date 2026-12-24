@@ -142,14 +142,20 @@ it('copies branding logos to the public disk, keeps sources, and stays idempoten
     Storage::disk('isolation_private')->assertExists('exports/coretax/rahasia.xlsx');
 });
 
-it('copies company signature images to the public disk', function () {
+it('never copies company signature images to the public disk', function () {
     fakeBucketDisks();
-    $company = Company::factory()->create(['pdf_signature_path' => 'companies/signatures/ttd.png']);
-    Storage::disk('isolation_private')->put('companies/signatures/ttd.png', 'png-bytes');
+    $company = Company::factory()->create(['logo_path' => 'companies/logos/entitas.png', 'pdf_signature_path' => 'companies/signatures/ttd.png']);
+    Storage::disk('isolation_private')->put($company->logo_path, 'png-bytes');
+    Storage::disk('isolation_private')->put($company->pdf_signature_path, 'png-bytes');
 
-    $this->artisan('storage:isolate-buckets', ['--source' => 'isolation_private', '--target' => 'isolation_public'])->assertSuccessful();
+    $this->artisan('storage:isolate-buckets', ['--source' => 'isolation_private', '--target' => 'isolation_public'])
+        ->expectsOutputToContain('Disalin: 1')
+        ->doesntExpectOutputToContain('companies/signatures')
+        ->assertSuccessful();
 
-    Storage::disk('isolation_public')->assertExists($company->pdf_signature_path);
+    Storage::disk('isolation_public')->assertExists($company->logo_path);
+    Storage::disk('isolation_public')->assertMissing($company->pdf_signature_path);
+    Storage::disk('isolation_private')->assertExists($company->pdf_signature_path);
 });
 
 it('does nothing when both disks share one bucket', function () {
@@ -248,8 +254,8 @@ it('resolves the branding disk from uploads.disk and the BRANDING_DISK override'
     'explicit override wins' => ['s3', 'custom', 'custom'],
 ]);
 
-it('promotes branding uploads from the temp disk to the public assets disk', function (string $purpose, string $folder) {
-    config(['uploads.disk' => 's3', 'filesystems.branding_disk' => null]);
+it('promotes branding uploads to the public assets disk and signatures to the private disk', function (string $purpose, string $folder, string $target) {
+    config(['uploads.disk' => 's3', 'filesystems.branding_disk' => null, 'filesystems.export_disk' => 's3']);
     Storage::fake('s3');
     Storage::fake('public_assets');
     $user = User::factory()->create();
@@ -266,19 +272,19 @@ it('promotes branding uploads from the temp disk to the public assets disk', fun
     Storage::disk('s3')->put($tempPath, 'png-bytes');
     $upload->update(['stored_path' => $tempPath]);
 
-    expect(PromoteChunkedUploadAction::diskFor($purpose))->toBe('public_assets');
+    expect(PromoteChunkedUploadAction::diskFor($purpose))->toBe($target);
 
     $path = app(PromoteChunkedUploadAction::class)->execute($upload->id, $purpose);
 
     expect($path)->toStartWith($folder . '/');
-    Storage::disk('public_assets')->assertExists($path);
-    Storage::disk('s3')->assertMissing($path);
+    Storage::disk($target)->assertExists($path);
+    Storage::disk($target === 's3' ? 'public_assets' : 's3')->assertMissing($path);
     Storage::disk('s3')->assertMissing($tempPath);
 })->with([
-    ['company_logo', 'branding/logos'],
-    ['company_favicon', 'branding/favicons'],
-    ['company_entity_logo', 'companies/logos'],
-    ['company_signature', 'companies/signatures'],
+    ['company_logo', 'branding/logos', 'public_assets'],
+    ['company_favicon', 'branding/favicons', 'public_assets'],
+    ['company_entity_logo', 'companies/logos', 'public_assets'],
+    ['company_signature', 'companies/signatures', 's3'],
 ]);
 
 /**

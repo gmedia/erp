@@ -19,6 +19,7 @@ use App\Services\Pdf\BrandedPdfRenderer;
 use App\Services\Pdf\BusinessDocumentMapper;
 use App\Services\Pdf\CompanyBrandingResolver;
 use App\Services\Pdf\PayslipDocumentMapper;
+use App\Services\Pdf\SignatureImageEligibility;
 use App\Services\Pdf\TabularDocumentMapper;
 
 /**
@@ -33,6 +34,7 @@ final class ExportBusinessDocumentPdfAction
         private readonly TabularDocumentMapper $tabular,
         private readonly PayslipDocumentMapper $payslips,
         private readonly CompanyBrandingResolver $branding,
+        private readonly SignatureImageEligibility $signatureImage,
         private readonly BrandedPdfRenderer $renderer,
         private readonly CompanyScopeResolver $companies,
     ) {}
@@ -44,6 +46,7 @@ final class ExportBusinessDocumentPdfAction
             $this->issuer($document),
             $this->branch($document),
             withSigner: ! $document instanceof PayrollItem,
+            withSignatureImage: $this->signatureImage->allows($document),
         );
         [$view, $content] = match (true) {
             $document instanceof PayrollItem => ['pdf.payslip', $this->payslips->map($document, $document->run()->firstOrFail())],

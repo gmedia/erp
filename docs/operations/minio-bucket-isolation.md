@@ -4,7 +4,7 @@ Runbook upgrade on-premise untuk memisahkan object storage menjadi dua kelas buc
 
 | Kelas | Disk Laravel | Variabel `.env` | Isi | Akses anonim |
 |-------|--------------|-----------------|-----|--------------|
-| Privat | `s3`, `backups`, disk ekspor (`EXPORT_DISK=s3`) | `AWS_PRIVATE_BUCKET` (fallback `AWS_BUCKET`) | ekspor pajak, laporan direksi, bukti bayar, lampiran, backup | **Tidak ada** (`mc anonymous set none`) |
+| Privat | `s3`, `backups`, disk ekspor (`EXPORT_DISK=s3`) | `AWS_PRIVATE_BUCKET` (fallback `AWS_BUCKET`) | ekspor pajak, laporan direksi, bukti bayar, lampiran, gambar tanda tangan perusahaan, backup | **Tidak ada** (`mc anonymous set none`) |
 | Publik | `public_assets` | `AWS_PUBLIC_BUCKET`, `AWS_PUBLIC_URL` | aset branding (logo & favicon perusahaan) | Unduh publik |
 
 ## Kompatibilitas
@@ -40,7 +40,7 @@ Runbook upgrade on-premise untuk memisahkan object storage menjadi dua kelas buc
    ./vendor/bin/sail artisan storage:isolate-buckets
    ```
 
-   Command membaca `company_logo_path` dan `company_favicon_path` (Setting) serta `companies.logo_path` dan `companies.pdf_signature_path`, hanya **menyalin** lewat stream (berkas sumber tidak dihapus, tidak pernah menulis berkas 0-byte), aman diulang, mengembalikan exit code gagal bila ada berkas yang gagal disalin atau nama disk tidak terdaftar, dan melaporkan bila disk privat tidak berkunci `visibility=private`. Bila kedua disk masih memakai bucket yang sama, command tidak melakukan apa pun.
+   Command membaca `company_logo_path` dan `company_favicon_path` (Setting) serta `companies.logo_path`, hanya **menyalin** lewat stream (berkas sumber tidak dihapus, tidak pernah menulis berkas 0-byte), aman diulang, mengembalikan exit code gagal bila ada berkas yang gagal disalin atau nama disk tidak terdaftar, dan melaporkan bila disk privat tidak berkunci `visibility=private`. Bila kedua disk masih memakai bucket yang sama, command tidak melakukan apa pun. Gambar tanda tangan (`companies.pdf_signature_path`) tidak pernah disalin ke bucket publik.
 6. Muat ulang konfigurasi (`config:clear`), lalu jalankan `system-health:run` dan pastikan `object_storage` hijau.
 7. Verifikasi dari luar: URL objek di bucket privat harus ditolak (403) tanpa tanda tangan; URL logo/favicon di bucket publik terbuka.
 

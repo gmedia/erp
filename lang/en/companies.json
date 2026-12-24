@@ -13,7 +13,7 @@
     "form_fields.companies.website": "Website",
     "form_fields.companies.website_placeholder": "e.g., www.example.com",
     "form_fields.companies.section_signer": "Signer on PDF documents",
-    "form_fields.companies.signer_hint": "Printed in the company's signature box on every quotation, order, invoice, delivery order, and receipt, including drafts. Payslips are not signed.",
+    "form_fields.companies.signer_hint": "The name and position are printed in the company's signature box on every quotation, order, invoice, delivery order, and receipt. The signature image appears only after the document is approved or issued. Payslips are not signed.",
     "form_fields.companies.pdf_signer_name": "Signer name",
     "form_fields.companies.pdf_signer_name_placeholder": "Full name",
     "form_fields.companies.pdf_signer_title": "Signer position",

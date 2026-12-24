@@ -4,6 +4,7 @@ use App\Models\Branch;
 use App\Models\Company;
 use App\Services\Pdf\CompanyBrandingResolver;
 use App\Support\BrandingStorage;
+use App\Support\ExportStorage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -12,12 +13,28 @@ require_once __DIR__ . '/../../Support/DocumentPdfFixtures.php';
 
 uses(RefreshDatabase::class)->group('document-pdf');
 
+/** Status terbit tiap dokumen: hanya di status seperti ini gambar tanda tangan ikut tercetak. */
+const PDF_BRANDING_ISSUED = [
+    'sales-quotations' => 'approved',
+    'sales-orders' => 'confirmed',
+    'customer-invoices' => 'sent',
+    'purchase-orders' => 'confirmed',
+];
+
 beforeEach(function () {
+    // Disk branding (publik) sengaja dipisah dari disk privat, seperti di produksi.
+    config(['filesystems.branding_disk' => 'public_assets']);
     Storage::fake(BrandingStorage::diskName());
+    Storage::fake(ExportStorage::privateDiskName());
     docPdfSetting('company_address', 'Jalan Kenanga 12 Yogyakarta');
     docPdfSetting('company_phone', '+62 274 555 010');
     docPdfSetting('company_email', 'halo@example.com');
 });
+
+function pdfBrandingStoreSignature(string $path, string $bytes): void
+{
+    Storage::disk(ExportStorage::privateDiskName())->put($path, $bytes);
+}
 
 function pdfBrandingTransparentPng(int $width, int $height): string
 {
@@ -91,9 +108,9 @@ test('penanda tangan tercetak di kotak disetujui oleh, kotak lain tetap kosong',
         'pdf_signer_title' => 'Direktur Keuangan',
         'pdf_signature_path' => 'companies/signatures/rina.png',
     ]);
-    BrandingStorage::disk()->put('companies/signatures/rina.png', pdfBrandingTransparentPng(400, 160));
+    pdfBrandingStoreSignature('companies/signatures/rina.png', pdfBrandingTransparentPng(400, 160));
     $branch = Branch::factory()->create(['company_id' => $company->id]);
-    $document = docPdfDocument($resource, $branch);
+    $document = docPdfDocument($resource, $branch, ['status' => PDF_BRANDING_ISSUED[$resource]]);
     docPdfActAs($branch);
 
     $pdf = docPdfGet($resource, $document->ulid)->assertOk()->getContent();
@@ -108,9 +125,9 @@ test('anak perusahaan tanpa penanda tangan tidak mencetak penanda tangan perusah
         'pdf_signer_title' => 'Direktur Keuangan',
         'pdf_signature_path' => 'companies/signatures/rina.png',
     ]);
-    BrandingStorage::disk()->put('companies/signatures/rina.png', pdfBrandingTransparentPng(400, 160));
+    pdfBrandingStoreSignature('companies/signatures/rina.png', pdfBrandingTransparentPng(400, 160));
     $branch = Branch::factory()->create(['company_id' => Company::factory()->create()->id]);
-    $document = docPdfDocument('customer-invoices', $branch);
+    $document = docPdfDocument('customer-invoices', $branch, ['status' => PDF_BRANDING_ISSUED['customer-invoices']]);
     docPdfActAs($branch);
 
     $pdf = docPdfGet('customer-invoices', $document->ulid)->assertOk()->getContent();
@@ -125,15 +142,15 @@ test('gambar tanda tangan yang tidak sah dilewati tanpa menggagalkan dokumen', f
     $company = docPdfDefaultCompany();
     $company->update(['pdf_signer_name' => 'Rina Wijaya', 'pdf_signature_path' => $path]);
     if ($bytes !== null) {
-        BrandingStorage::disk()->put($path, $bytes);
+        pdfBrandingStoreSignature($path, $bytes);
     }
     $branch = Branch::factory()->create(['company_id' => $company->id]);
-    $document = docPdfDocument('customer-invoices', $branch);
+    $document = docPdfDocument('customer-invoices', $branch, ['status' => PDF_BRANDING_ISSUED['customer-invoices']]);
     docPdfActAs($branch);
 
     $pdf = docPdfGet('customer-invoices', $document->ulid)->assertOk()->getContent();
 
-    expect(app(CompanyBrandingResolver::class)->resolve($company->fresh(), withSigner: true)->signatureDataUri)->toBeNull()
+    expect(app(CompanyBrandingResolver::class)->resolve($company->fresh(), withSignatureImage: true)->signatureDataUri)->toBeNull()
         ->and($pdf)->not->toContain('/Subtype /Image')
         ->and(docPdfText($pdf))->toContain('Disetujui oleh Rina Wijaya');
 })->with([
@@ -150,12 +167,13 @@ test('gambar tanda tangan yang tidak sah dilewati tanpa menggagalkan dokumen', f
 
 test('format tanda tangan yang sah disisipkan sebagai data uri', function (string $extension, Closure $bytes, string $mime) {
     $path = "companies/signatures/ttd.{$extension}";
-    BrandingStorage::disk()->put($path, $bytes());
+    pdfBrandingStoreSignature($path, $bytes());
     $company = Company::factory()->create(['pdf_signature_path' => $path]);
     $resolver = app(CompanyBrandingResolver::class);
 
-    expect($resolver->resolve($company, withSigner: true)->signatureDataUri)->toStartWith("data:{$mime};base64,")
-        ->and($resolver->resolve($company)->signatureDataUri)->toBeNull();
+    expect($resolver->resolve($company, withSignatureImage: true)->signatureDataUri)->toStartWith("data:{$mime};base64,")
+        ->and($resolver->resolve($company)->signatureDataUri)->toBeNull()
+        ->and($resolver->resolve($company, withSigner: true)->signatureDataUri)->toBeNull();
 })->with([
     'png' => ['png', fn () => pdfBrandingTransparentPng(400, 160), 'image/png'],
     'jpg' => ['jpg', fn () => UploadedFile::fake()->image('ttd.jpg', 40, 20)->getContent(), 'image/jpeg'],
@@ -165,9 +183,9 @@ test('format tanda tangan yang sah disisipkan sebagai data uri', function (strin
 
 test('hasil pindai besar diperkecil dengan transparansi utuh, dan yang melewati batas piksel dilewati', function () {
     $company = Company::factory()->create(['pdf_signature_path' => 'companies/signatures/pindai.png']);
-    $signature = fn (): ?string => app(CompanyBrandingResolver::class)->resolve($company, withSigner: true)->signatureDataUri;
+    $signature = fn (): ?string => app(CompanyBrandingResolver::class)->resolve($company, withSignatureImage: true)->signatureDataUri;
 
-    BrandingStorage::disk()->put('companies/signatures/pindai.png', pdfBrandingTransparentPng(3000, 1500));
+    pdfBrandingStoreSignature('companies/signatures/pindai.png', pdfBrandingTransparentPng(3000, 1500));
     $fitted = imagecreatefromstring((string) base64_decode(substr((string) $signature(), strlen('data:image/png;base64,')), true));
 
     expect([imagesx($fitted), imagesy($fitted)])->toBe([800, 400])
@@ -176,7 +194,21 @@ test('hasil pindai besar diperkecil dengan transparansi utuh, dan yang melewati 
 
     // Hanya header yang dibaca: berkas kecil yang mengaku 20000x20000 piksel tidak pernah di-decode.
     $header = 'IHDR' . pack('NNCCCCC', 20000, 20000, 8, 6, 0, 0, 0);
-    BrandingStorage::disk()->put('companies/signatures/pindai.png', "\x89PNG\r\n\x1a\n" . pack('N', 13) . $header . pack('N', crc32($header)));
+    pdfBrandingStoreSignature('companies/signatures/pindai.png', "\x89PNG\r\n\x1a\n" . pack('N', 13) . $header . pack('N', crc32($header)));
 
     expect($signature())->toBeNull();
+});
+
+test('tanda tangan dibaca dari disk privat tanpa cadangan ke disk publik', function () {
+    $company = docPdfDefaultCompany();
+    $company->update(['pdf_signer_name' => 'Rina Wijaya', 'pdf_signature_path' => 'companies/signatures/rina.png']);
+    $branch = Branch::factory()->create(['company_id' => $company->id]);
+    $document = docPdfDocument('customer-invoices', $branch, ['status' => PDF_BRANDING_ISSUED['customer-invoices']]);
+    docPdfActAs($branch);
+
+    BrandingStorage::disk()->put('companies/signatures/rina.png', pdfBrandingTransparentPng(400, 160));
+    expect(docPdfGet('customer-invoices', $document->ulid)->assertOk()->getContent())->not->toContain('/Subtype /Image');
+
+    pdfBrandingStoreSignature('companies/signatures/rina.png', pdfBrandingTransparentPng(400, 160));
+    expect(docPdfGet('customer-invoices', $document->ulid)->assertOk()->getContent())->toContain('/Subtype /Image');
 });
