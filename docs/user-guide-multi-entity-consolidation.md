@@ -73,6 +73,35 @@ Aturan:
 - Perusahaan yang sudah dipakai transaksi tidak dihapus; nonaktifkan saja.
 - Hanya perusahaan bermetode `full` yang masuk laporan konsolidasi.
 
+### Kontak dan penanda tangan di dokumen PDF
+
+Setiap perusahaan punya kontak dan penanda tangan sendiri untuk PDF penawaran, pesanan, faktur, surat jalan,
+bukti penerimaan, dan pesanan pembelian. Isi di formulir perusahaan (**Tambah** atau **Edit**).
+
+| Isian | Tercetak di |
+|---|---|
+| Alamat, Telepon, Email, Situs web | Kop dokumen |
+| Nama penanda tangan, Jabatan penanda tangan | Di bawah garis pada kotak tanda tangan perusahaan |
+| Gambar tanda tangan | Di atas garis pada kotak yang sama; PNG, JPG, WebP, atau SVG maksimal 2 MB (SVG maksimal 256 KB agar tercetak) |
+
+Bila isian kontak kosong:
+
+| Perusahaan | Alamat | Telepon dan email | Situs web |
+|---|---|---|---|
+| Perusahaan utama (default) | **Company Address** di Pengaturan Admin, lalu alamat pajak cabang | **Company Phone** dan **Company Email** di Pengaturan Admin | Tidak dicetak |
+| Perusahaan lain | Alamat pajak cabang | Tidak dicetak | Tidak dicetak |
+
+Kontak di Pengaturan Admin tidak pernah tercetak di dokumen perusahaan lain. Penanda tangan juga tidak punya
+cadangan: bila kosong, kotaknya tetap bertuliskan "Nama dan tanggal" untuk ditandatangani manual.
+
+Kotak yang diisi adalah **Disetujui oleh** (penawaran, pesanan, faktur, pesanan pembelian), **Dibuat oleh** (surat jalan),
+dan **Diterima oleh** (bukti penerimaan). Kotak lain tetap kosong. Slip gaji tidak memuat tanda tangan.
+
+> **Tanda tangan tercetak di semua status dokumen, termasuk Draf.** Siapa pun yang boleh mengunduh PDF memperoleh dokumen
+> bertanda tangan. Bila tanda tangan hanya boleh muncul setelah persetujuan, kosongkan gambarnya dan tanda tangani manual.
+
+Untuk mengganti gambar, unggah berkas baru. Untuk menghapusnya, aktifkan **Hapus tanda tangan saat ini**, lalu simpan.
+
 ### Siapa yang boleh mengelola perusahaan
 
 Setiap tindakan tetap membutuhkan izin `company.*` yang sesuai. Cakupannya bergantung pada `view_all_companies`:

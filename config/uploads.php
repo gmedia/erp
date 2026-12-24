@@ -120,6 +120,14 @@ return [
             'mimes' => ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml', 'text/plain'],
             'max_kb' => 2048,
         ],
+        // Gambar tanda tangan penanda tangan dokumen PDF perusahaan (#2074). Disk, format, dan batas sama dengan logo entitas.
+        'company_signature' => [
+            'disk' => 'branding',
+            'folder' => 'companies/signatures',
+            'extensions' => ['png', 'jpg', 'jpeg', 'webp', 'svg'],
+            'mimes' => ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml', 'text/plain'],
+            'max_kb' => 2048,
+        ],
         'company_favicon' => [
             'disk' => 'branding',
             'folder' => 'branding/favicons',

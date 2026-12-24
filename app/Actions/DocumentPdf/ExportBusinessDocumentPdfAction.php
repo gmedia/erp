@@ -39,7 +39,12 @@ final class ExportBusinessDocumentPdfAction
 
     public function execute(SalesQuotation|SalesOrder|CustomerInvoice|PurchaseOrder|DeliveryOrder|ArReceipt|PayrollItem $document): RenderedDocument
     {
-        $branding = $this->branding->resolve($this->issuer($document), $this->branch($document));
+        // Slip gaji tidak punya kotak tanda tangan, jadi data penanda tangan tidak pernah dimuat untuknya.
+        $branding = $this->branding->resolve(
+            $this->issuer($document),
+            $this->branch($document),
+            withSigner: ! $document instanceof PayrollItem,
+        );
         [$view, $content] = match (true) {
             $document instanceof PayrollItem => ['pdf.payslip', $this->payslips->map($document, $document->run()->firstOrFail())],
             $document instanceof DeliveryOrder, $document instanceof ArReceipt => ['pdf.tabular-document', $this->tabular->map($document)],
