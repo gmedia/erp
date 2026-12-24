@@ -348,7 +348,7 @@ Semua di `routes/api.php` bagian **public** (sebelum `auth:sanctum`), kecuali li
 | `GET` | `/api/social/accounts` | `auth:sanctum` | Daftar akun tertaut milik user |
 | `POST` | `/api/social/link/{provider}/redirect` | `auth:sanctum` | State ditandatangani dengan `user_id` + `intent=link`. Callback untuk `intent=link` **tidak boleh** dianggap SPA guest — arahkan ke halaman settings (bukan `/auth/social/callback`) agar `GuestRoute` tidak redirect ke dashboard |
 | `DELETE` | `/api/social/accounts/{socialAccount}` | `auth:sanctum` | Unlink; tolak jika ini kredensial terakhir dan `password` null |
-| `POST` | `/api/social/set-password` | `auth:sanctum` | Set password untuk user OAuth-only (validasi `confirmed|min:8`) — gunakan satu helper dengan `AuthController::resetPassword()` untuk menghindari duplikasi logika hash |
+| `POST` | `/api/social/set-password` | `auth:sanctum` + `throttle:10,1` | Set password untuk user OAuth-only (validasi `confirmed|min:8`). Bila akun sudah punya password, `current_password` wajib dan harus benar. Request dan action-nya sama dengan `PUT /api/password` (halaman Pengaturan > Kata sandi) |
 | `POST` | `/api/social/two-factor/verify` | public + tiket 2FA | Verifikasi kode 2FA untuk user OAuth yang punya 2FA aktif (§3.4) |
 
 Parameter redirect: `intent=login|link`, opsional `account_type=personal|workspace|microsoft_365` (hanya hint UI; enforcement tetap dari klaim).

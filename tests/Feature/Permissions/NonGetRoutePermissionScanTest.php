@@ -38,6 +38,7 @@ function nonGetPermissionExemptions(): array
         'POST api/forgot-password' => 'Publik; reset password.',
         'POST api/reset-password' => 'Publik; reset password.',
         'PATCH api/profile' => $ownAccount,
+        'PUT api/password' => $ownAccount,
         'DELETE api/social/accounts/{socialAccount}' => $ownAccount,
         'POST api/social/exchange' => 'Alur login sosial.',
         'POST api/social/set-password' => $ownAccount,

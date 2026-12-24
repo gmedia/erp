@@ -143,6 +143,7 @@ class AuthController extends Controller
         $responseUser = clone $user;
         $responseUser->unsetRelation('employee');
         $responseUser->setAttribute('two_factor_enabled', $user->hasConfirmedTwoFactor());
+        $responseUser->setAttribute('has_password', $user->hasPassword());
 
         $payload = [
             'user' => $responseUser,

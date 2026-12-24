@@ -70,8 +70,9 @@ test('set password endpoint validates confirmation', function () {
     $user = User::factory()->create();
     Sanctum::actingAs($user);
 
-    $this->postJson('/api/social/set-password', ['password' => 'newpassword'])
-        ->assertStatus(422);
+    $this->postJson('/api/social/set-password', ['current_password' => 'password', 'password' => 'newpassword'])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('password');
 });
 
 test('set password endpoint updates oauth-only user password', function () {
