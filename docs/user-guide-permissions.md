@@ -68,6 +68,17 @@ Penyimpanan bersifat **mengganti seluruh daftar**. Daftar yang dikirim menjadi d
 karyawan; izin yang tidak dicentang akan dicabut. Karena itu, periksa kembali seluruh centang
 sebelum menyimpan.
 
+### Batas izin yang dapat Anda berikan
+
+Aturan ini berlaku untuk **Save Changes** dan **Terapkan Paket**:
+
+- **Menambah izin:** hanya izin yang Anda miliki sendiri. Bila ada izin lain yang ikut ditambahkan,
+  seluruh perubahan ditolak dan pesan kesalahan menyebutkan izin yang dimaksud.
+- **Mempertahankan izin:** izin yang sudah dimiliki karyawan tidak diperiksa. Anda tetap dapat mengubah
+  izin lain milik rekan yang aksesnya lebih tinggi.
+- **Mencabut izin:** boleh untuk semua izin, termasuk yang tidak Anda miliki. Anda tidak dapat memberikan
+  kembali izin yang tidak Anda miliki, termasuk izin yang Anda cabut dari diri sendiri.
+
 ## Menerapkan paket izin
 
 Paket izin adalah sekumpulan izin untuk satu peran, supaya izin tidak perlu dicentang satu per satu.
@@ -82,9 +93,8 @@ Paket izin adalah sekumpulan izin untuk satu peran, supaya izin tidak perlu dice
 Penerapan langsung tersimpan, tanpa menekan **Save Changes**. Centang di pohon izin yang belum disimpan
 akan hilang.
 
-Anda hanya dapat memberikan izin yang Anda miliki sendiri. Bila paket memuat izin lain, penerapan
-ditolak seluruhnya dan pesan kesalahan menyebutkan izin yang dimaksud. Izin yang sudah dimiliki
-karyawan tidak ikut diperiksa.
+Paket yang memuat izin yang tidak Anda miliki ditolak seluruhnya, kecuali karyawan sudah memegang izin
+tersebut. Lihat **Batas izin yang dapat Anda berikan** di atas.
 
 ## Mengelola paket izin
 
@@ -131,6 +141,10 @@ Tidak. Setiap kotak centang harus dipilih sendiri.
 **Bagaimana cara mencabut semua izin?**
 Hapus semua centang, lalu klik **Save Changes**. Karyawan tetap ada, tetapi tidak memiliki akses
 modul sampai izin diberikan kembali.
+
+**Mengapa saya tidak bisa memberikan izin modul baru?**
+Anda sendiri belum memilikinya. Minta rekan yang sudah memiliki izin itu untuk memberikannya. Bila belum
+ada yang memilikinya, misalnya setelah pembaruan sistem, hubungi administrator sistem.
 
 **Mengapa daftar paket izin kosong?**
 Paket bawaan belum dipasang. Minta administrator sistem menjalankan `PermissionPresetSeeder`.

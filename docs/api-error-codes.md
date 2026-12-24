@@ -924,4 +924,4 @@ endpoint final diisi saat modul terkait diimplementasikan.
 |---|---|---|---|
 | `permission_preset.system_read_only` | 422 | `PUT`/`DELETE /api/permission-presets/{preset}` | Built-in permission presets cannot be changed or deleted. |
 | `permission_preset.empty` | 422 | `POST /api/employees/{employee}/apply-permission-preset` | This permission preset has no permissions and cannot be applied. |
-| `permission_preset.escalation_forbidden` | 403 | `POST /api/employees/{employee}/apply-permission-preset` | You cannot grant :count permission(s) you do not hold yourself: :permissions. |
+| `permission_preset.escalation_forbidden` | 403 | `POST /api/employees/{employee}/apply-permission-preset`, `POST /api/employees/{employee}/permissions` | You cannot grant :count permission(s) you do not hold yourself: :permissions. |

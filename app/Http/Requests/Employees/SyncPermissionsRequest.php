@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Employees;
 
 use App\Http\Requests\AuthorizedFormRequest;
+use App\Support\Validation\StrictPositiveInt;
 use Illuminate\Contracts\Validation\ValidationRule;
 
 /**
@@ -21,7 +22,8 @@ class SyncPermissionsRequest extends AuthorizedFormRequest
     {
         return [
             'permissions' => 'array',
-            'permissions.*' => 'exists:permissions,id',
+            // `exists` menerima array, dan sync() memakai isi array itu untuk menimpa kolom pivot.
+            'permissions.*' => ['bail', StrictPositiveInt::rule(), 'exists:permissions,id'],
         ];
     }
 

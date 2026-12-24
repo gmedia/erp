@@ -28,6 +28,7 @@ use App\Http\Resources\Employees\EmployeeResource;
 use App\Models\Employee;
 use App\Models\ShiftRotation;
 use App\Models\ShiftSwapRequest;
+use App\Models\User;
 use App\Support\Company\EmployeeCompanyQueryScope;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -278,11 +279,15 @@ class EmployeeController extends Controller
     /**
      * Sync permissions for the specified employee.
      *
-     * Replaces all current permissions with the provided permission IDs.
+     * Replaces all current permissions with the provided permission IDs. Adding a permission the user does not hold
+     * is refused with 403.
      */
     public function syncPermissions(SyncPermissionsRequest $request, Employee $employee): JsonResponse
     {
-        (new SyncEmployeePermissionsAction)->execute($employee, $request->validated('permissions', []));
+        /** @var User $actor */
+        $actor = $request->user();
+
+        (new SyncEmployeePermissionsAction)->execute($employee, $request->validated('permissions', []), actor: $actor);
 
         return response()->json(['message' => __('employee_api.permissions_updated')]);
     }

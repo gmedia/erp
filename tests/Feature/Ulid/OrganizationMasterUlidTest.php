@@ -161,7 +161,7 @@ describe('ULID publik branches: pembuatan', function () {
 
 describe('ULID publik employees: sub-route', function () {
     test('permissions dan user employee menerima ulid serta menolak id numerik saat fallback nonaktif', function () {
-        Sanctum::actingAs(createTestUserWithPermissions(['employee', 'employee.edit', 'user', 'user.edit']), ['*']);
+        Sanctum::actingAs(createTestUserWithPermissions(['employee', 'employee.edit', 'user', 'user.edit', 'branch']), ['*']);
 
         $employee = Employee::factory()->create(['user_id' => null]);
         $permission = Permission::firstOrCreate(['name' => 'branch'], ['display_name' => 'Branch']);

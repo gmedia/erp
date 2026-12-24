@@ -5,7 +5,6 @@ namespace App\Actions\PermissionPresets;
 use App\Actions\Employees\SyncEmployeePermissionsAction;
 use App\Exceptions\ApiErrorException;
 use App\Models\Employee;
-use App\Models\Permission;
 use App\Models\PermissionPreset;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -13,16 +12,13 @@ use Illuminate\Support\Facades\DB;
 /**
  * Menyalin isi paket izin ke `employee_permission` (#2039).
  *
- * Pelaku hanya boleh memberikan izin yang ia miliki sendiri. Izin yang sudah dipegang karyawan bukan pemberian baru,
- * jadi tidak diperiksa; mencabut izin mengikuti aturan simpan izin karyawan yang sudah ada.
+ * Batas izin yang boleh diberikan pelaku diperiksa di `SyncEmployeePermissionsAction`, sama dengan simpan izin karyawan.
  */
 class ApplyPermissionPresetAction
 {
     public const MODE_MERGE = 'merge';
 
     public const MODE_REPLACE = 'replace';
-
-    private const LISTED_PERMISSIONS = 5;
 
     public function __construct(private readonly SyncEmployeePermissionsAction $syncPermissions) {}
 
@@ -44,8 +40,6 @@ class ApplyPermissionPresetAction
             }
 
             $added = array_values(array_diff($offered, $current));
-            $this->ensureActorHolds($actor, $added);
-
             $final = $mode === self::MODE_REPLACE ? $offered : [...$current, ...$added];
             $removed = array_values(array_diff($current, $final));
             sort($final);
@@ -56,7 +50,7 @@ class ApplyPermissionPresetAction
                 'mode' => $mode,
             ];
 
-            $this->syncPermissions->execute($employee, $final, $context);
+            $this->syncPermissions->execute($employee, $final, $context, $actor);
 
             // Log keamanan mencatat karyawan yang izinnya berubah; log aktivitas mencatat siapa yang mengubahnya.
             if ($added !== [] || $removed !== []) {
@@ -81,27 +75,5 @@ class ApplyPermissionPresetAction
     private function permissionIds(Employee|PermissionPreset $owner): array
     {
         return array_values($owner->permissions()->distinct()->pluck('permissions.id')->map(intval(...))->all());
-    }
-
-    /**
-     * @param  list<int>  $permissionIds
-     */
-    private function ensureActorHolds(User $actor, array $permissionIds): void
-    {
-        $held = $actor->employee !== null ? $this->permissionIds($actor->employee) : [];
-        $missing = array_diff($permissionIds, $held);
-
-        if ($missing === []) {
-            return;
-        }
-
-        $names = Permission::query()->whereKey($missing)->orderBy('name')->limit(self::LISTED_PERMISSIONS)->pluck('display_name');
-
-        throw ApiErrorException::translated(
-            403,
-            'permission_preset.escalation_forbidden',
-            'permission_presets.escalation_forbidden',
-            ['count' => (string) count($missing), 'permissions' => $names->implode(', ') . (count($missing) > $names->count() ? ', …' : '')],
-        );
     }
 }
