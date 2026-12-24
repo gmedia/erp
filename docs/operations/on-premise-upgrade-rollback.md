@@ -133,6 +133,8 @@ Urutan eksekusi:
 
 6. **Recreate worker.** Script menjalankan `compose_target up -d --no-deps --wait --wait-timeout 120 queue scheduler`. Bila `assistant-queue` aktif, script menjalankan `compose_target --profile assistant up -d --no-deps --wait --wait-timeout 120 assistant-queue`. `scheduler` tetap satu replika agar tugas terjadwal tidak berjalan ganda.
 
+   Saat dihentikan, `scheduler` menunggu tugas terjadwal yang sedang berjalan sampai batas `stop_grace_period` (30 detik), lalu keluar dengan exit code `0`. Tanpa tugas aktif, container berhenti dalam hitungan detik. Tugas yang melewati batas itu tetap dihentikan paksa (`137`), jadi hindari upgrade pada jam backup dan penagihan langganan (`01:30` UTC, yaitu `08:30` WIB). Image `v3.7.0` dan sebelumnya belum memiliki penanganan ini: container `scheduler` dari image tersebut selalu menunggu 30 detik lalu keluar `137`, termasuk saat digantikan pada upgrade pertama ke image yang lebih baru.
+
 7. **Refresh heartbeat tanpa flush cache.** Script memicu `compose exec -T app-1 php artisan health:queue-check-heartbeat`, lalu mem-poll `compose exec -T app-1 php artisan erp:doctor --json` maksimal 30 detik sampai pemeriksaan `queue_heartbeat` berstatus `ok`. Setelah itu script menjalankan `compose exec -T scheduler php artisan health:schedule-check-heartbeat`.
 
    **Jangan menjalankan `php artisan optimize:clear` saat upgrade.** Entrypoint image (`docker/dist/scripts/start-container.sh`) sudah menjalankan `php artisan optimize` pada setiap boot container. `optimize:clear` memanggil `cache:clear` yang menghapus cache, lock, dan heartbeat bersama di Redis/Valkey sehingga dapat mengganggu worker dan pemeriksaan kesehatan.
@@ -149,6 +151,22 @@ Urutan eksekusi:
 9. **Persist `APP_IMAGE` secara atomik.** Script menulis `APP_IMAGE="$TARGET_IMAGE"` ke `$ENV_FILE` melalui berkas sementara di direktori yang sama, `chmod 600`, lalu `mv` atomik. Baris `APP_IMAGE=` yang sudah ada (termasuk baris komentar `# APP_IMAGE=`) diperbarui; bila belum ada, baris baru ditambahkan di akhir berkas. Setelah langkah ini, `docker compose up -d` berikutnya tetap memakai image target.
 
 10. **Ringkasan tersensor.** Script mencetak `PREV_IMAGE -> TARGET_IMAGE`, status `erp:doctor --strict: OK`, dan perintah rollback non-destruktif.
+
+### Log aplikasi lintas upgrade
+
+`storage/logs` pada `app-1`, `app-2`, `queue`, `scheduler`, dan `assistant-queue` memakai volume bersama `app_logs`, sehingga log lama tetap tersedia setelah container di-recreate, baik saat upgrade maupun rollback.
+
+- **Upgrade pertama dari compose tanpa `app_logs`:** log lama masih berada di dalam container dan hilang saat container diganti. Salin dahulu bila diperlukan, ulangi untuk setiap service:
+
+  ```bash
+  docker compose --env-file .env.production -f docker/compose/docker-compose.prod.yml \
+    cp app-1:/var/www/html/storage/logs ./logs-app-1
+  ```
+
+- **Ukuran log:** bawaan `LOG_STACK=single` menulis ke satu `laravel.log` tanpa rotasi, dan berkas itu kini tidak lagi terhapus saat upgrade. Pantau ukurannya, atau setel `LOG_STACK=daily` di `.env.production` agar log dipisah per hari dan hanya disimpan 14 hari (ubah dengan `LOG_DAILY_DAYS`). Nilai baru berlaku setelah container di-recreate.
+- **Isi bercampur:** kelima service menulis ke berkas yang sama dan baris log tidak memuat nama service.
+- **Izin berkas:** semua service berjalan sebagai user yang sama. Jangan menambahkan `user:` berbeda pada salah satu service, karena penulisan ke `laravel.log` akan gagal dengan `Permission denied`.
+- `docker compose down -v` ikut menghapus volume log.
 
 ## 5. Rollback
 

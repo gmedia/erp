@@ -9,6 +9,10 @@
 # - RUN_MIGRATIONS di-hardcode "false" karena entrypoint image menjalankan seed demo
 #   ketika nilainya "true"; migrasi produksi dijalankan sekali oleh installer.
 # - Semua image stateful dipin ke versi tetap agar upgrade terkontrol.
+#
+# Log aplikasi: volume app_logs dipakai bersama kelima service aplikasi agar
+# storage/logs bertahan saat container di-recreate. Semuanya berjalan sebagai user
+# yang sama (root, image tanpa USER); jangan memberi `user:` berbeda per service.
 
 name: '${COMPOSE_PROJECT_NAME:-erp-prod}'
 
@@ -21,6 +25,8 @@ services:
               required: false
         environment:
             RUN_MIGRATIONS: "false"
+        volumes:
+            - 'app_logs:/var/www/html/storage/logs'
         command: php artisan octane:swoole --host=0.0.0.0 --port=80 --workers=2 --max-requests=500
         depends_on:
             mariadb:
@@ -46,6 +52,8 @@ services:
               required: false
         environment:
             RUN_MIGRATIONS: "false"
+        volumes:
+            - 'app_logs:/var/www/html/storage/logs'
         command: php artisan octane:swoole --host=0.0.0.0 --port=80 --workers=2 --max-requests=500
         depends_on:
             mariadb:
@@ -92,6 +100,8 @@ services:
               required: false
         environment:
             RUN_MIGRATIONS: "false"
+        volumes:
+            - 'app_logs:/var/www/html/storage/logs'
         command: php artisan queue:work --queue=default --sleep=3 --tries=3 --max-time=3600
         stop_grace_period: 60s
         depends_on:
@@ -112,6 +122,8 @@ services:
               required: false
         environment:
             RUN_MIGRATIONS: "false"
+        volumes:
+            - 'app_logs:/var/www/html/storage/logs'
         command: php artisan schedule:work
         stop_grace_period: 30s
         depends_on:
@@ -133,6 +145,8 @@ services:
               required: false
         environment:
             RUN_MIGRATIONS: "false"
+        volumes:
+            - 'app_logs:/var/www/html/storage/logs'
         command: php artisan queue:work assistant --queue=assistant --sleep=3 --tries=1 --timeout=120 --max-time=3600
         stop_grace_period: 60s
         depends_on:
@@ -205,6 +219,7 @@ services:
             - erp_net
 
 volumes:
+    app_logs:
     mariadb_data:
     valkey_data:
     minio_data:

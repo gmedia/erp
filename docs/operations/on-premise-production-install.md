@@ -18,7 +18,7 @@ Berkas terkait:
 
 - Docker Engine dan Docker Compose v2 (mendukung `env_file.required` dan `up --wait`).
 - `.env.production` di root repo, disimpan di vault/secret manager dan tidak pernah di-commit.
-- Port host yang akan dipakai nginx (default `127.0.0.1:8080`) serta kapasitas disk untuk volume `mariadb_data`, `valkey_data`, dan `minio_data`.
+- Port host yang akan dipakai nginx (default `127.0.0.1:8080`) serta kapasitas disk untuk volume `mariadb_data`, `valkey_data`, `minio_data`, dan `app_logs`.
 - Aplikasi hanya boleh dijangkau lewat nginx. MariaDB, Valkey, MinIO, dan node Octane sengaja tidak mem-publish port ke host.
 
 ## 2. Siapkan `.env.production`
