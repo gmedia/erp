@@ -31,6 +31,7 @@ readonly class UpdateCustomerData
         public ?int $category_id = null,
         public ?string $status = null,
         public ?string $notes = null,
+        public int|float|string|null $credit_limit = null,
         public array $taxIdentity = [],
     ) {}
 
@@ -45,7 +46,8 @@ readonly class UpdateCustomerData
      *     branch_id?: int,
      *     category_id?: int,
      *     status?: string,
-     *     notes?: string|null
+     *     notes?: string|null,
+     *     credit_limit?: int|float|string
      * }  $data
      */
     public static function fromArray(array $data): self
@@ -59,6 +61,7 @@ readonly class UpdateCustomerData
             category_id: $data['category_id'] ?? null,
             status: $data['status'] ?? null,
             notes: array_key_exists('notes', $data) ? $data['notes'] : null, // Handle nullable notes specifically
+            credit_limit: $data['credit_limit'] ?? null,
             taxIdentity: array_intersect_key($data, array_flip(self::TAX_IDENTITY_FIELDS)),
         );
     }
@@ -79,6 +82,7 @@ readonly class UpdateCustomerData
                 'category_id' => $this->category_id,
                 'status' => $this->status,
                 'notes' => $this->notes,
+                'credit_limit' => $this->credit_limit,
             ]),
             $this->taxIdentity,
         );

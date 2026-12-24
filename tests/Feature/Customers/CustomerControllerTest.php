@@ -16,6 +16,23 @@ use function Pest\Laravel\putJson;
 
 uses(RefreshDatabase::class)->group('customers');
 
+/**
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function customerPayload(array $overrides = []): array
+{
+    return [
+        'name' => 'PT Sinar Mandiri',
+        'email' => 'keuangan@sinarmandiri.example.com',
+        'address' => 'Jl. Jenderal Sudirman No. 45',
+        'branch_id' => Branch::factory()->create()->id,
+        'category_id' => CustomerCategory::factory()->create()->id,
+        'status' => 'active',
+        ...$overrides,
+    ];
+}
+
 describe('Customer API Endpoints', function () {
     beforeEach(function () {
         // Create user with all customer permissions for existing tests
@@ -353,6 +370,80 @@ describe('Customer API Endpoints', function () {
         ]);
 
         $response->assertNotFound();
+    });
+
+    test('store saves the credit limit and returns it', function () {
+        $response = postJson('/api/customers', customerPayload(['credit_limit' => '50000000.50']));
+
+        $response->assertCreated()->assertJsonPath('data.credit_limit', '50000000.50');
+
+        assertDatabaseHas('customers', ['id' => $response->json('data.id'), 'credit_limit' => '50000000.50']);
+    });
+
+    test('store without a credit limit means no limit', function (array $overrides) {
+        $response = postJson('/api/customers', customerPayload($overrides));
+
+        $response->assertCreated()->assertJsonPath('data.credit_limit', '0.00');
+
+        assertDatabaseHas('customers', ['id' => $response->json('data.id'), 'credit_limit' => '0.00']);
+    })->with([
+        'omitted' => [[]],
+        'null' => [['credit_limit' => null]],
+        'blank' => [['credit_limit' => '']],
+    ]);
+
+    test('update changes the credit limit', function (mixed $sent, string $stored) {
+        $customer = Customer::factory()->create(['credit_limit' => '1000000.00']);
+
+        putJson("/api/customers/{$customer->ulid}", ['credit_limit' => $sent])
+            ->assertOk()
+            ->assertJsonPath('data.credit_limit', $stored);
+
+        expect($customer->refresh()->credit_limit)->toBe($stored);
+    })->with([
+        'decimal string' => ['2500000.75', '2500000.75'],
+        'json number' => [2500000.5, '2500000.50'],
+        'column maximum' => ['9999999999999.99', '9999999999999.99'],
+        'zero' => [0, '0.00'],
+        'cleared' => [null, '0.00'],
+    ]);
+
+    test('update without a credit limit keeps the stored one', function () {
+        $customer = Customer::factory()->create(['credit_limit' => '1000000.00']);
+
+        putJson("/api/customers/{$customer->ulid}", ['name' => 'Nama Baru'])
+            ->assertOk()
+            ->assertJsonPath('data.credit_limit', '1000000.00');
+
+        expect($customer->refresh()->credit_limit)->toBe('1000000.00');
+    });
+
+    test('store and update reject an invalid credit limit', function (mixed $creditLimit) {
+        $customer = Customer::factory()->create(['credit_limit' => '1000000.00']);
+
+        postJson('/api/customers', customerPayload(['credit_limit' => $creditLimit]))
+            ->assertUnprocessable()
+            ->assertOnlyJsonValidationErrors(['credit_limit']);
+        putJson("/api/customers/{$customer->ulid}", ['credit_limit' => $creditLimit])
+            ->assertUnprocessable()
+            ->assertOnlyJsonValidationErrors(['credit_limit']);
+
+        expect($customer->refresh()->credit_limit)->toBe('1000000.00')
+            ->and(Customer::query()->count())->toBe(1);
+    })->with([
+        'negative' => [-1],
+        'text' => ['lima juta'],
+        'thousands separators' => ['50.000.000'],
+        'more than two decimals' => ['1000.555'],
+        'larger than the column' => ['10000000000000'],
+        'array' => [['1000']],
+    ]);
+
+    test('index and show return the credit limit', function () {
+        $customer = Customer::factory()->create(['credit_limit' => '7500000.25']);
+
+        getJson('/api/customers')->assertOk()->assertJsonPath('data.0.credit_limit', '7500000.25');
+        getJson("/api/customers/{$customer->ulid}")->assertOk()->assertJsonPath('data.credit_limit', '7500000.25');
     });
 
     test('destroy removes customer and returns 204 status', function () {

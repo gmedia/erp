@@ -28,6 +28,7 @@ class CustomerResource extends JsonResource
     public function toArray($request): array
     {
         $data = $this->partyResourceData(includeNotes: true);
+        $data['credit_limit'] = $this->resource->credit_limit;
         $customFields = $this->customFieldsPayload($request);
 
         if ($customFields !== null) {

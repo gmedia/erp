@@ -3,6 +3,7 @@
 import { memo } from 'react';
 
 import EntityForm from '@/components/common/EntityForm';
+import { InputField } from '@/components/common/InputField';
 import NameField from '@/components/common/NameField';
 import {
     PartyBranchCategoryFields,
@@ -16,6 +17,7 @@ import {
 import SelectField from '@/components/common/SelectField';
 import { TextareaField } from '@/components/common/TextareaField';
 import { EntityCustomFieldsSection } from '@/components/custom-fields/EntityCustomFieldsSection';
+import { FormDescription } from '@/components/ui/form';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useEntityForm } from '@/hooks/useEntityForm';
 
@@ -53,6 +55,7 @@ const getCustomerFormDefaults = (
             category_id: '',
             status: 'active',
             notes: '',
+            credit_limit: '',
             ...emptyPartyTaxIdentity,
             custom_fields: {},
         };
@@ -79,6 +82,7 @@ const getCustomerFormDefaults = (
                 : String(entity.category_id),
         status: entity.status,
         notes: entity.notes || '',
+        credit_limit: entity.credit_limit,
         ...toPartyTaxIdentityFormValues(entity),
     };
 };
@@ -153,6 +157,20 @@ export const CustomerForm = memo<CustomerFormProps>(function CustomerForm({
                 options={statusOptions}
                 placeholder={ft('status_placeholder', 'Select status')}
             />
+            {/* Not type="number": the browser reports "50.000.000" as blank, which would save as no limit. */}
+            <InputField
+                name="credit_limit"
+                label={ft('credit_limit', 'Credit limit')}
+                inputMode="decimal"
+                placeholder="0"
+            >
+                <FormDescription className="text-xs">
+                    {tf(
+                        'credit_limit_help',
+                        'Blank or 0 means no credit limit.',
+                    )}
+                </FormDescription>
+            </InputField>
             <TextareaField
                 name="notes"
                 label={ft('notes', 'Notes')}

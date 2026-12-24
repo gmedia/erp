@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { useTranslation } from '@/contexts/i18n-context';
 
 import { Customer } from '@/types/entity';
+import { formatCurrency } from '@/utils/formatters';
 
 interface CustomerViewModalProps {
     open: boolean;
@@ -62,6 +63,17 @@ export const CustomerViewModal = memo<CustomerViewModalProps>(
                             {item.status === 'active' ? 'Active' : 'Inactive'}
                         </Badge>
                     </div>
+                    <ViewField
+                        label={t('form_fields.customers.credit_limit')}
+                        value={
+                            Number(item.credit_limit) > 0
+                                ? formatCurrency(item.credit_limit)
+                                : t(
+                                      'form_fields.customers.credit_limit_unlimited',
+                                  )
+                        }
+                        className="tabular-nums"
+                    />
                     {item.notes && (
                         <ViewField label="Notes" value={item.notes} />
                     )}

@@ -1,0 +1,6 @@
+{
+    "form_fields.customers.credit_limit": "Credit limit",
+    "form_fields.customers.credit_limit_help": "Blank or 0 means no credit limit.",
+    "form_fields.customers.credit_limit_unlimited": "No limit",
+    "validation.customer.credit_limit_invalid": "Enter a number from 0 to 9999999999999.99 without thousands separators. Use a dot for up to 2 decimals."
+}
