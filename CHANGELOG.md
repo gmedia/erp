@@ -7,6 +7,57 @@ Semua perubahan penting pada produk ERP ini dicatat di berkas ini. Format mengik
 
 ## [Unreleased]
 
+## [3.7.0] - 2026-12-24
+
+Rilis minor `v3.7.0` memuat `12` PR sejak `v3.6.0`: paket izin siap pakai, PDF berkop dan email dokumen, impor data master, pembalik jurnal manual, batas kredit di formulir pelanggan, serta perbaikan pemberian izin dan penagihan.
+
+Ada `1` migrasi aditif (`387` → `388`), dan **`PermissionPresetSeeder` wajib dijalankan sesudahnya**. Ikuti [docs/upgrade/v3.6-to-v3.7.md](./docs/upgrade/v3.6-to-v3.7.md). Issue rilis: [#2064](https://github.com/gmedia/erp/issues/2064).
+
+Baseline empiris `main @ 253aaa208` (`12` commit, `228` berkas, `+12.661 / -585` sejak `v3.6.0`): `160` berkas route API (`+26` endpoint), `311` berkas controller, `289` model (`301` berkas termasuk `12` trait), `213` kelas model ber-ULID, `388` migrasi, `137` seeder, `181` factory, `207` entri menu, `635` izin, `304` tabel, `97` panduan pengguna, `224` halaman React, `74` berkas layanan & `26` tool Asisten AI, `1.260` berkas `*Test.php` (`+12`; `10` shard), `27` berkas unit test frontend (`+3`), dan `336` spec Playwright web aktif CI (`+0`; `7` shard).
+
+### Security
+
+- **Pemberian izin dibatasi pada izin yang dimiliki pelaku** ([#2053](https://github.com/gmedia/erp/pull/2053), issue [#2047](https://github.com/gmedia/erp/issues/2047)): **Save Changes** di halaman Izin Akses menolak seluruh perubahan dengan `403 permission_preset.escalation_forbidden` bila ada izin tambahan yang tidak dimiliki pelaku. Sebelumnya, pemegang `user.edit` bisa memberikan izin apa pun, termasuk kepada dirinya sendiri. Isi `permissions` kini wajib bilangan bulat, sehingga ID yang disisipkan lewat array bersarang ditolak `422`. Mencabut izin tetap boleh.
+- **Patch `spomky-labs/pki-framework` `1.6.4 → 1.6.5`** ([#2043](https://github.com/gmedia/erp/pull/2043)): menutup `GHSA-p4fv-3wh4-fgcj` (medium).
+- **Audit dependensi pada tanggal rilis:** `composer audit --locked` `0` advisory dan `npm audit --omit=dev` `0 vulnerabilities`. `npm audit` penuh masih melaporkan `4` temuan high dari `domutils` lewat `@capacitor/assets` (dependensi pengembangan, belum ada perbaikan).
+
+### Added
+
+- **Paket izin** ([#2046](https://github.com/gmedia/erp/pull/2046), issue [#2039](https://github.com/gmedia/erp/issues/2039)): enam paket bawaan (`finance`, `sales`, `purchasing`, `warehouse`, `hr`, `executive_readonly`) dan paket buatan sendiri per perusahaan. Paket digabungkan ke izin karyawan atau menggantikannya, dengan pratinjau perubahan. Mengubah paket tidak mengubah izin karyawan yang sudah menerimanya.
+- **PDF berkop perusahaan** untuk penawaran, pesanan penjualan, faktur pelanggan, dan pesanan pembelian ([#2044](https://github.com/gmedia/erp/pull/2044)), serta surat jalan, bukti penerimaan, dan slip gaji HR/ESS ([#2057](https://github.com/gmedia/erp/pull/2057)). Surat jalan tidak mencetak biaya, dan data pribadi di PDF slip gaji selalu tersamar.
+- **Kirim penawaran, faktur, dan pesanan pembelian lewat email** ([#2057](https://github.com/gmedia/erp/pull/2057), issue [#2050](https://github.com/gmedia/erp/issues/2050)): PDF dilampirkan dan dikirim langsung lewat SMTP dari Pengaturan, paling banyak 10 email per menit per pengguna. Penerima dicatat di Audit Log. Belum diuji lewat server SMTP nyata.
+- **Impor Excel/CSV** dengan templat unduhan dan galat per baris:
+  - Pelanggan dan produk ([#2049](https://github.com/gmedia/erp/pull/2049)).
+  - Harga produk dan bagan akun ([#2054](https://github.com/gmedia/erp/pull/2054)). Harga `0` ditolak saat impor; formulir harga tetap menerimanya.
+  - Keempatnya hanya menambah data. Data yang sudah ada dilaporkan sebagai galat, tidak ditimpa.
+- **Pembalik jurnal manual** ([#2051](https://github.com/gmedia/erp/pull/2051), issue [#2048](https://github.com/gmedia/erp/issues/2048)): tombol **Balik Jurnal** memposting jurnal baru dengan debit dan kredit ditukar, paling banyak sekali per jurnal. Memerlukan izin `posting_journal.edit`.
+- **Batas kredit di API dan formulir pelanggan** ([#2056](https://github.com/gmedia/erp/pull/2056), issue [#2055](https://github.com/gmedia/erp/issues/2055)): kosong atau `0` berarti tanpa batas. Batasnya diperiksa saat pesanan penjualan dikonfirmasi, seperti sebelumnya.
+
+### Fixed
+
+- **Barang yang diretur tidak ditagih lagi** ([#2063](https://github.com/gmedia/erp/pull/2063), issue [#2058](https://github.com/gmedia/erp/issues/2058)): jumlah yang bisa ditagih dikurangi retur terkonfirmasi yang nota kreditnya belum diterapkan. Pesanan menjadi selesai setelah semua barang yang tidak diretur tertagih.
+- **Membatalkan faktur pesanan yang sudah diposting mengembalikan kuantitasnya** ([#2063](https://github.com/gmedia/erp/pull/2063)), sehingga bisa ditagih ulang.
+- **Membatalkan draf faktur proyek T&M melepas jam timesheet-nya** ([#2062](https://github.com/gmedia/erp/pull/2062), issue [#2059](https://github.com/gmedia/erp/issues/2059)). Sebelumnya hanya menghapus draf yang melepasnya.
+- **Filter stock opname di laporan selisih** menampilkan nomor stock opname, sebelumnya kosong ([#2061](https://github.com/gmedia/erp/pull/2061), issue [#2060](https://github.com/gmedia/erp/issues/2060)).
+
+### Changed / Operations
+
+- **Dokumentasi:** `database/AGENTS.md` memuat jumlah terbaru dan langkah seeder serta izin setelah upgrade ([#2061](https://github.com/gmedia/erp/pull/2061)).
+- **Android:** `versionCode 22`, `versionName "3.7.0"`.
+- **Image produksi:** default `APP_IMAGE` pada `docker/compose/docker-compose.prod.yml` (5 service aplikasi) naik ke `ghcr.io/gmedia/erp/app:v3.7.0`; `.env.production.example` memakai placeholder netral `registry.example.com/erp/app:v3.7.0`.
+
+### Upgrade Notes
+
+- **Migrasi:** `2027_05_29_000100_create_permission_presets_table` membuat dua tabel baru. Tidak ada izin, menu, atau kunci `.env` baru.
+- **Sesudah migrasi:** jalankan `PermissionSeeder`, `MenuSeeder`, lalu `PermissionPresetSeeder` dengan `--force`. `upgrade-onprem.sh` tidak menjalankan seeder; tanpa langkah ini daftar paket izin kosong.
+- **Izin tanpa pemegang** tidak bisa lagi diberikan dari aplikasi. Periksa daftarnya dan berikan secara eksplisit kepada satu administrator tepercaya (panduan §7.2).
+- **Email dan PDF:** isi SMTP dan ganti alamat pengirim contoh; `hello@example.com` ditolak. Logo dibaca dari berkas yang diunggah, bukan dari URL luar.
+- **Retur:** terapkan nota kredit retur sebelum menagih pengiriman berikutnya.
+- **Tanpa perbaikan data lama:** faktur terposting dan draf T&M yang dibatalkan sebelum upgrade tetap mengunci kuantitas dan jamnya. Jalankan audit hanya-baca di panduan §9.
+- **Rollback image** ke `v3.6.0` dapat dilakukan tanpa memulihkan database, tetapi aturan penagihan dan pemberian izin yang lama berlaku lagi.
+- **Build aset wajib diulang** (`npm ci && npm run build`).
+- **Panduan lengkap:** [docs/upgrade/v3.6-to-v3.7.md](./docs/upgrade/v3.6-to-v3.7.md).
+
 ## [3.6.0] - 2026-12-24
 
 Rilis minor `v3.6.0` menuntaskan pekerjaan kode Tahap 1 dari rencana [#1951](https://github.com/gmedia/erp/issues/1951) (dasar: perbandingan fitur [#1952](https://github.com/gmedia/erp/issues/1952)): data dipisah per perusahaan dan cabang, enam ekspor XML Coretax mengikuti contoh resmi DJP, PPN/piutang/nota kredit diperbaiki, dan instalasi baru langsung bisa dipakai. Tindak lanjut [#1999](https://github.com/gmedia/erp/issues/1999)–[#2002](https://github.com/gmedia/erp/issues/2002) dan Paket 1A [#2030](https://github.com/gmedia/erp/issues/2030)–[#2033](https://github.com/gmedia/erp/issues/2033) ikut dirilis. **Belum ada uji impor nyata ke portal Coretax**, sehingga syarat lulus Tahap 1 itu masih terbuka.
