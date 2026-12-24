@@ -66,7 +66,25 @@ final class OutgoingMailSettings
      */
     public static function canDeliver(): bool
     {
-        $mailer = (string) config('mail.default');
+        return self::mailerCanDeliver((string) config('mail.default'));
+    }
+
+    /**
+     * Apakah mailer ini SMTP yang belum disiapkan: host kosong, atau alamat pengirim masih nilai bawaan.
+     *
+     * Berbeda dari kebalikan {@see canDeliver()}: mailer log/array tidak termasuk, karena keduanya tidak pernah gagal.
+     *
+     * @param  string|null  $mailer  mailer yang terikat pada email; null berarti mailer default
+     */
+    public static function isUnconfiguredSmtp(?string $mailer = null): bool
+    {
+        $mailer = $mailer ?: (string) config('mail.default');
+
+        return config("mail.mailers.{$mailer}.transport") === 'smtp' && ! self::mailerCanDeliver($mailer);
+    }
+
+    private static function mailerCanDeliver(string $mailer): bool
+    {
         $transport = config("mail.mailers.{$mailer}.transport");
         $sender = strtolower(trim((string) config('mail.from.address')));
 
