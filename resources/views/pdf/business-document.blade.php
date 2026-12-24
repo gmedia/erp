@@ -84,7 +84,10 @@
         </div>
     @endif
 
-    @include('pdf.partials.signatures', ['labels' => [$t('label.prepared_by'), $t('label.approved_by')]])
+    @include('pdf.partials.signatures', [
+        'labels' => [$t('label.prepared_by'), $t('label.approved_by')],
+        'signerIndex' => 1,
+    ])
 </body>
 
 </html>

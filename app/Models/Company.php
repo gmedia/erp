@@ -30,6 +30,13 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $acquisition_date
  * @property string|null $acquisition_exchange_rate
  * @property string|null $logo_path
+ * @property string|null $address
+ * @property string|null $phone
+ * @property string|null $email
+ * @property string|null $website
+ * @property string|null $pdf_signer_name
+ * @property string|null $pdf_signer_title
+ * @property string|null $pdf_signature_path
  * @property bool $is_default
  * @property bool $is_active
  * @property bool $portal_enabled
@@ -101,6 +108,13 @@ class Company extends Model
         'acquisition_date',
         'acquisition_exchange_rate',
         'logo_path',
+        'address',
+        'phone',
+        'email',
+        'website',
+        'pdf_signer_name',
+        'pdf_signer_title',
+        'pdf_signature_path',
         'is_default',
         'is_active',
         'portal_enabled',

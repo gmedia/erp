@@ -48,6 +48,7 @@
     "document_pdf.label.valid_until": "Valid Until",
     "document_pdf.label.vehicle_number": "Vehicle No.",
     "document_pdf.label.warehouse": "Warehouse",
+    "document_pdf.label.website": "Website",
     "document_pdf.party.ar_receipt": "Received From",
     "document_pdf.party.customer_invoice": "Bill To",
     "document_pdf.party.delivery_order": "Customer",

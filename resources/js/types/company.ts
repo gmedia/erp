@@ -28,6 +28,14 @@ export interface Company {
     acquisition_exchange_rate: string | null;
     logo_path: string | null;
     logo_url: string | null;
+    address: string | null;
+    phone: string | null;
+    email: string | null;
+    website: string | null;
+    pdf_signer_name: string | null;
+    pdf_signer_title: string | null;
+    /** Gambarnya sendiri tidak dikirim server, hanya ada atau tidaknya. */
+    has_pdf_signature: boolean;
     is_default: boolean;
     is_active: boolean;
     portal_enabled: boolean;
@@ -53,4 +61,12 @@ export interface CompanyPayload {
     is_active: boolean;
     portal_enabled: boolean;
     logo_upload_id?: string;
+    address: string | null;
+    phone: string | null;
+    email: string | null;
+    website: string | null;
+    pdf_signer_name: string | null;
+    pdf_signer_title: string | null;
+    pdf_signature_upload_id?: string;
+    clear_pdf_signature?: boolean;
 }

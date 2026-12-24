@@ -31,6 +31,9 @@
             @if ($branding->email)
                 <div>{{ $t('label.email') }}: {{ $branding->email }}</div>
             @endif
+            @if ($branding->website)
+                <div>{{ $t('label.website') }}: {{ $branding->website }}</div>
+            @endif
             @if ($branding->taxId)
                 <div>{{ $t('label.tax_id') }}: {{ $branding->taxId }}</div>
             @endif

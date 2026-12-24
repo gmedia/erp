@@ -76,6 +76,7 @@ final class TabularDocumentMapper
             grandTotal: null,
             notes: $this->text($delivery->notes),
             signatures: [$this->label('label.prepared_by'), $this->label('label.delivered_by'), $this->label('label.received_by')],
+            signerIndex: 0,
         );
     }
 
@@ -132,6 +133,7 @@ final class TabularDocumentMapper
             ],
             notes: $this->text($receipt->notes),
             signatures: [$this->label('label.paid_by'), $this->label('label.received_by')],
+            signerIndex: 1,
         );
     }
 
