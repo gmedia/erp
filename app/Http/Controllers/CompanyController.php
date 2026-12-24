@@ -50,6 +50,7 @@ use App\Models\WarehouseZone;
 use App\Models\WorkCenter;
 use App\Services\Operations\CompanyBootstrapService;
 use App\Support\BrandingStorage;
+use App\Support\ExportStorage;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -57,6 +58,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
@@ -176,7 +178,7 @@ class CompanyController extends Controller
             $company->fill(Arr::except($validated, self::IMAGE_INPUTS));
             $this->applyImages($company, $validated);
             $company->save();
-            $replacedImages = array_diff($previousImages, $this->storedImages($company));
+            $replacedImages = array_diff_assoc($previousImages, $this->storedImages($company));
 
             if ($company->is_default) {
                 $this->demoteOtherDefaults($company);
@@ -481,6 +483,7 @@ class CompanyController extends Controller
         if (is_string($logoUploadId) && $logoUploadId !== '') {
             $company->logo_path = $this->promoteImage($logoUploadId, AbstractCompanyRequest::LOGO_PURPOSE)
                 ?? throw ApiErrorException::translated(422, 'company.logo_upload_failed', 'company.logo_upload_failed');
+            $this->markSvgContentType($company->logo_path);
         }
 
         if (is_string($signatureUploadId) && $signatureUploadId !== '') {
@@ -498,21 +501,18 @@ class CompanyController extends Controller
     private function promoteImage(string $uploadId, string $purpose): ?string
     {
         try {
-            $path = $this->promote->execute($uploadId, $purpose);
+            return $this->promote->execute($uploadId, $purpose);
         } catch (RuntimeException $exception) {
             report($exception);
 
             return null;
         }
-
-        $this->markSvgContentType($path);
-
-        return $path;
     }
 
     /**
      * Chunk upload menyimpan berkas tanpa Content-Type; object storage (MinIO/S3) lalu melayani SVG
      * sebagai application/octet-stream. Metadata diperbaiki setelah promosi (mirror AdminSettingController).
+     * Hanya untuk logo: tanda tangan ada di disk privat dan tidak pernah dilayani ke browser.
      */
     private function markSvgContentType(string $path): void
     {
@@ -542,21 +542,23 @@ class CompanyController extends Controller
     }
 
     /**
-     * @return list<string>
+     * @return array<string, string> path per kolom, karena logo dan tanda tangan ada di disk yang berbeda
      */
     private function storedImages(Company $company): array
     {
-        return array_values(array_filter([$company->logo_path, $company->pdf_signature_path]));
+        return array_filter($company->only(['logo_path', 'pdf_signature_path']));
     }
 
     /**
-     * @param  array<int, string>  $paths
+     * @param  array<string, string>  $paths
      */
     private function deleteStoredImages(array $paths): void
     {
-        foreach ($paths as $path) {
+        foreach ($paths as $column => $path) {
+            $diskName = $column === 'pdf_signature_path' ? ExportStorage::privateDiskName() : BrandingStorage::diskName();
+
             try {
-                BrandingStorage::deleteIfExists($path);
+                Storage::disk($diskName)->delete($path);
             } catch (Throwable $exception) {
                 report($exception);
             }

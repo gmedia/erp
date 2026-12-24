@@ -170,6 +170,16 @@ test('scheduler produksi menerima SIGTERM langsung dari docker stop', function (
         ->and(File::get(base_path(PRODUCTION_BASE_DOCKERFILE_RELATIVE_PATH)))->toMatch('/docker-php-ext-install[^&]*\bpcntl\b/s');
 });
 
+test('image dasar produksi membangun gd dengan webp dan jpeg lalu memeriksanya setelah paket build dihapus', function () {
+    $dockerfile = File::get(base_path(PRODUCTION_BASE_DOCKERFILE_RELATIVE_PATH));
+
+    expect($dockerfile)->toContain('libwebp-dev')
+        ->and($dockerfile)->toContain('libjpeg-turbo-dev')
+        ->and($dockerfile)->toMatch('/docker-php-ext-configure gd --with-webp --with-jpeg\s+\\\\\s+&& docker-php-ext-install\b/')
+        ->and($dockerfile)->toMatch('/apk del \$PHPIZE_DEPS.*gd_info\(\).*"WebP Support", "JPEG Support", "PNG Support".*exit\(1\)/s')
+        ->and(File::get(base_path(PRODUCTION_HTTP_DOCKERFILE_RELATIVE_PATH)))->not->toContain('docker-php-ext-install');
+});
+
 test('konfigurasi nginx produksi aman dan tidak membocorkan upstream internal', function () {
     $path = base_path(PRODUCTION_NGINX_RELATIVE_PATH);
 

@@ -82,7 +82,7 @@ bukti penerimaan, dan pesanan pembelian. Isi di formulir perusahaan (**Tambah** 
 |---|---|
 | Alamat, Telepon, Email, Situs web | Kop dokumen |
 | Nama penanda tangan, Jabatan penanda tangan | Di bawah garis pada kotak tanda tangan perusahaan |
-| Gambar tanda tangan | Di atas garis pada kotak yang sama; PNG, JPG, WebP, atau SVG maksimal 2 MB (SVG maksimal 256 KB agar tercetak) |
+| Gambar tanda tangan | Di atas garis pada kotak yang sama, hanya setelah dokumen disetujui atau diterbitkan; PNG, JPG, WebP, atau SVG maksimal 2 MB (SVG maksimal 256 KB agar tercetak) |
 
 Bila isian kontak kosong:
 
@@ -97,8 +97,19 @@ cadangan: bila kosong, kotaknya tetap bertuliskan "Nama dan tanggal" untuk ditan
 Kotak yang diisi adalah **Disetujui oleh** (penawaran, pesanan, faktur, pesanan pembelian), **Dibuat oleh** (surat jalan),
 dan **Diterima oleh** (bukti penerimaan). Kotak lain tetap kosong. Slip gaji tidak memuat tanda tangan.
 
-> **Tanda tangan tercetak di semua status dokumen, termasuk Draf.** Siapa pun yang boleh mengunduh PDF memperoleh dokumen
-> bertanda tangan. Bila tanda tangan hanya boleh muncul setelah persetujuan, kosongkan gambarnya dan tanda tangani manual.
+Gambar tanda tangan hanya tercetak bila status dokumen menunjukkan dokumen sudah disetujui atau diterbitkan:
+
+| Dokumen | Status yang memuat gambar tanda tangan |
+|---|---|
+| Penawaran penjualan | Disetujui, Terkirim, Diterima, Dikonversi |
+| Pesanan penjualan | Dikonfirmasi, Terkirim Sebagian, Terkirim, Ditagih Sebagian, Selesai |
+| Faktur pelanggan | Terkirim, Dibayar Sebagian, Dibayar, Jatuh Tempo |
+| Pesanan pembelian | Dikonfirmasi, Diterima Sebagian, Diterima Penuh, Ditutup |
+| Surat jalan | Dikirim, Terkirim |
+| Bukti penerimaan | Dikonfirmasi, Direkonsiliasi |
+
+> Di status lain, misalnya Draf, Menunggu Persetujuan, Ditolak, atau Dibatalkan, ruang di atas garis kosong. Nama dan jabatan
+> tetap tercetak, jadi dokumen masih bisa ditandatangani manual. PDF yang dikirim lewat email mengikuti aturan yang sama.
 
 Untuk mengganti gambar, unggah berkas baru. Untuk menghapusnya, aktifkan **Hapus tanda tangan saat ini**, lalu simpan.
 

@@ -9,15 +9,18 @@ use App\Models\Branch;
 use App\Models\Company;
 use App\Models\Setting;
 use App\Support\BrandingStorage;
+use App\Support\ExportStorage;
 use DOMDocument;
 use GdImage;
+use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 /**
  * Identitas perusahaan untuk kop PDF, seluruhnya dari data (tidak ada nama perusahaan di kode).
  *
- * Logo dan tanda tangan dibaca dari `BrandingStorage` lalu disisipkan sebagai data URI. Kegagalan apa pun (berkas
- * hilang/rusak/GD gagal) tidak pernah 500: logo jatuh ke monogram inisial perusahaan, tanda tangan tidak dicetak.
+ * Logo dibaca dari disk branding publik, tanda tangan hanya dari disk privat (tanpa cadangan ke disk publik), lalu
+ * disisipkan sebagai data URI. Kegagalan apa pun (berkas hilang/rusak/GD gagal) tidak pernah 500: logo jatuh ke monogram
+ * inisial perusahaan, tanda tangan tidak dicetak.
  */
 final class CompanyBrandingResolver
 {
@@ -39,10 +42,15 @@ final class CompanyBrandingResolver
      * perusahaan default, jadi hanya perusahaan `is_default` yang boleh memakainya sebagai cadangan. Perusahaan lain
      * jatuh ke alamat pajak cabang, supaya dokumennya tidak mencantumkan kontak badan hukum yang berbeda.
      *
-     * @param  bool  $withSigner  sertakan penanda tangan; hanya untuk dokumen yang punya kotak tanda tangan
+     * @param  bool  $withSigner  sertakan nama dan jabatan penanda tangan; hanya untuk dokumen yang punya kotak tanda tangan
+     * @param  bool  $withSignatureImage  sertakan gambar tanda tangan; lihat {@see SignatureImageEligibility}
      */
-    public function resolve(?Company $company, ?Branch $branch = null, bool $withSigner = false): CompanyBranding
-    {
+    public function resolve(
+        ?Company $company,
+        ?Branch $branch = null,
+        bool $withSigner = false,
+        bool $withSignatureImage = false,
+    ): CompanyBranding {
         $name = $this->name($company);
         $legalName = $this->text($company?->legal_name);
         $usesGlobalContact = $company === null || $company->is_default;
@@ -61,7 +69,9 @@ final class CompanyBrandingResolver
             website: $this->text($company?->website),
             signerName: $withSigner ? $this->text($company?->pdf_signer_name) : null,
             signerTitle: $withSigner ? $this->text($company?->pdf_signer_title) : null,
-            signatureDataUri: $withSigner ? $this->imageDataUri($company?->pdf_signature_path) : null,
+            signatureDataUri: $withSignatureImage
+                ? $this->imageDataUri($company?->pdf_signature_path, ExportStorage::privateDiskName())
+                : null,
         );
     }
 
@@ -97,20 +107,23 @@ final class CompanyBrandingResolver
 
     private function logoDataUri(?Company $company): ?string
     {
-        return $this->imageDataUri($this->text($company?->logo_path) ?? $this->setting('company_logo_path'));
+        return $this->imageDataUri(
+            $this->text($company?->logo_path) ?? $this->setting('company_logo_path'),
+            BrandingStorage::diskName(),
+        );
     }
 
     /**
      * Data URI gambar yang aman untuk Dompdf, atau null bila path kosong atau apa pun gagal.
      */
-    private function imageDataUri(?string $path): ?string
+    private function imageDataUri(?string $path, string $diskName): ?string
     {
         try {
             if ($path === null || $path === '' || str_contains($path, '..')) {
                 return null;
             }
 
-            $disk = BrandingStorage::disk();
+            $disk = Storage::disk($diskName);
             if (! $disk->exists($path)) {
                 return null;
             }

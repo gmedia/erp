@@ -4,7 +4,10 @@ use App\Actions\Uploads\PromoteChunkedUploadAction;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\User;
+use App\Support\BrandingStorage;
+use App\Support\ExportStorage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\Traits\CreatesBranchScopedUser;
@@ -26,7 +29,10 @@ const COMPANY_PDF_FIELDS = [
 ];
 
 beforeEach(function () {
+    // Disk branding (publik) sengaja dipisah dari disk privat `local`, seperti di produksi.
+    config(['filesystems.branding_disk' => 'public_assets']);
     Storage::fake('local');
+    Storage::fake('public_assets');
     $this->admin = createTestUserWithPermissions(['company', 'company.create', 'company.edit', 'company.delete', 'view_all_companies']);
     Sanctum::actingAs($this->admin);
     $this->signature = fn (string $name = 'ttd.png', string $mime = 'image/png', string $bytes = 'png-bytes', ?User $owner = null) => completedChunkedUpload($owner ?? $this->admin, 'company_signature', $name, $mime, $bytes);
@@ -65,26 +71,37 @@ it('menolak isian yang tidak valid', function (string $field, mixed $value) {
     ['clear_pdf_signature', null],
 ]);
 
-it('mempromosikan tanda tangan ke folder permanen tanpa membocorkan path-nya', function () {
-    $upload = ($this->signature)();
+it('menyimpan tanda tangan di disk privat saja tanpa membocorkan path-nya', function (string $extension, string $mime, string $bytes) {
+    $upload = ($this->signature)("ttd.{$extension}", $mime, $bytes);
 
     $response = postJson('/api/companies', ['code' => 'PDF-03', 'name' => 'PT Contoh', 'pdf_signature_upload_id' => $upload->id])
         ->assertCreated()
         ->assertJsonPath('data.has_pdf_signature', true);
     $path = Company::query()->where('code', 'PDF-03')->value('pdf_signature_path');
 
-    expect($path)->toStartWith('companies/signatures/')->toEndWith('.png')
-        ->and($response->getContent())->not->toContain('companies\/signatures')
+    expect($path)->toStartWith('companies/signatures/')->toEndWith(".{$extension}")
         ->and($upload->fresh()->used_at)->not->toBeNull();
-    Storage::disk('local')->assertExists($path);
+    Storage::disk('local')->assertExists($path, $bytes);
+    Storage::disk('public_assets')->assertMissing($path);
+
+    foreach ([$response, getJson('/api/companies/' . $response->json('data.ulid')), getJson('/api/companies')] as $exposed) {
+        expect($exposed->assertSuccessful()->getContent())
+            ->toContain('"has_pdf_signature":true')
+            ->not->toContain('companies\/signatures')
+            ->not->toContain('pdf_signature_path')
+            ->not->toContain(basename($path));
+    }
 
     postJson('/api/companies', ['code' => 'PDF-04', 'name' => 'PT Contoh', 'pdf_signature_upload_id' => $upload->id])
         ->assertUnprocessable()->assertJsonValidationErrors('pdf_signature_upload_id');
-});
+})->with([
+    ['png', 'image/png', 'png-bytes'],
+    ['svg', 'image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 4"><path d="M0 2h10"/></svg>'],
+]);
 
 it('mengganti dan menghapus tanda tangan beserta berkas lamanya, logo tetap utuh', function () {
     $company = Company::factory()->create(['logo_path' => 'companies/logos/logo.png', 'pdf_signature_path' => 'companies/signatures/lama.png']);
-    Storage::disk('local')->put('companies/logos/logo.png', 'logo');
+    Storage::disk('public_assets')->put('companies/logos/logo.png', 'logo');
     Storage::disk('local')->put('companies/signatures/lama.png', 'lama');
 
     // Berkas baru menang bila permintaan hapus ikut terkirim.
@@ -93,6 +110,7 @@ it('mengganti dan menghapus tanda tangan beserta berkas lamanya, logo tetap utuh
     $path = $company->fresh()->pdf_signature_path;
     Storage::disk('local')->assertMissing('companies/signatures/lama.png');
     Storage::disk('local')->assertExists($path);
+    Storage::disk('public_assets')->assertMissing($path);
 
     putJson("/api/companies/{$company->ulid}", ['clear_pdf_signature' => false])
         ->assertOk()->assertJsonPath('data.has_pdf_signature', true);
@@ -102,7 +120,20 @@ it('mengganti dan menghapus tanda tangan beserta berkas lamanya, logo tetap utuh
         ->assertOk()->assertJsonPath('data.has_pdf_signature', false);
     expect($company->fresh()->pdf_signature_path)->toBeNull();
     Storage::disk('local')->assertMissing($path);
-    Storage::disk('local')->assertExists('companies/logos/logo.png');
+    Storage::disk('public_assets')->assertExists('companies/logos/logo.png');
+});
+
+it('mengganti logo di disk publik tanpa menyentuh tanda tangan', function () {
+    $company = Company::factory()->create(['logo_path' => 'companies/logos/lama.png', 'pdf_signature_path' => 'companies/signatures/ttd.png']);
+    Storage::disk('public_assets')->put('companies/logos/lama.png', 'logo');
+    Storage::disk('local')->put('companies/signatures/ttd.png', 'png-bytes');
+    $logo = completedChunkedUpload($this->admin, 'company_entity_logo', 'logo.png', 'image/png');
+
+    putJson("/api/companies/{$company->ulid}", ['logo_upload_id' => $logo->id])->assertOk();
+
+    Storage::disk('public_assets')->assertMissing('companies/logos/lama.png');
+    Storage::disk('public_assets')->assertExists($company->fresh()->logo_path);
+    Storage::disk('local')->assertExists('companies/signatures/ttd.png');
 });
 
 it('menghapus berkas tanda tangan saat perusahaan dihapus', function () {
@@ -159,11 +190,12 @@ it('tanpa view_all_companies hanya mengubah tanda tangan perusahaan sendiri', fu
     expect($other->fresh()->pdf_signer_name)->toBe('Budi Santoso');
 });
 
-it('mendaftarkan purpose company_signature di disk branding dengan batas yang sama dengan logo entitas', function () {
+it('mendaftarkan purpose company_signature di disk privat dengan batas yang sama dengan logo entitas', function () {
     $signature = config('uploads.purposes.company_signature');
     $logo = config('uploads.purposes.company_entity_logo');
 
     expect($signature['folder'])->toBe('companies/signatures')
-        ->and(array_diff_key($signature, ['folder' => 1]))->toBe(array_diff_key($logo, ['folder' => 1]))
-        ->and(PromoteChunkedUploadAction::diskFor('company_signature'))->toBe(PromoteChunkedUploadAction::diskFor('company_entity_logo'));
+        ->and(Arr::except($signature, ['disk', 'folder']))->toBe(Arr::except($logo, ['disk', 'folder']))
+        ->and(PromoteChunkedUploadAction::diskFor('company_signature'))->toBe(ExportStorage::privateDiskName())
+        ->and(PromoteChunkedUploadAction::diskFor('company_entity_logo'))->toBe(BrandingStorage::diskName());
 });

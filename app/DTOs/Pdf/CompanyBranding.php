@@ -6,7 +6,8 @@ namespace App\DTOs\Pdf;
 
 /**
  * Identitas perusahaan penerbit pada kop PDF. `logoDataUri` null berarti template menampilkan monogram. Data penanda
- * tangan hanya terisi bila pemanggil memintanya; `signatureDataUri` null berarti kotaknya kosong untuk diisi tangan.
+ * tangan hanya terisi bila pemanggil memintanya; `signatureDataUri` null berarti ruang di atas garis kosong untuk
+ * ditandatangani manual.
  */
 final readonly class CompanyBranding
 {

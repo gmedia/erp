@@ -15,7 +15,7 @@ class IsolateStorageBucketsCommand extends Command
         {--source= : Disk privat sumber (default: filesystems.default)}
         {--target=public_assets : Disk publik tujuan aset branding}';
 
-    protected $description = 'Salin aset branding publik (logo, favicon, tanda tangan) ke disk publik dan verifikasi disk privat tetap tertutup';
+    protected $description = 'Salin aset branding publik (logo, favicon) ke disk publik dan verifikasi disk privat tetap tertutup';
 
     public function handle(): int
     {
@@ -147,15 +147,14 @@ class IsolateStorageBucketsCommand extends Command
             }
         }
 
-        foreach (['logo_path', 'pdf_signature_path'] as $column) {
-            Company::query()
-                ->whereNotNull($column)
-                ->where($column, '!=', '')
-                ->pluck($column)
-                ->each(function ($path) use (&$paths) {
-                    $paths[] = (string) $path;
-                });
-        }
+        // `pdf_signature_path` sengaja tidak ikut: gambar tanda tangan hanya boleh ada di disk privat (#2081).
+        Company::query()
+            ->whereNotNull('logo_path')
+            ->where('logo_path', '!=', '')
+            ->pluck('logo_path')
+            ->each(function ($path) use (&$paths) {
+                $paths[] = (string) $path;
+            });
 
         return array_values(array_unique($paths));
     }

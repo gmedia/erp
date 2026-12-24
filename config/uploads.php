@@ -120,9 +120,10 @@ return [
             'mimes' => ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml', 'text/plain'],
             'max_kb' => 2048,
         ],
-        // Gambar tanda tangan penanda tangan dokumen PDF perusahaan (#2074). Disk, format, dan batas sama dengan logo entitas.
+        // Gambar tanda tangan penanda tangan dokumen PDF perusahaan (#2074). Format dan batas sama dengan logo entitas,
+        // tetapi di disk privat: berkasnya hanya dibaca server untuk disisipkan ke PDF, tidak pernah lewat URL (#2081).
         'company_signature' => [
-            'disk' => 'branding',
+            'disk' => 'export_private',
             'folder' => 'companies/signatures',
             'extensions' => ['png', 'jpg', 'jpeg', 'webp', 'svg'],
             'mimes' => ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml', 'text/plain'],
