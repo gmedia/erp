@@ -271,8 +271,8 @@ ERP ini dipasang di banyak perusahaan berbeda (on premise). Kode, UI, dan dokume
 
 # PROJECT KNOWLEDGE BASE
 
-**Generated:** 2026-12-22 (counts refreshed for baseline `v3.7.1`, 2026-12-24)
-**Commit:** `main @ 8fc279223` (counts: see `docs/database/IMPLEMENTATION_STATUS.md`)
+**Generated:** 2026-12-22 (counts refreshed for baseline `v3.8.0`, 2026-12-24)
+**Commit:** `main @ ac96102d7` (counts: see `docs/database/IMPLEMENTATION_STATUS.md`)
 **Branch:** main
 
 ## OVERVIEW
@@ -285,8 +285,8 @@ ERP system — Laravel 12 JSON API backend + React 19 full SPA frontend. Manages
 erp/
 ├── app/                # Backend: Actions, Domain, DTOs, Exports, Http, Models, Services
 ├── resources/js/       # Frontend SPA: React + TypeScript + Shadcn UI + TanStack Query
-├── routes/api/         # 160 modular route files (auto-loaded by sorted glob in routes/api.php; public/special files explicitly required)
-├── database/           # Migrations (388), Factories (181), Seeders (137)
+├── routes/api/         # 161 modular route files (auto-loaded by sorted glob in routes/api.php; public/special files explicitly required)
+├── database/           # Migrations (391), Factories (181), Seeders (138)
 ├── tests/              # Pest (Feature/Unit) + Playwright E2E (CI auto-discovers dirs; see .github/ci/e2e-excluded.txt)
 ├── docs/               # Design docs, module registry, 97 user guides
 ├── .claude/            # Agent skills, commands, subagents (OpenCode + Claude CLI)
@@ -320,12 +320,12 @@ erp/
 | Module metadata | `docs/module-registry.md` | Full E2E + Pest registry |
 | Dev patterns | `docs/development-patterns.md` | Canonical implementation guide |
 | UI design rules | `docs/ui-design-rules.md` | Aturan pembuatan + review/koreksi UI konsisten antar modul |
-| Migrations/factories/seeders | `database/` | 388 / 181 / 137 — see `database/AGENTS.md` |
+| Migrations/factories/seeders | `database/` | 391 / 181 / 138 — see `database/AGENTS.md` |
 | Add menu / permission | `database/seeders/menus/{slug}.php`, `database/seeders/permissions/{slug}.php` | Drop-ins; a permission also needs a migration |
 | Company / branch scoping | `app/Http/Controllers/Concerns/`, `app/Support/Company/CompanyQueryScope.php` | Explicit, no global scopes — see `app/Http/AGENTS.md` |
 | API error codes | `app/Exceptions/ApiErrorException.php`, `docs/api-error-codes.md` | Every literal code must be documented and translated (guard test) |
 | CI, release, on-prem scripts | `scripts/` | See `scripts/AGENTS.md` |
-| Backend route files | `routes/api/` | 160 files — see `routes/AGENTS.md` |
+| Backend route files | `routes/api/` | 161 files — see `routes/AGENTS.md` |
 | CI pipelines | `.github/workflows/`, `.gitlab/ci/` | Pest + Playwright + deploy |
 | Mobile build & APK | `docs/mobile-multi-company-build.md` | Build per perusahaan, distribusi APK privat |
 | Session handoff | `gmedia/erp/issues` | Active claim + checkpoint (`task.md` deprecated) |
@@ -448,8 +448,8 @@ sail artisan ide-helper:models -RW    # Model PHPDoc
 
 ## NOTES
 
-- **Large codebase** — lihat `docs/database/IMPLEMENTATION_STATUS.md` untuk baseline `v3.7.1` (`main @ 8fc279223`).
-- **289 models** (+ `12` trait di `app/Models/Concerns/`), **388 migrations**, **181 factories**, **137 seeders**, **207 menu entries** (`MenuSeeder.php` + drop-in `database/seeders/menus/*.php`, termasuk child), **635 permissions**, **26 AI tools**, **1.262 berkas test Pest** (`10` shard), **E2E specs** (cakupan direktori aktif ditemukan otomatis oleh CI; pengecualian di `.github/ci/e2e-excluded.txt`; `7` shard time-balanced — jumlah direktori/spec tidak ditulis tetap di dokumen ini), **224 React pages**, **97 user guides**.
+- **Large codebase** — lihat `docs/database/IMPLEMENTATION_STATUS.md` untuk baseline `v3.8.0` (`main @ ac96102d7`).
+- **289 models** (+ `13` trait di `app/Models/Concerns/`), **391 migrations**, **181 factories**, **138 seeders**, **207 menu entries** (`MenuSeeder.php` + drop-in `database/seeders/menus/*.php`, termasuk child), **636 permissions**, **26 AI tools**, **1.277 berkas test Pest** (`10` shard), **E2E specs** (cakupan direktori aktif ditemukan otomatis oleh CI; pengecualian di `.github/ci/e2e-excluded.txt`; `7` shard time-balanced — jumlah direktori/spec tidak ditulis tetap di dokumen ini), **224 React pages**, **97 user guides**.
 - **Merge gate** — the only required check is `Test suite via Sail`; what feeds it: `.github/AGENTS.md`.
 - **Playwright wipes data** — every web run, even a single spec, executes `migrate:fresh` + seed on the app database (`tests/e2e/global-setup.ts`). Never run it against a live demo or production.
 - **Migration filenames run ahead of the calendar** — rename what `make:migration` generates so it sorts last; see `database/AGENTS.md`.

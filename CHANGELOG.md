@@ -7,14 +7,56 @@ Semua perubahan penting pada produk ERP ini dicatat di berkas ini. Format mengik
 
 ## [Unreleased]
 
-### Added
+## [3.8.0] - 2026-12-24
 
-- **2FA pada login password dan halaman pengaturannya** (issue [#2076](https://github.com/gmedia/erp/issues/2076)): pengguna mengaktifkan autentikasi dua faktor di `/settings/two-factor`. Untuk akun itu `POST /api/login` tidak lagi mengirim `token`, melainkan `requires_two_factor` dan `two_factor_ticket`; token diterbitkan `POST /api/login/two-factor/verify` setelah kode TOTP atau kode pemulihan diterima. Akun tanpa 2FA tidak berubah. Klien API yang login dengan akun ber-2FA perlu menangani langkah kedua ini.
-- **Lampiran jurnal dan faktur pelanggan** (issue [#2075](https://github.com/gmedia/erp/issues/2075)): satu berkas PDF atau gambar (maksimal 10 MB) per dokumen, bisa dipasang, diganti, diunduh, dan dihapus dari dialog rincian. Berlaku juga untuk jurnal yang sudah diposting dan faktur yang sudah dikirim atau dibayar, tanpa mengubah nilai atau statusnya. Berkas disimpan di disk privat dan setiap perubahan tercatat di log audit. **Migrasi:** dua kolom nullable di `journal_entries` dan `customer_invoices`.
+Rilis minor `v3.8.0` memuat `7` PR sejak `v3.7.1`: 2FA pada login kata sandi dan reset 2FA oleh admin, kontak dan penanda tangan PDF per perusahaan, lampiran jurnal dan faktur pelanggan, serta perbaikan ganti kata sandi, email notifikasi, dan listener ganda.
+
+Ada `3` migrasi aditif (`388` → `391`) dan **tidak ada seeder yang wajib dijalankan**. Sebelum upgrade, daftar akun yang sudah memakai 2FA; sesudahnya, berikan izin `user.reset_two_factor` secara eksplisit. Ikuti [docs/upgrade/v3.7-to-v3.8.md](./docs/upgrade/v3.7-to-v3.8.md). Issue rilis: [#2089](https://github.com/gmedia/erp/issues/2089).
+
+Baseline empiris `main @ ac96102d7` (`7` commit, `159` berkas, `+7.046 / -1.071` sejak `v3.7.1`): `161` berkas route API (`+14` endpoint), `314` berkas controller, `289` model (`302` berkas termasuk `13` trait), `213` kelas model ber-ULID, `391` migrasi, `138` seeder, `181` factory, `207` entri menu, `636` izin, `304` tabel, `97` panduan pengguna, `224` halaman React, `74` berkas layanan & `26` tool Asisten AI, `1.277` berkas `*Test.php` (`+15`; `10` shard), `30` berkas unit test frontend (`+3`), dan `336` spec Playwright web aktif CI (`+0`; `7` shard).
 
 ### Security
 
-- **Login sosial tidak bisa lagi melewati 2FA** (issue [#2076](https://github.com/gmedia/erp/issues/2076)): tiket pada URL tantangan 2FA sebelumnya bisa langsung ditukar menjadi token lewat `POST /api/social/exchange`. Kini dijawab `403 two_factor_required`.
+- **2FA diperiksa pada login kata sandi** ([#2078](https://github.com/gmedia/erp/pull/2078), issue [#2076](https://github.com/gmedia/erp/issues/2076)): untuk akun ber-2FA, `POST /api/login` tidak lagi mengirim `token`, melainkan `requires_two_factor` dan `two_factor_ticket`. Token diterbitkan `POST /api/login/two-factor/verify` setelah kode TOTP atau kode pemulihan diterima. Tiket berlaku 5 menit dan sekali pakai; 10 kode salah mengunci langkah kode akun itu selama 15 menit. Akun tanpa 2FA tidak berubah.
+- **Login sosial tidak bisa lagi melewati 2FA** ([#2078](https://github.com/gmedia/erp/pull/2078)): tiket pada URL tantangan 2FA sebelumnya bisa langsung ditukar menjadi token lewat `POST /api/social/exchange`. Kini dijawab `403 two_factor_required`.
+- **Ganti kata sandi mewajibkan kata sandi saat ini** ([#2085](https://github.com/gmedia/erp/pull/2085), issue [#2080](https://github.com/gmedia/erp/issues/2080)): berlaku di `PUT /api/password` yang baru dan `POST /api/social/set-password`. Tanpa nilai yang benar, jawabannya `422` pada `current_password`. Akun dari login sosial yang belum punya kata sandi tetap bisa membuat yang pertama.
+- **Gambar tanda tangan perusahaan disimpan di disk privat** ([#2086](https://github.com/gmedia/erp/pull/2086), issue [#2081](https://github.com/gmedia/erp/issues/2081)) dan hanya tercetak di dokumen yang sudah disetujui atau diterbitkan. Nama dan jabatan penanda tangan tercetak di semua status.
+- **Audit dependensi pada tanggal rilis:** `composer audit --locked` `0` advisory dan `npm audit --omit=dev` `0 vulnerabilities`. `npm audit` penuh masih melaporkan `4` temuan high dari `domutils` lewat `@capacitor/assets` (dependensi pengembangan, belum ada perbaikan).
+
+### Added
+
+- **Halaman Autentikasi Dua Faktor** di `/settings/two-factor` ([#2078](https://github.com/gmedia/erp/pull/2078)): mengaktifkan dan mematikan 2FA serta melihat atau membuat ulang kode pemulihan. Setiap tindakan itu meminta kata sandi.
+- **Reset 2FA oleh admin** ([#2087](https://github.com/gmedia/erp/pull/2087), issue [#2083](https://github.com/gmedia/erp/issues/2083)): pemegang izin baru `user.reset_two_factor` bisa mematikan 2FA pengguna yang kehilangan ponsel dan kode pemulihannya, dari menu **⋯** di halaman **Pengguna**. Semua token pengguna itu dicabut, kejadiannya tercatat di Log Keamanan, dan pemilik akun diberi tahu. Admin tidak bisa mereset akunnya sendiri atau akun yang memegang izin yang tidak ia miliki.
+- **Kontak dan penanda tangan PDF per perusahaan** ([#2077](https://github.com/gmedia/erp/pull/2077), issue [#2074](https://github.com/gmedia/erp/issues/2074)): alamat, telepon, email, situs web, nama dan jabatan penanda tangan, serta gambar tanda tangan. Kontak di Pengaturan menjadi cadangan untuk perusahaan utama saja. Slip gaji tidak memuat tanda tangan.
+- **Lampiran jurnal dan faktur pelanggan** ([#2079](https://github.com/gmedia/erp/pull/2079), issue [#2075](https://github.com/gmedia/erp/issues/2075)): satu berkas PDF atau gambar (maksimal 10 MB) per dokumen, bisa dipasang, diganti, diunduh, dan dihapus dari dialog rincian. Berlaku juga untuk jurnal yang sudah diposting dan faktur yang sudah dikirim atau dibayar, tanpa mengubah nilai atau statusnya. Berkas disimpan di disk privat dan setiap perubahan tercatat di log audit.
+
+### Changed
+
+- **Peringatan gagal masuk muncul tepat di ambang yang diatur** ([#2085](https://github.com/gmedia/erp/pull/2085)). Sebelumnya setiap kegagalan tercatat dua kali, sehingga peringatan muncul di sekitar separuh ambang.
+- **Email notifikasi dari worker antrean memakai SMTP yang disimpan di Pengaturan** ([#2084](https://github.com/gmedia/erp/pull/2084), issue [#2082](https://github.com/gmedia/erp/issues/2082)), sehingga notifikasi yang sebelumnya gagal atau lewat `MAIL_*` bisa mulai berdatangan. Selama host kosong atau alamat pengirim kosong atau masih contoh, email dilewati dengan satu peringatan `notification_email.smtp_not_configured` di log, tanpa job gagal.
+
+### Fixed
+
+- **Listener berjalan sekali per kejadian** ([#2085](https://github.com/gmedia/erp/pull/2085)): sebelumnya sebagian besar terdaftar dua atau tiga kali, sehingga Log Keamanan dan riwayat aktivitas peminjaman kendaraan berisi baris ganda. Baris lama tidak dihapus.
+- **Halaman Pengaturan > Kata sandi berfungsi lagi** ([#2085](https://github.com/gmedia/erp/pull/2085)): sebelumnya memanggil route yang tidak terdaftar.
+- **Logo dan tanda tangan WebP bisa tercetak dari image produksi** ([#2086](https://github.com/gmedia/erp/pull/2086)): ekstensi `gd` di image dasar kini mendukung WebP dan JPEG, dan build gagal bila dukungan itu hilang.
+- **Gambar PNG dan WebP besar diperkecil sebelum masuk PDF** ([#2077](https://github.com/gmedia/erp/pull/2077)), sehingga logo hasil pindai tidak lagi memperlambat pembuatan dokumen.
+- **Test:** pembaca teks PDF di test tidak lagi gagal acak ([#2084](https://github.com/gmedia/erp/pull/2084)).
+
+### Changed / Operations
+
+- **Android:** `versionCode 24`, `versionName "3.8.0"`. APK lama tidak mengenal langkah kedua login, jadi pengguna ber-2FA memerlukan APK baru.
+- **Image produksi:** default `APP_IMAGE` pada `docker/compose/docker-compose.prod.yml` (5 service aplikasi) naik ke `ghcr.io/gmedia/erp/app:v3.8.0`; `.env.production.example` memakai placeholder netral `registry.example.com/erp/app:v3.8.0`.
+
+### Upgrade Notes
+
+- **Migrasi:** `2027_05_30_000100` menambah tujuh kolom di `companies`, `2027_05_31_000100` dua kolom lampiran di `journal_entries` dan `customer_invoices`, dan `2027_06_01_000100` izin `user.reset_two_factor`. Tidak ada tabel, menu, atau kunci `.env` baru.
+- **Seeder:** tidak ada yang wajib. Migrasi sudah menambah izin barunya, dan enam paket izin bawaan tidak berubah.
+- **Sebelum upgrade:** daftar akun yang 2FA-nya sudah aktif dari versi lama, karena akun itu langsung diminta kode. Periksa juga SMTP di Pengaturan, klien API yang login dengan akun ber-2FA, dan akses anonim pada bucket privat.
+- **Selama upgrade rolling:** node yang masih `v3.7.1` belum memeriksa 2FA, jadi persingkat masa campuran.
+- **Sesudah upgrade:** berikan `user.reset_two_factor` kepada minimal dua administrator lewat perintah server (panduan §6).
+- **Rollback image** ke `v3.7.1` tidak memerlukan pemulihan database, tetapi 2FA tidak lagi diperiksa pada login kata sandi.
+- **Panduan lengkap:** [docs/upgrade/v3.7-to-v3.8.md](./docs/upgrade/v3.7-to-v3.8.md).
 
 ## [3.7.1] - 2026-12-24
 
