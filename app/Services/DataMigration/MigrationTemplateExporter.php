@@ -6,6 +6,7 @@ use InvalidArgumentException;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use RuntimeException;
@@ -264,6 +265,12 @@ TXT;
             $lastColumn = max(1, count($headers));
             $sheet->getStyle('A1:' . Coordinate::stringFromColumnIndex($lastColumn) . '1')->getFont()->setBold(true);
             $sheet->freezePane('A2');
+
+            // Format teks untuk seluruh kolom, supaya nol di depan (mis. nomor telepon) tidak hilang saat pengguna mengisi.
+            foreach (array_keys($columnTypes, 'identifier', true) as $columnIndex) {
+                $column = Coordinate::stringFromColumnIndex($columnIndex + 1);
+                $sheet->getStyle("{$column}:{$column}")->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
+            }
 
             foreach ($rows as $rowIndex => $row) {
                 $excelRow = $rowIndex + 2;

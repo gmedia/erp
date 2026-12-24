@@ -1,0 +1,19 @@
+{
+    "import_rows.already_exists": ":column ':value' is already used in this company.",
+    "import_rows.duplicate_in_file": ":column ':value' already appears in an earlier row of this file.",
+    "import_rows.entity_branch": "Branch",
+    "import_rows.entity_category": "Category",
+    "import_rows.entity_unit": "Unit",
+    "import_rows.invalid_option": ":column must be one of: :options.",
+    "import_rows.lookup_not_found": ":entity ':value' not found.",
+    "import_rows.result_errors": "Errors: {count}",
+    "import_rows.result_field": "Field",
+    "import_rows.result_imported": "Imported: {count}",
+    "import_rows.result_message": "Message",
+    "import_rows.result_row": "Row",
+    "import_rows.result_skipped": "Skipped: {count}",
+    "import_rows.row_not_saved": "This row could not be saved. Check its values and try again.",
+    "import_rows.template_failed": "Failed to download the template. Please try again.",
+    "page.customers.import_title": "Import Customers",
+    "page.products.import_title": "Import Products"
+}
