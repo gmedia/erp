@@ -19,28 +19,21 @@ use Symfony\Component\Console\Attribute\AsCommand;
 #[AsCommand(name: 'schedule:work')]
 class GracefulScheduleWorkCommand extends ScheduleWorkCommand
 {
-    /**
-     * @return never
-     */
-    public function handle()
+    public function getSubscribedSignals(): array
     {
-        $this->trap(fn () => SIGTERM, function (): never {
-            // Tunggu `schedule:run` yang masih berjalan; batas waktunya `stop_grace_period`.
-            do {
-                $childPid = pcntl_waitpid(-1, $status);
-            } while ($childPid > 0);
-
-            $this->terminate();
-        });
-
-        parent::handle();
+        return [SIGTERM];
     }
 
     /**
-     * Dipisah dari handler sinyal agar test bisa menjalankan handler tanpa mematikan prosesnya.
+     * Symfony Console mengakhiri proses dengan exit code yang dikembalikan di sini.
      */
-    protected function terminate(): never
+    public function handleSignal(int $signal, int|false $previousExitCode = 0): int|false
     {
-        exit(self::SUCCESS);
+        // Tunggu `schedule:run` yang masih berjalan; batas waktunya `stop_grace_period`.
+        do {
+            $childPid = pcntl_waitpid(-1, $status);
+        } while ($childPid > 0);
+
+        return self::SUCCESS;
     }
 }
