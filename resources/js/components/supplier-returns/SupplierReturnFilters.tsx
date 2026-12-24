@@ -1,6 +1,7 @@
 'use client';
 
 import {
+    createAsyncSelectFilterField,
     createAsyncSelectFilterFields,
     createDateFilterFields,
     createPurchaseOrderFilterField,
@@ -10,6 +11,7 @@ import {
     supplierReturnReasonOptions,
     type FieldDescriptor,
 } from '@/components/common/filters';
+import { goodsReceiptOptionLabel } from '@/utils/entity-form-item';
 
 export function createSupplierReturnFilterFields(): FieldDescriptor[] {
     return [
@@ -22,19 +24,17 @@ export function createSupplierReturnFilterFields(): FieldDescriptor[] {
             },
         ),
         createPurchaseOrderFilterField(),
-        ...createAsyncSelectFilterFields([
+        createAsyncSelectFilterField(
+            'goods_receipt_id',
+            { key: 'column.goods_receipt', fallback: 'Goods Receipt' },
+            '/api/goods-receipts',
             {
-                name: 'goods_receipt_id',
-                label: {
-                    key: 'column.goods_receipt',
-                    fallback: 'Goods Receipt',
-                },
-                url: '/api/goods-receipts',
-                placeholder: {
-                    key: 'filter.supplier_returns_select_goods_receipt',
-                    fallback: 'Select goods receipt',
-                },
+                key: 'filter.supplier_returns_select_goods_receipt',
+                fallback: 'Select goods receipt',
             },
+            goodsReceiptOptionLabel,
+        ),
+        ...createAsyncSelectFilterFields([
             {
                 name: 'supplier_id',
                 label: { key: 'column.supplier', fallback: 'Supplier' },

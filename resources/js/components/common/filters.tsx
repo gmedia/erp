@@ -20,6 +20,10 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import {
+    goodsReceiptOptionLabel,
+    purchaseOrderOptionLabel,
+} from '@/utils/entity-form-item';
 import * as React from 'react';
 
 export type FieldDescriptor = {
@@ -407,28 +411,40 @@ export function createTextFilterField(
     };
 }
 
-export function TranslatedAsyncSelect({
+export function TranslatedAsyncSelect<
+    T extends object = Record<string, unknown>,
+>({
     placeholder,
     ...rest
 }: Readonly<
-    Omit<AsyncSelectProps, 'placeholder'> & { placeholder: TranslatableLabel }
+    Omit<AsyncSelectProps<T>, 'placeholder'> & {
+        placeholder: TranslatableLabel;
+    }
 >) {
     const translatedPlaceholder = useTranslatableText(placeholder);
-    return <AsyncSelect {...rest} placeholder={translatedPlaceholder} />;
+    return <AsyncSelect<T> {...rest} placeholder={translatedPlaceholder} />;
 }
 TranslatedAsyncSelect.displayName = 'AsyncSelect';
 
-export function createAsyncSelectFilterField(
+/** `labelFn` wajib untuk endpoint yang tidak mengirim `name`; tanpa itu label opsi kosong (#2030). */
+export function createAsyncSelectFilterField<
+    T extends object = Record<string, unknown>,
+>(
     name: string,
     label: TranslatableLabel,
     url: string,
     placeholder: TranslatableLabel,
+    labelFn?: (item: T) => string,
 ): FieldDescriptor {
     return {
         name,
         label,
         component: (
-            <TranslatedAsyncSelect url={url} placeholder={placeholder} />
+            <TranslatedAsyncSelect<T>
+                url={url}
+                placeholder={placeholder}
+                labelFn={labelFn}
+            />
         ),
     };
 }
@@ -611,6 +627,7 @@ export function createPurchaseOrderFilterField(
         { key: 'filter_field.purchase_order', fallback: 'Purchase Order' },
         '/api/purchase-orders',
         placeholder,
+        purchaseOrderOptionLabel,
     );
 }
 
@@ -625,6 +642,7 @@ export function createGoodsReceiptFilterField(
         { key: 'filter_field.goods_receipt', fallback: 'Goods Receipt' },
         '/api/goods-receipts',
         placeholder,
+        goodsReceiptOptionLabel,
     );
 }
 
