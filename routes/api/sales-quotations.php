@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('permission:sales_quotation,true')->group(function () {
     Route::get('sales-quotations', [SalesQuotationController::class, 'index']);
     Route::get('sales-quotations/{sales_quotation}', [SalesQuotationController::class, 'show']);
+    Route::get('sales-quotations/{sales_quotation}/pdf', [SalesQuotationController::class, 'pdf']);
 
     Route::post('sales-quotations', [SalesQuotationController::class, 'store'])
         ->middleware('permission:sales_quotation.create,true');

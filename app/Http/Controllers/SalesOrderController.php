@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\DocumentPdf\ExportBusinessDocumentPdfAction;
 use App\Actions\SalesOrders\BillSalesOrderMilestoneAction;
 use App\Actions\SalesOrders\ConfirmSalesOrderAction;
 use App\Actions\SalesOrders\GenerateInvoiceFromSalesOrderAction;
@@ -10,6 +11,7 @@ use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
+use App\Http\Controllers\Concerns\RespondsWithDocumentPdf;
 use App\Http\Requests\SalesOrders\StoreSalesOrderRequest;
 use App\Http\Requests\SalesOrders\UpdateSalesOrderRequest;
 use App\Http\Resources\SalesOrderResource;
@@ -24,6 +26,7 @@ use App\Support\Database\TransactionRetrier;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 
@@ -43,6 +46,7 @@ class SalesOrderController extends Controller
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
     use ResolvesCompanyScope;
+    use RespondsWithDocumentPdf;
 
     /** Kolom NOT NULL: tidak boleh dikosongkan lewat PUT (nilai null dibuang, bukan ditimpa). */
     private const NON_NULLABLE_COLUMNS = [
@@ -181,6 +185,13 @@ class SalesOrderController extends Controller
         $this->ensureRecordInAllowedBranch($sales_order->branch_id, $this->resolveBranchScope(null));
 
         return $this->destroyDraftDocument($sales_order);
+    }
+
+    public function pdf(Request $request, SalesOrder $sales_order, ExportBusinessDocumentPdfAction $action): Response
+    {
+        $this->ensureRecordInAllowedBranch($sales_order->branch_id, $this->resolveBranchScope(null));
+
+        return $this->documentPdfResponse($request, $action, $sales_order, $sales_order->order_number);
     }
 
     public function confirm(Request $request, SalesOrder $sales_order, ConfirmSalesOrderAction $action): JsonResponse

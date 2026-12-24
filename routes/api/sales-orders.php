@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('permission:sales_order,true')->group(function () {
     Route::get('sales-orders', [SalesOrderController::class, 'index']);
     Route::get('sales-orders/{sales_order}', [SalesOrderController::class, 'show']);
+    Route::get('sales-orders/{sales_order}/pdf', [SalesOrderController::class, 'pdf']);
 
     Route::post('sales-orders', [SalesOrderController::class, 'store'])
         ->middleware('permission:sales_order.create,true');

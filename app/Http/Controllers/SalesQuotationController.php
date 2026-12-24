@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\DocumentPdf\ExportBusinessDocumentPdfAction;
 use App\Actions\SalesQuotations\ConvertSalesQuotationToOrderAction;
 use App\Actions\SalesQuotations\StoreSalesQuotationAction;
 use App\Actions\SalesQuotations\TransitionSalesQuotationStatusAction;
@@ -10,6 +11,7 @@ use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
+use App\Http\Controllers\Concerns\RespondsWithDocumentPdf;
 use App\Http\Requests\SalesQuotations\StoreSalesQuotationRequest;
 use App\Http\Requests\SalesQuotations\UpdateSalesQuotationRequest;
 use App\Http\Resources\SalesOrderResource;
@@ -22,6 +24,7 @@ use App\Models\TaxRule;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -40,6 +43,7 @@ class SalesQuotationController extends Controller
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
     use ResolvesCompanyScope;
+    use RespondsWithDocumentPdf;
 
     public function index(Request $request): JsonResponse
     {
@@ -146,6 +150,13 @@ class SalesQuotationController extends Controller
         $this->ensureRecordInAllowedBranch($sales_quotation->branch_id, $this->resolveBranchScope(null));
 
         return $this->destroyDraftDocument($sales_quotation);
+    }
+
+    public function pdf(Request $request, SalesQuotation $sales_quotation, ExportBusinessDocumentPdfAction $action): Response
+    {
+        $this->ensureRecordInAllowedBranch($sales_quotation->branch_id, $this->resolveBranchScope(null));
+
+        return $this->documentPdfResponse($request, $action, $sales_quotation, $sales_quotation->quotation_number);
     }
 
     /**

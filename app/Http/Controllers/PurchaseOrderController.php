@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\DocumentPdf\ExportBusinessDocumentPdfAction;
 use App\Actions\PurchaseOrders\ExportPurchaseOrdersAction;
 use App\Actions\PurchaseOrders\IndexPurchaseOrdersAction;
 use App\Actions\PurchaseOrders\ListBillablePurchaseOrderItemOptionsAction;
@@ -12,6 +13,7 @@ use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
+use App\Http\Controllers\Concerns\RespondsWithDocumentPdf;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\PurchaseOrders\ExportPurchaseOrderRequest;
 use App\Http\Requests\PurchaseOrders\IndexPurchaseOrderRequest;
@@ -25,6 +27,7 @@ use App\Models\PurchaseRequestItem;
 use App\Models\Supplier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 
 class PurchaseOrderController extends Controller
@@ -33,6 +36,7 @@ class PurchaseOrderController extends Controller
     use LoadsResourceRelations;
     use ResolvesBranchScope;
     use ResolvesCompanyScope;
+    use RespondsWithDocumentPdf;
     use StoresItemsInTransaction;
 
     public function index(IndexPurchaseOrderRequest $request, IndexPurchaseOrdersAction $action): JsonResponse
@@ -115,6 +119,13 @@ class PurchaseOrderController extends Controller
         $this->ensurePurchaseOrderInAllowedBranch($purchaseOrder, $this->resolveBranchScope(null));
 
         return $this->destroyModel($purchaseOrder);
+    }
+
+    public function pdf(Request $request, PurchaseOrder $purchaseOrder, ExportBusinessDocumentPdfAction $action): Response
+    {
+        $this->ensurePurchaseOrderInAllowedBranch($purchaseOrder, $this->resolveBranchScope(null));
+
+        return $this->documentPdfResponse($request, $action, $purchaseOrder, $purchaseOrder->po_number);
     }
 
     public function itemOptions(

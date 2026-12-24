@@ -9,6 +9,7 @@ use App\Actions\CustomerInvoices\ExportCustomerInvoicesAction;
 use App\Actions\CustomerInvoices\IndexCustomerInvoicesAction;
 use App\Actions\CustomerInvoices\SyncCustomerInvoiceItemsAction;
 use App\Actions\CustomerInvoices\SyncCustomerInvoiceTaxLinesAction;
+use App\Actions\DocumentPdf\ExportBusinessDocumentPdfAction;
 use App\Actions\Projects\ReleaseProjectMilestonesFromInvoiceAction;
 use App\Actions\SalesOrders\SyncSalesOrderBillingFromInvoiceAction;
 use App\DTOs\CustomerInvoices\UpdateCustomerInvoiceData;
@@ -17,6 +18,7 @@ use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
+use App\Http\Controllers\Concerns\RespondsWithDocumentPdf;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\CustomerInvoices\ExportCustomerInvoiceRequest;
 use App\Http\Requests\CustomerInvoices\IndexCustomerInvoiceRequest;
@@ -32,6 +34,8 @@ use App\Models\SalesOrderItem;
 use App\Models\TaxGroup;
 use App\Support\Validation\StrictPositiveInt;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -42,6 +46,7 @@ class CustomerInvoiceController extends Controller
     use LoadsResourceRelations;
     use ResolvesBranchScope;
     use ResolvesCompanyScope;
+    use RespondsWithDocumentPdf;
     use StoresItemsInTransaction;
 
     public function index(IndexCustomerInvoiceRequest $request, IndexCustomerInvoicesAction $action): JsonResponse
@@ -207,6 +212,13 @@ class CustomerInvoiceController extends Controller
             $customerInvoice,
             static fn () => $deleteDraft->execute($customerInvoice),
         );
+    }
+
+    public function pdf(Request $request, CustomerInvoice $customerInvoice, ExportBusinessDocumentPdfAction $action): Response
+    {
+        $this->abortUnlessBranchInScope($customerInvoice->branch_id);
+
+        return $this->documentPdfResponse($request, $action, $customerInvoice, $customerInvoice->invoice_number);
     }
 
     public function export(ExportCustomerInvoiceRequest $request, ExportCustomerInvoicesAction $action): JsonResponse

@@ -1,0 +1,96 @@
+import { useTranslation } from '@/contexts/i18n-context';
+import axios from '@/lib/axios';
+import { handleBlobApiError } from '@/utils/blobError';
+import { downloadBlob } from '@/utils/downloadBlob';
+import { useMutation } from '@tanstack/react-query';
+import { toast } from 'sonner';
+
+export type DocumentPdfResource =
+    | 'sales-quotations'
+    | 'sales-orders'
+    | 'customer-invoices'
+    | 'purchase-orders';
+
+interface UseDocumentPdfOptions {
+    resource: DocumentPdfResource;
+    ulid: string;
+    documentNumber?: string | null;
+}
+
+// Tab pratinjau butuh waktu untuk memuat blob sebelum URL-nya boleh dicabut.
+const PREVIEW_URL_LIFETIME_MS = 60_000;
+
+export function useDocumentPdf({
+    resource,
+    ulid,
+    documentNumber,
+}: Readonly<UseDocumentPdfOptions>) {
+    const { t } = useTranslation();
+    const endpoint = `/api/${resource}/${ulid}/pdf`;
+
+    // `networkMode: 'always'`: saat offline request langsung gagal, bukan ditahan
+    // sambil membiarkan tab pratinjau kosong.
+    const download = useMutation<void, Error, void>({
+        networkMode: 'always',
+        mutationFn: async () => {
+            const response = await axios.get<Blob>(endpoint, {
+                responseType: 'blob',
+            });
+            const basename = documentNumber
+                ? documentNumber.replace(/[^\w.-]/g, '-')
+                : `${resource}-${ulid}`;
+
+            downloadBlob(response.data, `${basename}.pdf`);
+        },
+        onError: (error) =>
+            handleBlobApiError(error, t('document_pdf.ui.download_failed')),
+    });
+
+    const preview = useMutation<void, Error, Window>({
+        networkMode: 'always',
+        mutationFn: async (tab) => {
+            const response = await axios.get<Blob>(endpoint, {
+                params: { inline: 1 },
+                responseType: 'blob',
+            });
+
+            if (tab.closed) return;
+
+            const url = window.URL.createObjectURL(
+                new Blob([response.data], { type: 'application/pdf' }),
+            );
+            tab.location.replace(url);
+            window.setTimeout(
+                () => window.URL.revokeObjectURL(url),
+                PREVIEW_URL_LIFETIME_MS,
+            );
+        },
+        onError: (error, tab) => {
+            tab.close();
+
+            return handleBlobApiError(error, t('document_pdf.ui.print_failed'));
+        },
+    });
+
+    // CSP (`frame-src 'none'`) memblokir iframe cetak, jadi PDF dibuka di tab baru.
+    // `window.open` harus sinkron di dalam klik; setelah `await` popup diblokir.
+    const openPrintPreview = () => {
+        const tab = window.open('', '_blank');
+
+        if (!tab) {
+            toast.error(t('document_pdf.ui.popup_blocked'));
+
+            return;
+        }
+
+        tab.opener = null;
+        preview.mutate(tab);
+    };
+
+    return {
+        download: () => download.mutate(),
+        isDownloading: download.isPending,
+        openPrintPreview,
+        isPreparingPrint: preview.isPending,
+    };
+}

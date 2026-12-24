@@ -109,6 +109,15 @@ Cancelled         Overdue (jika melewati due date)
 - **Hapus hanya untuk Draf.** Faktur yang sudah dikirim atau memiliki jurnal tidak dapat dihapus;
   gunakan pembatalan agar jurnal pembalik tercatat.
 
+### Unduh PDF dan Cetak Faktur
+
+Buka detail faktur lewat aksi **Lihat**, lalu klik **Unduh PDF** untuk menyimpan berkas, atau **Cetak** untuk membuka PDF di tab
+baru dan mencetaknya dari penampil PDF browser. Izinkan pop-up bila browser memblokirnya.
+
+- Kop dokumen memakai nama, logo, dan NPWP perusahaan penerbit. Bila logo belum diunggah, tampil inisial perusahaan.
+- Alamat, telepon, dan email di **Pengaturan** hanya dipakai untuk perusahaan default. Perusahaan lain memakai alamat pajak cabangnya.
+- Bahasa dokumen mengikuti bahasa tampilan Anda saat itu.
+
 ### Ekspor Faktur Pelanggan
 
 Tombol **Ekspor** mengunduh data sesuai filter aktif dalam format Excel (`.xlsx`) atau CSV. Kolom

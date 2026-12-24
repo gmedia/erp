@@ -101,6 +101,17 @@ Barang yang diterima dari PO dicatat di modul Penerimaan Barang. GR akan otomati
 
 Klik tombol **Ekspor** untuk mengunduh data PO ke Excel.
 
+## 7. Unduh PDF dan Cetak
+
+Buka detail PO lewat aksi **Lihat**, lalu pilih:
+
+- **Unduh PDF** untuk menyimpan PO sebagai berkas PDF bernama sesuai nomor PO.
+- **Cetak** untuk membuka PDF di tab baru, lalu cetak dari penampil PDF browser. Izinkan pop-up bila browser memblokirnya.
+
+- Kop dokumen memakai nama, logo, dan NPWP perusahaan penerbit. Bila logo belum diunggah, tampil inisial perusahaan.
+- Alamat, telepon, dan email di **Pengaturan** hanya dipakai untuk perusahaan default. Perusahaan lain memakai alamat pajak cabangnya.
+- Bahasa dokumen mengikuti bahasa tampilan Anda saat itu.
+
 ## FAQ
 
 **Q: Apakah PO yang sudah diterima masih bisa diubah?**
