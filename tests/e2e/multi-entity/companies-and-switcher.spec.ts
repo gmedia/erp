@@ -261,11 +261,11 @@ test.describe('Perusahaan & pemilih entitas', () => {
         await dialog
             .locator('input[name="acquisition_exchange_rate"]')
             .fill('15500');
-        await expect(
-            dialog.getByRole('button', {
-                name: /Pilih berkas|Unggah|Pilih/i,
-            }),
-        ).toBeVisible();
+        for (const name of ['Pilih berkas', 'Unggah tanda tangan']) {
+            await expect(
+                dialog.getByRole('button', { name, exact: true }),
+            ).toBeVisible();
+        }
 
         const created = page.waitForResponse(
             (r) =>

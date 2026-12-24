@@ -6,6 +6,7 @@ use App\Actions\Uploads\PromoteChunkedUploadAction;
 use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
+use App\Http\Requests\Companies\AbstractCompanyRequest;
 use App\Http\Requests\Companies\IndexCompanyRequest;
 use App\Http\Requests\Companies\StoreCompanyRequest;
 use App\Http\Requests\Companies\UpdateCompanyRequest;
@@ -66,7 +67,8 @@ use Throwable;
  *
  * Perusahaan bersifat global (tanpa cabang), sehingga tidak ada branch scoping. Akses dijaga
  * permission `company*`; tanpa `view_all_companies` pengguna hanya melihat dan mengubah perusahaannya
- * sendiri (#1944). Logo diunggah via token chunk upload (purpose `company_entity_logo`).
+ * sendiri (#1944). Logo dan gambar tanda tangan PDF diunggah via token chunk upload (purpose `company_entity_logo`
+ * dan `company_signature`).
  */
 class CompanyController extends Controller
 {
@@ -76,6 +78,9 @@ class CompanyController extends Controller
 
     /** Menentukan struktur grup: hanya boleh diganti pemegang `view_all_companies`. */
     private const GROUP_STRUCTURE_FIELDS = ['is_default', 'parent_company_id'];
+
+    /** Input berkas: diolah `applyImages()`, bukan kolom tabel. */
+    private const IMAGE_INPUTS = ['logo_upload_id', 'pdf_signature_upload_id', 'clear_pdf_signature'];
 
     public function __construct(
         private readonly PromoteChunkedUploadAction $promote,
@@ -117,16 +122,10 @@ class CompanyController extends Controller
     public function store(StoreCompanyRequest $request): JsonResponse
     {
         $validated = $request->validated();
-        $logoUploadId = $validated['logo_upload_id'] ?? null;
-        unset($validated['logo_upload_id']);
 
-        $company = $this->persistWithLogo(function () use ($validated, $logoUploadId): Company {
-            $company = new Company($validated);
-
-            if (is_string($logoUploadId) && $logoUploadId !== '') {
-                $company->logo_path = $this->promoteLogo($logoUploadId);
-            }
-
+        $company = DB::transaction(function () use ($validated): Company {
+            $company = new Company(Arr::except($validated, self::IMAGE_INPUTS));
+            $this->applyImages($company, $validated);
             $company->save();
 
             if ($company->is_default) {
@@ -153,20 +152,17 @@ class CompanyController extends Controller
     public function update(UpdateCompanyRequest $request, Company $company): JsonResponse
     {
         $validated = $request->validated();
-        $logoUploadId = $validated['logo_upload_id'] ?? null;
-        unset($validated['logo_upload_id']);
 
         if ($this->scopeCompanyId($request) !== null) {
             // Nilainya sudah dipastikan tidak berubah; jangan menimpa perubahan admin yang terjadi bersamaan.
             $validated = Arr::except($validated, self::GROUP_STRUCTURE_FIELDS);
         }
 
-        $previousLogo = null;
-        $newLogo = null;
+        $replacedImages = [];
 
-        $company = $this->persistWithLogo(function () use ($company, $validated, $logoUploadId, &$previousLogo, &$newLogo): Company {
+        $company = DB::transaction(function () use ($company, $validated, &$replacedImages): Company {
             $company = $this->lockCompanies($company);
-            $previousLogo = $company->logo_path;
+            $previousImages = $this->storedImages($company);
 
             $parentId = $validated['parent_company_id'] ?? null;
 
@@ -177,14 +173,10 @@ class CompanyController extends Controller
                 ]);
             }
 
-            $company->fill($validated);
-
-            if (is_string($logoUploadId) && $logoUploadId !== '') {
-                $newLogo = $this->promoteLogo($logoUploadId);
-                $company->logo_path = $newLogo;
-            }
-
+            $company->fill(Arr::except($validated, self::IMAGE_INPUTS));
+            $this->applyImages($company, $validated);
             $company->save();
+            $replacedImages = array_diff($previousImages, $this->storedImages($company));
 
             if ($company->is_default) {
                 $this->demoteOtherDefaults($company);
@@ -193,29 +185,27 @@ class CompanyController extends Controller
             return $company;
         });
 
-        if ($newLogo !== null) {
-            $this->deleteStoredLogo($previousLogo, $newLogo);
-        }
+        $this->deleteStoredImages($replacedImages);
 
         return (new CompanyResource($this->loadRelations($company)))->response();
     }
 
     public function destroy(Company $company): JsonResponse
     {
-        $logoPath = null;
+        $images = [];
 
-        $response = DB::transaction(function () use ($company, &$logoPath): JsonResponse {
+        $response = DB::transaction(function () use ($company, &$images): JsonResponse {
             // Lock baris agar insert employments/cabang bersamaan menunggu (FK mengambil shared lock).
             $locked = Company::query()->lockForUpdate()->findOrFail($company->id);
 
             $this->guardDeletable($locked);
 
-            $logoPath = $locked->logo_path;
+            $images = $this->storedImages($locked);
 
             return $this->destroyModel($locked);
         });
 
-        $this->deleteStoredLogo($logoPath);
+        $this->deleteStoredImages($images);
 
         return $response;
     }
@@ -478,17 +468,41 @@ class CompanyController extends Controller
     }
 
     /**
-     * Promosikan token logo. Token yang sudah dipakai bersamaan (race) menghasilkan RuntimeException
-     * dari action; dipetakan ke 422, bukan 500.
+     * Pasang logo dan gambar tanda tangan dari token unggahan. Wajib dipanggil di dalam transaksi: rollback
+     * mengembalikan berkas yang sudah dipromosikan ke temp.
+     *
+     * @param  array<string, mixed>  $validated
      */
-    private function promoteLogo(string $uploadId): string
+    private function applyImages(Company $company, array $validated): void
+    {
+        $logoUploadId = $validated['logo_upload_id'] ?? null;
+        $signatureUploadId = $validated['pdf_signature_upload_id'] ?? null;
+
+        if (is_string($logoUploadId) && $logoUploadId !== '') {
+            $company->logo_path = $this->promoteImage($logoUploadId, AbstractCompanyRequest::LOGO_PURPOSE)
+                ?? throw ApiErrorException::translated(422, 'company.logo_upload_failed', 'company.logo_upload_failed');
+        }
+
+        if (is_string($signatureUploadId) && $signatureUploadId !== '') {
+            $company->pdf_signature_path = $this->promoteImage($signatureUploadId, AbstractCompanyRequest::SIGNATURE_PURPOSE)
+                ?? throw ApiErrorException::translated(422, 'company.signature_upload_failed', 'company.signature_upload_failed');
+        } elseif ((bool) ($validated['clear_pdf_signature'] ?? false)) {
+            $company->pdf_signature_path = null;
+        }
+    }
+
+    /**
+     * Promosikan token gambar. Token yang sudah dipakai bersamaan (race) menghasilkan RuntimeException dari action;
+     * hasilnya null agar pemanggil menjawab 422, bukan 500.
+     */
+    private function promoteImage(string $uploadId, string $purpose): ?string
     {
         try {
-            $path = $this->promote->execute($uploadId, 'company_entity_logo');
+            $path = $this->promote->execute($uploadId, $purpose);
         } catch (RuntimeException $exception) {
             report($exception);
 
-            throw ApiErrorException::translated(422, 'company.logo_upload_failed', 'company.logo_upload_failed');
+            return null;
         }
 
         $this->markSvgContentType($path);
@@ -511,15 +525,6 @@ class CompanyController extends Controller
     }
 
     /**
-     * @param  callable(): Company  $callback
-     */
-    private function persistWithLogo(callable $callback): Company
-    {
-        // Token dipromosikan DI DALAM transaksi: rollback mengembalikan berkas ke temp.
-        return DB::transaction($callback);
-    }
-
-    /**
      * Hanya satu perusahaan default pada satu waktu.
      */
     private function demoteOtherDefaults(Company $company): void
@@ -536,16 +541,25 @@ class CompanyController extends Controller
             ->loadCount(['branches', 'subsidiaries']);
     }
 
-    private function deleteStoredLogo(?string $path, ?string $keepPath = null): void
+    /**
+     * @return list<string>
+     */
+    private function storedImages(Company $company): array
     {
-        if ($path === null || $path === '' || $path === $keepPath) {
-            return;
-        }
+        return array_values(array_filter([$company->logo_path, $company->pdf_signature_path]));
+    }
 
-        try {
-            BrandingStorage::deleteIfExists($path);
-        } catch (Throwable $exception) {
-            report($exception);
+    /**
+     * @param  array<int, string>  $paths
+     */
+    private function deleteStoredImages(array $paths): void
+    {
+        foreach ($paths as $path) {
+            try {
+                BrandingStorage::deleteIfExists($path);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
         }
     }
 

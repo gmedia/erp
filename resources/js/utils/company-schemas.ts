@@ -2,6 +2,10 @@ import { z } from 'zod';
 
 import { CONSOLIDATION_METHODS } from '@/types/company';
 
+/** Dicetak sebagai teks di kop PDF, jadi skema `http(s)://` opsional. */
+const WEBSITE_PATTERN =
+    /^(?:https?:\/\/)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d{1,5})?(?:\/\S*)?$/i;
+
 /** Sinkron dengan `AbstractCompanyRequest` (T4D-PR1): kolom desimal berupa string polos. */
 export const companyFormSchema = z.object({
     code: z
@@ -45,6 +49,26 @@ export const companyFormSchema = z.object({
     is_active: z.boolean(),
     portal_enabled: z.boolean(),
     logo_upload_id: z.string(),
+    address: z.string().trim().max(1000),
+    phone: z.string().trim().max(50),
+    email: z
+        .string()
+        .trim()
+        .max(255)
+        .refine((value) => value === '' || z.email().safeParse(value).success, {
+            message: 'validation.company.email_format',
+        }),
+    website: z
+        .string()
+        .trim()
+        .max(255)
+        .refine((value) => value === '' || WEBSITE_PATTERN.test(value), {
+            message: 'validation.company.website_format',
+        }),
+    pdf_signer_name: z.string().trim().max(255),
+    pdf_signer_title: z.string().trim().max(255),
+    pdf_signature_upload_id: z.string(),
+    clear_pdf_signature: z.boolean(),
 });
 
 export type CompanyFormData = z.infer<typeof companyFormSchema>;

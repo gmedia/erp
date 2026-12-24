@@ -48,6 +48,7 @@
     "document_pdf.label.valid_until": "Berlaku Sampai",
     "document_pdf.label.vehicle_number": "Nomor Kendaraan",
     "document_pdf.label.warehouse": "Gudang",
+    "document_pdf.label.website": "Situs Web",
     "document_pdf.party.ar_receipt": "Diterima Dari",
     "document_pdf.party.customer_invoice": "Ditagihkan Kepada",
     "document_pdf.party.delivery_order": "Pelanggan",

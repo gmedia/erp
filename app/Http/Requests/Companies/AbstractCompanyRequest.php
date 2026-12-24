@@ -17,11 +17,17 @@ use Illuminate\Validation\Validator;
  * - `bail` sebelum setiap aturan DB (`exists`/`unique`) agar input array/bool tidak pernah 500.
  * - Desimal ditolak bila berupa notasi ilmiah (`1e5`) atau melebihi presisi kolom (regex ketat).
  * - Kolom NOT NULL ber-default memakai `sometimes` + `required` (null eksplisit ditolak).
- * - Logo diunggah via token chunk upload (`UploadTokenRule`), dipromosikan di dalam transaksi controller.
+ * - Logo dan gambar tanda tangan diunggah via token chunk upload (`UploadTokenRule`), dipromosikan di dalam transaksi
+ *   controller. `clear_pdf_signature` menghapus gambar tersimpan; token baru menang bila keduanya dikirim.
  */
 abstract class AbstractCompanyRequest extends AuthorizedFormRequest
 {
     public const LOGO_PURPOSE = 'company_entity_logo';
+
+    public const SIGNATURE_PURPOSE = 'company_signature';
+
+    /** Dicetak sebagai teks di kop PDF, jadi skema `http(s)://` opsional. */
+    private const WEBSITE_PATTERN = '/\A(?:https?:\/\/)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d{1,5})?(?:\/\S*)?\z/i';
 
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
@@ -49,6 +55,14 @@ abstract class AbstractCompanyRequest extends AuthorizedFormRequest
             'is_active' => ['sometimes', 'required', 'boolean'],
             'portal_enabled' => ['sometimes', 'required', 'boolean'],
             'logo_upload_id' => ['nullable', 'bail', new UploadTokenRule(self::LOGO_PURPOSE), SafeSvgRule::forUploadToken()],
+            'address' => ['nullable', 'bail', 'string', 'max:1000'],
+            'phone' => ['nullable', 'bail', 'string', 'max:50'],
+            'email' => ['nullable', 'bail', 'string', 'email', 'max:255'],
+            'website' => ['nullable', 'bail', 'string', 'max:255', 'regex:' . self::WEBSITE_PATTERN],
+            'pdf_signer_name' => ['nullable', 'bail', 'string', 'max:255'],
+            'pdf_signer_title' => ['nullable', 'bail', 'string', 'max:255'],
+            'pdf_signature_upload_id' => ['nullable', 'bail', new UploadTokenRule(self::SIGNATURE_PURPOSE), SafeSvgRule::forUploadToken()],
+            'clear_pdf_signature' => ['sometimes', 'required', 'boolean'],
         ];
     }
 
@@ -60,6 +74,7 @@ abstract class AbstractCompanyRequest extends AuthorizedFormRequest
         return [
             'ownership_percentage.regex' => __('company.invalid_decimal'),
             'acquisition_exchange_rate.regex' => __('company.invalid_decimal'),
+            'website.regex' => __('company.invalid_website'),
         ];
     }
 

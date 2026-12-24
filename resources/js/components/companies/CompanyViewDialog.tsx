@@ -106,6 +106,26 @@ export const CompanyViewDialog = memo<CompanyViewDialogProps>(
                                 : 'status_inactive',
                         )}
                     />
+                    <ViewField label={field('address')} value={item.address} />
+                    <ViewField label={field('phone')} value={item.phone} />
+                    <ViewField label={field('email')} value={item.email} />
+                    <ViewField label={field('website')} value={item.website} />
+                    <ViewField
+                        label={field('pdf_signer_name')}
+                        value={item.pdf_signer_name}
+                    />
+                    <ViewField
+                        label={field('pdf_signer_title')}
+                        value={item.pdf_signer_title}
+                    />
+                    <ViewField
+                        label={field('signature')}
+                        value={page(
+                            item.has_pdf_signature
+                                ? 'signature_attached'
+                                : 'signature_missing',
+                        )}
+                    />
                     <ViewField
                         label={page('branches_count')}
                         value={String(item.branches_count ?? 0)}

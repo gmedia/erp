@@ -37,11 +37,14 @@ Setiap kelompok disimpan terpisah. Periksa kelompok yang benar sebelum menekan t
 | Kolom | Keterangan |
 |---|---|
 | **Company Name** | Nama perusahaan yang tampil di header, dokumen, dan email. |
-| **Company Address** | Alamat yang dicetak pada faktur dan pesanan pembelian. |
-| **Company Phone** | Nomor kontak utama perusahaan. |
-| **Company Email** | Email kontak utama; harus berformat email yang valid. |
+| **Company Address** | Alamat di kop dokumen PDF perusahaan utama (default), dipakai bila alamat di master perusahaannya kosong. |
+| **Company Phone** | Nomor kontak utama; aturannya di kop PDF sama dengan alamat. |
+| **Company Email** | Email kontak utama; harus berformat email yang valid. Aturannya di kop PDF sama dengan alamat. |
 | **Company Logo (SVG)** | Logo berformat SVG. Pratinjau logo saat ini tampil di atas tombol unggah. |
 | **Warna Tema** | Pilihan warna aksen utama: Netral, Biru, Hijau, Merah Marun, Oranye, Ungu, atau Tosca. |
+
+Kontak ini tidak pernah tercetak di dokumen perusahaan lain. Kontak dan penanda tangan per perusahaan diatur di menu
+**Perusahaan**; lihat [Panduan Multi-Entitas](user-guide-multi-entity-consolidation.md).
 
 Logo yang diunggah harus berupa SVG dan maksimal 2 MB. Bila unggahan logo gagal, tidak ada
 pengaturan lain yang disimpan. Bila logo dikosongkan, aplikasi memakai logo default.
