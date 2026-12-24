@@ -6,6 +6,7 @@ use App\Actions\PaymentGateway\CancelActivePaymentIntentsAction;
 use App\Models\Concerns\AssignsCompanyId;
 use App\Models\Concerns\BuildsAttributeCasts;
 use App\Models\Concerns\HasCustomerRelation;
+use App\Models\Concerns\HasDocumentAttachment;
 use App\Models\Concerns\HasPublicUlid;
 use App\Models\Concerns\LogsFinancialActivity;
 use App\Observers\CustomerInvoiceSubscriptionObserver;
@@ -50,6 +51,8 @@ use Illuminate\Support\Facades\DB;
  * @property string $status
  * @property bool $is_opening_balance
  * @property string|null $notes
+ * @property string|null $attachment_path
+ * @property string|null $attachment_original_name
  * @property int|null $journal_entry_id
  * @property int|null $created_by
  * @property int|null $sent_by
@@ -114,7 +117,9 @@ use Illuminate\Support\Facades\DB;
 class CustomerInvoice extends Model
 {
     /** @use HasFactory<CustomerInvoiceFactory> */
-    use AssignsCompanyId, BuildsAttributeCasts, HasCustomerRelation, HasFactory, HasPublicUlid, LogsFinancialActivity;
+    use AssignsCompanyId, BuildsAttributeCasts, HasCustomerRelation, HasDocumentAttachment, HasFactory, HasPublicUlid, LogsFinancialActivity;
+
+    public const ATTACHMENT_PURPOSE = 'customer_invoice_attachment';
 
     /**
      * The attributes that are mass assignable.

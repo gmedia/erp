@@ -54,6 +54,7 @@ Files are in `common/` unless a path is given (paths start at `resources/js/`), 
 | Dialog: Excel import              | `ImportDialog`                                                 | Chunked upload, CSV or server `template`, row errors; set `permission`                             |
 | Status: badge                     | `StatusBadgeLabel`                                             | New status: add it to the `switch` and to `STATUS_TRANSLATION_KEYS` in `lib/status-badge.ts`       |
 | Upload: file, photo               | `ChunkedFileInput`                                             | Wraps `useChunkedUpload`; submit `uploadId` as `upload_id`, pass the result back as `value`        |
+| Upload: attachment of a document  | `DocumentAttachmentSection`                                    | View modal section with attach, replace, download and remove; register the resource in `RESOURCES` |
 | Dashboard: page                   | `DashboardPageShell`                                           | Header, refresh button, error banner; loading state is up to the page                              |
 | Dashboard: figure                 | `KpiCard`                                                      | Needs `icon`, `iconColor` and a ready `formattedValue`                                             |
 

@@ -7,7 +7,9 @@ use App\Actions\JournalEntries\ExportJournalEntriesAction;
 use App\Actions\JournalEntries\IndexJournalEntriesAction;
 use App\Actions\JournalEntries\ReverseJournalEntryAction;
 use App\Actions\JournalEntries\UpdateJournalEntryAction;
+use App\Actions\Uploads\SetDocumentAttachmentAction;
 use App\Exceptions\ApiErrorException;
+use App\Http\Controllers\Concerns\ManagesDocumentAttachment;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\JournalEntries\IndexJournalEntryRequest;
@@ -17,11 +19,16 @@ use App\Http\Requests\JournalEntries\UpdateJournalEntryRequest;
 use App\Http\Resources\JournalEntries\JournalEntryCollection;
 use App\Http\Resources\JournalEntries\JournalEntryResource;
 use App\Models\JournalEntry;
+use App\Support\Database\TransactionRetrier;
+use Closure;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class JournalEntryController extends Controller
 {
+    use ManagesDocumentAttachment;
     use ResolvesBranchScope;
     use ResolvesCompanyScope;
 
@@ -48,7 +55,11 @@ class JournalEntryController extends Controller
 
         $data['company_id'] = $this->activeCompanyId($request);
         // Tag proyek wajib satu cabang dengan operator yang dibatasi cabang (null = view_all_branches/tanpa cabang).
-        $journalEntry = $action->execute($data, projectBranchId: $this->resolveBranchScope(null));
+        $projectBranchId = $this->resolveBranchScope(null);
+        $journalEntry = $this->saveWithAttachment(
+            $data['attachment_upload_id'] ?? null,
+            static fn (): JournalEntry => $action->execute($data, projectBranchId: $projectBranchId),
+        );
 
         return (new JournalEntryResource($journalEntry))
             ->response()
@@ -69,7 +80,12 @@ class JournalEntryController extends Controller
     ): JsonResponse {
         $this->abortUnlessBranchInScope($journalEntry->branch_id);
 
-        $journalEntry = $action->execute($journalEntry, $request->validated(), $this->resolveBranchScope(null));
+        $data = $request->validated();
+        $projectBranchId = $this->resolveBranchScope(null);
+        $journalEntry = $this->saveWithAttachment(
+            $data['attachment_upload_id'] ?? null,
+            static fn (): JournalEntry => $action->execute($journalEntry, $data, $projectBranchId),
+        );
 
         return (new JournalEntryResource($journalEntry))->response();
     }
@@ -117,9 +133,40 @@ class JournalEntryController extends Controller
             ->setStatusCode(201);
     }
 
+    public function storeAttachment(Request $request, JournalEntry $journalEntry): JsonResponse
+    {
+        return $this->storeDocumentAttachment($request, $journalEntry);
+    }
+
+    public function downloadAttachment(JournalEntry $journalEntry): StreamedResponse
+    {
+        return $this->downloadDocumentAttachment($journalEntry);
+    }
+
+    public function destroyAttachment(JournalEntry $journalEntry): JsonResponse
+    {
+        return $this->destroyDocumentAttachment($journalEntry);
+    }
+
     public function export(IndexJournalEntryRequest $request, ExportJournalEntriesAction $action): JsonResponse
     {
         return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
+    }
+
+    /**
+     * Jurnal dan lampirannya disimpan dalam satu transaksi: jurnal yang ditolak tidak menghabiskan token unggahan.
+     *
+     * @param  Closure(): JournalEntry  $save
+     */
+    private function saveWithAttachment(?string $uploadId, Closure $save): JournalEntry
+    {
+        if ($uploadId === null) {
+            return $save();
+        }
+
+        return TransactionRetrier::run(
+            static fn (): JournalEntry => app(SetDocumentAttachmentAction::class)->execute($save(), $uploadId),
+        );
     }
 
     private function loadDetail(JournalEntry $journalEntry): JournalEntry

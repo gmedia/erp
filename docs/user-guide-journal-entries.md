@@ -27,6 +27,7 @@ Setiap entri jurnal memiliki:
 | Lihat Rincian | Klik ikon mata pada baris | Dialog rincian jurnal lengkap |
 | Ubah | Klik ikon pensil pada baris (hanya status Draf) | Formulir ubah jurnal |
 | Hapus | Klik ikon sampah pada baris (hanya status Draf) | Hapus jurnal |
+| Lampiran | Bagian "Lampiran" di dialog rincian | Memasang, mengganti, mengunduh, atau menghapus bukti pendukung |
 | Balik Jurnal | Tombol "Balik Jurnal" di dialog rincian (hanya jurnal manual berstatus Diposting) | Memposting jurnal pembalik |
 | Ekspor | Tombol "Ekspor" di bilah alat | Ekspor ke Excel |
 
@@ -140,6 +141,19 @@ Dialog rincian menampilkan:
 - **Bagian Bawah**: Total Debit dan Total Credit
 
 Jurnal yang sudah dibalik menampilkan nomor jurnal pembaliknya. Jurnal pembalik menampilkan nomor jurnal asalnya.
+
+### 3.3 Lampiran
+
+Setiap jurnal bisa memiliki satu lampiran, misalnya bukti transfer atau memo yang sudah ditandatangani. Lampiran bisa diubah pada status apa pun, termasuk Diposting. Nilai, baris, dan status jurnal tidak berubah.
+
+1. Buka rincian jurnal, lalu klik **Pilih Berkas** di bagian **Lampiran**
+2. Tunggu sampai unggahan selesai, lalu klik **Simpan Lampiran**
+
+Yang perlu diketahui:
+- Berkas yang diterima: PDF, JPG, PNG, atau WebP, maksimal 10 MB
+- Memasang, mengganti, dan menghapus lampiran memerlukan izin `journal_entry.edit`. Pengguna lain yang bisa melihat jurnal tetap bisa mengunduhnya
+- **Ganti Lampiran** dan **Hapus Lampiran** menghapus berkas lama secara permanen. Riwayat perubahan mencatat nama berkas dan pelakunya
+- Menghapus jurnal Draf juga menghapus lampirannya
 
 ---
 

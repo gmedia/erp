@@ -1,3 +1,5 @@
+import type { DocumentAttachment } from './document-attachment';
+
 export interface JournalEntryLine {
     id?: number;
     account_id: number;
@@ -19,7 +21,7 @@ export interface JournalEntryLink {
     entry_date: string;
 }
 
-export interface JournalEntry {
+export interface JournalEntry extends DocumentAttachment {
     id: number;
     ulid: string;
     entry_number: string;

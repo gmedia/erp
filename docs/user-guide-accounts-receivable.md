@@ -120,6 +120,17 @@ baru dan mencetaknya dari penampil PDF browser. Izinkan pop-up bila browser memb
 - Alamat, telepon, dan email di **Pengaturan** hanya dipakai untuk perusahaan default. Perusahaan lain memakai alamat pajak cabangnya.
 - Bahasa dokumen mengikuti bahasa tampilan Anda saat itu.
 
+### Lampiran Faktur
+
+Setiap faktur bisa memiliki satu lampiran, misalnya faktur pajak atau bukti transfer. Buka detail faktur, klik **Pilih Berkas** di bagian
+**Lampiran**, tunggu unggahan selesai, lalu klik **Simpan Lampiran**. Lampiran bisa diubah pada status apa pun, termasuk Terkirim dan Dibayar.
+Nilai, item, status, dan jurnal faktur tidak berubah.
+
+- Berkas yang diterima: PDF, JPG, PNG, atau WebP, maksimal 10 MB.
+- Memasang, mengganti, dan menghapus lampiran memerlukan izin `customer_invoice.edit`. Pengguna lain yang bisa melihat faktur tetap bisa mengunduhnya.
+- **Ganti Lampiran** dan **Hapus Lampiran** menghapus berkas lama secara permanen. Log audit mencatat nama berkas dan pelakunya.
+- Lampiran tidak ikut terkirim lewat **Kirim Email** dan tidak tampil di PDF faktur.
+
 ### Kirim Faktur lewat Email
 
 Klik **Kirim Email** di detail faktur untuk mengirim PDF-nya ke pelanggan. Tombol ini membutuhkan izin `customer_invoice.edit`. Penerima terisi

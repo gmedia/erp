@@ -1,0 +1,22 @@
+{
+    "document_attachment.not_found": "Dokumen ini tidak memiliki lampiran.",
+    "document_attachment.ui.choose": "Pilih Berkas",
+    "document_attachment.ui.choose_replacement": "Pilih Berkas Pengganti",
+    "document_attachment.ui.download": "Unduh Lampiran",
+    "document_attachment.ui.download_failed": "Lampiran gagal diunduh. Coba lagi.",
+    "document_attachment.ui.empty": "Belum ada lampiran.",
+    "document_attachment.ui.hint": "PDF, JPG, PNG, atau WebP, maksimal 10 MB. Nilai dan status dokumen tidak berubah.",
+    "document_attachment.ui.remove": "Hapus Lampiran",
+    "document_attachment.ui.remove_description": "{name} akan dihapus permanen. Tindakan ini tidak dapat dibatalkan.",
+    "document_attachment.ui.remove_failed": "Lampiran gagal dihapus. Coba lagi.",
+    "document_attachment.ui.remove_title": "Hapus lampiran ini?",
+    "document_attachment.ui.removed": "Lampiran dihapus.",
+    "document_attachment.ui.replace": "Ganti Lampiran",
+    "document_attachment.ui.save": "Simpan Lampiran",
+    "document_attachment.ui.save_failed": "Lampiran gagal disimpan. Coba lagi.",
+    "document_attachment.ui.saved": "Lampiran disimpan.",
+    "document_attachment.ui.title": "Lampiran",
+    "filter.audit_event_attachment_added": "Lampiran ditambahkan",
+    "filter.audit_event_attachment_removed": "Lampiran dihapus",
+    "filter.audit_event_attachment_replaced": "Lampiran diganti"
+}

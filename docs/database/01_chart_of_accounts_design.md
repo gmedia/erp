@@ -248,6 +248,8 @@ Menyimpan header jurnal umum. Bekerja berpasangan dengan `journal_entry_lines` (
 | `entry_date` | Date | Tanggal transaksi (bukan tanggal input) |
 | `reference` | String | Nomor bukti eksternal (nullable) |
 | `description` | String | Deskripsi transaksi |
+| `attachment_path` | String | Path lampiran di disk privat (nullable, tidak pernah dikirim ke klien) |
+| `attachment_original_name` | String | Nama asli lampiran (nullable) |
 | `status` | Enum | `draft`, `posted`, `void` |
 | `created_by` | BigInt | FK -> `users` (pembuat jurnal) |
 | `posted_by` | BigInt | FK -> `users` (nullable, yang memposting) |

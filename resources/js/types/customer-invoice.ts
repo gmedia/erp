@@ -1,3 +1,4 @@
+import type { DocumentAttachment } from './document-attachment';
 import { BaseEntity, DocumentParty, SimpleEntity } from './entity';
 
 export type CustomerInvoiceStatus =
@@ -26,7 +27,7 @@ export interface CustomerInvoiceItem {
     notes?: string | null;
 }
 
-export interface CustomerInvoice extends BaseEntity {
+export interface CustomerInvoice extends BaseEntity, DocumentAttachment {
     ulid: string;
     invoice_number: string | null;
     customer: DocumentParty | null;

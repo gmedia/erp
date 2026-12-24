@@ -1,3 +1,4 @@
+import { DocumentAttachmentSection } from '@/components/common/DocumentAttachmentSection';
 import { StatusText } from '@/components/common/StatusBadgeLabel';
 import { ViewModalShell } from '@/components/common/ViewModalShell';
 import { JournalEntryAuditHistory } from '@/components/journal-entries/JournalEntryAuditHistory';
@@ -217,6 +218,13 @@ export function JournalEntryViewModal({
                             </TableFooter>
                         </Table>
                     </div>
+
+                    <DocumentAttachmentSection
+                        key={entry.ulid}
+                        resource="journal-entries"
+                        ulid={entry.ulid}
+                        record={entry}
+                    />
 
                     <div className="space-y-2">
                         <p className="text-sm font-medium text-muted-foreground">
