@@ -1,0 +1,16 @@
+{
+    "journal_entry.already_reversed": "Jurnal ini sudah dibalik dengan :number.",
+    "journal_entry.not_manual": "Hanya jurnal manual yang bisa dibalik di sini. Balik jurnal ini dari dokumen sumbernya.",
+    "journal_entry.not_posted": "Hanya jurnal yang sudah diposting yang bisa dibalik.",
+    "journal_entry.reversal_not_reversible": "Jurnal pembalik tidak bisa dibalik lagi. Buat jurnal baru sebagai gantinya.",
+    "page.journal_entries.reverse.action": "Balik Jurnal",
+    "page.journal_entries.reverse.date": "Tanggal Pembalik (opsional)",
+    "page.journal_entries.reverse.description": "Sistem akan memposting jurnal baru dengan debit dan kredit yang ditukar di setiap baris. {number} sendiri tidak berubah. Tindakan ini tidak dapat dibatalkan.",
+    "page.journal_entries.reverse.failed": "Gagal membalik jurnal.",
+    "page.journal_entries.reverse.reason": "Alasan (opsional)",
+    "page.journal_entries.reverse.reason_placeholder": "mis. Salah memilih akun",
+    "page.journal_entries.reverse.reversed_by": "Dibalik dengan",
+    "page.journal_entries.reverse.reverses": "Pembalik dari",
+    "page.journal_entries.reverse.success": "Jurnal pembalik {number} sudah diposting.",
+    "page.journal_entries.reverse.title": "Balik Jurnal"
+}

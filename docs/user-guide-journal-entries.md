@@ -27,9 +27,10 @@ Setiap entri jurnal memiliki:
 | Lihat Rincian | Klik ikon mata pada baris | Dialog rincian jurnal lengkap |
 | Ubah | Klik ikon pensil pada baris (hanya status Draf) | Formulir ubah jurnal |
 | Hapus | Klik ikon sampah pada baris (hanya status Draf) | Hapus jurnal |
+| Balik Jurnal | Tombol "Balik Jurnal" di dialog rincian (hanya jurnal manual berstatus Diposting) | Memposting jurnal pembalik |
 | Ekspor | Tombol "Ekspor" di bilah alat | Ekspor ke Excel |
 
-**Izin Akses**: Diperlukan izin akses `journal_entry` untuk mengakses modul ini.
+**Izin Akses**: Diperlukan izin akses `journal_entry` untuk mengakses modul ini. Membalik jurnal juga memerlukan `posting_journal.edit`, izin yang sama dengan memposting jurnal.
 
 **Cabang**: Pengguna yang tercatat di satu cabang hanya melihat jurnal cabangnya, dan jurnal barunya selalu masuk ke cabang itu. Jurnal tanpa cabang berlaku untuk seluruh perusahaan, jadi tidak tampil baginya. Pemegang izin `view_all_branches` dan pengguna tanpa cabang melihat semua cabang di perusahaannya.
 
@@ -138,6 +139,8 @@ Dialog rincian menampilkan:
   - Memo
 - **Bagian Bawah**: Total Debit dan Total Credit
 
+Jurnal yang sudah dibalik menampilkan nomor jurnal pembaliknya. Jurnal pembalik menampilkan nomor jurnal asalnya.
+
 ---
 
 ## 4. Mengubah Entri Jurnal
@@ -187,8 +190,21 @@ Jurnal hanya dapat dihapus jika status masih **Draf**. Jurnal dengan status **Di
 - Tidak dapat diubah atau dihapus
 - Sudah mempengaruhi laporan keuangan
 - Sudah tercatat di buku besar dan neraca saldo
+- Dikoreksi dengan jurnal pembalik, lihat bagian 6.3
 
 > **Catatan**: Proses posting dilakukan melalui alur kerja terpisah atau otomatis tergantung konfigurasi sistem.
+
+### 6.3 Membalik Jurnal yang Sudah Diposting
+
+1. Buka rincian jurnal, lalu klik **Balik Jurnal**
+2. Isi **Tanggal Pembalik** bila bukan hari ini, dan **Alasan** bila perlu
+3. Klik **Balik Jurnal**. Sistem langsung memposting jurnal baru dengan debit dan kredit yang ditukar di setiap baris
+
+Yang perlu diketahui:
+- Jurnal asal tidak berubah dan tetap berstatus Diposting. Keduanya saling menunjuk di dialog rincian
+- Tanggal pembalik tidak boleh sebelum tanggal jurnal asal, dan harus berada di tahun fiskal serta periode yang masih terbuka
+- Satu jurnal hanya bisa dibalik sekali, dan jurnal pembalik tidak bisa dibalik lagi
+- Jurnal dari dokumen atau modul lain, misalnya faktur, penyusutan aset, atau jurnal berulang, tidak bisa dibalik di sini. Batalkan dari dokumen sumbernya. Hasil jurnal berulang tidak punya pembatalan sendiri, jadi koreksi dengan jurnal baru
 
 ---
 
@@ -254,7 +270,7 @@ Tombol Kirim tidak aktif jika total debit tidak sama dengan total kredit, ada ko
 
 **Q: Apakah jurnal yang sudah diposting bisa dibatalkan?**
 
-Jurnal yang sudah diposting tidak dapat diubah atau dihapus. Jika terjadi kesalahan, buat jurnal pembalik (reversing entry) dengan nilai debit dan kredit yang dipertukarkan.
+Jurnal yang sudah diposting tidak dapat diubah atau dihapus. Jika terjadi kesalahan pada jurnal manual, buka rinciannya lalu klik **Balik Jurnal**. Lihat bagian 6.3.
 
 **Q: Bagaimana cara mencari jurnal tertentu?**
 

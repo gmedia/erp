@@ -1581,6 +1581,7 @@
         "audit_event_created": "Dibuat",
         "audit_event_updated": "Diubah",
         "audit_event_deleted": "Dihapus",
+        "audit_event_reversed": "Dibalik",
         "security_event_login_failed": "Login Gagal",
         "security_event_logout": "Logout",
         "security_event_password_reset": "Atur Ulang Kata Sandi",

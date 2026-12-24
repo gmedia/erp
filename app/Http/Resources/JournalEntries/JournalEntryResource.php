@@ -3,6 +3,7 @@
 namespace App\Http\Resources\JournalEntries;
 
 use App\Models\JournalEntry;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -45,6 +46,13 @@ class JournalEntryResource extends JsonResource
             ]),
             'total_debit' => $this->resource->total_debit,
             'total_credit' => $this->resource->total_credit,
+            // Hanya di rincian: daftar tidak memuat relasinya.
+            'can_be_reversed' => $this->when(
+                $this->resource->relationLoaded('reversal'),
+                fn (): bool => $this->resource->isReversible(),
+            ),
+            'reversed_by' => $this->whenLoaded('reversal', fn (): ?array => $this->link($this->resource->reversal)),
+            'reverses' => $this->whenLoaded('source', fn (): ?array => $this->link($this->resource->source)),
             'created_by' => [
                 'id' => $this->resource->created_by,
                 'name' => $this->resource->createdBy?->name,
@@ -52,5 +60,18 @@ class JournalEntryResource extends JsonResource
             'created_at' => $this->resource->created_at->toIso8601String(),
             'updated_at' => $this->resource->updated_at->toIso8601String(),
         ];
+    }
+
+    /**
+     * @return array{id: int, ulid: string, entry_number: string, entry_date: string}|null
+     */
+    private function link(?Model $entry): ?array
+    {
+        return $entry instanceof JournalEntry ? [
+            'id' => $entry->id,
+            'ulid' => $entry->ulid,
+            'entry_number' => $entry->entry_number,
+            'entry_date' => $entry->entry_date->format('Y-m-d'),
+        ] : null;
     }
 }

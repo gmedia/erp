@@ -200,6 +200,7 @@ return [
         'date' => 'tanggal',
         'transaction_date' => 'tanggal transaksi',
         'entry_date' => 'tanggal jurnal',
+        'reversal_date' => 'tanggal pembalik',
         'start_date' => 'tanggal mulai',
         'end_date' => 'tanggal akhir',
         'branch_id' => 'cabang',
