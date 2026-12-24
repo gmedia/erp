@@ -48,8 +48,9 @@ A record with a branch needs both checks. Only the first three rows work by them
 | Store | `enforceBranchOnStore($validated)` | Same |
 | Update | `stripBranchIfScoped($validated)` | `branch_id` dropped |
 | Single record | `abortUnlessBranchInScope($record->branch_id)` | 404 |
-| Document of another branch in the payload, e.g. the invoices a receipt settles | `GuardsBranchReferences`, which includes both scope traits, plus `branchReferences()`, keyed like `payloadReferences()`. Its middleware runs after the company check and before validation; ids the route record already stores may be sent again | 404 |
+| Document of another branch in the payload, e.g. the invoices a receipt settles | `GuardsBranchReferences`, which includes both scope traits, plus `branchReferences()`, keyed like `payloadReferences()`. Its middleware runs after the company check and before validation; ids the route record already stores may be sent again. A model with a `forBranch` scope decides by that scope instead of its `branch_id` column | 404 |
 | Journal lines | `JournalEntryLine::forBranch($branchId)`: the line's own branch, or the journal's if the line has none | Rows left out |
+| Bank reconciliation in the route, or a `journal_entry_line_id` in its payload | `ResolvesReconciliationScope`, which includes `GuardsBranchReferences` and both scope traits. An id already stored on a statement line isn't in the payload, so its action checks it | 404 |
 | **`EnforcesBranchRecordScope`**, added to `ResolvesBranchScope` | Second argument is always `$this->resolveBranchScope(null)` | |
 | Payload moves a record to another branch | `ensureTargetBranchAllowed()` | 403 |
 | Purchase order: its branch comes from the warehouse | `ensurePurchaseOrderInAllowedBranch()`; for the payload `ensureWarehouseInAllowedBranch()` | 404; payload 403 |

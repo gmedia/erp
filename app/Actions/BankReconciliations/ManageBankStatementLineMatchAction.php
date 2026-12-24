@@ -10,6 +10,7 @@ use App\Models\BankStatementLine;
 use App\Models\JournalEntryLine;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Konfirmasi/override dan pelepasan match baris statement (T5B-PR9, #1301).
@@ -23,10 +24,14 @@ class ManageBankStatementLineMatchAction
 {
     public function __construct(private readonly ReconciliationCompanyResolver $companyResolver) {}
 
+    /**
+     * @param  int|null  $branchId  cabang pengguna yang terikat satu cabang; null = semua cabang perusahaan
+     */
     public function confirm(
         BankReconciliation $bankReconciliation,
         BankStatementLine $line,
         ?int $journalEntryLineId,
+        ?int $branchId = null,
     ): BankStatementLine {
         // Baca non-locking (perusahaan + perusahaan default) SEBELUM transaksi. Membaca
         // `companies`/`branches`/`users` setelah transaksi dimulai membuat ReadView InnoDB
@@ -34,7 +39,7 @@ class ManageBankStatementLineMatchAction
         $companyId = $this->companyResolver->resolve($bankReconciliation);
         $defaultCompanyId = app(CompanyScopeResolver::class)->defaultCompanyId();
 
-        return DB::transaction(function () use ($bankReconciliation, $line, $journalEntryLineId, $companyId, $defaultCompanyId): BankStatementLine {
+        return DB::transaction(function () use ($bankReconciliation, $line, $journalEntryLineId, $branchId, $companyId, $defaultCompanyId): BankStatementLine {
             // Serialisasi seluruh mutasi match per rekonsiliasi: lock rekonsiliasi lebih dulu,
             // lalu baris statement, lalu baris jurnal target (urutan id) sebelum cek exists().
             $lockedReconciliation = BankReconciliation::query()
@@ -60,6 +65,12 @@ class ManageBankStatementLineMatchAction
                 throw ValidationException::withMessages([
                     'journal_entry_line_id' => __('bank_reconciliation.statement_line_match_invalid'),
                 ]);
+            }
+
+            // Usulan tersimpan tidak ada di payload, jadi tidak terlihat oleh guard controller. Isinya bisa baris
+            // cabang lain bila auto-match dijalankan pemegang `view_all_branches`.
+            if ($branchId !== null && ! JournalEntryLine::query()->whereKey($targetId)->forBranch($branchId)->exists()) {
+                throw new NotFoundHttpException;
             }
 
             // 1-to-1 mutual exclusivity: satu baris jurnal hanya boleh dipakai satu baris statement

@@ -45,7 +45,8 @@ trait GuardsBranchReferences
     }
 
     /**
-     * Jalur payload => model ber-`branch_id`, dengan format yang sama seperti `payloadReferences()`.
+     * Jalur payload => model, dengan format yang sama seperti `payloadReferences()`. Cabangnya dibaca dari kolom
+     * `branch_id`, atau dari scope `forBranch` bila model punya aturan sendiri (baris jurnal).
      *
      * @return array<string, class-string<Model>>
      */
@@ -74,9 +75,18 @@ trait GuardsBranchReferences
                 continue;
             }
 
+            $owned = $model::query()->whereKey($ids->all());
+            $keyName = $owned->getModel()->getQualifiedKeyName();
+
+            if ($owned->hasNamedScope('forBranch')) {
+                $owned->scopes(['forBranch' => [$branchId]]);
+            } else {
+                $owned->where('branch_id', $branchId);
+            }
+
             $hasForeignBranch = $model::query()
                 ->whereKey($ids->all())
-                ->where(fn ($query) => $query->where('branch_id', '!=', $branchId)->orWhereNull('branch_id'))
+                ->whereNotIn($keyName, $owned->select($keyName))
                 ->exists();
 
             if ($hasForeignBranch) {
