@@ -27,16 +27,21 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
 
+use function Pest\Laravel\deleteJson;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
+use function Pest\Laravel\putJson;
 
 uses(RefreshDatabase::class)->group('projects');
 
 afterAll(fn () => RefreshDatabaseState::$migrated = false);
 
 const PB_MIGRATION = '2026_12_30_000065_create_project_revenue_recognitions_table';
+
+const PB_UNDO_PERMISSIONS = ['project', 'project.bill', 'customer_invoice', 'customer_invoice.edit', 'customer_invoice.delete'];
 
 beforeEach(function () {
     $this->seed(CoaSeeder::class);
@@ -151,6 +156,43 @@ function pbPostCost(Project $project, string $amount, string $date = '2026-03-10
 function pbPostInvoice(int $invoiceId): void
 {
     CustomerInvoice::query()->whereKey($invoiceId)->update(['status' => 'sent']);
+}
+
+/**
+ * Menagih jam proyek lewat API: baris yang disebut saja, atau semua yang belum ditagih.
+ *
+ * @param  list<ProjectTimesheetEntry>  $entries
+ */
+function pbBillHours(Project $project, array $entries = []): CustomerInvoice
+{
+    $payload = ['invoice_date' => '2026-03-15'];
+
+    if ($entries !== []) {
+        $payload['entry_ids'] = array_column($entries, 'id');
+    }
+
+    return CustomerInvoice::query()->findOrFail(
+        postJson("/api/projects/{$project->ulid}/bill", $payload)->assertCreated()->json('data.id'),
+    );
+}
+
+/**
+ * Hapus faktur, atau ubah statusnya menjadi cancelled/void.
+ */
+function pbUndoInvoice(CustomerInvoice $invoice, string $action): TestResponse
+{
+    return $action === 'delete'
+        ? deleteJson("/api/customer-invoices/{$invoice->ulid}")
+        : putJson("/api/customer-invoices/{$invoice->ulid}", ['status' => $action]);
+}
+
+/**
+ * @param  list<ProjectTimesheetEntry>  $entries
+ * @return list<int|null> Faktur penagih tiap baris jam
+ */
+function pbBilledBy(array $entries): array
+{
+    return array_map(fn (ProjectTimesheetEntry $entry): ?int => $entry->refresh()->customer_invoice_id, $entries);
 }
 
 function pbLine(JournalEntry $journal, string $code): ?object
@@ -301,6 +343,80 @@ test('proyek tanpa pelanggan ditolak 422', function () {
         ->assertUnprocessable()->assertJsonPath('error_code', 'projects.customer_required');
 
     expect(CustomerInvoice::query()->count())->toBe(0);
+});
+
+// --- Faktur T&M yang batal selagi draf (#2059) -----------------------------
+test('faktur T&M yang batal selagi draf melepas jamnya sehingga bisa ditagih lagi', function (string $action) {
+    Sanctum::actingAs(pbUser($this->branch, PB_UNDO_PERMISSIONS), ['*']);
+    $entries = pbTimesheet($this->project, [
+        ['hours' => '8.00', 'rate' => '250000.00'],
+        ['hours' => '4.00', 'rate' => '250000.00'],
+        ['hours' => '2.00', 'rate' => '250000.00'],
+    ]);
+    $draft = pbBillHours($this->project, [$entries[0], $entries[1]]);
+    $other = pbBillHours($this->project, [$entries[2]]);
+
+    expect(pbBilledBy($entries))->toBe([$draft->id, $draft->id, $other->id]);
+
+    pbUndoInvoice($draft, $action)->assertSuccessful();
+
+    // Hanya jam milik faktur yang batal yang lepas; jam di faktur lain tetap tertagih.
+    expect(pbBilledBy($entries))->toBe([null, null, $other->id]);
+
+    $replacement = pbBillHours($this->project);
+
+    expect((string) $replacement->subtotal)->toBe('3000000.00')
+        ->and(pbBilledBy($entries))->toBe([$replacement->id, $replacement->id, $other->id]);
+
+    // Permintaan yang terulang untuk faktur lama tidak melepas jam yang sudah ditagih faktur penggantinya.
+    pbUndoInvoice($draft, $action);
+
+    expect(pbBilledBy($entries))->toBe([$replacement->id, $replacement->id, $other->id]);
+})->with(['delete', 'cancelled', 'void']);
+
+test('menyunting faktur T&M draf tanpa membatalkannya tidak melepas jam', function () {
+    Sanctum::actingAs(pbUser($this->branch, PB_UNDO_PERMISSIONS), ['*']);
+    $entries = pbTimesheet($this->project, [['hours' => '8.00', 'rate' => '250000.00']]);
+    $draft = pbBillHours($this->project);
+
+    putJson("/api/customer-invoices/{$draft->ulid}", ['status' => 'draft', 'notes' => 'Kirim ke bagian keuangan'])->assertOk();
+
+    expect(pbBilledBy($entries))->toBe([$draft->id]);
+});
+
+test('jam di faktur T&M yang sudah dijurnal tetap tertagih', function (string $status, string $action, int $responseStatus) {
+    Sanctum::actingAs(pbUser($this->branch, PB_UNDO_PERMISSIONS), ['*']);
+    $entries = pbTimesheet($this->project, [['hours' => '8.00', 'rate' => '250000.00']]);
+    $invoice = pbBillHours($this->project);
+
+    putJson("/api/customer-invoices/{$invoice->ulid}", ['status' => 'sent'])->assertOk();
+    expect($invoice->refresh()->journal_entry_id)->not->toBeNull();
+    CustomerInvoice::query()->whereKey($invoice->id)->update(['status' => $status]);
+
+    pbUndoInvoice($invoice, $action)->assertStatus($responseStatus);
+
+    expect(pbBilledBy($entries))->toBe([$invoice->id]);
+    postJson("/api/projects/{$this->project->ulid}/bill", ['invoice_date' => '2026-03-15'])
+        ->assertUnprocessable()->assertJsonPath('error_code', 'projects.nothing_to_bill');
+})->with([
+    'terkirim, hapus ditolak' => ['sent', 'delete', 422],
+    'terkirim, dibatalkan' => ['sent', 'cancelled', 200],
+    'terkirim, di-void' => ['sent', 'void', 200],
+    'dibayar sebagian, batal ditolak' => ['partially_paid', 'cancelled', 422],
+    'lunas, hapus ditolak' => ['paid', 'delete', 422],
+    'lunas, batal ditolak' => ['paid', 'cancelled', 422],
+    'lunas, void ditolak' => ['paid', 'void', 422],
+]);
+
+test('jam di faktur T&M terkirim tanpa jurnal (data lama) tidak ikut dilepas saat dibatalkan', function () {
+    Sanctum::actingAs(pbUser($this->branch, PB_UNDO_PERMISSIONS), ['*']);
+    $entries = pbTimesheet($this->project, [['hours' => '8.00', 'rate' => '250000.00']]);
+    $invoice = pbBillHours($this->project);
+    pbPostInvoice($invoice->id);
+
+    pbUndoInvoice($invoice, 'cancelled')->assertOk();
+
+    expect(pbBilledBy($entries))->toBe([$invoice->id]);
 });
 
 // --- Penagihan milestone ---------------------------------------------------

@@ -2,13 +2,14 @@
 
 namespace App\Actions\CustomerInvoices;
 
-use App\Actions\Projects\ReleaseProjectMilestonesFromInvoiceAction;
+use App\Actions\Projects\ReleaseProjectBillingFromInvoiceAction;
 use App\Actions\SalesOrders\SyncSalesOrderBillingFromInvoiceAction;
 use App\Models\CustomerInvoice;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Menghapus faktur draf dan mengembalikan kuantitas atau terminnya ke pesanan penjualan (#2010) atau proyek (#2032).
+ * Menghapus faktur draf dan mengembalikan yang ditagihnya: kuantitas atau termin ke pesanan penjualan (#2010), termin
+ * atau jam ke proyek (#2032, #2059).
  *
  * Status dibaca ulang setelah faktur terkunci, supaya faktur yang baru saja dikirim tidak ikut terhapus.
  */
@@ -16,7 +17,7 @@ class DeleteDraftCustomerInvoiceAction
 {
     public function __construct(
         private readonly SyncSalesOrderBillingFromInvoiceAction $syncBilling,
-        private readonly ReleaseProjectMilestonesFromInvoiceAction $releaseMilestones,
+        private readonly ReleaseProjectBillingFromInvoiceAction $releaseProjectBilling,
     ) {}
 
     /**
@@ -24,7 +25,7 @@ class DeleteDraftCustomerInvoiceAction
      */
     public function execute(CustomerInvoice $customerInvoice): void
     {
-        $this->releaseMilestones->execute($customerInvoice, fn () => $this->syncBilling->execute($customerInvoice, function () use ($customerInvoice): void {
+        $this->releaseProjectBilling->execute($customerInvoice, fn () => $this->syncBilling->execute($customerInvoice, function () use ($customerInvoice): void {
             $locked = CustomerInvoice::query()->whereKey($customerInvoice->getKey())->lockForUpdate()->firstOrFail();
 
             if ($locked->status !== 'draft') {

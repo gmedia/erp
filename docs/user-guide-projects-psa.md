@@ -140,6 +140,7 @@ Wizard menampilkan **milestone berstatus Tercapai** yang belum ditagih. Langkah 
 ### 4.3 Hasil Penagihan
 
 - Sistem membuat **faktur pelanggan berstatus draf** secara atomik. Baris yang ditagih langsung ditautkan ke faktur sehingga **tidak dapat ditagih dua kali**; penagihan ulang tanpa item baru ditolak dengan pesan tidak ada item yang dapat ditagih.
+- Bila faktur dihapus atau dibatalkan **selagi draf**, jam atau milestone di dalamnya dilepas dan dapat ditagih lagi. Faktur yang sudah dikirim tetap mengikat jam dan milestone-nya walau kemudian dibatalkan.
 - Tanggal jatuh tempo dihitung dari syarat pembayaran pelanggan.
 - Wizard menampilkan nomor faktur sebagai tautan ke halaman **Faktur Pelanggan**, tempat faktur dapat ditinjau dan dikirim.
 - PPN dihitung dari aturan pajak keluaran aktif per baris, dengan pembulatan yang sama seperti kalkulator pajak sistem.
