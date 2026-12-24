@@ -28,6 +28,15 @@ export const goodsReceiptOptionLabel = (goodsReceipt: {
         String(goodsReceipt.id),
     );
 
+export const inventoryStocktakeOptionLabel = (inventoryStocktake: {
+    id: number;
+    stocktake_number?: string | null;
+}) =>
+    formatItemReference(
+        inventoryStocktake.stocktake_number ?? undefined,
+        String(inventoryStocktake.id),
+    );
+
 export const omitItemDisplayLabels = <
     T extends {
         product_label?: string;
