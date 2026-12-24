@@ -29,6 +29,10 @@ return [
             'label' => 'Repeated failed login attempts',
             'channels' => ['database', 'mail'],
         ],
+        'security.two_factor_reset' => [
+            'label' => 'Two-factor authentication reset by an administrator',
+            'channels' => ['database', 'mail'],
+        ],
         'vehicle_loan.pickup.due' => [
             'label' => 'Vehicle pickup scheduled',
             'channels' => ['database', 'push'],

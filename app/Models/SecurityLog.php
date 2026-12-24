@@ -55,6 +55,8 @@ class SecurityLog extends Model
 
     public const EVENT_TWO_FACTOR_DISABLED = 'two_factor_disabled';
 
+    public const EVENT_TWO_FACTOR_RESET = 'two_factor_reset';
+
     /**
      * @var list<string>
      */

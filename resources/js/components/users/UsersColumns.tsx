@@ -11,6 +11,7 @@ export interface UserRow {
     ulid: string;
     name: string;
     email: string;
+    two_factor_enabled: boolean;
     employee: { id: number; ulid: string; name: string } | null;
 }
 

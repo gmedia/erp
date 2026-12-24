@@ -23,6 +23,7 @@ abstract class AbstractSecurityLogListingRequest extends BaseListingRequest
                 SecurityLog::EVENT_PAYMENT_WEBHOOK_REJECTED,
                 SecurityLog::EVENT_TWO_FACTOR_ENABLED,
                 SecurityLog::EVENT_TWO_FACTOR_DISABLED,
+                SecurityLog::EVENT_TWO_FACTOR_RESET,
             ])],
             'user_id' => ['nullable', 'integer', 'exists:users,id'],
             'ip_address' => ['nullable', 'string', 'max:45'],

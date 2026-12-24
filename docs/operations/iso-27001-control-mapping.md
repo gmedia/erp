@@ -137,7 +137,7 @@ Checklist operator:
 ## 5. Kesenjangan dan Tanggung Jawab Operator
 
 - Sertifikasi, SoA, audit internal, dan audit badan sertifikasi tidak berada di repositori ini (`docs/roadmap/v1.9-v2.0-roadmap.md` §6).
-- 2FA bersifat opsional per pengguna dan tidak bisa diwajibkan lewat pengaturan; pantau kejadian `two_factor_enabled`/`two_factor_disabled` di log keamanan sebagai kontrol kompensasi.
+- 2FA bersifat opsional per pengguna dan tidak bisa diwajibkan lewat pengaturan; pantau kejadian `two_factor_enabled`/`two_factor_disabled`/`two_factor_reset` di log keamanan sebagai kontrol kompensasi.
 - Penghapusan manual `fiscal_years`/`journal_entries` memicu cascade; larang dan cabut dari hak DB produksi.
 - Retensi backup, pemantauan eksternal, NTP, dan keamanan fisik adalah tanggung jawab operator.
 - Fitur biometrik HRM belum tersedia; jangan menyimpan template biometrik sebelum desain privasi disetujui.

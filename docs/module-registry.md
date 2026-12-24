@@ -1075,7 +1075,7 @@ E2E testing uses Playwright. Tests are organized by module in `tests/e2e/`.
 | 2 | Settings | `settings` | — | Direktori belum ada, test Settings tidak ditemukan |
 | 3 | Dashboard | `dashboard` | `Feature/Dashboard/DashboardTest.php` | — |
 | 4 | Permissions | `permissions` | `Feature/Permissions/PermissionControllerTest.php`, `PermissionPresetControllerTest.php`, `PermissionPresetSeederTest.php`, `ApplyPermissionPresetTest.php` | — |
-| 5 | Users | `users` | `Feature/Users/UserControllerTest.php` | — |
+| 5 | Users | `users` | `Feature/Users/UserControllerTest.php`, `ResetUserTwoFactorTest.php` | Reset 2FA oleh admin (#2083) |
 | 6 | Reports | `reports` | `Feature/Reports/*.php` (25 files) | Ada legacy + new tests |
 | 7 | Posting Journals | `posting-journals` | `Feature/PostingJournals/PostingJournalTest.php` | — |
 | 8 | Asset Depreciation Runs | `asset-depreciation-runs` | `Feature/AssetDepreciationRuns/*.php` | — |

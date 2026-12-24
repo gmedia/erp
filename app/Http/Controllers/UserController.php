@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\TwoFactor\ResetUserTwoFactorAction;
 use App\Actions\Users\SyncUserForEmployeeAction;
 use App\Domain\Company\CompanyScopeResolver;
+use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\GuardsRouteEmployee;
+use App\Http\Requests\TwoFactor\ResetUserTwoFactorRequest;
 use App\Http\Requests\Users\UpdateUserRequest;
 use App\Http\Resources\Users\UserResource;
 use App\Models\Employee;
@@ -83,9 +86,7 @@ class UserController extends Controller
      */
     public function apiShow(Request $request, User $user): JsonResponse
     {
-        $visible = User::query()->whereKey($user->getKey());
-        $this->limitToActiveCompany($visible, $request);
-        abort_unless($visible->exists(), 404);
+        abort_unless($this->isInActiveCompany($user, $request), 404);
 
         return response()->json([
             'data' => [
@@ -129,6 +130,34 @@ class UserController extends Controller
             'message' => __('user_api.updated'),
             'user' => new UserResource($user),
         ]);
+    }
+
+    /**
+     * Turn off another user's 2FA. The order of the checks is part of the contract: a user outside the company
+     * scope is answered with 404 whatever the payload, so the endpoint can't be used to find out who exists.
+     */
+    public function resetTwoFactor(Request $request, User $user, ResetUserTwoFactorAction $action): JsonResponse
+    {
+        if (! $this->isInActiveCompany($user, $request)) {
+            throw ApiErrorException::translated(404, 'two_factor.user_not_found', 'two_factor.user_not_found');
+        }
+
+        $action->ensureAllowed($request->user(), $user);
+
+        // Resolving the FormRequest validates it. As a method parameter it would run before the checks above.
+        app(ResetUserTwoFactorRequest::class);
+
+        $action->execute($request->user(), $user, $request);
+
+        return response()->json(['message' => __('two_factor.reset_done')]);
+    }
+
+    private function isInActiveCompany(User $user, Request $request): bool
+    {
+        $visible = User::query()->whereKey($user->getKey());
+        $this->limitToActiveCompany($visible, $request);
+
+        return $visible->exists();
     }
 
     /**

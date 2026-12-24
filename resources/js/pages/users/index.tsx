@@ -1,5 +1,6 @@
 'use client';
 
+import { GenericActions } from '@/components/common/ActionsDropdown';
 import { DataTablePagination } from '@/components/common/DataTablePagination';
 import {
     buildStandalonePaginationView,
@@ -8,6 +9,7 @@ import {
     TableLoadingRow,
 } from '@/components/common/StandaloneTablePage';
 import { EmployeeSelector } from '@/components/permissions/EmployeeSelector';
+import TwoFactorPasswordDialog from '@/components/two-factor-password-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -17,6 +19,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import {
     Table,
@@ -35,15 +38,19 @@ import {
 import { UserForm } from '@/components/users/UserForm';
 import type { UserRow } from '@/components/users/UsersColumns';
 import { UsersMobileCardList } from '@/components/users/UsersMobileCardList';
+import { useAuth } from '@/contexts/auth-context';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useEmployeeUser } from '@/hooks/users/useEmployeeUser';
 import axiosInstance from '@/lib/axios';
+import { resetUserTwoFactor } from '@/lib/two-factor-settings';
 import type { BreadcrumbItem } from '@/types';
+import axios from 'axios';
 import { Loader2, Pencil, Plus, Search, Users } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 
 interface UserFormData {
     employee_id: string;
@@ -165,6 +172,7 @@ function useUsersManager() {
         search,
         setSearch,
         isLoading,
+        loadUsers,
         dialogOpen,
         lockedEmployee,
         selectedEmployeeId,
@@ -223,14 +231,47 @@ function UserRowActions({
     row,
     canEdit,
     onEdit,
+    onResetTwoFactor,
 }: Readonly<{
     row: UserRow;
     canEdit: boolean;
     onEdit: (row: UserRow) => void;
+    onResetTwoFactor: (row: UserRow) => void;
 }>) {
     const { t } = useTranslation();
+    const { can } = usePermissions();
+    const { user } = useAuth();
+    const canResetTwoFactor =
+        can('user.reset_two_factor') &&
+        row.two_factor_enabled &&
+        row.id !== user?.id;
 
-    if (!canEdit) return null;
+    return (
+        <div className="flex items-center justify-end gap-1">
+            {canEdit && <UserEditButton row={row} onEdit={onEdit} />}
+            {canResetTwoFactor && (
+                <GenericActions
+                    item={row}
+                    extraItems={[
+                        <DropdownMenuItem
+                            key="reset-two-factor"
+                            className="text-destructive-foreground focus:text-destructive-foreground"
+                            onClick={() => onResetTwoFactor(row)}
+                        >
+                            {t('two_factor.reset_action')}
+                        </DropdownMenuItem>,
+                    ]}
+                />
+            )}
+        </div>
+    );
+}
+
+function UserEditButton({
+    row,
+    onEdit,
+}: Readonly<{ row: UserRow; onEdit: (row: UserRow) => void }>) {
+    const { t } = useTranslation();
 
     return (
         <TooltipProvider>
@@ -259,12 +300,54 @@ function UserRowActions({
     );
 }
 
+function ResetTwoFactorDialog({
+    user,
+    onReset,
+    onClose,
+}: Readonly<{ user: UserRow; onReset: () => void; onClose: () => void }>) {
+    const { t } = useTranslation();
+
+    const handleConfirm = async (password: string) => {
+        await resetUserTwoFactor(user.ulid, password);
+        toast.success(t('two_factor.reset_done'));
+        onReset();
+    };
+
+    const handleFailure = (error: unknown) => {
+        // Only answers with an error_code are written for the user, e.g. why this account is refused.
+        const answer = axios.isAxiosError<{
+            message?: string;
+            error_code?: string;
+        }>(error)
+            ? error.response?.data
+            : undefined;
+
+        toast.error(
+            (answer?.error_code && answer.message) ||
+                t('two_factor.reset_failed'),
+        );
+    };
+
+    return (
+        <TwoFactorPasswordDialog
+            title={t('two_factor.reset_title')}
+            description={t('two_factor.reset_warning', { name: user.name })}
+            confirmLabel={t('two_factor.reset_action')}
+            destructive
+            onConfirm={handleConfirm}
+            onFailure={handleFailure}
+            onClose={onClose}
+        />
+    );
+}
+
 function UsersBody({
     manager,
     canEdit,
 }: Readonly<{ manager: UsersManager; canEdit: boolean }>) {
     const { t } = useTranslation();
     const isMobile = useIsMobile();
+    const [resetTarget, setResetTarget] = useState<UserRow | null>(null);
     const {
         form,
         rows,
@@ -273,6 +356,7 @@ function UsersBody({
         search,
         setSearch,
         isLoading,
+        loadUsers,
         dialogOpen,
         lockedEmployee,
         selectedEmployeeId,
@@ -342,6 +426,7 @@ function UsersBody({
                         row={row}
                         canEdit={canEdit}
                         onEdit={openEdit}
+                        onResetTwoFactor={setResetTarget}
                     />
                 </TableCell>
             </TableRow>
@@ -371,6 +456,7 @@ function UsersBody({
                             row={row}
                             canEdit={canEdit}
                             onEdit={openEdit}
+                            onResetTwoFactor={setResetTarget}
                         />
                     )}
                 />
@@ -382,7 +468,7 @@ function UsersBody({
                             <TableHead>{t('users.columns.email')}</TableHead>
                             <TableHead>{t('users.columns.employee')}</TableHead>
                             <TableHead>{t('users.columns.status')}</TableHead>
-                            <TableHead className="w-[60px] bg-background text-right md:sticky md:right-0 md:z-20">
+                            <TableHead className="w-[100px] bg-background text-right md:sticky md:right-0 md:z-20">
                                 <span className="sr-only">
                                     {t('common.actions')}
                                 </span>
@@ -438,6 +524,17 @@ function UsersBody({
                     </FormProvider>
                 </DialogContent>
             </Dialog>
+
+            {resetTarget && (
+                <ResetTwoFactorDialog
+                    user={resetTarget}
+                    onReset={() => {
+                        setResetTarget(null);
+                        void loadUsers();
+                    }}
+                    onClose={() => setResetTarget(null)}
+                />
+            )}
         </>
     );
 }

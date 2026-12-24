@@ -22,8 +22,8 @@ interface TwoFactorPasswordDialogProps {
     destructive?: boolean;
     /** Runs the protected request; a rejected password is shown in the dialog. */
     onConfirm: (currentPassword: string) => Promise<void>;
-    /** Any other failure (network, server). */
-    onFailure: () => void;
+    /** Any other failure (network, server, refused by the API). */
+    onFailure: (error: unknown) => void;
     onClose: () => void;
 }
 
@@ -56,7 +56,7 @@ export default function TwoFactorPasswordDialog({
                 setError(details?.current_password?.[0] ?? message);
                 setPassword('');
             } else {
-                onFailure();
+                onFailure(requestError);
             }
         } finally {
             setProcessing(false);

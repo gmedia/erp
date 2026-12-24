@@ -8,6 +8,7 @@ use App\Models\Employee;
 use App\Models\Permission;
 use App\Models\SecurityLog;
 use App\Models\User;
+use App\Support\Access\PermissionEscalation;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -84,8 +85,7 @@ class SyncEmployeePermissionsAction
      */
     private function ensureActorHolds(User $actor, array $permissionIds): void
     {
-        $held = $actor->employee?->permissions()->pluck('permissions.id')->all() ?? [];
-        $missing = array_diff($permissionIds, $held);
+        $missing = PermissionEscalation::missingFor($actor, $permissionIds);
 
         if ($missing === []) {
             return;

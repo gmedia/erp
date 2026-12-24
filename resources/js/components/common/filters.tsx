@@ -144,6 +144,7 @@ export const securityLogEventOptions = translatedOptions(
         ['user_deactivated', 'User Deactivated'],
         ['two_factor_enabled', 'Two-Factor Enabled'],
         ['two_factor_disabled', 'Two-Factor Disabled'],
+        ['two_factor_reset', 'Two-Factor Reset by Admin'],
     ],
 );
 
