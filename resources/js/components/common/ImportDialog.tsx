@@ -20,6 +20,8 @@ import {
 } from '@/hooks/useChunkedUpload';
 import { usePermissions } from '@/hooks/usePermissions';
 import axios from '@/lib/axios';
+import { downloadBlob } from '@/utils/downloadBlob';
+import { handleApiError } from '@/utils/errorHandling';
 import rawAxios from 'axios';
 import { Download, Loader2, Upload } from 'lucide-react';
 import { useState } from 'react';
@@ -33,12 +35,25 @@ export interface ImportStructureCheckConfig {
     route: string;
 }
 
+export interface ImportTemplateConfig {
+    /** Endpoint that returns the .xlsx template, e.g. `/api/customers/import/template`. */
+    route: string;
+    filename: string;
+}
+
 interface ImportDialogProps {
     title?: string;
     trigger?: React.ReactNode;
     importRoute: string;
-    templateHeaders: string[];
+    /** Columns of the CSV template built in the browser. Not used when `template` is set. */
+    templateHeaders?: string[];
     sampleData?: Record<string, unknown>[];
+    /** Excel template from the server. */
+    template?: ImportTemplateConfig;
+    /**
+     * Called when at least one row was imported. Refresh the list here: the page is then not
+     * reloaded, so the errors of rejected rows stay visible. Without it the page reloads.
+     */
     onSuccess?: () => void;
     /** Opt-in advisory structure check. Omit to keep the dialog unchanged. */
     structureCheck?: ImportStructureCheckConfig;
@@ -62,8 +77,9 @@ function ImportDialogContent({
     title,
     trigger,
     importRoute,
-    templateHeaders,
+    templateHeaders = [],
     sampleData = [],
+    template,
     onSuccess,
     structureCheck,
 }: Readonly<ImportDialogProps>) {
@@ -73,6 +89,9 @@ function ImportDialogContent({
     const [file, setFile] = useState<File | null>(null);
     const [upload, setUpload] = useState<ChunkedUploadResult | null>(null);
     const [loading, setLoading] = useState(false);
+    const [downloading, setDownloading] = useState(false);
+    // Changing the key gives an empty file input, so the same file can be picked again after a fix.
+    const [inputKey, setInputKey] = useState(0);
     const chunked = useChunkedUpload({ purpose: IMPORT_UPLOAD_PURPOSE });
     const [result, setResult] = useState<{
         imported: number;
@@ -80,7 +99,25 @@ function ImportDialogContent({
         errors: { row: number; field: string; message: string }[];
     } | null>(null);
 
-    const downloadTemplate = () => {
+    const downloadServerTemplate = async ({
+        route,
+        filename,
+    }: ImportTemplateConfig) => {
+        setDownloading(true);
+
+        try {
+            const response = await axios.get<Blob>(route, {
+                responseType: 'blob',
+            });
+            downloadBlob(response.data, filename);
+        } catch (error: unknown) {
+            handleApiError(error, t('import_rows.template_failed'));
+        } finally {
+            setDownloading(false);
+        }
+    };
+
+    const downloadCsvTemplate = () => {
         // Create CSV content
         const headerRow = templateHeaders.join(',');
         // Add an empty row or sample data
@@ -131,6 +168,14 @@ function ImportDialogContent({
         link.remove();
     };
 
+    const downloadTemplate = () => {
+        if (template) {
+            void downloadServerTemplate(template);
+        } else {
+            downloadCsvTemplate();
+        }
+    };
+
     const uploadChunked = (selected: File) =>
         chunked.upload(selected, CHUNK_SIZE);
 
@@ -167,14 +212,21 @@ function ImportDialogContent({
 
             setLoading(false);
             setResult(data);
+            // The upload token is used up: the next attempt needs a newly selected file.
+            setUpload(null);
+            setFile(null);
+            setInputKey((key) => key + 1);
             if (data.imported > 0) {
                 toast.success(t('shell.import_completed'), {
                     description: t('shell.import_success_rows', {
                         count: String(data.imported),
                     }),
                 });
-                if (onSuccess) onSuccess();
-                globalThis.location.reload();
+                if (onSuccess) {
+                    onSuccess();
+                } else {
+                    globalThis.location.reload();
+                }
             } else if (data.errors.length > 0) {
                 toast.error(t('shell.import_finished_with_errors'), {
                     description: t('shell.import_check_errors'),
@@ -237,9 +289,14 @@ function ImportDialogContent({
                             variant="link"
                             size="sm"
                             onClick={downloadTemplate}
+                            disabled={downloading}
                             className="h-auto p-0 text-primary"
                         >
-                            <Download className="mr-2 h-3.5 w-3.5" />
+                            {downloading ? (
+                                <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                                <Download className="mr-2 h-3.5 w-3.5" />
+                            )}
                             {t('shell.import_download_template')}
                         </Button>
                     </div>
@@ -247,6 +304,7 @@ function ImportDialogContent({
                     <div className="grid w-full max-w-sm items-center gap-1.5">
                         <Label htmlFor="file">{t('shell.import_file')}</Label>
                         <ChunkedFileInput
+                            key={inputKey}
                             id="file"
                             purpose={IMPORT_UPLOAD_PURPOSE}
                             chunkSize={CHUNK_SIZE}

@@ -157,6 +157,7 @@ Semua modul simple CRUD memiliki konfigurasi E2E yang identik kecuali nama:
   route: /customers
   api: /api/customers
   export_api: /api/customers/export
+  import_api: /api/customers/import
   search_placeholder: "Search customers..."
   sortable_columns: [Name, Email, Phone, Branch, Category, Status]
   view_type: dialog
@@ -239,6 +240,7 @@ Semua modul simple CRUD memiliki konfigurasi E2E yang identik kecuali nama:
   route: /products
   api: /api/products
   export_api: /api/products/export
+  import_api: /api/products/import
   search_placeholder: "Search products..."
   sortable_columns: [Code, Name, Type, Category, Cost, Price, Status]
   view_type: dialog

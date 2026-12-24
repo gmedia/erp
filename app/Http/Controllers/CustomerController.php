@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Customers\ExportCustomersAction;
+use App\Actions\Customers\ImportCustomersAction;
 use App\Actions\Customers\IndexCustomersAction;
+use App\Actions\Imports\DownloadImportTemplateAction;
+use App\Actions\Uploads\ConsumeImportSpreadsheetAction;
 use App\Domain\Customers\CustomerFilterService;
 use App\DTOs\Customers\UpdateCustomerData;
 use App\Exceptions\ApiErrorException;
@@ -11,14 +14,18 @@ use App\Http\Controllers\Concerns\PersistsCustomFieldValues;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Concerns\ValidatesCustomFields;
 use App\Http\Requests\Customers\ExportCustomerRequest;
+use App\Http\Requests\Customers\ImportCustomerRequest;
 use App\Http\Requests\Customers\IndexCustomerRequest;
 use App\Http\Requests\Customers\StoreCustomerRequest;
 use App\Http\Requests\Customers\UpdateCustomerRequest;
 use App\Http\Resources\Customers\CustomerCollection;
 use App\Http\Resources\Customers\CustomerResource;
+use App\Imports\CustomerImport;
 use App\Models\Customer;
 use App\Models\PortalAccount;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -112,5 +119,29 @@ class CustomerController extends Controller
     public function export(ExportCustomerRequest $request, ExportCustomersAction $action): JsonResponse
     {
         return $action->execute($request, ['company_id' => $this->activeCompanyId($request)]);
+    }
+
+    /**
+     * Import customers from an Excel or CSV file. Existing customers are never overwritten.
+     */
+    public function import(
+        ImportCustomerRequest $request,
+        ConsumeImportSpreadsheetAction $consume,
+        ImportCustomersAction $action,
+    ): JsonResponse {
+        $companyId = $this->activeCompanyId($request);
+
+        return response()->json($consume->executeFromRequest(
+            $request,
+            fn (UploadedFile $file): array => $action->execute($file, $companyId),
+        ));
+    }
+
+    /**
+     * Download the blank Excel template for {@see import()}.
+     */
+    public function importTemplate(DownloadImportTemplateAction $action): Response
+    {
+        return $action->execute(CustomerImport::class, 'customers-import-template.xlsx');
     }
 }

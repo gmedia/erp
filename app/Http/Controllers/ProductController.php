@@ -2,19 +2,24 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Imports\DownloadImportTemplateAction;
 use App\Actions\Products\ExportProductsAction;
+use App\Actions\Products\ImportProductsAction;
 use App\Actions\Products\IndexProductsAction;
+use App\Actions\Uploads\ConsumeImportSpreadsheetAction;
 use App\Domain\Products\ProductFilterService;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\PersistsCustomFieldValues;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Requests\Concerns\ValidatesCustomFields;
 use App\Http\Requests\Products\ExportProductRequest;
+use App\Http\Requests\Products\ImportProductRequest;
 use App\Http\Requests\Products\IndexProductRequest;
 use App\Http\Requests\Products\StoreProductRequest;
 use App\Http\Requests\Products\UpdateProductRequest;
 use App\Http\Resources\Products\ProductCollection;
 use App\Http\Resources\Products\ProductResource;
+use App\Imports\ProductImport;
 use App\Models\Product;
 use App\Models\QcInspection;
 use App\Models\QcInspectionPlan;
@@ -23,6 +28,8 @@ use App\Models\SubcontractOrderItem;
 use App\Models\WarehousePickTask;
 use App\Models\WarehousePutawayRule;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -133,5 +140,29 @@ class ProductController extends Controller
     public function export(ExportProductRequest $request): JsonResponse
     {
         return (new ExportProductsAction)->execute($request, ['company_id' => $this->activeCompanyId($request)]);
+    }
+
+    /**
+     * Import products from an Excel or CSV file. Existing products are never overwritten.
+     */
+    public function import(
+        ImportProductRequest $request,
+        ConsumeImportSpreadsheetAction $consume,
+        ImportProductsAction $action,
+    ): JsonResponse {
+        $companyId = $this->activeCompanyId($request);
+
+        return response()->json($consume->executeFromRequest(
+            $request,
+            fn (UploadedFile $file): array => $action->execute($file, $companyId),
+        ));
+    }
+
+    /**
+     * Download the blank Excel template for {@see import()}.
+     */
+    public function importTemplate(DownloadImportTemplateAction $action): Response
+    {
+        return $action->execute(ProductImport::class, 'products-import-template.xlsx');
     }
 }
