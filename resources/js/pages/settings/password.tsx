@@ -9,6 +9,7 @@ import {
     SettingsSaveButton,
     SettingsSection,
 } from '@/components/common/settings';
+import { useAuth } from '@/contexts/auth-context';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { type BreadcrumbItem } from '@/types';
@@ -30,6 +31,12 @@ export default function Password() {
     const [recentlySuccessful, setRecentlySuccessful] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const tToast = useToastTranslator('settings_toast');
+    const { user, refreshAuth } = useAuth();
+
+    // Social-login accounts start without a password. If one was set meanwhile (e.g. in another
+    // tab), the server asks for it: show the field so its error has a place.
+    const showCurrentPassword =
+        user?.has_password !== false || Boolean(errors.current_password);
 
     const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -41,7 +48,7 @@ export default function Password() {
         const data = Object.fromEntries(formData.entries());
 
         try {
-            await axios.put('/user/password', data);
+            await axios.put('/api/password', data);
             setRecentlySuccessful(true);
 
             // Clear passwords
@@ -56,6 +63,9 @@ export default function Password() {
             toast.success(
                 tToast('password_updated', 'Password updated successfully'),
             );
+
+            // After a first password, has_password flips and the current-password field appears.
+            await refreshAuth();
 
             setTimeout(() => setRecentlySuccessful(false), 2000);
         } catch (error: unknown) {
@@ -110,22 +120,24 @@ export default function Password() {
                     }
                 >
                     <form id="password-form" onSubmit={handleSubmit}>
-                        <SettingsRow
-                            label="Current password"
-                            htmlFor="current_password"
-                            description="Confirm it is you before changing the password."
-                            error={errors.current_password}
-                        >
-                            <Input
-                                id="current_password"
-                                ref={currentPasswordInput}
-                                name="current_password"
-                                type="password"
-                                autoComplete="current-password"
-                                placeholder="Current password"
-                                required
-                            />
-                        </SettingsRow>
+                        {showCurrentPassword && (
+                            <SettingsRow
+                                label="Current password"
+                                htmlFor="current_password"
+                                description="Confirm it is you before changing the password."
+                                error={errors.current_password}
+                            >
+                                <Input
+                                    id="current_password"
+                                    ref={currentPasswordInput}
+                                    name="current_password"
+                                    type="password"
+                                    autoComplete="current-password"
+                                    placeholder="Current password"
+                                    required
+                                />
+                            </SettingsRow>
+                        )}
 
                         <SettingsRow
                             label="New password"

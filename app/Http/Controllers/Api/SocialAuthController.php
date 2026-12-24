@@ -6,8 +6,10 @@ use App\Actions\SecurityLogs\RecordSecurityLogAction;
 use App\Actions\SocialAuth\CreateSocialLoginTicketAction;
 use App\Actions\SocialAuth\ResolveSocialUserAction;
 use App\Actions\TwoFactor\VerifyTwoFactorCredentialAction;
+use App\Actions\Users\ChangeOwnPasswordAction;
 use App\Exceptions\SocialAuthException;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\ChangePasswordRequest;
 use App\Models\SecurityLog;
 use App\Models\SocialAccount;
 use App\Models\SocialLoginTicket;
@@ -20,7 +22,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -202,17 +203,12 @@ class SocialAuthController extends Controller
     }
 
     /**
-     * Set a password for an OAuth-only user.
+     * Set a password for an OAuth-only user. Same rules as PUT /api/password: an account that
+     * already has a password must send the current one.
      */
-    public function setPassword(Request $request): JsonResponse
+    public function setPassword(ChangePasswordRequest $request, ChangeOwnPasswordAction $action): JsonResponse
     {
-        $validated = $request->validate([
-            'password' => ['required', 'string', 'confirmed', 'min:8'],
-        ]);
-
-        $user = $request->user();
-        $user->password = Hash::make($validated['password']);
-        $user->save();
+        $action->execute($request->user(), $request->validated('password'));
 
         return response()->json(['message' => __('social_auth_api.password_set')]);
     }

@@ -98,6 +98,14 @@ class User extends Authenticatable
     }
 
     /**
+     * Accounts created by social login have no password until the user sets one.
+     */
+    public function hasPassword(): bool
+    {
+        return $this->password !== null && $this->password !== '';
+    }
+
+    /**
      * Get the employee associated with the user.
      */
     public function employee(): HasOne

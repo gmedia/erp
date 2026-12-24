@@ -20,6 +20,7 @@ use App\Listeners\MirrorPurchaseOrderApprovalStatus;
 use App\Listeners\MirrorPurchaseRequestApprovalStatus;
 use App\Listeners\MirrorVehicleLoanApprovalStatus;
 use App\Listeners\SecurityLogAuthListener;
+use App\Listeners\SendApprovalRequestNotifications;
 use App\Models\CustomerInvoice;
 use App\Models\DeliveryOrder;
 use App\Models\IntercompanyTransaction;
@@ -33,8 +34,6 @@ use App\Observers\DomainWebhookBridgeObserver;
 use App\Services\Bpa\BpaExecutionContext;
 use App\Services\Webhooks\DomainEventWebhookPublisher;
 use App\Support\DomainEvents\ErpDomainEvent;
-use Illuminate\Auth\Events\Registered;
-use Illuminate\Auth\Listeners\SendEmailVerificationNotification;
 use Illuminate\Foundation\Support\Providers\EventServiceProvider as ServiceProvider;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -70,14 +69,15 @@ class EventServiceProvider extends ServiceProvider
     ];
 
     /**
+     * Satu-satunya tempat pendaftaran listener: event discovery dimatikan di bootstrap/app.php, jadi
+     * listener baru di app/Listeners wajib ditambahkan di sini (atau di $subscribe).
+     *
      * @var array<class-string, array<int, class-string>>
      */
     protected $listen = [
-        Registered::class => [
-            SendEmailVerificationNotification::class,
-        ],
         ApprovalRequestCreated::class => [
             DispatchGenericNotification::class,
+            SendApprovalRequestNotifications::class,
         ],
         ApprovalRequestApproved::class => self::APPROVAL_OUTCOME_LISTENERS,
         ApprovalRequestRejected::class => self::APPROVAL_OUTCOME_LISTENERS,
@@ -126,5 +126,11 @@ class EventServiceProvider extends ServiceProvider
                 EvaluateBpaRulesJob::dispatch($event);
             });
         });
+    }
+
+    protected function configureEmailVerification(): void
+    {
+        // Sengaja kosong. EventServiceProvider bawaan framework selalu ikut dimuat dan sudah mendaftarkan
+        // SendEmailVerificationNotification untuk Registered; mendaftarkannya lagi di sini mengirim dua email.
     }
 }

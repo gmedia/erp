@@ -51,11 +51,12 @@ describe('authentication events', function () {
             'password' => 'salah-sekali',
         ])->assertStatus(422);
 
-        $log = SecurityLog::query()->where('event', SecurityLog::EVENT_LOGIN_FAILED)->first();
+        $logs = SecurityLog::query()->where('event', SecurityLog::EVENT_LOGIN_FAILED)->get();
 
-        expect($log)->not->toBeNull()
-            ->and($log->user_id)->toBeNull()
-            ->and($log->attempted_email)->toBe($user->email);
+        // Exactly one row per attempt: the burst alert counts these rows.
+        expect($logs)->toHaveCount(1)
+            ->and($logs[0]->user_id)->toBeNull()
+            ->and($logs[0]->attempted_email)->toBe($user->email);
     });
 
     it('records logout for the authenticated user', function () {

@@ -110,7 +110,7 @@ describe('password step', function () {
         $loggedEmails = SecurityLog::query()->where('event', SecurityLog::EVENT_LOGIN_FAILED)->pluck('attempted_email');
 
         expect($with)->toBe($without)
-            ->and($loggedEmails->unique()->values()->all())->toBe([$users[0]->email, $users[1]->email]);
+            ->and($loggedEmails->all())->toBe([$users[0]->email, $users[1]->email]);
     });
 
     test('an outdated password hash is still upgraded at login', function () {

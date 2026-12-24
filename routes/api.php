@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\PasswordController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\SocialAuthController;
 use App\Http\Controllers\PaymentGateway\PaymentGatewayWebhookController;
@@ -95,7 +96,12 @@ Route::middleware(['auth:sanctum', RejectRestrictedTokenOnGeneralApi::class])->g
 
     Route::get('social/accounts', [SocialAuthController::class, 'accounts']);
     Route::delete('social/accounts/{socialAccount}', [SocialAuthController::class, 'unlink']);
-    Route::post('social/set-password', [SocialAuthController::class, 'setPassword']);
+
+    // Own account only. The limiter caps guesses at the current password, like the 2FA routes.
+    Route::middleware('throttle:10,1')->group(function () {
+        Route::put('password', [PasswordController::class, 'update']);
+        Route::post('social/set-password', [SocialAuthController::class, 'setPassword']);
+    });
 
     $skip = [
         'mobile-app.php',
