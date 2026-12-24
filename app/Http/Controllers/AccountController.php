@@ -3,20 +3,27 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Accounts\ExportAccountsAction;
+use App\Actions\Accounts\ImportAccountsAction;
 use App\Actions\Accounts\IndexAccountsAction;
+use App\Actions\Imports\DownloadImportTemplateAction;
+use App\Actions\Uploads\ConsumeImportSpreadsheetAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Requests\Accounts\ExportAccountRequest;
+use App\Http\Requests\Accounts\ImportAccountRequest;
 use App\Http\Requests\Accounts\IndexAccountRequest;
 use App\Http\Requests\Accounts\StoreAccountRequest;
 use App\Http\Requests\Accounts\UpdateAccountRequest;
 use App\Http\Resources\Accounts\AccountCollection;
 use App\Http\Resources\Accounts\AccountResource;
+use App\Imports\AccountImport;
 use App\Models\Account;
 use App\Models\ApDisbursementBatch;
 use App\Models\BankReconciliationRule;
 use App\Models\BankStatementImport;
 use App\Models\IntercompanyTransaction;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
+use Illuminate\Http\UploadedFile;
 
 class AccountController extends Controller
 {
@@ -93,5 +100,29 @@ class AccountController extends Controller
     public function export(ExportAccountRequest $request, ExportAccountsAction $action): JsonResponse
     {
         return $action->execute($request);
+    }
+
+    /**
+     * Import accounts into one COA version from an Excel or CSV file. Existing accounts are never changed.
+     */
+    public function import(
+        ImportAccountRequest $request,
+        ConsumeImportSpreadsheetAction $consume,
+        ImportAccountsAction $action,
+    ): JsonResponse {
+        $coaVersionId = $request->integer('coa_version_id');
+
+        return response()->json($consume->executeFromRequest(
+            $request,
+            fn (UploadedFile $file): array => $action->execute($file, $coaVersionId),
+        ));
+    }
+
+    /**
+     * Download the blank Excel template for {@see import()}.
+     */
+    public function importTemplate(DownloadImportTemplateAction $action): Response
+    {
+        return $action->execute(AccountImport::class, 'accounts-import-template.xlsx');
     }
 }

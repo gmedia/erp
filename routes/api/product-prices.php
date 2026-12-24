@@ -16,4 +16,8 @@ Route::middleware('permission:product_price,true')->group(function () {
         ->middleware('permission:product_price.edit,true');
     Route::delete('product-prices/{product_price}', [ProductPriceController::class, 'destroy'])
         ->middleware('permission:product_price.delete,true');
+    Route::post('product-prices/import', [ProductPriceController::class, 'import'])
+        ->middleware('permission:product_price.create,true');
+    Route::get('product-prices/import/template', [ProductPriceController::class, 'importTemplate'])
+        ->middleware('permission:product_price.create,true');
 });

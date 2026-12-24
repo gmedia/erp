@@ -20,6 +20,34 @@ Menu: **Master Data > Product Price**. API: `GET /api/product-prices`, `GET /api
 - Harga produk berlaku dalam rentang tanggal (`effective_from` dan `effective_until`). Sistem menolak rentang yang tanggal akhirnya lebih awal dari tanggal awal.
 - Saat memuat harga, sistem mencari harga yang berlaku berdasarkan produk, kategori pelanggan, cabang, dan tanggal transaksi.
 
+### Impor Harga Produk
+
+Tombol **Impor** menambah banyak harga sekaligus dari berkas Excel (.xlsx) atau CSV, maksimal 10 MB. Tombol ini memerlukan izin `product_price.create`.
+
+1. Klik **Impor**, lalu **Unduh Templat**
+2. Isi templat mulai baris 2, satu harga per baris. Jangan mengubah judul kolom
+3. Pilih berkas, lalu klik **Impor**
+4. Periksa ringkasan. Baris yang bermasalah tidak disimpan dan ditampilkan dengan nomor baris Excel serta alasannya
+
+| Kolom | Wajib | Isi |
+|-------|-------|-----|
+| product_code | Ya | Kode produk di perusahaan ini atau produk bersama |
+| customer_category | Tidak | Nama kategori pelanggan, sama persis dengan yang terdaftar. Kosong berarti semua kategori |
+| branch | Tidak | Nama cabang di perusahaan ini. Kosong berarti semua cabang |
+| price | Ya | Harga dalam rupiah, lebih dari 0 |
+| min_qty | Tidak | Jumlah minimum. Kosong berarti 1 |
+| priority | Tidak | Bilangan bulat mulai 0; angka lebih besar didahulukan. Kosong berarti 0 |
+| effective_from | Ya | Tanggal mulai, sel tanggal Excel atau teks `YYYY-MM-DD` |
+| effective_until | Tidak | Tanggal akhir, tidak boleh sebelum tanggal mulai. Kosong berarti tanpa batas |
+| is_tax_inclusive | Tidak | `yes` atau `no`. Kosong berarti `no` |
+| is_active | Tidak | `yes` atau `no`. Kosong berarti `yes` |
+
+- Impor hanya menambah harga baru di perusahaan yang sedang aktif. Harga dengan produk, kategori, cabang, jumlah minimum, prioritas, dan tanggal mulai yang sama dengan harga yang sudah ada dilaporkan sebagai galat dan tidak menimpa harga lama.
+- Pengguna yang dibatasi ke satu cabang wajib mengisi `branch` dengan cabangnya sendiri.
+- Setelah memperbaiki baris yang ditolak, berkas yang sama boleh diimpor lagi. Baris yang sudah masuk dilaporkan sebagai duplikat dan tidak digandakan.
+- Tulis angka tanpa `Rp` dan tanpa pemisah ribuan, mis. `52500`. Rumus Excel tidak dihitung; tempel hasilnya sebagai nilai.
+- Hanya sheet pertama yang dibaca.
+
 ## 2. Nomor Dokumen (Document Sequence)
 
 Menu: **Master Data > Document Sequence**.

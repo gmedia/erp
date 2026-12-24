@@ -30,9 +30,9 @@ class CustomerImport extends CompanyMasterImport
         return 'email';
     }
 
-    protected function identityIsTaken(string $value): bool
+    protected function identityIsTaken(array $row, array $lookups): bool
     {
-        $customers = Customer::query()->where('email', $value);
+        $customers = Customer::query()->where('email', $row['email']);
         CompanyQueryScope::apply($customers, $this->companyId);
 
         return $customers->exists();

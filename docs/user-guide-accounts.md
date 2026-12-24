@@ -16,7 +16,7 @@ sudah ada.
 | Permission | Kegunaan |
 |---|---|
 | `account` | Melihat daftar dan detail akun, serta mengekspor data |
-| `account.create` | Menambah akun baru |
+| `account.create` | Menambah dan mengimpor akun baru |
 | `account.edit` | Mengubah akun |
 | `account.delete` | Menghapus akun |
 
@@ -29,8 +29,8 @@ Pengguna tanpa permission `account` tidak dapat membuka halaman ini. Menu berada
 |---|---|---|
 | Bagan Akun | `/accounts` | Data Master |
 
-Di bagian atas halaman terdapat pemilih versi COA, tombol ekspor (ikon unduh), kolom pencarian,
-dan tombol **Search**. Pemilih versi menampilkan nama versi beserta statusnya, misalnya
+Di bagian atas halaman terdapat pemilih versi COA, tombol **Impor**, tombol ekspor (ikon unduh),
+kolom pencarian, dan tombol **Search**. Pemilih versi menampilkan nama versi beserta statusnya, misalnya
 `COA 2026 (active)`.
 
 ## 1. Memilih Versi Bagan Akun
@@ -121,6 +121,40 @@ Penghapusan ditolak bila:
 Klik tombol ekspor (ikon unduh) di bagian atas halaman. Ekspor mengikuti versi COA yang dipilih
 dan kata kunci pencarian yang sedang aktif. File Excel memuat kolom ID, Code, Name, Type, Normal
 Balance, Active, dan Level.
+
+## 9. Impor
+
+Tombol **Impor** menambah banyak akun sekaligus dari berkas Excel (.xlsx) atau CSV, maksimal 10 MB.
+
+1. Pilih versi COA tujuan. Nama versinya tampil di judul dialog impor.
+2. Klik **Impor**, lalu **Unduh Templat**. Isi mulai baris 2, satu akun per baris. Jangan mengubah
+   judul kolom.
+3. Pilih berkas, lalu klik **Impor**.
+4. Periksa ringkasan. Baris yang bermasalah tidak disimpan dan ditampilkan dengan nomor baris Excel
+   serta alasannya.
+
+| Kolom | Wajib | Isi |
+|---|---|---|
+| code | Ya | Kode akun, unik di dalam versi COA |
+| name | Ya | Nama akun |
+| type | Ya | `asset`, `liability`, `equity`, `revenue`, atau `expense`. Harus sama dengan akun induknya |
+| normal_balance | Ya | `debit` atau `credit` |
+| parent_code | Tidak | Kode akun induk. Kosong berarti akun tingkat paling atas |
+| sub_type | Tidak | `current_asset`, `non_current_asset`, `current_liability`, atau `non_current_liability` |
+| is_active | Tidak | `yes` atau `no`. Kosong berarti `yes` |
+| is_cash_flow | Tidak | `yes` atau `no`. Kosong berarti `no` |
+| description | Tidak | Keterangan |
+
+- **Akun induk** harus sudah ada di versi COA yang sama atau berada di baris sebelumnya. Level
+  dihitung otomatis.
+- Impor hanya menambah akun baru. Akun yang sudah ada tidak diubah: kode yang sudah dipakai
+  dilaporkan sebagai galat.
+- Akun yang mendapat akun anak menjadi akun kelompok dan tidak bisa lagi menerima jurnal. Karena itu
+  akun lama yang belum punya anak ditolak sebagai induk bila sudah punya baris jurnal, dipilih di
+  pengaturan, atau termasuk akun bawaan yang dipakai jurnal otomatis, mis. `11200` Piutang Usaha.
+- Setelah memperbaiki baris yang ditolak, berkas yang sama boleh diimpor lagi. Baris yang sudah masuk
+  dilaporkan sebagai duplikat dan tidak digandakan.
+- Hanya sheet pertama yang dibaca.
 
 ## Aturan & Validasi Penting
 

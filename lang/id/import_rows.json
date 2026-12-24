@@ -1,11 +1,19 @@
 {
+    "import_rows.account_already_exists": "code ':value' sudah dipakai di versi COA ini.",
     "import_rows.already_exists": ":column ':value' sudah dipakai di perusahaan ini.",
     "import_rows.duplicate_in_file": ":column ':value' sudah ada di baris sebelumnya dalam berkas ini.",
     "import_rows.entity_branch": "Cabang",
     "import_rows.entity_category": "Kategori",
+    "import_rows.entity_product": "Produk",
     "import_rows.entity_unit": "Satuan",
     "import_rows.invalid_option": ":column harus salah satu dari: :options.",
     "import_rows.lookup_not_found": ":entity ':value' tidak ditemukan.",
+    "import_rows.parent_account_in_use": "Akun ':value' dipakai jurnal atau pengaturan sistem, jadi tidak bisa dijadikan akun induk.",
+    "import_rows.parent_account_not_found": "Akun induk ':value' tidak ditemukan. Letakkan di baris sebelumnya atau buat lebih dulu.",
+    "import_rows.parent_account_type_mismatch": "Jenis akun harus sama dengan akun induk ':value': :type.",
+    "import_rows.price_already_exists": "Produk ':value' sudah punya harga dengan kategori, cabang, jumlah minimum, prioritas, dan tanggal mulai yang sama.",
+    "import_rows.price_branch_not_allowed": "Anda hanya bisa mengimpor harga untuk cabang Anda sendiri.",
+    "import_rows.price_duplicate_in_file": "Baris sebelumnya dalam berkas ini sudah memuat harga ':value' dengan kategori, cabang, jumlah minimum, prioritas, dan tanggal mulai yang sama.",
     "import_rows.result_errors": "Galat: {count}",
     "import_rows.result_field": "Kolom",
     "import_rows.result_imported": "Diimpor: {count}",
@@ -14,6 +22,8 @@
     "import_rows.result_skipped": "Dilewati: {count}",
     "import_rows.row_not_saved": "Baris ini tidak dapat disimpan. Periksa isinya lalu coba lagi.",
     "import_rows.template_failed": "Gagal mengunduh templat. Silakan coba lagi.",
+    "page.accounts.import_title": "Impor Akun ke {version}",
     "page.customers.import_title": "Impor Pelanggan",
+    "page.product_prices.import_title": "Impor Harga Produk",
     "page.products.import_title": "Impor Produk"
 }

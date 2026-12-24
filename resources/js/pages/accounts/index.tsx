@@ -10,6 +10,7 @@ import {
     type AccountFormData,
 } from '@/components/accounts/AccountForm';
 import { AccountTree } from '@/components/accounts/AccountTree';
+import ImportDialog from '@/components/common/ImportDialog';
 import { PageHeader } from '@/components/common/PageHeader';
 import {
     AlertDialog,
@@ -69,6 +70,32 @@ function AccountSearchInput({
             value={value}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && onEnter()}
+        />
+    );
+}
+
+function AccountImportAction({
+    coaVersion,
+    onImported,
+}: Readonly<{
+    coaVersion: CoaVersion;
+    onImported: () => void;
+}>) {
+    const { t } = useTranslation();
+
+    return (
+        <ImportDialog
+            permission="account.create"
+            title={t('page.accounts.import_title', {
+                version: coaVersion.name,
+            })}
+            importRoute="/api/accounts/import"
+            payload={{ coa_version_id: String(coaVersion.id) }}
+            template={{
+                route: '/api/accounts/import/template',
+                filename: 'accounts-import-template.xlsx',
+            }}
+            onSuccess={onImported}
         />
     );
 }
@@ -245,6 +272,10 @@ export default function AccountIndex() {
         }
     };
 
+    const selectedVersion = coaVersions.find(
+        (version) => version.id.toString() === selectedVersionId,
+    );
+
     const handleExport = () => {
         void exportData({
             coa_version_id: selectedVersionId || undefined,
@@ -282,6 +313,13 @@ export default function AccountIndex() {
                                     ))}
                                 </SelectContent>
                             </Select>
+
+                            {selectedVersion && (
+                                <AccountImportAction
+                                    coaVersion={selectedVersion}
+                                    onImported={() => void fetchAccounts()}
+                                />
+                            )}
 
                             <Button
                                 variant="outline"

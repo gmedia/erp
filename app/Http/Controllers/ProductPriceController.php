@@ -2,13 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Imports\DownloadImportTemplateAction;
+use App\Actions\ProductPrices\ImportProductPricesAction;
 use App\Actions\ProductPrices\ResolveProductPriceAction;
+use App\Actions\Uploads\ConsumeImportSpreadsheetAction;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
+use App\Http\Requests\ProductPrices\ImportProductPriceRequest;
 use App\Http\Requests\ProductPrices\StoreProductPriceRequest;
 use App\Http\Requests\ProductPrices\UpdateProductPriceRequest;
 use App\Http\Resources\ProductPriceResource;
+use App\Imports\ProductPriceImport;
 use App\Models\Product;
 use App\Models\ProductPrice;
 use App\Support\Company\CompanyQueryScope;
@@ -16,6 +21,8 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 
 /**
@@ -150,6 +157,31 @@ class ProductPriceController extends Controller
         );
 
         return response()->json(['data' => $result]);
+    }
+
+    /**
+     * Import prices from an Excel or CSV file. Existing prices are never overwritten.
+     */
+    public function import(
+        ImportProductPriceRequest $request,
+        ConsumeImportSpreadsheetAction $consume,
+        ImportProductPricesAction $action,
+    ): JsonResponse {
+        $companyId = $this->activeCompanyId($request);
+        $writableBranchId = $this->resolveBranchScope(null);
+
+        return response()->json($consume->executeFromRequest(
+            $request,
+            fn (UploadedFile $file): array => $action->execute($file, $companyId, $writableBranchId),
+        ));
+    }
+
+    /**
+     * Download the blank Excel template for {@see import()}.
+     */
+    public function importTemplate(DownloadImportTemplateAction $action): Response
+    {
+        return $action->execute(ProductPriceImport::class, 'product-prices-import-template.xlsx');
     }
 
     protected function payloadReferences(): array
