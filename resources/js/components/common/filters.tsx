@@ -142,6 +142,8 @@ export const securityLogEventOptions = translatedOptions(
         ['role_changed', 'Role Changed'],
         ['user_created', 'User Created'],
         ['user_deactivated', 'User Deactivated'],
+        ['two_factor_enabled', 'Two-Factor Enabled'],
+        ['two_factor_disabled', 'Two-Factor Disabled'],
     ],
 );
 

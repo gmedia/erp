@@ -1,81 +1,101 @@
 import axiosInstance from '@/lib/axios';
 import axios from 'axios';
-import { REGEXP_ONLY_DIGITS } from 'input-otp';
 import { LoaderCircle } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import {
+    Navigate,
+    useLocation,
+    useNavigate,
+    useSearchParams,
+} from 'react-router-dom';
 import { toast } from 'sonner';
 
 import InputError from '@/components/input-error';
+import TextLink from '@/components/text-link';
+import TwoFactorCodeInput from '@/components/two-factor-code-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-    InputOTP,
-    InputOTPGroup,
-    InputOTPSlot,
-} from '@/components/ui/input-otp';
-import { OTP_MAX_LENGTH } from '@/hooks/use-two-factor-auth';
+import { useAuth } from '@/contexts/auth-context';
+import { useTranslation } from '@/contexts/i18n-context';
 import AuthLayout from '@/layouts/auth-layout';
+import {
+    mustSignInAgain,
+    OTP_MAX_LENGTH,
+    readTwoFactorChallengeState,
+} from '@/lib/two-factor-login';
+import { ErrorType, parseApiError } from '@/utils/errorHandling';
 import { useToastTranslator } from '@/utils/i18nFallback';
 
 export default function TwoFactorChallenge() {
     const navigate = useNavigate();
+    const location = useLocation();
+    const { login } = useAuth();
+    const { t } = useTranslation();
     const tToast = useToastTranslator('auth_toast');
     const [searchParams] = useSearchParams();
     const socialTicket = searchParams.get('social_ticket') ?? '';
-    const [showRecoveryInput, setShowRecoveryInput] = useState<boolean>(false);
-    const [code, setCode] = useState<string>('');
+    const challenge = readTwoFactorChallengeState(location.state);
+    const [useRecoveryCode, setUseRecoveryCode] = useState(false);
+    const [code, setCode] = useState('');
+    const [recoveryCode, setRecoveryCode] = useState('');
     const [processing, setProcessing] = useState(false);
-    const [errors, setErrors] = useState<Record<string, string>>({});
+    const [error, setError] = useState('');
 
-    const authConfigContent = useMemo<{
-        title: string;
-        description: string;
-        toggleText: string;
-    }>(() => {
-        if (showRecoveryInput) {
-            return {
-                title: 'Recovery Code',
-                description:
-                    'Please confirm access to your account by entering one of your emergency recovery codes.',
-                toggleText: 'login using an authentication code',
-            };
+    if (!socialTicket && !challenge) {
+        return <Navigate to="/login" replace />;
+    }
+
+    const toggleRecoveryMode = () => {
+        setUseRecoveryCode(!useRecoveryCode);
+        setError('');
+        setCode('');
+        setRecoveryCode('');
+    };
+
+    const showError = (requestError: unknown) => {
+        const errorCode = axios.isAxiosError(requestError)
+            ? requestError.response?.data?.error_code
+            : null;
+        const { type, message, details, statusCode } =
+            parseApiError(requestError);
+
+        if (mustSignInAgain(errorCode)) {
+            toast.error(
+                socialTicket ? t('two_factor.social_sign_in_again') : message,
+            );
+            void navigate('/login', { replace: true });
+            return;
         }
 
-        return {
-            title: 'Authentication Code',
-            description:
-                'Enter the authentication code provided by your authenticator application.',
-            toggleText: 'login using a recovery code',
-        };
-    }, [showRecoveryInput]);
-
-    const toggleRecoveryMode = (): void => {
-        setShowRecoveryInput(!showRecoveryInput);
-        setErrors({});
         setCode('');
+        setRecoveryCode('');
+
+        if (type === ErrorType.VALIDATION || statusCode === 429) {
+            setError(
+                details?.code?.[0] ?? details?.recovery_code?.[0] ?? message,
+            );
+        } else {
+            toast.error(
+                tToast('generic_retry', 'An error occurred. Please try again.'),
+            );
+        }
     };
 
     const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
         e.preventDefault();
         setProcessing(true);
-        setErrors({});
+        setError('');
 
-        const formData = new FormData(e.currentTarget);
-        const data = Object.fromEntries(formData.entries());
-
-        if (showRecoveryInput) {
-            delete data.code;
-        } else {
-            data.code = code;
-        }
+        const credential = useRecoveryCode
+            ? { recovery_code: recoveryCode.trim() }
+            : { code };
 
         try {
             if (socialTicket) {
                 const response = await axiosInstance.post(
                     '/api/social/two-factor/verify',
-                    { social_ticket: socialTicket, code },
+                    { social_ticket: socialTicket, ...credential },
                 );
                 window.location.assign(
                     `/auth/social/callback#ticket=${encodeURIComponent(
@@ -85,113 +105,100 @@ export default function TwoFactorChallenge() {
                 return;
             }
 
-            await axiosInstance.post('/two-factor-challenge', data);
-
-            // Re-fetch user to get the latest employee/permissions loaded and redirect
-            void navigate('/dashboard', { replace: true });
-        } catch (error: unknown) {
-            if (axios.isAxiosError(error) && error.response?.status === 422) {
-                setErrors(error.response.data.errors || {});
-                if (showRecoveryInput) {
-                    (
-                        document.querySelector(
-                            'input[name="recovery_code"]',
-                        ) as HTMLInputElement
-                    ).value = '';
-                } else {
-                    setCode('');
-                }
-            } else {
-                toast.error(
-                    tToast(
-                        'generic_retry',
-                        'An error occurred. Please try again.',
-                    ),
-                );
-            }
+            const response = await axiosInstance.post(
+                '/api/login/two-factor/verify',
+                { ticket: challenge?.ticket, ...credential },
+            );
+            login(response.data.token, response.data);
+            void navigate(challenge?.from ?? '/dashboard', { replace: true });
+        } catch (requestError: unknown) {
+            showError(requestError);
         } finally {
             setProcessing(false);
         }
     };
 
+    const incomplete = useRecoveryCode
+        ? recoveryCode.trim() === ''
+        : code.length < OTP_MAX_LENGTH;
+
     return (
         <AuthLayout
-            title={authConfigContent.title}
-            description={authConfigContent.description}
+            title={
+                useRecoveryCode
+                    ? t('two_factor.recovery_title')
+                    : t('two_factor.challenge_title')
+            }
+            description={
+                useRecoveryCode
+                    ? t('two_factor.recovery_description')
+                    : t('two_factor.challenge_description')
+            }
         >
             <Helmet>
                 <title>
-                    Two-Factor Authentication -{' '}
-                    {import.meta.env.VITE_APP_NAME || 'ERP'}
+                    {`${t('two_factor.title')} - ${import.meta.env.VITE_APP_NAME || 'ERP'}`}
                 </title>
             </Helmet>
 
-            <div className="space-y-6">
-                <form onSubmit={handleSubmit} className="space-y-4">
-                    {showRecoveryInput ? (
-                        <>
-                            <Input
-                                name="recovery_code"
-                                type="text"
-                                placeholder="Enter recovery code"
-                                autoFocus={showRecoveryInput}
-                                required
-                            />
-                            <InputError message={errors.recovery_code} />
-                        </>
-                    ) : (
-                        <div className="flex flex-col items-center justify-center space-y-3 text-center">
-                            <div className="flex w-full items-center justify-center">
-                                <InputOTP
-                                    name="code"
-                                    maxLength={OTP_MAX_LENGTH}
-                                    value={code}
-                                    onChange={(value) => setCode(value)}
-                                    disabled={processing}
-                                    pattern={REGEXP_ONLY_DIGITS}
-                                >
-                                    <InputOTPGroup>
-                                        {Array.from(
-                                            { length: OTP_MAX_LENGTH },
-                                            (_, index) => (
-                                                <InputOTPSlot
-                                                    key={index}
-                                                    index={index}
-                                                />
-                                            ),
-                                        )}
-                                    </InputOTPGroup>
-                                </InputOTP>
-                            </div>
-                            <InputError message={errors.code} />
-                        </div>
-                    )}
+            <form onSubmit={handleSubmit} className="space-y-6">
+                {useRecoveryCode ? (
+                    <div className="grid gap-2">
+                        <Input
+                            name="recovery_code"
+                            type="text"
+                            aria-label={t('two_factor.recovery_title')}
+                            placeholder={t('two_factor.recovery_placeholder')}
+                            autoComplete="off"
+                            autoCapitalize="none"
+                            spellCheck={false}
+                            value={recoveryCode}
+                            onChange={(e) => setRecoveryCode(e.target.value)}
+                            aria-invalid={error !== ''}
+                            disabled={processing}
+                            autoFocus
+                            required
+                        />
+                        <InputError message={error} />
+                    </div>
+                ) : (
+                    <div className="flex flex-col items-center gap-3 text-center">
+                        <TwoFactorCodeInput
+                            value={code}
+                            onChange={setCode}
+                            disabled={processing}
+                        />
+                        <InputError message={error} />
+                    </div>
+                )}
 
+                <Button
+                    type="submit"
+                    className="w-full"
+                    disabled={processing || incomplete}
+                    data-test="two-factor-submit"
+                >
+                    {processing && <LoaderCircle className="animate-spin" />}
+                    {t('auth.login')}
+                </Button>
+
+                <div className="flex flex-col items-center gap-2 text-sm">
                     <Button
-                        type="submit"
-                        className="w-full"
+                        type="button"
+                        variant="link"
+                        onClick={toggleRecoveryMode}
                         disabled={processing}
+                        data-test="two-factor-toggle-recovery"
                     >
-                        {processing && (
-                            <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
-                        )}
-                        Continue
+                        {useRecoveryCode
+                            ? t('two_factor.use_code')
+                            : t('two_factor.use_recovery_code')}
                     </Button>
-
-                    {!socialTicket && (
-                        <div className="text-center text-sm text-muted-foreground">
-                            <span>or you can </span>
-                            <button
-                                type="button"
-                                className="cursor-pointer text-foreground underline decoration-muted-foreground/40 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current!"
-                                onClick={toggleRecoveryMode}
-                            >
-                                {authConfigContent.toggleText}
-                            </button>
-                        </div>
-                    )}
-                </form>
-            </div>
+                    <TextLink to="/login">
+                        {t('two_factor.back_to_login')}
+                    </TextLink>
+                </div>
+            </form>
         </AuthLayout>
     );
 }

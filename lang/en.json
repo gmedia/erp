@@ -1588,6 +1588,8 @@
         "security_event_role_changed": "Role Changed",
         "security_event_user_created": "User Created",
         "security_event_user_deactivated": "User Deactivated",
+        "security_event_two_factor_enabled": "Two-Factor Enabled",
+        "security_event_two_factor_disabled": "Two-Factor Disabled",
         "stock_movement_search_placeholder": "Search product, category, warehouse, branch...",
         "stocktake_variance_search_placeholder": "Search stocktake, product, category, warehouse...",
         "valuation_search_placeholder": "Search product, category, warehouse, branch...",

@@ -1,3 +1,5 @@
+import TwoFactorPasswordDialog from '@/components/two-factor-password-dialog';
+import TwoFactorRecoveryCodeList from '@/components/two-factor-recovery-code-list';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -6,197 +8,110 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import axios from '@/lib/axios';
-import { useToastTranslator } from '@/utils/i18nFallback';
+import { useTranslation } from '@/contexts/i18n-context';
 import {
-    Eye,
-    EyeOff,
-    LoaderCircle,
-    LockKeyhole,
-    RefreshCw,
-} from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
-import AlertError from './alert-error';
-
-interface TwoFactorRecoveryCodesProps {
-    recoveryCodesList: string[];
-    fetchRecoveryCodes: () => Promise<void>;
-    errors: string[];
-}
-
-export default function TwoFactorRecoveryCodes({
-    recoveryCodesList,
     fetchRecoveryCodes,
-    errors,
-}: Readonly<TwoFactorRecoveryCodesProps>) {
-    const [codesAreVisible, setCodesAreVisible] = useState<boolean>(false);
-    const [processing, setProcessing] = useState(false);
+    regenerateRecoveryCodes,
+} from '@/lib/two-factor-settings';
+import { useToastTranslator } from '@/utils/i18nFallback';
+import { Eye, EyeOff, LockKeyhole, RefreshCw } from 'lucide-react';
+import { useState } from 'react';
+import { toast } from 'sonner';
+
+export default function TwoFactorRecoveryCodes() {
+    const { t } = useTranslation();
     const tToast = useToastTranslator('page_toast');
-    const codesSectionRef = useRef<HTMLDivElement | null>(null);
-    const canRegenerateCodes = recoveryCodesList.length > 0 && codesAreVisible;
+    const [codes, setCodes] = useState<string[] | null>(null);
+    const [pendingAction, setPendingAction] = useState<
+        'view' | 'regenerate' | null
+    >(null);
 
-    const toggleCodesVisibility = useCallback(async () => {
-        if (!codesAreVisible && !recoveryCodesList.length) {
-            await fetchRecoveryCodes();
-        }
-
-        setCodesAreVisible(!codesAreVisible);
-
-        if (!codesAreVisible) {
-            setTimeout(() => {
-                codesSectionRef.current?.scrollIntoView({
-                    behavior: 'smooth',
-                    block: 'nearest',
-                });
-            });
-        }
-    }, [codesAreVisible, recoveryCodesList.length, fetchRecoveryCodes]);
-
-    useEffect(() => {
-        if (!recoveryCodesList.length) {
-            void fetchRecoveryCodes();
-        }
-    }, [recoveryCodesList.length, fetchRecoveryCodes]);
-
-    const handleRegenerate = async (e: React.SubmitEvent<HTMLFormElement>) => {
-        e.preventDefault();
-        setProcessing(true);
-        try {
-            await axios.post('/user/two-factor-recovery-codes');
-            await fetchRecoveryCodes();
-            toast.success(
-                tToast(
-                    'recovery_codes_regenerated',
-                    'Recovery codes regenerated successfully.',
-                ),
-            );
-        } catch {
-            toast.error(
-                tToast(
-                    'recovery_codes_regenerate_failed',
-                    'Failed to regenerate recovery codes.',
-                ),
-            );
-        } finally {
-            setProcessing(false);
-        }
+    const viewCodes = async (password: string) => {
+        setCodes(await fetchRecoveryCodes(password));
+        setPendingAction(null);
     };
 
-    const RecoveryCodeIconComponent = codesAreVisible ? EyeOff : Eye;
+    const regenerateCodes = async (password: string) => {
+        setCodes(await regenerateRecoveryCodes(password));
+        setPendingAction(null);
+        toast.success(
+            tToast(
+                'recovery_codes_regenerated',
+                'Recovery codes regenerated successfully.',
+            ),
+        );
+    };
 
     return (
         <Card>
             <CardHeader>
-                <CardTitle className="flex gap-3">
+                <CardTitle className="flex items-center gap-3">
                     <LockKeyhole className="size-4" aria-hidden="true" />
-                    2FA Recovery Codes
+                    {t('two_factor.codes_title')}
                 </CardTitle>
                 <CardDescription>
-                    Recovery codes let you regain access if you lose your 2FA
-                    device. Store them in a secure password manager.
+                    {t('two_factor.codes_description')}
                 </CardDescription>
             </CardHeader>
-            <CardContent>
-                <div className="flex flex-col gap-3 select-none sm:flex-row sm:items-center sm:justify-between">
+            <CardContent className="space-y-4">
+                <div className="flex flex-wrap gap-3">
                     <Button
-                        onClick={toggleCodesVisibility}
-                        className="w-fit"
-                        aria-expanded={codesAreVisible}
-                        aria-controls="recovery-codes-section"
+                        type="button"
+                        variant="secondary"
+                        aria-expanded={codes !== null}
+                        onClick={() =>
+                            codes === null
+                                ? setPendingAction('view')
+                                : setCodes(null)
+                        }
                     >
-                        <RecoveryCodeIconComponent
-                            className="mr-2 size-4"
-                            aria-hidden="true"
-                        />
-                        {codesAreVisible ? 'Hide' : 'View'} Recovery Codes
+                        {codes === null ? <Eye /> : <EyeOff />}
+                        {codes === null
+                            ? t('two_factor.codes_view')
+                            : t('two_factor.codes_hide')}
                     </Button>
-
-                    {canRegenerateCodes && (
-                        <form onSubmit={handleRegenerate}>
-                            <Button
-                                variant="secondary"
-                                type="submit"
-                                disabled={processing}
-                                aria-describedby="regenerate-warning"
-                            >
-                                {processing ? (
-                                    <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
-                                ) : (
-                                    <RefreshCw className="mr-2 h-4 w-4" />
-                                )}
-                                Regenerate Codes
-                            </Button>
-                        </form>
-                    )}
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => setPendingAction('regenerate')}
+                    >
+                        <RefreshCw />
+                        {t('two_factor.codes_regenerate')}
+                    </Button>
                 </div>
-                <div
-                    id="recovery-codes-section"
-                    className={`relative overflow-hidden transition-all duration-300 ${codesAreVisible ? 'h-auto opacity-100' : 'h-0 opacity-0'}`}
-                    aria-hidden={!codesAreVisible}
-                >
-                    <div className="mt-3 space-y-3">
-                        {errors?.length ? (
-                            <AlertError errors={errors} />
-                        ) : (
-                            <>
-                                <div
-                                    ref={codesSectionRef}
-                                    className="grid gap-1 rounded-lg bg-muted p-4 font-mono text-sm"
-                                    aria-label="Recovery codes"
-                                >
-                                    {recoveryCodesList.length ? (
-                                        <ul className="grid gap-1">
-                                            {recoveryCodesList.map((code) => (
-                                                <li
-                                                    key={code}
-                                                    className="select-text"
-                                                >
-                                                    {code}
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    ) : (
-                                        <div
-                                            className="space-y-2"
-                                            aria-label="Loading recovery codes"
-                                        >
-                                            {[
-                                                'code-skeleton-1',
-                                                'code-skeleton-2',
-                                                'code-skeleton-3',
-                                                'code-skeleton-4',
-                                                'code-skeleton-5',
-                                                'code-skeleton-6',
-                                                'code-skeleton-7',
-                                                'code-skeleton-8',
-                                            ].map((key) => (
-                                                <div
-                                                    key={key}
-                                                    className="h-4 animate-pulse rounded bg-muted-foreground/20"
-                                                    aria-hidden="true"
-                                                />
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
 
-                                <div className="text-xs text-muted-foreground select-none">
-                                    <p id="regenerate-warning">
-                                        Each recovery code can be used once to
-                                        access your account and will be removed
-                                        after use. If you need more, click{' '}
-                                        <span className="font-bold">
-                                            Regenerate Codes
-                                        </span>{' '}
-                                        above.
-                                    </p>
-                                </div>
-                            </>
-                        )}
-                    </div>
-                </div>
+                {codes !== null && <TwoFactorRecoveryCodeList codes={codes} />}
             </CardContent>
+
+            {pendingAction === 'view' && (
+                <TwoFactorPasswordDialog
+                    title={t('two_factor.codes_view')}
+                    description={t('two_factor.password_prompt')}
+                    confirmLabel={t('two_factor.continue')}
+                    onConfirm={viewCodes}
+                    onFailure={() =>
+                        toast.error(t('two_factor.codes_load_failed'))
+                    }
+                    onClose={() => setPendingAction(null)}
+                />
+            )}
+            {pendingAction === 'regenerate' && (
+                <TwoFactorPasswordDialog
+                    title={t('two_factor.codes_regenerate')}
+                    description={t('two_factor.codes_regenerate_warning')}
+                    confirmLabel={t('two_factor.codes_regenerate')}
+                    onConfirm={regenerateCodes}
+                    onFailure={() =>
+                        toast.error(
+                            tToast(
+                                'recovery_codes_regenerate_failed',
+                                'Failed to regenerate recovery codes.',
+                            ),
+                        )
+                    }
+                    onClose={() => setPendingAction(null)}
+                />
+            )}
         </Card>
     );
 }

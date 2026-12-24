@@ -149,7 +149,8 @@ return [
         // Features::emailVerification(),
         // Features::updateProfileInformation(),
         // Features::updatePasswords(),
-        // Features::twoFactorAuthentication() disabled: /api/login never checks users.two_factor_secret.
+        // Features::twoFactorAuthentication() stays off: its routes need a session, the SPA sends a Bearer token.
+        // 2FA is served by routes/api/two-factor.php and enforced by POST /api/login.
     ],
 
 ];

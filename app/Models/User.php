@@ -82,7 +82,20 @@ class User extends Authenticatable
         'remember_token',
         'two_factor_secret',
         'two_factor_recovery_codes',
+        'two_factor_confirmed_at',
     ];
+
+    /**
+     * Whether login must ask for a second factor. A setup that was started but never confirmed
+     * doesn't count, so an abandoned QR code can't lock anyone out.
+     *
+     * Use this instead of Fortify's hasEnabledTwoFactorAuthentication(): with the Fortify feature
+     * switched off, that method ignores two_factor_confirmed_at.
+     */
+    public function hasConfirmedTwoFactor(): bool
+    {
+        return $this->two_factor_secret !== null && $this->two_factor_confirmed_at !== null;
+    }
 
     /**
      * Get the employee associated with the user.

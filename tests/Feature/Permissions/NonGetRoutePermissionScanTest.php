@@ -28,6 +28,12 @@ function nonGetPermissionExemptions(): array
 
     return [
         'POST api/login' => 'Publik sebelum login.',
+        'POST api/login/two-factor/verify' => 'Publik; langkah kedua login, diautentikasi tiket sekali pakai dan kode 2FA.',
+        'POST api/two-factor' => $ownAccount,
+        'DELETE api/two-factor' => $ownAccount,
+        'POST api/two-factor/confirm' => $ownAccount,
+        'POST api/two-factor/recovery-codes' => $ownAccount,
+        'PUT api/two-factor/recovery-codes' => $ownAccount,
         'POST api/logout' => $ownAccount,
         'POST api/forgot-password' => 'Publik; reset password.',
         'POST api/reset-password' => 'Publik; reset password.',

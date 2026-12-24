@@ -6,6 +6,8 @@ use App\Models\User;
 use App\Services\SocialAuth\OAuthStateManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
+use Laravel\Fortify\Fortify;
+use Laravel\Sanctum\PersonalAccessToken;
 use Mockery as M;
 
 uses(RefreshDatabase::class)->group('social-auth');
@@ -65,6 +67,58 @@ test('two factor verify issues fresh ticket on valid code', function () {
 
     $response->assertOk()->assertJsonStructure(['ticket']);
     expect(SocialLoginTicket::query()->whereNull('consumed_at')->count())->toBe(1);
+});
+
+test('the challenge ticket cannot be exchanged for a token without a code', function () {
+    $ticket = app(CreateSocialLoginTicketAction::class)->execute(
+        twoFactorUser(), request(), 'nonce-2fa-bypass', 'google', 'workspace'
+    );
+
+    $this->postJson('/api/social/exchange', [], ['X-Social-Ticket-Token' => $ticket])
+        ->assertStatus(403)
+        ->assertJson(['error_code' => 'two_factor_required']);
+
+    expect(PersonalAccessToken::query()->count())->toBe(0);
+});
+
+test('the ticket issued after a valid code is exchanged for a token', function () {
+    $user = twoFactorUser();
+    $ticket = app(CreateSocialLoginTicketAction::class)->execute(
+        $user, request(), 'nonce-2fa-full', 'google', 'workspace'
+    );
+
+    app()->instance(TwoFactorAuthenticationProvider::class, M::mock(TwoFactorAuthenticationProvider::class)
+        ->shouldReceive('verify')->andReturn(true)->getMock());
+
+    $verified = $this->postJson('/api/social/two-factor/verify', [
+        'social_ticket' => $ticket,
+        'code' => '123456',
+    ])->assertOk()->json('ticket');
+
+    $this->postJson('/api/social/exchange', [], ['X-Social-Ticket-Token' => $verified])
+        ->assertOk()
+        ->assertJsonStructure(['token', 'user']);
+
+    expect($user->tokens()->count())->toBe(1);
+});
+
+test('social login accepts a recovery code once', function () {
+    $user = twoFactorUser();
+    $user->forceFill([
+        'two_factor_recovery_codes' => Fortify::currentEncrypter()->encrypt(json_encode(['code-one', 'code-two'])),
+    ])->save();
+
+    $verify = fn (string $nonce) => $this->postJson('/api/social/two-factor/verify', [
+        'social_ticket' => app(CreateSocialLoginTicketAction::class)->execute(
+            $user, request(), $nonce, 'google', 'workspace'
+        ),
+        'recovery_code' => 'code-one',
+    ]);
+
+    $verify('nonce-recovery-1')->assertOk()->assertJsonStructure(['ticket']);
+    $verify('nonce-recovery-2')->assertStatus(422)->assertJson(['error_code' => 'invalid_two_factor_code']);
+
+    expect($user->fresh()->recoveryCodes())->toBe(['code-two']);
 });
 
 test('oauth state manager exposes verifier for nonce', function () {

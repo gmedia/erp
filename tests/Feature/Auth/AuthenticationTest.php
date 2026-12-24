@@ -27,10 +27,6 @@ test('users can authenticate using the login endpoint', function () {
         ->assertJsonStructure(['token', 'user']);
 });
 
-// test('users with two factor enabled are redirected to two factor challenge', function () {
-// SPA version currently does not natively support Fortify 2FA redirects through API
-// });
-
 test('users can not authenticate with invalid password', function () {
     $user = User::factory()->create();
 

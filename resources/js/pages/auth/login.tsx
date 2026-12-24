@@ -8,6 +8,7 @@ import { useAuth } from '@/contexts/auth-context';
 import { useTranslation } from '@/contexts/i18n-context';
 import AuthLayout from '@/layouts/auth-layout';
 import axiosInstance from '@/lib/axios';
+import { twoFactorTicketFrom } from '@/lib/two-factor-login';
 import axios from 'axios';
 import { LoaderCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -94,13 +95,22 @@ export default function Login({ status, canResetPassword = true }: LoginProps) {
             // We use token based auth via API
             const response = await axiosInstance.post('/api/login', data);
 
-            // AuthController returns: { token: "...", user: {...} }
+            // AuthController returns { token, user }, or a ticket when the
+            // account needs a second factor.
             const payload = response.data;
+            const from = location.state?.from?.pathname || '/dashboard';
+            const ticket = twoFactorTicketFrom(payload);
+
+            if (ticket !== null) {
+                void navigate('/two-factor-challenge', {
+                    state: { ticket, from },
+                });
+                return;
+            }
 
             login(payload.token, payload);
 
             // Redirect to intended location or dashboard
-            const from = location.state?.from?.pathname || '/dashboard';
             void navigate(from, { replace: true });
         } catch (error: unknown) {
             if (axios.isAxiosError(error)) {

@@ -1,171 +1,149 @@
-import axios from '@/lib/axios';
+import { ShieldBan, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
 
-import HeadingSmall from '@/components/heading-small';
+import { SettingsSection } from '@/components/common/settings';
+import TwoFactorPasswordDialog from '@/components/two-factor-password-dialog';
 import TwoFactorRecoveryCodes from '@/components/two-factor-recovery-codes';
 import TwoFactorSetupModal from '@/components/two-factor-setup-modal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { useTwoFactorAuth } from '@/hooks/use-two-factor-auth';
+import { useAuth } from '@/contexts/auth-context';
+import { useTranslation } from '@/contexts/i18n-context';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
-import { type BreadcrumbItem } from '@/types';
+import {
+    disableTwoFactor,
+    startTwoFactorSetup,
+    type TwoFactorSetupData,
+} from '@/lib/two-factor-settings';
 import { useToastTranslator } from '@/utils/i18nFallback';
-import { ShieldBan, ShieldCheck } from 'lucide-react';
 
-interface TwoFactorProps {
-    requiresConfirmation?: boolean;
-    twoFactorEnabled?: boolean;
-}
-
-const breadcrumbs: BreadcrumbItem[] = [
-    {
-        title: 'Two-Factor Authentication',
-        href: '/settings/two-factor',
-    },
-];
-
-export default function TwoFactor({
-    requiresConfirmation = false,
-    twoFactorEnabled = false,
-}: Readonly<TwoFactorProps>) {
-    const {
-        qrCodeSvg,
-        hasSetupData,
-        manualSetupKey,
-        clearSetupData,
-        fetchSetupData,
-        recoveryCodesList,
-        fetchRecoveryCodes,
-        errors,
-    } = useTwoFactorAuth();
-
-    const [showSetupModal, setShowSetupModal] = useState<boolean>(false);
-    const [enabling, setEnabling] = useState(false);
-    const [disabling, setDisabling] = useState(false);
+export default function TwoFactor() {
+    const { t } = useTranslation();
     const tToast = useToastTranslator('settings_toast');
+    const { user, refreshAuth } = useAuth();
+    const [pendingAction, setPendingAction] = useState<
+        'enable' | 'disable' | null
+    >(null);
+    const [setupData, setSetupData] = useState<TwoFactorSetupData | null>(null);
+    const enabled = user?.two_factor_enabled === true;
 
-    const enableTwoFactor = async () => {
-        setEnabling(true);
-        try {
-            await axios.post('/user/two-factor-authentication');
-            setShowSetupModal(true);
-        } catch {
-            toast.error(
-                tToast(
-                    'two_factor_enable_failed',
-                    'Failed to enable two-factor authentication.',
-                ),
-            );
-        } finally {
-            setEnabling(false);
-        }
+    const handleEnable = async (password: string) => {
+        setSetupData(await startTwoFactorSetup(password));
+        setPendingAction(null);
     };
 
-    const disableTwoFactor = async () => {
-        setDisabling(true);
-        try {
-            await axios.delete('/user/two-factor-authentication');
-            // Hard reload to reflect changes or manually update state
-            globalThis.location.reload();
-        } catch {
-            toast.error(
-                tToast(
-                    'two_factor_disable_failed',
-                    'Failed to disable two-factor authentication.',
-                ),
-            );
-        } finally {
-            setDisabling(false);
-        }
+    const handleDisable = async (password: string) => {
+        await disableTwoFactor(password);
+        setPendingAction(null);
+        toast.success(t('two_factor.disabled'));
+        await refreshAuth();
     };
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
+        <AppLayout
+            breadcrumbs={[
+                {
+                    title: t('two_factor.title'),
+                    href: '/settings/two-factor',
+                },
+            ]}
+        >
             <Helmet>
                 <title>
-                    Two-Factor Authentication -{' '}
-                    {import.meta.env.VITE_APP_NAME || 'ERP'}
+                    {`${t('two_factor.title')} - ${import.meta.env.VITE_APP_NAME || 'ERP'}`}
                 </title>
             </Helmet>
+
             <SettingsLayout>
-                <div className="space-y-6">
-                    <HeadingSmall
-                        title="Two-Factor Authentication"
-                        description="Manage your two-factor authentication settings"
+                <SettingsSection
+                    title={t('two_factor.title')}
+                    description={
+                        enabled
+                            ? t('two_factor.enabled_description')
+                            : t('two_factor.disabled_description')
+                    }
+                    actions={
+                        enabled ? (
+                            <Button
+                                type="button"
+                                variant="destructive-soft"
+                                onClick={() => setPendingAction('disable')}
+                                data-test="two-factor-disable"
+                            >
+                                <ShieldBan />
+                                {t('two_factor.disable')}
+                            </Button>
+                        ) : (
+                            <Button
+                                type="button"
+                                onClick={() => setPendingAction('enable')}
+                                data-test="two-factor-enable"
+                            >
+                                <ShieldCheck />
+                                {t('two_factor.enable')}
+                            </Button>
+                        )
+                    }
+                >
+                    <div className="space-y-6 pt-2">
+                        <Badge
+                            variant={enabled ? 'success' : 'neutral'}
+                            data-test="two-factor-status"
+                        >
+                            {enabled
+                                ? t('two_factor.status_enabled')
+                                : t('two_factor.status_disabled')}
+                        </Badge>
+
+                        {enabled && <TwoFactorRecoveryCodes />}
+                    </div>
+                </SettingsSection>
+
+                {pendingAction === 'enable' && (
+                    <TwoFactorPasswordDialog
+                        title={t('two_factor.enable')}
+                        description={t('two_factor.password_prompt')}
+                        confirmLabel={t('two_factor.continue')}
+                        onConfirm={handleEnable}
+                        onFailure={() =>
+                            toast.error(
+                                tToast(
+                                    'two_factor_enable_failed',
+                                    'Failed to enable two-factor authentication.',
+                                ),
+                            )
+                        }
+                        onClose={() => setPendingAction(null)}
                     />
-                    {twoFactorEnabled ? (
-                        <div className="flex flex-col items-start justify-start space-y-4">
-                            <Badge variant="default">Enabled</Badge>
-                            <p className="text-muted-foreground">
-                                With two-factor authentication enabled, you will
-                                be prompted for a secure, random pin during
-                                login, which you can retrieve from the
-                                TOTP-supported application on your phone.
-                            </p>
-
-                            <TwoFactorRecoveryCodes
-                                recoveryCodesList={recoveryCodesList}
-                                fetchRecoveryCodes={fetchRecoveryCodes}
-                                errors={errors}
-                            />
-
-                            <div className="relative inline">
-                                <Button
-                                    variant="destructive"
-                                    onClick={disableTwoFactor}
-                                    disabled={disabling}
-                                >
-                                    <ShieldBan className="mr-2 h-4 w-4" />{' '}
-                                    Disable 2FA
-                                </Button>
-                            </div>
-                        </div>
-                    ) : (
-                        <div className="flex flex-col items-start justify-start space-y-4">
-                            <Badge variant="destructive">Disabled</Badge>
-                            <p className="text-muted-foreground">
-                                When you enable two-factor authentication, you
-                                will be prompted for a secure pin during login.
-                                This pin can be retrieved from a TOTP-supported
-                                application on your phone.
-                            </p>
-
-                            <div>
-                                {hasSetupData ? (
-                                    <Button
-                                        onClick={() => setShowSetupModal(true)}
-                                    >
-                                        <ShieldCheck className="mr-2 h-4 w-4" />
-                                        Continue Setup
-                                    </Button>
-                                ) : (
-                                    <Button
-                                        onClick={enableTwoFactor}
-                                        disabled={enabling}
-                                    >
-                                        <ShieldCheck className="mr-2 h-4 w-4" />
-                                        Enable 2FA
-                                    </Button>
-                                )}
-                            </div>
-                        </div>
-                    )}
-
+                )}
+                {pendingAction === 'disable' && (
+                    <TwoFactorPasswordDialog
+                        title={t('two_factor.disable')}
+                        description={t('two_factor.disable_warning')}
+                        confirmLabel={t('two_factor.disable')}
+                        destructive
+                        onConfirm={handleDisable}
+                        onFailure={() =>
+                            toast.error(
+                                tToast(
+                                    'two_factor_disable_failed',
+                                    'Failed to disable two-factor authentication.',
+                                ),
+                            )
+                        }
+                        onClose={() => setPendingAction(null)}
+                    />
+                )}
+                {setupData !== null && (
                     <TwoFactorSetupModal
-                        isOpen={showSetupModal}
-                        onClose={() => setShowSetupModal(false)}
-                        requiresConfirmation={requiresConfirmation}
-                        twoFactorEnabled={twoFactorEnabled}
-                        qrCodeSvg={qrCodeSvg}
-                        manualSetupKey={manualSetupKey}
-                        clearSetupData={clearSetupData}
-                        fetchSetupData={fetchSetupData}
-                        errors={errors}
+                        setupData={setupData}
+                        onEnabled={() => void refreshAuth()}
+                        onClose={() => setSetupData(null)}
                     />
-                </div>
+                )}
             </SettingsLayout>
         </AppLayout>
     );

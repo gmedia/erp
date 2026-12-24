@@ -51,6 +51,10 @@ class SecurityLog extends Model
 
     public const EVENT_PAYMENT_WEBHOOK_REJECTED = 'payment_webhook_rejected';
 
+    public const EVENT_TWO_FACTOR_ENABLED = 'two_factor_enabled';
+
+    public const EVENT_TWO_FACTOR_DISABLED = 'two_factor_disabled';
+
     /**
      * @var list<string>
      */

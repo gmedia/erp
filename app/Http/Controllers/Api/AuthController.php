@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Actions\SecurityLogs\RecordSecurityLogAction;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\VerifyLoginTwoFactorRequest;
 use App\Models\ApprovalRequestStep;
 use App\Models\Employee;
 use App\Models\Menu;
@@ -11,9 +12,12 @@ use App\Models\SecurityLog;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\SocialAuth\SocialLoginPolicy;
+use App\Services\TwoFactor\LoginTwoFactorChallenge;
 use App\Support\BrandingStorage;
 use App\Support\I18n\LocaleCatalog;
 use App\Theme\ThemePresets;
+use Illuminate\Auth\Events\Failed;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -26,9 +30,10 @@ use Throwable;
 class AuthController extends Controller
 {
     /**
-     * Handle an incoming authentication request.
+     * Handle an incoming authentication request. A user with confirmed 2FA gets a challenge ticket
+     * instead of a token and finishes at verifyTwoFactor().
      */
-    public function login(Request $request)
+    public function login(Request $request, LoginTwoFactorChallenge $challenge)
     {
         if (! SocialLoginPolicy::passwordLoginEnabled()) {
             return response()->json(['message' => __('Password login is disabled.')], 403);
@@ -36,21 +41,57 @@ class AuthController extends Controller
 
         $credentials = $request->only('email', 'password');
 
-        if (! Auth::attempt($credentials)) {
+        $guard = Auth::guard('web');
+
+        // Not attempt(): it fires Login, which would log a successful login before the second factor.
+        if (! $guard->validate($credentials)) {
+            event(new Failed('web', $guard->getLastAttempted(), $credentials));
+
             throw ValidationException::withMessages([
                 'email' => __('auth.failed'),
             ]);
         }
 
-        $user = Auth::user();
+        /** @var User $user */
+        $user = $guard->getLastAttempted();
+
+        if (config('hashing.rehash_on_login', true)) {
+            $guard->getProvider()->rehashPasswordIfRequired($user, $credentials);
+        }
 
         $deviceName = $request->post('device_name', 'mobile_app');
-        $token = $user->createToken($deviceName);
 
-        return response()->json([
-            'token' => $token->plainTextToken,
-            'user' => $user->load('employee'),
-        ]);
+        if ($user->hasConfirmedTwoFactor()) {
+            return response()->json([
+                'requires_two_factor' => true,
+                'two_factor_ticket' => $challenge->issue($user, $deviceName),
+            ]);
+        }
+
+        $guard->login($user);
+
+        return $this->tokenResponse($user, $deviceName);
+    }
+
+    /**
+     * Second login step: exchange the ticket plus a TOTP or recovery code for a token.
+     */
+    public function verifyTwoFactor(
+        VerifyLoginTwoFactorRequest $request,
+        LoginTwoFactorChallenge $challenge,
+    ): JsonResponse {
+        if (! SocialLoginPolicy::passwordLoginEnabled()) {
+            return response()->json(['message' => __('Password login is disabled.')], 403);
+        }
+
+        $login = $challenge->redeem(
+            $request->validated('ticket'),
+            $request->validated('code'),
+            $request->validated('recovery_code'),
+            $request,
+        );
+
+        return $this->tokenResponse($login['user'], $login['device_name']);
     }
 
     /**
@@ -101,6 +142,7 @@ class AuthController extends Controller
 
         $responseUser = clone $user;
         $responseUser->unsetRelation('employee');
+        $responseUser->setAttribute('two_factor_enabled', $user->hasConfirmedTwoFactor());
 
         $payload = [
             'user' => $responseUser,
@@ -392,6 +434,14 @@ class AuthController extends Controller
             'number_format_thousand' => '.',
             'number_format_hide_decimal' => false,
         ];
+    }
+
+    private function tokenResponse(User $user, string $deviceName): JsonResponse
+    {
+        return response()->json([
+            'token' => $user->createToken($deviceName)->plainTextToken,
+            'user' => $user->load('employee'),
+        ]);
     }
 
     private function resolveTranslationsLocale(): string
