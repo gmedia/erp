@@ -7,6 +7,40 @@ Semua perubahan penting pada produk ERP ini dicatat di berkas ini. Format mengik
 
 ## [Unreleased]
 
+## [3.7.1] - 2026-12-24
+
+Rilis patch `v3.7.1` memuat `3` perbaikan sejak `v3.7.0` untuk instalasi, email dokumen, API pelanggan, log, dan scheduler. **Tidak ada migrasi** (`388` tetap), tetapi ada dua perubahan perilaku dan log lama perlu disalin sebelum upgrade. Ikuti [docs/upgrade/v3.7-to-v3.7.1.md](./docs/upgrade/v3.7-to-v3.7.1.md). Issue rilis: [#2072](https://github.com/gmedia/erp/issues/2072).
+
+Baseline empiris `main @ 8fc279223` (`3` commit, `30` berkas, `+518 / -150` sejak `v3.7.0`): `1.262` berkas `*Test.php` (`+2`). Migrasi, tabel (`304`), izin (`635`), menu (`207`), route, dan aset frontend tidak berubah.
+
+### Changed
+
+- **Kirim Email menolak pengirim `no-reply@example.com`** ([#2070](https://github.com/gmedia/erp/pull/2070), issue [#2068](https://github.com/gmedia/erp/issues/2068)): alamat contoh dari `.env.production.example` kini dijawab `422 document_email.smtp_not_configured`, sama seperti `hello@example.com`. Huruf besar dan spasi di awal atau akhir diabaikan.
+- **`address` wajib di API pelanggan** ([#2071](https://github.com/gmedia/erp/pull/2071), issue [#2066](https://github.com/gmedia/erp/issues/2066)):
+  - `POST /api/customers` tanpa `address`, atau dengan nilai kosong, dijawab `422`; sebelumnya `500`.
+  - `PUT /api/customers/{customer}` dengan `address` `null` atau `""` dijawab `422`; sebelumnya nilai kosong itu diabaikan dan permintaannya berhasil. Tanpa kunci `address`, alamat tersimpan tidak berubah.
+
+### Fixed
+
+- **Paket izin bawaan ikut terpasang di instalasi baru** ([#2070](https://github.com/gmedia/erp/pull/2070)): `install-onprem.sh --init-reference` kini juga menjalankan `PermissionPresetSeeder`. Upgrade tetap tidak menjalankan seeder.
+- **Log Octane tidak lagi berisi `EMERGENCY: Log [deprecations] is not defined`** ([#2071](https://github.com/gmedia/erp/pull/2071)): kanal `deprecations` didefinisikan di `config/logging.php`. Daftar yang memakai `InteractsWithIndexRequest` juga tidak lagi memanggil `Request::get()` yang usang.
+- **Scheduler berhenti bersih** ([#2069](https://github.com/gmedia/erp/pull/2069), issue [#2067](https://github.com/gmedia/erp/issues/2067)): saat menerima `SIGTERM`, `schedule:work` menunggu tugas yang sedang berjalan lalu keluar dengan kode `0`. Sebelumnya container selalu menunggu 30 detik lalu dihentikan paksa (`137`). Tugas yang melewati 30 detik tetap dihentikan paksa.
+- **Log aplikasi bertahan saat container diganti** ([#2069](https://github.com/gmedia/erp/pull/2069)): lima service aplikasi memakai volume bersama `app_logs` untuk `storage/logs`.
+
+### Changed / Operations
+
+- **Dokumentasi:** panduan `v3.6` → `v3.7` §7.2 memuat perintah pemberian izin versi `docker compose exec` ([#2070](https://github.com/gmedia/erp/pull/2070)).
+- **Android:** `versionCode 23`, `versionName "3.7.1"`.
+- **Image produksi:** default `APP_IMAGE` pada `docker/compose/docker-compose.prod.yml` (5 service aplikasi) naik ke `ghcr.io/gmedia/erp/app:v3.7.1`; `.env.production.example` memakai placeholder netral `registry.example.com/erp/app:v3.7.1`.
+
+### Upgrade Notes
+
+- **Sebelum upgrade:** ganti pengirim `no-reply@example.com`, salin `storage/logs` dari container lama, dan pastikan klien API mengirim `address` saat membuat pelanggan.
+- **Ukuran log:** `laravel.log` kini tidak terhapus saat upgrade. Setel `LOG_STACK=daily` agar log lama dibuang otomatis.
+- **Scheduler:** mengganti container `scheduler` dari image `v3.7.0` masih memakan 30 detik, satu kali.
+- **Rollback image** ke `v3.7.0` tidak memerlukan pemulihan database.
+- **Panduan lengkap:** [docs/upgrade/v3.7-to-v3.7.1.md](./docs/upgrade/v3.7-to-v3.7.1.md).
+
 ## [3.7.0] - 2026-12-24
 
 Rilis minor `v3.7.0` memuat `12` PR sejak `v3.6.0`: paket izin siap pakai, PDF berkop dan email dokumen, impor data master, pembalik jurnal manual, batas kredit di formulir pelanggan, serta perbaikan pemberian izin dan penagihan.
