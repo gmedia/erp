@@ -1,6 +1,6 @@
-# Checklist Pilot Go-Live On-Premise (`v3.6.0`)
+# Checklist Pilot Go-Live On-Premise (`v3.7.0`)
 
-Checklist operasional ringkas untuk instalasi pilot/produksi baru ERP on-premise. Berlaku untuk pilot go-live sejak rilis target `v3.6.0` (status tag mengikuti proses rilis; checklist ini tidak mengandaikan tag sudah tersedia). Jalankan berurutan dan simpan bukti (keluaran perintah, tangkapan layar, atau checksum) di tiket operasi.
+Checklist operasional ringkas untuk instalasi pilot/produksi baru ERP on-premise. Berlaku untuk pilot go-live sejak rilis target `v3.7.0` (status tag mengikuti proses rilis; checklist ini tidak mengandaikan tag sudah tersedia). Jalankan berurutan dan simpan bukti (keluaran perintah, tangkapan layar, atau checksum) di tiket operasi.
 
 > Jangan pernah menyalin isi `.env.production` atau rahasia apa pun ke tiket, log, atau repositori.
 
@@ -8,6 +8,7 @@ Berkas terkait:
 
 - [Instalasi Produksi On-Premise](./on-premise-production-install.md)
 - [Upgrade Rolling dan Rollback On-Premise](./on-premise-upgrade-rollback.md)
+- [Panduan Upgrade v3.6 → v3.7](../upgrade/v3.6-to-v3.7.md)
 - [Panduan Upgrade v3.5 → v3.6](../upgrade/v3.5-to-v3.6.md)
 - [Panduan Upgrade v3.4 → v3.5](../upgrade/v3.4-to-v3.5.md)
 - [Panduan Upgrade v3.3 → v3.4](../upgrade/v3.3-to-v3.4.md)
@@ -26,7 +27,7 @@ Berkas terkait:
 - [ ] Rencana terminasi TLS/reverse proxy siap (`X-Forwarded-Proto: https`, `X-Forwarded-For`); hanya nginx yang mem-publish port host dan terikat ke loopback. `HTTPS_PORT` di `.env.production` disediakan untuk operator yang menambahkan terminasi TLS langsung di `nginx-prod.conf`; stack Compose default hanya mem-publish port HTTP `80` loopback-only di belakang reverse proxy TLS host.
 - [ ] Rencana cutover disepakati: sumber data lama, penanggung jawab, jendela cutover, dan salinan data pembanding.
 
-## 2. Instalasi Stack & `PermissionSeeder`/`MenuSeeder`
+## 2. Instalasi Stack & `PermissionSeeder`/`MenuSeeder`/`PermissionPresetSeeder`
 
 - [ ] Jalankan installer untuk pilot/produksi baru (opsional tambahkan `--init-reference` untuk menyemai `PermissionSeeder` dan `MenuSeeder` sekaligus):
 
@@ -45,6 +46,13 @@ Berkas terkait:
 
     docker compose --env-file .env.production -f docker/compose/docker-compose.prod.yml exec -T app-1 \
       php artisan db:seed --class=MenuSeeder --force --no-interaction
+    ```
+
+- [ ] **Wajib, juga bila memakai `--init-reference`:** pasang enam paket izin bawaan setelah `PermissionSeeder`. Installer tidak menjalankannya, dan tanpa langkah ini tab **Paket Izin** kosong. Aman dijalankan ulang:
+
+    ```bash
+    docker compose --env-file .env.production -f docker/compose/docker-compose.prod.yml exec -T app-1 \
+      php artisan db:seed --class=PermissionPresetSeeder --force --no-interaction
     ```
 
 - [ ] Verifikasi `/up`, `/nginx-health`, `php artisan erp:doctor --strict`, dan tidak ada port internal yang terbuka ke host.
@@ -90,7 +98,10 @@ Berkas terkait:
 - [ ] Login sebagai admin pertama; pastikan tidak memakai akun demo bawaan atau password `password`.
 - [ ] Unggah logo perusahaan melalui UI Pengaturan (`/companies`) agar cek `company_profile` berubah dari `failed` menjadi `ok`.
 - [ ] Verifikasi profil perusahaan: nama legal, NPWP, mata uang dasar, cabang, gudang, tahun fiskal terbuka, CoaVersion aktif, dan aturan pajak company-scoped.
-- [ ] Tinjau pengguna, role, dan permission; lengkapi pengaturan wajib lain (SMTP/notifikasi, backup bucket, profil `assistant` bila dipakai).
+- [ ] Tinjau pengguna, role, dan permission; lengkapi pengaturan wajib lain (notifikasi, backup bucket, profil `assistant` bila dipakai).
+- [ ] Beri izin karyawan lewat **Paket Izin** (`/permissions`), lalu tambahkan hak menyetujui atau menghapus satu per satu. Seseorang hanya bisa memberikan izin yang ia miliki sendiri, jadi pertahankan minimal satu administrator tepercaya yang memegang semua izin.
+- [ ] Isi SMTP di **Pengaturan** atau `MAIL_*` di `.env.production`, dan ganti alamat pengirim contoh. Aplikasi menolak `hello@example.com`, tetapi **tidak** menolak `no-reply@example.com` dari `.env.production.example`. `app-1` dan `app-2` harus bisa menjangkau server SMTP, karena dokumen dikirim langsung saat tombol ditekan.
+- [ ] Uji **Kirim Email** dan **Unduh PDF** pada satu penawaran dengan alamat penerima internal. Pastikan email diterima, dan logo, nama, serta NPWP di kop PDF benar.
 - [ ] Bila bootstrap dijalankan dengan `--skip-tax-rules`, buat aturan pajak manual sebelum sign-off.
 - [ ] Isi data yang berbeda di setiap perusahaan dan sengaja tidak dibuatkan bootstrap: departemen, jabatan, serta kategori pelanggan, pemasok, dan produk. Formulir karyawan, pelanggan, pemasok, dan produk membutuhkannya.
 - [ ] Tinjau penyetuju di **Alur Persetujuan** (`/approval-flows`). Administrator pertama menjadi penyetuju semua alur bawaan.
