@@ -13,6 +13,7 @@ const PRODUCTION_ENV_EXAMPLE_RELATIVE_PATH = '.env.production.example';
 const PRODUCTION_INSTALL_DOC_RELATIVE_PATH = 'docs/operations/on-premise-production-install.md';
 const DR_WORKFLOW_RELATIVE_PATH = '.github/workflows/dr-backup-restore.yml';
 const PRODUCTION_BASE_DOCKERFILE_RELATIVE_PATH = 'docker/dist/base/Dockerfile';
+const PRODUCTION_HTTP_DOCKERFILE_RELATIVE_PATH = 'docker/dist/http/Dockerfile';
 
 /**
  * @return array<string, mixed>
@@ -137,6 +138,36 @@ test('compose produksi menegakkan invarian keamanan jaringan, migrasi, dan krede
     expect(implode(' ', (array) $services['app-1']['healthcheck']['test']))->toContain('http://127.0.0.1/up')
         ->and(implode(' ', (array) $services['app-2']['healthcheck']['test']))->toContain('http://127.0.0.1/up')
         ->and(implode(' ', (array) $services['nginx']['healthcheck']['test']))->toContain('/nginx-health');
+});
+
+test('storage/logs produksi berada di volume bersama yang bisa ditulis semua service aplikasi', function () {
+    $compose = productionDeploymentCompose();
+
+    expect($compose['volumes'] ?? [])->toHaveKey('app_logs');
+
+    foreach (['app-1', 'app-2', 'queue', 'scheduler', 'assistant-queue'] as $name) {
+        $service = $compose['services'][$name];
+
+        expect($service['volumes'] ?? [])->toContain('app_logs:/var/www/html/storage/logs')
+            ->and(array_key_exists('user', $service))->toBeFalse("{$name} harus memakai user yang sama agar laravel.log bisa ditulis");
+    }
+
+    $dockerfile = File::get(base_path(PRODUCTION_HTTP_DOCKERFILE_RELATIVE_PATH));
+
+    expect($dockerfile)->toContain('ENV APPDIR=/var/www/html')
+        ->and($dockerfile)->toContain('storage/logs')
+        ->and($dockerfile)->not->toMatch('/^\s*USER\s/mi');
+});
+
+test('scheduler produksi menerima SIGTERM langsung dari docker stop', function () {
+    $scheduler = productionDeploymentCompose()['services']['scheduler'];
+
+    // Tanpa pembungkus shell: entrypoint meng-exec command ini sehingga PHP menerima sinyalnya,
+    // lalu GracefulScheduleWorkCommand menunggu tugas berjalan selama stop_grace_period.
+    expect($scheduler['command'] ?? null)->toBe('php artisan schedule:work')
+        ->and($scheduler['stop_grace_period'] ?? null)->toBe('30s')
+        ->and(File::get(base_path('docker/dist/scripts/start-container.sh')))->toMatch('/^exec "\$@"\s*$/m')
+        ->and(File::get(base_path(PRODUCTION_BASE_DOCKERFILE_RELATIVE_PATH)))->toMatch('/docker-php-ext-install[^&]*\bpcntl\b/s');
 });
 
 test('konfigurasi nginx produksi aman dan tidak membocorkan upstream internal', function () {

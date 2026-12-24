@@ -19,7 +19,7 @@ Berkas terkait:
 
 ## 1. Pra-Instalasi & Rahasia
 
-- [ ] Docker Engine dan Docker Compose v2 tersedia; kapasitas disk untuk `mariadb_data`, `valkey_data`, dan `minio_data` memadai.
+- [ ] Docker Engine dan Docker Compose v2 tersedia; kapasitas disk untuk `mariadb_data`, `valkey_data`, `minio_data`, dan `app_logs` memadai.
 - [ ] `.env.production` dibuat dari `.env.production.example`, di-`chmod 600`, disimpan di vault/secret manager, dan tidak pernah di-commit.
 - [ ] Semua placeholder `CHANGE_ME_*` diganti rahasia acak (database, root database, Valkey, MinIO, `BACKUP_ARCHIVE_PASSWORD`); installer menolak placeholder, nilai lemah, dan `APP_DEBUG=true`.
 - [ ] `APP_ENV=production`, `APP_DEBUG=false`, `RUN_MIGRATIONS=false`, `HOST_IP=127.0.0.1`, `QUEUE_CONNECTION=redis`, `SESSION_DRIVER=redis`, `CACHE_STORE=redis`, `FILESYSTEM_DISK=s3`, `EXPORT_DISK=s3`, dan `OTEL_ENABLED=false` sesuai contoh.
