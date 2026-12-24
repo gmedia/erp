@@ -12,6 +12,7 @@ use App\Models\DeliveryOrderItem;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Support\Database\TransactionRetrier;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
@@ -24,8 +25,9 @@ use Illuminate\Validation\ValidationException;
  *   - Jasa / non-stok: dilimpahkan ke BillSalesOrderServiceItemsAction (perilaku v1.5 dipertahankan
  *     persis, termasuk 422 bila tagihan kedua tanpa sisa).
  *   - Stok: menagih qty TERKIRIM (surat jalan `dispatched`/`delivered`) yang belum ditagih. Sisa tagih
- *     per baris = `delivered_quantity - billed_quantity` pada SO item. Kunci baris SO mencegah penagihan
- *     ganda. Baris faktur menautkan `delivery_order_item_id`, dan pajak dihitung lewat SyncDocumentTaxLinesAction.
+ *     per baris = batas tagih (terkirim dikurangi retur, lihat ResolvesSalesOrderBillableQuantity) dikurangi
+ *     `billed_quantity`. Kunci baris SO mencegah penagihan ganda. Baris faktur menautkan `delivery_order_item_id`,
+ *     dan pajak dihitung lewat SyncDocumentTaxLinesAction.
  */
 class GenerateInvoiceFromSalesOrderAction
 {
@@ -68,15 +70,44 @@ class GenerateInvoiceFromSalesOrderAction
     }
 
     /**
-     * SO punya baris stok yang sudah terkirim tetapi belum ditagih.
+     * SO punya baris stok yang sudah terkirim, tidak diretur, dan belum ditagih.
      */
     private function hasBillableStock(SalesOrder $salesOrder): bool
+    {
+        return $this->outstandingQuantities($this->deliveredUnbilledLines($salesOrder)->get()) !== [];
+    }
+
+    /**
+     * @return Builder<SalesOrderItem>
+     */
+    private function deliveredUnbilledLines(SalesOrder $salesOrder): Builder
     {
         return SalesOrderItem::query()
             ->where('sales_order_id', $salesOrder->id)
             ->where('item_type', SalesOrderItem::ITEM_TYPE_STOCKABLE)
-            ->whereColumn('delivered_quantity', '>', 'billed_quantity')
-            ->exists();
+            ->whereColumn('delivered_quantity', '>', 'billed_quantity');
+    }
+
+    /**
+     * Sisa tagih per id baris SO setelah dikurangi retur. Baris tanpa sisa tidak ikut.
+     *
+     * @param  Collection<int, SalesOrderItem>  $lines
+     * @return array<int, string>
+     */
+    private function outstandingQuantities(Collection $lines): array
+    {
+        $returns = $this->uncreditedReturns($lines);
+        $outstanding = [];
+
+        foreach ($lines as $line) {
+            $quantity = bcsub($this->netDeliveredQuantity($line, $returns), (string) $line->billed_quantity, self::QUANTITY_SCALE);
+
+            if (bccomp($quantity, '0', self::QUANTITY_SCALE) > 0) {
+                $outstanding[$line->id] = $quantity;
+            }
+        }
+
+        return $outstanding;
     }
 
     /**
@@ -106,14 +137,10 @@ class GenerateInvoiceFromSalesOrderAction
             $explicitDeliveryOrderId = $deliveryOrder !== null ? $headerDeliveryOrderId : null;
 
             /** @var Collection<int, SalesOrderItem> $items */
-            $items = SalesOrderItem::query()
-                ->where('sales_order_id', $order->id)
-                ->where('item_type', SalesOrderItem::ITEM_TYPE_STOCKABLE)
-                ->whereColumn('delivered_quantity', '>', 'billed_quantity')
-                ->lockForUpdate()
-                ->get();
+            $items = $this->deliveredUnbilledLines($order)->lockForUpdate()->get();
+            $outstanding = $this->outstandingQuantities($items);
 
-            if ($items->isEmpty()) {
+            if ($outstanding === []) {
                 throw ValidationException::withMessages([
                     'items' => [__('sales_orders.nothing_billable')],
                 ]);
@@ -130,10 +157,18 @@ class GenerateInvoiceFromSalesOrderAction
 
             $subtotal = '0';
             $tax = '0';
+            $returnsOnSource = $explicitDeliveryOrderId !== null
+                ? $this->uncreditedReturns($items, $explicitDeliveryOrderId)
+                : [];
 
             foreach ($items as $item) {
                 /** @var SalesOrderItem $item */
-                $remaining = $this->billableQuantityFor($item, $explicitDeliveryOrderId);
+                $remaining = $this->billableQuantityFor(
+                    $item,
+                    $outstanding[$item->id] ?? '0',
+                    $explicitDeliveryOrderId,
+                    $returnsOnSource[$item->id] ?? '0',
+                );
 
                 if (bccomp($remaining, '0', self::QUANTITY_SCALE) <= 0) {
                     continue;
@@ -239,14 +274,15 @@ class GenerateInvoiceFromSalesOrderAction
     /**
      * Kuantitas yang ditagih untuk baris SO ini.
      *
-     * - Tanpa DO eksplisit: sisa seluruh terkirim SO (delivered - billed).
-     * - Dengan DO eksplisit: dibatasi ke qty terkirim pada DO tersebut dikurangi yang sudah ditagih untuk
-     *   baris ini (cegah over-billing lintas DO). Penagihan terakhir memakai sisa-eksak (lihat billedLineAmounts).
+     * - Tanpa DO eksplisit: seluruh sisa tagih SO ($outstanding, sudah dikurangi retur).
+     * - Dengan DO eksplisit: dibatasi ke qty terkirim pada DO tersebut dikurangi retur dari DO itu dan yang sudah
+     *   ditagih untuk baris ini (cegah over-billing lintas DO). Penagihan terakhir memakai sisa-eksak (lihat
+     *   billedLineAmounts).
      */
-    private function billableQuantityFor(SalesOrderItem $item, ?int $sourceDeliveryOrderId): string
+    private function billableQuantityFor(SalesOrderItem $item, string $outstanding, ?int $sourceDeliveryOrderId, string $returnedOnSource): string
     {
         if ($sourceDeliveryOrderId === null) {
-            return bcsub((string) $item->delivered_quantity, (string) $item->billed_quantity, self::QUANTITY_SCALE);
+            return $outstanding;
         }
 
         $deliveredOnSource = (string) DeliveryOrderItem::query()
@@ -254,8 +290,8 @@ class GenerateInvoiceFromSalesOrderAction
             ->where('sales_order_item_id', $item->id)
             ->sum('quantity_delivered');
 
-        $remainingOnSource = bcsub($deliveredOnSource, $this->billedFromDeliveryOrder($item, $sourceDeliveryOrderId), self::QUANTITY_SCALE);
-        $outstanding = bcsub((string) $item->delivered_quantity, (string) $item->billed_quantity, self::QUANTITY_SCALE);
+        $keptFromSource = bcsub($deliveredOnSource, $returnedOnSource, self::QUANTITY_SCALE);
+        $remainingOnSource = bcsub($keptFromSource, $this->billedFromDeliveryOrder($item, $sourceDeliveryOrderId), self::QUANTITY_SCALE);
 
         return bccomp($remainingOnSource, $outstanding, self::QUANTITY_SCALE) < 0 ? $remainingOnSource : $outstanding;
     }

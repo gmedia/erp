@@ -37,7 +37,7 @@ uses(RefreshDatabase::class)->group('customer-invoices');
  * terbawa, karena sisa tagih per surat jalan dihitung dari baris faktur yang menautkannya.
  *
  * Regresi #2010: menghapus, membatalkan, atau mengurangi faktur draf harus mengembalikan kuantitasnya ke pesanan,
- * supaya bisa ditagih lagi.
+ * supaya bisa ditagih lagi. Sejak #2058 pembatalan faktur yang sudah dijurnal juga mengembalikannya.
  */
 
 beforeEach(function () {
@@ -572,7 +572,7 @@ test('membatalkan faktur draf melepas kuantitasnya satu kali saja', function (st
     expect(sourceLinkBilling($source))->toBe($billed);
 })->with(['cancelled', 'void']);
 
-test('faktur yang sudah dijurnal tidak mengubah penagihan pesanan', function () {
+test('faktur yang sudah dijurnal tidak mengubah penagihan pesanan selama tidak dibatalkan', function () {
     $source = sourceLinkDeliveredOrder($this->branch, $this->fiscalYear, $this->revenue);
     $invoice = sourceLinkDraft($source);
     $billed = sourceLinkBilling($source);
@@ -591,29 +591,27 @@ test('faktur yang sudah dijurnal tidak mengubah penagihan pesanan', function () 
     deleteJson("/api/customer-invoices/{$invoice->ulid}")->assertUnprocessable();
     expect(sourceLinkBilling($source))->toBe($billed);
 
-    putJson("/api/customer-invoices/{$invoice->ulid}", ['status' => 'cancelled'])->assertOk();
-    expect(sourceLinkBilling($source))->toBe($billed);
 });
 
-test('membatalkan faktur yang sudah dijurnal membalik jurnalnya tetapi tidak membuka lagi kuantitas pesanan', function (string $status) {
+test('membatalkan faktur yang sudah dijurnal membalik jurnalnya dan membuka lagi kuantitasnya satu kali saja', function (string $status) {
     $source = sourceLinkDeliveredOrder($this->branch, $this->fiscalYear, $this->revenue);
     $invoice = sourceLinkDraft($source);
     sourceLinkDraft([...$source, 'delivery' => $source['secondDelivery']]);
-    $billed = ['cable' => '10.00', 'connector' => '5.00', 'amount' => '1250000.00', 'status' => SalesOrder::STATUS_COMPLETED];
+    $completed = ['cable' => '10.00', 'connector' => '5.00', 'amount' => '1250000.00', 'status' => SalesOrder::STATUS_COMPLETED];
 
     putJson("/api/customer-invoices/{$invoice->ulid}", ['status' => 'sent'])->assertOk();
+    expect(sourceLinkBilling($source))->toBe($completed);
+
     putJson("/api/customer-invoices/{$invoice->ulid}", ['status' => $status])->assertOk();
     putJson("/api/customer-invoices/{$invoice->ulid}", ['status' => $status])->assertUnprocessable();
 
     // Dua jurnal: posting awal dan satu pembalik, walau pembatalan diminta dua kali.
     expect(JournalEntry::query()->where('source_type', CustomerInvoice::class)->where('source_id', $invoice->id)->count())->toBe(2)
-        ->and(sourceLinkBilling($source))->toBe($billed);
-
-    postJson("/api/sales-orders/{$source['order']->ulid}/create-invoice", [
-        'delivery_order_id' => $source['delivery']->ulid,
-    ])->assertUnprocessable();
-
-    expect(sourceLinkBilling($source))->toBe($billed);
+        ->and(sourceLinkBilling($source))->toBe([
+            'cable' => '6.00', 'connector' => '0.00', 'amount' => '600000.00', 'status' => SalesOrder::STATUS_PARTIALLY_BILLED,
+        ])
+        ->and(sourceLinkQuantities(sourceLinkDraft($source)))->toBe(['Kabel jaringan Cat6' => '4.00', 'Konektor RJ45' => '5.00'])
+        ->and(sourceLinkBilling($source))->toBe($completed);
 })->with(['cancelled', 'void']);
 
 test('faktur yang terkirim di tengah permintaan hapus tidak ikut terhapus', function () {
