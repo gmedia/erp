@@ -32,16 +32,54 @@ const DOC_PDF_RESOURCES = [
 ];
 
 /**
+ * Isi setiap stream FlateDecode selain gambar, sudah didekompresi.
+ *
+ * Panjangnya diambil dari `/Length`, yang selalu ditulis Dompdf. Mencari `endstream` tidak aman: byte terakhir data
+ * terkompresi bisa berupa akhir baris (#2082).
+ *
+ * @return list<string>
+ */
+function docPdfInflatedStreams(string $pdf): array
+{
+    $contents = [];
+    $offset = 0;
+
+    while (preg_match('/>>\s*stream\r?\n/', $pdf, $keyword, PREG_OFFSET_CAPTURE, $offset) === 1) {
+        $start = $keyword[0][1] + strlen($keyword[0][0]);
+        $header = substr($pdf, $offset, $start - $offset);
+        $dictionary = substr($header, (int) strrpos($header, ' obj'));
+
+        if (preg_match('/\/Length\s+(\d+)/', $dictionary, $length) !== 1) {
+            throw new RuntimeException("PDF stream at byte {$start} has no /Length.");
+        }
+
+        $offset = $start + (int) $length[1];
+
+        if (! str_contains($dictionary, '/FlateDecode') || preg_match('/\/Subtype\s*\/Image\b/', $dictionary) === 1) {
+            continue;
+        }
+
+        $content = @gzuncompress(substr($pdf, $start, (int) $length[1]));
+
+        if ($content === false) {
+            throw new RuntimeException("Cannot decompress the FlateDecode stream at byte {$start} ({$length[1]} bytes).");
+        }
+
+        $contents[] = $content;
+    }
+
+    return $contents;
+}
+
+/**
  * Teks yang benar-benar tercetak: Dompdf menulis teks font Unicode sebagai UTF-16BE di operator TJ.
  */
 function docPdfText(string $pdf): string
 {
     $text = '';
-    preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $pdf, $streams);
 
-    foreach ($streams[1] as $stream) {
-        $content = @gzuncompress($stream);
-        if ($content === false || ! str_contains($content, ' TJ')) {
+    foreach (docPdfInflatedStreams($pdf) as $content) {
+        if (! str_contains($content, ' TJ')) {
             continue;
         }
 
