@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\AssignsCompanyId;
+use App\Models\Concerns\HasDocumentAttachment;
 use App\Models\Concerns\HasPublicUlid;
 use App\Models\Concerns\LogsFinancialActivity;
 use Database\Factories\JournalEntryFactory;
@@ -25,6 +26,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon $entry_date
  * @property string|null $reference
  * @property string $description
+ * @property string|null $attachment_path
+ * @property string|null $attachment_original_name
  * @property string $status
  * @property string $journal_type
  * @property int|null $branch_id
@@ -74,9 +77,11 @@ use Illuminate\Support\Carbon;
 class JournalEntry extends Model
 {
     /** @use HasFactory<JournalEntryFactory> */
-    use AssignsCompanyId, HasFactory, HasPublicUlid;
+    use AssignsCompanyId, HasDocumentAttachment, HasFactory, HasPublicUlid;
 
     use LogsFinancialActivity;
+
+    public const ATTACHMENT_PURPOSE = 'journal_entry_attachment';
 
     /** Tipe jurnal yang ditulis pengguna, bukan dibuat modul lain. */
     public const MANUAL_JOURNAL_TYPES = ['general', 'adjusting'];

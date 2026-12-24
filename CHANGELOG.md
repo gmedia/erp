@@ -7,6 +7,10 @@ Semua perubahan penting pada produk ERP ini dicatat di berkas ini. Format mengik
 
 ## [Unreleased]
 
+### Added
+
+- **Lampiran jurnal dan faktur pelanggan** (issue [#2075](https://github.com/gmedia/erp/issues/2075)): satu berkas PDF atau gambar (maksimal 10 MB) per dokumen, bisa dipasang, diganti, diunduh, dan dihapus dari dialog rincian. Berlaku juga untuk jurnal yang sudah diposting dan faktur yang sudah dikirim atau dibayar, tanpa mengubah nilai atau statusnya. Berkas disimpan di disk privat dan setiap perubahan tercatat di log audit. **Migrasi:** dua kolom nullable di `journal_entries` dan `customer_invoices`.
+
 ## [3.7.1] - 2026-12-24
 
 Rilis patch `v3.7.1` memuat `3` perbaikan sejak `v3.7.0` untuk instalasi, email dokumen, API pelanggan, log, dan scheduler. **Tidak ada migrasi** (`388` tetap), tetapi ada dua perubahan perilaku dan log lama perlu disalin sebelum upgrade. Ikuti [docs/upgrade/v3.7-to-v3.7.1.md](./docs/upgrade/v3.7-to-v3.7.1.md). Issue rilis: [#2072](https://github.com/gmedia/erp/issues/2072).

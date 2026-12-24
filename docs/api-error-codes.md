@@ -932,3 +932,9 @@ endpoint final diisi saat modul terkait diimplementasikan.
 |---|---|---|---|
 | `document_email.smtp_not_configured` | 422 | `POST /api/sales-quotations/{sales_quotation}/send-email`, `POST /api/customer-invoices/{customer_invoice}/send-email`, `POST /api/purchase-orders/{purchaseOrder}/send-email` | Outgoing email is not set up. Ask an administrator to fill in the SMTP host and sender address in Settings. |
 | `document_email.send_failed` | 422 | `POST /api/sales-quotations/{sales_quotation}/send-email`, `POST /api/customer-invoices/{customer_invoice}/send-email`, `POST /api/purchase-orders/{purchaseOrder}/send-email` | The mail server could not send this email. Check the recipient address, or ask an administrator to check the SMTP settings. |
+
+## Lampiran dokumen (#2075)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `document_attachment.not_found` | 404 | `GET`/`DELETE /api/journal-entries/{journal_entry}/attachment`, `GET`/`DELETE /api/customer-invoices/{customer_invoice}/attachment` | This document has no attachment. |

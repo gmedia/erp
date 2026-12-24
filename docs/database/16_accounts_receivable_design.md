@@ -113,6 +113,8 @@ Header dokumen faktur/tagihan ke pelanggan.
 | `amount_due` | Decimal(15,2) | Sisa piutang: `grand_total - amount_received - credit_note_amount` (cache) |
 | `status` | Enum | `draft`, `sent`, `partially_paid`, `paid`, `overdue`, `cancelled`, `void` |
 | `notes` | Text | Catatan (nullable) |
+| `attachment_path` | String | Path lampiran di disk privat (nullable, tidak pernah dikirim ke klien) |
+| `attachment_original_name` | String | Nama asli lampiran (nullable) |
 | `journal_entry_id` | BigInt | FK -> `journal_entries` (nullable, jurnal saat invoice sent/confirmed) |
 | `created_by` | BigInt | FK -> `users` (nullable) |
 | `sent_by` | BigInt | FK -> `users` (nullable) |

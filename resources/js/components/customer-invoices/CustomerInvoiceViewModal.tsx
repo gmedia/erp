@@ -1,3 +1,4 @@
+import { DocumentAttachmentSection } from '@/components/common/DocumentAttachmentSection';
 import { DocumentPdfActions } from '@/components/common/DocumentPdfActions';
 import { SendDocumentEmail } from '@/components/common/SendDocumentEmail';
 import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
@@ -210,6 +211,13 @@ export const CustomerInvoiceViewModal = React.memo(
                             />
                         </div>
                     )}
+
+                    <DocumentAttachmentSection
+                        key={item.ulid}
+                        resource="customer-invoices"
+                        ulid={item.ulid}
+                        record={item}
+                    />
 
                     <div className="pt-4 text-sm text-muted-foreground">
                         <div>

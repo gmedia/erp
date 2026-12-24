@@ -21,5 +21,12 @@ Route::middleware('permission:journal_entry,true')->group(function () {
     Route::post('journal-entries/{journal_entry}/reverse', [JournalEntryController::class, 'reverse'])
         ->middleware('permission:posting_journal.edit,true');
 
+    // Lampiran boleh diubah pada status apa pun, termasuk posted: nilai jurnal tidak tersentuh (#2075).
+    Route::get('journal-entries/{journal_entry}/attachment', [JournalEntryController::class, 'downloadAttachment']);
+    Route::post('journal-entries/{journal_entry}/attachment', [JournalEntryController::class, 'storeAttachment'])
+        ->middleware('permission:journal_entry.edit,true');
+    Route::delete('journal-entries/{journal_entry}/attachment', [JournalEntryController::class, 'destroyAttachment'])
+        ->middleware('permission:journal_entry.edit,true');
+
     Route::post('journal-entries/export', [JournalEntryController::class, 'export']);
 });

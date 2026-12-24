@@ -46,6 +46,7 @@ class JournalEntryResource extends JsonResource
             ]),
             'total_debit' => $this->resource->total_debit,
             'total_credit' => $this->resource->total_credit,
+            ...$this->resource->attachmentSummary(),
             // Hanya di rincian: daftar tidak memuat relasinya.
             'can_be_reversed' => $this->when(
                 $this->resource->relationLoaded('reversal'),

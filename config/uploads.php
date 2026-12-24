@@ -190,6 +190,23 @@ return [
             'max_kb' => 10240,
         ],
 
+        // Lampiran pendukung jurnal dan faktur pelanggan (#2075): bukti transfer, faktur pajak, memo.
+        // Disk ekspor privat; hanya diunduh lewat endpoint ber-izin. Batas 10 MB.
+        'journal_entry_attachment' => [
+            'folder' => 'accounting/journal-entries',
+            'disk' => 'export_private',
+            'extensions' => ['pdf', 'jpg', 'jpeg', 'png', 'webp'],
+            'mimes' => ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
+            'max_kb' => 10240,
+        ],
+        'customer_invoice_attachment' => [
+            'folder' => 'receivables/customer-invoices',
+            'disk' => 'export_private',
+            'extensions' => ['pdf', 'jpg', 'jpeg', 'png', 'webp'],
+            'mimes' => ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
+            'max_kb' => 10240,
+        ],
+
         // Foto kunjungan Field Sales (T6C-FS-PR2, #1457). Koordinat/foto kunjungan adalah data
         // pribadi (UU PDP), jadi disk privat tanpa URL publik. Batas 10 MB untuk foto kamera.
         'field_sales_visit_photo' => [

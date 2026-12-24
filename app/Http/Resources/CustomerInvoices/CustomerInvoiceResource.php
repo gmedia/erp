@@ -98,6 +98,7 @@ class CustomerInvoiceResource extends JsonResource
             'amount_due' => (string) $this->resource->amount_due,
             'status' => $this->resource->status,
             'notes' => $this->resource->notes,
+            ...$this->resource->attachmentSummary(),
             'journal_entry_id' => $this->resource->journal_entry_id,
             'created_by' => $this->resource->created_by ? [
                 'id' => $this->resource->created_by,
