@@ -85,6 +85,19 @@ Buka detail penawaran atau pesanan lewat aksi **Lihat**, lalu klik **Unduh PDF**
 - Bahasa dokumen mengikuti bahasa tampilan Anda saat itu.
 - Bila harga baris sudah termasuk pajak, kolom pajak diberi tanda **termasuk** dan nilainya ditulis di bawah total akhir, bukan ditambahkan lagi.
 
+### Kirim penawaran lewat email
+
+Tombol **Kirim Email** di detail penawaran tampil bila Anda memegang izin `sales_quotation.edit`.
+
+1. Periksa **Email penerima**. Kolom ini terisi dari email pelanggan bila ada, dan bisa diganti.
+2. Isi **CC**, **Subjek**, dan **Pesan** bila perlu. CC menerima paling banyak 5 alamat, dipisahkan koma. Subjek dan pesan yang kosong memakai teks standar.
+3. Klik **Kirim Email**. PDF yang sama dengan **Unduh PDF** dilampirkan otomatis.
+
+- Status penawaran tidak berubah setelah email terkirim. Penawaran berstatus **Draf** tetap bisa dikirim, dan PDF-nya menampilkan status tersebut.
+- Penerima dan nomor dokumen dicatat di **Audit Log**. Isi pesan tidak dicatat.
+- Batasnya 10 email per menit untuk setiap pengguna.
+- Bila muncul pesan bahwa email keluar belum diatur, minta administrator mengisi SMTP di **Pengaturan**.
+
 ## 5. Surat Jalan (Delivery Order)
 
 Menu: **Penjualan > Surat Jalan**.
@@ -97,6 +110,10 @@ Menu: **Penjualan > Surat Jalan**.
 **Kliring antar cabang (`1999-IBC`).** Bila gudang asal dan cabang pesanan berbeda, sistem menambahkan baris penyeimbang akun kliring `1999-IBC` per cabang pada jurnal HPP. Akun ini otomatis mengosongkan dirinya saat kedua cabang sudah mencatat sisi masing-masing. Pengguna tidak perlu membuat jurnal kliring secara manual.
 
 Pembatalan surat jalan yang sudah dikirim membalik stok dan jurnal HPP-nya.
+
+### Unduh PDF dan cetak surat jalan
+
+Buka detail surat jalan lewat aksi **Lihat**, lalu klik **Unduh PDF** atau **Cetak**. PDF memuat alamat kirim, sopir, nomor kendaraan, nomor resi, kuantitas dipesan dan dikirim, serta tempat tanda tangan penerima. Biaya satuan dan HPP tidak pernah dicetak, jadi dokumen aman dibawa sopir dan diserahkan ke pelanggan.
 
 ## 6. Retur Penjualan, Nota Kredit, dan Nota Retur (Sales Return)
 

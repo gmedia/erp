@@ -15,4 +15,6 @@ Route::middleware(['auth:sanctum', 'permission:customer_invoice'])->group(functi
         ->middleware('permission:customer_invoice.edit,true');
     Route::delete('customer-invoices/{customer_invoice}', [CustomerInvoiceController::class, 'destroy'])
         ->middleware('permission:customer_invoice.delete,true');
+    Route::post('customer-invoices/{customer_invoice}/send-email', [CustomerInvoiceController::class, 'sendEmail'])
+        ->middleware(['permission:customer_invoice.edit,true', 'throttle:10,1,document-email']);
 });

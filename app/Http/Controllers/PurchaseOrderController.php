@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\DocumentEmails\SendBusinessDocumentEmailAction;
 use App\Actions\DocumentPdf\ExportBusinessDocumentPdfAction;
 use App\Actions\PurchaseOrders\ExportPurchaseOrdersAction;
 use App\Actions\PurchaseOrders\IndexPurchaseOrdersAction;
@@ -14,6 +15,7 @@ use App\Http\Controllers\Concerns\LoadsResourceRelations;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\RespondsWithDocumentPdf;
+use App\Http\Controllers\Concerns\SendsDocumentEmail;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\PurchaseOrders\ExportPurchaseOrderRequest;
 use App\Http\Requests\PurchaseOrders\IndexPurchaseOrderRequest;
@@ -37,6 +39,7 @@ class PurchaseOrderController extends Controller
     use ResolvesBranchScope;
     use ResolvesCompanyScope;
     use RespondsWithDocumentPdf;
+    use SendsDocumentEmail;
     use StoresItemsInTransaction;
 
     public function index(IndexPurchaseOrderRequest $request, IndexPurchaseOrdersAction $action): JsonResponse
@@ -125,7 +128,14 @@ class PurchaseOrderController extends Controller
     {
         $this->ensurePurchaseOrderInAllowedBranch($purchaseOrder, $this->resolveBranchScope(null));
 
-        return $this->documentPdfResponse($request, $action, $purchaseOrder, $purchaseOrder->po_number);
+        return $this->documentPdfResponse($request, $action->execute($purchaseOrder));
+    }
+
+    public function sendEmail(Request $request, PurchaseOrder $purchaseOrder, SendBusinessDocumentEmailAction $action): JsonResponse
+    {
+        $this->ensurePurchaseOrderInAllowedBranch($purchaseOrder, $this->resolveBranchScope(null));
+
+        return $this->documentEmailResponse($request, $purchaseOrder, $action);
     }
 
     public function itemOptions(

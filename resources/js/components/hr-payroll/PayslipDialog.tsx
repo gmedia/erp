@@ -1,5 +1,6 @@
 'use client';
 
+import { DocumentPdfActions } from '@/components/common/DocumentPdfActions';
 import { MoneyRow } from '@/components/hr-payroll/PayrollMoney';
 import { Button } from '@/components/ui/button';
 import {
@@ -14,7 +15,6 @@ import { useTranslation } from '@/contexts/i18n-context';
 import axios from '@/lib/axios';
 import { type PayslipLine, type PayslipResponse } from '@/types/hr-payroll';
 import { useQuery } from '@tanstack/react-query';
-import { Printer } from 'lucide-react';
 
 interface PayslipDialogProps {
     runUlid: string;
@@ -53,8 +53,9 @@ function LineGroup({
 }
 
 /**
- * Slip gaji siap cetak. Judul memakai nama perusahaan dari pengaturan (bukan hardcode),
- * dan `window.print()` mencetak hanya isi slip (area `data-print-area`).
+ * Slip gaji di layar beserta PDF ber-kop perusahaan. Judul memakai nama perusahaan dari pengaturan
+ * (bukan hardcode). Di PDF, identitas selalu tersamar walau layar ini menampilkannya penuh. Cetak
+ * lewat menu browser tetap hanya memuat isi slip (area `data-print-area`).
  */
 export function PayslipDialog({
     runUlid,
@@ -171,17 +172,16 @@ export function PayslipDialog({
                     </div>
                 )}
 
-                <div className="flex justify-end gap-2 print:hidden">
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => window.print()}
-                        disabled={!item}
-                    >
-                        <Printer className="size-4" />
-                        {t(`${prefix}.print`)}
-                    </Button>
-                    <Button type="button" onClick={onClose}>
+                <div className="flex flex-wrap justify-end gap-2 print:hidden">
+                    {item && run && (
+                        <DocumentPdfActions
+                            resource="payslips"
+                            ulid={itemUlid}
+                            endpoint={`/api/payroll-runs/${runUlid}/items/${itemUlid}/payslip/pdf`}
+                            documentNumber={`${run.document_number}-${item.employee_name ?? itemUlid}`}
+                        />
+                    )}
+                    <Button type="button" variant="outline" onClick={onClose}>
                         {t('common.close')}
                     </Button>
                 </div>

@@ -403,8 +403,20 @@ test.describe('Portal ESS (/ess)', () => {
         await expect(detail).toContainText(fixture.nikMasked);
         await expect(detail).not.toContainText(/\d{16}/);
         await expect(
-            sheet.getByRole('button', { name: 'Cetak slip gaji', exact: true }),
+            sheet.getByRole('button', { name: 'Cetak', exact: true }),
         ).toBeEnabled();
+
+        const pdfResponse = page.waitForResponse((res) =>
+            /\/api\/ess\/payslips\/[0-9a-z]{26}\/pdf$/i.test(res.url()),
+        );
+        const download = page.waitForEvent('download');
+        await sheet
+            .getByRole('button', { name: 'Unduh PDF', exact: true })
+            .click();
+        expect((await pdfResponse).status()).toBe(200);
+        expect((await download).suggestedFilename()).toBe(
+            `${fixture.paidDocumentNumber}.pdf`,
+        );
     });
 
     test('karyawan tanpa penempatan cabang: tombol absen nonaktif dan tanpa error 422', async ({

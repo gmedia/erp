@@ -9,6 +9,7 @@ use App\Actions\CustomerInvoices\ExportCustomerInvoicesAction;
 use App\Actions\CustomerInvoices\IndexCustomerInvoicesAction;
 use App\Actions\CustomerInvoices\SyncCustomerInvoiceItemsAction;
 use App\Actions\CustomerInvoices\SyncCustomerInvoiceTaxLinesAction;
+use App\Actions\DocumentEmails\SendBusinessDocumentEmailAction;
 use App\Actions\DocumentPdf\ExportBusinessDocumentPdfAction;
 use App\Actions\Projects\ReleaseProjectMilestonesFromInvoiceAction;
 use App\Actions\SalesOrders\SyncSalesOrderBillingFromInvoiceAction;
@@ -19,6 +20,7 @@ use App\Http\Controllers\Concerns\LoadsResourceRelations;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\RespondsWithDocumentPdf;
+use App\Http\Controllers\Concerns\SendsDocumentEmail;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\CustomerInvoices\ExportCustomerInvoiceRequest;
 use App\Http\Requests\CustomerInvoices\IndexCustomerInvoiceRequest;
@@ -47,6 +49,7 @@ class CustomerInvoiceController extends Controller
     use ResolvesBranchScope;
     use ResolvesCompanyScope;
     use RespondsWithDocumentPdf;
+    use SendsDocumentEmail;
     use StoresItemsInTransaction;
 
     public function index(IndexCustomerInvoiceRequest $request, IndexCustomerInvoicesAction $action): JsonResponse
@@ -218,7 +221,14 @@ class CustomerInvoiceController extends Controller
     {
         $this->abortUnlessBranchInScope($customerInvoice->branch_id);
 
-        return $this->documentPdfResponse($request, $action, $customerInvoice, $customerInvoice->invoice_number);
+        return $this->documentPdfResponse($request, $action->execute($customerInvoice));
+    }
+
+    public function sendEmail(Request $request, CustomerInvoice $customerInvoice, SendBusinessDocumentEmailAction $action): JsonResponse
+    {
+        $this->abortUnlessBranchInScope($customerInvoice->branch_id);
+
+        return $this->documentEmailResponse($request, $customerInvoice, $action);
     }
 
     public function export(ExportCustomerInvoiceRequest $request, ExportCustomerInvoicesAction $action): JsonResponse

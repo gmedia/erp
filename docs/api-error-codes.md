@@ -925,3 +925,10 @@ endpoint final diisi saat modul terkait diimplementasikan.
 | `permission_preset.system_read_only` | 422 | `PUT`/`DELETE /api/permission-presets/{preset}` | Built-in permission presets cannot be changed or deleted. |
 | `permission_preset.empty` | 422 | `POST /api/employees/{employee}/apply-permission-preset` | This permission preset has no permissions and cannot be applied. |
 | `permission_preset.escalation_forbidden` | 403 | `POST /api/employees/{employee}/apply-permission-preset`, `POST /api/employees/{employee}/permissions` | You cannot grant :count permission(s) you do not hold yourself: :permissions. |
+
+## Kirim dokumen lewat email (#2050)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `document_email.smtp_not_configured` | 422 | `POST /api/sales-quotations/{sales_quotation}/send-email`, `POST /api/customer-invoices/{customer_invoice}/send-email`, `POST /api/purchase-orders/{purchaseOrder}/send-email` | Outgoing email is not set up. Ask an administrator to fill in the SMTP host and sender address in Settings. |
+| `document_email.send_failed` | 422 | `POST /api/sales-quotations/{sales_quotation}/send-email`, `POST /api/customer-invoices/{customer_invoice}/send-email`, `POST /api/purchase-orders/{purchaseOrder}/send-email` | The mail server could not send this email. Check the recipient address, or ask an administrator to check the SMTP settings. |

@@ -9,12 +9,17 @@ export type DocumentPdfResource =
     | 'sales-quotations'
     | 'sales-orders'
     | 'customer-invoices'
-    | 'purchase-orders';
+    | 'purchase-orders'
+    | 'delivery-orders'
+    | 'ar-receipts'
+    | 'payslips';
 
 interface UseDocumentPdfOptions {
     resource: DocumentPdfResource;
     ulid: string;
     documentNumber?: string | null;
+    /** Diisi bila alamat PDF tidak mengikuti pola `/api/{resource}/{ulid}/pdf`. */
+    endpoint?: string;
 }
 
 // Tab pratinjau butuh waktu untuk memuat blob sebelum URL-nya boleh dicabut.
@@ -24,9 +29,9 @@ export function useDocumentPdf({
     resource,
     ulid,
     documentNumber,
+    endpoint = `/api/${resource}/${ulid}/pdf`,
 }: Readonly<UseDocumentPdfOptions>) {
     const { t } = useTranslation();
-    const endpoint = `/api/${resource}/${ulid}/pdf`;
 
     // `networkMode: 'always'`: saat offline request langsung gagal, bukan ditahan
     // sambil membiarkan tab pratinjau kosong.

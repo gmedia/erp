@@ -29,6 +29,7 @@ const EVENT_LABELS: Record<string, string> = {
     updated: 'Updated',
     deleted: 'Deleted',
     reversed: 'Reversed',
+    emailed: 'Emailed',
 };
 
 const EVENT_BADGE_CLASS: Record<string, string> = {
@@ -76,6 +77,10 @@ function auditSummary(t: Translate, item: AuditLogItem): string {
             count: String(fields.length),
             fields: fields.map((field) => auditFieldLabel(t, field)).join(', '),
         });
+    }
+
+    if (item.event === 'emailed') {
+        return t('document_email.audit_summary');
     }
 
     return t('page.audit_logs.summary_unknown');

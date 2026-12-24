@@ -16,6 +16,10 @@ Route::middleware('permission:sales_quotation,true')->group(function () {
     Route::delete('sales-quotations/{sales_quotation}', [SalesQuotationController::class, 'destroy'])
         ->middleware('permission:sales_quotation.delete,true');
 
+    // Pembatas laju `document-email` dipakai bersama oleh penawaran, faktur, dan pesanan pembelian: 10 email/menit per pengguna.
+    Route::post('sales-quotations/{sales_quotation}/send-email', [SalesQuotationController::class, 'sendEmail'])
+        ->middleware(['permission:sales_quotation.edit,true', 'throttle:10,1,document-email']);
+
     Route::post('sales-quotations/{sales_quotation}/transition', [SalesQuotationController::class, 'transition'])
         ->middleware('permission:sales_quotation.edit,true');
     Route::post('sales-quotations/{sales_quotation}/approve', [SalesQuotationController::class, 'approve'])

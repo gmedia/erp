@@ -66,6 +66,7 @@ class CustomerInvoiceResource extends JsonResource
             'customer' => [
                 'id' => $this->resource->customer_id,
                 'name' => $customer?->name,
+                'email' => $customer?->email,
             ],
             'branch' => [
                 'id' => $this->resource->branch_id,

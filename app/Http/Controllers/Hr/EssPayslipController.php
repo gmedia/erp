@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Hr;
 
+use App\Actions\DocumentPdf\ExportBusinessDocumentPdfAction;
+use App\Http\Controllers\Concerns\RespondsWithDocumentPdf;
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
 use App\Models\PayrollItem;
@@ -10,6 +12,7 @@ use App\Services\Hr\PayslipPresenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Http\Response;
 
 /**
  * Slip gaji self-service (ESS, T3A-PR5a #1055). Permission: ess.
@@ -20,6 +23,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class EssPayslipController extends Controller
 {
+    use RespondsWithDocumentPdf;
+
     public function index(Request $request): JsonResponse
     {
         $employee = $this->currentEmployee($request);
@@ -45,21 +50,38 @@ class EssPayslipController extends Controller
 
     public function show(Request $request, PayrollItem $payrollItem): JsonResponse
     {
-        $employee = $this->currentEmployee($request);
-        $payrollItem->load(['run', 'lines']);
+        $run = $this->ownFinalRun($request, $payrollItem);
+        $payrollItem->load('lines');
+
+        return response()->json([
+            'data' => PayslipPresenter::item($payrollItem, false, true),
+            'run' => PayslipPresenter::run($run),
+        ]);
+    }
+
+    public function pdf(Request $request, PayrollItem $payrollItem, ExportBusinessDocumentPdfAction $action): Response
+    {
+        $this->ownFinalRun($request, $payrollItem);
+
+        return $this->documentPdfResponse($request, $action->execute($payrollItem));
+    }
+
+    /**
+     * Run final dari slip milik karyawan yang login; slip karyawan lain atau run belum final -> 404.
+     */
+    private function ownFinalRun(Request $request, PayrollItem $payrollItem): PayrollRun
+    {
+        $run = $payrollItem->run;
 
         if (
-            $payrollItem->employee_id !== $employee->id
-            || $payrollItem->run === null
-            || ! in_array($payrollItem->run->status, PayrollRun::PAYABLE_STATUSES, true)
+            $payrollItem->employee_id !== $this->currentEmployee($request)->id
+            || $run === null
+            || ! in_array($run->status, PayrollRun::PAYABLE_STATUSES, true)
         ) {
             abort(404);
         }
 
-        return response()->json([
-            'data' => PayslipPresenter::item($payrollItem, false, true),
-            'run' => PayslipPresenter::run($payrollItem->run),
-        ]);
+        return $run;
     }
 
     private function currentEmployee(Request $request): Employee

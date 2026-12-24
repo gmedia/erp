@@ -1,4 +1,5 @@
 import { DocumentPdfActions } from '@/components/common/DocumentPdfActions';
+import { SendDocumentEmail } from '@/components/common/SendDocumentEmail';
 import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import { ViewField } from '@/components/common/ViewField';
 import {
@@ -88,6 +89,12 @@ export const PurchaseOrderViewModal = React.memo(
                             entityType="purchase_order"
                             entityId={item.ulid}
                             onStateChange={handleStateChange}
+                        />
+                        <SendDocumentEmail
+                            resource="purchase-orders"
+                            ulid={item.ulid}
+                            documentNumber={item.po_number}
+                            partyEmail={item.supplier?.email}
                         />
                         <DocumentPdfActions
                             resource="purchase-orders"

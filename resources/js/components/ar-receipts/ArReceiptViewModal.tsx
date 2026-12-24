@@ -1,3 +1,4 @@
+import { DocumentPdfActions } from '@/components/common/DocumentPdfActions';
 import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import { ViewField } from '@/components/common/ViewField';
 import {
@@ -89,6 +90,13 @@ export const ArReceiptViewModal = React.memo(
                     'View receipt details and allocations',
                 )}
                 contentClassName="sm:max-w-7xl"
+                footer={
+                    <DocumentPdfActions
+                        resource="ar-receipts"
+                        ulid={item.ulid}
+                        documentNumber={item.receipt_number}
+                    />
+                }
             >
                 <div className="space-y-4 py-4">
                     <div className="grid grid-cols-2 gap-4">

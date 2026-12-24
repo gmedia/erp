@@ -1,4 +1,4 @@
-import { BaseEntity, SimpleEntity } from './entity';
+import { BaseEntity, DocumentParty, SimpleEntity } from './entity';
 
 export type SalesQuotationStatus =
     | 'draft'
@@ -47,7 +47,7 @@ export interface SalesQuotation extends BaseEntity {
     ulid: string;
     quotation_number: string;
     customer:
-        | (SimpleEntity & {
+        | (DocumentParty & {
               category_id?: number | null;
               category?: SimpleEntity | null;
           })

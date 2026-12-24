@@ -189,6 +189,8 @@ Begitu run **dihitung**, absensi, cuti, dan lembur yang menjadi sumbernya **diku
 - **Slip gaji** per karyawan hanya terbuka untuk run berstatus **Disetujui**, **Diposting**, atau
   **Dibayar**. Identitas dan rekening selalu tersamar kecuali pemanggil memegang
   `hr_payroll.view_sensitive`.
+- **Unduh PDF** dan **Cetak** di slip gaji membuat PDF ber-kop perusahaan. Di PDF, NIK, NPWP, dan nomor
+  rekening **selalu tersamar**, juga bagi pemegang `hr_payroll.view_sensitive`.
 - **CSV transfer bank** (`hr_payroll.export_bank`) diunduh dari payroll run yang sudah disetujui dan
   berisi nama pemilik rekening, bank, dan nominal gaji bersih untuk diunggah ke layanan perbankan
   perusahaan.
@@ -271,7 +273,8 @@ sudah dikunci payroll.
 
 - Daftar hanya memuat slip dari payroll run berstatus **Disetujui**, **Diposting**, atau **Dibayar**.
 - Buka satu slip untuk melihat **rincian**: penghasilan dan tunjangan, potongan, BPJS karyawan,
-  PPh 21, dan **gaji bersih**. Tekan **Cetak slip gaji** untuk mencetak atau menyimpan sebagai PDF.
+  PPh 21, dan **gaji bersih**. Tekan **Unduh PDF** untuk menyimpan slip, atau **Cetak** untuk
+  membukanya di tab baru dan mencetaknya.
 - Sesuai UU PDP, NIK, NPWP, dan nomor rekening pada slip **selalu tersamar** (empat digit terakhir).
   Mintalah HR bila Anda perlu memverifikasi nilai lengkapnya.
 

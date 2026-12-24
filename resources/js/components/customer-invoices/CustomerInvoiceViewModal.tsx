@@ -1,4 +1,5 @@
 import { DocumentPdfActions } from '@/components/common/DocumentPdfActions';
+import { SendDocumentEmail } from '@/components/common/SendDocumentEmail';
 import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import { ViewField } from '@/components/common/ViewField';
 import {
@@ -78,12 +79,21 @@ export const CustomerInvoiceViewModal = React.memo(
                     'View invoice details and items',
                 )}
                 contentClassName="sm:max-w-7xl"
+                footerClassName="sm:flex-wrap sm:items-center"
                 footer={
-                    <DocumentPdfActions
-                        resource="customer-invoices"
-                        ulid={item.ulid}
-                        documentNumber={item.invoice_number}
-                    />
+                    <>
+                        <SendDocumentEmail
+                            resource="customer-invoices"
+                            ulid={item.ulid}
+                            documentNumber={item.invoice_number}
+                            partyEmail={item.customer?.email}
+                        />
+                        <DocumentPdfActions
+                            resource="customer-invoices"
+                            ulid={item.ulid}
+                            documentNumber={item.invoice_number}
+                        />
+                    </>
                 }
             >
                 <div className="space-y-4 py-4">

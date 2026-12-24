@@ -112,6 +112,15 @@ Buka detail PO lewat aksi **Lihat**, lalu pilih:
 - Alamat, telepon, dan email di **Pengaturan** hanya dipakai untuk perusahaan default. Perusahaan lain memakai alamat pajak cabangnya.
 - Bahasa dokumen mengikuti bahasa tampilan Anda saat itu.
 
+## 8. Kirim PO lewat Email
+
+Klik **Kirim Email** di detail PO untuk mengirim PDF-nya ke pemasok. Tombol ini membutuhkan izin `purchase_order.edit`. Penerima terisi
+dari email pemasok bila ada; **CC**, **Subjek**, dan **Pesan** opsional.
+
+- Status PO tidak berubah setelah email terkirim.
+- Penerima dan nomor dokumen dicatat di **Audit Log**. Batasnya 10 email per menit untuk setiap pengguna.
+- Bila email keluar belum diatur, minta administrator mengisi SMTP di **Pengaturan**.
+
 ## FAQ
 
 **Q: Apakah PO yang sudah diterima masih bisa diubah?**
