@@ -14,6 +14,7 @@ Semua perubahan penting pada produk ERP ini dicatat di berkas ini. Format mengik
 ### Fixed
 
 - **Rujukan dan pencocokan lintas cabang** (issue [#2020](https://github.com/gmedia/erp/issues/2020)): untuk pengguna satu cabang, API penerimaan piutang, pembayaran utang, dan nota kredit menolak (404) faktur atau tagihan cabang lain, dan rekonsiliasi bank hanya menawarkan serta mencocokkan otomatis baris jurnal cabangnya. Pemegang `view_all_branches` dan pengguna tanpa cabang tidak berubah.
+- **Pencocokan manual rekonsiliasi bank lintas cabang** (issue [#2033](https://github.com/gmedia/erp/issues/2033)): untuk pengguna satu cabang, API menolak (404) baris jurnal cabang lain atau tanpa cabang saat mencocokkan item, mengonfirmasi mutasi bank (termasuk usulan yang sudah tersimpan), dan menyimpan item rekonsiliasi. Konfirmasi mutasi dengan baris jurnal perusahaan lain kini 403 `company.scope_forbidden`, sebelumnya 422.
 
 ## [3.5.0] - 2026-12-22
 

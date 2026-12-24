@@ -36,6 +36,7 @@ class BankStatementLineMatchController extends Controller
             $bankReconciliation,
             $line,
             $request->validated('journal_entry_line_id'),
+            $this->resolveBranchScope(null),
         );
 
         return response()->json(['data' => $this->transform($line)]);
