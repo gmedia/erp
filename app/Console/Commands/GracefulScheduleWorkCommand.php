@@ -30,9 +30,17 @@ class GracefulScheduleWorkCommand extends ScheduleWorkCommand
                 $childPid = pcntl_waitpid(-1, $status);
             } while ($childPid > 0);
 
-            exit(self::SUCCESS);
+            $this->terminate();
         });
 
         parent::handle();
+    }
+
+    /**
+     * Dipisah dari handler sinyal agar test bisa menjalankan handler tanpa mematikan prosesnya.
+     */
+    protected function terminate(): never
+    {
+        exit(self::SUCCESS);
     }
 }

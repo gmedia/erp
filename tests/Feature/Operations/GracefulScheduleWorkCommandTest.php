@@ -1,6 +1,9 @@
 <?php
 
 use App\Console\Commands\GracefulScheduleWorkCommand;
+use Illuminate\Console\Signals;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Symfony\Component\Process\Process;
@@ -93,4 +96,115 @@ test('schedule:work menunggu tugas yang sedang berjalan sebelum berhenti', funct
 
     expect($exitCode)->toBe(0, $process->getErrorOutput() . $process->getOutput())
         ->and(File::get($marker))->toBe("start\nend\n");
+});
+
+/**
+ * Menjalankan `schedule:work` di dalam proses test ini, karena pcov tidak mengukur subproses.
+ * Trap, loop, tugas, dan sinyalnya sungguhan; hanya `exit` yang diganti exception.
+ *
+ * $clock dipanggil setiap kali loop membaca jam. Nilai null berarti saatnya mengirim SIGTERM.
+ *
+ * @param  Closure(string $marker): ?string  $clock
+ * @return string isi marker tepat saat command hendak keluar
+ */
+function runScheduleWorkUntilSigterm(string $workDir, Closure $clock): string
+{
+    File::put($workDir . '/artisan', <<<'PHP'
+        <?php
+        usleep(300_000);
+        file_put_contents(__DIR__ . '/marker', "start\n", FILE_APPEND);
+        sleep(1);
+        file_put_contents(__DIR__ . '/marker', "end\n", FILE_APPEND);
+        PHP);
+
+    $readMarker = fn (): string => File::exists($workDir . '/marker') ? File::get($workDir . '/marker') : '';
+
+    $command = new class($readMarker) extends GracefulScheduleWorkCommand
+    {
+        public ?string $markerAtExit = null;
+
+        public function __construct(private readonly Closure $readMarker)
+        {
+            parent::__construct();
+        }
+
+        protected function terminate(): never
+        {
+            $this->markerAtExit = ($this->readMarker)();
+
+            throw new RuntimeException('schedule:work berhenti');
+        }
+    };
+
+    app(Kernel::class)->registerCommand($command);
+
+    $originalBasePath = base_path();
+    $deadline = microtime(true) + 15;
+    $now = new DateTimeImmutable('2026-01-01 00:00:30');
+
+    try {
+        // Laravel tidak memasang trap sinyal saat unit test, dan `schedule:run` dijalankan dari base path.
+        Signals::resolveAvailabilityUsing(fn (): bool => true);
+        app()->setBasePath($workDir);
+
+        Carbon::setTestNow(function () use ($clock, $readMarker, $deadline, &$now): DateTimeImmutable {
+            if (microtime(true) > $deadline) {
+                throw new LogicException('schedule:work tidak berhenti sebelum batas waktu.');
+            }
+
+            $next = $clock($readMarker());
+
+            if ($next !== null) {
+                return $now = new DateTimeImmutable($next);
+            }
+
+            // Tanpa handler terpasang, SIGTERM akan mematikan proses Pest.
+            if (! is_callable(pcntl_signal_get_handler(SIGTERM))) {
+                throw new LogicException('schedule:work tidak memasang handler SIGTERM.');
+            }
+
+            posix_kill(getmypid(), SIGTERM);
+
+            return $now;
+        });
+
+        expect(fn () => Artisan::call('schedule:work'))->toThrow(RuntimeException::class, 'schedule:work berhenti');
+    } finally {
+        Carbon::setTestNow();
+        app()->setBasePath($originalBasePath);
+        Signals::resolveAvailabilityUsing(fn (): bool => false);
+    }
+
+    return $command->markerAtExit;
+}
+
+test('handler SIGTERM langsung menghentikan loop saat tidak ada tugas', function () {
+    $handlerBefore = pcntl_signal_get_handler(SIGTERM);
+    $reads = 0;
+
+    $markerAtExit = runScheduleWorkUntilSigterm(
+        $this->workDir,
+        function () use (&$reads): ?string {
+            return ++$reads > 5 ? null : '2026-01-01 00:00:30';
+        },
+    );
+
+    expect($markerAtExit)->toBe('')
+        ->and($reads)->toBe(6)
+        ->and(pcntl_signal_get_handler(SIGTERM))->toBe($handlerBefore);
+});
+
+test('handler SIGTERM menunggu semua tugas yang masih berjalan sebelum keluar', function () {
+    $markerAtExit = runScheduleWorkUntilSigterm(
+        $this->workDir,
+        fn (string $marker): ?string => match (substr_count($marker, 'start')) {
+            0 => '2026-01-01 00:00:00',
+            1 => '2026-01-01 00:01:00',
+            default => null,
+        },
+    );
+
+    expect(substr_count($markerAtExit, 'start'))->toBe(2)
+        ->and(substr_count($markerAtExit, 'end'))->toBe(2)
+        ->and(pcntl_waitpid(-1, $status, WNOHANG))->toBe(-1);
 });
