@@ -1,3 +1,4 @@
+import { DocumentPdfActions } from '@/components/common/DocumentPdfActions';
 import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import { ViewField } from '@/components/common/ViewField';
 import {
@@ -71,6 +72,13 @@ export const SalesQuotationViewModal = React.memo(
                     'View quotation details and items',
                 )}
                 contentClassName="sm:max-w-7xl"
+                footer={
+                    <DocumentPdfActions
+                        resource="sales-quotations"
+                        ulid={item.ulid}
+                        documentNumber={item.quotation_number}
+                    />
+                }
             >
                 <div className="space-y-4 py-4">
                     <div className="grid grid-cols-2 gap-4">

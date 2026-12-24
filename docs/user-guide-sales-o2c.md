@@ -48,6 +48,15 @@ Menu: **Penjualan > Pesanan Penjualan**.
     - hanya berisi item jasa. Untuk pesanan jasa, sistem menanyakan konfirmasi **"Buat faktur untuk item jasa?"** sebelum membuat faktur.
 - Faktur yang sudah terbit tidak dapat diubah. Koreksi dilakukan lewat nota kredit.
 
+### Unduh PDF dan cetak penawaran atau pesanan
+
+Buka detail penawaran atau pesanan lewat aksi **Lihat**, lalu klik **Unduh PDF** untuk menyimpan berkas, atau **Cetak** untuk membuka PDF di tab baru dan mencetaknya dari penampil PDF browser. Izinkan pop-up bila browser memblokirnya.
+
+- Kop dokumen memakai nama, logo, dan NPWP perusahaan penerbit. Bila logo belum diunggah, tampil inisial perusahaan.
+- Alamat, telepon, dan email di **Pengaturan** hanya dipakai untuk perusahaan default. Perusahaan lain memakai alamat pajak cabangnya.
+- Bahasa dokumen mengikuti bahasa tampilan Anda saat itu.
+- Bila harga baris sudah termasuk pajak, kolom pajak diberi tanda **termasuk** dan nilainya ditulis di bawah total akhir, bukan ditambahkan lagi.
+
 ## 5. Surat Jalan (Delivery Order)
 
 Menu: **Penjualan > Surat Jalan**.

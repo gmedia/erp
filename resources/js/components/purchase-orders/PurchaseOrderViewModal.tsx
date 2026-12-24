@@ -1,3 +1,4 @@
+import { DocumentPdfActions } from '@/components/common/DocumentPdfActions';
 import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import { ViewField } from '@/components/common/ViewField';
 import {
@@ -80,12 +81,20 @@ export const PurchaseOrderViewModal = React.memo(
                     'View PO summary and ordered items',
                 )}
                 contentClassName="sm:max-w-7xl"
+                footerClassName="sm:flex-wrap sm:items-center"
                 footer={
-                    <EntityStateActions
-                        entityType="purchase_order"
-                        entityId={item.ulid}
-                        onStateChange={handleStateChange}
-                    />
+                    <>
+                        <EntityStateActions
+                            entityType="purchase_order"
+                            entityId={item.ulid}
+                            onStateChange={handleStateChange}
+                        />
+                        <DocumentPdfActions
+                            resource="purchase-orders"
+                            ulid={item.ulid}
+                            documentNumber={item.po_number}
+                        />
+                    </>
                 }
             >
                 <EntityDetailTabs
