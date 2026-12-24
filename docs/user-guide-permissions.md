@@ -16,6 +16,9 @@ dengan permission anak untuk tindakan seperti tambah, ubah, hapus, atau ekspor.
 | Membuka menu Izin Akses dan membaca katalog permission | `permission` |
 | Memilih karyawan dan membaca izin yang sudah dimiliki | `user` |
 | Menyimpan perubahan izin karyawan | `user.edit` |
+| Melihat paket izin | `permission` |
+| Membuat, mengubah, dan menghapus paket izin | `permission` dan `user.edit` |
+| Menerapkan paket izin ke karyawan | `permission`, `user`, dan `user.edit` |
 
 Jika salah satu permission di atas tidak dimiliki, menu, data, atau tombol **Save Changes** tidak
 tersedia. Perubahan izin juga dicatat pada security log sebagai kejadian `role_changed`, lengkap
@@ -24,7 +27,8 @@ dengan daftar izin yang ditambah dan dihapus.
 ## Menu & Navigasi
 
 - **Admin > Izin Akses**
-- Halaman berisi pemilih karyawan dan panel **Permissions** berbentuk pohon centang.
+- Tab **Izin Karyawan** berisi pemilih karyawan dan panel **Permissions** berbentuk pohon centang.
+- Tab **Paket Izin** berisi templat peran yang bisa diterapkan ke karyawan mana pun.
 - Selama belum ada karyawan dipilih, halaman menampilkan pesan **Belum ada karyawan dipilih** dan
   **Pilih karyawan di atas untuk melihat dan mengubah izin sistemnya.**
 
@@ -64,6 +68,42 @@ Penyimpanan bersifat **mengganti seluruh daftar**. Daftar yang dikirim menjadi d
 karyawan; izin yang tidak dicentang akan dicabut. Karena itu, periksa kembali seluruh centang
 sebelum menyimpan.
 
+## Menerapkan paket izin
+
+Paket izin adalah sekumpulan izin untuk satu peran, supaya izin tidak perlu dicentang satu per satu.
+
+1. Pada tab **Izin Karyawan**, pilih karyawan.
+2. Klik **Terapkan Paket**, lalu pilih paketnya.
+3. Pilih cara penerapan:
+   - **Gabungkan**: isi paket ditambahkan ke izin yang sudah ada. Tidak ada izin yang dicabut.
+   - **Ganti**: izin karyawan menjadi persis sama dengan isi paket. Izin di luar paket dicabut.
+4. Periksa jumlah izin yang ditambahkan dan dicabut, lalu klik **Terapkan**.
+
+Penerapan langsung tersimpan, tanpa menekan **Save Changes**. Centang di pohon izin yang belum disimpan
+akan hilang.
+
+Anda hanya dapat memberikan izin yang Anda miliki sendiri. Bila paket memuat izin lain, penerapan
+ditolak seluruhnya dan pesan kesalahan menyebutkan izin yang dimaksud. Izin yang sudah dimiliki
+karyawan tidak ikut diperiksa.
+
+## Mengelola paket izin
+
+Tersedia enam paket bawaan: **Keuangan**, **Penjualan**, **Pembelian**, **Gudang**, **SDM**, dan
+**Eksekutif (Hanya Lihat)**. Paket bawaan berlaku di semua perusahaan dan tidak dapat diubah atau
+dihapus. Isinya sengaja tanpa hak menyetujui, mengesampingkan batas, menghapus, dan administrator.
+Tambahkan hak tersebut satu per satu kepada karyawan yang membutuhkannya.
+
+Untuk peran lain, buat paket sendiri:
+
+1. Buka tab **Paket Izin**, lalu klik **Buat Paket**.
+2. Isi nama dan kode. Kode hanya boleh berisi huruf kecil, angka, dan garis bawah, serta tidak boleh
+   sama dengan kode paket lain di perusahaan Anda.
+3. Centang izinnya, minimal satu, lalu simpan.
+
+Paket buatan sendiri hanya terlihat di perusahaan yang membuatnya. Mengubah atau menghapus paket
+**tidak** mengubah izin karyawan yang pernah menerimanya. Terapkan ulang paket bila izin mereka perlu
+mengikuti isi yang baru.
+
 ## Aturan dan validasi penting
 
 - **Satu karyawan, satu daftar izin.** Perubahan tidak memengaruhi karyawan lain.
@@ -92,6 +132,10 @@ Tidak. Setiap kotak centang harus dipilih sendiri.
 Hapus semua centang, lalu klik **Save Changes**. Karyawan tetap ada, tetapi tidak memiliki akses
 modul sampai izin diberikan kembali.
 
+**Mengapa daftar paket izin kosong?**
+Paket bawaan belum dipasang. Minta administrator sistem menjalankan `PermissionPresetSeeder`.
+
 **Di mana perubahan izin dapat diaudit?**
 Buka **Admin > Log Keamanan**. Perubahan izin tercatat sebagai `role_changed` beserta daftar izin
-yang ditambah dan dihapus.
+yang ditambah dan dihapus. Penerapan paket juga tercatat
+di **Admin > Audit Log** beserta nama penggunanya.

@@ -8,6 +8,11 @@ export const useEmployeePermissions = () => {
     const [selectedPermissions, setSelectedPermissions] = useState<number[]>(
         [],
     );
+    // Last state known to the server, tagged with its owner so it is never read for another employee.
+    const [savedPermissions, setSavedPermissions] = useState<{
+        employeeId: string;
+        ids: number[];
+    } | null>(null);
     const tToast = useHookToast();
 
     const fetchPermissions = useCallback(
@@ -22,7 +27,9 @@ export const useEmployeePermissions = () => {
                 const response = await axios.get(
                     `/api/employees/${employeeId}/permissions`,
                 );
-                setSelectedPermissions(response.data.map(Number));
+                const ids: number[] = response.data.map(Number);
+                setSelectedPermissions(ids);
+                setSavedPermissions({ employeeId, ids });
             } catch (error) {
                 console.error('Failed to fetch permissions', error);
                 toast.error(
@@ -47,6 +54,7 @@ export const useEmployeePermissions = () => {
                 await axios.post(`/api/employees/${employeeId}/permissions`, {
                     permissions: permissions,
                 });
+                setSavedPermissions({ employeeId, ids: permissions });
                 toast.success(
                     tToast(
                         'employee_permissions_updated',
@@ -72,6 +80,7 @@ export const useEmployeePermissions = () => {
         loading,
         selectedPermissions,
         setSelectedPermissions,
+        savedPermissions,
         fetchPermissions,
         updatePermissions,
     };

@@ -1,0 +1,7 @@
+{
+    "permission_presets.applied": "Paket izin berhasil diterapkan.",
+    "permission_presets.code_format": "Kode hanya boleh berisi huruf kecil, angka, dan garis bawah.",
+    "permission_presets.empty": "Paket izin ini tidak berisi izin sehingga tidak dapat diterapkan.",
+    "permission_presets.escalation_forbidden": "Anda tidak dapat memberikan :count izin yang tidak Anda miliki: :permissions.",
+    "permission_presets.system_read_only": "Paket izin bawaan tidak dapat diubah atau dihapus."
+}
