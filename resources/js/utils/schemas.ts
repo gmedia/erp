@@ -353,6 +353,13 @@ export const customerFormSchema = z.object({
         message: 'validation.customer.status_required',
     }),
     notes: z.string(),
+    // Fits decimal(15,2); blank is stored as 0 (no credit limit).
+    credit_limit: z
+        .string()
+        .trim()
+        .regex(/^(\d{1,13}(\.\d{1,2})?)?$/, {
+            message: 'validation.customer.credit_limit_invalid',
+        }),
     custom_fields: z.record(z.string(), z.unknown()).optional(),
 });
 

@@ -208,6 +208,7 @@ return [
         'warehouse_id' => 'gudang',
         'supplier_id' => 'pemasok',
         'customer_id' => 'pelanggan',
+        'credit_limit' => 'batas kredit',
         'category_id' => 'kategori',
         'asset_id' => 'aset',
         'asset_category_id' => 'kategori aset',

@@ -47,6 +47,10 @@ test('toArray omits null customer notes value', function () {
     expect($dto->toArray())->toBe([]);
 });
 
+test('toArray keeps a zero credit limit', function () {
+    expect(UpdateCustomerData::fromArray(['credit_limit' => 0])->toArray())->toBe(['credit_limit' => 0]);
+});
+
 test('fromArray keeps tax identity keys that are present, including explicit nulls', function () {
     $dto = UpdateCustomerData::fromArray([
         'npwp_16' => null,

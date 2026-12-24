@@ -60,6 +60,7 @@ Gunakan filter di bagian atas tabel untuk menyaring data:
 | Branch | Pilih cabang dari daftar pilihan | Ya |
 | Category | Pilih kategori dari daftar pilihan | Ya |
 | Status | Aktif / Tidak Aktif (default: Aktif) | Ya |
+| Batas kredit | Batas kredit pelanggan. Kosong atau 0 berarti tanpa batas | Tidak |
 | Notes | Catatan tambahan (opsional) | Tidak |
 
 4. Klik **Simpan** untuk menyimpan
@@ -69,6 +70,11 @@ Gunakan filter di bagian atas tabel untuk menyaring data:
 - Email harus format valid (contoh: `customer@example.com`)
 - Cabang dan Kategori harus dipilih dari daftar pilihan (tidak bisa diisi manual)
 - Status default adalah `Active` jika tidak diubah
+- Batas kredit diisi angka tanpa pemisah ribuan, mis. `50000000`. Gunakan titik untuk desimal, maksimal 2 angka
+
+### Batas Kredit
+
+Batas kredit diperiksa saat **pesanan penjualan dikonfirmasi**. Konfirmasi ditolak bila total faktur terbuka, pesanan yang belum ditagih, giro yang belum cair, dan pesanan tersebut melampaui batas, kecuali disetujui pengguna dengan izin `sales_order.override_credit`. Mengubah batas kredit tidak memengaruhi pesanan yang sudah dikonfirmasi.
 
 ---
 
@@ -82,6 +88,7 @@ Informasi yang ditampilkan:
 - Address
 - Branch dan Category
 - Status (dengan lencana Aktif/Tidak Aktif)
+- Batas kredit (atau "Tanpa batas")
 - Notes (jika ada)
 
 ---

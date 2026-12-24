@@ -21,6 +21,7 @@ test('to array returns correct structure', function () {
         'category_id' => $category->id,
         'status' => 'active',
         'notes' => 'Test Notes',
+        'credit_limit' => '2500000',
     ]);
 
     $resource = new CustomerResource($customer);
@@ -44,5 +45,6 @@ test('to array returns correct structure', function () {
         ],
         'status' => 'active',
         'notes' => 'Test Notes',
+        'credit_limit' => '2500000.00',
     ]);
 });

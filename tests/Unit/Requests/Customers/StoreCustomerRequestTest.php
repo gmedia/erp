@@ -25,6 +25,7 @@ test('rules returns correct validation rules', function () {
         'category_id' => 'required|exists:customer_categories,id',
         'status' => 'required|in:active,inactive',
         'notes' => 'nullable|string',
+        'credit_limit' => 'nullable|numeric|decimal:0,2|min:0|max:9999999999999.99',
         'npwp_16' => 'nullable|digits:16',
         'nik' => 'nullable|digits:16',
         'nitku_22' => 'nullable|digits:22',
