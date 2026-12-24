@@ -101,6 +101,9 @@ Setelah menyimpan, gunakan **Test SMTP Configuration**:
 
 Simpan pengaturan SMTP terlebih dahulu sebelum mengirim email uji.
 
+Tombol **Kirim Email** pada penawaran, faktur, dan pesanan pembelian memakai pengaturan ini. Selama **Mail Host** masih
+`127.0.0.1` atau **From Address** masih `hello@example.com`, pengiriman ditolak dengan pesan bahwa email keluar belum diatur.
+
 ## Authentication: metode masuk
 
 - **Enable social login** mengizinkan masuk dengan Google Workspace atau Microsoft 365.

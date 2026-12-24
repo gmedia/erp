@@ -21,6 +21,7 @@ use App\Services\Webhooks\WebhookDnsResolver;
 use App\Support\BrandingStorage;
 use App\Support\DocumentNumberResolver;
 use App\Support\I18n\ModularFileLoader;
+use App\Support\Mail\OutgoingMailSettings;
 use App\Support\Telemetry\OtlpJsonExporter;
 use App\Support\Telemetry\OtlpRequestMiddleware;
 use App\Support\Telemetry\TelemetryRedactor;
@@ -309,50 +310,10 @@ class AppServiceProvider extends ServiceProvider
                 return;
             }
 
-            $mailSettings = cache()->remember('app.mail_settings', 3600, function () {
-                $keys = [
-                    'mail_host',
-                    'mail_port',
-                    'mail_username',
-                    'mail_password',
-                    'mail_encryption',
-                    'mail_from_address',
-                    'mail_from_name',
-                ];
-
-                $settings = [];
-                foreach ($keys as $key) {
-                    $settings[$key] = Setting::get($key);
-                }
-
-                return array_filter($settings, fn ($value) => ! is_null($value) && $value !== '');
-            });
-
-            if (! empty($mailSettings) && ! $this->usesLoopbackMailHost($mailSettings)) {
-                // Force default mailer to smtp to ensure database settings are used
-                config(['mail.default' => 'smtp']);
-
-                $this->applyMailSettings($mailSettings);
-            }
+            OutgoingMailSettings::apply();
         } catch (Throwable $e) {
             report($e);
         }
-    }
-
-    /**
-     * A loopback mail host is the seed placeholder, never a real mail server.
-     *
-     * The smtp settings row is created by migration with 127.0.0.1:2525 defaults and
-     * is meant to be replaced by an admin. Until then, forcing the smtp mailer makes
-     * every outgoing mail fail with a transport error, so the env mailer is kept.
-     *
-     * @param  array<string, mixed>  $mailSettings
-     */
-    protected function usesLoopbackMailHost(array $mailSettings): bool
-    {
-        $host = strtolower(trim((string) ($mailSettings['mail_host'] ?? '')));
-
-        return in_array($host, ['127.0.0.1', 'localhost', '::1'], true);
     }
 
     /**
@@ -522,36 +483,6 @@ class AppServiceProvider extends ServiceProvider
         if (app()->environment('production')) {
             config(['app.debug' => false]);
         }
-    }
-
-    /**
-     * @param  array<string, mixed>  $mailSettings
-     */
-    protected function applyMailSettings(array $mailSettings): void
-    {
-        foreach ($this->mailSettingConfigMap() as $settingKey => $configKey) {
-            if (! isset($mailSettings[$settingKey])) {
-                continue;
-            }
-
-            config([$configKey => $mailSettings[$settingKey]]);
-        }
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    protected function mailSettingConfigMap(): array
-    {
-        return [
-            'mail_host' => 'mail.mailers.smtp.host',
-            'mail_port' => 'mail.mailers.smtp.port',
-            'mail_username' => 'mail.mailers.smtp.username',
-            'mail_password' => 'mail.mailers.smtp.password',
-            'mail_encryption' => 'mail.mailers.smtp.encryption',
-            'mail_from_address' => 'mail.from.address',
-            'mail_from_name' => 'mail.from.name',
-        ];
     }
 
     /**

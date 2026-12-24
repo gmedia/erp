@@ -118,6 +118,15 @@ baru dan mencetaknya dari penampil PDF browser. Izinkan pop-up bila browser memb
 - Alamat, telepon, dan email di **Pengaturan** hanya dipakai untuk perusahaan default. Perusahaan lain memakai alamat pajak cabangnya.
 - Bahasa dokumen mengikuti bahasa tampilan Anda saat itu.
 
+### Kirim Faktur lewat Email
+
+Klik **Kirim Email** di detail faktur untuk mengirim PDF-nya ke pelanggan. Tombol ini membutuhkan izin `customer_invoice.edit`. Penerima terisi
+dari email pelanggan bila ada; **CC**, **Subjek**, dan **Pesan** opsional.
+
+- Status faktur tidak berubah setelah email terkirim.
+- Penerima dan nomor dokumen dicatat di **Audit Log**. Batasnya 10 email per menit untuk setiap pengguna.
+- Bila email keluar belum diatur, minta administrator mengisi SMTP di **Pengaturan**.
+
 ### Ekspor Faktur Pelanggan
 
 Tombol **Ekspor** mengunduh data sesuai filter aktif dalam format Excel (`.xlsx`) atau CSV. Kolom
@@ -153,6 +162,11 @@ penerimaan otomatis memposting jurnal dan memperbarui sisa piutang.
 4. Klik **Simpan** — penerimaan dibuat dengan nomor otomatis (RCV-2026-000001)
 
 > **Catatan departemen:** Penerimaan Piutang tidak memiliki departemen. Jurnal penerimaan hanya menyentuh akun kas/bank dan piutang, sehingga tidak masuk ke laporan Laba Rugi per departemen. Departemen dicatat pada Faktur Pelanggan (baris pendapatan).
+
+### Unduh PDF dan Cetak Bukti Penerimaan
+
+Buka detail penerimaan lewat aksi **Lihat**, lalu klik **Unduh PDF** atau **Cetak**. Bukti memuat metode pembayaran, referensi,
+faktur yang dilunasi beserta diskon dan PPh yang dipotong, dan total yang diterima. Akun kas/bank internal tidak dicetak.
 
 ### Penerimaan Multi-Faktur
 

@@ -191,7 +191,7 @@ class SalesOrderController extends Controller
     {
         $this->ensureRecordInAllowedBranch($sales_order->branch_id, $this->resolveBranchScope(null));
 
-        return $this->documentPdfResponse($request, $action, $sales_order, $sales_order->order_number);
+        return $this->documentPdfResponse($request, $action->execute($sales_order));
     }
 
     public function confirm(Request $request, SalesOrder $sales_order, ConfirmSalesOrderAction $action): JsonResponse

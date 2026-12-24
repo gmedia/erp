@@ -1065,19 +1065,18 @@ test.describe('Penggajian (Payroll Run)', () => {
         await page.emulateMedia({ media: 'screen' });
         await expect(behindSlip).not.toHaveCSS('display', 'none');
 
-        // Cetak memanggil window.print() (diganti agar tidak membuka dialog cetak asli).
-        await page.evaluate(() => {
-            (window as unknown as { __printed: number }).__printed = 0;
-            window.print = () => {
-                (window as unknown as { __printed: number }).__printed += 1;
-            };
-        });
-        await slip.getByRole('button', { name: 'Cetak', exact: true }).click();
-        expect(
-            await page.evaluate(
-                () => (window as unknown as { __printed: number }).__printed,
-            ),
-        ).toBe(1);
+        // Unduhan memakai PDF ber-kop dari server, bukan hasil cetak halaman.
+        const pdfResponse = page.waitForResponse((r) =>
+            r.url().endsWith('/payslip/pdf'),
+        );
+        const pdfDownload = page.waitForEvent('download');
+        await slip
+            .getByRole('button', { name: 'Unduh PDF', exact: true })
+            .click();
+        await expectResponseOk(await pdfResponse);
+        expect((await pdfDownload).suggestedFilename()).toContain(
+            run.document_number,
+        );
     });
 
     test('kartu ponsel menampilkan run tanpa tabel dan ketukan membuka detail', async ({

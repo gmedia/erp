@@ -1,7 +1,7 @@
 'use client';
 
+import { DocumentPdfActions } from '@/components/common/DocumentPdfActions';
 import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
-import { Button } from '@/components/ui/button';
 import {
     Sheet,
     SheetContent,
@@ -15,7 +15,6 @@ import axios from '@/lib/axios';
 import { type EssPayslip, type EssPayslipLine } from '@/types/hr-ess';
 import { formatCurrency, formatMonth } from '@/utils/formatters';
 import { useQuery } from '@tanstack/react-query';
-import { Printer } from 'lucide-react';
 import { type ReactNode } from 'react';
 
 interface EssPayslipSheetProps {
@@ -176,7 +175,7 @@ function PayslipBody({ payslip }: Readonly<{ payslip: EssPayslip }>) {
     );
 }
 
-/** Sheet detail slip gaji pribadi yang dapat dicetak. Hanya data masked dari server (UU PDP). */
+/** Sheet detail slip gaji pribadi yang dapat diunduh dan dicetak sebagai PDF. Hanya data masked dari server (UU PDP). */
 export function EssPayslipSheet({
     ulid,
     onClose,
@@ -220,15 +219,15 @@ export function EssPayslipSheet({
                 ) : null}
                 {data ? <PayslipBody payslip={data} /> : null}
                 <div className="mt-auto px-4 pb-4 print:hidden">
-                    <Button
-                        variant="outline"
-                        className="h-11 w-full"
-                        disabled={!data}
-                        onClick={() => globalThis.print()}
-                    >
-                        <Printer className="mr-2 size-4" aria-hidden="true" />
-                        {t('page.hr_ess.print_payslip')}
-                    </Button>
+                    {data ? (
+                        <DocumentPdfActions
+                            resource="payslips"
+                            ulid={data.ulid}
+                            endpoint={`/api/ess/payslips/${data.ulid}/pdf`}
+                            documentNumber={data.run?.document_number}
+                            className="[&_button]:h-11 [&_button]:flex-1"
+                        />
+                    ) : null}
                 </div>
             </SheetContent>
         </Sheet>

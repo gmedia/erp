@@ -1,4 +1,4 @@
-import { BaseEntity, SimpleEntity } from './entity';
+import { BaseEntity, DocumentParty, SimpleEntity } from './entity';
 
 export type PurchaseOrderStatus =
     | 'draft'
@@ -27,7 +27,7 @@ export interface PurchaseOrderItem {
 export interface PurchaseOrder extends BaseEntity {
     ulid: string;
     po_number: string | null;
-    supplier: SimpleEntity | null;
+    supplier: DocumentParty | null;
     warehouse: SimpleEntity | null;
     order_date: string;
     expected_delivery_date: string | null;

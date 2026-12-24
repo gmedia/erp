@@ -57,6 +57,7 @@ class PurchaseOrderResource extends JsonResource
             'supplier' => [
                 'id' => $this->resource->supplier_id,
                 'name' => $supplier?->name,
+                'email' => $supplier?->email,
             ],
             'warehouse' => [
                 'id' => $this->resource->warehouse_id,

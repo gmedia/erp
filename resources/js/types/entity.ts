@@ -9,6 +9,11 @@ export interface SimpleEntity extends BaseEntity {
     name: string;
 }
 
+/** Pelanggan atau pemasok pada dokumen; emailnya mengisi penerima Kirim Email. */
+export interface DocumentParty extends SimpleEntity {
+    email?: string | null;
+}
+
 export interface SimpleEntityFormData {
     name: string;
 }

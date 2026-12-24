@@ -26,7 +26,7 @@ class SalesQuotationResource extends JsonResource
             'id' => $quotation->id,
             'ulid' => $quotation->ulid,
             'quotation_number' => $quotation->quotation_number,
-            'customer' => $this->simple($quotation->customer->only(['id', 'name', 'category_id'])),
+            'customer' => $this->simple($quotation->customer->only(['id', 'name', 'category_id', 'email'])),
             'branch' => $this->simple($quotation->branch->only(['id', 'name'])),
             'company' => $this->simple($quotation->company?->only(['id', 'name'])),
             'department' => $this->simple($quotation->department?->only(['id', 'name'])),

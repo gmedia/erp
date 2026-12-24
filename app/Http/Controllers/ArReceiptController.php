@@ -7,11 +7,13 @@ use App\Actions\AccountingPosting\ReverseDocumentJournalAction;
 use App\Actions\ArReceipts\ExportArReceiptsAction;
 use App\Actions\ArReceipts\IndexArReceiptsAction;
 use App\Actions\ArReceipts\SyncArReceiptAllocationsAction;
+use App\Actions\DocumentPdf\ExportBusinessDocumentPdfAction;
 use App\DTOs\ArReceipts\UpdateArReceiptData;
 use App\Http\Controllers\Concerns\CancelsPostedDocuments;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
 use App\Http\Controllers\Concerns\GuardsBranchReferences;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
+use App\Http\Controllers\Concerns\RespondsWithDocumentPdf;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\ArReceipts\ExportArReceiptRequest;
 use App\Http\Requests\ArReceipts\IndexArReceiptRequest;
@@ -25,6 +27,8 @@ use App\Models\Customer;
 use App\Models\CustomerInvoice;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -34,6 +38,7 @@ class ArReceiptController extends Controller
     use DeletesOnlyDraftDocuments;
     use GuardsBranchReferences;
     use LoadsResourceRelations;
+    use RespondsWithDocumentPdf;
     use StoresItemsInTransaction;
 
     public function index(IndexArReceiptRequest $request, IndexArReceiptsAction $action): JsonResponse
@@ -225,6 +230,13 @@ class ArReceiptController extends Controller
                 $arReceipt->delete();
             });
         });
+    }
+
+    public function pdf(Request $request, ArReceipt $arReceipt, ExportBusinessDocumentPdfAction $action): Response
+    {
+        $this->abortUnlessBranchInScope($arReceipt->branch_id);
+
+        return $this->documentPdfResponse($request, $action->execute($arReceipt));
     }
 
     public function export(ExportArReceiptRequest $request, ExportArReceiptsAction $action): JsonResponse

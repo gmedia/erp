@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Hr;
 
+use App\Actions\DocumentPdf\ExportBusinessDocumentPdfAction;
 use App\Actions\Hr\CalculatePayrollRunAction;
 use App\Actions\Hr\CancelPayrollRunAction;
 use App\Actions\Hr\CreatePayrollRunAction;
@@ -12,6 +13,7 @@ use App\Actions\Hr\SubmitPayrollRunAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
+use App\Http\Controllers\Concerns\RespondsWithDocumentPdf;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Hr\Concerns\ParsesStrictPositiveInt;
 use App\Http\Controllers\Hr\Concerns\ResolvesListPerPage;
@@ -37,7 +39,7 @@ use Illuminate\Support\Facades\Validator;
  */
 class PayrollRunController extends Controller
 {
-    use ParsesStrictPositiveInt, ResolvesBranchScope, ResolvesCompanyScope, ResolvesListPerPage;
+    use ParsesStrictPositiveInt, ResolvesBranchScope, ResolvesCompanyScope, ResolvesListPerPage, RespondsWithDocumentPdf;
 
     public function __construct(
         private readonly CreatePayrollRunAction $createAction,
@@ -207,11 +209,7 @@ class PayrollRunController extends Controller
 
     public function payslip(Request $request, PayrollRun $payrollRun, PayrollItem $payrollItem): JsonResponse
     {
-        $this->abortUnlessBranchInScope($payrollRun->branch_id);
-
-        if ($payrollItem->payroll_run_id !== $payrollRun->id) {
-            abort(404);
-        }
+        $this->ensurePayslipInScope($payrollRun, $payrollItem);
 
         $reveal = $this->canViewSensitive($request);
         $payrollItem->load($reveal ? ['employee.hrProfile', 'lines'] : ['employee', 'lines']);
@@ -220,6 +218,17 @@ class PayrollRunController extends Controller
             'data' => PayslipPresenter::item($payrollItem, $reveal, true),
             'run' => PayslipPresenter::run($payrollRun),
         ]);
+    }
+
+    /**
+     * PDF slip gaji. Berbeda dari {@see payslip()}, identitas selalu tersamar walau pemanggil memegang
+     * `hr_payroll.view_sensitive`.
+     */
+    public function payslipPdf(Request $request, PayrollRun $payrollRun, PayrollItem $payrollItem, ExportBusinessDocumentPdfAction $action): Response
+    {
+        $this->ensurePayslipInScope($payrollRun, $payrollItem);
+
+        return $this->documentPdfResponse($request, $action->execute($payrollItem));
     }
 
     public function bankTransferCsv(Request $request, PayrollRun $payrollRun): Response
@@ -247,6 +256,15 @@ class PayrollRunController extends Controller
     protected function hidesForeignCompanyRecords(): bool
     {
         return true;
+    }
+
+    private function ensurePayslipInScope(PayrollRun $payrollRun, PayrollItem $payrollItem): void
+    {
+        $this->abortUnlessBranchInScope($payrollRun->branch_id);
+
+        if ($payrollItem->payroll_run_id !== $payrollRun->id) {
+            abort(404);
+        }
     }
 
     private function runResponse(PayrollRun $run, int $status = 200): JsonResponse

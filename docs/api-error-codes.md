@@ -913,3 +913,5 @@ endpoint final diisi saat modul terkait diimplementasikan.
 | `mes.invalid_gs1_lot` | 422 | TBD (T9C) | The GS1 lot identifier is invalid. |
 | `itgc_audit.archive_not_ready` | 422 | TBD (T9C) | The audit archive is not ready for export. |
 | `itgc_audit.package_not_found` | 404 | TBD (T9C) | The audit package was not found. |
+| `document_email.smtp_not_configured` | 422 | `POST /api/sales-quotations/{sales_quotation}/send-email`, `POST /api/customer-invoices/{customer_invoice}/send-email`, `POST /api/purchase-orders/{purchaseOrder}/send-email` | Outgoing email is not set up. Ask an administrator to fill in the SMTP host and sender address in Settings. |
+| `document_email.send_failed` | 422 | `POST /api/sales-quotations/{sales_quotation}/send-email`, `POST /api/customer-invoices/{customer_invoice}/send-email`, `POST /api/purchase-orders/{purchaseOrder}/send-email` | The mail server could not send this email. Check the recipient address, or ask an administrator to check the SMTP settings. |

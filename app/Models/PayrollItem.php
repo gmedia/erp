@@ -136,6 +136,9 @@ class PayrollItem extends Model
         return $this->belongsTo(Employee::class);
     }
 
+    /**
+     * @return BelongsTo<Branch, $this>
+     */
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);

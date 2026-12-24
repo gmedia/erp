@@ -92,6 +92,9 @@ class DeliveryOrder extends Model
         'dispatched_at' => 'datetime',
     ];
 
+    /**
+     * @return BelongsTo<SalesOrder, $this>
+     */
     public function salesOrder(): BelongsTo
     {
         return $this->belongsTo(SalesOrder::class);
@@ -105,6 +108,9 @@ class DeliveryOrder extends Model
         return $this->belongsTo(Customer::class);
     }
 
+    /**
+     * @return BelongsTo<Branch, $this>
+     */
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);

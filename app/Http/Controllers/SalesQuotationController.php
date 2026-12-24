@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\DocumentEmails\SendBusinessDocumentEmailAction;
 use App\Actions\DocumentPdf\ExportBusinessDocumentPdfAction;
 use App\Actions\SalesQuotations\ConvertSalesQuotationToOrderAction;
 use App\Actions\SalesQuotations\StoreSalesQuotationAction;
@@ -12,6 +13,7 @@ use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\RespondsWithDocumentPdf;
+use App\Http\Controllers\Concerns\SendsDocumentEmail;
 use App\Http\Requests\SalesQuotations\StoreSalesQuotationRequest;
 use App\Http\Requests\SalesQuotations\UpdateSalesQuotationRequest;
 use App\Http\Resources\SalesOrderResource;
@@ -44,6 +46,7 @@ class SalesQuotationController extends Controller
     use ResolvesBranchScope;
     use ResolvesCompanyScope;
     use RespondsWithDocumentPdf;
+    use SendsDocumentEmail;
 
     public function index(Request $request): JsonResponse
     {
@@ -156,7 +159,14 @@ class SalesQuotationController extends Controller
     {
         $this->ensureRecordInAllowedBranch($sales_quotation->branch_id, $this->resolveBranchScope(null));
 
-        return $this->documentPdfResponse($request, $action, $sales_quotation, $sales_quotation->quotation_number);
+        return $this->documentPdfResponse($request, $action->execute($sales_quotation));
+    }
+
+    public function sendEmail(Request $request, SalesQuotation $sales_quotation, SendBusinessDocumentEmailAction $action): JsonResponse
+    {
+        $this->ensureRecordInAllowedBranch($sales_quotation->branch_id, $this->resolveBranchScope(null));
+
+        return $this->documentEmailResponse($request, $sales_quotation, $action);
     }
 
     /**

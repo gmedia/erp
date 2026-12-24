@@ -47,6 +47,8 @@ interface EntityFormProps<
     readonly className?: string;
     /** Optional – custom label for the submit button */
     readonly submitLabel?: string;
+    /** Optional – custom label for the submit button while `isLoading` */
+    readonly loadingLabel?: string;
 }
 
 /**
@@ -70,6 +72,7 @@ export default function EntityForm<
     submitDisabled = false,
     className,
     submitLabel,
+    loadingLabel,
 }: Readonly<EntityFormProps<TFieldValues, TTransformedValues>>) {
     const { t } = useTranslation();
 
@@ -82,7 +85,7 @@ export default function EntityForm<
 
     // Determine submit button text based on title
     const submitButtonText = React.useMemo(() => {
-        if (isLoading) return t('common.saving');
+        if (isLoading) return loadingLabel ?? t('common.saving');
         if (submitLabel) return submitLabel;
 
         const lowerTitle = title.toLowerCase();
@@ -93,7 +96,7 @@ export default function EntityForm<
         if (lowerTitle.includes('create') || lowerTitle.includes('buat'))
             return t('common.create');
         return t('common.submit');
-    }, [title, isLoading, t, submitLabel]);
+    }, [title, isLoading, t, submitLabel, loadingLabel]);
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>

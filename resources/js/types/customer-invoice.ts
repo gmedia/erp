@@ -1,4 +1,4 @@
-import { BaseEntity, SimpleEntity } from './entity';
+import { BaseEntity, DocumentParty, SimpleEntity } from './entity';
 
 export type CustomerInvoiceStatus =
     | 'draft'
@@ -29,7 +29,7 @@ export interface CustomerInvoiceItem {
 export interface CustomerInvoice extends BaseEntity {
     ulid: string;
     invoice_number: string | null;
-    customer: SimpleEntity | null;
+    customer: DocumentParty | null;
     branch: SimpleEntity | null;
     department: SimpleEntity | null;
     fiscal_year: SimpleEntity | null;

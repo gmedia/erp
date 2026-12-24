@@ -1,3 +1,4 @@
+import { DocumentPdfActions } from '@/components/common/DocumentPdfActions';
 import { StatusBadgeLabel } from '@/components/common/StatusBadgeLabel';
 import { ViewField } from '@/components/common/ViewField';
 import {
@@ -123,6 +124,13 @@ export const DeliveryOrderViewModal = React.memo(
                     'View delivery order details, stock issue, and COGS',
                 )}
                 contentClassName="sm:max-w-5xl"
+                footer={
+                    <DocumentPdfActions
+                        resource="delivery-orders"
+                        ulid={item.ulid}
+                        documentNumber={item.delivery_number}
+                    />
+                }
             >
                 <div className="space-y-4 py-4">
                     <div className="grid grid-cols-2 gap-4">

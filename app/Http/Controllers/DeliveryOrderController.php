@@ -5,11 +5,13 @@ namespace App\Http\Controllers;
 use App\Actions\DeliveryOrders\DeliverAndCancelDeliveryOrderAction;
 use App\Actions\DeliveryOrders\DispatchDeliveryOrderAction;
 use App\Actions\DeliveryOrders\SaveDeliveryOrderDraftAction;
+use App\Actions\DocumentPdf\ExportBusinessDocumentPdfAction;
 use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\DeletesOnlyDraftDocuments;
 use App\Http\Controllers\Concerns\EnforcesBranchRecordScope;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
+use App\Http\Controllers\Concerns\RespondsWithDocumentPdf;
 use App\Http\Requests\DeliveryOrders\SaveDeliveryOrderRequest;
 use App\Http\Resources\DeliveryOrderResource;
 use App\Models\DeliveryOrder;
@@ -20,6 +22,7 @@ use App\Models\WarehousePickTaskAllocation;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
@@ -36,6 +39,7 @@ class DeliveryOrderController extends Controller
     use EnforcesBranchRecordScope;
     use ResolvesBranchScope;
     use ResolvesCompanyScope;
+    use RespondsWithDocumentPdf;
 
     public function index(Request $request): JsonResponse
     {
@@ -117,6 +121,13 @@ class DeliveryOrderController extends Controller
         $this->guardNotInActivePickWave($delivery_order);
 
         return $this->destroyDraftDocument($delivery_order);
+    }
+
+    public function pdf(Request $request, DeliveryOrder $delivery_order, ExportBusinessDocumentPdfAction $action): Response
+    {
+        $this->ensureRecordInAllowedBranch($delivery_order->branch_id, $this->resolveBranchScope(null));
+
+        return $this->documentPdfResponse($request, $action->execute($delivery_order));
     }
 
     /**

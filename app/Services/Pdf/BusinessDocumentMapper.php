@@ -15,19 +15,19 @@ use App\Models\SalesOrderItem;
 use App\Models\SalesQuotation;
 use App\Models\SalesQuotationItem;
 use App\Models\Supplier;
+use App\Services\Pdf\Concerns\BuildsDocumentText;
 use App\Support\Accounting\BcMath;
-use App\Support\LocaleJsonTranslator;
 use Carbon\CarbonInterface;
-use Illuminate\Support\Str;
 
 /**
  * Memetakan empat dokumen bisnis ke satu bentuk siap cetak {@see BusinessDocument} dalam bahasa request aktif.
  *
- * @phpstan-import-type PdfField from BusinessDocument
  * @phpstan-import-type PdfLine from BusinessDocument
  */
 final class BusinessDocumentMapper
 {
+    use BuildsDocumentText;
+
     private const MONEY_SCALE = 2;
 
     private const PRECISE_SCALE = 8;
@@ -208,33 +208,5 @@ final class BusinessDocumentMapper
             bcdiv(bcmul($gross, $payablePercent, self::PRECISE_SCALE), '100', self::PRECISE_SCALE),
             self::MONEY_SCALE,
         );
-    }
-
-    /**
-     * @return PdfField
-     */
-    private function field(string $label, string $value): array
-    {
-        return ['label' => $this->label("label.{$label}"), 'value' => $value];
-    }
-
-    private function label(string $key): string
-    {
-        return LocaleJsonTranslator::get("document_pdf.{$key}");
-    }
-
-    private function statusLabel(string $status): string
-    {
-        $key = "status.{$status}";
-        $label = LocaleJsonTranslator::get($key);
-
-        return $label === $key ? Str::headline($status) : $label;
-    }
-
-    private function text(?string $value): ?string
-    {
-        $text = trim((string) $value);
-
-        return $text === '' ? null : $text;
     }
 }

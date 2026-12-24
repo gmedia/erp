@@ -11,6 +11,7 @@ Route::middleware('permission:delivery_order,true')->group(function () {
 
     Route::get('delivery-orders', [DeliveryOrderController::class, 'index']);
     Route::get('delivery-orders/{delivery_order}', [DeliveryOrderController::class, 'show']);
+    Route::get('delivery-orders/{delivery_order}/pdf', [DeliveryOrderController::class, 'pdf']);
 
     Route::post('delivery-orders', [DeliveryOrderController::class, 'store'])
         ->middleware('permission:delivery_order.create,true');

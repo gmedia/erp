@@ -17,5 +17,7 @@ Route::middleware(['auth:sanctum', 'verified'])->group(function () {
             ->middleware('permission:purchase_order.edit,true');
         Route::delete('purchase-orders/{purchaseOrder}', [PurchaseOrderController::class, 'destroy'])
             ->middleware('permission:purchase_order.delete,true');
+        Route::post('purchase-orders/{purchaseOrder}/send-email', [PurchaseOrderController::class, 'sendEmail'])
+            ->middleware(['permission:purchase_order.edit,true', 'throttle:10,1,document-email']);
     });
 });

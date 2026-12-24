@@ -4,21 +4,27 @@ import {
     useDocumentPdf,
     type DocumentPdfResource,
 } from '@/hooks/useDocumentPdf';
+import { cn } from '@/lib/utils';
 import { Download, Loader2, Printer } from 'lucide-react';
 
 interface DocumentPdfActionsProps {
     resource: DocumentPdfResource;
     ulid: string;
     documentNumber?: string | null;
+    endpoint?: string;
+    className?: string;
 }
 
-export function DocumentPdfActions(props: Readonly<DocumentPdfActionsProps>) {
+export function DocumentPdfActions({
+    className,
+    ...props
+}: Readonly<DocumentPdfActionsProps>) {
     const { t } = useTranslation();
     const { download, isDownloading, openPrintPreview, isPreparingPrint } =
         useDocumentPdf(props);
 
     return (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={cn('flex flex-wrap items-center gap-2', className)}>
             <Button
                 type="button"
                 variant="secondary"
