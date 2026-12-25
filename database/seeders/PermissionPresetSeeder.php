@@ -44,6 +44,7 @@ class PermissionPresetSeeder extends Seeder
                 'ap_payment' => ['create', 'edit'],
                 'customer_invoice' => ['create', 'edit'],
                 'ar_receipt' => ['create', 'edit'],
+                'customer_down_payment' => ['create', 'edit'],
                 'credit_note' => ['create', 'edit'],
                 'kontrabon' => ['create', 'edit'],
                 'post_dated_check' => ['create', 'edit'],

@@ -14,6 +14,7 @@ use App\Models\BpaRule;
 use App\Models\CoretaxExportBatch;
 use App\Models\CoretaxExportTemplate;
 use App\Models\CreditNote;
+use App\Models\CustomerDownPayment;
 use App\Models\CustomerInvoice;
 use App\Models\CustomerSubscription;
 use App\Models\DeliveryOrder;
@@ -75,6 +76,7 @@ class IndexAuditLogAction
         CoretaxExportBatch::class,
         CoretaxExportTemplate::class,
         CreditNote::class,
+        CustomerDownPayment::class,
         CustomerInvoice::class,
         CustomerSubscription::class,
         DeliveryOrder::class,

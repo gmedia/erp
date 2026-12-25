@@ -157,6 +157,7 @@ final class CompanyBootstrapService
         'pos_cash_shortage_account_id' => '52220',
         'giro_receivable_account_id' => '11150',
         'giro_payable_account_id' => '21170',
+        'customer_down_payment_account_id' => '21320',
     ];
 
     /**
@@ -241,6 +242,7 @@ final class CompanyBootstrapService
      * @var array<string, list<string>>
      */
     private const TAX_REFERENCES = [
+        'customer_down_payments' => ['tax_group_id', 'tax_rule_id'],
         'pos_order_items' => ['tax_rule_id'],
         'sales_order_items' => ['tax_group_id', 'tax_rule_id'],
         'sales_quotation_items' => ['tax_group_id', 'tax_rule_id'],

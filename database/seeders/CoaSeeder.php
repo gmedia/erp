@@ -124,6 +124,9 @@ class CoaSeeder extends Seeder
         // Akun Giro Mundur: piutang giro (11150) dan utang giro (21170), non-kas (T7B1-PR4, #1585).
         $this->ensurePostDatedCheckAccounts($coaVersion2026->id);
 
+        // Akun uang muka pelanggan (21320), liabilitas kontrak PSAK 115 (#2096).
+        $this->ensureCustomerDownPaymentAccount($coaVersion2026->id);
+
         // Akun sewa PSAK 73 / IFRS 16: aset hak-guna, akumulasi penyusutan, dan liabilitas sewa.
         $this->ensureLeaseAccounts($coaVersion2026->id);
 
@@ -536,6 +539,19 @@ class CoaSeeder extends Seeder
         $accounts = [
             'giro_receivable_account_id' => ['11000', ['code' => '11150', 'name' => 'Post-Dated Checks Receivable', 'type' => 'asset', 'sub_type' => 'current_asset', 'normal_balance' => 'debit', 'level' => 3, 'is_cash_flow' => false]],
             'giro_payable_account_id' => ['21000', ['code' => '21170', 'name' => 'Post-Dated Checks Payable', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3, 'is_cash_flow' => false]],
+        ];
+
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
+    }
+
+    /**
+     * Akun uang muka pelanggan (#2096): liabilitas kontrak (21320) di bawah Current Liabilities (21000).
+     * Non-kas: kasnya tercatat di akun bank. Idempoten; setting GL hanya diisi bila masih kosong.
+     */
+    private function ensureCustomerDownPaymentAccount(int $coaVersionId): void
+    {
+        $accounts = [
+            'customer_down_payment_account_id' => ['21000', ['code' => '21320', 'name' => 'Customer Down Payments', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3, 'is_cash_flow' => false]],
         ];
 
         $this->ensureAccountsWithSettings($coaVersionId, $accounts);

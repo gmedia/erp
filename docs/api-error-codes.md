@@ -961,3 +961,17 @@ Pemeriksaan `POST /api/users/{user}/two-factor/reset` berurutan: `user_not_found
 | error_code | HTTP | Endpoint | Pesan (en) |
 |---|---|---|---|
 | `document_attachment.not_found` | 404 | `GET`/`DELETE /api/journal-entries/{journal_entry}/attachment`, `GET`/`DELETE /api/customer-invoices/{customer_invoice}/attachment` | This document has no attachment. |
+
+## Uang muka pelanggan (#2096)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `customer_down_payment.not_draft` | 422 | `PUT`/`DELETE /api/customer-down-payments/{customerDownPayment}`, `POST .../confirm` | Only draft down payments can be changed, confirmed, or deleted. |
+| `customer_down_payment.not_confirmed` | 422 | `POST /api/customer-down-payments/{customerDownPayment}/void` | Only confirmed down payments can be voided. |
+| `customer_down_payment.already_applied` | 422 | `POST /api/customer-down-payments/{customerDownPayment}/void` | This down payment has already been applied, so it cannot be voided. |
+| `customer_down_payment.tax_rule_not_effective` | 422 | `POST /api/customer-down-payments`, `PUT /api/customer-down-payments/{customerDownPayment}` | The selected tax group has no active output VAT rule on :date. |
+| `customer_down_payment.bank_account_invalid` | 422 | `POST /api/customer-down-payments`, `PUT /api/customer-down-payments/{customerDownPayment}`, `POST .../confirm` | The bank account must be an active cash or bank account without child accounts in the chart of accounts that applies on :date. |
+
+Konfirmasi juga bisa dijawab `accounting.gl_setting_not_configured` bila akun `customer_down_payment_account_id` belum diatur, atau akun 21320 di COA yang berlaku bukan liabilitas.
+
+Kunci pesan ada di `lang/{en,id}/customer_down_payments.json`.
