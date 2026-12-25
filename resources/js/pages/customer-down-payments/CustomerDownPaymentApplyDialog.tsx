@@ -234,33 +234,34 @@ export function CustomerDownPaymentApplyDialog({
                         );
                         const selected =
                             selectedInvoiceId === String(document.id);
-                        const labelId = `cdp-invoice-label-${document.id}`;
+                        const radioId = `cdp-invoice-radio-${document.id}`;
+                        const labelId = `${radioId}-label`;
 
                         return (
                             <div
                                 key={document.id}
                                 className={cn(
-                                    'flex cursor-pointer items-start gap-2 rounded-md px-3 py-2 text-sm',
+                                    'flex items-start gap-2 rounded-md px-3 py-2 text-sm',
                                     selected
                                         ? 'bg-secondary'
                                         : 'bg-secondary/40',
                                 )}
-                                onClick={() => {
-                                    if (invoice) {
-                                        selectInvoice(invoice);
-                                    }
-                                }}
                             >
                                 <RadioGroupItem
+                                    id={radioId}
                                     value={String(document.id)}
                                     aria-labelledby={labelId}
                                     className="mt-0.5"
                                 />
-                                <div id={labelId} className="min-w-0 flex-1">
-                                    <div className="truncate font-medium">
+                                <label
+                                    htmlFor={radioId}
+                                    id={labelId}
+                                    className="min-w-0 flex-1 cursor-pointer"
+                                >
+                                    <span className="block truncate font-medium">
                                         {document.number}
-                                    </div>
-                                    <div className="text-xs text-muted-foreground">
+                                    </span>
+                                    <span className="block text-xs text-muted-foreground">
                                         {t(
                                             'page.customer_down_payments.apply.invoice_due',
                                             {
@@ -280,13 +281,13 @@ export function CustomerDownPaymentApplyDialog({
                                                 ),
                                             },
                                         )}
-                                    </div>
+                                    </span>
                                     {invoice?.branch?.name ? (
-                                        <div className="text-xs text-muted-foreground">
+                                        <span className="block text-xs text-muted-foreground">
                                             {invoice.branch.name}
-                                        </div>
+                                        </span>
                                     ) : null}
-                                </div>
+                                </label>
                             </div>
                         );
                     }}

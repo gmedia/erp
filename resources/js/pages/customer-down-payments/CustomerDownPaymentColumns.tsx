@@ -112,6 +112,6 @@ export function createCustomerDownPaymentColumns(): ColumnDef<CustomerDownPaymen
 
     return columns.map((column) => ({
         ...column,
-        meta: { ...(column.meta ?? {}), compact: true },
+        meta: { ...column.meta, compact: true },
     }));
 }
