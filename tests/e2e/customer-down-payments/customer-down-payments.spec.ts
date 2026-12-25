@@ -280,7 +280,9 @@ test.describe('Customer down payments', () => {
         }
 
         await expect(
-            detailDialog.getByRole('button', { name: 'Close', exact: true }),
+            detailDialog
+                .locator('[data-slot="dialog-footer"]')
+                .getByRole('button', { name: 'Close', exact: true }),
         ).toBeVisible();
     });
 });

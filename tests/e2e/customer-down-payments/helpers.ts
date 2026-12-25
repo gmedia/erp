@@ -182,9 +182,15 @@ export async function applyDownPaymentViaUi(
     await expect(dialog).toBeVisible();
     await expectResponseOk(await eligiblePromise);
 
-    await expect(dialog.getByText(invoiceNumber)).toBeVisible();
-    await expect(dialog.getByText('Remaining Down Payment')).toBeVisible();
-    await expect(dialog.getByText('Invoice Balance')).toBeVisible();
+    await expect(
+        dialog.getByText(invoiceNumber, { exact: true }),
+    ).toBeVisible();
+    await expect(
+        dialog.getByText('Remaining Down Payment', { exact: true }),
+    ).toBeVisible();
+    await expect(
+        dialog.getByText('Invoice Balance', { exact: true }),
+    ).toBeVisible();
 
     if (expectedProposedAmount !== undefined) {
         await expect(dialog.locator('#cdp-apply-amount')).toHaveValue(
