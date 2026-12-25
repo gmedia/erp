@@ -28,6 +28,7 @@ use Illuminate\Support\Carbon;
 use Maatwebsite\Excel\Excel as ExcelFormat;
 use Maatwebsite\Excel\Facades\Excel;
 use PhpOffice\PhpSpreadsheet\Cell\Cell;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
@@ -133,10 +134,17 @@ describe('ArAgingReportExport number formats', function () {
 describe('CustomerStatementReportExport number formats', function () {
 
     test('export declares money columns for the currency format', function () {
-        $formats = (new CustomerStatementReportExport([]))->columnFormats();
+        $export = new CustomerStatementReportExport([]);
+        $formats = $export->columnFormats();
+        $columns = array_map(
+            fn (string $column): string => $export->headings()[Coordinate::columnIndexFromString($column) - 1],
+            array_keys($formats),
+        );
 
         expect(array_unique(array_values($formats)))->toBe(['"IDR" #,##0.00'])
-            ->and($formats)->toHaveCount(5);
+            ->and($columns)->toEqualCanonicalizing([
+                'Grand Total', 'Amount Received', 'Credit Note Amount', 'Down Payment Applied', 'Amount Due', 'Running Balance',
+            ]);
     });
 });
 
