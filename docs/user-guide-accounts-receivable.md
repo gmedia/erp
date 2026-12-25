@@ -2,7 +2,7 @@
 
 ## Gambaran Umum
 
-Modul Piutang Usaha mengelola **siklus piutang lengkap** — dari penerbitan faktur pelanggan (Faktur Pelanggan), penerimaan pembayaran (Penerimaan Piutang), hingga pengurangan piutang melalui nota kredit (Nota Kredit). Modul ini terintegrasi dengan Pipeline dan Bagan Akun.
+Modul Piutang Usaha mengelola **siklus piutang lengkap** — dari penerbitan faktur pelanggan (Faktur Pelanggan), penerimaan pembayaran (Penerimaan Piutang), uang muka pelanggan (Customer Down Payments), hingga pengurangan piutang melalui nota kredit (Nota Kredit). Modul ini terintegrasi dengan Pipeline dan Bagan Akun.
 
 ## Akses & Izin
 
@@ -14,6 +14,10 @@ Modul Piutang Usaha mengelola **siklus piutang lengkap** — dari penerbitan fak
 - **`ar_receipt.create`** — membuat penerimaan baru.
 - **`ar_receipt.edit`** — mengubah penerimaan, termasuk mengonfirmasi dan membatalkan.
 - **`ar_receipt.delete`** — menghapus penerimaan berstatus Draf.
+- **`customer_down_payment`** — membuka dan melihat daftar Uang Muka Pelanggan.
+- **`customer_down_payment.create`** — membuat draf uang muka pelanggan.
+- **`customer_down_payment.edit`** — mengubah draf, mengonfirmasi, memakai ke faktur, mem-void, dan membalik pemakaian uang muka.
+- **`customer_down_payment.delete`** — menghapus draf uang muka pelanggan.
 - **`credit_note`** — membuka dan mengekspor daftar Nota Kredit.
 - **`credit_note.create`** — membuat nota kredit baru.
 - **`credit_note.edit`** — mengubah, menerapkan (**Terapkan**), dan membatalkan nota kredit.
@@ -24,8 +28,8 @@ Modul Piutang Usaha mengelola **siklus piutang lengkap** — dari penerbitan fak
 Tombol **Ekspor** pada daftar Faktur Pelanggan, Penerimaan Piutang, dan Nota Kredit memakai
 izin akses tampilan masing-masing, bukan izin akses terpisah.
 
-Pengguna yang tercatat di satu cabang hanya melihat faktur, penerimaan, dan nota kredit cabangnya. Dokumen barunya
-selalu masuk ke cabang itu, dan penerimaan serta nota kreditnya hanya bisa memakai faktur cabang itu. Pemegang izin
+Pengguna yang tercatat di satu cabang hanya melihat faktur, penerimaan, uang muka, dan nota kredit cabangnya. Dokumen barunya
+selalu masuk ke cabang itu, dan penerimaan, uang muka, serta nota kreditnya hanya bisa memakai faktur cabang itu (pemakaian uang muka ke faktur cabang lain memakai akun kliring antarcabang). Pemegang izin
 `view_all_branches` dan pengguna tanpa cabang melihat dan memakai semua cabang di perusahaannya.
 
 ## Menu & Navigasi
@@ -34,6 +38,7 @@ selalu masuk ke cabang itu, dan penerimaan serta nota kreditnya hanya bisa memak
 |------|-----|--------|
 | Faktur Pelanggan | `/customer-invoices` | Kelola faktur pelanggan |
 | Penerimaan Piutang | `/ar-receipts` | Kelola penerimaan pembayaran |
+| Uang Muka Pelanggan | `/customer-down-payments` | Kelola uang muka pelanggan |
 | Nota Kredit | `/credit-notes` | Kelola nota kredit |
 | Laporan Umur Piutang | `/reports/ar-aging` | Laporan umur piutang |
 | Laporan Piutang Belum Lunas | `/reports/ar-outstanding` | Daftar faktur belum lunas |
@@ -318,7 +323,100 @@ Subtotal, Tax Amount, Grand Total, Notes, dan Created At.
 
 ---
 
-## 4. Laporan
+## 4. Uang Muka Pelanggan
+
+Halaman **Uang Muka Pelanggan** mencatat pembayaran di muka dari pelanggan sebelum barang atau jasa
+diserahkan. Uang muka dicatat sebagai **liabilitas kontrak** (akun `21320` Customer Down Payments)
+sampai dipakai untuk faktur pelanggan atau di-void. Daftar menampilkan nomor, tanggal, pelanggan,
+total, jumlah yang sudah dipakai, sisa, dan status, dengan pencarian serta filter status dan tanggal.
+
+### Kapan memakai uang muka, bukan penerimaan
+
+- Gunakan **Uang Muka Pelanggan** bila pelanggan membayar lebih dulu **sebelum** faktur terbit atau
+  sebelum barang/jasa diserahkan, misalnya uang muka proyek atau pesanan khusus.
+- Gunakan **Penerimaan Piutang** bila pelanggan melunasi atau membayar sebagian **faktur yang sudah
+  terbit**.
+- Uang muka belum mengurangi piutang sampai dipakai ke faktur. Penerimaan langsung mengurangi
+  `amount_received` dan `amount_due` faktur.
+
+### Membuat dan mengonfirmasi
+
+1. Buka menu **Uang Muka Pelanggan** → klik **Buat Uang Muka**.
+2. Isi pelanggan, cabang, tanggal uang muka, metode pembayaran, akun bank, mata uang, dan **nilai
+   bersih sebelum PPN**. Untuk mata uang asing, isi kurs atau biarkan kosong agar sistem memakai
+   kurs komersial yang berlaku pada tanggal dokumen.
+3. Opsional: pilih **Grup Pajak** untuk menghitung PPN keluaran, isi referensi dan catatan.
+4. Klik **Simpan** — dokumen dibuat berstatus **Draf** dengan nomor otomatis (`DP-YYYY-NNNNNN`) dan
+   belum ada jurnal.
+5. Klik **Konfirmasi** pada menu aksi baris atau detail. Sistem memposting jurnal penerimaan uang
+   muka dan mengubah status menjadi **Dikonfirmasi**. Draf masih bisa diubah atau dihapus; setelah
+   dikonfirmasi tidak bisa diubah atau dihapus.
+
+### Memakai uang muka ke faktur
+
+1. Pada uang muka berstatus **Dikonfirmasi** atau **Dipakai Sebagian**, pilih **Pakai ke Faktur**.
+2. Pilih salah satu faktur yang memenuhi syarat: faktur pelanggan yang sama, mata uang yang sama,
+   berstatus **Terkirim**, **Dibayar Sebagian**, atau **Jatuh Tempo**, dan masih memiliki sisa
+   tagihan.
+3. Dialog menampilkan sisa uang muka dan sisa tagihan faktur, lalu mengusulkan nilai terkecil dari
+   keduanya. Anda bisa menyesuaikan nilai, tanggal pemakaian (opsional, antara tanggal uang muka,
+   tanggal faktur, dan hari ini), dan catatan.
+4. Klik **Pakai**. Nilai yang dipakai adalah nilai bruto (termasuk PPN) dan tidak boleh melebihi
+   sisa uang muka maupun sisa tagihan faktur. Faktur diperbarui (`down_payment_applied` dan
+   `amount_due`), status faktur menyesuaikan (mis. **Dibayar Sebagian** atau **Dibayar**), dan status
+   uang muka menjadi **Dipakai Sebagian** atau **Dipakai Penuh**.
+
+Uang muka yang sudah dipakai ke faktur terlihat di detail faktur pelanggan, detail faktur portal
+pelanggan, serta kolom **Uang Muka yang Dipakai** pada laporan Umur Piutang, Piutang Belum Lunas, dan
+Mutasi Pelanggan (disembunyikan secara bawaan bersama kolom Nota Kredit pada laporan aging/outstanding).
+
+### Jurnal
+
+- **Konfirmasi uang muka** (tanggal uang muka): mendebit akun kas/bank (`11110` atau akun bank yang
+  dipilih) sebesar total, mengkredit akun liabilitas kontrak `21320` sebesar nilai bersih, dan
+  mengkredit akun PPN keluaran (`21300`) sebesar PPN bila ada grup pajak.
+- **Pemakaian ke faktur** (tanggal pemakaian): mendebit `21320` sebesar porsi bersih, mendebit `21300`
+  sebesar porsi PPN yang dilepas, dan mengkredit piutang usaha `11200` sebesar nilai yang dipakai.
+  Bila faktur berada di cabang lain, jurnal memakai akun kliring antarcabang `1999-IBC` per cabang.
+- **Pembalikan pemakaian** (tanggal hari ini): membalik jurnal pemakaian, memulihkan sisa tagihan
+  faktur dan sisa uang muka.
+- **Void** (tanggal hari ini): membalik jurnal konfirmasi uang muka.
+
+### PPN
+
+Nilai yang diisi di formulir adalah **nilai bersih sebelum PPN**; PPN tidak dihitung di browser.
+Server mengambil aturan PPN keluaran yang aktif untuk grup pajak pada tanggal uang muka, menghitung
+PPN, lalu menyimpan `tax_amount`, `total_amount`, dan `base_amount`. Aturan inklusif tetap dihitung
+sebagai tambahan di atas nilai bersih. Untuk mata uang asing, nilai PPN dalam rupiah memakai kurs
+pajak KMK bila tersedia. Saat uang muka dipakai, porsi PPN dilepas bersama porsi bersih dan tidak
+boleh melebihi PPN faktur yang masih tersedia. Bila grup pajak tidak punya aturan PPN keluaran aktif
+pada tanggal itu, simpan ditolak.
+
+### Batas mata uang asing
+
+Uang muka dalam mata uang selain IDR bisa dibuat, dikonfirmasi, dan di-void, tetapi **belum bisa
+dipakai ke faktur** karena selisih kurs belum didukung. Tombol **Pakai ke Faktur** tidak ditawarkan
+dan alasannya tampil di detail uang muka.
+
+### Void dan pembalikan pemakaian
+
+- **Void** membatalkan dokumen uang muka itu sendiri. Hanya bisa dilakukan pada status
+  **Dikonfirmasi** yang belum pernah dipakai; alasan wajib diisi. Jurnal konfirmasi dibalik dan
+  dokumen tetap tersimpan dengan status **Void**.
+- **Balik** (pembalikan pemakaian) membatalkan **satu pemakaian** ke faktur, bukan seluruh uang muka.
+  Alasan wajib diisi; jurnal pemakaian dibalik, sisa tagihan faktur pulih, dan uang muka kembali
+  berstatus **Dikonfirmasi** atau **Dipakai Sebagian**. Setiap pemakaian dibalik terpisah dari detail
+  uang muka.
+
+### Faktur pajak Coretax
+
+Sistem **tidak membuat Faktur Pajak Coretax** untuk uang muka pelanggan. Uang muka hanya dicatat
+sebagai dokumen dan jurnal akuntansi (termasuk PPN keluaran bila grup pajak dipilih); pembuatan
+faktur pajak Coretax tetap mengikuti alur faktur pajak yang terpisah.
+
+---
+
+## 5. Laporan
 
 ### Laporan Umur Piutang
 
@@ -329,17 +427,22 @@ Menampilkan faktur yang belum lunas dikelompokkan berdasarkan umur:
 - **61-90 hari** — terlambat 61-90 hari
 - **>90 hari** — terlambat lebih dari 90 hari
 
+Kolom **Uang Muka yang Dipakai** tersedia di menu Columns (disembunyikan secara bawaan bersama
+kolom Nota Kredit) agar Grand Total − Diterima − Nota Kredit − Uang Muka yang Dipakai = Sisa Tagihan.
+
 **Filter**: Pelanggan, Cabang, Status, Rentang Tanggal
 
 ### Laporan Piutang Belum Lunas
 
 Daftar semua faktur yang belum lunas (status: Terkirim, Dibayar Sebagian, Jatuh Tempo), diurutkan berdasarkan jatuh tempo. Menampilkan `Days Overdue` untuk faktur yang melewati tanggal jatuh tempo.
+Kolom **Uang Muka yang Dipakai** tersedia di menu Columns (disembunyikan secara bawaan bersama kolom Nota Kredit) dan ikut dijumlahkan pada baris total.
 
 **Filter**: Pelanggan, Cabang, Rentang Jatuh Tempo
 
 ### Laporan Mutasi Pelanggan
 
 Laporan transaksi per pelanggan dalam periode tertentu — menampilkan semua faktur dengan status pembayaran.
+Kolom **Uang Muka yang Dipakai** tampil bersama kolom Nota Kredit dan Diterima sehingga rincian saldo berjalan dapat dicocokkan di layar.
 
 **Filter**: Pelanggan (wajib), Rentang Tanggal
 
@@ -349,7 +452,7 @@ Semua laporan bisa diekspor ke **Excel (.xlsx)** dengan klik tombol Ekspor.
 
 ---
 
-## 5. Alur Kerja Lengkap
+## 6. Alur Kerja Lengkap
 
 ### Skenario: Penjualan dan Penerimaan Pembayaran
 
@@ -389,7 +492,7 @@ Semua laporan bisa diekspor ke **Excel (.xlsx)** dengan klik tombol Ekspor.
 
 ---
 
-## 6. Integrasi Pipeline
+## 7. Integrasi Pipeline
 
 Faktur Pelanggan memiliki siklus pipeline:
 
@@ -402,7 +505,7 @@ Pipeline memungkinkan:
 
 ---
 
-## 7. Izin Akses
+## 8. Izin Akses
 
 | Izin Akses | Akses |
 |-----------|-------|
@@ -414,6 +517,10 @@ Pipeline memungkinkan:
 | `ar_receipt.create` | Membuat penerimaan baru |
 | `ar_receipt.edit` | Mengubah penerimaan |
 | `ar_receipt.delete` | Menghapus penerimaan |
+| `customer_down_payment` | Lihat & daftar uang muka pelanggan |
+| `customer_down_payment.create` | Membuat uang muka pelanggan |
+| `customer_down_payment.edit` | Mengubah, mengonfirmasi, memakai, mem-void, dan membalik pemakaian uang muka |
+| `customer_down_payment.delete` | Menghapus draf uang muka pelanggan |
 | `credit_note` | Lihat & daftar nota kredit |
 | `credit_note.create` | Membuat nota kredit baru |
 | `credit_note.edit` | Mengubah nota kredit |
@@ -424,7 +531,7 @@ Pipeline memungkinkan:
 
 ---
 
-## 8. Tips & Praktik Terbaik
+## 9. Tips & Praktik Terbaik
 
 1. **Selalu kirim faktur** sebelum menerima pembayaran — hanya faktur terkirim yang bisa dialokasikan
 2. **Gunakan Nota Kredit** untuk retur/koreksi — jangan ubah faktur yang sudah terkirim
