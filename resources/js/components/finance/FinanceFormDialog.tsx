@@ -27,6 +27,8 @@ export interface FinanceFieldProps {
     htmlFor?: string;
     children: ReactNode;
     className?: string;
+    hint?: string;
+    error?: string;
 }
 
 export function FinanceField({
@@ -34,11 +36,21 @@ export function FinanceField({
     htmlFor,
     children,
     className,
+    hint,
+    error,
 }: Readonly<FinanceFieldProps>) {
     return (
         <div className={cn('space-y-1.5', className)}>
             <Label htmlFor={htmlFor}>{label}</Label>
             {children}
+            {hint ? (
+                <p className="text-xs text-muted-foreground">{hint}</p>
+            ) : null}
+            {error ? (
+                <p role="alert" className="text-xs text-destructive-foreground">
+                    {error}
+                </p>
+            ) : null}
         </div>
     );
 }
@@ -49,20 +61,23 @@ export function FinanceTextareaField({
     value,
     onChange,
     placeholder,
+    error,
 }: Readonly<{
     label: string;
     id: string;
     value: string;
     onChange: (value: string) => void;
     placeholder: string;
+    error?: string;
 }>) {
     return (
-        <FinanceField label={label} htmlFor={id}>
+        <FinanceField label={label} htmlFor={id} error={error}>
             <Textarea
                 id={id}
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
                 placeholder={placeholder}
+                aria-invalid={error ? true : undefined}
             />
         </FinanceField>
     );
