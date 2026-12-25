@@ -474,6 +474,14 @@ Semua modul simple CRUD memiliki konfigurasi E2E yang identik kecuali nama:
   view_type: dialog
   checkbox_header: false
 
+- slug: customer-down-payments
+  route: /customer-down-payments
+  api: /api/customer-down-payments
+  sortable_columns: [Down Payment No., Date, Customer, Total, Applied, Remaining, Status]
+  view_type: dialog
+  checkbox_header: false
+  note: "Uang muka pelanggan sebagai liabilitas kontrak (21320); konfirmasi, pakai ke faktur, void, dan balik pemakaian. Tanpa ekspor Excel."
+
 - slug: credit-notes
   route: /credit-notes
   api: /api/credit-notes
@@ -1064,6 +1072,7 @@ E2E testing uses Playwright. Tests are organized by module in `tests/e2e/`.
 | 38 | Recurring Journals | `recurring-journals` | `RecurringJournalControllerTest`, `RecurringJournalExportTest` | `RecurringJournalTest` | — |
 | 39 | Warehouses | `warehouses` | `WarehouseControllerTest`, `WarehouseExportTest` | `WarehouseTest` | Memiliki FilterService, Resource, Collection tests |
 | 40 | Vehicle Loans | `vehicle-loans` | `VehicleLoanApiTest`, `VehicleLoanFlowTest`, `VehicleLoanMaintenanceTest`, `VehicleLoanDemoApprovalSeedTest` | `VehicleLoanFoundationTest` | Termasuk master `vehicle-units`/`vehicle-drivers`; approval + security handover |
+| 41 | Customer Down Payments | `customer-down-payments` | `CustomerDownPaymentControllerTest`, `CustomerDownPaymentAllocationTest`, `CustomerDownPaymentJournalTest`, `CustomerDownPaymentReportTest`, `CustomerDownPaymentSettlementTest`, `DemoCustomerDownPaymentsSeederTest` | — | Liabilitas kontrak (21320); demo drop-in; tanpa ekspor Excel |
 
 ---
 

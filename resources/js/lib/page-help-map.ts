@@ -28,6 +28,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/asset-depreciation-runs': 'depreciation-run',
     '/customer-invoices': 'accounts-receivable#faktur-pelanggan',
     '/ar-receipts': 'accounts-receivable#penerimaan-piutang',
+    '/customer-down-payments': 'accounts-receivable#uang-muka-pelanggan',
     '/credit-notes': 'accounts-receivable#nota-kredit',
     '/supplier-bills': 'accounts-payable#tagihan-pemasok',
     '/ap-payments': 'accounts-payable#pembayaran-utang',

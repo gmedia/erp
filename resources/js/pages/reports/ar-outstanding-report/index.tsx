@@ -38,6 +38,10 @@ export default function ArOutstandingReportPage() {
                 { key: 'grand_total', label: 'Grand Total' },
                 { key: 'amount_received', label: 'Amount Received' },
                 { key: 'credit_note_amount', label: 'Credit Note Amount' },
+                {
+                    key: 'down_payment_applied',
+                    label: 'Down Payment Applied',
+                },
                 { key: 'amount_due', label: 'Amount Due' },
             ]}
             defaultColumnVisibility={{
@@ -45,6 +49,7 @@ export default function ArOutstandingReportPage() {
                 grand_total: false,
                 amount_received: false,
                 credit_note_amount: false,
+                down_payment_applied: false,
             }}
         />
     );

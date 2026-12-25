@@ -79,6 +79,8 @@ export function FinanceListToolbar({
     dateFilters,
     onCreate,
     canCreate,
+    showDirectionFilter = true,
+    hideCreateWhenForbidden = false,
 }: Readonly<{
     i18nPrefix: string;
     testIdPrefix: string;
@@ -91,6 +93,8 @@ export function FinanceListToolbar({
     dateFilters: readonly FinanceDateFilter[];
     onCreate: () => void;
     canCreate: boolean;
+    showDirectionFilter?: boolean;
+    hideCreateWhenForbidden?: boolean;
 }>) {
     const { t } = useTranslation();
     const hasFilters =
@@ -116,17 +120,19 @@ export function FinanceListToolbar({
                 />
             </div>
 
-            <FinanceSelectFilter
-                value={filters.direction ?? ''}
-                onChange={(value) => onFilterChange('direction', value)}
-                ariaLabel={t(`${i18nPrefix}.direction`)}
-                testId={`${testIdPrefix}-direction-filter`}
-                allLabel={t(`${i18nPrefix}.all_directions`)}
-                options={FINANCE_DIRECTIONS.map((direction) => ({
-                    value: direction,
-                    label: t(`${i18nPrefix}.direction.${direction}`),
-                }))}
-            />
+            {showDirectionFilter ? (
+                <FinanceSelectFilter
+                    value={filters.direction ?? ''}
+                    onChange={(value) => onFilterChange('direction', value)}
+                    ariaLabel={t(`${i18nPrefix}.direction`)}
+                    testId={`${testIdPrefix}-direction-filter`}
+                    allLabel={t(`${i18nPrefix}.all_directions`)}
+                    options={FINANCE_DIRECTIONS.map((direction) => ({
+                        value: direction,
+                        label: t(`${i18nPrefix}.direction.${direction}`),
+                    }))}
+                />
+            ) : null}
 
             <FinanceSelectFilter
                 value={filters.status ?? ''}
@@ -169,16 +175,18 @@ export function FinanceListToolbar({
                 </Button>
             ) : null}
 
-            <Button
-                type="button"
-                className="ml-auto"
-                onClick={onCreate}
-                disabled={!canCreate}
-                data-testid={`${testIdPrefix}-create`}
-            >
-                <Plus className="size-3.5" />
-                {t(`${i18nPrefix}.create`)}
-            </Button>
+            {hideCreateWhenForbidden && !canCreate ? null : (
+                <Button
+                    type="button"
+                    className="ml-auto"
+                    onClick={onCreate}
+                    disabled={!canCreate}
+                    data-testid={`${testIdPrefix}-create`}
+                >
+                    <Plus className="size-3.5" />
+                    {t(`${i18nPrefix}.create`)}
+                </Button>
+            )}
         </div>
     );
 }

@@ -805,6 +805,7 @@ class MenuSeeder extends Seeder
                 'permissions' => [
                     'customer_invoice',
                     'ar_receipt',
+                    'customer_down_payment',
                     'credit_note',
                     'ar_aging_report',
                     'ar_outstanding_report',
@@ -837,6 +838,19 @@ class MenuSeeder extends Seeder
                         ],
                         'icon' => 'CheckCircle',
                         'url' => 'ar-receipts',
+                        'child' => [],
+                    ],
+                    [
+                        'name' => 'customer_down_payment',
+                        'display_name' => 'Customer Down Payments',
+                        'permissions' => [
+                            'customer_down_payment',
+                            'customer_down_payment.create',
+                            'customer_down_payment.edit',
+                            'customer_down_payment.delete',
+                        ],
+                        'icon' => 'HandCoins',
+                        'url' => 'customer-down-payments',
                         'child' => [],
                     ],
                     [

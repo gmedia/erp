@@ -4114,6 +4114,7 @@
         "ar_aging_report": "Laporan Umur Piutang",
         "ar_outstanding_report": "Laporan Piutang Belum Lunas",
         "ar_receipt": "Penerimaan Piutang",
+        "customer_down_payment": "Uang Muka Pelanggan",
         "asset": "Aset",
         "asset_category": "Kategori Aset",
         "asset_dashboard": "Dasbor Aset",

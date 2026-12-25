@@ -25,6 +25,7 @@ export function FinanceListPage<T>({
     i18nPrefix,
     testIdPrefix,
     breadcrumbHref,
+    breadcrumbGroupKey = 'menu.accounting',
     list,
     columns,
     summary,
@@ -33,10 +34,13 @@ export function FinanceListPage<T>({
     canCreate,
     onCreate,
     getExtraActionItems,
+    showDirectionFilter = true,
+    hideCreateWhenForbidden = false,
 }: Readonly<{
     i18nPrefix: string;
     testIdPrefix: string;
     breadcrumbHref: string;
+    breadcrumbGroupKey?: string;
     list: FinanceListState<T>;
     columns: ColumnDef<T>[];
     summary: ReactNode;
@@ -45,6 +49,8 @@ export function FinanceListPage<T>({
     canCreate: boolean;
     onCreate: () => void;
     getExtraActionItems: (item: T) => ReactNode[];
+    showDirectionFilter?: boolean;
+    hideCreateWhenForbidden?: boolean;
 }>) {
     const { t } = useTranslation();
     const { table, query, filters, pagination, rows, setFilter, reset } = list;
@@ -56,7 +62,7 @@ export function FinanceListPage<T>({
             </Helmet>
             <AppLayout
                 breadcrumbs={[
-                    { title: t('menu.accounting'), href: '#' },
+                    { title: t(breadcrumbGroupKey), href: '#' },
                     { title: t(`${i18nPrefix}.title`), href: breadcrumbHref },
                 ]}
             >
@@ -80,6 +86,8 @@ export function FinanceListPage<T>({
                         dateFilters={dateFilters}
                         onCreate={onCreate}
                         canCreate={canCreate}
+                        showDirectionFilter={showDirectionFilter}
+                        hideCreateWhenForbidden={hideCreateWhenForbidden}
                     />
 
                     {query.isError ? (

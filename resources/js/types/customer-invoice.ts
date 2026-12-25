@@ -45,6 +45,7 @@ export interface CustomerInvoice extends BaseEntity, DocumentAttachment {
     grand_total: string;
     amount_received: string;
     credit_note_amount: string;
+    down_payment_applied: string;
     amount_due: string;
     status: CustomerInvoiceStatus;
     notes?: string | null;

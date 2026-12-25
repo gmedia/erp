@@ -28,6 +28,7 @@ export interface ArInvoiceReportBase {
         grand_total: string;
         amount_received: string;
         credit_note_amount: string;
+        down_payment_applied: string;
         amount_due: string;
     };
 }
@@ -115,6 +116,16 @@ export function createArInvoiceBaseColumns<
                 }),
             cell: ({ row }) =>
                 moneyCell(row.original.amounts.credit_note_amount),
+        },
+        {
+            id: 'down_payment_applied',
+            header: () =>
+                moneyHeader({
+                    key: 'column.down_payment_applied',
+                    fallback: 'Down Payment Applied',
+                }),
+            cell: ({ row }) =>
+                moneyCell(row.original.amounts.down_payment_applied),
         },
         {
             id: 'amount_due',

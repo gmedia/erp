@@ -2,6 +2,8 @@
 
 use App\Models\Account;
 use App\Models\Branch;
+use App\Models\CustomerDownPayment;
+use App\Models\CustomerDownPaymentAllocation;
 use App\Models\FiscalYear;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryLine;
@@ -56,6 +58,10 @@ beforeEach(function () {
     PosRefund::query()->whereIn('journal_entry_id', $demoEntryIds)->update(['journal_entry_id' => null]);
     PosShift::query()->whereIn('closing_journal_entry_id', $demoEntryIds)->update(['closing_journal_entry_id' => null]);
     PosStockVariance::query()->whereIn('resolution_journal_entry_id', $demoEntryIds)->update(['resolution_journal_entry_id' => null]);
+    // Lepaskan FK RESTRICT data uang muka pelanggan demo agar jurnal bisa dihapus.
+    CustomerDownPayment::query()->whereIn('journal_entry_id', $demoEntryIds)->update(['journal_entry_id' => null]);
+    CustomerDownPaymentAllocation::query()->whereIn('journal_entry_id', $demoEntryIds)->update(['journal_entry_id' => null]);
+    CustomerDownPaymentAllocation::query()->whereIn('reversal_journal_entry_id', $demoEntryIds)->update(['reversal_journal_entry_id' => null]);
     // Lepaskan FK RESTRICT tautan jurnal giro mundur agar jurnal bisa dihapus.
     PostDatedCheckJournal::query()->whereIn('journal_entry_id', $demoEntryIds)->delete();
     // Lepaskan FK RESTRICT tautan jurnal sewa PSAK 73 agar jurnal demo bisa dihapus.
