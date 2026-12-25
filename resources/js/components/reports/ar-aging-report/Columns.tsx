@@ -32,6 +32,7 @@ export type ArAgingReportItem = {
         grand_total: string;
         amount_received: string;
         credit_note_amount: string;
+        down_payment_applied: string;
         amount_due: string;
     };
     aging_buckets: {
@@ -108,6 +109,15 @@ export const arAgingReportColumns: ColumnDef<ArAgingReportItem>[] = [
         },
         align: 'right',
         getValue: (item) => formatCurrency(item.amounts.credit_note_amount),
+    }),
+    createReportTextColumn<ArAgingReportItem>({
+        id: 'down_payment_applied',
+        header: {
+            key: 'column.down_payment_applied',
+            fallback: 'Down Payment Applied',
+        },
+        align: 'right',
+        getValue: (item) => formatCurrency(item.amounts.down_payment_applied),
     }),
     createReportTextColumn<ArAgingReportItem>({
         id: 'amount_due',

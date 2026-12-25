@@ -38,6 +38,7 @@ export default function ArAgingReportPage() {
                 grand_total: false,
                 amount_received: false,
                 credit_note_amount: false,
+                down_payment_applied: false,
             }}
             summaryColumns={[
                 {

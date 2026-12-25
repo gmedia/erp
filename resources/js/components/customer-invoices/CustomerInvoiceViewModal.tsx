@@ -185,6 +185,13 @@ export const CustomerInvoiceViewModal = React.memo(
                             value={formatAmount(item.credit_note_amount)}
                         />
                         <ViewField
+                            label={tr(
+                                'column.down_payment_applied',
+                                'Down Payment Applied',
+                            )}
+                            value={formatAmount(item.down_payment_applied)}
+                        />
+                        <ViewField
                             label={tr('column.amount_due', 'Amount Due')}
                             value={formatAmount(item.amount_due)}
                         />

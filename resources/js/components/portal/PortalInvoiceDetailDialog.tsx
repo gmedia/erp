@@ -138,6 +138,24 @@ export function PortalInvoiceDetailDialog({
                         <span className="text-right tabular-nums">
                             {money(invoice.amount_received, invoice.currency)}
                         </span>
+                        <span className="text-muted-foreground">
+                            {t('portal_ui.invoice.credit_note')}
+                        </span>
+                        <span className="text-right tabular-nums">
+                            {money(
+                                invoice.credit_note_amount,
+                                invoice.currency,
+                            )}
+                        </span>
+                        <span className="text-muted-foreground">
+                            {t('portal_ui.invoice.down_payment_applied')}
+                        </span>
+                        <span className="text-right tabular-nums">
+                            {money(
+                                invoice.down_payment_applied,
+                                invoice.currency,
+                            )}
+                        </span>
                         <span className="font-medium">
                             {t('portal_ui.invoice.outstanding')}
                         </span>

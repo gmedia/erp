@@ -191,6 +191,7 @@ export interface PortalInvoice {
     amount_received: string;
     credit_note_amount: string;
     withholding_tax_amount: string;
+    down_payment_applied: string;
     amount_due: string;
     outstanding_amount: string;
     status: string;
