@@ -9,9 +9,11 @@ use App\Models\Concerns\HasFinancialTransactionRelations;
 use App\Models\Concerns\HasPublicUlid;
 use App\Models\Concerns\LogsFinancialActivity;
 use Database\Factories\CustomerDownPaymentFactory;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -66,6 +68,7 @@ use Illuminate\Support\Carbon;
  * @property-read User|null $creator
  * @property-read User|null $confirmer
  * @property-read User|null $voider
+ * @property-read Collection<int, CustomerDownPaymentAllocation> $allocations
  *
  * @method static \Database\Factories\CustomerDownPaymentFactory factory($count = null, $state = [])
  *
@@ -119,6 +122,19 @@ class CustomerDownPayment extends Model
         'creator:id,name',
         'confirmer:id,name',
         'voider:id,name',
+    ];
+
+    /**
+     * Pemakaian uang muka, hanya untuk detail.
+     *
+     * @var list<string>
+     */
+    public const ALLOCATION_RELATIONS = [
+        'allocations.customerInvoice:id,ulid,invoice_number',
+        'allocations.journalEntry:id,ulid,entry_number',
+        'allocations.reversalJournalEntry:id,ulid,entry_number',
+        'allocations.creator:id,name',
+        'allocations.reverser:id,name',
     ];
 
     /**
@@ -181,6 +197,14 @@ class CustomerDownPayment extends Model
     public function voider(): BelongsTo
     {
         return $this->belongsTo(User::class, 'voided_by');
+    }
+
+    /**
+     * @return HasMany<CustomerDownPaymentAllocation, $this>
+     */
+    public function allocations(): HasMany
+    {
+        return $this->hasMany(CustomerDownPaymentAllocation::class)->orderBy('id');
     }
 
     /**

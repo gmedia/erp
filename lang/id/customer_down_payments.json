@@ -4,5 +4,17 @@
     "customer_down_payment.already_applied": "Uang muka ini sudah dipakai, jadi tidak bisa di-void.",
     "customer_down_payment.tax_rule_not_effective": "Grup pajak yang dipilih tidak punya aturan PPN keluaran yang aktif pada :date.",
     "customer_down_payment.bank_account_invalid": "Akun bank harus akun kas atau bank yang aktif dan tanpa akun turunan di bagan akun yang berlaku pada :date.",
-    "customer_down_payment.amount_too_large": "Nilai uang muka terlalu besar untuk dijurnal."
+    "customer_down_payment.amount_too_large": "Nilai uang muka terlalu besar untuk dijurnal.",
+    "customer_down_payment.not_applicable": "Hanya uang muka yang sudah dikonfirmasi atau dipakai sebagian yang bisa dipakai untuk faktur.",
+    "customer_down_payment.foreign_currency_not_supported": "Uang muka dalam mata uang asing belum bisa dipakai untuk faktur.",
+    "customer_down_payment.invoice_customer_mismatch": "Faktur harus milik pelanggan dan perusahaan yang sama dengan uang muka.",
+    "customer_down_payment.invoice_currency_mismatch": "Mata uang faktur harus sama dengan mata uang uang muka (:currency).",
+    "customer_down_payment.invoice_not_open": "Uang muka hanya bisa dipakai untuk faktur yang terkirim, dibayar sebagian, atau jatuh tempo.",
+    "customer_down_payment.application_date_invalid": "Tanggal pemakaian harus di antara :from dan :to.",
+    "customer_down_payment.amount_exceeds_remaining": "Nilainya melebihi sisa uang muka (:max).",
+    "customer_down_payment.amount_exceeds_invoice": "Nilainya melebihi sisa tagihan faktur (:max).",
+    "customer_down_payment.invoice_vat_exceeded": "Pemakaian ini melepas PPN :vat, padahal PPN faktur ini yang masih tersedia hanya :available. Kurangi nilainya atau pilih faktur dengan PPN yang cukup.",
+    "customer_down_payment.allocation_already_reversed": "Pemakaian uang muka ini sudah dibalik.",
+    "customer_down_payment.clearing_account_missing": "Faktur ini milik cabang lain, tetapi akun kliring antarcabang :code tidak ada di bagan akun yang berlaku pada :date.",
+    "customer_down_payment.invoice_has_active_allocation": "Faktur ini masih memakai uang muka. Balik pemakaiannya dulu sebelum membatalkan faktur."
 }

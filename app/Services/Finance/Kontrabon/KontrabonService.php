@@ -536,7 +536,8 @@ class KontrabonService
             return ArReceiptAllocation::query()
                 ->where('customer_invoice_id', $document->id)
                 ->where('created_at', '>', $acknowledgedAt)
-                ->exists();
+                ->exists()
+                || $document->downPaymentAllocations()->active()->where('created_at', '>', $acknowledgedAt)->exists();
         }
 
         return ApPaymentAllocation::query()

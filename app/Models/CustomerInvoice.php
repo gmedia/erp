@@ -80,6 +80,7 @@ use Illuminate\Support\Facades\DB;
  * @property-read JournalEntry|null $journalEntry
  * @property-read Collection<int, ArReceiptAllocation> $receiptAllocations
  * @property-read int|null $receipt_allocations_count
+ * @property-read Collection<int, CustomerDownPaymentAllocation> $downPaymentAllocations
  * @property-read Collection<int, ArReceipt> $receipts
  * @property-read int|null $receipts_count
  * @property-read User|null $sender
@@ -269,6 +270,14 @@ class CustomerInvoice extends Model
     public function receiptAllocations(): HasMany
     {
         return $this->hasMany(ArReceiptAllocation::class);
+    }
+
+    /**
+     * @return HasMany<CustomerDownPaymentAllocation, $this>
+     */
+    public function downPaymentAllocations(): HasMany
+    {
+        return $this->hasMany(CustomerDownPaymentAllocation::class);
     }
 
     public function creditNotes(): HasMany
