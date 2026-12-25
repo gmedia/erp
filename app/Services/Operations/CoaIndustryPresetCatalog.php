@@ -92,6 +92,7 @@ final class CoaIndustryPresetCatalog
         'leaf|21250|21000|Expense Reimbursement Payable|liability|credit|3|current_liability|0',
         'leaf|21300|21000|VAT Output Payable|liability|credit|3|current_liability|0',
         'leaf|21310|21000|Deferred Subscription Revenue|liability|credit|3|current_liability|0',
+        'leaf|21320|21000|Customer Down Payments|liability|credit|3|current_liability|0',
         'leaf|21400|21000|Income Tax Article 23 Payable|liability|credit|3|current_liability|0',
         'leaf|21450|21000|Lease Payment Clearing / Accrued Rent|liability|credit|3|current_liability|0',
         'leaf|21460|21000|Lease Restoration Provision|liability|credit|3|current_liability|0',
