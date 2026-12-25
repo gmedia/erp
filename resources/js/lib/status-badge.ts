@@ -205,6 +205,7 @@ export function securityEventBadgeVariant(
             return DANGER;
         case 'role_changed':
         case 'password_reset':
+        case 'password_changed':
         case 'two_factor_disabled':
         case 'two_factor_reset':
             return PENDING;

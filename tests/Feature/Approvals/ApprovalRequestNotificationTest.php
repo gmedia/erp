@@ -1,102 +1,140 @@
 <?php
 
 use App\Actions\Approvals\TriggerApprovalAction;
-use App\Jobs\SendApprovalRequestNotifications;
-use App\Mail\ApprovalRequestNotification;
 use App\Models\ApprovalFlow;
 use App\Models\ApprovalFlowStep;
+use App\Models\NotificationPreference;
 use App\Models\PurchaseRequest;
 use App\Models\User;
+use App\Notifications\GenericAppNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class)->group('approvals');
 
-test('approval request creation queues an email notification to the first approver', function () {
-    Mail::fake();
-
-    $submitter = User::factory()->create();
-    $approver = User::factory()->create();
-    Sanctum::actingAs($submitter, ['*']);
-
+function triggerPurchaseApproval(string $flowCode, array $steps): mixed
+{
     $flow = ApprovalFlow::factory()->create([
         'approvable_type' => PurchaseRequest::class,
-        'code' => 'PR-MAIL-TEST',
+        'code' => $flowCode,
         'is_active' => true,
         'conditions' => null,
     ]);
 
-    ApprovalFlowStep::factory()->create([
-        'approval_flow_id' => $flow->id,
-        'step_order' => 1,
-        'approver_type' => 'user',
-        'approver_user_id' => $approver->id,
+    foreach ($steps as $index => $step) {
+        ApprovalFlowStep::factory()->create([
+            'approval_flow_id' => $flow->id,
+            'step_order' => $index + 1,
+            'approver_type' => $step['approver_type'],
+            'approver_user_id' => $step['approver_user_id'] ?? null,
+        ]);
+    }
+
+    return app(TriggerApprovalAction::class)->execute(
+        PurchaseRequest::factory()->create(),
+        ['flow_code' => $flowCode],
+    );
+}
+
+/**
+ * GenericAppNotification implements ShouldQueue, so MailFake records NotificationService's
+ * Mail::send() under queued mailables; merge both lists to count every send attempt.
+ */
+function genericApprovalMailsFor(string $email): int
+{
+    $matches = fn (GenericAppNotification $mail): bool => $mail->eventKey === 'approval.request.created'
+        && $mail->recipientEmail === $email;
+
+    return Mail::queued(GenericAppNotification::class, $matches)->count()
+        + Mail::sent(GenericAppNotification::class, $matches)->count();
+}
+
+test('approval request creation sends exactly one email and one in-app notification per user approver', function () {
+    Mail::fake();
+
+    $submitter = User::factory()->create();
+    $firstApprover = User::factory()->create();
+    $secondApprover = User::factory()->create();
+    Sanctum::actingAs($submitter, ['*']);
+
+    $request = triggerPurchaseApproval('PR-SINGLE-MAIL', [
+        ['approver_type' => 'user', 'approver_user_id' => $firstApprover->id],
+        ['approver_type' => 'user', 'approver_user_id' => $secondApprover->id],
     ]);
-
-    $entity = PurchaseRequest::factory()->create();
-
-    $request = app(TriggerApprovalAction::class)->execute($entity, ['flow_code' => 'PR-MAIL-TEST']);
 
     expect($request)->not->toBeNull();
 
-    Mail::assertSent(ApprovalRequestNotification::class, function (ApprovalRequestNotification $mail) use ($approver, $request) {
-        return $mail->hasTo($approver->email)
-            && $mail->approver->is($approver)
-            && $mail->approvalRequest->is($request);
-    });
+    // Total outgoing mail across every mailable class: no second legacy email per approver.
+    Mail::assertOutgoingCount(2);
+
+    expect(genericApprovalMailsFor($firstApprover->email))->toBe(1)
+        ->and(genericApprovalMailsFor($secondApprover->email))->toBe(1);
+
+    foreach ([$firstApprover, $secondApprover] as $approver) {
+        $inApp = DatabaseNotification::query()
+            ->where('notifiable_id', $approver->id)
+            ->where('dedupe_key', 'like', '%:database')
+            ->get();
+
+        expect($inApp)->toHaveCount(1)
+            ->and($inApp[0]->data['event_key'])->toBe('approval.request.created');
+    }
 });
 
-test('approval request with no user approver sends no email', function () {
+test('approver who disables the mail channel gets only the in-app notification', function () {
     Mail::fake();
-
-    $submitter = User::factory()->create();
-    Sanctum::actingAs($submitter, ['*']);
-
-    $flow = ApprovalFlow::factory()->create([
-        'approvable_type' => PurchaseRequest::class,
-        'code' => 'PR-NO-APPROVER',
-        'is_active' => true,
-        'conditions' => null,
-    ]);
-
-    ApprovalFlowStep::factory()->create([
-        'approval_flow_id' => $flow->id,
-        'step_order' => 1,
-        'approver_type' => 'role',
-        'approver_user_id' => null,
-    ]);
-
-    app(TriggerApprovalAction::class)->execute(PurchaseRequest::factory()->create(), ['flow_code' => 'PR-NO-APPROVER']);
-
-    Mail::assertNothingSent();
-});
-
-test('approval request creation dispatches the notification job exactly once', function () {
-    Queue::fake([SendApprovalRequestNotifications::class]);
 
     Sanctum::actingAs(User::factory()->create(), ['*']);
 
-    $flow = ApprovalFlow::factory()->create([
-        'approvable_type' => PurchaseRequest::class,
-        'code' => 'PR-JOB-ONCE',
-        'is_active' => true,
-        'conditions' => null,
+    $approver = User::factory()->create();
+    NotificationPreference::create([
+        'user_id' => $approver->id,
+        'event_key' => 'approval.request.created',
+        'channel' => 'mail',
+        'enabled' => false,
     ]);
 
-    ApprovalFlowStep::factory()->create([
-        'approval_flow_id' => $flow->id,
-        'step_order' => 1,
-        'approver_type' => 'user',
-        'approver_user_id' => User::factory()->create()->id,
+    triggerPurchaseApproval('PR-PREF-MAIL-OFF', [
+        ['approver_type' => 'user', 'approver_user_id' => $approver->id],
     ]);
 
-    $request = app(TriggerApprovalAction::class)->execute(PurchaseRequest::factory()->create(), ['flow_code' => 'PR-JOB-ONCE']);
+    Mail::assertNothingOutgoing();
 
-    Queue::assertPushed(SendApprovalRequestNotifications::class, 1);
-    Queue::assertPushed(
-        SendApprovalRequestNotifications::class,
-        fn (SendApprovalRequestNotifications $job): bool => $job->approvalRequest->is($request),
-    );
+    expect(DatabaseNotification::query()
+        ->where('notifiable_id', $approver->id)
+        ->where('dedupe_key', 'like', '%:database')
+        ->count())->toBe(1);
+});
+
+test('approval request with non-user approver sends no email', function () {
+    Mail::fake();
+
+    Sanctum::actingAs(User::factory()->create(), ['*']);
+
+    $request = triggerPurchaseApproval('PR-NO-APPROVER', [
+        ['approver_type' => 'role', 'approver_user_id' => null],
+    ]);
+
+    expect($request)->not->toBeNull();
+
+    Mail::assertNothingOutgoing();
+});
+
+test('user approver without an email address receives no email', function () {
+    Mail::fake();
+
+    Sanctum::actingAs(User::factory()->create(), ['*']);
+
+    $approver = User::factory()->create();
+    $approver->forceFill(['email' => ''])->save();
+
+    $request = triggerPurchaseApproval('PR-NO-EMAIL', [
+        ['approver_type' => 'user', 'approver_user_id' => $approver->id],
+    ]);
+
+    expect($request)->not->toBeNull();
+
+    Mail::assertNothingOutgoing();
 });

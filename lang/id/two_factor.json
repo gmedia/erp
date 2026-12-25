@@ -1,4 +1,5 @@
 {
+    "filter.security_event_password_changed": "Kata Sandi Diubah",
     "filter.security_event_two_factor_reset": "Autentikasi Dua Faktor Direset Admin",
     "two_factor.account_locked": "Terlalu banyak kode salah untuk akun ini. Coba lagi dalam 15 menit.",
     "two_factor.already_enabled": "Autentikasi dua faktor sudah aktif untuk akun ini.",

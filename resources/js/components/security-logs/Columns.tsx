@@ -26,6 +26,7 @@ const EVENT_LABELS: Record<string, string> = {
     login_failed: 'Login Failed',
     logout: 'Logout',
     password_reset: 'Password Reset',
+    password_changed: 'Password Changed',
     role_changed: 'Role Changed',
     user_created: 'User Created',
     user_deactivated: 'User Deactivated',

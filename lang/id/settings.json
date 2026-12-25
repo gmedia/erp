@@ -1,0 +1,12 @@
+{
+    "settings.password.confirm_description": "Ketik ulang kata sandi baru.",
+    "settings.password.confirm_label": "Konfirmasi kata sandi",
+    "settings.password.current_description": "Konfirmasi bahwa ini Anda sebelum mengubah kata sandi.",
+    "settings.password.current_label": "Kata sandi saat ini",
+    "settings.password.new_description": "Gunakan kata sandi yang panjang dan unik.",
+    "settings.password.new_label": "Kata sandi baru",
+    "settings.password.save": "Simpan kata sandi",
+    "settings.password.title": "Pengaturan kata sandi",
+    "settings.password.update_description": "Pastikan akun Anda menggunakan kata sandi yang panjang dan acak agar tetap aman",
+    "settings.password.update_title": "Ubah kata sandi"
+}

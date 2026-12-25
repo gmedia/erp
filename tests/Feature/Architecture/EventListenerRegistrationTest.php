@@ -1,7 +1,7 @@
 <?php
 
 use App\Listeners\DispatchGenericNotification;
-use App\Listeners\SendApprovalRequestNotifications;
+use App\Listeners\MirrorVehicleLoanApprovalStatus;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Listeners\SendEmailVerificationNotification;
 use Illuminate\Support\Facades\Event;
@@ -62,8 +62,8 @@ test('no app listener runs more than once for one event', function () {
 test('the duplicate check recognises every registration form', function (array $listeners) {
     expect(duplicateAppListeners(['event' => $listeners]))->toHaveCount(1);
 })->with([
-    'class and class@handle' => [[SendApprovalRequestNotifications::class, SendApprovalRequestNotifications::class . '@handle']],
-    'string and array' => [[SendApprovalRequestNotifications::class, [SendApprovalRequestNotifications::class, 'handle']]],
+    'class and class@handle' => [[MirrorVehicleLoanApprovalStatus::class, MirrorVehicleLoanApprovalStatus::class . '@handle']],
+    'string and array' => [[MirrorVehicleLoanApprovalStatus::class, [MirrorVehicleLoanApprovalStatus::class, 'handle']]],
     'handle and the handler it calls' => [[DispatchGenericNotification::class, DispatchGenericNotification::class . '@handleCreated']],
 ]);
 

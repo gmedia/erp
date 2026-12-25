@@ -29,7 +29,7 @@
 | Kebutuhan | Keputusan | Bukti di codebase |
 |---|---|---|
 | Approval multi-step, approve/reject + alasan, audit | **PAKAI ULANG** pipeline existing | `ApprovalRequest`, `ApprovalFlow`, `ApprovalFlowStep`, `ApprovalRequestStep`, `ApprovalAuditLog`, `TriggerApprovalAction`, `ApproveApprovalRequestAction`, `RejectApprovalRequestAction`, `MyApprovalController`, `routes/api/my-approvals.php`. `RejectApprovalRequestAction.php:23` menyimpan `comments` di step dengan `status='rejected'` → dipakai sebagai `rejection_reason`. `RejectMyApprovalRequest.php:20` mewajibkan `comments`. |
-| Notifikasi in-app + multi-channel | **EXTEND** jadi modul generik | `User` sudah `Notifiable` (`app/Models/User.php:58`), tapi **belum ada** migrasi tabel `notifications`. Notifikasi existing hanya email: `ApprovalRequestCreated` → `SendApprovalRequestNotifications` → `ApprovalRequestNotification`. |
+| Notifikasi in-app + multi-channel | **EXTEND** jadi modul generik | `User` sudah `Notifiable`. Jalur tunggal notifikasi persetujuan saat ini: `ApprovalRequestCreated` → `DispatchGenericNotification` → `NotificationService` event `approval.request.created` (database, mail, push). |
 | Master driver | **BARU**, relasi ke `Employee` | `Employee::$fillable` = `employee_id,name,email,phone,user_id` (`app/Models/Employee.php:65-71`). **Department/branch TIDAK ada di Employee** — di-drop oleh `database/migrations/2026_07_10_000004_drop_employment_columns_from_employees_table.php:14-35`. Sumber benar: `Employment` (`app/Models/Employment.php:48-59`: `company_id, department_id, branch_id, is_current`) via `Employee::currentEmployment()` (`Employee.php:122-125`), pola `ResolvesBranchScope.php:84`. |
 | Master unit kendaraan | **BARU**, relasi ke `Asset` + kategori | `Asset` punya `asset_category_id`, `branch_id`, `department_id`, `employee_id`, `status`, `condition` (`app/Models/Asset.php:124-152`). |
 | Upload foto | **BARU dengan disk privat**, bukan pola `AssetMovementController` | `AssetMovementController::storeDocument()` memakai `Storage::disk('public')` (visibility public + symlink `/storage`, `config/filesystems.php:41-48`) — **tidak layak untuk SIM**. Lihat §9. |
@@ -203,13 +203,13 @@ return [
 
 ### 4.4 Integrasi approval existing (tanpa mengubah engine)
 
-1. `ApprovalRequestCreated` → listener lama `SendApprovalRequestNotifications` di `app/Providers/EventServiceProvider.php:22-24` **diganti** oleh `DispatchGenericNotification` yang memanggil `NotificationService` event `approval.request.created`.
+1. `ApprovalRequestCreated` → ditangani oleh `DispatchGenericNotification` yang memanggil `NotificationService` event `approval.request.created` (listener/job/mailable email lama sudah dihapus agar penyetuju tidak menerima dua email).
 2. **Event baru** `ApprovalRequestApproved` / `ApprovalRequestRejected` (belum ada di `app/Events/`) → dispatch di `ApproveApprovalRequestAction` / `RejectApprovalRequestAction` **setelah** update status, pakai `afterCommit()` bila dispatch dari dalam DB transaksi; daftarkan di `EventServiceProvider::$listen`.
 3. Vehicle loan mendengarkan kedua event untuk: mirror `approved_at`/`approved_by` (dari `completed_at` + step akhir `acted_by`) atau `rejection_reason`, lalu kirim notifikasi ke `requester` dengan `targetUrl = /vehicle-loans/{id}`. Listener ini hanya **orchestration tipis**, bukan logika channel.
 4. `NotificationService` tidak tahu apa-apa soal kendaraan.
 
 ### 4.5 Deep link
-Email memakai `config('app.frontend_url', config('app.url'))` — sama dengan `resources/views/emails/approval-request-notification.blade.php:11`. SPA login: `ProtectedRoute` existing memakai `state={{ from: location }}` (`resources/js/components/protected-route.tsx:25-27`), **bukan** query `?redirect=`. Notifikasi deep-link mengikuti pola `state.from` tersebut.
+Email memakai `config('app.frontend_url', config('app.url'))` — lihat `resources/views/emails/generic-notification.blade.php`. SPA login: `ProtectedRoute` existing memakai `state={{ from: location }}` (`resources/js/components/protected-route.tsx:25-27`), **bukan** query `?redirect=`. Notifikasi deep-link mengikuti pola `state.from` tersebut.
 
 ---
 

@@ -1,0 +1,12 @@
+{
+    "settings.password.confirm_description": "Type the new password again.",
+    "settings.password.confirm_label": "Confirm password",
+    "settings.password.current_description": "Confirm it is you before changing the password.",
+    "settings.password.current_label": "Current password",
+    "settings.password.new_description": "Use a long, unique password.",
+    "settings.password.new_label": "New password",
+    "settings.password.save": "Save password",
+    "settings.password.title": "Password settings",
+    "settings.password.update_description": "Ensure your account is using a long, random password to stay secure",
+    "settings.password.update_title": "Update password"
+}
