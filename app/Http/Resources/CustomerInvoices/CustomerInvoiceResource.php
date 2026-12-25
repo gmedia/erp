@@ -95,6 +95,7 @@ class CustomerInvoiceResource extends JsonResource
             'amount_received' => (string) $this->resource->amount_received,
             'credit_note_amount' => (string) $this->resource->credit_note_amount,
             'withholding_tax_amount' => (string) $this->resource->withholding_tax_amount,
+            'down_payment_applied' => (string) $this->resource->down_payment_applied,
             'amount_due' => (string) $this->resource->amount_due,
             'status' => $this->resource->status,
             'notes' => $this->resource->notes,

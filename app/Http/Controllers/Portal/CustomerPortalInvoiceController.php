@@ -251,6 +251,7 @@ class CustomerPortalInvoiceController extends Controller
             'amount_received' => $this->money($invoice->amount_received),
             'credit_note_amount' => $this->money($invoice->credit_note_amount),
             'withholding_tax_amount' => $this->money($invoice->withholding_tax_amount),
+            'down_payment_applied' => $this->money($invoice->down_payment_applied),
             'amount_due' => $this->money($invoice->amount_due),
             'outstanding_amount' => $outstanding,
             'status' => $invoice->status,
