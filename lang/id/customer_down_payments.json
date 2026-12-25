@@ -6,7 +6,7 @@
     "customer_down_payment.bank_account_invalid": "Akun bank harus akun kas atau bank yang aktif dan tanpa akun turunan di bagan akun yang berlaku pada :date.",
     "customer_down_payment.amount_too_large": "Nilai uang muka terlalu besar untuk dijurnal.",
     "customer_down_payment.not_applicable": "Hanya uang muka yang sudah dikonfirmasi atau dipakai sebagian yang bisa dipakai untuk faktur.",
-    "customer_down_payment.foreign_currency_not_supported": "Uang muka dalam mata uang asing belum bisa dipakai untuk faktur.",
+    "customer_down_payment.revenue_account_missing": "Akun pendapatan untuk selisih kurs uang muka tidak tersedia. Periksa jurnal faktur atau akun pada baris pertama faktur.",
     "customer_down_payment.invoice_customer_mismatch": "Faktur harus milik pelanggan dan perusahaan yang sama dengan uang muka.",
     "customer_down_payment.invoice_currency_mismatch": "Mata uang faktur harus sama dengan mata uang uang muka (:currency).",
     "customer_down_payment.invoice_not_open": "Uang muka hanya bisa dipakai untuk faktur yang terkirim, dibayar sebagian, atau jatuh tempo.",

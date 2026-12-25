@@ -106,11 +106,10 @@ export default function CustomerDownPaymentsPage() {
                 {t('page.customer_down_payments.action.view')}
             </DropdownMenuItem>,
         ];
-        const actions = allowedDownPaymentActions(
-            item.status,
-            { edit: canEdit, delete: canDelete },
-            item.currency,
-        );
+        const actions = allowedDownPaymentActions(item.status, {
+            edit: canEdit,
+            delete: canDelete,
+        });
 
         if (actions.includes('edit')) {
             items.push(

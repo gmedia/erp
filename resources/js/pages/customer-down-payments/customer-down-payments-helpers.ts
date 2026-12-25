@@ -73,6 +73,10 @@ export interface CustomerDownPaymentAllocation {
     amount: string;
     net_amount: string;
     tax_amount: string;
+    net_base_amount: string | null;
+    tax_base_amount: string | null;
+    ar_base_amount: string | null;
+    revenue_adjustment_base: string | null;
     status: 'active' | 'reversed';
     notes: string | null;
     journal_entry: CustomerDownPaymentJournalRef | null;
@@ -152,13 +156,12 @@ export function isForeignCurrency(currency: string): boolean {
 }
 
 /**
- * Aksi tulis yang tersedia menurut status, izin, dan mata uang.
- * Uang muka valas belum bisa dipakai untuk faktur, jadi `apply` tidak ditawarkan.
+ * Aksi tulis yang tersedia menurut status dan izin. Uang muka valas dapat dipakai ke
+ * faktur bermata uang sama seperti uang muka IDR.
  */
 export function allowedDownPaymentActions(
     status: string,
     permissions: CustomerDownPaymentPermissions,
-    currency: string,
 ): CustomerDownPaymentAction[] {
     const actions: CustomerDownPaymentAction[] = [];
 
@@ -176,21 +179,13 @@ export function allowedDownPaymentActions(
 
     if (status === 'confirmed') {
         if (permissions.edit) {
-            if (!isForeignCurrency(currency)) {
-                actions.push('apply');
-            }
-
-            actions.push('void');
+            actions.push('apply', 'void');
         }
 
         return actions;
     }
 
-    if (
-        status === 'partially_applied' &&
-        permissions.edit &&
-        !isForeignCurrency(currency)
-    ) {
+    if (status === 'partially_applied' && permissions.edit) {
         actions.push('apply');
     }
 

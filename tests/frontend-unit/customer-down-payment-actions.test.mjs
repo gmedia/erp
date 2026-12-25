@@ -82,61 +82,54 @@ describe('allowedDownPaymentActions', () => {
 
     it('allows edit, confirm, and delete for a draft with full permissions', () => {
         assert.deepEqual(
-            helpers.allowedDownPaymentActions('draft', allPermissions, 'IDR'),
+            helpers.allowedDownPaymentActions('draft', allPermissions),
             ['edit', 'confirm', 'delete'],
         );
     });
 
     it('honours edit and delete permissions separately on a draft', () => {
         assert.deepEqual(
-            helpers.allowedDownPaymentActions(
-                'draft',
-                { edit: true, delete: false },
-                'IDR',
-            ),
+            helpers.allowedDownPaymentActions('draft', {
+                edit: true,
+                delete: false,
+            }),
             ['edit', 'confirm'],
         );
         assert.deepEqual(
-            helpers.allowedDownPaymentActions(
-                'draft',
-                { edit: false, delete: true },
-                'IDR',
-            ),
+            helpers.allowedDownPaymentActions('draft', {
+                edit: false,
+                delete: true,
+            }),
             ['delete'],
         );
         assert.deepEqual(
-            helpers.allowedDownPaymentActions('draft', noPermissions, 'IDR'),
+            helpers.allowedDownPaymentActions('draft', noPermissions),
             [],
         );
     });
 
     it('allows apply and void for a confirmed IDR down payment', () => {
         assert.deepEqual(
-            helpers.allowedDownPaymentActions(
-                'confirmed',
-                allPermissions,
-                'IDR',
-            ),
+            helpers.allowedDownPaymentActions('confirmed', allPermissions),
             ['apply', 'void'],
         );
     });
 
-    it('hides apply for a foreign currency down payment but still allows void', () => {
+    it('offers apply on confirmed and partially applied down payments regardless of currency', () => {
         assert.deepEqual(
             helpers.allowedDownPaymentActions(
                 'confirmed',
                 allPermissions,
                 'USD',
             ),
-            ['void'],
+            ['apply', 'void'],
         );
         assert.deepEqual(
             helpers.allowedDownPaymentActions(
                 'partially_applied',
                 allPermissions,
-                'USD',
             ),
-            [],
+            ['apply'],
         );
     });
 
@@ -145,7 +138,6 @@ describe('allowedDownPaymentActions', () => {
             helpers.allowedDownPaymentActions(
                 'partially_applied',
                 allPermissions,
-                'IDR',
             ),
             ['apply'],
         );
@@ -154,11 +146,7 @@ describe('allowedDownPaymentActions', () => {
     it('has no write actions for fully applied, void, or unknown statuses', () => {
         for (const status of ['fully_applied', 'void', 'unexpected']) {
             assert.deepEqual(
-                helpers.allowedDownPaymentActions(
-                    status,
-                    allPermissions,
-                    'IDR',
-                ),
+                helpers.allowedDownPaymentActions(status, allPermissions),
                 [],
             );
         }
@@ -166,19 +154,17 @@ describe('allowedDownPaymentActions', () => {
 
     it('requires edit permission for every confirmed and partially applied action', () => {
         assert.deepEqual(
-            helpers.allowedDownPaymentActions(
-                'confirmed',
-                { edit: false, delete: true },
-                'IDR',
-            ),
+            helpers.allowedDownPaymentActions('confirmed', {
+                edit: false,
+                delete: true,
+            }),
             [],
         );
         assert.deepEqual(
-            helpers.allowedDownPaymentActions(
-                'partially_applied',
-                { edit: false, delete: true },
-                'IDR',
-            ),
+            helpers.allowedDownPaymentActions('partially_applied', {
+                edit: false,
+                delete: true,
+            }),
             [],
         );
     });
