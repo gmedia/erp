@@ -1,0 +1,3 @@
+{
+    "product.cannot_delete_in_use": "This product is still referenced by transactions or records and cannot be deleted."
+}

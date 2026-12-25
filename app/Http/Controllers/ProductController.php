@@ -131,7 +131,8 @@ class ProductController extends Controller
             throw ApiErrorException::translated(422, 'wms.pick_wave_in_use', 'wms_api.pick_wave_in_use');
         }
 
-        return $this->destroyModel($product);
+        // FK RESTRICT lain (baris PO, penerimaan barang, produksi, POS, dll.) dijawab 422 via fallback destroyModel.
+        return $this->destroyModel($product, 'product.in_use', 'product.cannot_delete_in_use');
     }
 
     /**

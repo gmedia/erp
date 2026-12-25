@@ -103,7 +103,8 @@ class SupplierController extends Controller
             throw ApiErrorException::translated(422, 'supplier.has_subcontract_orders', 'supplier.cannot_delete_has_subcontract_orders');
         }
 
-        return $this->destroyModel($supplier);
+        // FK RESTRICT lain (supplier_bills, purchase_orders, dll.) dijawab 422 via fallback destroyModel.
+        return $this->destroyModel($supplier, 'supplier.in_use', 'supplier.cannot_delete_in_use');
     }
 
     /**

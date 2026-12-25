@@ -2,5 +2,6 @@
     "form_fields.customers.credit_limit": "Batas kredit",
     "form_fields.customers.credit_limit_help": "Kosong atau 0 berarti tanpa batas kredit.",
     "form_fields.customers.credit_limit_unlimited": "Tanpa batas",
-    "validation.customer.credit_limit_invalid": "Isi angka 0 sampai 9999999999999.99 tanpa pemisah ribuan. Gunakan titik untuk desimal, maksimal 2 angka."
+    "validation.customer.credit_limit_invalid": "Isi angka 0 sampai 9999999999999.99 tanpa pemisah ribuan. Gunakan titik untuk desimal, maksimal 2 angka.",
+    "customer.cannot_delete_in_use": "Pelanggan ini masih memiliki transaksi dan tidak dapat dihapus."
 }

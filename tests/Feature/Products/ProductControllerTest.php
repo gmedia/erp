@@ -3,6 +3,7 @@
 use App\Models\Branch;
 use App\Models\Product;
 use App\Models\ProductCategory;
+use App\Models\PurchaseOrderItem;
 use App\Models\Unit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -173,6 +174,17 @@ describe('Product API Endpoints', function () {
 
         $response->assertNoContent();
         assertDatabaseMissing('products', ['id' => $product->id]);
+    });
+
+    test('destroy returns 422 product.in_use when product is referenced by uncovered FK table', function () {
+        $product = Product::factory()->create();
+        PurchaseOrderItem::factory()->create(['product_id' => $product->id]);
+
+        deleteJson("/api/products/{$product->ulid}")
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'product.in_use');
+
+        expect($product->fresh())->not->toBeNull();
     });
 
     test('export returns download link', function () {

@@ -1,7 +1,10 @@
 <?php
 
 use App\Models\Branch;
+use App\Models\PortalAccount;
+use App\Models\PurchaseOrder;
 use App\Models\Supplier;
+use App\Models\SupplierBill;
 use App\Models\SupplierCategory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -192,5 +195,38 @@ describe('Supplier API Endpoints', function () {
 
         $response->assertNoContent();
         assertDatabaseMissing('suppliers', ['id' => $supplier->id]);
+    });
+
+    test('destroy returns 422 supplier.in_use when supplier has uncovered transaction documents', function (string $modelClass, array $attributes) {
+        $supplier = Supplier::factory()->create();
+        $modelClass::factory()->create(['supplier_id' => $supplier->id, ...$attributes]);
+
+        deleteJson("/api/suppliers/{$supplier->ulid}")
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'supplier.in_use');
+
+        expect($supplier->fresh())->not->toBeNull();
+    })->with([
+        'supplier bill' => [SupplierBill::class, ['status' => 'draft']],
+        'purchase order' => [PurchaseOrder::class, []],
+    ]);
+
+    test('destroy keeps returning 422 supplier.has_portal_accounts when supplier has portal account', function () {
+        $supplier = Supplier::factory()->create();
+        PortalAccount::query()->create([
+            'company_id' => $supplier->company_id,
+            'portal_type' => PortalAccount::TYPE_SUPPLIER,
+            'supplier_id' => $supplier->id,
+            'name' => 'Budi Santoso',
+            'email' => 'budi.supplier.portal.' . $supplier->id . '@example.com',
+            'password' => 'password',
+            'is_active' => true,
+        ]);
+
+        deleteJson("/api/suppliers/{$supplier->ulid}")
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'supplier.has_portal_accounts');
+
+        expect($supplier->fresh())->not->toBeNull();
     });
 });
