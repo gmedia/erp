@@ -287,6 +287,22 @@ class AuthController extends Controller
             }
         );
 
+        // PasswordBroker::reset does not dispatch Illuminate\Auth\Events\PasswordReset, so log and
+        // revoke tokens explicitly on success only (one row, never via the listener).
+        if ($status === Password::PASSWORD_RESET) {
+            $user = User::query()->where('email', $request->string('email'))->first();
+
+            if ($user !== null) {
+                $user->tokens()->delete();
+
+                app(RecordSecurityLogAction::class)->execute(
+                    SecurityLog::EVENT_PASSWORD_RESET,
+                    userId: $user->id,
+                    request: $request,
+                );
+            }
+        }
+
         return $status === Password::PASSWORD_RESET
                     ? response()->json(['status' => __($status)])
                     : response()->json(['errors' => ['email' => [__($status)]]], 422);

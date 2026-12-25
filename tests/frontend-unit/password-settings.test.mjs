@@ -30,6 +30,8 @@ const STUBS = {
             user: globalThis.__page.user,
             refreshAuth: async () => { globalThis.__page.calls.push(['refresh']); },
         });`,
+    '@/contexts/i18n-context': `
+        export const useTranslation = () => ({ t: (key) => key });`,
     '@/layouts/app-layout': passthrough,
     '@/layouts/settings/layout': passthrough,
     '@/lib/axios': `
@@ -40,7 +42,11 @@ const STUBS = {
             },
         };`,
     '@/utils/i18nFallback': `
-        export const useToastTranslator = () => (key) => key;`,
+        export const useToastTranslator = () => (key) => key;
+        export const translateOr = (t, key, fallback) => {
+            const translated = t(key);
+            return translated === key ? fallback : translated;
+        };`,
     'react-helmet-async': 'export const Helmet = () => null;',
     sonner: 'export const toast = { success: () => {}, error: () => {} };',
 };

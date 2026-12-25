@@ -20,7 +20,6 @@ use App\Listeners\MirrorPurchaseOrderApprovalStatus;
 use App\Listeners\MirrorPurchaseRequestApprovalStatus;
 use App\Listeners\MirrorVehicleLoanApprovalStatus;
 use App\Listeners\SecurityLogAuthListener;
-use App\Listeners\SendApprovalRequestNotifications;
 use App\Models\CustomerInvoice;
 use App\Models\DeliveryOrder;
 use App\Models\IntercompanyTransaction;
@@ -77,7 +76,6 @@ class EventServiceProvider extends ServiceProvider
     protected $listen = [
         ApprovalRequestCreated::class => [
             DispatchGenericNotification::class,
-            SendApprovalRequestNotifications::class,
         ],
         ApprovalRequestApproved::class => self::APPROVAL_OUTCOME_LISTENERS,
         ApprovalRequestRejected::class => self::APPROVAL_OUTCOME_LISTENERS,

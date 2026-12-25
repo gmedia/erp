@@ -31,6 +31,17 @@ class SyncUserForEmployeeAction
             if ($existingUser) {
                 $existingUser->update($userData);
                 $user = $existingUser;
+
+                if (! empty($data['password'])) {
+                    $user->tokens()->delete();
+
+                    app(RecordSecurityLogAction::class)->execute(
+                        SecurityLog::EVENT_PASSWORD_RESET,
+                        userId: $user->id,
+                        metadata: ['by_admin' => true],
+                        request: request(),
+                    );
+                }
             } else {
                 // Ensure password is present for creation if not validated elsewhere,
                 // though FormRequest should handle 'required' context.

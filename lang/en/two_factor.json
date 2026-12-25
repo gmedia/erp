@@ -1,4 +1,5 @@
 {
+    "filter.security_event_password_changed": "Password Changed",
     "filter.security_event_two_factor_reset": "Two-Factor Reset by Admin",
     "two_factor.account_locked": "Too many incorrect codes for this account. Try again in 15 minutes.",
     "two_factor.already_enabled": "Two-factor authentication is already on for this account.",

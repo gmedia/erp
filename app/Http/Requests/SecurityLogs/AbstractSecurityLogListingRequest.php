@@ -17,6 +17,7 @@ abstract class AbstractSecurityLogListingRequest extends BaseListingRequest
                 SecurityLog::EVENT_LOGIN_FAILED,
                 SecurityLog::EVENT_LOGOUT,
                 SecurityLog::EVENT_PASSWORD_RESET,
+                SecurityLog::EVENT_PASSWORD_CHANGED,
                 SecurityLog::EVENT_ROLE_CHANGED,
                 SecurityLog::EVENT_USER_CREATED,
                 SecurityLog::EVENT_USER_DEACTIVATED,

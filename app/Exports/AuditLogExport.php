@@ -7,6 +7,7 @@ use App\Exports\Concerns\AbstractActionCollectionExport;
 use App\Exports\Concerns\PassesCompanyToReportAction;
 use App\Http\Requests\AuditLogs\IndexAuditLogRequest;
 use App\Models\User;
+use App\Support\AuditLog\AuditLogAttributeMasker;
 use App\Support\LocaleJsonTranslator;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
@@ -43,7 +44,7 @@ class AuditLogExport extends AbstractActionCollectionExport implements WithHeadi
             $log->subject_type ?? '-',
             $log->subject_id ?? '-',
             $log->description,
-            $log->attribute_changes ? json_encode($log->attribute_changes) : '-',
+            $log->attribute_changes ? json_encode(AuditLogAttributeMasker::mask($log->attribute_changes)) : '-',
         ];
     }
 

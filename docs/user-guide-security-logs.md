@@ -13,7 +13,8 @@ Halaman hanya bisa diakses pengguna yang memiliki izin akses **`security_log`**.
 | Masuk berhasil | Masuk dengan kata sandi atau masuk sosial (ditandai penyedia, misalnya Google). Untuk akun ber-2FA, dicatat setelah kode dua faktor diterima. |
 | Gagal masuk | Kredensial salah, akun nonaktif, atau terkunci oleh pembatas percobaan. Email yang dicoba ikut tercatat. Kode dua faktor yang salah juga masuk di sini; artinya kata sandinya sudah benar. |
 | Keluar | Pengguna keluar dari sesi. |
-| Ganti kata sandi / atur ulang | Perubahan kata sandi oleh pengguna atau lewat atur ulang. |
+| Ganti kata sandi (`password_changed`) | Pengguna mengganti kata sandi sendiri atau memasang kata sandi pertama dari halaman pengaturan. Sesi/token perangkat lain dicabut, token yang sedang dipakai tetap aktif, dan metadata mencatat `source: self`. |
+| Atur ulang / reset kata sandi (`password_reset`) | Kata sandi berhasil diatur ulang lewat tautan email atau diubah oleh admin dari halaman **Pengguna**. Semua token perangkat pengguna dicabut. Untuk perubahan oleh admin, metadata mencatat `by_admin: true`. Percobaan yang gagal tidak dicatat. |
 | Perubahan hak akses | Izin akses yang ditambah atau dicabut dari karyawan/pengguna. |
 | Pembuatan akun | Akun pengguna baru dibuat dari data karyawan. |
 | Autentikasi dua faktor diaktifkan / dinonaktifkan | Pengguna mengubah 2FA akunnya sendiri. |

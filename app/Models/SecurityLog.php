@@ -41,6 +41,8 @@ class SecurityLog extends Model
 
     public const EVENT_PASSWORD_RESET = 'password_reset';
 
+    public const EVENT_PASSWORD_CHANGED = 'password_changed';
+
     public const EVENT_ROLE_CHANGED = 'role_changed';
 
     public const EVENT_USER_CREATED = 'user_created';

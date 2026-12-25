@@ -10,21 +10,16 @@ import {
     SettingsSection,
 } from '@/components/common/settings';
 import { useAuth } from '@/contexts/auth-context';
+import { useTranslation } from '@/contexts/i18n-context';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { type BreadcrumbItem } from '@/types';
 
 import { Input } from '@/components/ui/input';
-import { useToastTranslator } from '@/utils/i18nFallback';
-
-const breadcrumbs: BreadcrumbItem[] = [
-    {
-        title: 'Password settings',
-        href: '/settings/password',
-    },
-];
+import { translateOr, useToastTranslator } from '@/utils/i18nFallback';
 
 export default function Password() {
+    const { t } = useTranslation();
     const passwordInput = useRef<HTMLInputElement>(null);
     const currentPasswordInput = useRef<HTMLInputElement>(null);
     const [processing, setProcessing] = useState(false);
@@ -32,6 +27,17 @@ export default function Password() {
     const [errors, setErrors] = useState<Record<string, string>>({});
     const tToast = useToastTranslator('settings_toast');
     const { user, refreshAuth } = useAuth();
+
+    const tp = (key: string, fallback: string): string =>
+        translateOr(t, `settings.password.${key}`, fallback);
+    const title = tp('title', 'Password settings');
+
+    const breadcrumbs: BreadcrumbItem[] = [
+        {
+            title,
+            href: '/settings/password',
+        },
+    ];
 
     // Social-login accounts start without a password. If one was set meanwhile (e.g. in another
     // tab), the server asks for it: show the field so its error has a place.
@@ -70,12 +76,16 @@ export default function Password() {
             setTimeout(() => setRecentlySuccessful(false), 2000);
         } catch (error: unknown) {
             if (isAxiosError(error) && error.response?.status === 422) {
-                const returnedErrors = error.response.data.errors || {};
+                // Server messages are already localized from the X-Locale header.
+                const returnedErrors: Record<string, unknown> =
+                    error.response.data.errors || {};
                 const formattedErrors: Record<string, string> = {};
                 Object.keys(returnedErrors).forEach((key) => {
-                    formattedErrors[key] = Array.isArray(returnedErrors[key])
-                        ? returnedErrors[key][0]
-                        : returnedErrors[key];
+                    const value = returnedErrors[key];
+                    const message = Array.isArray(value) ? value[0] : value;
+                    if (typeof message === 'string' && message !== '') {
+                        formattedErrors[key] = message;
+                    }
                 });
                 setErrors(formattedErrors);
 
@@ -101,30 +111,36 @@ export default function Password() {
         <AppLayout breadcrumbs={breadcrumbs}>
             <Helmet>
                 <title>
-                    Password settings - {import.meta.env.VITE_APP_NAME || 'ERP'}
+                    {`${title} - ${import.meta.env.VITE_APP_NAME || 'ERP'}`}
                 </title>
             </Helmet>
 
             <SettingsLayout>
                 <SettingsSection
-                    title="Update password"
-                    description="Ensure your account is using a long, random password to stay secure"
+                    title={tp('update_title', 'Update password')}
+                    description={tp(
+                        'update_description',
+                        'Ensure your account is using a long, random password to stay secure',
+                    )}
                     actions={
                         <SettingsSaveButton
                             formId="password-form"
                             processing={processing}
                             recentlySuccessful={recentlySuccessful}
                             dataTest="update-password-button"
-                            label="Save password"
+                            label={tp('save', 'Save password')}
                         />
                     }
                 >
                     <form id="password-form" onSubmit={handleSubmit}>
                         {showCurrentPassword && (
                             <SettingsRow
-                                label="Current password"
+                                label={tp('current_label', 'Current password')}
                                 htmlFor="current_password"
-                                description="Confirm it is you before changing the password."
+                                description={tp(
+                                    'current_description',
+                                    'Confirm it is you before changing the password.',
+                                )}
                                 error={errors.current_password}
                             >
                                 <Input
@@ -133,16 +149,22 @@ export default function Password() {
                                     name="current_password"
                                     type="password"
                                     autoComplete="current-password"
-                                    placeholder="Current password"
+                                    placeholder={tp(
+                                        'current_label',
+                                        'Current password',
+                                    )}
                                     required
                                 />
                             </SettingsRow>
                         )}
 
                         <SettingsRow
-                            label="New password"
+                            label={tp('new_label', 'New password')}
                             htmlFor="password"
-                            description="Use a long, unique password."
+                            description={tp(
+                                'new_description',
+                                'Use a long, unique password.',
+                            )}
                             error={errors.password}
                         >
                             <Input
@@ -151,15 +173,18 @@ export default function Password() {
                                 name="password"
                                 type="password"
                                 autoComplete="new-password"
-                                placeholder="New password"
+                                placeholder={tp('new_label', 'New password')}
                                 required
                             />
                         </SettingsRow>
 
                         <SettingsRow
-                            label="Confirm password"
+                            label={tp('confirm_label', 'Confirm password')}
                             htmlFor="password_confirmation"
-                            description="Type the new password again."
+                            description={tp(
+                                'confirm_description',
+                                'Type the new password again.',
+                            )}
                             error={errors.password_confirmation}
                         >
                             <Input
@@ -167,7 +192,10 @@ export default function Password() {
                                 name="password_confirmation"
                                 type="password"
                                 autoComplete="new-password"
-                                placeholder="Confirm password"
+                                placeholder={tp(
+                                    'confirm_label',
+                                    'Confirm password',
+                                )}
                                 required
                             />
                         </SettingsRow>
