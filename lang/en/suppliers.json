@@ -1,0 +1,3 @@
+{
+    "supplier.cannot_delete_in_use": "This supplier still has transactions and cannot be deleted."
+}

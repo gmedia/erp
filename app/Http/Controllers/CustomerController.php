@@ -21,8 +21,13 @@ use App\Http\Requests\Customers\UpdateCustomerRequest;
 use App\Http\Resources\Customers\CustomerCollection;
 use App\Http\Resources\Customers\CustomerResource;
 use App\Imports\CustomerImport;
+use App\Models\ArReceipt;
+use App\Models\CreditNote;
 use App\Models\Customer;
+use App\Models\CustomerDownPayment;
+use App\Models\CustomerInvoice;
 use App\Models\PortalAccount;
+use App\Models\SalesOrder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
@@ -110,7 +115,19 @@ class CustomerController extends Controller
             throw ApiErrorException::translated(422, 'customer.has_portal_accounts', 'customer.cannot_delete_has_portal_accounts');
         }
 
-        return $this->destroyModel($customer);
+        // Dokumen utama pelanggan memakai FK customer_id RESTRICT: tolak 422 in-use, bukan 500.
+        $hasTransactions = CustomerInvoice::query()->where('customer_id', $customer->id)->exists()
+            || ArReceipt::query()->where('customer_id', $customer->id)->exists()
+            || CustomerDownPayment::query()->where('customer_id', $customer->id)->exists()
+            || SalesOrder::query()->where('customer_id', $customer->id)->exists()
+            || CreditNote::query()->where('customer_id', $customer->id)->exists();
+
+        if ($hasTransactions) {
+            throw ApiErrorException::translated(422, 'customer.in_use', 'customer.cannot_delete_in_use');
+        }
+
+        // Tabel ber-FK RESTRICT lain tetap dijawab 422 lewat fallback di destroyModel.
+        return $this->destroyModel($customer, 'customer.in_use', 'customer.cannot_delete_in_use');
     }
 
     /**

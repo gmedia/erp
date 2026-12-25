@@ -1,8 +1,15 @@
 <?php
 
+use App\Models\ArReceipt;
 use App\Models\Branch;
+use App\Models\CreditNote;
 use App\Models\Customer;
 use App\Models\CustomerCategory;
+use App\Models\CustomerDownPayment;
+use App\Models\CustomerInvoice;
+use App\Models\PortalAccount;
+use App\Models\SalesOrder;
+use App\Models\SalesQuotation;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Arr;
@@ -495,5 +502,82 @@ describe('Customer API Endpoints', function () {
         $response = deleteJson('/api/customers/99999');
 
         $response->assertNotFound();
+    });
+
+    test('destroy returns 422 customer.in_use when customer has an AR receipt and keeps the customer', function () {
+        $customer = Customer::factory()->create();
+        ArReceipt::factory()->create(['customer_id' => $customer->id, 'status' => 'draft']);
+
+        deleteJson("/api/customers/{$customer->ulid}")
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'customer.in_use');
+
+        expect($customer->fresh())->not->toBeNull();
+    });
+
+    test('destroy returns 422 customer.in_use when customer has an invoice and keeps the customer', function () {
+        $customer = Customer::factory()->create();
+        CustomerInvoice::factory()->create(['customer_id' => $customer->id, 'status' => 'draft']);
+
+        deleteJson("/api/customers/{$customer->ulid}")
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'customer.in_use');
+
+        expect($customer->fresh())->not->toBeNull();
+    });
+
+    test('destroy returns 422 customer.in_use when customer has a down payment and keeps the customer', function () {
+        $customer = Customer::factory()->create();
+        CustomerDownPayment::factory()->create(['customer_id' => $customer->id]);
+
+        deleteJson("/api/customers/{$customer->ulid}")
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'customer.in_use');
+
+        expect($customer->fresh())->not->toBeNull();
+    });
+
+    test('destroy returns 422 customer.in_use when customer has another pre-checked transaction document', function (string $modelClass) {
+        $customer = Customer::factory()->create();
+        $modelClass::factory()->create(['customer_id' => $customer->id]);
+
+        deleteJson("/api/customers/{$customer->ulid}")
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'customer.in_use');
+
+        expect($customer->fresh())->not->toBeNull();
+    })->with([
+        'sales order' => [SalesOrder::class],
+        'credit note' => [CreditNote::class],
+    ]);
+
+    test('destroy returns 422 customer.in_use via FK fallback for uncovered restricted references', function () {
+        $customer = Customer::factory()->create();
+        SalesQuotation::factory()->create(['customer_id' => $customer->id]);
+
+        deleteJson("/api/customers/{$customer->ulid}")
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'customer.in_use');
+
+        expect($customer->fresh())->not->toBeNull();
+    });
+
+    test('destroy keeps returning 422 customer.has_portal_accounts when customer has portal account', function () {
+        $customer = Customer::factory()->create();
+        PortalAccount::query()->create([
+            'company_id' => $customer->company_id,
+            'portal_type' => PortalAccount::TYPE_CUSTOMER,
+            'customer_id' => $customer->id,
+            'name' => 'Budi Santoso',
+            'email' => 'budi.portal.' . $customer->id . '@example.com',
+            'password' => 'password',
+            'is_active' => true,
+        ]);
+
+        deleteJson("/api/customers/{$customer->ulid}")
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'customer.has_portal_accounts');
+
+        expect($customer->fresh())->not->toBeNull();
     });
 });

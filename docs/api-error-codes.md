@@ -988,3 +988,15 @@ Pemakaian uang muka (#2097, #2104) hanya menerima faktur dengan mata uang yang s
 Konfirmasi dan pemakaian juga bisa dijawab `accounting.gl_setting_not_configured` bila akun `customer_down_payment_account_id` belum diatur, atau akun 21320 di COA yang berlaku bukan liabilitas.
 
 Kunci pesan ada di `lang/{en,id}/customer_down_payments.json`.
+
+## Hapus entitas yang masih dipakai transaksi (#2100)
+
+Selain kode spesifik yang sudah ada (`customer.has_portal_accounts`, `supplier.has_portal_accounts`, `supplier.has_subcontract_orders`, `qc.product_in_use`, `manufacturing.product_in_use`, `wms.product_has_putaway_rules`, `wms.pick_wave_in_use`), penghapusan yang ditolak foreign key `RESTRICT` lainnya dijawab 422 dengan kode berikut. Error integritas non-FK (mis. duplicate key) tetap dilempar sebagai error server.
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `customer.in_use` | 422 | `DELETE /api/customers/{customer}` | This customer still has transactions and cannot be deleted. |
+| `supplier.in_use` | 422 | `DELETE /api/suppliers/{supplier}` | This supplier still has transactions and cannot be deleted. |
+| `product.in_use` | 422 | `DELETE /api/products/{product}` | This product is still referenced by transactions or records and cannot be deleted. |
+
+Kunci pesan ada di `lang/{en,id}/customers.json`, `lang/{en,id}/suppliers.json`, dan `lang/{en,id}/products.json` (`*.cannot_delete_in_use`).
