@@ -121,7 +121,7 @@ final class CutoverRollbackGuard
                 $reasons[] = 'status_changed';
             }
 
-            foreach (['amount_received', 'credit_note_amount', 'withholding_tax_amount'] as $column) {
+            foreach (['amount_received', 'credit_note_amount', 'withholding_tax_amount', 'down_payment_applied'] as $column) {
                 if (bccomp((string) $invoice->getAttribute($column), '0', 2) > 0) {
                     $reasons[] = $column;
                 }

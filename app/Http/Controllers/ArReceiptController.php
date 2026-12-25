@@ -210,22 +210,11 @@ class ArReceiptController extends Controller
         return $this->destroyDraftDocument($arReceipt, function () use ($arReceipt): void {
             DB::transaction(function () use ($arReceipt): void {
                 /** @var ArReceiptAllocation $allocation */
-                foreach ($arReceipt->allocations()->with('customerInvoice')->get() as $allocation) {
-                    $invoice = $allocation->customerInvoice;
+                foreach ($arReceipt->allocations()->get() as $allocation) {
+                    $invoice = CustomerInvoice::query()->whereKey($allocation->customer_invoice_id)->lockForUpdate()->firstOrFail();
 
                     $newAmountReceived = (float) $invoice->amount_received - (float) $allocation->allocated_amount;
-                    $clampedAmount = max(0, $newAmountReceived);
-                    $withholdingTotal = (float) $invoice->withholding_tax_amount;
-                    $invoice->update([
-                        'amount_received' => (string) $clampedAmount,
-                        'amount_due' => (string) (
-                            (float) $invoice->grand_total
-                            - $clampedAmount
-                            - (float) $invoice->credit_note_amount
-                            - $withholdingTotal
-                        ),
-                    ]);
-                    $invoice->updatePaymentStatus();
+                    $invoice->updateBalance(['amount_received' => (string) max(0, $newAmountReceived)]);
                 }
                 $arReceipt->delete();
             });

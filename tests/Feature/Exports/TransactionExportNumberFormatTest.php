@@ -85,6 +85,7 @@ describe('CustomerInvoiceExport number formats', function () {
             'status' => 'sent',
             'subtotal' => 1000000.00,
             'grand_total' => 1110000.50,
+            'down_payment_applied' => 610000.25,
             'amount_due' => 500000.25,
         ]);
 
@@ -93,6 +94,7 @@ describe('CustomerInvoiceExport number formats', function () {
         $expected = [
             'Subtotal' => 1000000.00,
             'Grand Total' => 1110000.50,
+            'Down Payment Applied' => 610000.25,
             'Amount Due' => 500000.25,
         ];
 
@@ -107,7 +109,7 @@ describe('CustomerInvoiceExport number formats', function () {
     test('export exposes currency formats for money columns only', function () {
         $formats = (new CustomerInvoiceExport([]))->columnFormats();
 
-        expect($formats)->toHaveCount(7)
+        expect($formats)->toHaveCount(8)
             ->and(array_unique(array_values($formats)))->toBe(['"IDR" #,##0.00']);
     });
 });

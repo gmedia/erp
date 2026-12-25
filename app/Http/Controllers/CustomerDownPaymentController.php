@@ -2,33 +2,40 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\CustomerDownPayments\CustomerDownPaymentAllocationWorkflowAction;
 use App\Actions\CustomerDownPayments\CustomerDownPaymentWorkflowAction;
 use App\Actions\CustomerDownPayments\IndexCustomerDownPaymentsAction;
+use App\Actions\CustomerDownPayments\IndexEligibleInvoicesAction;
 use App\Actions\CustomerDownPayments\SaveCustomerDownPaymentAction;
+use App\Http\Controllers\Concerns\GuardsBranchReferences;
 use App\Http\Controllers\Concerns\LoadsResourceRelations;
-use App\Http\Controllers\Concerns\ResolvesBranchScope;
-use App\Http\Controllers\Concerns\ResolvesCompanyScope;
+use App\Http\Requests\CustomerDownPayments\ApplyCustomerDownPaymentRequest;
 use App\Http\Requests\CustomerDownPayments\IndexCustomerDownPaymentRequest;
+use App\Http\Requests\CustomerDownPayments\IndexEligibleInvoiceRequest;
+use App\Http\Requests\CustomerDownPayments\ReverseCustomerDownPaymentAllocationRequest;
 use App\Http\Requests\CustomerDownPayments\StoreCustomerDownPaymentRequest;
 use App\Http\Requests\CustomerDownPayments\UpdateCustomerDownPaymentRequest;
 use App\Http\Requests\CustomerDownPayments\VoidCustomerDownPaymentRequest;
 use App\Http\Resources\CustomerDownPayments\CustomerDownPaymentCollection;
 use App\Http\Resources\CustomerDownPayments\CustomerDownPaymentResource;
+use App\Http\Resources\CustomerDownPayments\EligibleInvoiceResource;
 use App\Models\Customer;
 use App\Models\CustomerDownPayment;
+use App\Models\CustomerDownPaymentAllocation;
+use App\Models\CustomerInvoice;
 use App\Models\TaxGroup;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * Uang muka pelanggan (#2096). Dokumen perusahaan lain dijawab 403 `company.scope_forbidden`, cabang lain 404. Akun bank
- * tidak didaftarkan di `payloadReferences()` karena bagan akun dipakai bersama semua perusahaan.
+ * Uang muka pelanggan (#2096) dan pemakaiannya untuk faktur (#2097). Dokumen perusahaan lain dijawab 403
+ * `company.scope_forbidden`, cabang lain 404; begitu juga faktur di payload. Akun bank tidak didaftarkan di
+ * `payloadReferences()` karena bagan akun dipakai bersama semua perusahaan.
  */
 class CustomerDownPaymentController extends Controller
 {
+    use GuardsBranchReferences;
     use LoadsResourceRelations;
-    use ResolvesBranchScope;
-    use ResolvesCompanyScope;
 
     public function index(IndexCustomerDownPaymentRequest $request, IndexCustomerDownPaymentsAction $action): JsonResponse
     {
@@ -96,9 +103,60 @@ class CustomerDownPaymentController extends Controller
         );
     }
 
+    public function eligibleInvoices(
+        IndexEligibleInvoiceRequest $request,
+        CustomerDownPayment $customerDownPayment,
+        IndexEligibleInvoicesAction $action,
+    ): JsonResponse {
+        $this->abortUnlessBranchInScope($customerDownPayment->branch_id);
+
+        return EligibleInvoiceResource::collection($action->execute(
+            $customerDownPayment,
+            $this->resolveBranchScope(null),
+            $request->integer('per_page', 15),
+        ))->response();
+    }
+
+    public function storeAllocation(
+        ApplyCustomerDownPaymentRequest $request,
+        CustomerDownPayment $customerDownPayment,
+        CustomerDownPaymentAllocationWorkflowAction $workflow,
+    ): JsonResponse {
+        $this->abortUnlessBranchInScope($customerDownPayment->branch_id);
+
+        $workflow->apply(
+            $customerDownPayment,
+            $request->integer('customer_invoice_id'),
+            $request->validated('amount'),
+            $request->validated('application_date'),
+            $request->validated('notes'),
+            Auth::id(),
+        );
+
+        return $this->downPaymentResponse($customerDownPayment->refresh())->setStatusCode(201);
+    }
+
+    public function reverseAllocation(
+        ReverseCustomerDownPaymentAllocationRequest $request,
+        CustomerDownPayment $customerDownPayment,
+        CustomerDownPaymentAllocation $allocation,
+        CustomerDownPaymentAllocationWorkflowAction $workflow,
+    ): JsonResponse {
+        $this->abortUnlessBranchInScope($customerDownPayment->branch_id);
+
+        $workflow->reverse($customerDownPayment, $allocation, $request->validated('reason'), Auth::id());
+
+        return $this->downPaymentResponse($customerDownPayment->refresh());
+    }
+
     protected function resourceRelations(): array
     {
-        return CustomerDownPayment::RESOURCE_RELATIONS;
+        return [...CustomerDownPayment::RESOURCE_RELATIONS, ...CustomerDownPayment::ALLOCATION_RELATIONS];
+    }
+
+    protected function branchReferences(): array
+    {
+        return ['customer_invoice_id' => CustomerInvoice::class];
     }
 
     protected function payloadReferences(): array
@@ -106,6 +164,7 @@ class CustomerDownPaymentController extends Controller
         return [
             'customer_id' => Customer::class,
             'tax_group_id' => TaxGroup::class,
+            'customer_invoice_id' => CustomerInvoice::class,
         ];
     }
 

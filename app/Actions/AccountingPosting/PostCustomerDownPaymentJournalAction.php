@@ -2,9 +2,8 @@
 
 namespace App\Actions\AccountingPosting;
 
+use App\Actions\AccountingPosting\Concerns\ResolvesCustomerDownPaymentAccounts;
 use App\Actions\JournalEntries\CreateJournalEntryAction;
-use App\Exceptions\ApiErrorException;
-use App\Models\Account;
 use App\Models\CustomerDownPayment;
 use App\Models\JournalEntry;
 use App\Services\Currency\DocumentFxCalculator;
@@ -18,9 +17,7 @@ use Illuminate\Support\Facades\DB;
  */
 class PostCustomerDownPaymentJournalAction
 {
-    public const LIABILITY_ACCOUNT_SETTING = 'customer_down_payment_account_id';
-
-    public const LIABILITY_ACCOUNT_CODE = '21320';
+    use ResolvesCustomerDownPaymentAccounts;
 
     public function __construct(
         private readonly CreateJournalEntryAction $createJournalEntry,
@@ -46,15 +43,11 @@ class PostCustomerDownPaymentJournalAction
 
             $lines = [
                 $this->line($downPayment, $downPayment->bank_account_id, debit: bcadd($netBase, $taxBase, 2)),
-                $this->line($downPayment, $this->liabilityAccount($dpDate)->id, credit: $netBase),
+                $this->line($downPayment, $this->downPaymentLiabilityAccount($this->resolveControlAccount, $dpDate)->id, credit: $netBase),
             ];
 
             if (bccomp($taxBase, '0', 2) > 0) {
-                $taxAccount = $this->resolveControlAccount->resolveTaxAccount(
-                    $downPayment->taxRule?->account_id,
-                    'tax_ppn_output_default_account_id',
-                    $dpDate,
-                );
+                $taxAccount = $this->downPaymentVatAccount($this->resolveControlAccount, $downPayment, $dpDate);
                 $lines[] = $this->line($downPayment, $taxAccount->id, credit: $taxBase);
             }
 
@@ -75,30 +68,6 @@ class PostCustomerDownPaymentJournalAction
 
             return $journalEntry;
         });
-    }
-
-    /**
-     * Akun 21320 di COA yang berlaku pada tanggal uang muka, bukan COA hari ini. Pencarian per kode bisa menemukan akun
-     * buatan perusahaan yang kebetulan memakai kode itu, jadi tipenya diperiksa sebelum dipakai.
-     */
-    private function liabilityAccount(string $dpDate): Account
-    {
-        $account = $this->resolveControlAccount->resolveSettingAccount(
-            self::LIABILITY_ACCOUNT_SETTING,
-            self::LIABILITY_ACCOUNT_CODE,
-            $this->resolveControlAccount->resolveVersion($dpDate)->id,
-        );
-
-        if ($account->type !== 'liability') {
-            throw ApiErrorException::translated(
-                422,
-                'accounting.gl_setting_not_configured',
-                'accounting.gl_setting_not_configured',
-                ['setting' => self::LIABILITY_ACCOUNT_SETTING],
-            );
-        }
-
-        return $account;
     }
 
     /**

@@ -29,6 +29,7 @@ trait BuildsCustomerInvoiceReportQuery
         ?string $amountReceivedSql = null,
         ?string $creditNoteAmountSql = null,
         ?string $grandTotalSql = null,
+        ?string $downPaymentAppliedSql = null,
     ): Builder {
         $baseColumns = [
             'ci.id as customer_invoice_id',
@@ -38,6 +39,7 @@ trait BuildsCustomerInvoiceReportQuery
             $grandTotalSql !== null ? $grandTotalSql . ' as grand_total' : 'ci.grand_total',
             $amountReceivedSql !== null ? $amountReceivedSql . ' as amount_received' : 'ci.amount_received',
             $creditNoteAmountSql !== null ? $creditNoteAmountSql . ' as credit_note_amount' : 'ci.credit_note_amount',
+            $downPaymentAppliedSql !== null ? $downPaymentAppliedSql . ' as down_payment_applied' : 'ci.down_payment_applied',
             $amountDueSql !== null ? $amountDueSql . ' as amount_due' : 'ci.amount_due',
             'ci.status',
             'c.id as customer_id',
@@ -73,6 +75,7 @@ trait BuildsCustomerInvoiceReportQuery
             'grand_total' => 'decimal:2',
             'amount_received' => 'decimal:2',
             'credit_note_amount' => 'decimal:2',
+            'down_payment_applied' => 'decimal:2',
             'amount_due' => 'decimal:2',
         ];
     }
@@ -177,6 +180,7 @@ trait BuildsCustomerInvoiceReportQuery
             'grand_total',
             'amount_received',
             'credit_note_amount',
+            'down_payment_applied',
             'amount_due',
         ];
     }

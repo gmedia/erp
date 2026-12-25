@@ -962,7 +962,7 @@ Pemeriksaan `POST /api/users/{user}/two-factor/reset` berurutan: `user_not_found
 |---|---|---|---|
 | `document_attachment.not_found` | 404 | `GET`/`DELETE /api/journal-entries/{journal_entry}/attachment`, `GET`/`DELETE /api/customer-invoices/{customer_invoice}/attachment` | This document has no attachment. |
 
-## Uang muka pelanggan (#2096)
+## Uang muka pelanggan (#2096, #2097)
 
 | error_code | HTTP | Endpoint | Pesan (en) |
 |---|---|---|---|
@@ -971,7 +971,20 @@ Pemeriksaan `POST /api/users/{user}/two-factor/reset` berurutan: `user_not_found
 | `customer_down_payment.already_applied` | 422 | `POST /api/customer-down-payments/{customerDownPayment}/void` | This down payment has already been applied, so it cannot be voided. |
 | `customer_down_payment.tax_rule_not_effective` | 422 | `POST /api/customer-down-payments`, `PUT /api/customer-down-payments/{customerDownPayment}` | The selected tax group has no active output VAT rule on :date. |
 | `customer_down_payment.bank_account_invalid` | 422 | `POST /api/customer-down-payments`, `PUT /api/customer-down-payments/{customerDownPayment}`, `POST .../confirm` | The bank account must be an active cash or bank account without child accounts in the chart of accounts that applies on :date. |
+| `customer_down_payment.not_applicable` | 422 | `POST /api/customer-down-payments/{customerDownPayment}/allocations` | Only confirmed or partially applied down payments can be applied to an invoice. |
+| `customer_down_payment.foreign_currency_not_supported` | 422 | `POST /api/customer-down-payments/{customerDownPayment}/allocations` | Down payments in a foreign currency cannot be applied to invoices yet. |
+| `customer_down_payment.invoice_customer_mismatch` | 422 | `POST /api/customer-down-payments/{customerDownPayment}/allocations` | The invoice must belong to the same customer and company as the down payment. |
+| `customer_down_payment.invoice_currency_mismatch` | 422 | `POST /api/customer-down-payments/{customerDownPayment}/allocations` | The invoice must use the same currency as the down payment (:currency). |
+| `customer_down_payment.invoice_not_open` | 422 | `POST /api/customer-down-payments/{customerDownPayment}/allocations` | Down payments can only be applied to sent, partially paid, or overdue invoices. |
+| `customer_down_payment.application_date_invalid` | 422 | `POST /api/customer-down-payments/{customerDownPayment}/allocations` | The application date must be between :from and :to. |
+| `customer_down_payment.amount_exceeds_remaining` | 422 | `POST /api/customer-down-payments/{customerDownPayment}/allocations` | The amount exceeds the remaining down payment (:max). |
+| `customer_down_payment.amount_exceeds_invoice` | 422 | `POST /api/customer-down-payments/{customerDownPayment}/allocations` | The amount exceeds the outstanding invoice balance (:max). |
+| `customer_down_payment.invoice_vat_exceeded` | 422 | `POST /api/customer-down-payments/{customerDownPayment}/allocations` | This application would release :vat of VAT, but only :available of this invoice's VAT is still available. Apply a smaller amount or choose an invoice with enough VAT. |
+| `customer_down_payment.allocation_already_reversed` | 422 | `POST /api/customer-down-payments/{customerDownPayment}/allocations/{allocation}/reverse` | This down payment application has already been reversed. |
+| `customer_down_payment.clearing_account_missing` | 422 | `POST /api/customer-down-payments/{customerDownPayment}/allocations` | The invoice belongs to another branch, but the inter-branch clearing account :code is not in the chart of accounts that applies on :date. |
 
-Konfirmasi juga bisa dijawab `accounting.gl_setting_not_configured` bila akun `customer_down_payment_account_id` belum diatur, atau akun 21320 di COA yang berlaku bukan liabilitas.
+Pemakaian uang muka (#2097) hanya untuk rupiah: di mana selisih kurs uang muka valas dibukukan belum diputuskan. Faktur yang masih memakai uang muka tidak bisa dibatalkan: `PUT /api/customer-invoices/{customer_invoice}` menjawab 422 pada `status` tanpa `error_code`, seperti alokasi penerimaan dan nota kredit.
+
+Konfirmasi dan pemakaian juga bisa dijawab `accounting.gl_setting_not_configured` bila akun `customer_down_payment_account_id` belum diatur, atau akun 21320 di COA yang berlaku bukan liabilitas.
 
 Kunci pesan ada di `lang/{en,id}/customer_down_payments.json`.

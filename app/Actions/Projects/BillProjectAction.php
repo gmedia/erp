@@ -428,12 +428,12 @@ class BillProjectAction
             'subtotal' => $subtotal,
             'tax_amount' => $tax,
             'grand_total' => $grand,
-            'amount_due' => bcsub(bcsub($grand, (string) $invoice->amount_received, self::SCALE), (string) $invoice->credit_note_amount, self::SCALE),
             'exchange_rate' => '1.000000',
             'base_subtotal' => $subtotal,
             'base_tax_amount' => $tax,
             'base_grand_total' => $grand,
-        ])->save();
+        ]);
+        $invoice->forceFill(['amount_due' => $invoice->balance()])->save();
     }
 
     /**

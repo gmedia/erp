@@ -15,6 +15,7 @@ trait MapsCustomerInvoiceExportRow
             $this->numericValue($row->grand_total) ?? 0,
             $this->numericValue($row->amount_received) ?? 0,
             $this->numericValue($row->credit_note_amount) ?? 0,
+            $this->numericValue($row->down_payment_applied) ?? 0,
             $this->numericValue($row->amount_due) ?? 0,
             $row->status ?? '-',
         ];
@@ -31,6 +32,7 @@ trait MapsCustomerInvoiceExportRow
             'Grand Total',
             'Amount Received',
             'Credit Note Amount',
+            'Down Payment Applied',
             'Amount Due',
             'Status',
         ];

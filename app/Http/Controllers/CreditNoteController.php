@@ -143,19 +143,9 @@ class CreditNoteController extends Controller
                     }
 
                     // Hanya credit note applied yang mengurangi invoice; yang baru confirmed tidak.
-                    $creditNoteAmount = (float) $invoice->creditNotes()
-                        ->where('status', 'applied')
-                        ->sum('grand_total');
-                    $invoice->update([
-                        'credit_note_amount' => (string) $creditNoteAmount,
-                        'amount_due' => (string) (
-                            (float) $invoice->grand_total
-                            - (float) $invoice->amount_received
-                            - $creditNoteAmount
-                            - (float) $invoice->withholding_tax_amount
-                        ),
+                    $invoice->updateBalance([
+                        'credit_note_amount' => (string) $invoice->creditNotes()->where('status', 'applied')->sum('grand_total'),
                     ]);
-                    $invoice->updatePaymentStatus();
                 },
             ));
 

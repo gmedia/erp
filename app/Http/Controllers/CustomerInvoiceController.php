@@ -158,6 +158,11 @@ class CustomerInvoiceController extends Controller
                             ->exists(),
                         __('Customer invoice still has applied credit notes. Void them before cancelling.'),
                     ],
+                    [
+                        // Kolom pada baris yang sudah dikunci: pemakaian yang baru saja di-commit ikut terbaca.
+                        static fn (CustomerInvoice $invoice): bool => bccomp((string) $invoice->down_payment_applied, '0', 2) > 0,
+                        __('customer_down_payment.invoice_has_active_allocation'),
+                    ],
                 ],
                 reference: $customerInvoice->invoice_number,
                 label: 'Invoice',

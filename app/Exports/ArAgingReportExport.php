@@ -41,6 +41,7 @@ class ArAgingReportExport extends AbstractReportIndexExport implements WithHeadi
             'Grand Total',
             'Amount Received',
             'Credit Note Amount',
+            'Down Payment Applied',
             'Amount Due',
             'Current',
             '1-30 Days',

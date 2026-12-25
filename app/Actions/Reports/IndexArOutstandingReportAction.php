@@ -39,7 +39,7 @@ class IndexArOutstandingReportAction
 
         $this->applyBaseCustomerInvoiceFilters($request, $query);
 
-        return $this->buildReportSummary($query, ['grand_total', 'amount_received', 'credit_note_amount', 'amount_due']);
+        return $this->buildReportSummary($query, ['grand_total', 'amount_received', 'credit_note_amount', 'down_payment_applied', 'amount_due']);
     }
 
     protected function buildQuery(?int $companyId): Builder

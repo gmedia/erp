@@ -64,6 +64,7 @@ class IndexArAgingReportAction
             'grand_total',
             'amount_received',
             'credit_note_amount',
+            'down_payment_applied',
             'amount_due',
             'aging_current',
             'aging_1_30',
@@ -108,6 +109,9 @@ class IndexArAgingReportAction
             $isBase
                 ? $this->grandTotalBaseSql('ci', 'grand_total', 'base_grand_total', 'ci.exchange_rate')
                 : null,
+            $isBase
+                ? $this->scaleToBaseReportSql($this->historicalDownPaymentSql('ci', $asOfDate))
+                : $this->historicalDownPaymentSql('ci', $asOfDate),
         )
             // Draft/cancelled/void tidak ikut. Paid tetap tampil bila sisa historis
             // pada as_of > 0 (lunas setelah as_of); sisa 0 disaring di bawah.

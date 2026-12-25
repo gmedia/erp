@@ -28,6 +28,7 @@ trait FormatsInvoiceReportData
                 'grand_total' => (string) $this->grand_total,
                 'amount_received' => (string) $this->amount_received,
                 'credit_note_amount' => (string) $this->credit_note_amount,
+                'down_payment_applied' => (string) $this->down_payment_applied,
                 'amount_due' => (string) $this->amount_due,
             ],
         ];

@@ -56,6 +56,7 @@ class CustomerDownPaymentResource extends JsonResource
             'voided_by' => $downPayment->voider?->only(['id', 'name']),
             'voided_at' => $downPayment->voided_at?->toIso8601String(),
             'void_reason' => $downPayment->void_reason,
+            'allocations' => CustomerDownPaymentAllocationResource::collection($this->whenLoaded('allocations')),
         ];
     }
 }

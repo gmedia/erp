@@ -109,16 +109,10 @@ class SyncArReceiptAllocationsAction
                 ->whereHas('receipt', fn ($q) => $q->whereIn('status', self::POSTED_STATUSES))
                 ->selectRaw('COALESCE(SUM(withholding_amount), 0) as withheld')
                 ->value('withheld');
-            $amountDue = (float) $invoice->grand_total
-                - $totalReceived
-                - (float) $invoice->credit_note_amount
-                - (float) $withholdingTotal;
-            $invoice->update([
+            $invoice->updateBalance([
                 'amount_received' => (string) $totalReceived,
                 'withholding_tax_amount' => (string) $withholdingTotal,
-                'amount_due' => (string) $amountDue,
             ]);
-            $invoice->updatePaymentStatus();
         }
     }
 
@@ -237,7 +231,7 @@ class SyncArReceiptAllocationsAction
                 ->selectRaw('COALESCE(SUM(allocated_amount + discount_given + withholding_amount), 0) as settled')
                 ->value('settled');
 
-            $max = (float) $invoice->grand_total - (float) $postedOthers - (float) $invoice->credit_note_amount;
+            $max = (float) bcsub($invoice->balanceBeforeReceipts(), (string) $postedOthers, 2);
 
             if ($amount > $max + 0.00001) {
                 throw ValidationException::withMessages([

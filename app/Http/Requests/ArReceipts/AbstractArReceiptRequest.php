@@ -185,8 +185,6 @@ abstract class AbstractArReceiptRequest extends AuthorizedFormRequest
             ->selectRaw('COALESCE(SUM(allocated_amount + discount_given + withholding_amount), 0) as settled')
             ->value('settled');
 
-        return (float) $invoice->grand_total
-            - (float) $existingAllocated
-            - (float) $invoice->credit_note_amount;
+        return (float) bcsub($invoice->balanceBeforeReceipts(), (string) $existingAllocated, 2);
     }
 }
