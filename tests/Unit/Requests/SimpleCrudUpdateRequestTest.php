@@ -2,8 +2,9 @@
 
 use App\Http\Requests\SimpleCrudUpdateRequest;
 use App\Models\Department;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 
-uses()->group('requests');
+uses(RefreshDatabase::class)->group('requests');
 
 test('simple crud update request returns shared name rules', function () {
     $department = Department::factory()->create();

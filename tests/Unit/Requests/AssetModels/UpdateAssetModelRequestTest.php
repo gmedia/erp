@@ -3,9 +3,10 @@
 use App\Http\Requests\AssetModels\UpdateAssetModelRequest;
 use App\Models\AssetCategory;
 use App\Models\AssetModel;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Validator;
 
-uses()->group('asset-models');
+uses(RefreshDatabase::class)->group('asset-models');
 
 test('update request validation rules', function () {
     $assetModel = AssetModel::factory()->create();
