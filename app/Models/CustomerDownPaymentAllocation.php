@@ -24,6 +24,10 @@ use Illuminate\Support\Carbon;
  * @property string $amount
  * @property string $net_amount
  * @property string $tax_amount
+ * @property string|null $net_base_amount
+ * @property string|null $tax_base_amount
+ * @property string|null $ar_base_amount
+ * @property string|null $revenue_adjustment_base
  * @property string $status
  * @property int|null $journal_entry_id
  * @property Carbon|null $reversal_date
@@ -67,6 +71,10 @@ class CustomerDownPaymentAllocation extends Model
         'amount',
         'net_amount',
         'tax_amount',
+        'net_base_amount',
+        'tax_base_amount',
+        'ar_base_amount',
+        'revenue_adjustment_base',
         'status',
         'journal_entry_id',
         'reversal_date',
@@ -148,7 +156,15 @@ class CustomerDownPaymentAllocation extends Model
             ]),
             ...$this->dateCasts(['application_date', 'reversal_date']),
             ...$this->datetimeCasts(['reversed_at']),
-            ...$this->decimalCasts(['amount', 'net_amount', 'tax_amount']),
+            ...$this->decimalCasts([
+                'amount',
+                'net_amount',
+                'tax_amount',
+                'net_base_amount',
+                'tax_base_amount',
+                'ar_base_amount',
+                'revenue_adjustment_base',
+            ]),
         ];
     }
 }

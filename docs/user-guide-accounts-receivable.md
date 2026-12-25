@@ -375,9 +375,10 @@ Mutasi Pelanggan (disembunyikan secara bawaan bersama kolom Nota Kredit pada lap
 - **Konfirmasi uang muka** (tanggal uang muka): mendebit akun kas/bank (`11110` atau akun bank yang
   dipilih) sebesar total, mengkredit akun liabilitas kontrak `21320` sebesar nilai bersih, dan
   mengkredit akun PPN keluaran (`21300`) sebesar PPN bila ada grup pajak.
-- **Pemakaian ke faktur** (tanggal pemakaian): mendebit `21320` sebesar porsi bersih, mendebit `21300`
-  sebesar porsi PPN yang dilepas, dan mengkredit piutang usaha `11200` sebesar nilai yang dipakai.
-  Bila faktur berada di cabang lain, jurnal memakai akun kliring antarcabang `1999-IBC` per cabang.
+- **Pemakaian ke faktur** (tanggal pemakaian): mendebit `21320` sebesar nilai dasar porsi bersih uang muka,
+  mendebit `21300` sebesar nilai dasar porsi PPN yang dilepas, dan mengkredit piutang usaha `11200` sebesar
+  nilai yang dipakai (untuk mata uang asing, pada kurs historis faktur). Bila faktur berada di cabang lain,
+  jurnal memakai akun kliring antarcabang `1999-IBC` per cabang.
 - **Pembalikan pemakaian** (tanggal hari ini): membalik jurnal pemakaian, memulihkan sisa tagihan
   faktur dan sisa uang muka.
 - **Void** (tanggal hari ini): membalik jurnal konfirmasi uang muka.
@@ -392,11 +393,14 @@ pajak KMK bila tersedia. Saat uang muka dipakai, porsi PPN dilepas bersama porsi
 boleh melebihi PPN faktur yang masih tersedia. Bila grup pajak tidak punya aturan PPN keluaran aktif
 pada tanggal itu, simpan ditolak.
 
-### Batas mata uang asing
+### Mata uang asing
 
-Uang muka dalam mata uang selain IDR bisa dibuat, dikonfirmasi, dan di-void, tetapi **belum bisa
-dipakai ke faktur** karena selisih kurs belum didukung. Tombol **Pakai ke Faktur** tidak ditawarkan
-dan alasannya tampil di detail uang muka.
+Uang muka dalam mata uang asing bisa dipakai ke faktur dengan **mata uang yang sama** seperti uang muka
+IDR (faktur IDR hanya menerima uang muka IDR). Liabilitas kontrak `21320` dan PPN uang muka tetap dilepas
+pada kurs uang muka (pos nonmoneter, tidak direvaluasi), sedangkan piutang `11200` dikredit pada kurs
+historis faktur. Selisih kursnya menyesuaikan akun pendapatan faktur (sesuai ISAK 122 / PSAK 221): mendebet
+pendapatan bila nilai dasar piutang lebih besar, atau mengkredit pendapatan bila lebih kecil. Jurnal
+pembalikan pemakaian membalik juga baris penyesuaian pendapatan tersebut.
 
 ### Void dan pembalikan pemakaian
 

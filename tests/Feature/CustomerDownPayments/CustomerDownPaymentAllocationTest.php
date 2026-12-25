@@ -225,16 +225,21 @@ test('only a confirmed or partially applied down payment can be applied', functi
         ->assertJsonPath('error_code', 'customer_down_payment.not_applicable');
 })->with(['draft', 'fully_applied', 'void']);
 
-test('a foreign currency down payment is refused and nothing changes', function () {
+test('a foreign currency down payment applies to a same-currency invoice and adjusts revenue', function () {
     $downPayment = cdpConfirmed($this->branch, ['currency' => 'USD', 'exchange_rate' => '15500', 'amount' => '100.00']);
     $invoice = cdpInvoice($downPayment, '100.00', ['currency' => 'USD', 'exchange_rate' => '15800']);
-    $before = cdpState($downPayment, $invoice);
 
-    cdpApply($downPayment, $invoice, '50.00')
-        ->assertUnprocessable()
-        ->assertJsonPath('error_code', 'customer_down_payment.foreign_currency_not_supported');
+    cdpApply($downPayment, $invoice, '50.00')->assertCreated();
 
-    expect(cdpState($downPayment, $invoice))->toBe($before);
+    $allocation = cdpLastAllocation();
+    expect($allocation->net_base_amount)->toBe('775000.00')
+        ->and($allocation->ar_base_amount)->toBe('790000.00')
+        ->and($allocation->revenue_adjustment_base)->toBe('15000.00')
+        ->and($invoice->fresh()->only(['down_payment_applied', 'amount_due', 'status']))->toBe([
+            'down_payment_applied' => '50.00',
+            'amount_due' => '50.00',
+            'status' => 'partially_paid',
+        ]);
 });
 
 test('applying into a closed period is refused and changes nothing', function () {

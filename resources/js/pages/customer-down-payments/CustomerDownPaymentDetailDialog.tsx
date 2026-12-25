@@ -23,7 +23,6 @@ import {
     canReverseAllocation,
     CUSTOMER_DOWN_PAYMENT_ENDPOINT,
     CUSTOMER_DOWN_PAYMENT_QUERY_KEY,
-    isForeignCurrency,
     type CustomerDownPayment,
     type CustomerDownPaymentAllocation,
     type CustomerDownPaymentJournalRef,
@@ -103,11 +102,10 @@ export const CustomerDownPaymentDetailDialog = memo(
 
         const item = query.data;
         const actions = item
-            ? allowedDownPaymentActions(
-                  item.status,
-                  { edit: canEdit, delete: canDelete },
-                  item.currency,
-              )
+            ? allowedDownPaymentActions(item.status, {
+                  edit: canEdit,
+                  delete: canDelete,
+              })
             : [];
 
         return (
@@ -186,11 +184,6 @@ export const CustomerDownPaymentDetailDialog = memo(
                     errorMessage={t('page.customer_down_payments.load_error')}
                 >
                     {(detail) => {
-                        const foreign = isForeignCurrency(detail.currency);
-                        const showForeignNotice =
-                            foreign &&
-                            (detail.status === 'confirmed' ||
-                                detail.status === 'partially_applied');
                         const allocations = detail.allocations ?? [];
 
                         return (
@@ -412,17 +405,6 @@ export const CustomerDownPaymentDetailDialog = memo(
                                         )}
                                         value={detail.notes}
                                     />
-                                ) : null}
-
-                                {showForeignNotice ? (
-                                    <p
-                                        role="note"
-                                        className="rounded-md bg-warning-soft px-3 py-2 text-sm text-warning"
-                                    >
-                                        {t(
-                                            'customer_down_payment.foreign_currency_not_supported',
-                                        )}
-                                    </p>
                                 ) : null}
 
                                 <div className="space-y-2">

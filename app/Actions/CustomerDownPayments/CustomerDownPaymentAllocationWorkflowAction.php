@@ -9,7 +9,7 @@ use App\Exceptions\ApiErrorException;
 use App\Models\CustomerDownPayment;
 use App\Models\CustomerDownPaymentAllocation;
 use App\Models\CustomerInvoice;
-use App\Services\Currency\DocumentFxSnapshotService;
+use App\Services\Currency\DocumentFxCalculator;
 use App\Support\Accounting\BcMath;
 use App\Support\Database\TransactionRetrier;
 
@@ -34,6 +34,7 @@ class CustomerDownPaymentAllocationWorkflowAction
     public function __construct(
         private readonly PostCustomerDownPaymentAllocationJournalAction $postJournal,
         private readonly ReverseDocumentJournalAction $reverseJournal,
+        private readonly DocumentFxCalculator $fx,
     ) {}
 
     /**
@@ -62,6 +63,7 @@ class CustomerDownPaymentAllocationWorkflowAction
             $this->assertWithinBalances($locked, $invoice, $amount);
             [$netAmount, $taxAmount] = $this->splitAmount($locked, $amount);
             $this->assertWithinInvoiceVat($invoice, $taxAmount);
+            $baseAmounts = $this->splitBaseAmounts($locked, $invoice, $amount, $netAmount, $taxAmount, $applicationDate);
 
             $allocation = CustomerDownPaymentAllocation::query()->create([
                 'company_id' => $locked->company_id,
@@ -71,6 +73,7 @@ class CustomerDownPaymentAllocationWorkflowAction
                 'amount' => $amount,
                 'net_amount' => $netAmount,
                 'tax_amount' => $taxAmount,
+                ...$baseAmounts,
                 'notes' => $notes,
                 'created_by' => $userId,
             ]);
@@ -133,15 +136,6 @@ class CustomerDownPaymentAllocationWorkflowAction
     {
         if (! in_array($downPayment->status, self::APPLICABLE_STATUSES, true)) {
             throw ApiErrorException::translated(422, 'customer_down_payment.not_applicable', 'customer_down_payment.not_applicable');
-        }
-
-        // Selisih kurs saat uang muka valas dipakai belum diputuskan: pendapatan atau laba rugi kurs (#2097).
-        if (! DocumentFxSnapshotService::isBase($downPayment->currency)) {
-            throw ApiErrorException::translated(
-                422,
-                'customer_down_payment.foreign_currency_not_supported',
-                'customer_down_payment.foreign_currency_not_supported',
-            );
         }
 
         // Faktur lama tanpa `company_id` milik perusahaan default.
@@ -227,6 +221,85 @@ class CustomerDownPaymentAllocationWorkflowAction
         return bccomp($netAmount, $remainingNet, 2) > 0
             ? [$remainingNet, bcsub($amount, $remainingNet, 2)]
             : [$netAmount, $taxAmount];
+    }
+
+    /**
+     * Nilai dasar pemakaian (PSAK 221 / ISAK 122, #2104): liabilitas dan PPN uang muka dilepas pada nilai bawaan kurs
+     * uang muka, sedangkan piutang dikredit pada kurs historis faktur. Selisihnya disimpan sebagai penyesuai pendapatan.
+     * Untuk IDR seluruh nilai dasar sama dengan nilai transaksinya.
+     *
+     * @return array{net_base_amount: string, tax_base_amount: string, ar_base_amount: string, revenue_adjustment_base: string}
+     */
+    private function splitBaseAmounts(
+        CustomerDownPayment $downPayment,
+        CustomerInvoice $invoice,
+        string $amount,
+        string $netAmount,
+        string $taxAmount,
+        string $applicationDate,
+    ): array {
+        $dpRate = DocumentFxCalculator::validatedRateOrFail(
+            (string) $downPayment->exchange_rate,
+            strtoupper($downPayment->currency),
+            $applicationDate,
+        );
+        $invoiceRate = DocumentFxCalculator::validatedRateOrFail(
+            (string) $invoice->exchange_rate,
+            strtoupper($invoice->currency),
+            $applicationDate,
+        );
+
+        $dpNetBase = $this->fx->toBaseAmount((string) $downPayment->amount, $dpRate);
+        $dpTaxBase = $this->fx->toBaseAmount((string) $downPayment->tax_amount, $dpRate);
+
+        $remainingNetTx = (string) $downPayment->amount;
+        $remainingTaxTx = (string) $downPayment->tax_amount;
+        $remainingNetBase = $dpNetBase;
+        $remainingTaxBase = $dpTaxBase;
+
+        $active = $downPayment->allocations()->active()
+            ->get(['net_amount', 'tax_amount', 'net_base_amount', 'tax_base_amount']);
+        foreach ($active as $prior) {
+            $remainingNetTx = bcsub($remainingNetTx, (string) $prior->net_amount, 2);
+            $remainingTaxTx = bcsub($remainingTaxTx, (string) $prior->tax_amount, 2);
+            $remainingNetBase = bcsub($remainingNetBase, (string) ($prior->net_base_amount ?? $prior->net_amount), 2);
+            $remainingTaxBase = bcsub($remainingTaxBase, (string) ($prior->tax_base_amount ?? $prior->tax_amount), 2);
+        }
+
+        $remainingNetBase = bccomp($remainingNetBase, '0', 2) > 0 ? $remainingNetBase : '0.00';
+        $remainingTaxBase = bccomp($remainingTaxBase, '0', 2) > 0 ? $remainingTaxBase : '0.00';
+
+        $exhaustsDownPayment = bccomp($netAmount, $remainingNetTx, 2) === 0
+            && bccomp($taxAmount, $remainingTaxTx, 2) === 0;
+
+        if ($exhaustsDownPayment) {
+            $netBase = $remainingNetBase;
+            $taxBase = $remainingTaxBase;
+        } else {
+            $netBase = $this->proportionalPoolAmount($netAmount, (string) $downPayment->amount, $dpNetBase, $remainingNetBase);
+            $taxBase = $this->proportionalPoolAmount($taxAmount, (string) $downPayment->tax_amount, $dpTaxBase, $remainingTaxBase);
+        }
+
+        $arBase = $this->fx->toBaseAmount($amount, $invoiceRate);
+        $revenueAdjustment = bcsub($arBase, bcadd($netBase, $taxBase, 2), 2);
+
+        return [
+            'net_base_amount' => $netBase,
+            'tax_base_amount' => $taxBase,
+            'ar_base_amount' => $arBase,
+            'revenue_adjustment_base' => $revenueAdjustment,
+        ];
+    }
+
+    private function proportionalPoolAmount(string $part, string $whole, string $pool, string $remainingPool): string
+    {
+        if (bccomp($whole, '0', 2) <= 0 || bccomp($remainingPool, '0', 2) <= 0) {
+            return '0.00';
+        }
+
+        $share = BcMath::round(bcdiv(bcmul($part, $pool, 10), $whole, 10), 2);
+
+        return bccomp($share, $remainingPool, 2) > 0 ? $remainingPool : $share;
     }
 
     /**

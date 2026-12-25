@@ -972,7 +972,7 @@ Pemeriksaan `POST /api/users/{user}/two-factor/reset` berurutan: `user_not_found
 | `customer_down_payment.tax_rule_not_effective` | 422 | `POST /api/customer-down-payments`, `PUT /api/customer-down-payments/{customerDownPayment}` | The selected tax group has no active output VAT rule on :date. |
 | `customer_down_payment.bank_account_invalid` | 422 | `POST /api/customer-down-payments`, `PUT /api/customer-down-payments/{customerDownPayment}`, `POST .../confirm` | The bank account must be an active cash or bank account without child accounts in the chart of accounts that applies on :date. |
 | `customer_down_payment.not_applicable` | 422 | `POST /api/customer-down-payments/{customerDownPayment}/allocations` | Only confirmed or partially applied down payments can be applied to an invoice. |
-| `customer_down_payment.foreign_currency_not_supported` | 422 | `POST /api/customer-down-payments/{customerDownPayment}/allocations` | Down payments in a foreign currency cannot be applied to invoices yet. |
+| `customer_down_payment.revenue_account_missing` | 422 | `POST /api/customer-down-payments/{customerDownPayment}/allocations` | No revenue account is available for the down payment exchange difference. Check the invoice journal or the account of its first item. |
 | `customer_down_payment.invoice_customer_mismatch` | 422 | `POST /api/customer-down-payments/{customerDownPayment}/allocations` | The invoice must belong to the same customer and company as the down payment. |
 | `customer_down_payment.invoice_currency_mismatch` | 422 | `POST /api/customer-down-payments/{customerDownPayment}/allocations` | The invoice must use the same currency as the down payment (:currency). |
 | `customer_down_payment.invoice_not_open` | 422 | `POST /api/customer-down-payments/{customerDownPayment}/allocations` | Down payments can only be applied to sent, partially paid, or overdue invoices. |
@@ -983,7 +983,7 @@ Pemeriksaan `POST /api/users/{user}/two-factor/reset` berurutan: `user_not_found
 | `customer_down_payment.allocation_already_reversed` | 422 | `POST /api/customer-down-payments/{customerDownPayment}/allocations/{allocation}/reverse` | This down payment application has already been reversed. |
 | `customer_down_payment.clearing_account_missing` | 422 | `POST /api/customer-down-payments/{customerDownPayment}/allocations` | The invoice belongs to another branch, but the inter-branch clearing account :code is not in the chart of accounts that applies on :date. |
 
-Pemakaian uang muka (#2097) hanya untuk rupiah: di mana selisih kurs uang muka valas dibukukan belum diputuskan. Faktur yang masih memakai uang muka tidak bisa dibatalkan: `PUT /api/customer-invoices/{customer_invoice}` menjawab 422 pada `status` tanpa `error_code`, seperti alokasi penerimaan dan nota kredit.
+Pemakaian uang muka (#2097, #2104) hanya menerima faktur dengan mata uang yang sama. Untuk uang muka valas, selisih kurs antara nilai dasar uang muka dan nilai dasar piutang faktur menyesuaikan akun pendapatan faktur. Faktur yang masih memakai uang muka tidak bisa dibatalkan: `PUT /api/customer-invoices/{customer_invoice}` menjawab 422 pada `status` tanpa `error_code`, seperti alokasi penerimaan dan nota kredit.
 
 Konfirmasi dan pemakaian juga bisa dijawab `accounting.gl_setting_not_configured` bila akun `customer_down_payment_account_id` belum diatur, atau akun 21320 di COA yang berlaku bukan liabilitas.
 

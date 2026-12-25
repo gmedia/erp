@@ -6,7 +6,7 @@
     "customer_down_payment.bank_account_invalid": "The bank account must be an active cash or bank account without child accounts in the chart of accounts that applies on :date.",
     "customer_down_payment.amount_too_large": "The down payment amount is too large to post.",
     "customer_down_payment.not_applicable": "Only confirmed or partially applied down payments can be applied to an invoice.",
-    "customer_down_payment.foreign_currency_not_supported": "Down payments in a foreign currency cannot be applied to invoices yet.",
+    "customer_down_payment.revenue_account_missing": "No revenue account is available for the down payment exchange difference. Check the invoice journal or the account of its first item.",
     "customer_down_payment.invoice_customer_mismatch": "The invoice must belong to the same customer and company as the down payment.",
     "customer_down_payment.invoice_currency_mismatch": "The invoice must use the same currency as the down payment (:currency).",
     "customer_down_payment.invoice_not_open": "Down payments can only be applied to sent, partially paid, or overdue invoices.",
