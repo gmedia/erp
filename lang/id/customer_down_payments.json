@@ -1,0 +1,8 @@
+{
+    "customer_down_payment.not_draft": "Hanya uang muka berstatus draf yang bisa diubah, dikonfirmasi, atau dihapus.",
+    "customer_down_payment.not_confirmed": "Hanya uang muka yang sudah dikonfirmasi yang bisa di-void.",
+    "customer_down_payment.already_applied": "Uang muka ini sudah dipakai, jadi tidak bisa di-void.",
+    "customer_down_payment.tax_rule_not_effective": "Grup pajak yang dipilih tidak punya aturan PPN keluaran yang aktif pada :date.",
+    "customer_down_payment.bank_account_invalid": "Akun bank harus akun kas atau bank yang aktif dan tanpa akun turunan di bagan akun yang berlaku pada :date.",
+    "customer_down_payment.amount_too_large": "Nilai uang muka terlalu besar untuk dijurnal."
+}
