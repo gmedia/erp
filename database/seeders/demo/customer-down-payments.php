@@ -33,7 +33,11 @@ use Illuminate\Support\Facades\DB;
  */
 return new class extends Seeder
 {
-    private const CUSTOMER_NAME = 'PT Nusantara Karya Logistik';
+    private const CUSTOMER_NAME = 'PT Boga Prima Sentosa';
+
+    private const CUSTOMER_EMAIL = 'keuangan@bogaprima.example';
+
+    private const LEGACY_CUSTOMER_NAME = 'PT Nusantara Karya Logistik';
 
     private const TAX_GROUP_CODE = 'PPN-STD';
 
@@ -288,13 +292,30 @@ return new class extends Seeder
         Branch $branch,
         int $categoryId,
     ): Customer {
+        $existing = Customer::query()->where('name', self::CUSTOMER_NAME)->first();
+
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        $legacy = Customer::query()->where('name', self::LEGACY_CUSTOMER_NAME)->first();
+
+        if ($legacy !== null) {
+            $legacy->update([
+                'name' => self::CUSTOMER_NAME,
+                'email' => self::CUSTOMER_EMAIL,
+            ]);
+
+            return $legacy->refresh();
+        }
+
         return Customer::query()->firstOrCreate(
             ['name' => self::CUSTOMER_NAME],
             [
                 'company_id' => $company->id,
                 'branch_id' => $branch->id,
                 'category_id' => $categoryId,
-                'email' => 'keuangan@nusantara-karya.example',
+                'email' => self::CUSTOMER_EMAIL,
                 'phone' => '021-55501234',
                 'address' => 'Jl. Gatot Subroto No. 88, Jakarta Selatan',
                 'status' => 'active',

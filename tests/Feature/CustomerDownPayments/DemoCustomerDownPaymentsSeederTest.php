@@ -34,7 +34,7 @@ function demoCustomerDownPaymentSeeder(): Seeder
 
 function demoDownPaymentCustomer(): Customer
 {
-    return Customer::query()->where('name', 'PT Nusantara Karya Logistik')->sole();
+    return Customer::query()->where('name', 'PT Boga Prima Sentosa')->sole();
 }
 
 function demoPostedBalance(string $code): string
@@ -68,13 +68,15 @@ test('seeds every down payment status with a reversed application and realistic 
         ->with('allocations')
         ->get();
 
-    expect($downPayments->pluck('status')->unique()->sort()->values()->all())->toBe([
-        CustomerDownPayment::STATUS_CONFIRMED,
-        CustomerDownPayment::STATUS_DRAFT,
-        CustomerDownPayment::STATUS_FULLY_APPLIED,
-        CustomerDownPayment::STATUS_PARTIALLY_APPLIED,
-        CustomerDownPayment::STATUS_VOID,
-    ]);
+    expect($customer->status)->toBe('active')
+        ->and($customer->email)->toBe('keuangan@bogaprima.example')
+        ->and($downPayments->pluck('status')->unique()->sort()->values()->all())->toBe([
+            CustomerDownPayment::STATUS_CONFIRMED,
+            CustomerDownPayment::STATUS_DRAFT,
+            CustomerDownPayment::STATUS_FULLY_APPLIED,
+            CustomerDownPayment::STATUS_PARTIALLY_APPLIED,
+            CustomerDownPayment::STATUS_VOID,
+        ]);
 
     $draft = $downPayments->firstWhere('status', CustomerDownPayment::STATUS_DRAFT);
     $confirmed = $downPayments->firstWhere('status', CustomerDownPayment::STATUS_CONFIRMED);
@@ -128,6 +130,52 @@ test('seeds every down payment status with a reversed application and realistic 
 
     expect($source)->not->toMatch('/\b(sample|dummy|lorem|contoh|test)\b/i')
         ->and($source)->not->toMatch('/gmedia/i');
+});
+
+test('renames a legacy demo customer row and keeps its documents', function () {
+    $customer = demoDownPaymentCustomer();
+    $downPaymentIds = CustomerDownPayment::query()
+        ->where('customer_id', $customer->id)
+        ->orderBy('id')
+        ->pluck('id')
+        ->all();
+
+    $customer->update([
+        'name' => 'PT Nusantara Karya Logistik',
+        'email' => 'keuangan@nusantara-karya.example',
+    ]);
+
+    demoCustomerDownPaymentSeeder();
+
+    $renamed = Customer::query()->whereKey($customer->id)->sole();
+
+    expect($renamed->name)->toBe('PT Boga Prima Sentosa')
+        ->and($renamed->email)->toBe('keuangan@bogaprima.example')
+        ->and(Customer::query()->where('name', 'PT Nusantara Karya Logistik')->exists())->toBeFalse()
+        ->and(Customer::query()->where('name', 'PT Boga Prima Sentosa')->count())->toBe(1)
+        ->and(CustomerDownPayment::query()->where('customer_id', $customer->id)->orderBy('id')->pluck('id')->all())->toBe($downPaymentIds);
+});
+
+test('leaves a legacy demo customer row alone when both names exist', function () {
+    $customer = demoDownPaymentCustomer();
+    $legacy = Customer::query()->create([
+        'name' => 'PT Nusantara Karya Logistik',
+        'email' => 'keuangan@nusantara-karya.example',
+        'phone' => '021-55501234',
+        'address' => 'Jl. Gatot Subroto No. 88, Jakarta Selatan',
+        'branch_id' => $customer->branch_id,
+        'category_id' => $customer->category_id,
+        'status' => 'active',
+        'notes' => 'Pelanggan jasa distribusi dan pengiriman barang',
+    ]);
+
+    demoCustomerDownPaymentSeeder();
+
+    expect($customer->fresh()->name)->toBe('PT Boga Prima Sentosa')
+        ->and($legacy->fresh()->name)->toBe('PT Nusantara Karya Logistik')
+        ->and($legacy->fresh()->email)->toBe('keuangan@nusantara-karya.example')
+        ->and(Customer::query()->where('name', 'PT Boga Prima Sentosa')->count())->toBe(1)
+        ->and(Customer::query()->where('name', 'PT Nusantara Karya Logistik')->count())->toBe(1);
 });
 
 test('does nothing when run a second time', function () {
