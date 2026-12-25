@@ -22,7 +22,6 @@ use App\Http\Requests\ArReceipts\UpdateArReceiptRequest;
 use App\Http\Resources\ArReceipts\ArReceiptCollection;
 use App\Http\Resources\ArReceipts\ArReceiptResource;
 use App\Models\ArReceipt;
-use App\Models\ArReceiptAllocation;
 use App\Models\Customer;
 use App\Models\CustomerInvoice;
 use Illuminate\Database\Eloquent\Model;
@@ -203,20 +202,17 @@ class ArReceiptController extends Controller
         return (new ArReceiptResource($this->loadResourceRelations($arReceipt)))->response();
     }
 
-    public function destroy(ArReceipt $arReceipt): JsonResponse
+    public function destroy(ArReceipt $arReceipt, SyncArReceiptAllocationsAction $syncAllocations): JsonResponse
     {
         $this->abortUnlessBranchInScope($arReceipt->branch_id);
 
-        return $this->destroyDraftDocument($arReceipt, function () use ($arReceipt): void {
-            DB::transaction(function () use ($arReceipt): void {
-                /** @var ArReceiptAllocation $allocation */
-                foreach ($arReceipt->allocations()->get() as $allocation) {
-                    $invoice = CustomerInvoice::query()->whereKey($allocation->customer_invoice_id)->lockForUpdate()->firstOrFail();
-
-                    $newAmountReceived = (float) $invoice->amount_received - (float) $allocation->allocated_amount;
-                    $invoice->updateBalance(['amount_received' => (string) max(0, $newAmountReceived)]);
-                }
+        return $this->destroyDraftDocument($arReceipt, function () use ($arReceipt, $syncAllocations): void {
+            DB::transaction(function () use ($arReceipt, $syncAllocations): void {
+                $invoiceIds = $arReceipt->allocations()->pluck('customer_invoice_id')->all();
+                $arReceipt->allocations()->delete();
                 $arReceipt->delete();
+
+                $syncAllocations->refreshInvoices($invoiceIds);
             });
         });
     }

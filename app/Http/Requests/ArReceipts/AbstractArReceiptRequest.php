@@ -11,6 +11,7 @@ use App\Http\Requests\Concerns\ValidatesAllocationOverflow;
 use App\Http\Requests\Concerns\ValidatesDocumentExchangeRate;
 use App\Models\ArReceiptAllocation;
 use App\Models\CustomerInvoice;
+use App\Models\PostDatedCheckAllocation;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Support\Collection;
 
@@ -185,6 +186,15 @@ abstract class AbstractArReceiptRequest extends AuthorizedFormRequest
             ->selectRaw('COALESCE(SUM(allocated_amount + discount_given + withholding_amount), 0) as settled')
             ->value('settled');
 
-        return (float) bcsub($invoice->balanceBeforeReceipts(), (string) $existingAllocated, 2);
+        $checkAllocated = PostDatedCheckAllocation::query()
+            ->contributingAr()
+            ->where('customer_invoice_id', $invoice->id)
+            ->sum('allocated_amount');
+
+        return (float) bcsub(
+            bcsub($invoice->balanceBeforeReceipts(), (string) $existingAllocated, 2),
+            (string) $checkAllocated,
+            2,
+        );
     }
 }

@@ -7,6 +7,7 @@ use App\Actions\AccountingPosting\PostArReceiptJournalAction;
 use App\Actions\AgingDashboard\GetAgingDashboardDataAction;
 use App\Actions\ApPayments\SyncApPaymentAllocationsAction;
 use App\Actions\ArReceipts\SyncArReceiptAllocationsAction;
+use App\Models\PostDatedCheck;
 use Illuminate\Support\Carbon;
 
 /**
@@ -42,7 +43,8 @@ trait AgingReportBoundaries
 
     /**
      * Sisa AR per tanggal as_of: grand_total - credit note bertanggal <= as_of
-     * - pelunasan posted bertanggal <= as_of (alokasi + diskon) - uang muka yang dipakai per as_of.
+     * - pelunasan posted bertanggal <= as_of (alokasi + diskon terjurnal + PPh berslip)
+     * - giro mundur AR yang berlaku per as_of - uang muka yang dipakai per as_of.
      * Dipakai bersama oleh aging dan outstanding agar basis historisnya sama.
      * Tanggal berasal dari Carbon::toDateString(), aman disisipkan sebagai literal.
      */
@@ -98,7 +100,8 @@ trait AgingReportBoundaries
     }
 
     /**
-     * Pelunasan AR (alokasi + diskon) posted bertanggal <= as_of.
+     * Pelunasan AR historis per as_of: receipt posted (alokasi + diskon terjurnal + PPh berslip)
+     * ditambah alokasi giro mundur AR yang berlaku per as_of.
      */
     protected function historicalReceivedSql(string $invoiceAlias, string $asOfDate): string
     {
@@ -108,16 +111,44 @@ trait AgingReportBoundaries
 
         // Diskon hanya ikut bila jurnal receipt memuat baris akun diskon (#437). Data lama
         // yang diskonnya tersimpan tetapi tidak terjurnal tidak mengurangi sisa.
-        return 'COALESCE((SELECT SUM(ara.allocated_amount'
+        // PPh yang mengurangi AR di jurnal 11200 adalah alokasi berslip (lihat PostArReceiptJournalAction).
+        $receiptSql = 'COALESCE((SELECT SUM(ara.allocated_amount'
             . ' + CASE WHEN EXISTS (SELECT 1 FROM journal_entry_lines jel'
             . ' JOIN accounts acc ON acc.id = jel.account_id'
             . ' WHERE jel.journal_entry_id = arr.journal_entry_id'
-            . " AND acc.code = {$discountAccount}) THEN ara.discount_given ELSE 0 END)"
+            . " AND acc.code = {$discountAccount}) THEN ara.discount_given ELSE 0 END"
+            . ' + CASE WHEN ara.withholding_tax_slip_id IS NOT NULL THEN ara.withholding_amount ELSE 0 END)'
             . ' FROM ar_receipt_allocations ara'
             . ' JOIN ar_receipts arr ON arr.id = ara.ar_receipt_id'
             . " WHERE ara.customer_invoice_id = {$invoiceAlias}.id"
             . " AND arr.status IN ({$posted})"
             . " AND arr.receipt_date <= {$asOf}), 0)";
+
+        return '(' . $receiptSql . ' + ' . $this->historicalCheckReceivedSql($invoiceAlias, $asOfDate) . ')';
+    }
+
+    /**
+     * Alokasi giro mundur AR yang mengurangi 11200 per tanggal as_of.
+     * Aturan tanggal (kolom nyata post_dated_checks, sama dengan tanggal jurnal GL):
+     * dihitung sejak issue_date (tanggal jurnal tahap 1 Dr 11150 / Cr 11200 sekaligus tanggal
+     * amount_received faktur bertambah) sampai bounced_date (tanggal jurnal pembalik tahap 3),
+     * jadi inklusif issue_date <= as_of dan eksklusif bounced_date > as_of. Setor kliring
+     * (deposited_at) dan pencairan (cleared_date) tidak mengubah 11200 (11150 ke bank).
+     * Giro cancelled tidak pernah mengurangi 11200.
+     */
+    protected function historicalCheckReceivedSql(string $invoiceAlias, string $asOfDate): string
+    {
+        $asOf = "'" . Carbon::parse($asOfDate)->toDateString() . "'";
+        $direction = "'" . PostDatedCheck::DIRECTION_RECEIVABLE . "'";
+        $cancelled = "'" . PostDatedCheck::STATUS_CANCELLED . "'";
+
+        return 'COALESCE((SELECT SUM(pda.allocated_amount) FROM post_dated_check_allocations pda'
+            . ' JOIN post_dated_checks pdc ON pdc.id = pda.post_dated_check_id'
+            . " WHERE pda.customer_invoice_id = {$invoiceAlias}.id"
+            . " AND pdc.direction = {$direction}"
+            . " AND pdc.status <> {$cancelled}"
+            . " AND pdc.issue_date <= {$asOf}"
+            . " AND (pdc.bounced_date IS NULL OR pdc.bounced_date > {$asOf})), 0)";
     }
 
     /**
