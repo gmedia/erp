@@ -35,6 +35,7 @@ export function FinanceListPage<T>({
     onCreate,
     getExtraActionItems,
     showDirectionFilter = true,
+    hideCreateWhenForbidden = false,
 }: Readonly<{
     i18nPrefix: string;
     testIdPrefix: string;
@@ -49,6 +50,7 @@ export function FinanceListPage<T>({
     onCreate: () => void;
     getExtraActionItems: (item: T) => ReactNode[];
     showDirectionFilter?: boolean;
+    hideCreateWhenForbidden?: boolean;
 }>) {
     const { t } = useTranslation();
     const { table, query, filters, pagination, rows, setFilter, reset } = list;
@@ -85,6 +87,7 @@ export function FinanceListPage<T>({
                         onCreate={onCreate}
                         canCreate={canCreate}
                         showDirectionFilter={showDirectionFilter}
+                        hideCreateWhenForbidden={hideCreateWhenForbidden}
                     />
 
                     {query.isError ? (

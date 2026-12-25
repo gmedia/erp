@@ -80,6 +80,7 @@ export function FinanceListToolbar({
     onCreate,
     canCreate,
     showDirectionFilter = true,
+    hideCreateWhenForbidden = false,
 }: Readonly<{
     i18nPrefix: string;
     testIdPrefix: string;
@@ -93,6 +94,7 @@ export function FinanceListToolbar({
     onCreate: () => void;
     canCreate: boolean;
     showDirectionFilter?: boolean;
+    hideCreateWhenForbidden?: boolean;
 }>) {
     const { t } = useTranslation();
     const hasFilters =
@@ -173,16 +175,18 @@ export function FinanceListToolbar({
                 </Button>
             ) : null}
 
-            <Button
-                type="button"
-                className="ml-auto"
-                onClick={onCreate}
-                disabled={!canCreate}
-                data-testid={`${testIdPrefix}-create`}
-            >
-                <Plus className="size-3.5" />
-                {t(`${i18nPrefix}.create`)}
-            </Button>
+            {hideCreateWhenForbidden && !canCreate ? null : (
+                <Button
+                    type="button"
+                    className="ml-auto"
+                    onClick={onCreate}
+                    disabled={!canCreate}
+                    data-testid={`${testIdPrefix}-create`}
+                >
+                    <Plus className="size-3.5" />
+                    {t(`${i18nPrefix}.create`)}
+                </Button>
+            )}
         </div>
     );
 }

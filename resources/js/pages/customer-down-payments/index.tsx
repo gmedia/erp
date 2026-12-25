@@ -201,6 +201,7 @@ export default function CustomerDownPaymentsPage() {
                 statuses={CUSTOMER_DOWN_PAYMENT_STATUSES}
                 dateFilters={DATE_FILTERS}
                 showDirectionFilter={false}
+                hideCreateWhenForbidden
                 canCreate={canCreate}
                 onCreate={() => {
                     setEditItem(null);
