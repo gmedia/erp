@@ -47,6 +47,8 @@ use Illuminate\Support\Facades\DB;
  * @property numeric|null $base_grand_total
  * @property numeric $amount_received
  * @property numeric $credit_note_amount
+ * @property numeric $withholding_tax_amount
+ * @property numeric $down_payment_applied
  * @property numeric $amount_due
  * @property string $status
  * @property bool $is_opening_balance
@@ -149,6 +151,7 @@ class CustomerInvoice extends Model
         'amount_received',
         'credit_note_amount',
         'withholding_tax_amount',
+        'down_payment_applied',
         'amount_due',
         'status',
         'is_opening_balance',
@@ -160,6 +163,13 @@ class CustomerInvoice extends Model
         'sales_order_id',
         'delivery_order_id',
         'sales_order_milestone_id',
+    ];
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'down_payment_applied' => '0.00',
     ];
 
     /**
@@ -284,23 +294,63 @@ class CustomerInvoice extends Model
             return;
         }
 
-        $received = (float) $this->amount_received;
-        $creditNotes = (float) $this->credit_note_amount;
-        $withholdingTax = (float) $this->withholding_tax_amount;
-        $total = (float) $this->grand_total;
-        $totalSettled = $received + $creditNotes + $withholdingTax;
+        $total = $this->amountOf('grand_total');
+        $balance = $this->balance();
+        $settled = bcsub($total, $balance, 2);
 
         // Issue #375 (review #426 butir 5): status paid/partially_paid ikut turun bila settlement dibatalkan.
         // Invoice overdue tidak diturunkan di sini: overdue ditentukan oleh jatuh tempo, bukan settlement.
-        if ($total > 0 && $totalSettled >= $total) {
+        if (bccomp($total, '0', 2) > 0 && bccomp($balance, '0', 2) <= 0) {
             $this->update(['status' => 'paid']);
-        } elseif ($totalSettled > 0 && $totalSettled < $total) {
+        } elseif (bccomp($settled, '0', 2) > 0 && bccomp($balance, '0', 2) > 0) {
             $this->update(['status' => 'partially_paid']);
-        } elseif ($totalSettled <= 0 && in_array($this->status, ['partially_paid', 'paid'], true)) {
+        } elseif (bccomp($settled, '0', 2) <= 0 && in_array($this->status, ['partially_paid', 'paid'], true)) {
             // Giro mundur ditolak (#1585): invoice yang kembali belum terbayar menjadi overdue
             // bila sudah melewati jatuh tempo, selain itu kembali ke sent.
             $this->update(['status' => $this->isPastDue() ? 'overdue' : 'sent']);
         }
+    }
+
+    /**
+     * Menyimpan pengurang tagihan yang berubah, lalu menghitung ulang `amount_due` dan status pembayaran.
+     *
+     * @param  array<string, string>  $settlements  mis. `['credit_note_amount' => '1000.00']`
+     */
+    public function updateBalance(array $settlements): void
+    {
+        $this->fill($settlements);
+        $this->update(['amount_due' => $this->balance()]);
+        $this->updatePaymentStatus();
+    }
+
+    /**
+     * Sisa tagihan. Satu-satunya rumus sisa faktur pelanggan (#2097), bersama dua tahap di bawahnya; laporan per
+     * tanggal memakai AgingReportBoundaries. Bisa negatif bila pelunasan melebihi total.
+     */
+    public function balance(): string
+    {
+        return bcsub($this->balanceBeforeWithholding(), $this->amountOf('withholding_tax_amount'), 2);
+    }
+
+    /**
+     * Sisa tagihan tanpa PPh dipotong. Dipakai saat baris atau pajak faktur dihitung ulang, yang sejak dulu tidak
+     * mengurangi PPh dipotong; bedanya hanya terlihat pada faktur lama tanpa jurnal yang sudah dipotong PPh.
+     */
+    public function balanceBeforeWithholding(): string
+    {
+        return bcsub($this->balanceBeforeReceipts(), $this->amountOf('amount_received'), 2);
+    }
+
+    /**
+     * Batas total alokasi penerimaan AR (kas, diskon, dan PPh dipotong).
+     */
+    public function balanceBeforeReceipts(): string
+    {
+        return bcsub(
+            bcsub($this->amountOf('grand_total'), $this->amountOf('credit_note_amount'), 2),
+            $this->amountOf('down_payment_applied'),
+            2,
+        );
     }
 
     /**
@@ -309,14 +359,9 @@ class CustomerInvoice extends Model
      */
     public function outstandingAmountDue(): string
     {
-        $settled = bcadd(
-            bcadd((string) ($this->amount_received ?? '0'), (string) ($this->credit_note_amount ?? '0'), 2),
-            (string) ($this->withholding_tax_amount ?? '0'),
-            2,
-        );
-        $due = bcsub((string) $this->grand_total, $settled, 2);
+        $balance = $this->balance();
 
-        return bccomp($due, '0', 2) > 0 ? $due : '0.00';
+        return bccomp($balance, '0', 2) > 0 ? $balance : '0.00';
     }
 
     /**
@@ -358,9 +403,15 @@ class CustomerInvoice extends Model
                 'amount_received',
                 'credit_note_amount',
                 'withholding_tax_amount',
+                'down_payment_applied',
                 'amount_due',
             ]),
         ];
+    }
+
+    private function amountOf(string $column): string
+    {
+        return (string) ($this->getAttribute($column) ?? '0');
     }
 
     private function isPastDue(): bool

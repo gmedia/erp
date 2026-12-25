@@ -111,7 +111,7 @@ class SyncDocumentTaxLinesAction
 
             if ($document instanceof CustomerInvoice) {
                 $document->forceFill([
-                    'amount_due' => round($grandTotal - (float) $document->amount_received - (float) $document->credit_note_amount, 2),
+                    'amount_due' => $document->balanceBeforeWithholding(),
                 ]);
             }
 

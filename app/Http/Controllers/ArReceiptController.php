@@ -214,18 +214,7 @@ class ArReceiptController extends Controller
                     $invoice = $allocation->customerInvoice;
 
                     $newAmountReceived = (float) $invoice->amount_received - (float) $allocation->allocated_amount;
-                    $clampedAmount = max(0, $newAmountReceived);
-                    $withholdingTotal = (float) $invoice->withholding_tax_amount;
-                    $invoice->update([
-                        'amount_received' => (string) $clampedAmount,
-                        'amount_due' => (string) (
-                            (float) $invoice->grand_total
-                            - $clampedAmount
-                            - (float) $invoice->credit_note_amount
-                            - $withholdingTotal
-                        ),
-                    ]);
-                    $invoice->updatePaymentStatus();
+                    $invoice->updateBalance(['amount_received' => (string) max(0, $newAmountReceived)]);
                 }
                 $arReceipt->delete();
             });

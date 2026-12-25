@@ -67,18 +67,14 @@ class SyncCustomerInvoiceItemsAction
         $taxAmount = $this->calculateTaxAmount($normalized);
         $grandTotal = $this->calculateGrandTotal($normalized);
 
-        $amountReceived = (float) $customerInvoice->amount_received;
-        $creditNoteAmount = (float) $customerInvoice->credit_note_amount;
-        $amountDue = $grandTotal - $amountReceived - $creditNoteAmount;
-
-        $customerInvoice->update([
+        $customerInvoice->fill([
             'subtotal' => (string) $subtotal,
             'discount_amount' => (string) $discountAmount,
             'tax_amount' => (string) $taxAmount,
             'grand_total' => (string) $grandTotal,
-            'amount_due' => (string) $amountDue,
             ...$this->fxSnapshot($customerInvoice, $subtotal, $taxAmount, $grandTotal),
         ]);
+        $customerInvoice->update(['amount_due' => $customerInvoice->balanceBeforeWithholding()]);
 
         // Baris pajak belum ada, atau masih menunjuk baris yang baru saja dihapus (#1993, #2021).
         $this->syncTaxLines->execute($customerInvoice, $taxGroupId);

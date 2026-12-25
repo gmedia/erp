@@ -255,11 +255,9 @@ class PostDatedCheckService
                 $allocatedAmount = $row['allocated_amount'];
 
                 if ($document instanceof CustomerInvoice) {
-                    $document->forceFill([
+                    $document->updateBalance([
                         'amount_received' => bcadd((string) $document->amount_received, $allocatedAmount, 2),
-                        'amount_due' => bcsub((string) $document->amount_due, $allocatedAmount, 2),
-                    ])->save();
-                    $document->updatePaymentStatus();
+                    ]);
                 } else {
                     $document->forceFill([
                         'amount_paid' => bcadd((string) $document->amount_paid, $allocatedAmount, 2),
@@ -435,11 +433,9 @@ class PostDatedCheckService
                         continue;
                     }
 
-                    $invoice->forceFill([
+                    $invoice->updateBalance([
                         'amount_received' => bcsub((string) $invoice->amount_received, $allocatedAmount, 2),
-                        'amount_due' => bcadd((string) $invoice->amount_due, $allocatedAmount, 2),
-                    ])->save();
-                    $invoice->updatePaymentStatus();
+                    ]);
                 } else {
                     $bill = SupplierBill::query()
                         ->whereKey($allocation->supplier_bill_id)
