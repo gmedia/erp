@@ -373,9 +373,9 @@ test.describe('Issue #689: tabel laporan mobile 390px locale id', () => {
         await expect(indicator).toBeVisible();
         await expect(indicator).toHaveAttribute(
             'aria-label',
-            '3 kolom disembunyikan',
+            '4 kolom disembunyikan',
         );
-        await expect(indicator).toContainText('3');
+        await expect(indicator).toContainText('4');
 
         const box = await columnsButton.boundingBox();
         expect(box).not.toBeNull();
@@ -386,7 +386,7 @@ test.describe('Issue #689: tabel laporan mobile 390px locale id', () => {
         await page
             .getByRole('menuitemcheckbox', { name: 'grand_total' })
             .click();
-        await expect(indicator).toContainText('2 kolom disembunyikan');
+        await expect(indicator).toContainText('3 kolom disembunyikan');
         await page.keyboard.press('Escape');
     });
 
