@@ -6,6 +6,7 @@ use App\Actions\AccountingPosting\Concerns\ConvertsJournalLinesToBaseCurrency;
 use App\Actions\AccountingPosting\Concerns\PostsRealizedFxSettlement;
 use App\Actions\AccountingPosting\ResolveControlAccountAction;
 use App\Actions\AccountingPosting\ReverseDocumentJournalAction;
+use App\Actions\ArReceipts\SyncArReceiptAllocationsAction;
 use App\Actions\JournalEntries\CreateJournalEntryAction;
 use App\Domain\Company\CompanyScopeResolver;
 use App\Exceptions\ApiErrorException;
@@ -45,6 +46,7 @@ class PostDatedCheckService
         private readonly ResolveControlAccountAction $resolveControlAccount,
         private readonly ReverseDocumentJournalAction $reverseDocumentJournal,
         private readonly DocumentFxCalculator $fx,
+        private readonly SyncArReceiptAllocationsAction $syncArReceiptAllocations,
     ) {}
 
     /**
@@ -249,23 +251,26 @@ class PostDatedCheckService
                 'journal_entry_id' => $journal->id,
             ]);
 
+            $arInvoiceIds = [];
             foreach ($allocationRows as $row) {
                 /** @var CustomerInvoice|SupplierBill $document */
                 $document = $row['document'];
-                $allocatedAmount = $row['allocated_amount'];
 
                 if ($document instanceof CustomerInvoice) {
-                    $document->updateBalance([
-                        'amount_received' => bcadd((string) $document->amount_received, $allocatedAmount, 2),
-                    ]);
-                } else {
-                    $document->forceFill([
-                        'amount_paid' => bcadd((string) $document->amount_paid, $allocatedAmount, 2),
-                        'amount_due' => bcsub((string) $document->amount_due, $allocatedAmount, 2),
-                    ])->save();
-                    $document->updatePaymentStatus();
+                    $arInvoiceIds[] = (int) $document->id;
+
+                    continue;
                 }
+
+                $document->forceFill([
+                    'amount_paid' => bcadd((string) $document->amount_paid, $row['allocated_amount'], 2),
+                    'amount_due' => bcsub((string) $document->amount_due, $row['allocated_amount'], 2),
+                ])->save();
+                $document->updatePaymentStatus();
             }
+
+            // amount_received dihitung ulang dari posted receipt + giro aktif, bukan tambah inkremental.
+            $this->syncArReceiptAllocations->refreshInvoices($arInvoiceIds);
 
             return $this->loadForResponse($check->fresh());
         });
@@ -365,6 +370,10 @@ class PostDatedCheckService
                 'bank_account_id' => $bankAccountId,
             ]);
 
+            $this->syncArReceiptAllocations->refreshInvoices(
+                $locked->allocations()->whereNotNull('customer_invoice_id')->pluck('customer_invoice_id')
+            );
+
             return $this->loadForResponse($locked->fresh());
         });
     }
@@ -416,49 +425,46 @@ class PostDatedCheckService
                 'journal_entry_id' => $reversal->id,
             ]);
 
-            $allocations = PostDatedCheckAllocation::query()
-                ->where('post_dated_check_id', $locked->id)
-                ->get();
-
-            foreach ($allocations as $allocation) {
-                $allocatedAmount = bcadd((string) $allocation->allocated_amount, '0', 2);
-
-                if ($locked->direction === PostDatedCheck::DIRECTION_RECEIVABLE) {
-                    $invoice = CustomerInvoice::query()
-                        ->whereKey($allocation->customer_invoice_id)
-                        ->lockForUpdate()
-                        ->first();
-
-                    if ($invoice === null) {
-                        continue;
-                    }
-
-                    $invoice->updateBalance([
-                        'amount_received' => bcsub((string) $invoice->amount_received, $allocatedAmount, 2),
-                    ]);
-                } else {
-                    $bill = SupplierBill::query()
-                        ->whereKey($allocation->supplier_bill_id)
-                        ->lockForUpdate()
-                        ->first();
-
-                    if ($bill === null) {
-                        continue;
-                    }
-
-                    $bill->forceFill([
-                        'amount_paid' => bcsub((string) $bill->amount_paid, $allocatedAmount, 2),
-                        'amount_due' => bcadd((string) $bill->amount_due, $allocatedAmount, 2),
-                    ])->save();
-                    $bill->updatePaymentStatus();
-                }
-            }
-
             $locked->update([
                 'status' => PostDatedCheck::STATUS_BOUNCED,
                 'bounced_date' => $bouncedDate,
                 'bounce_reason' => $reason,
             ]);
+
+            $allocations = PostDatedCheckAllocation::query()
+                ->where('post_dated_check_id', $locked->id)
+                ->orderBy('id')
+                ->get();
+
+            $arInvoiceIds = [];
+            foreach ($allocations as $allocation) {
+                $allocatedAmount = bcadd((string) $allocation->allocated_amount, '0', 2);
+
+                if ($locked->direction === PostDatedCheck::DIRECTION_RECEIVABLE) {
+                    if ($allocation->customer_invoice_id !== null) {
+                        $arInvoiceIds[] = (int) $allocation->customer_invoice_id;
+                    }
+
+                    continue;
+                }
+
+                $bill = SupplierBill::query()
+                    ->whereKey($allocation->supplier_bill_id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($bill === null) {
+                    continue;
+                }
+
+                $bill->forceFill([
+                    'amount_paid' => bcsub((string) $bill->amount_paid, $allocatedAmount, 2),
+                    'amount_due' => bcadd((string) $bill->amount_due, $allocatedAmount, 2),
+                ])->save();
+                $bill->updatePaymentStatus();
+            }
+
+            $this->syncArReceiptAllocations->refreshInvoices($arInvoiceIds);
 
             return $this->loadForResponse($locked->fresh());
         });
@@ -581,7 +587,7 @@ class PostDatedCheckService
             : SupplierBill::query()->whereIn('id', $ids);
 
         /** @var EloquentCollection<int, CustomerInvoice|SupplierBill> $documents */
-        $documents = $query->lockForUpdate()->get()->keyBy('id');
+        $documents = $query->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
         if ($documents->count() !== count($ids)) {
             throw ApiErrorException::translated(422, 'post_dated_check.document_ineligible', 'post_dated_check.document_ineligible');

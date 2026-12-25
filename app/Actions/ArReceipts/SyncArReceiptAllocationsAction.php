@@ -8,6 +8,7 @@ use App\Actions\Concerns\SyncsWithholdingAllocations;
 use App\Models\ArReceipt;
 use App\Models\ArReceiptAllocation;
 use App\Models\CustomerInvoice;
+use App\Models\PostDatedCheckAllocation;
 use App\Models\WithholdingTaxSlip;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -84,25 +85,38 @@ class SyncArReceiptAllocationsAction
     }
 
     /**
-     * Recalculate amount_received/amount_due from POSTED receipts only.
-     * Draft, cancelled and void receipts never reduce an invoice's balance.
+     * Recalculate amount_received/amount_due from POSTED receipts plus active AR post-dated checks.
+     * Draft, cancelled and void receipts (and bounced/cancelled checks) never reduce an invoice's balance.
+     * Invoice rows are locked in ascending id order for consistent lock ordering across callers.
      *
      * @param  iterable<int, int|string>  $invoiceIds
      */
     public function refreshInvoices(iterable $invoiceIds): void
     {
-        foreach (collect($invoiceIds)->unique() as $invoiceId) {
+        $sortedIds = collect($invoiceIds)
+            ->map(fn (int|string $id): int => (int) $id)
+            ->filter(fn (int $id): bool => $id > 0)
+            ->unique()
+            ->sort()
+            ->values();
+
+        foreach ($sortedIds as $invoiceId) {
             $invoice = CustomerInvoice::where('id', $invoiceId)->lockForUpdate()->first();
             if (! $invoice) {
                 continue;
             }
 
             // Issue #437: diskon alokasi ikut mengurangi sisa invoice (settlement = kas + diskon).
-            $totalReceived = ArReceiptAllocation::query()
+            $receiptReceived = ArReceiptAllocation::query()
                 ->where('customer_invoice_id', $invoiceId)
                 ->whereHas('receipt', fn ($q) => $q->whereIn('status', self::POSTED_STATUSES))
                 ->selectRaw('COALESCE(SUM(allocated_amount + discount_given), 0) as settled')
                 ->value('settled');
+            $checkReceived = PostDatedCheckAllocation::query()
+                ->contributingAr()
+                ->where('customer_invoice_id', $invoiceId)
+                ->sum('allocated_amount');
+            $totalReceived = bcadd((string) $receiptReceived, (string) $checkReceived, 2);
             // T1A-PR5: kredit potong PPh posted ikut mengurangi sisa tagihan.
             $withholdingTotal = ArReceiptAllocation::query()
                 ->where('customer_invoice_id', $invoiceId)
@@ -110,7 +124,7 @@ class SyncArReceiptAllocationsAction
                 ->selectRaw('COALESCE(SUM(withholding_amount), 0) as withheld')
                 ->value('withheld');
             $invoice->updateBalance([
-                'amount_received' => (string) $totalReceived,
+                'amount_received' => $totalReceived,
                 'withholding_tax_amount' => (string) $withholdingTotal,
             ]);
         }
@@ -216,7 +230,8 @@ class SyncArReceiptAllocationsAction
             ->groupBy(fn (array $row) => (int) $row['customer_invoice_id'])
             ->map(fn ($rows) => $rows->sum(fn (array $row) => (float) $row['allocated_amount']
                 + (float) ($row['discount_given'] ?? 0)
-                + (float) ($row['withholding_amount'] ?? 0)));
+                + (float) ($row['withholding_amount'] ?? 0)))
+            ->sortKeys();
 
         foreach ($requested as $invoiceId => $amount) {
             $invoice = CustomerInvoice::where('id', $invoiceId)->lockForUpdate()->first();
@@ -230,8 +245,16 @@ class SyncArReceiptAllocationsAction
                 ->whereHas('receipt', fn ($q) => $q->whereIn('status', self::POSTED_STATUSES))
                 ->selectRaw('COALESCE(SUM(allocated_amount + discount_given + withholding_amount), 0) as settled')
                 ->value('settled');
+            $checkAllocated = PostDatedCheckAllocation::query()
+                ->contributingAr()
+                ->where('customer_invoice_id', $invoiceId)
+                ->sum('allocated_amount');
 
-            $max = (float) bcsub($invoice->balanceBeforeReceipts(), (string) $postedOthers, 2);
+            $max = (float) bcsub(
+                bcsub($invoice->balanceBeforeReceipts(), (string) $postedOthers, 2),
+                (string) $checkAllocated,
+                2,
+            );
 
             if ($amount > $max + 0.00001) {
                 throw ValidationException::withMessages([

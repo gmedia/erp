@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BuildsAttributeCasts;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -52,6 +53,21 @@ class PostDatedCheckAllocation extends Model
     public function supplierBill(): BelongsTo
     {
         return $this->belongsTo(SupplierBill::class);
+    }
+
+    /**
+     * Alokasi giro AR yang saat ini masih menjadi pelunasan faktur (giro belum bounced/cancelled).
+     *
+     * @param  Builder<PostDatedCheckAllocation>  $query
+     * @return Builder<PostDatedCheckAllocation>
+     */
+    public function scopeContributingAr(Builder $query): Builder
+    {
+        return $query
+            ->whereNotNull('customer_invoice_id')
+            ->whereHas('postDatedCheck', fn (Builder $q) => $q
+                ->where('direction', PostDatedCheck::DIRECTION_RECEIVABLE)
+                ->whereIn('status', PostDatedCheck::AR_SETTLED_STATUSES));
     }
 
     protected function casts(): array

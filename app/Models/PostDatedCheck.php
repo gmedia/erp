@@ -88,6 +88,18 @@ class PostDatedCheck extends Model
     public const STATUS_CANCELLED = 'cancelled';
 
     /**
+     * Status giro AR yang alokasinya mengurangi amount_received faktur: jurnal tahap 1
+     * sudah mengkredit 11200 dan belum dibalik (bukan bounced/cancelled).
+     *
+     * @var list<string>
+     */
+    public const AR_SETTLED_STATUSES = [
+        self::STATUS_RECEIVED,
+        self::STATUS_DEPOSITED,
+        self::STATUS_CLEARED,
+    ];
+
+    /**
      * @var list<string>
      */
     public const STATUSES = [
