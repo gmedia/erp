@@ -19,6 +19,7 @@ class CustomerStatementReportExport extends AbstractReportIndexExport implements
             'Grand Total',
             'Amount Received',
             'Credit Note Amount',
+            'Down Payment Applied',
             'Amount Due',
             'Status',
             'Running Balance',
@@ -34,6 +35,7 @@ class CustomerStatementReportExport extends AbstractReportIndexExport implements
             $this->numericValue($row->grand_total) ?? 0,
             $this->numericValue($row->amount_received) ?? 0,
             $this->numericValue($row->credit_note_amount) ?? 0,
+            $this->numericValue($row->down_payment_applied) ?? 0,
             $this->numericValue($row->amount_due) ?? 0,
             $row->status ?? '-',
             $this->numericValue($row->running_balance) ?? 0,
@@ -46,6 +48,7 @@ class CustomerStatementReportExport extends AbstractReportIndexExport implements
             'Grand Total',
             'Amount Received',
             'Credit Note Amount',
+            'Down Payment Applied',
             'Amount Due',
             'Running Balance',
         ];

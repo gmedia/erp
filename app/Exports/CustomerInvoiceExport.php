@@ -63,6 +63,9 @@ class CustomerInvoiceExport extends BaseExport implements WithColumnFormatting
             'Credit Note Amount' => fn (CustomerInvoice $invoice): mixed => $this->numericValue(
                 $invoice->credit_note_amount
             ),
+            'Down Payment Applied' => fn (CustomerInvoice $invoice): mixed => $this->numericValue(
+                $invoice->down_payment_applied
+            ),
             'Amount Due' => fn (CustomerInvoice $invoice): mixed => $this->numericValue($invoice->amount_due),
             'Notes' => fn (CustomerInvoice $invoice): mixed => $invoice->notes,
             'Created At' => fn (CustomerInvoice $invoice): mixed => $this->formatIso8601($invoice->created_at),
@@ -81,6 +84,7 @@ class CustomerInvoiceExport extends BaseExport implements WithColumnFormatting
             'Grand Total',
             'Amount Received',
             'Credit Note Amount',
+            'Down Payment Applied',
             'Amount Due',
         ];
     }

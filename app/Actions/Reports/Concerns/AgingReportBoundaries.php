@@ -42,15 +42,16 @@ trait AgingReportBoundaries
 
     /**
      * Sisa AR per tanggal as_of: grand_total - credit note bertanggal <= as_of
-     * - pelunasan posted bertanggal <= as_of (alokasi + diskon). Dipakai bersama
-     * oleh aging dan outstanding agar basis historisnya sama.
+     * - pelunasan posted bertanggal <= as_of (alokasi + diskon) - uang muka yang dipakai per as_of.
+     * Dipakai bersama oleh aging dan outstanding agar basis historisnya sama.
      * Tanggal berasal dari Carbon::toDateString(), aman disisipkan sebagai literal.
      */
     protected function historicalArDueSql(string $invoiceAlias, string $asOfDate): string
     {
         return "({$invoiceAlias}.grand_total"
             . ' - ' . $this->historicalCreditNoteSql($invoiceAlias, $asOfDate)
-            . ' - ' . $this->historicalReceivedSql($invoiceAlias, $asOfDate) . ')';
+            . ' - ' . $this->historicalReceivedSql($invoiceAlias, $asOfDate)
+            . ' - ' . $this->historicalDownPaymentSql($invoiceAlias, $asOfDate) . ')';
     }
 
     /**
@@ -64,7 +65,8 @@ trait AgingReportBoundaries
 
         return "({$grand}"
             . ' - ' . $this->scaleToBaseSql($this->historicalCreditNoteSql($invoiceAlias, $asOfDate), $rate)
-            . ' - ' . $this->scaleToBaseSql($this->historicalReceivedSql($invoiceAlias, $asOfDate), $rate) . ')';
+            . ' - ' . $this->scaleToBaseSql($this->historicalReceivedSql($invoiceAlias, $asOfDate), $rate)
+            . ' - ' . $this->scaleToBaseSql($this->historicalDownPaymentSql($invoiceAlias, $asOfDate), $rate) . ')';
     }
 
     /**
@@ -130,6 +132,20 @@ trait AgingReportBoundaries
             . " WHERE cn.customer_invoice_id = {$invoiceAlias}.id"
             . " AND cn.status = 'applied'"
             . " AND cn.credit_note_date <= {$asOf}), 0)";
+    }
+
+    /**
+     * Uang muka yang dipakai untuk faktur per as_of (#2097). Terhitung sejak tanggal pemakaian sampai sehari sebelum
+     * dibalik, sama dengan tanggal kedua jurnalnya, jadi sisanya tetap cocok dengan saldo 11200.
+     */
+    protected function historicalDownPaymentSql(string $invoiceAlias, string $asOfDate): string
+    {
+        $asOf = "'" . Carbon::parse($asOfDate)->toDateString() . "'";
+
+        return 'COALESCE((SELECT SUM(cda.amount) FROM customer_down_payment_allocations cda'
+            . " WHERE cda.customer_invoice_id = {$invoiceAlias}.id"
+            . " AND cda.application_date <= {$asOf}"
+            . " AND (cda.reversal_date IS NULL OR cda.reversal_date > {$asOf})), 0)";
     }
 
     /**

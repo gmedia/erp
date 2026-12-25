@@ -37,6 +37,7 @@ class ArOutstandingReportExport extends AbstractReportIndexExport implements Wit
             'Grand Total',
             'Amount Received',
             'Credit Note Amount',
+            'Down Payment Applied',
             'Amount Due',
         ];
     }

@@ -112,7 +112,7 @@ final class CustomFieldEntityLocator
         'customer_invoices' => [
             'subtotal', 'tax_amount', 'discount_amount', 'grand_total', 'exchange_rate',
             'base_subtotal', 'base_tax_amount', 'base_grand_total', 'amount_received',
-            'credit_note_amount', 'amount_due',
+            'credit_note_amount', 'down_payment_applied', 'amount_due',
         ],
         'supplier_bills' => [
             'subtotal', 'tax_amount', 'discount_amount', 'grand_total', 'exchange_rate',

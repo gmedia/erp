@@ -95,6 +95,7 @@ class IndexCustomerStatementReportAction
             'grand_total',
             'amount_received',
             'credit_note_amount',
+            'down_payment_applied',
             'amount_due',
         ];
     }

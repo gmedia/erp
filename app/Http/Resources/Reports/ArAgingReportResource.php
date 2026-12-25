@@ -15,6 +15,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * @property numeric-string|int|float $grand_total
  * @property numeric-string|int|float $amount_received
  * @property numeric-string|int|float $credit_note_amount
+ * @property numeric-string|int|float $down_payment_applied
  * @property numeric-string|int|float $amount_due
  * @property string $status
  * @property int $customer_id
