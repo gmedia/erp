@@ -3,8 +3,9 @@
 use App\Http\Requests\Employees\IndexEmployeeRequest;
 use App\Models\Department;
 use App\Models\Position;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 
-uses()->group('employees');
+uses(RefreshDatabase::class)->group('employees');
 
 describe('IndexEmployeeRequest', function () {
 
