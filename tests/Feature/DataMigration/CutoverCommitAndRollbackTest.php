@@ -1053,6 +1053,19 @@ describe('two-tier compensating rollback', function () {
         expect(Cache::lock('cutover:' . $world['company']->id, 10)->get())->toBeTrue();
     });
 
+    it('rejects the rollback with 422 while a migrated invoice has an active down payment', function () {
+        ['batches' => $batches] = ccrbCommittedCutover();
+        $invoice = CustomerInvoice::query()->where('invoice_number', 'INV-IDR-001')->firstOrFail();
+        $invoice->updateBalance(['down_payment_applied' => '1000.00']);
+
+        $response = postJson('/api/data-migration/rollback', ['batch_ulids' => ccrbUlids($batches)])
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'data_migration.rollback_downstream_activity');
+
+        expect(collect($response->json('data.blocking_records'))->firstWhere('number', 'INV-IDR-001')['reasons'])->toContain('down_payment_applied')
+            ->and($invoice->fresh()->status)->toBe('partially_paid');
+    });
+
     it('rejects the rollback with 422 when a fiscal period of the opening journals is now closed', function () {
         ['world' => $world, 'batches' => $batches] = ccrbCommittedCutover();
         $journalCount = JournalEntry::query()->count();

@@ -36,17 +36,6 @@ afterEach(function (): void {
     Carbon::setTestNow();
 });
 
-/**
- * @param  array<string, mixed>  $overrides
- */
-function cdpConfirmed(Branch $branch, array $overrides = []): CustomerDownPayment
-{
-    $ulid = postJson('/api/customer-down-payments', cdpPayload($branch, $overrides))->assertCreated()->json('data.ulid');
-    postJson("/api/customer-down-payments/{$ulid}/confirm")->assertOk();
-
-    return cdpFind($ulid);
-}
-
 function cdpUsdRate(string $rate, string $from, string $type = ExchangeRate::TYPE_COMMERCIAL_PSAK10): void
 {
     ExchangeRate::query()->create([

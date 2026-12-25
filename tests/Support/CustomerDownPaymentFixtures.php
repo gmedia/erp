@@ -1,20 +1,27 @@
 <?php
 
+use App\Actions\AccountingPosting\PostCustomerInvoiceJournalAction;
 use App\Models\Account;
 use App\Models\Branch;
 use App\Models\CoaVersion;
 use App\Models\Company;
 use App\Models\Customer;
 use App\Models\CustomerDownPayment;
+use App\Models\CustomerDownPaymentAllocation;
+use App\Models\CustomerInvoice;
+use App\Models\FiscalYear;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryLine;
 use App\Models\TaxGroup;
 use App\Models\TaxRule;
 use App\Models\User;
+use Illuminate\Testing\TestResponse;
 use Tests\Traits\CreatesBranchScopedUser;
 
+use function Pest\Laravel\postJson;
+
 /**
- * Fixture uang muka pelanggan (#2096). Pemanggil men-seed CoaSeeder (COA 2025 dan 2026) lebih dulu.
+ * Fixture uang muka pelanggan (#2096) dan pemakaiannya untuk faktur (#2097). Pemanggil men-seed CoaSeeder (COA 2025 dan 2026) lebih dulu.
  */
 const CDP_PERMISSIONS = [
     'customer_down_payment',
@@ -103,4 +110,90 @@ function cdpJournalLines(JournalEntry $journal): array
             $line->account->code => [(string) $line->debit, (string) $line->credit],
         ])
         ->all();
+}
+
+/**
+ * Uang muka yang dibuat dan dikonfirmasi lewat API, jadi jurnalnya ada.
+ *
+ * @param  array<string, mixed>  $overrides
+ */
+function cdpConfirmed(Branch $branch, array $overrides = []): CustomerDownPayment
+{
+    $ulid = postJson('/api/customer-down-payments', cdpPayload($branch, $overrides))->assertCreated()->json('data.ulid');
+    postJson("/api/customer-down-payments/{$ulid}/confirm")->assertOk();
+
+    return cdpFind($ulid);
+}
+
+/**
+ * Faktur terkirim milik pelanggan uang muka, dengan jurnal piutang sebesar grand total. PPN hanya ada di header.
+ *
+ * @param  array<string, mixed>  $overrides
+ */
+function cdpInvoice(CustomerDownPayment $downPayment, string $grandTotal, array $overrides = []): CustomerInvoice
+{
+    $invoice = CustomerInvoice::factory()->sent()->create([
+        'invoice_number' => 'INV-2026-' . fake()->unique()->numerify('######'),
+        'customer_id' => $downPayment->customer_id,
+        'branch_id' => $downPayment->branch_id,
+        'fiscal_year_id' => FiscalYear::query()->where('name', '2026')->value('id'),
+        'invoice_date' => '2026-06-11',
+        'due_date' => '2026-07-11',
+        'subtotal' => $grandTotal,
+        'tax_amount' => '0.00',
+        'discount_amount' => '0.00',
+        'grand_total' => $grandTotal,
+        'amount_received' => '0.00',
+        'amount_due' => $grandTotal,
+        ...$overrides,
+    ]);
+    $invoice->items()->create([
+        'account_id' => cdpAccount('41000')->id,
+        'description' => 'Jasa instalasi',
+        'quantity' => 1,
+        'unit_price' => $grandTotal,
+        'line_total' => $grandTotal,
+    ]);
+    app(PostCustomerInvoiceJournalAction::class)->execute($invoice->fresh());
+
+    return $invoice->fresh();
+}
+
+/**
+ * @param  array<string, mixed>  $overrides
+ */
+function cdpApply(CustomerDownPayment $downPayment, CustomerInvoice $invoice, string $amount, array $overrides = []): TestResponse
+{
+    return postJson("/api/customer-down-payments/{$downPayment->ulid}/allocations", [
+        'customer_invoice_id' => $invoice->id,
+        'amount' => $amount,
+        ...$overrides,
+    ]);
+}
+
+function cdpReverse(CustomerDownPaymentAllocation $allocation): TestResponse
+{
+    return postJson(
+        "/api/customer-down-payments/{$allocation->customerDownPayment->ulid}/allocations/{$allocation->ulid}/reverse",
+        ['reason' => 'Salah pilih faktur'],
+    );
+}
+
+/** Pemakaian terakhir yang tersimpan. */
+function cdpLastAllocation(): CustomerDownPaymentAllocation
+{
+    return CustomerDownPaymentAllocation::query()->latest('id')->firstOrFail();
+}
+
+/**
+ * Saldo akun (debit - kredit) dari jurnal terposting sampai $asOf.
+ */
+function cdpLedgerBalance(string $code, string $asOf, ?int $branchId = null): string
+{
+    $lines = JournalEntryLine::query()
+        ->whereHas('account', fn ($query) => $query->where('code', $code))
+        ->whereHas('journalEntry', fn ($query) => $query->where('status', 'posted')->whereDate('entry_date', '<=', $asOf))
+        ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId));
+
+    return bcsub((string) $lines->sum('debit'), (string) $lines->sum('credit'), 2);
 }
