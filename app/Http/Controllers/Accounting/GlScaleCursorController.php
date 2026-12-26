@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Accounting;
 
+use App\Domain\Company\CompanyScopeResolver;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Controller;
 use App\Support\Accounting\BookQueryScope;
@@ -11,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use stdClass;
 
 /**
  * API keyset cursor skala GL (T9C-PR1, #1685).
@@ -56,57 +58,6 @@ class GlScaleCursorController extends Controller
             ]);
         }
 
-        $query = DB::table('journal_entry_lines')
-            ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
-            ->where('journal_entries.status', 'posted')
-            ->tap(static fn ($inner) => CompanyQueryScope::applyColumn(
-                $inner,
-                'journal_entries.company_id',
-                $companyId,
-            ))
-            ->tap(static fn ($inner) => BookQueryScope::apply(
-                $inner,
-                'journal_entries.book_code',
-                $companyId,
-                $bookCode,
-            ))
-            ->when(
-                isset($validated['account_id']),
-                static fn ($inner) => $inner->where('journal_entry_lines.account_id', (int) $validated['account_id']),
-            )
-            ->when(
-                isset($validated['branch_id']),
-                static fn ($inner) => $inner->where('journal_entry_lines.branch_id', (int) $validated['branch_id']),
-            )
-            ->when(
-                isset($validated['start_date']),
-                static fn ($inner) => $inner->where('journal_entries.entry_date', '>=', $validated['start_date']),
-            )
-            ->when(
-                isset($validated['end_date']),
-                static fn ($inner) => $inner->where('journal_entries.entry_date', '<=', $validated['end_date']),
-            );
-
-        if ($cursorDate !== null && $cursorEntryId !== null && $cursorLineId !== null) {
-            $query->where(function ($outer) use ($cursorDate, $cursorEntryId, $cursorLineId): void {
-                $outer->where('journal_entries.entry_date', '>', $cursorDate)
-                    ->orWhere(function ($sameDate) use ($cursorDate, $cursorEntryId): void {
-                        $sameDate->where('journal_entries.entry_date', '=', $cursorDate)
-                            ->where('journal_entries.id', '>', $cursorEntryId);
-                    })
-                    ->orWhere(function ($sameEntry) use ($cursorDate, $cursorEntryId, $cursorLineId): void {
-                        $sameEntry->where('journal_entries.entry_date', '=', $cursorDate)
-                            ->where('journal_entries.id', '=', $cursorEntryId)
-                            ->where('journal_entry_lines.id', '>', $cursorLineId);
-                    });
-            });
-        }
-
-        $query
-            ->orderBy('journal_entries.entry_date')
-            ->orderBy('journal_entries.id')
-            ->orderBy('journal_entry_lines.id');
-
         $columns = [
             'journal_entry_lines.id as line_id',
             'journal_entry_lines.journal_entry_id as entry_id',
@@ -123,7 +74,8 @@ class GlScaleCursorController extends Controller
             'journal_entries.description',
         ];
 
-        $mapRow = static fn (object $row): array => [
+        /** @return array<string, mixed> */
+        $mapRow = static fn (stdClass $row): array => [
             'id' => (int) $row->line_id,
             'journal_entry_id' => (int) $row->entry_id,
             'entry_number' => $row->entry_number,
@@ -139,13 +91,88 @@ class GlScaleCursorController extends Controller
             'memo' => $row->memo,
         ];
 
-        $buildNextCursor = static fn (object $lastRow): array => [
+        /** @return array<string, int|string> */
+        $buildNextCursor = static fn (stdClass $lastRow): array => [
             'cursor_date' => (string) $lastRow->entry_date,
             'cursor_entry_id' => (int) $lastRow->entry_id,
             'cursor_line_id' => (int) $lastRow->line_id,
         ];
 
-        return $this->paginateKeyset($query, $perPage, $columns, $mapRow, $buildNextCursor);
+        // Pilih entry lebih dulu lewat subquery terurut + LIMIT pada indeks entry
+        // (menghindari filesort semua baris join sebelum LIMIT). Jendela entry diperbesar
+        // bila filter baris/cursor menyisakan kurang dari per_page baris dan jendela penuh,
+        // sehingga baris maupun has_more selalu identik dengan query referensi penuh.
+        $buildLinesQuery = fn (Builder $entriesSub): Builder => DB::table('journal_entry_lines')
+            ->joinSub(
+                $entriesSub,
+                'journal_entries',
+                'journal_entries.id',
+                '=',
+                'journal_entry_lines.journal_entry_id',
+            )
+            ->when(
+                isset($validated['account_id']),
+                static fn ($inner) => $inner->where('journal_entry_lines.account_id', (int) $validated['account_id']),
+            )
+            ->when(
+                isset($validated['branch_id']),
+                static fn ($inner) => $inner->where('journal_entry_lines.branch_id', (int) $validated['branch_id']),
+            )
+            ->when(
+                $cursorDate !== null && $cursorEntryId !== null && $cursorLineId !== null,
+                function ($inner) use ($cursorDate, $cursorEntryId, $cursorLineId): void {
+                    $inner->where(function ($outer) use ($cursorDate, $cursorEntryId, $cursorLineId): void {
+                        $outer->where('journal_entries.entry_date', '>', $cursorDate)
+                            ->orWhere(function ($sameDate) use ($cursorDate, $cursorEntryId): void {
+                                $sameDate->where('journal_entries.entry_date', '=', $cursorDate)
+                                    ->where('journal_entries.id', '>', $cursorEntryId);
+                            })
+                            ->orWhere(function ($sameEntry) use ($cursorDate, $cursorEntryId, $cursorLineId): void {
+                                $sameEntry->where('journal_entries.entry_date', '=', $cursorDate)
+                                    ->where('journal_entries.id', '=', $cursorEntryId)
+                                    ->where('journal_entry_lines.id', '>', $cursorLineId);
+                            });
+                    });
+                },
+            )
+            ->orderBy('journal_entries.entry_date')
+            ->orderBy('journal_entries.id')
+            ->orderBy('journal_entry_lines.id');
+
+        $entryLimit = max(2 * $perPage, $perPage + 10);
+
+        while (true) {
+            $entriesSub = $this->journalLinesEntriesSubquery($companyId, $bookCode, $validated, $cursorDate, $entryLimit);
+            $rows = $buildLinesQuery($entriesSub)->limit($perPage + 1)->get($columns);
+
+            if ($rows->count() > $perPage) {
+                $hasMore = true;
+                break;
+            }
+
+            $windowCount = (int) DB::query()->fromSub($entriesSub, 'journal_entry_window_count')->count();
+            if ($windowCount < $entryLimit) {
+                $hasMore = false;
+                break;
+            }
+
+            $entryLimit *= 4;
+        }
+
+        $rows = $rows->slice(0, $perPage)->values();
+
+        $data = $rows->map($mapRow)->values()->all();
+
+        $lastRow = $rows->last();
+
+        return response()->json([
+            'data' => $data,
+            'meta' => [
+                'per_page' => $perPage,
+                'has_more' => $hasMore,
+                'next_cursor' => $hasMore && $lastRow !== null ? $buildNextCursor($lastRow) : null,
+            ],
+        ]);
     }
 
     public function stockMovements(Request $request): JsonResponse
@@ -271,6 +298,81 @@ class GlScaleCursorController extends Controller
         ];
 
         return $this->paginateKeyset($query, $perPage, $columns, $mapRow, $buildNextCursor);
+    }
+
+    /**
+     * Subquery entry terurut `(entry_date, id)` dengan `LIMIT $entryLimit`.
+     * Untuk perusahaan default, `company_id = ? OR company_id IS NULL` dipecah menjadi dua
+     * cabang indeks terurut lalu UNION ALL + limit jendela agar predikat `OR company_id IS NULL`
+     * tidak memicu full filesort atas seluruh jurnal, namun tetap mempertahankan semantik
+     * `CompanyQueryScope` (baris `company_id IS NULL` hanya ikut untuk perusahaan default).
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function journalLinesEntriesSubquery(
+        ?int $companyId,
+        string $bookCode,
+        array $validated,
+        ?string $cursorDate,
+        int $entryLimit,
+    ): Builder {
+        $entryColumns = ['id', 'entry_date', 'entry_number', 'status', 'book_code', 'description'];
+
+        $applyEntryFilters = static function (Builder $query) use ($companyId, $bookCode, $validated, $cursorDate): void {
+            $query->where('journal_entries.status', 'posted')
+                ->tap(static fn ($inner) => BookQueryScope::apply($inner, 'journal_entries.book_code', $companyId, $bookCode))
+                ->when(
+                    isset($validated['start_date']),
+                    static fn ($inner) => $inner->where('journal_entries.entry_date', '>=', $validated['start_date']),
+                )
+                ->when(
+                    isset($validated['end_date']),
+                    static fn ($inner) => $inner->where('journal_entries.entry_date', '<=', $validated['end_date']),
+                )
+                ->when(
+                    $cursorDate !== null,
+                    static fn ($inner) => $inner->where('journal_entries.entry_date', '>=', $cursorDate),
+                );
+        };
+
+        $isDefaultCompany = $companyId !== null
+            && $companyId === app(CompanyScopeResolver::class)->defaultCompanyId();
+
+        if ($companyId === null || ! $isDefaultCompany) {
+            $query = DB::table('journal_entries');
+            $applyEntryFilters($query);
+
+            if ($companyId !== null) {
+                $query->where('journal_entries.company_id', $companyId);
+            }
+
+            return $query->select($entryColumns)
+                ->orderBy('entry_date')
+                ->orderBy('id')
+                ->limit($entryLimit);
+        }
+
+        $owned = DB::table('journal_entries');
+        $applyEntryFilters($owned);
+        $owned->where('journal_entries.company_id', $companyId)
+            ->select($entryColumns)
+            ->orderBy('entry_date')
+            ->orderBy('id')
+            ->limit($entryLimit);
+
+        $legacyNull = DB::table('journal_entries');
+        $applyEntryFilters($legacyNull);
+        $legacyNull->whereNull('journal_entries.company_id')
+            ->select($entryColumns)
+            ->orderBy('entry_date')
+            ->orderBy('id')
+            ->limit($entryLimit);
+
+        return DB::query()->fromSub($owned->unionAll($legacyNull), 'company_entry_union')
+            ->select($entryColumns)
+            ->orderBy('entry_date')
+            ->orderBy('id')
+            ->limit($entryLimit);
     }
 
     private function resolvePerPage(Request $request): int

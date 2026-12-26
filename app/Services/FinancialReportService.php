@@ -13,7 +13,6 @@ use App\Support\Accounting\BookQueryScope;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use stdClass;
@@ -131,17 +130,20 @@ class FinancialReportService
      */
     public function getCashNetChange(int $fiscalYearId, ?int $branchId = null, ?int $companyId = null, string $bookCode = 'STATUTORY'): float
     {
-        $balance = JournalEntryLine::query()
-            ->toBase()
-            ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
-            ->join('accounts as line_accounts', 'line_accounts.id', '=', 'journal_entry_lines.account_id')
-            ->where('journal_entries.fiscal_year_id', $fiscalYearId)
-            ->where('journal_entries.status', 'posted')
-            ->where('line_accounts.is_cash_flow', true)
+        $cashAccountIds = $this->cashAccountIds();
+
+        if ($cashAccountIds === []) {
+            return 0.0;
+        }
+
+        // Derived table id jurnal terfilter memakai indeks (fy, status)/(company, book, fy, status)
+        // sehingga MariaDB tidak full-scan journal_entries akibat predikat OR opening balance.
+        $entriesSub = $this->postedFiscalYearEntryIdsQuery($fiscalYearId, $companyId, $bookCode, true);
+
+        $balance = DB::table('journal_entry_lines')
+            ->joinSub($entriesSub, 'filtered_entries', 'filtered_entries.id', '=', 'journal_entry_lines.journal_entry_id')
+            ->whereIn('journal_entry_lines.account_id', $cashAccountIds)
             ->when($branchId !== null, fn ($q) => $q->where('journal_entry_lines.branch_id', $branchId))
-            ->tap(fn ($q) => CompanyQueryScope::applyColumn($q, 'journal_entries.company_id', $companyId))
-            ->tap(fn ($q) => BookQueryScope::apply($q, 'journal_entries.book_code', $companyId, $bookCode))
-            ->tap(fn ($query) => $this->excludeOpeningBalanceEntries($query))
             ->selectRaw('COALESCE(SUM(journal_entry_lines.debit - journal_entry_lines.credit), 0) as balance')
             ->value('balance');
 
@@ -157,13 +159,15 @@ class FinancialReportService
     public function getOpeningCashBalance(int $fiscalYearId, ?int $branchId = null, ?int $companyId = null, string $bookCode = 'STATUTORY'): float
     {
         $fiscalYear = FiscalYear::findOrFail($fiscalYearId);
+        $cashAccountIds = $this->cashAccountIds();
+
+        if ($cashAccountIds === []) {
+            return 0.0;
+        }
 
         // Lintas versi COA: jurnal tahun lalu memakai akun versi lama, jadi akun
         // kas dikenali dari flag is_cash_flow di versi mana pun, bukan versi terpilih.
-        $balance = JournalEntryLine::query()
-            ->toBase()
-            ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
-            ->join('accounts as line_accounts', 'line_accounts.id', '=', 'journal_entry_lines.account_id')
+        $entriesSub = DB::table('journal_entries')
             ->where('journal_entries.status', 'posted')
             ->where(function ($query) use ($fiscalYear, $fiscalYearId): void {
                 $query->where('journal_entries.entry_date', '<', $fiscalYear->start_date->toDateString())
@@ -182,10 +186,14 @@ class FinancialReportService
                             });
                     });
             })
-            ->where('line_accounts.is_cash_flow', true)
-            ->when($branchId !== null, fn ($q) => $q->where('journal_entry_lines.branch_id', $branchId))
             ->tap(fn ($q) => CompanyQueryScope::applyColumn($q, 'journal_entries.company_id', $companyId))
             ->tap(fn ($q) => BookQueryScope::apply($q, 'journal_entries.book_code', $companyId, $bookCode))
+            ->select('journal_entries.id');
+
+        $balance = DB::table('journal_entry_lines')
+            ->joinSub($entriesSub, 'opening_entries', 'opening_entries.id', '=', 'journal_entry_lines.journal_entry_id')
+            ->whereIn('journal_entry_lines.account_id', $cashAccountIds)
+            ->when($branchId !== null, fn ($q) => $q->where('journal_entry_lines.branch_id', $branchId))
             ->selectRaw('COALESCE(SUM(journal_entry_lines.debit - journal_entry_lines.credit), 0) as balance')
             ->value('balance');
 
@@ -210,58 +218,73 @@ class FinancialReportService
      */
     public function getCashFlowActivityTotals(int $fiscalYearId, ?int $branchId = null, ?int $companyId = null, string $bookCode = 'STATUTORY'): array
     {
-        $totals = ['operating' => 0.0, 'investing' => 0.0, 'financing' => 0.0];
         $disposalAccountIds = $this->assetDisposalAccountIds();
+        $accounts = DB::table('accounts')->get(['id', 'type', 'sub_type', 'is_cash_flow']);
 
-        // Himpunan jurnal sama dengan net_change (tanpa filter versi COA pada baris
-        // lawan), agar jumlah aktivitas selalu sama dengan perubahan kas.
-        // Query builder (bukan model) agar tipe baris jelas dan atribut `type`
-        // pada JournalEntryLine yang di-override accessor tidak ikut terbaca.
-        $lines = JournalEntryLine::query()
-            ->toBase()
-            ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
-            ->join('accounts as line_accounts', 'line_accounts.id', '=', 'journal_entry_lines.account_id')
-            ->where('journal_entries.fiscal_year_id', $fiscalYearId)
-            ->where('journal_entries.status', 'posted')
-            ->when($branchId !== null, fn ($q) => $q->where('journal_entry_lines.branch_id', $branchId))
-            ->tap(fn ($q) => CompanyQueryScope::applyColumn($q, 'journal_entries.company_id', $companyId))
-            ->tap(fn ($q) => BookQueryScope::apply($q, 'journal_entries.book_code', $companyId, $bookCode))
-            ->tap(fn ($query) => $this->excludeOpeningBalanceEntries($query))
-            ->get([
-                'journal_entry_lines.journal_entry_id',
-                'journal_entry_lines.debit',
-                'journal_entry_lines.credit',
-                'line_accounts.is_cash_flow',
-                'line_accounts.id as account_id',
-                'line_accounts.type as account_type',
-                'line_accounts.sub_type as account_sub_type',
-            ]);
+        $cashIds = [];
+        $nonCashIds = [];
+        $investingIds = [];
+        $financingIds = [];
+        $operatingIds = [];
 
-        foreach ($lines->groupBy('journal_entry_id') as $journalLines) {
-            $hasCashLine = $journalLines->contains(fn (object $line): bool => (bool) $line->is_cash_flow);
-            if (! $hasCashLine) {
+        foreach ($accounts as $account) {
+            $accountId = (int) $account->id;
+            if ((bool) $account->is_cash_flow) {
+                $cashIds[] = $accountId;
+
                 continue;
             }
 
-            $counterLines = $journalLines->reject(fn (object $line): bool => (bool) $line->is_cash_flow);
+            $nonCashIds[] = $accountId;
+            $type = $account->type !== null ? (string) $account->type : null;
+            $subType = $account->sub_type !== null ? (string) $account->sub_type : null;
+            $activity = in_array($accountId, $disposalAccountIds, true)
+                ? 'investing'
+                : $this->classifyCashFlowActivity($type, $subType);
 
-            foreach ($counterLines as $counter) {
-                $contribution = (float) $counter->credit - (float) $counter->debit;
-                if ($contribution === 0.0) {
-                    continue;
-                }
-
-                $activity = in_array((int) $counter->account_id, $disposalAccountIds, true)
-                    ? 'investing'
-                    : $this->classifyCashFlowActivity($counter->account_type, $counter->account_sub_type);
-                $totals[$activity] += $contribution;
+            if ($activity === 'investing') {
+                $investingIds[] = $accountId;
+            } elseif ($activity === 'financing') {
+                $financingIds[] = $accountId;
+            } else {
+                $operatingIds[] = $accountId;
             }
         }
 
+        if ($cashIds === [] || $nonCashIds === []) {
+            return ['operating' => 0.0, 'investing' => 0.0, 'financing' => 0.0];
+        }
+
+        // Himpunan jurnal sama dengan net_change (tanpa filter versi COA pada baris
+        // lawan), agar jumlah aktivitas selalu sama dengan perubahan kas. Hanya jurnal
+        // yang punya baris kas (pada filter cabang yang sama bila ada) yang dihitung;
+        // kontribusi baris lawan non-kas (credit - debit) dijumlahkan di SQL.
+        $cashEntryIdsSub = DB::table('journal_entry_lines')
+            ->joinSub(
+                $this->postedFiscalYearEntryIdsQuery($fiscalYearId, $companyId, $bookCode, true),
+                'je_cash',
+                'je_cash.id',
+                '=',
+                'journal_entry_lines.journal_entry_id',
+            )
+            ->whereIn('journal_entry_lines.account_id', $cashIds)
+            ->when($branchId !== null, fn ($q) => $q->where('journal_entry_lines.branch_id', $branchId))
+            ->groupBy('journal_entry_lines.journal_entry_id')
+            ->select('journal_entry_lines.journal_entry_id');
+
+        $row = DB::table('journal_entry_lines')
+            ->joinSub($cashEntryIdsSub, 'cash_entries', 'cash_entries.journal_entry_id', '=', 'journal_entry_lines.journal_entry_id')
+            ->whereIn('journal_entry_lines.account_id', $nonCashIds)
+            ->when($branchId !== null, fn ($q) => $q->where('journal_entry_lines.branch_id', $branchId))
+            ->selectRaw($this->cashFlowContributionSumSql($operatingIds) . ' as operating_sum')
+            ->selectRaw($this->cashFlowContributionSumSql($investingIds) . ' as investing_sum')
+            ->selectRaw($this->cashFlowContributionSumSql($financingIds) . ' as financing_sum')
+            ->first();
+
         return [
-            'operating' => round($totals['operating'], 2),
-            'investing' => round($totals['investing'], 2),
-            'financing' => round($totals['financing'], 2),
+            'operating' => round((float) ($row->operating_sum ?? 0), 2),
+            'investing' => round((float) ($row->investing_sum ?? 0), 2),
+            'financing' => round((float) ($row->financing_sum ?? 0), 2),
         ];
     }
 
@@ -279,39 +302,34 @@ class FinancialReportService
             return [];
         }
 
-        // PHP-side month bucketing keeps query cross-DB safe (avoids MariaDB-only MONTH()).
-        /** @var Collection<int, object{entry_date: string, account_type: string, debit: string, credit: string}> */
-        $rows = JournalEntryLine::query()
-            ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
-            ->join('accounts', 'accounts.id', '=', 'journal_entry_lines.account_id')
+        // Agregasi per bulan di SQL: hanya 12 baris agregat yang dikembalikan, bukan
+        // ratusan ribu model baris jurnal yang di-bucket di PHP.
+        $entriesSub = DB::table('journal_entries')
             ->where('journal_entries.fiscal_year_id', $fiscalYearId)
             ->where('journal_entries.status', 'posted')
+            ->tap(fn ($query) => CompanyQueryScope::applyColumn($query, 'journal_entries.company_id', $companyId))
+            ->tap(fn ($query) => BookQueryScope::apply($query, 'journal_entries.book_code', $companyId, $bookCode))
+            ->select(['journal_entries.id', 'journal_entries.entry_date']);
+
+        $rows = DB::table('journal_entry_lines')
+            ->joinSub($entriesSub, 'je', 'je.id', '=', 'journal_entry_lines.journal_entry_id')
+            ->join('accounts', 'accounts.id', '=', 'journal_entry_lines.account_id')
             ->where('accounts.coa_version_id', $coaVersion->id)
             ->whereIn('accounts.type', ['revenue', 'expense'])
             ->when($branchId !== null, fn ($query) => $query->where('journal_entry_lines.branch_id', $branchId))
-            ->tap(fn ($query) => CompanyQueryScope::applyColumn($query, 'journal_entries.company_id', $companyId))
-            ->tap(fn ($query) => BookQueryScope::apply($query, 'journal_entries.book_code', $companyId, $bookCode))
-            ->select([
-                'journal_entries.entry_date as entry_date',
-                'accounts.type as account_type',
-                'journal_entry_lines.debit as debit',
-                'journal_entry_lines.credit as credit',
-            ])
+            ->groupByRaw('MONTH(je.entry_date)')
+            ->selectRaw('MONTH(je.entry_date) as month_num')
+            ->selectRaw("COALESCE(SUM(CASE WHEN accounts.type = 'revenue' THEN journal_entry_lines.credit - journal_entry_lines.debit ELSE 0 END), 0) as revenue_sum")
+            ->selectRaw("COALESCE(SUM(CASE WHEN accounts.type = 'expense' THEN journal_entry_lines.debit - journal_entry_lines.credit ELSE 0 END), 0) as expenses_sum")
             ->get();
 
         $dataByMonth = [];
         foreach ($rows as $row) {
-            $month = Carbon::parse((string) $row->entry_date)->month;
-            $debit = (float) $row->debit;
-            $credit = (float) $row->credit;
-
-            $dataByMonth[$month] ??= ['revenue' => 0.0, 'expenses' => 0.0];
-
-            if ($row->account_type === 'revenue') {
-                $dataByMonth[$month]['revenue'] += $credit - $debit;
-            } else {
-                $dataByMonth[$month]['expenses'] += $debit - $credit;
-            }
+            $month = (int) $row->month_num;
+            $dataByMonth[$month] = [
+                'revenue' => (float) $row->revenue_sum,
+                'expenses' => (float) $row->expenses_sum,
+            ];
         }
 
         $months = [];
@@ -1358,6 +1376,51 @@ class FinancialReportService
     /**
      * @return array{debit: float, credit: float}
      */
+    /**
+     * @return list<int>
+     */
+    private function cashAccountIds(): array
+    {
+        return DB::table('accounts')
+            ->where('is_cash_flow', true)
+            ->pluck('id')
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->all();
+    }
+
+    /**
+     * Subquery id jurnal posted satu tahun fiskal (filter cabang tetap di baris jurnal,
+     * mengikuti perilaku laporan arus kas yang memfilter `journal_entry_lines.branch_id`).
+     */
+    private function postedFiscalYearEntryIdsQuery(
+        int $fiscalYearId,
+        ?int $companyId,
+        string $bookCode,
+        bool $excludeOpeningEntries,
+    ): QueryBuilder {
+        return DB::table('journal_entries')
+            ->where('journal_entries.fiscal_year_id', $fiscalYearId)
+            ->where('journal_entries.status', 'posted')
+            ->tap(fn ($query) => CompanyQueryScope::applyColumn($query, 'journal_entries.company_id', $companyId))
+            ->tap(fn ($query) => BookQueryScope::apply($query, 'journal_entries.book_code', $companyId, $bookCode))
+            ->when($excludeOpeningEntries, fn ($query) => $this->excludeOpeningBalanceEntries($query))
+            ->select('journal_entries.id');
+    }
+
+    /**
+     * @param  list<int>  $accountIds
+     */
+    private function cashFlowContributionSumSql(array $accountIds): string
+    {
+        if ($accountIds === []) {
+            return '0';
+        }
+
+        $idList = implode(',', array_map('intval', $accountIds));
+
+        return "COALESCE(SUM(CASE WHEN journal_entry_lines.account_id IN ({$idList}) THEN journal_entry_lines.credit - journal_entry_lines.debit ELSE 0 END), 0)";
+    }
+
     private function splitNetByNormalBalance(string $normalBalance, float|int $debit, float|int $credit): array
     {
         $balance = $this->computeAccountBalance($normalBalance, $debit, $credit);

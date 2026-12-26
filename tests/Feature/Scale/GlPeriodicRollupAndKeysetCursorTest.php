@@ -14,6 +14,9 @@ use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\Warehouse;
 use App\Services\Accounting\GlPeriodicBalanceRollupService;
+use App\Support\Accounting\BookQueryScope;
+use App\Support\Company\CompanyQueryScope;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -781,4 +784,213 @@ test('three-tuple journal cursor and two-tuple stock cursor paginate determinist
     $filtered = getJson('/api/gl-scale/stock-movements?start_date=2026-03-15&end_date=2026-03-15&per_page=10')
         ->assertOk();
     expect($filtered->json('data'))->toHaveCount(3);
+});
+
+test('journal lines keyset pages match reference 3-tuple query across cursors scopes and selective filters', function () {
+    $company = glScale1685DefaultCompany();
+    $companyId = (int) $company->id;
+    $otherCompany = Company::factory()->create();
+    $fiscalYear = glScale1685FiscalYear(2026);
+    $cash = glScale1685Account('21321', 'asset', 'debit');
+    $revenue = glScale1685Account('42131', 'revenue', 'credit');
+    $expense = glScale1685Account('52131', 'expense', 'debit');
+    $branchA = Branch::factory()->create(['company_id' => $companyId]);
+    $branchB = Branch::factory()->create(['company_id' => $companyId]);
+
+    AccountingBook::query()->create([
+        'company_id' => $companyId,
+        'code' => AccountingBook::CODE_IFRS,
+        'name' => 'IFRS Extension Ledger',
+        'standard' => 'IFRS',
+        'ledger_mode' => AccountingBook::MODE_EXTENSION,
+        'base_book_code' => AccountingBook::CODE_STATUTORY,
+        'is_active' => true,
+    ]);
+
+    $dates = ['2026-04-10', '2026-04-10', '2026-04-11', '2026-04-12'];
+    $lineCounts = [5, 1, 2, 5, 3, 0, 5, 2];
+    $pool = [$cash, $revenue, $expense];
+    $branchesPool = [$branchA->id, $branchB->id, null];
+    $entries = [];
+
+    for ($i = 0; $i < 48; $i++) {
+        $entry = JournalEntry::factory()->create([
+            'company_id' => $companyId,
+            'book_code' => $i % 7 === 0 ? 'IFRS' : 'STATUTORY',
+            'fiscal_year_id' => $fiscalYear->id,
+            'entry_number' => 'JV-KEYSET-' . str_pad((string) $i, 4, '0', STR_PAD_LEFT),
+            'entry_date' => $dates[intdiv($i, 12)],
+            'status' => $i % 11 === 0 ? 'draft' : 'posted',
+        ]);
+
+        if ($i % 5 === 2) {
+            // Baris legacy tanpa company_id harus ikut hanya saat perusahaan default aktif.
+            DB::table('journal_entries')->where('id', $entry->id)->update(['company_id' => null]);
+        } elseif ($i % 13 === 3) {
+            DB::table('journal_entries')->where('id', $entry->id)->update(['company_id' => $otherCompany->id]);
+        }
+
+        $nLines = $lineCounts[$i % count($lineCounts)];
+        for ($k = 0; $k < $nLines; $k++) {
+            $account = $pool[($i + $k) % count($pool)];
+            JournalEntryLine::factory()->create([
+                'journal_entry_id' => $entry->id,
+                'account_id' => $account->id,
+                'branch_id' => $branchesPool[($i + $k) % count($branchesPool)],
+                'debit' => 100 + $k,
+                'credit' => 0,
+            ]);
+        }
+
+        $entries[] = $entry;
+    }
+
+    Sanctum::actingAs(createTestUserWithPermissions(['general_ledger_report']), ['*']);
+
+    $referenceQuery = static function (array $params) use ($companyId): QueryBuilder {
+        $bookCode = BookQueryScope::normalizeBookCode($params['book_code'] ?? null);
+        $query = DB::table('journal_entry_lines')
+            ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
+            ->where('journal_entries.status', 'posted')
+            ->tap(static fn ($q) => CompanyQueryScope::applyColumn($q, 'journal_entries.company_id', $companyId))
+            ->tap(static fn ($q) => BookQueryScope::apply($q, 'journal_entries.book_code', $companyId, $bookCode))
+            ->when(isset($params['account_id']), static fn ($q) => $q->where('journal_entry_lines.account_id', (int) $params['account_id']))
+            ->when(isset($params['branch_id']), static fn ($q) => $q->where('journal_entry_lines.branch_id', (int) $params['branch_id']))
+            ->when(isset($params['start_date']), static fn ($q) => $q->where('journal_entries.entry_date', '>=', $params['start_date']))
+            ->when(isset($params['end_date']), static fn ($q) => $q->where('journal_entries.entry_date', '<=', $params['end_date']));
+
+        if (isset($params['cursor_date'], $params['cursor_entry_id'], $params['cursor_line_id'])) {
+            $cd = $params['cursor_date'];
+            $ce = (int) $params['cursor_entry_id'];
+            $cl = (int) $params['cursor_line_id'];
+            $query->where(function ($outer) use ($cd, $ce, $cl): void {
+                $outer->where('journal_entries.entry_date', '>', $cd)
+                    ->orWhere(function ($sameDate) use ($cd, $ce): void {
+                        $sameDate->where('journal_entries.entry_date', '=', $cd)->where('journal_entries.id', '>', $ce);
+                    })
+                    ->orWhere(function ($sameEntry) use ($cd, $ce, $cl): void {
+                        $sameEntry->where('journal_entries.entry_date', '=', $cd)
+                            ->where('journal_entries.id', '=', $ce)
+                            ->where('journal_entry_lines.id', '>', $cl);
+                    });
+            });
+        }
+
+        return $query->orderBy('journal_entries.entry_date')
+            ->orderBy('journal_entries.id')
+            ->orderBy('journal_entry_lines.id');
+    };
+
+    $referencePage = static function (array $params) use ($referenceQuery): array {
+        $perPage = (int) $params['per_page'];
+        $columns = [
+            'journal_entry_lines.id as line_id',
+            'journal_entry_lines.journal_entry_id as entry_id',
+            'journal_entry_lines.account_id',
+            'journal_entry_lines.branch_id',
+            'journal_entry_lines.department_id',
+            'journal_entry_lines.debit',
+            'journal_entry_lines.credit',
+            'journal_entry_lines.memo',
+            'journal_entries.entry_number',
+            'journal_entries.entry_date',
+            'journal_entries.status',
+            'journal_entries.book_code',
+            'journal_entries.description',
+        ];
+        $rows = $referenceQuery($params)->limit($perPage + 1)->get($columns);
+        $hasMore = $rows->count() > $perPage;
+        if ($hasMore) {
+            $rows = $rows->slice(0, $perPage)->values();
+        }
+        $last = $rows->last();
+
+        return [
+            'data' => $rows->map(static fn (object $row): array => [
+                'id' => (int) $row->line_id,
+                'journal_entry_id' => (int) $row->entry_id,
+                'entry_number' => $row->entry_number,
+                'entry_date' => (string) $row->entry_date,
+                'status' => $row->status,
+                'book_code' => $row->book_code,
+                'description' => $row->description,
+                'account_id' => (int) $row->account_id,
+                'branch_id' => $row->branch_id !== null ? (int) $row->branch_id : null,
+                'department_id' => $row->department_id !== null ? (int) $row->department_id : null,
+                'debit' => (string) $row->debit,
+                'credit' => (string) $row->credit,
+                'memo' => $row->memo,
+            ])->values()->all(),
+            'meta' => [
+                'per_page' => $perPage,
+                'has_more' => $hasMore,
+                'next_cursor' => $hasMore && $last !== null ? [
+                    'cursor_date' => (string) $last->entry_date,
+                    'cursor_entry_id' => (int) $last->entry_id,
+                    'cursor_line_id' => (int) $last->line_id,
+                ] : null,
+            ],
+        ];
+    };
+
+    $filterSets = [
+        [],
+        ['book_code' => 'IFRS'],
+        ['account_id' => $expense->id],
+        ['branch_id' => $branchB->id],
+        ['account_id' => $revenue->id, 'branch_id' => $branchB->id],
+        ['start_date' => '2026-04-10', 'end_date' => '2026-04-11'],
+    ];
+
+    foreach ($filterSets as $filters) {
+        foreach ([5, 25, 100] as $perPage) {
+            $cursor = null;
+            $seenIds = [];
+            $pages = 0;
+            do {
+                $queryParams = array_merge($filters, ['per_page' => $perPage], $cursor ?? []);
+                $ref = $referencePage($queryParams);
+                $response = getJson('/api/gl-scale/journal-lines?' . http_build_query($queryParams))->assertOk();
+
+                expect($response->json('data'))->toBe($ref['data'])
+                    ->and($response->json('meta'))->toBe($ref['meta']);
+
+                foreach ($response->json('data') as $row) {
+                    $seenIds[] = (int) $row['id'];
+                }
+
+                $cursor = $response->json('meta.next_cursor');
+                $pages++;
+            } while ($cursor !== null && $pages < 200);
+
+            expect($pages)->toBeLessThan(200);
+            expect($seenIds)->toBe(array_values(array_unique($seenIds)));
+
+            $allRefIds = $referenceQuery(array_merge($filters, ['per_page' => $perPage]))
+                ->get(['journal_entry_lines.id as line_id'])
+                ->pluck('line_id')
+                ->map(static fn ($id): int => (int) $id)
+                ->all();
+            expect($seenIds)->toBe($allRefIds);
+        }
+    }
+
+    // Cursor eksplisit: tepat di tengah entry 5 baris, dan di baris terakhir entry sebelum entry lain bertanggal sama.
+    $fiveLineEntries = array_values(array_filter($entries, fn (JournalEntry $e): bool => JournalEntryLine::where('journal_entry_id', $e->id)->count() === 5 && $e->fresh()->company_id !== null));
+    $targetEntry = $fiveLineEntries[0];
+    $lineIds = JournalEntryLine::where('journal_entry_id', $targetEntry->id)->orderBy('id')->pluck('id')->all();
+    $targetDate = $targetEntry->entry_date->toDateString();
+
+    foreach ([$lineIds[1], $lineIds[4]] as $lineId) {
+        $params = [
+            'per_page' => 5,
+            'cursor_date' => $targetDate,
+            'cursor_entry_id' => (int) $targetEntry->id,
+            'cursor_line_id' => (int) $lineId,
+        ];
+        $response = getJson('/api/gl-scale/journal-lines?' . http_build_query($params))->assertOk();
+        $ref = $referencePage($params);
+        expect($response->json('data'))->toBe($ref['data'])
+            ->and($response->json('meta'))->toBe($ref['meta']);
+    }
 });
