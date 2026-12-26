@@ -1,5 +1,7 @@
 import { _android as android, expect, test, type Page } from '@playwright/test';
 import {
+    ADMIN_EMAIL,
+    ADMIN_PASSWORD,
     APP_PKG,
     currentPage,
     launchApp,
@@ -8,15 +10,100 @@ import {
 } from './android-helpers';
 
 /**
- * E2E Android untuk perbaikan UI mobile rilis v3.9.2 di dalam WebView APK asli:
- * - halaman /assistant pada layar ponsel (toolbar mobile, Sheet riwayat, touch target >= 44px,
- *   tanpa overflow horizontal halaman)
- * - empat laporan keuangan (balance-sheet, income-statement, cash-flow, comparative)
- *   pada breakpoint mobile (trigger tahun & tombol filter >= 44px, Sheet filter,
- *   tanpa overflow horizontal halaman)
+ * E2E Android layout mobile v3.9.2 di WebView APK (`/assistant` dan 4 laporan keuangan).
+ * Penting: seed awal memiliki Asisten nonaktif (toolbar chat tidak dirender bila off) dan
+ * mode `guide_only` memakai panel panduan, sehingga beforeAll mengaktifkan mode `llm` lewat
+ * API admin (tanpa mengirim pesan ke LLM) dan afterAll memulihkan setting awal.
  */
 
 type Device = Parameters<typeof launchApp>[0];
+
+const API_URL = process.env.E2E_ANDROID_API_URL ?? '';
+
+interface AssistantSettingSnapshot {
+    assistant_enabled: boolean;
+    assistant_mode: string;
+}
+
+let previousAssistantSettings: AssistantSettingSnapshot | null = null;
+
+function apiHeaders(token?: string): Record<string, string> {
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (token) {
+        headers.Authorization = `Bearer ${token}`;
+    }
+    return headers;
+}
+
+async function adminToken(): Promise<string> {
+    const response = await fetch(`${API_URL}/api/login`, {
+        method: 'POST',
+        headers: {
+            ...apiHeaders(),
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            email: ADMIN_EMAIL,
+            password: ADMIN_PASSWORD,
+            device_name: 'e2e-android-mobile-layout',
+        }),
+    });
+
+    expect(response.status, 'login API admin gagal').toBe(200);
+    const body = (await response.json()) as { token?: string };
+    expect(body.token, 'token admin tidak diterima').toBeTruthy();
+    return body.token!;
+}
+
+async function putAdminSettings(
+    token: string,
+    payload: Record<string, unknown>,
+): Promise<void> {
+    const response = await fetch(`${API_URL}/api/admin-settings`, {
+        method: 'PUT',
+        headers: {
+            ...apiHeaders(token),
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+    });
+
+    expect(
+        response.status,
+        `update admin-settings gagal: ${response.status} ${await response.text()}`,
+    ).toBe(200);
+}
+
+async function readAssistantSettings(
+    token: string,
+): Promise<AssistantSettingSnapshot> {
+    const response = await fetch(`${API_URL}/api/admin-settings`, {
+        method: 'GET',
+        headers: apiHeaders(token),
+    });
+    expect(response.status, 'GET admin-settings gagal').toBe(200);
+
+    const body = (await response.json()) as {
+        settings?: Record<string, Record<string, unknown>>;
+    };
+    const groups = Object.values(body.settings ?? {});
+    const group = groups.find(
+        (g) =>
+            g &&
+            typeof g === 'object' &&
+            'assistant_enabled' in g &&
+            'assistant_mode' in g,
+    ) as Record<string, unknown> | undefined;
+
+    return {
+        assistant_enabled: Boolean(group?.assistant_enabled),
+        assistant_mode:
+            typeof group?.assistant_mode === 'string' &&
+            group.assistant_mode !== ''
+                ? group.assistant_mode
+                : 'off',
+    };
+}
 
 async function launchIndonesian(device: Device): Promise<AppSession> {
     const session = await launchApp(device);
@@ -82,6 +169,31 @@ async function readLayoutMetrics(page: Page): Promise<{
 }
 
 test.describe.configure({ mode: 'serial', timeout: 300000 });
+
+test.beforeAll(async () => {
+    const token = await adminToken();
+    previousAssistantSettings = await readAssistantSettings(token);
+    await putAdminSettings(token, {
+        assistant_enabled: true,
+        assistant_mode: 'llm',
+    });
+
+    const enabledNow = await readAssistantSettings(token);
+    expect(enabledNow.assistant_enabled).toBe(true);
+    expect(enabledNow.assistant_mode).toBe('llm');
+});
+
+test.afterAll(async () => {
+    if (!previousAssistantSettings) {
+        return;
+    }
+    try {
+        const token = await adminToken();
+        await putAdminSettings(token, { ...previousAssistantSettings });
+    } catch (error) {
+        console.warn(`Pemulihan setting asisten gagal: ${String(error)}`);
+    }
+});
 
 test('APK WebView: /assistant mobile tanpa overflow dan Sheet riwayat berfungsi', async () => {
     test.setTimeout(300000);
