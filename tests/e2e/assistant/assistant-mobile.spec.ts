@@ -504,18 +504,47 @@ for (const viewport of [
             await expect(viewportLocator).toBeVisible();
 
             await expect
-                .poll(() =>
-                    viewportLocator.evaluate(
-                        (el) =>
-                            el.scrollHeight > el.clientHeight + 200 &&
-                            Math.abs(
+                .poll(
+                    () =>
+                        viewportLocator.evaluate((el) => {
+                            const dist =
                                 el.scrollHeight -
-                                    el.scrollTop -
-                                    el.clientHeight,
-                            ) < 24,
-                    ),
+                                el.scrollTop -
+                                el.clientHeight;
+                            const overflow =
+                                el.scrollHeight > el.clientHeight + 200;
+                            if (overflow && Math.abs(dist) < 24) {
+                                return { ok: true };
+                            }
+                            return {
+                                ok: false,
+                                scrollHeight: el.scrollHeight,
+                                clientHeight: el.clientHeight,
+                                scrollTop: Math.round(el.scrollTop),
+                                dist: Math.round(dist),
+                                overflowY: getComputedStyle(el).overflowY,
+                                elRectH: Math.round(
+                                    el.getBoundingClientRect().height,
+                                ),
+                                parentClass:
+                                    el.parentElement?.className ?? null,
+                                parentClientH:
+                                    el.parentElement?.clientHeight ?? -1,
+                                grandClass:
+                                    el.parentElement?.parentElement
+                                        ?.className ?? null,
+                                grandClientH:
+                                    el.parentElement?.parentElement
+                                        ?.clientHeight ?? -1,
+                                childH:
+                                    (
+                                        el.firstElementChild as HTMLElement | null
+                                    )?.getBoundingClientRect().height ?? -1,
+                            };
+                        }),
+                    { timeout: 8000 },
                 )
-                .toBe(true);
+                .toEqual({ ok: true });
 
             await viewportLocator.evaluate((el) => {
                 el.scrollTop = 0;
@@ -533,18 +562,47 @@ for (const viewport of [
                 page.getByTestId('assistant-message-assistant').last(),
             ).toContainText('Jawaban baru dari asisten');
             await expect
-                .poll(() =>
-                    viewportLocator.evaluate(
-                        (el) =>
-                            el.scrollHeight > el.clientHeight + 200 &&
-                            Math.abs(
+                .poll(
+                    () =>
+                        viewportLocator.evaluate((el) => {
+                            const dist =
                                 el.scrollHeight -
-                                    el.scrollTop -
-                                    el.clientHeight,
-                            ) < 24,
-                    ),
+                                el.scrollTop -
+                                el.clientHeight;
+                            const overflow =
+                                el.scrollHeight > el.clientHeight + 200;
+                            if (overflow && Math.abs(dist) < 24) {
+                                return { ok: true };
+                            }
+                            return {
+                                ok: false,
+                                scrollHeight: el.scrollHeight,
+                                clientHeight: el.clientHeight,
+                                scrollTop: Math.round(el.scrollTop),
+                                dist: Math.round(dist),
+                                overflowY: getComputedStyle(el).overflowY,
+                                elRectH: Math.round(
+                                    el.getBoundingClientRect().height,
+                                ),
+                                parentClass:
+                                    el.parentElement?.className ?? null,
+                                parentClientH:
+                                    el.parentElement?.clientHeight ?? -1,
+                                grandClass:
+                                    el.parentElement?.parentElement
+                                        ?.className ?? null,
+                                grandClientH:
+                                    el.parentElement?.parentElement
+                                        ?.clientHeight ?? -1,
+                                childH:
+                                    (
+                                        el.firstElementChild as HTMLElement | null
+                                    )?.getBoundingClientRect().height ?? -1,
+                            };
+                        }),
+                    { timeout: 8000 },
                 )
-                .toBe(true);
+                .toEqual({ ok: true });
         });
 
         test('tabel markdown lebar menggulir di dalam bubble dan halaman tetap tanpa overflow horizontal', async ({
