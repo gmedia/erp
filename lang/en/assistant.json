@@ -6,5 +6,7 @@
     "assistant.month_end_close.invalid_period": "The period must use the YYYY-MM format.",
     "assistant.status.queue_attention": "AI assistant answers are waiting in the queue (:count overdue). The assistant-queue worker (profile assistant) may not be running. Check the assistant-queue service with docker compose ps or run php artisan queue:work assistant.",
     "assistant.status.queue_attention_title": "Assistant queue needs attention",
-    "assistant.status.remaining_tokens": "Daily assistant token budget remaining: :remaining of :total tokens"
+    "assistant.status.remaining_tokens": "Daily assistant token budget remaining: :remaining of :total tokens",
+    "assistant.ui.history_sheet_description": "Choose a saved conversation or start a new one.",
+    "assistant.ui.open_history": "Open conversation history"
 }

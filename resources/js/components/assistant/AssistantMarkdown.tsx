@@ -26,7 +26,7 @@ const markdownComponents = (onNavigate?: () => void): Components => ({
             <Link
                 to={safeHref}
                 onClick={onNavigate}
-                className="font-medium text-info underline decoration-info/50 decoration-2 underline-offset-4 transition-colors hover:text-info/80 hover:decoration-info focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="font-medium break-all text-info underline decoration-info/50 decoration-2 underline-offset-4 transition-colors hover:text-info/80 hover:decoration-info focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
                 {children}
             </Link>
@@ -46,8 +46,8 @@ const markdownComponents = (onNavigate?: () => void): Components => ({
     },
     table({ children }: ComponentPropsWithoutRef<'table'>) {
         return (
-            <div className="my-2 overflow-x-auto">
-                <table className="w-full border-collapse text-sm">
+            <div className="my-2 max-w-full overflow-x-auto rounded-md border border-border">
+                <table className="w-max min-w-full border-collapse text-sm">
                     {children}
                 </table>
             </div>
@@ -55,14 +55,14 @@ const markdownComponents = (onNavigate?: () => void): Components => ({
     },
     th({ children }: ComponentPropsWithoutRef<'th'>) {
         return (
-            <th className="border border-border bg-muted/50 px-2 py-1 text-left font-semibold text-foreground">
+            <th className="border border-border bg-muted/50 px-2 py-1.5 text-left align-top font-semibold text-foreground">
                 {children}
             </th>
         );
     },
     td({ children }: ComponentPropsWithoutRef<'td'>) {
         return (
-            <td className="border border-border px-2 py-1 text-foreground">
+            <td className="border border-border px-2 py-1.5 align-top text-foreground">
                 {children}
             </td>
         );
@@ -74,7 +74,7 @@ export function AssistantMarkdown({
     onNavigate,
 }: AssistantMarkdownProps) {
     return (
-        <div className="space-y-2 text-sm break-words text-foreground [&_li]:ml-4 [&_li]:list-disc [&_ol_li]:list-decimal [&_p]:leading-relaxed">
+        <div className="max-w-full min-w-0 space-y-2 text-sm break-words text-foreground [&_li]:ml-4 [&_li]:list-disc [&_ol_li]:list-decimal [&_p]:leading-relaxed">
             <Markdown
                 remarkPlugins={[remarkGfm]}
                 skipHtml

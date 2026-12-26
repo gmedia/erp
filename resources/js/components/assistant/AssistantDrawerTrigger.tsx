@@ -99,6 +99,7 @@ export function AssistantDrawerTrigger() {
                 type="button"
                 variant="outline"
                 size="sm"
+                className="max-md:min-h-11 max-sm:min-w-11"
                 onClick={() => setOpen(true)}
                 data-testid="assistant-drawer-trigger"
                 aria-label={t('assistant.drawer.open')}
@@ -116,7 +117,7 @@ export function AssistantDrawerTrigger() {
                     className={cn(
                         'flex h-full w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-lg',
                         isPhone &&
-                            'h-dvh max-h-dvh w-screen max-w-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]',
+                            'h-dvh max-h-dvh w-screen max-w-none pt-[env(safe-area-inset-top)]',
                     )}
                 >
                     {/* Tombol tutup tunggal: SheetContent sudah merender X bawaan di pojok kanan atas. */}
@@ -132,7 +133,7 @@ export function AssistantDrawerTrigger() {
                         </div>
                     </SheetHeader>
 
-                    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+                    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-4">
                         <AssistantChatPanel
                             status={status}
                             conversationUlid={conversationUlid}
@@ -141,7 +142,7 @@ export function AssistantDrawerTrigger() {
                         />
                     </div>
 
-                    <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border bg-background p-4">
+                    <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border bg-background p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
                         <Link
                             to="/assistant"
                             onClick={close}

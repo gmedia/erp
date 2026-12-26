@@ -96,6 +96,7 @@ export function DraftActionCard({ action, onNavigate }: DraftActionCardProps) {
             <CardFooter className="justify-end px-4">
                 <Button
                     type="button"
+                    className="max-md:min-h-11"
                     onClick={handleOpen}
                     data-testid="assistant-draft-open"
                 >

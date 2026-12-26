@@ -6,5 +6,7 @@
     "assistant.month_end_close.invalid_period": "Periode harus menggunakan format YYYY-MM.",
     "assistant.status.queue_attention": "Jawaban Asisten AI menunggu di antrean (:count melebihi 60 detik). Worker assistant-queue (profil assistant) mungkin tidak berjalan. Periksa service assistant-queue dengan docker compose ps atau jalankan php artisan queue:work assistant.",
     "assistant.status.queue_attention_title": "Antrean Asisten perlu perhatian",
-    "assistant.status.remaining_tokens": "Sisa kuota token harian Asisten: :remaining dari :total token"
+    "assistant.status.remaining_tokens": "Sisa kuota token harian Asisten: :remaining dari :total token",
+    "assistant.ui.history_sheet_description": "Pilih percakapan tersimpan atau mulai percakapan baru.",
+    "assistant.ui.open_history": "Buka riwayat percakapan"
 }

@@ -389,17 +389,17 @@ function LlmChatPanel({
 
     return (
         <div
-            className="flex min-h-0 flex-1 flex-col gap-3"
+            className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden"
             data-testid="assistant-llm-panel"
         >
-            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                <span>{t('assistant.quota.label')}</span>
+            <div className="flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span className="min-w-0">{t('assistant.quota.label')}</span>
                 <QuotaBadge status={status} quotaExceeded={quotaExceeded} />
             </div>
 
             {status.quota.budget_warning === true && !quotaExceeded && (
                 <Alert
-                    className="border-warning bg-warning-soft text-foreground"
+                    className="shrink-0 border-warning bg-warning-soft text-foreground"
                     data-testid="assistant-quota-warning"
                 >
                     <AlertDescription>
@@ -416,9 +416,11 @@ function LlmChatPanel({
                 </Alert>
             )}
 
-            <ScrollArea className="min-h-0 flex-1 rounded-md border border-border">
+            <ScrollArea
+                viewportRef={scrollRef}
+                className="min-h-0 flex-1 rounded-md border border-border"
+            >
                 <div
-                    ref={scrollRef}
                     className="flex flex-col gap-3 p-3"
                     data-testid="assistant-message-list"
                 >
@@ -471,7 +473,7 @@ function LlmChatPanel({
             {error && (
                 <p
                     role="alert"
-                    className="text-sm text-destructive"
+                    className="shrink-0 text-sm text-destructive"
                     data-testid="assistant-error"
                 >
                     {error}
@@ -479,12 +481,15 @@ function LlmChatPanel({
             )}
 
             {quotaExceeded && (
-                <p className="text-sm text-warning">
+                <p className="shrink-0 text-sm text-warning">
                     {t('assistant.errors.quota_exceeded')}
                 </p>
             )}
 
-            <form onSubmit={handleSend} className="flex flex-col gap-2">
+            <form
+                onSubmit={handleSend}
+                className="flex shrink-0 flex-col gap-2"
+            >
                 <Textarea
                     value={draft}
                     onChange={(event) => setDraft(event.target.value)}
@@ -501,6 +506,7 @@ function LlmChatPanel({
                         <Button
                             type="button"
                             variant="outline"
+                            className="max-md:min-h-11"
                             onClick={() => void handleCancel()}
                             data-testid="assistant-cancel"
                         >
@@ -510,6 +516,7 @@ function LlmChatPanel({
                     )}
                     <Button
                         type="submit"
+                        className="max-md:min-h-11"
                         disabled={
                             isBusy || quotaExceeded || draft.trim() === ''
                         }
@@ -580,7 +587,7 @@ function SuggestedPrompts({
             data-testid="assistant-suggestions"
         >
             <p className="text-sm font-medium text-foreground">{heading}</p>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-col gap-2">
                 {prompts.map((item) => (
                     <Button
                         key={item.key}
@@ -588,6 +595,7 @@ function SuggestedPrompts({
                         variant="outline"
                         size="sm"
                         disabled={disabled}
+                        className="h-auto min-h-11 w-full max-w-full items-start justify-start rounded-lg px-3 py-2 text-left text-xs leading-snug font-medium break-words whitespace-normal sm:text-sm"
                         onClick={() => onPick(item.label)}
                     >
                         {item.label}
@@ -640,7 +648,7 @@ function MessageBubble({
             </span>
             <div
                 className={cn(
-                    'max-w-[90%] rounded-lg px-3 py-2',
+                    'max-w-[90%] min-w-0 rounded-lg px-3 py-2',
                     isUser
                         ? 'bg-primary text-primary-foreground'
                         : 'border border-border bg-card',
@@ -695,6 +703,7 @@ function MessageBubble({
                         type="button"
                         variant="ghost"
                         size="icon"
+                        className="max-md:h-11 max-md:w-11"
                         aria-label={labels.helpful}
                         aria-pressed={feedback === 1}
                         onClick={() => onFeedback(message.ulid, 1)}
@@ -706,6 +715,7 @@ function MessageBubble({
                         type="button"
                         variant="ghost"
                         size="icon"
+                        className="max-md:h-11 max-md:w-11"
                         aria-label={labels.notHelpful}
                         aria-pressed={feedback === -1}
                         onClick={() => onFeedback(message.ulid, -1)}
