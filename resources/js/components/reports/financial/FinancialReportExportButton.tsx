@@ -27,8 +27,10 @@ export function FinancialReportExportButton({
 
     return (
         <Button
+            type="button"
             variant="secondary"
             size="sm"
+            className="max-md:h-11 max-md:min-h-11"
             disabled={!selectedYearId || exporting}
             onClick={() =>
                 onExport({

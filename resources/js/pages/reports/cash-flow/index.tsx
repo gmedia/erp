@@ -53,13 +53,13 @@ function ActivitySectionsCard({
     const { t } = useTranslation();
 
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle className="text-base font-semibold">
+        <Card className="min-w-0 max-md:gap-4 max-md:py-4">
+            <CardHeader className="max-md:px-3">
+                <CardTitle className="text-base font-semibold break-words">
                     {title}
                 </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-2">
+            <CardContent className="space-y-2 max-md:px-3">
                 {sections.map((section) => {
                     const key = `reports.sections.${section.code}`;
                     const translated = t(key);
@@ -69,14 +69,14 @@ function ActivitySectionsCard({
                     return (
                         <div
                             key={section.code}
-                            className="flex items-center justify-between gap-4 py-1"
+                            className="flex items-center justify-between gap-3 py-1 sm:gap-4"
                         >
-                            <span className="text-sm text-muted-foreground">
+                            <span className="min-w-0 flex-1 text-sm break-words text-muted-foreground">
                                 {label}
                             </span>
                             <span
                                 className={cn(
-                                    'text-sm font-semibold whitespace-nowrap tabular-nums',
+                                    'shrink-0 text-sm font-semibold whitespace-nowrap tabular-nums',
                                     getSignedAmountTextClass(section.value),
                                 )}
                             >
@@ -85,11 +85,13 @@ function ActivitySectionsCard({
                         </div>
                     );
                 })}
-                <div className="flex items-center justify-between gap-4 border-t-2 border-foreground/20 pt-2">
-                    <span className="text-sm font-bold">{netChangeLabel}</span>
+                <div className="flex items-center justify-between gap-3 border-t-2 border-foreground/20 pt-2 sm:gap-4">
+                    <span className="min-w-0 flex-1 text-sm font-bold break-words">
+                        {netChangeLabel}
+                    </span>
                     <span
                         className={cn(
-                            'text-sm font-bold whitespace-nowrap tabular-nums',
+                            'shrink-0 text-sm font-bold whitespace-nowrap tabular-nums',
                             getSignedAmountTextClass(netChange),
                         )}
                     >
@@ -124,17 +126,20 @@ function CashFlowSummaryCards({
     ];
 
     return (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3">
             {items.map((item) => (
-                <Card key={item.label}>
-                    <CardHeader>
-                        <CardTitle className="text-base font-semibold">
+                <Card
+                    key={item.label}
+                    className="min-w-0 max-md:gap-2 max-md:py-3"
+                >
+                    <CardHeader className="max-md:px-3 max-md:pb-0">
+                        <CardTitle className="text-sm font-semibold break-words sm:text-base">
                             {item.label}
                         </CardTitle>
                     </CardHeader>
                     <CardContent
                         className={cn(
-                            'text-2xl font-semibold whitespace-nowrap tabular-nums',
+                            'text-base font-semibold break-words tabular-nums max-md:px-3 sm:text-xl',
                             getSignedAmountTextClass(item.value),
                         )}
                     >
@@ -201,7 +206,7 @@ function CashFlowDetailTable({
                 },
             ]}
             emptyMessage={t('reports.cashFlowActivities.empty')}
-            scrollAreaClassName="max-h-[calc(100vh-22rem)]"
+            scrollAreaClassName="max-h-[60dvh] overflow-y-auto md:max-h-[calc(100dvh-22rem)]"
         />
     );
 }

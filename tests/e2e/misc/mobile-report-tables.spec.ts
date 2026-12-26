@@ -390,7 +390,9 @@ test.describe('Issue #689: tabel laporan mobile 390px locale id', () => {
         await page.keyboard.press('Escape');
     });
 
-    test('Neraca: nama akun dibungkus per kata', async ({ page }) => {
+    test('Neraca: nama akun dibungkus per kata dengan kolom sticky dan target sentuh 44px', async ({
+        page,
+    }) => {
         const responsePromise = page.waitForResponse(
             (response) =>
                 response.request().method() === 'GET' &&
@@ -400,26 +402,86 @@ test.describe('Issue #689: tabel laporan mobile 390px locale id', () => {
         );
         await page.goto('/reports/balance-sheet');
         await responsePromise;
+        await expect(
+            page.getByTestId('financial-mobile-filter-bar'),
+        ).toBeVisible();
+
         const name = page
-            .locator('span.break-normal')
+            .locator('span.break-words')
             .filter({ hasText: 'Current Assets' })
             .first();
         await expect(name).toBeVisible();
 
-        const metrics = await name.evaluate((element) => ({
-            text: (element.textContent ?? '').trim(),
-            overflowWrap: getComputedStyle(element).overflowWrap,
-            wordBreak: getComputedStyle(element).wordBreak,
-            width: element.getBoundingClientRect().width,
-            parentWidth: element.parentElement
-                ? element.parentElement.getBoundingClientRect().width
-                : 0,
-        }));
+        const scroller = name.locator(
+            'xpath=ancestor::*[@data-testid="financial-section-scroller"][1]',
+        );
+        await scroller.evaluate((element: HTMLElement) => {
+            element.scrollLeft = 160;
+        });
+
+        const metrics = await name.evaluate((element) => {
+            const row = element.closest(
+                '[data-testid="financial-account-row"]',
+            );
+            const scrollerEl = element.closest<HTMLElement>(
+                '[data-testid="financial-section-scroller"]',
+            );
+            const stickyCell = row?.querySelector('.sticky.left-0');
+            const parentRect = element.parentElement
+                ? element.parentElement.getBoundingClientRect()
+                : null;
+            const scrollerRect = scrollerEl?.getBoundingClientRect();
+            const rowRect = row?.getBoundingClientRect();
+
+            return {
+                text: (element.textContent ?? '').trim(),
+                overflowWrap: getComputedStyle(element).overflowWrap,
+                wordBreak: getComputedStyle(element).wordBreak,
+                width: element.getBoundingClientRect().width,
+                parentWidth: parentRect?.width ?? 0,
+                rowWidth: rowRect?.width ?? 0,
+                scrollerScrollWidth: scrollerEl?.scrollWidth ?? 0,
+                scrollerLeft: scrollerRect?.left ?? 0,
+                scrollerRight: scrollerRect?.right ?? 0,
+                stickyPosition: stickyCell
+                    ? getComputedStyle(stickyCell).position
+                    : null,
+                stickyLeft: stickyCell
+                    ? stickyCell.getBoundingClientRect().left
+                    : -1,
+                pageScrollWidth: document.documentElement.scrollWidth,
+                pageClientWidth: document.documentElement.clientWidth,
+            };
+        });
 
         expect(metrics.text).toContain(' ');
-        expect(metrics.overflowWrap).toBe('normal');
+        expect(metrics.overflowWrap).toBe('break-word');
         expect(metrics.wordBreak).toBe('normal');
         expect(metrics.width).toBeLessThanOrEqual(metrics.parentWidth + 1);
+        expect(metrics.rowWidth).toBeLessThanOrEqual(
+            metrics.scrollerScrollWidth + 1,
+        );
+        expect(metrics.scrollerRight).toBeLessThanOrEqual(390 + 1);
+        expect(metrics.stickyPosition).toBe('sticky');
+        expect(
+            Math.abs(metrics.stickyLeft - metrics.scrollerLeft),
+        ).toBeLessThanOrEqual(1);
+        expect(metrics.pageScrollWidth).toBeLessThanOrEqual(
+            metrics.pageClientWidth + 1,
+        );
+
+        const filterButtonBox = await page
+            .getByTestId('financial-mobile-filter-button')
+            .boundingBox();
+        const yearTriggerBox = await page
+            .getByTestId('financial-mobile-year-trigger')
+            .boundingBox();
+        const exportBox = await page
+            .getByRole('button', { name: /^(Export|Ekspor)$/i })
+            .boundingBox();
+        expect(filterButtonBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect(yearTriggerBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect(exportBox?.height ?? 0).toBeGreaterThanOrEqual(44);
     });
 });
 

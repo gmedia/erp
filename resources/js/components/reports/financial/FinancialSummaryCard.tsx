@@ -51,21 +51,28 @@ export function FinancialSummaryCard({
     const { t } = useTranslation();
 
     return (
-        <Card className={cn('overflow-hidden', className)}>
-            <CardHeader>
-                <div className="flex items-start justify-between gap-3">
-                    <div className="space-y-1">
+        <Card
+            className={cn(
+                'min-w-0 overflow-hidden max-md:gap-4 max-md:py-4',
+                className,
+            )}
+        >
+            <CardHeader className="max-md:px-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1 space-y-1">
                         <CardTitle className="text-base font-semibold">
                             {t('reports.financial.summary')}
                         </CardTitle>
-                        <CardDescription className="text-xs">
+                        <CardDescription className="text-xs break-words">
                             {description}
                         </CardDescription>
                     </div>
                     {status}
                 </div>
             </CardHeader>
-            <CardContent className={cn('grid gap-4', contentClassName)}>
+            <CardContent
+                className={cn('grid gap-4 max-md:px-3', contentClassName)}
+            >
                 {children}
             </CardContent>
         </Card>

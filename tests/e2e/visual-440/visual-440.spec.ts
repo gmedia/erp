@@ -142,13 +142,15 @@ test.describe('Visual #440 wave 8 mobile fixes', () => {
 
             const cells = await page
                 .locator('[data-slot="card"]')
-                .filter({ has: page.getByText('Current', { exact: true }) })
+                .filter({
+                    has: page.getByTestId('financial-section-scroller'),
+                })
                 .evaluateAll((cards) =>
                     cards.flatMap((card) => {
                         const cardRight = card.getBoundingClientRect().right;
                         return Array.from(
                             card.querySelectorAll<HTMLElement>(
-                                '.tabular-nums > div:first-child',
+                                '[data-testid="financial-account-row"] > .tabular-nums > div:first-child',
                             ),
                         ).map((el) => ({
                             text: el.textContent?.trim() ?? '',
@@ -200,23 +202,28 @@ test.describe('Visual #440 wave 8 mobile fixes', () => {
         await expect(header).toBeVisible();
 
         const rows = await page
-            .locator('[data-slot="card"]')
-            .filter({ has: page.getByText('Current', { exact: true }) })
-            .locator('button.text-left')
-            .evaluateAll((buttons) =>
-                buttons.map((button) => {
-                    const row = button.parentElement!;
+            .locator('[data-testid="financial-account-row"]')
+            .evaluateAll((rowElements) =>
+                rowElements.map((row) => {
+                    const button =
+                        row.querySelector<HTMLElement>('button.text-left');
                     const value = row.querySelector<HTMLElement>(
-                        '.tabular-nums > div:first-child',
+                        ':scope > .tabular-nums > div:first-child',
                     );
-                    const nameBox = button.getBoundingClientRect();
+                    const stickyCell =
+                        row.querySelector<HTMLElement>('.sticky.left-0');
+                    const nameBox = button?.getBoundingClientRect();
                     const valueBox = value?.getBoundingClientRect();
                     return {
-                        name: button.textContent?.trim() ?? '',
-                        nameWidth: nameBox.width,
-                        nameRight: nameBox.right,
+                        name: button?.textContent?.trim() ?? '',
+                        nameWidth: nameBox?.width ?? 0,
+                        nameRight: nameBox?.right ?? 0,
                         rowHeight: row.getBoundingClientRect().height,
+                        buttonHeight: nameBox?.height ?? 0,
                         valueLeft: valueBox?.left ?? Number.NaN,
+                        stickyPosition: stickyCell
+                            ? getComputedStyle(stickyCell).position
+                            : null,
                     };
                 }),
             );
@@ -225,8 +232,120 @@ test.describe('Visual #440 wave 8 mobile fixes', () => {
         for (const row of rows) {
             expect(row.nameWidth, row.name).toBeGreaterThanOrEqual(100);
             expect(row.rowHeight, row.name).toBeLessThanOrEqual(100);
+            expect(row.buttonHeight, row.name).toBeGreaterThanOrEqual(44);
+            expect(row.stickyPosition, row.name).toBe('sticky');
             expect(row.nameRight, row.name).toBeLessThanOrEqual(row.valueLeft);
         }
+
+        const pageOverflow = await page.evaluate(
+            () =>
+                document.documentElement.scrollWidth -
+                document.documentElement.clientWidth,
+        );
+        expect(pageOverflow).toBeLessThanOrEqual(1);
+    });
+
+    for (const slug of [
+        'balance-sheet',
+        'income-statement',
+        'cash-flow',
+        'comparative',
+    ]) {
+        test(`${slug} 390: baris filter ringkas dengan target sentuh minimal 44px dan tanpa overflow halaman`, async ({
+            page,
+        }) => {
+            await page.setViewportSize({ width: 390, height: 844 });
+            const reportResponse = page.waitForResponse(
+                (r) =>
+                    r.url().includes(`/api/reports/${slug}`) &&
+                    !r.url().includes('/export') &&
+                    r.request().method() === 'GET',
+            );
+            await page.goto(`/reports/${slug}`);
+            await expectResponseOk(await reportResponse);
+            await expect(
+                page.getByTestId('financial-mobile-filter-bar'),
+            ).toBeVisible();
+
+            const filterButton = page.getByTestId(
+                'financial-mobile-filter-button',
+            );
+            const yearTrigger = page.getByTestId(
+                'financial-mobile-year-trigger',
+            );
+            await expect(filterButton).toBeVisible();
+            await expect(yearTrigger).toBeVisible();
+
+            const filterBox = await filterButton.boundingBox();
+            const yearBox = await yearTrigger.boundingBox();
+            expect(filterBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+            expect(filterBox?.width ?? 0).toBeGreaterThanOrEqual(44);
+            expect(yearBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+            expect(
+                yearBox ? yearBox.x + yearBox.width : 999,
+            ).toBeLessThanOrEqual(390);
+
+            const barHeight = await page
+                .getByTestId('financial-mobile-filter-bar')
+                .evaluate((el) => el.getBoundingClientRect().height);
+            expect(barHeight).toBeLessThanOrEqual(56);
+
+            const pageOverflow = await page.evaluate(
+                () =>
+                    document.documentElement.scrollWidth -
+                    document.documentElement.clientWidth,
+            );
+            expect(pageOverflow).toBeLessThanOrEqual(1);
+        });
+    }
+
+    test('cash-flow 390: kartu KPI 2 kolom dan tabel detail satu scroller dengan kolom akun sticky', async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        const reportResponse = page.waitForResponse(
+            (r) =>
+                r.url().includes('/api/reports/cash-flow') &&
+                !r.url().includes('/export') &&
+                r.request().method() === 'GET',
+        );
+        await page.goto('/reports/cash-flow');
+        await expectResponseOk(await reportResponse);
+        await expect(page.locator('table').first()).toBeVisible();
+
+        const metrics = await page.evaluate(() => {
+            const tables = Array.from(document.querySelectorAll('table'));
+            const table = tables[0];
+            if (!table) return null;
+            const container = table.closest('[data-slot="table-container"]');
+            const scrollers = container
+                ? Array.from(container.querySelectorAll(':scope > div'))
+                : [];
+            const firstCell = table.querySelector(
+                'tbody tr td[data-sticky-column="identity"]',
+            );
+
+            return {
+                tableCount: tables.length,
+                nestedHorizontalScrollers: scrollers.length,
+                scrollerMaxHeight: scrollers[0]
+                    ? getComputedStyle(scrollers[0]).maxHeight
+                    : '',
+                stickyPosition: firstCell
+                    ? getComputedStyle(firstCell).position
+                    : null,
+                pageOverflow:
+                    document.documentElement.scrollWidth -
+                    document.documentElement.clientWidth,
+            };
+        });
+
+        expect(metrics).not.toBeNull();
+        expect(metrics!.tableCount).toBe(1);
+        expect(metrics!.nestedHorizontalScrollers).toBe(1);
+        expect(metrics!.scrollerMaxHeight).not.toBe('none');
+        expect(metrics!.stickyPosition).toBe('sticky');
+        expect(metrics!.pageOverflow).toBeLessThanOrEqual(1);
     });
 
     test('financial-dashboard 390: nilai KPI tidak terpotong kartu', async ({
