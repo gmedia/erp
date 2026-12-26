@@ -39,7 +39,7 @@ final class AssistantSettings
             'assistant_supports_stream_usage' => ['type' => 'boolean', 'default' => false],
             'assistant_max_context_units' => ['type' => 'integer', 'default' => 16000],
             'assistant_max_output_units' => ['type' => 'integer', 'default' => 2048],
-            'assistant_daily_budget_units' => ['type' => 'integer', 'default' => 100000],
+            'assistant_daily_budget_units' => ['type' => 'integer', 'default' => 500000],
             'assistant_timeout_connect' => ['type' => 'integer', 'default' => 5],
             'assistant_timeout_total' => ['type' => 'integer', 'default' => 90],
             'assistant_pseudonymize_people' => ['type' => 'boolean', 'default' => false],

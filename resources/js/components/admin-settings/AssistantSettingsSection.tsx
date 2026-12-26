@@ -523,7 +523,7 @@ export function AssistantSettingsSection({
                         label={t('admin.assistant.daily_budget')}
                         description={t('admin.assistant.daily_budget_hint')}
                         defaultValue={
-                            settings?.assistant_daily_budget_units ?? 100000
+                            settings?.assistant_daily_budget_units ?? 500000
                         }
                         min={0}
                         max={1000000000}

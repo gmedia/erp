@@ -61,7 +61,7 @@ test('nilai awal assistant mengikuti default terdokumentasi', function () {
         ->and(Setting::get('assistant_supports_stream_usage'))->toBeFalse()
         ->and(Setting::get('assistant_max_context_units'))->toBe(16000)
         ->and(Setting::get('assistant_max_output_units'))->toBe(2048)
-        ->and(Setting::get('assistant_daily_budget_units'))->toBe(100000)
+        ->and(Setting::get('assistant_daily_budget_units'))->toBe(500000)
         ->and(Setting::get('assistant_timeout_connect'))->toBe(5)
         ->and(Setting::get('assistant_timeout_total'))->toBe(90)
         ->and(Setting::get('assistant_pseudonymize_people'))->toBeFalse()
