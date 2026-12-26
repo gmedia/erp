@@ -595,7 +595,7 @@ Lihat roadmap kanonis terbaru dan prioritas pengembangan berikutnya di:
 | Pest (all) | `1.296` berkas `*Test.php` (`1.304` berkas PHP; `+3` sejak `v3.9.0`: `PreUpgradeCheckScriptTest`, `ReapStuckAssistantTurnsTest`, `AssistantDailyBudgetMigrationTest`; 2026-12-26; `10` shard) | `./vendor/bin/sail test` |
 | Frontend unit | `31` berkas `*.test.mjs` (`+0` sejak `v3.9.0`; 2026-12-26) | `npm run test:frontend-unit` |
 | Pest (products) | 54 | `./vendor/bin/sail test --group products` |
-| E2E | `337` spec web aktif CI (`339` berkas `*.spec.ts` total; `164` direktori aktif dari `165`; `7` shard time-balanced) + `3` spec Android (cakupan direktori CI otomatis via `.github/workflows/tests.yml` & `.github/ci/e2e-excluded.txt`; lihat `docs/module-registry.md`) | `./vendor/bin/sail npm run test:e2e` |
+| E2E | `339` spec web aktif CI (`341` berkas `*.spec.ts` total; `164` direktori aktif dari `165`; `7` shard time-balanced) + `3` spec Android (cakupan direktori CI otomatis via `.github/workflows/tests.yml` & `.github/ci/e2e-excluded.txt`; lihat `docs/module-registry.md`) | `./vendor/bin/sail npm run test:e2e` |
 
 ### Completed Milestones
 
