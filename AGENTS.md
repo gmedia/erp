@@ -271,8 +271,8 @@ ERP ini dipasang di banyak perusahaan berbeda (on premise). Kode, UI, dan dokume
 
 # PROJECT KNOWLEDGE BASE
 
-**Generated:** 2026-12-22 (counts refreshed for baseline `v3.9.1`, 2026-12-26)
-**Commit:** `main @ 31be5b23c` (counts: see `docs/database/IMPLEMENTATION_STATUS.md`)
+**Generated:** 2026-12-22 (counts refreshed for baseline `v3.9.2`, 2026-12-27)
+**Commit:** `main @ 3d00d90fc` (counts: see `docs/database/IMPLEMENTATION_STATUS.md`)
 **Branch:** main
 
 ## OVERVIEW
@@ -448,7 +448,7 @@ sail artisan ide-helper:models -RW    # Model PHPDoc
 
 ## NOTES
 
-- **Large codebase** — lihat `docs/database/IMPLEMENTATION_STATUS.md` untuk baseline `v3.9.1` (`main @ 31be5b23c`).
+- **Large codebase** — lihat `docs/database/IMPLEMENTATION_STATUS.md` untuk baseline `v3.9.2` (`main @ 3d00d90fc`).
 - **291 models** (+ `13` trait di `app/Models/Concerns/`), **398 migrations**, **183 factories**, **140 seeders**, **208 menu entries** (`MenuSeeder.php` + drop-in `database/seeders/menus/*.php`, termasuk child), **640 permissions**, **26 AI tools**, **1.296 berkas test Pest** (`10` shard), **E2E specs** (cakupan direktori aktif ditemukan otomatis oleh CI; pengecualian di `.github/ci/e2e-excluded.txt`; `7` shard time-balanced — jumlah direktori/spec tidak ditulis tetap di dokumen ini), **231 React pages**, **97 user guides**.
 - **Merge gate** — the only required check is `Test suite via Sail`; what feeds it: `.github/AGENTS.md`.
 - **Playwright wipes data** — every web run, even a single spec, executes `migrate:fresh` + seed on the app database (`tests/e2e/global-setup.ts`). Never run it against a live demo or production.
