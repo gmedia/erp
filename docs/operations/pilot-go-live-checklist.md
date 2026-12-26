@@ -1,6 +1,6 @@
-# Checklist Pilot Go-Live On-Premise (`v3.8.0`)
+# Checklist Pilot Go-Live On-Premise (`v3.9.0`)
 
-Checklist operasional ringkas untuk instalasi pilot/produksi baru ERP on-premise. Berlaku untuk pilot go-live sejak rilis target `v3.8.0` (status tag mengikuti proses rilis; checklist ini tidak mengandaikan tag sudah tersedia). Jalankan berurutan dan simpan bukti (keluaran perintah, tangkapan layar, atau checksum) di tiket operasi.
+Checklist operasional ringkas untuk instalasi pilot/produksi baru ERP on-premise. Berlaku untuk pilot go-live sejak rilis target `v3.9.0` (status tag mengikuti proses rilis; checklist ini tidak mengandaikan tag sudah tersedia). Jalankan berurutan dan simpan bukti (keluaran perintah, tangkapan layar, atau checksum) di tiket operasi.
 
 > Jangan pernah menyalin isi `.env.production` atau rahasia apa pun ke tiket, log, atau repositori.
 
@@ -8,6 +8,7 @@ Berkas terkait:
 
 - [Instalasi Produksi On-Premise](./on-premise-production-install.md)
 - [Upgrade Rolling dan Rollback On-Premise](./on-premise-upgrade-rollback.md)
+- [Panduan Upgrade v3.8.0 → v3.9.0](../upgrade/v3.8-to-v3.9.md)
 - [Panduan Upgrade v3.7.1 → v3.8.0](../upgrade/v3.7-to-v3.8.md)
 - [Panduan Upgrade v3.7.0 → v3.7.1](../upgrade/v3.7-to-v3.7.1.md)
 - [Panduan Upgrade v3.6 → v3.7](../upgrade/v3.6-to-v3.7.md)
@@ -103,7 +104,7 @@ Berkas terkait:
 - [ ] Tinjau pengguna, role, dan permission; lengkapi pengaturan wajib lain (notifikasi, backup bucket, profil `assistant` bila dipakai).
 - [ ] Beri izin karyawan lewat **Paket Izin** (`/permissions`), lalu tambahkan hak menyetujui atau menghapus satu per satu. Seseorang hanya bisa memberikan izin yang ia miliki sendiri, jadi pertahankan minimal satu administrator tepercaya yang memegang semua izin.
 - [ ] Tunjuk administrator kedua yang juga memegang semua izin, termasuk `user.reset_two_factor`. Administrator pertama sudah memilikinya dari bootstrap, tetapi tidak ada yang bisa mereset 2FA akunnya sendiri di halaman **Pengguna**. Setelah itu, minta keduanya mengaktifkan 2FA di **Pengaturan > Autentikasi Dua Faktor** dan menyimpan kode pemulihannya.
-- [ ] Isi SMTP di **Pengaturan** atau `MAIL_*` di `.env.production`, dan ganti alamat pengirim contoh. Tombol **Kirim Email** menolak `hello@example.com` dan, mulai `v3.7.1`, juga `no-reply@example.com` dari `.env.production.example`. `app-1` dan `app-2` harus bisa menjangkau server SMTP, karena dokumen dikirim langsung saat tombol ditekan. Mulai `v3.8.0`, worker `queue` memakai SMTP yang sama untuk email notifikasi; selama host atau pengirimnya belum benar, email itu dilewati dengan peringatan `notification_email.smtp_not_configured` di log.
+- [ ] Isi SMTP di **Pengaturan** atau `MAIL_*` di `.env.production`, dan ganti alamat pengirim contoh. Tombol **Kirim Email** menolak `hello@example.com` dan, mulai `v3.7.1`, juga `no-reply@example.com` dari `.env.production.example`. `app-1` dan `app-2` harus bisa menjangkau server SMTP, karena dokumen dikirim langsung saat tombol ditekan. Mulai `v3.8.0`, worker `queue` memakai SMTP yang sama untuk email notifikasi; selama host atau pengirimnya belum benar, email itu dilewati dengan peringatan `notification_email.smtp_not_configured` di log. Mulai `v3.9.0`, email permintaan persetujuan baru dikirim hanya lewat jalur notifikasi ini (satu email per permintaan, mengikuti kanal dan preferensi notifikasi), sehingga SMTP di **Pengaturan** wajib terisi benar bila penyetuju mengandalkan email.
 - [ ] Uji **Kirim Email** dan **Unduh PDF** pada satu penawaran dengan alamat penerima internal. Pastikan email diterima, dan logo, nama, serta NPWP di kop PDF benar.
 - [ ] Bila bootstrap dijalankan dengan `--skip-tax-rules`, buat aturan pajak manual sebelum sign-off.
 - [ ] Isi data yang berbeda di setiap perusahaan dan sengaja tidak dibuatkan bootstrap: departemen, jabatan, serta kategori pelanggan, pemasok, dan produk. Formulir karyawan, pelanggan, pemasok, dan produk membutuhkannya.
