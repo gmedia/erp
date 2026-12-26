@@ -26,7 +26,7 @@ Elsewhere: setting keys in `app/Assistant/AssistantSettings.php`, routes in `rou
 1. `AssistantTurnController::store`: owner check, LLM mode (422), then daily budget, per-user lock and installation slot (429 each). A later failure frees the locks.
 2. One transaction saves the question (`done`) and an empty answer (`queued`), and dispatches `RunAssistantTurnJob` after commit. Reply: 202.
 3. Job, on queue connection `assistant`: stops if already cancelled, claims the answer (`queued` to `running`), loads the user by id, runs the orchestrator. `finally` and `failed()` both free lock, slot and cancel flag. Answers stuck on `queued` usually mean no worker; locally run `sail artisan queue:work assistant --queue=assistant`.
-4. Orchestrator builds system prompt, history, question. When setting `assistant_supports_tools` is off, no tools are offered and tool calls in the reply are ignored. Otherwise `ToolRegistry::toolsForUser()` keeps what the user may use. `ContextualToolSelector` picks from that, in this order: guide search and report links, page tools, draft tools, keyword tools, registry order until full. `max_tokens` is sent from `assistant_max_output_units` (clamped 64–16384).
+4. Orchestrator builds system prompt, history, question. When setting `assistant_supports_tools` is off, no tools are offered and tool calls in the reply are ignored. Otherwise `ToolRegistry::toolsForUser()` keeps what the user may use. `ContextualToolSelector` picks relevant matches from that, in this order: guide search and report links, page tools, draft tools (explicit creation intent only), keyword tools — no filler for unused slots. `max_tokens` is sent from `assistant_max_output_units` (clamped 64–16384).
 5. Loop: check cancel flag, check deadline, call the model. A reply without tool calls ends it.
 6. Every tool call goes through `ToolRegistry::invoke()`, the only execution path: authorize again, validate arguments, run. Result goes to the model, redacted arguments to `assistant_tool_calls`.
 7. A failed call doesn't end the turn. The model sees only `denied`, `invalid_arguments`, `not_found` or `error`, not your message.
@@ -37,7 +37,7 @@ Elsewhere: setting keys in `app/Assistant/AssistantSettings.php`, routes in `rou
 1. Class in `Tools/` extending `AbstractAssistantTool`, or a closer base: `AbstractBranchListTool` (oldest rows first unless your query sets an order), `AbstractDraftActionTool`. `inputSchema()` needs `'additionalProperties' => false`, or registration throws.
 2. Permission: the one on the matching screen's route. `permissionsAny()` is OR; for AND override `authorize()`, as `ConsolidationSummaryTool` does.
 3. Register in `app/Providers/AssistantServiceProvider.php`: `F1_TOOLS` if it reads, `F2_DRAFT_TOOLS` if it prefills.
-4. Read tool: words in `KEYWORD_TOOLS`, routes in `PAGE_TOOLS`, both in `ContextualToolSelector`. Indonesian and English, single whole words, no phrases. Without them it goes out only when a slot is left.
+4. Read tool: words in `KEYWORD_TOOLS`, routes in `PAGE_TOOLS`, both in `ContextualToolSelector`. Indonesian and English, single whole words, no phrases. Without a keyword or page match it is not offered (no filler).
 5. Draft tool: `DRAFT_TOOLS` and `DRAFT_PAGES` instead, or it's offered like a read tool. Sent only when the question has an intent word (`buat`, `create`) plus a domain word or matching page. Add its type and route to `resources/js/lib/assistant-draft-prefill.ts`; the SPA drops unknown ones silently.
 6. `AssistantToolPermissionMatrixTest`: fixture, scope map and, for a branch tool, a marker row per branch. Raise the fixed tool count there and in `tests/Feature/BusinessHealthCheck/BhcAiEnricherAndToolSecurityTest.php`.
 7. Own test file, with a second company and a real result after `Auth::logout()`. The matrix proves neither: its branches share one company, and its no-user check can't fail (`not->toThrow(Throwable::class)` passes on any exception).
@@ -51,12 +51,12 @@ Elsewhere: setting keys in `app/Assistant/AssistantSettings.php`, routes in `rou
 | Whole turn | 90 s | config `assistant.timeout_total` | Checked only before each model call |
 | Job | 120 s, one try | `RunAssistantTurnJob` | Hard stop, ends as `job_failed`. Locks and queue `retry_after` (180 s) must stay above it |
 | One model call | 90 s | setting `assistant_timeout_total` | HTTP timeout. One retry, only before the first tool round |
-| Tools offered | 6 | `ContextualToolSelector::MAX_TOOLS_PER_TURN` | Guide search and report links usually take two |
+| Tools offered | Up to 6 | `ContextualToolSelector::MAX_TOOLS_PER_TURN` | Relevant tools only, no filler; guide search and report links usually take two |
 | History | 6 messages, 1000 characters each | `AssistantOrchestrator` | Question plus history: setting `assistant_max_context_units`, 16000 characters, not tokens |
 | Rows per result | 20 | `ToolInvocationResult::MAX_ROWS` | Nothing enforces it, apply it yourself. Current list tools allow 50 |
 | Draft actions | 5 per answer | `AssistantOrchestrator` | Extra ones are dropped silently |
 | Turns at once | 1 per user, 4 per installation | config `assistant.max_installation_slots` | Below 4 counts as 4 |
-| Per user | 6 messages a minute, 100000 tokens a day | limiter `assistant`, setting `assistant_daily_budget_units` | Budget is checked only before the turn; 0 means no limit |
+| Per user | 6 messages a minute, 500000 tokens a day by default | limiter `assistant`, setting `assistant_daily_budget_units` | Budget is checked only before the turn; 0 means no limit |
 
 ## CONVENTIONS
 

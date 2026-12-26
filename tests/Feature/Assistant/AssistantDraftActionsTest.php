@@ -722,12 +722,37 @@ test('pertanyaan tanpa kata niat tidak memilih draft meski ada kata domain', fun
     expect(array_intersect(DRAFT_TOOL_NAMES, draftSelectedNames('berapa total kendaraan aktif')))->toBe([]);
 });
 
-test('fallback deterministik mengisi hingga batas tanpa memilih draft tools', function () {
+test('tanpa keyword dan niat selector hanya memilih tool wajib tanpa filler maupun draft', function () {
     $names = draftSelectedNames('halo apa kabar');
 
-    expect(array_intersect(DRAFT_TOOL_NAMES, $names))->toBe([])
-        ->and(count($names))->toBe(ContextualToolSelector::MAX_TOOLS_PER_TURN);
+    expect($names)->toBe(['search_user_guide', 'report_link'])
+        ->and(array_intersect(DRAFT_TOOL_NAMES, $names))->toBe([]);
 });
+
+test('status order pembelian tidak memicu draft tool dan tetap memilih purchase_order_status', function () {
+    $names = draftSelectedNames('Tolong cek status order pembelian PO-1');
+
+    expect($names)->toContain('purchase_order_status')
+        ->and(array_filter($names, fn (string $name): bool => str_starts_with($name, 'draft_')))->toBe([])
+        ->and(count($names))->toBeLessThanOrEqual(ContextualToolSelector::MAX_TOOLS_PER_TURN);
+});
+
+test('Buatkan draf permintaan pembelian untuk 10 kursi memilih draft_purchase_request', function () {
+    $names = draftSelectedNames('Buatkan draf permintaan pembelian untuk 10 kursi');
+
+    expect($names)->toContain('draft_purchase_request')
+        ->and(count($names))->toBeLessThanOrEqual(ContextualToolSelector::MAX_TOOLS_PER_TURN);
+});
+
+test('frasa status pesan dan pinjaman kendaraan tidak pernah memicu draft tool', function (string $question) {
+    $names = draftSelectedNames($question);
+
+    expect(array_filter($names, fn (string $name): bool => str_starts_with($name, 'draft_')))->toBe([]);
+})->with([
+    'status order pembelian' => ['status order pembelian'],
+    'pesan yang baru masuk' => ['pesan yang baru masuk'],
+    'pinjaman kendaraan saya' => ['pinjaman kendaraan saya'],
+]);
 
 // ---------------------------------------------------------------------------
 // 8. Migrasi aditif: up/down aman dan idempoten

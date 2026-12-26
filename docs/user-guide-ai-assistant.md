@@ -109,6 +109,13 @@ Tombol **Batalkan** menghentikan jawaban yang sedang dibuat.
 Setiap pengguna memiliki kuota pemakaian asisten per hari. Sisa kuota tampil di atas
 percakapan.
 
+Kuota dihitung dari jumlah token masukan dan keluaran per pengguna per hari, dengan
+bawaan **500.000** token/hari untuk instalasi baru atau instalasi yang nilai bawaannya
+belum pernah diubah admin (`0` berarti tanpa batas). Bila kuota habis, Anda mendapat
+pesan kuota habis dan dapat meminta admin menaikkannya di **Pengaturan**. Asisten juga
+mengenali halaman aplikasi yang sedang Anda buka sebagai konteks tambahan untuk memilih
+alat yang relevan.
+
 | Pemakaian | Tampilan |
 |---|---|
 | Di bawah 80% | Hanya sisa kuota. |

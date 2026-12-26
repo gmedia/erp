@@ -7,7 +7,9 @@ namespace App\Services\Assistant\Tools;
  *
  * Hanya menyeleksi dari `$authorizedTools` (hasil `ToolRegistry::toolsForUser()`
  * yang sudah lolos RBAC). Selector tidak pernah menambah tool baru, sehingga
- * tool di luar izin pengguna tidak dapat bocor lewat proses ini.
+ * tool di luar izin pengguna tidak dapat bocor lewat proses ini. Hasil hanya
+ * berisi tool wajib (`ALWAYS_KEEP`) dan kecocokan halaman/domain/draft yang
+ * relevan — maksimal `MAX_TOOLS_PER_TURN`, tanpa pengisi slot acak (filler).
  */
 final class ContextualToolSelector
 {
@@ -16,10 +18,10 @@ final class ContextualToolSelector
     /** Tool yang selalu dipertahankan bila tersedia (panduan dan tautan laporan). */
     private const ALWAYS_KEEP = ['search_user_guide', 'report_link'];
 
-    /** Kata kunci niat membuat/draft (ID/EN). Tool draft hanya aktif bila ada niat ini. */
+    /** Kata kunci niat membuat/draft eksplisit (ID/EN). Tool draft hanya aktif bila ada niat ini. */
     private const DRAFT_INTENT = [
         'buat', 'buatkan', 'ajukan', 'draft', 'draf', 'create', 'submit', 'siapkan',
-        'formulir', 'form', 'prepare', 'order', 'pesan', 'pinjam',
+        'formulir', 'form', 'prepare',
     ];
 
     /**
@@ -228,20 +230,8 @@ final class ContextualToolSelector
             }
         }
 
-        // 3. Isi deterministik hingga batas bila konteks belum cukup, agar pertanyaan umum tetap terlayani.
-        //    Tool draft DILEWATI di sini: pertanyaan laporan/status biasa tidak boleh memunculkan draft.
-        foreach ($available as $name => $definition) {
-            if (count($selected) >= self::MAX_TOOLS_PER_TURN) {
-                break;
-            }
-
-            if (isset(self::DRAFT_TOOLS[$name])) {
-                continue;
-            }
-
-            $this->take($name, $available, $selected);
-        }
-
+        // Tanpa pengisi registry-order: slot tersisa dibiarkan kosong agar model tidak
+        // menerima schema tool yang tidak relevan dengan pertanyaan (#2121).
         return array_values($selected);
     }
 
