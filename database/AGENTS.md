@@ -2,18 +2,18 @@
 
 ## OVERVIEW
 
-388 migrations, 181 factories for 289 models, 137 seeder PHP files. Migrations are append-only after merge. Seeders are idempotent. New module: start from NEW MODULE CHECKLIST in the root `AGENTS.md`.
+397 migrations, 183 factories for 291 models, 140 seeder PHP files. Migrations are append-only after merge. Seeders are idempotent. New module: start from NEW MODULE CHECKLIST in the root `AGENTS.md`.
 
 ## STRUCTURE
 
 ```
 database/
-├── migrations/       # 388 anonymous-class files, dated ahead of the calendar
-├── factories/        # 181, named `{Model}Factory.php`
+├── migrations/       # 397 anonymous-class files, dated ahead of the calendar
+├── factories/        # 183, named `{Model}Factory.php`
 └── seeders/          # 96 at top level; most demo ones are `Demo*`, `*DemoSeeder` or `*SampleDataSeeder`
     ├── menus/        # 13 menu drop-ins
-    ├── permissions/  # 18 permission drop-ins
-    ├── demo/         # 6 demo drop-ins
+    ├── permissions/  # 20 permission drop-ins
+    ├── demo/         # 7 demo drop-ins
     └── Concerns/     # 4 shared traits
 ```
 
