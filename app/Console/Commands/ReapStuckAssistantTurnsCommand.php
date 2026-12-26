@@ -89,13 +89,17 @@ class ReapStuckAssistantTurnsCommand extends Command
 
     private function validatedMinutes(): ?int
     {
-        $raw = $this->option('minutes');
+        $raw = $this->input->getOption('minutes');
 
-        if (! is_string($raw)) {
+        if (! is_int($raw) && ! is_string($raw)) {
             return null;
         }
 
-        $validated = filter_var($raw, FILTER_VALIDATE_INT, [
+        if (is_string($raw) && trim($raw) === '') {
+            return null;
+        }
+
+        $validated = filter_var(is_string($raw) ? trim($raw) : $raw, FILTER_VALIDATE_INT, [
             'options' => ['min_range' => 1, 'max_range' => 60],
         ]);
 
