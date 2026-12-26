@@ -271,8 +271,8 @@ ERP ini dipasang di banyak perusahaan berbeda (on premise). Kode, UI, dan dokume
 
 # PROJECT KNOWLEDGE BASE
 
-**Generated:** 2026-12-22 (counts refreshed for baseline `v3.9.0`, 2026-12-26)
-**Commit:** `main @ a8e9e65c4` (counts: see `docs/database/IMPLEMENTATION_STATUS.md`)
+**Generated:** 2026-12-22 (counts refreshed for baseline `v3.9.1`, 2026-12-26)
+**Commit:** `main @ 31be5b23c` (counts: see `docs/database/IMPLEMENTATION_STATUS.md`)
 **Branch:** main
 
 ## OVERVIEW
@@ -286,7 +286,7 @@ erp/
 ├── app/                # Backend: Actions, Domain, DTOs, Exports, Http, Models, Services
 ├── resources/js/       # Frontend SPA: React + TypeScript + Shadcn UI + TanStack Query
 ├── routes/api/         # 162 modular route files (auto-loaded by sorted glob in routes/api.php; public/special files explicitly required)
-├── database/           # Migrations (397), Factories (183), Seeders (140)
+├── database/           # Migrations (398), Factories (183), Seeders (140)
 ├── tests/              # Pest (Feature/Unit) + Playwright E2E (CI auto-discovers dirs; see .github/ci/e2e-excluded.txt)
 ├── docs/               # Design docs, module registry, 97 user guides
 ├── .claude/            # Agent skills, commands, subagents (OpenCode + Claude CLI)
@@ -320,7 +320,7 @@ erp/
 | Module metadata | `docs/module-registry.md` | Full E2E + Pest registry |
 | Dev patterns | `docs/development-patterns.md` | Canonical implementation guide |
 | UI design rules | `docs/ui-design-rules.md` | Aturan pembuatan + review/koreksi UI konsisten antar modul |
-| Migrations/factories/seeders | `database/` | 397 / 183 / 140 — see `database/AGENTS.md` |
+| Migrations/factories/seeders | `database/` | 398 / 183 / 140 — see `database/AGENTS.md` |
 | Add menu / permission | `database/seeders/menus/{slug}.php`, `database/seeders/permissions/{slug}.php` | Drop-ins; a permission also needs a migration |
 | Company / branch scoping | `app/Http/Controllers/Concerns/`, `app/Support/Company/CompanyQueryScope.php` | Explicit, no global scopes — see `app/Http/AGENTS.md` |
 | API error codes | `app/Exceptions/ApiErrorException.php`, `docs/api-error-codes.md` | Every literal code must be documented and translated (guard test) |
@@ -448,8 +448,8 @@ sail artisan ide-helper:models -RW    # Model PHPDoc
 
 ## NOTES
 
-- **Large codebase** — lihat `docs/database/IMPLEMENTATION_STATUS.md` untuk baseline `v3.9.0` (`main @ a8e9e65c4`).
-- **291 models** (+ `13` trait di `app/Models/Concerns/`), **397 migrations**, **183 factories**, **140 seeders**, **208 menu entries** (`MenuSeeder.php` + drop-in `database/seeders/menus/*.php`, termasuk child), **640 permissions**, **26 AI tools**, **1.293 berkas test Pest** (`10` shard), **E2E specs** (cakupan direktori aktif ditemukan otomatis oleh CI; pengecualian di `.github/ci/e2e-excluded.txt`; `7` shard time-balanced — jumlah direktori/spec tidak ditulis tetap di dokumen ini), **231 React pages**, **97 user guides**.
+- **Large codebase** — lihat `docs/database/IMPLEMENTATION_STATUS.md` untuk baseline `v3.9.1` (`main @ 31be5b23c`).
+- **291 models** (+ `13` trait di `app/Models/Concerns/`), **398 migrations**, **183 factories**, **140 seeders**, **208 menu entries** (`MenuSeeder.php` + drop-in `database/seeders/menus/*.php`, termasuk child), **640 permissions**, **26 AI tools**, **1.296 berkas test Pest** (`10` shard), **E2E specs** (cakupan direktori aktif ditemukan otomatis oleh CI; pengecualian di `.github/ci/e2e-excluded.txt`; `7` shard time-balanced — jumlah direktori/spec tidak ditulis tetap di dokumen ini), **231 React pages**, **97 user guides**.
 - **Merge gate** — the only required check is `Test suite via Sail`; what feeds it: `.github/AGENTS.md`.
 - **Playwright wipes data** — every web run, even a single spec, executes `migrate:fresh` + seed on the app database (`tests/e2e/global-setup.ts`). Never run it against a live demo or production.
 - **Migration filenames run ahead of the calendar** — rename what `make:migration` generates so it sorts last; see `database/AGENTS.md`.
