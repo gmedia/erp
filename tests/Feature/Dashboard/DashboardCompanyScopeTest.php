@@ -4,9 +4,17 @@ use App\Models\Asset;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\Customer;
+use App\Models\CustomerInvoice;
 use App\Models\Employee;
 use App\Models\Employment;
+use App\Models\FiscalYear;
+use App\Models\JournalEntry;
+use App\Models\Product;
+use App\Models\PurchaseOrder;
+use App\Models\SalesOrder;
 use App\Models\Supplier;
+use App\Models\SupplierBill;
+use App\Models\Warehouse;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\Traits\CreatesBranchScopedUser;
@@ -97,4 +105,113 @@ test('batas cabang tetap berlaku di dalam perusahaan', function () {
 
     Sanctum::actingAs(CreatesBranchScopedUser::make($this->branchA->id, []));
     expect(dcsTotals())->toBe(['customers' => 1, 'employees' => 3, 'suppliers' => 2, 'assets' => 3]);
+});
+
+test('widget ringkasan operasional dibatasi cabang pengguna sama seperti totals', function () {
+    $otherBranchA = Branch::factory()->create(['company_id' => $this->companyA->id]);
+    $fiscalYear = FiscalYear::factory()->create();
+    $customerA = Customer::factory()->create(['company_id' => $this->companyA->id, 'branch_id' => $this->branchA->id]);
+    $supplierA = Supplier::factory()->create(['company_id' => $this->companyA->id, 'branch_id' => $this->branchA->id]);
+
+    $warehouseA = Warehouse::factory()->create(['company_id' => $this->companyA->id, 'branch_id' => $this->branchA->id]);
+    $warehouseOther = Warehouse::factory()->create(['company_id' => $this->companyA->id, 'branch_id' => $otherBranchA->id]);
+
+    foreach ([[$this->branchA, $warehouseA, 1], [$otherBranchA, $warehouseOther, 5]] as [$branch, $warehouse, $multiplier]) {
+        CustomerInvoice::factory()->create([
+            'customer_id' => $customerA->id,
+            'company_id' => $this->companyA->id,
+            'branch_id' => $branch->id,
+            'fiscal_year_id' => $fiscalYear->id,
+            'status' => 'sent',
+            'amount_due' => 100 * $multiplier,
+        ]);
+        SupplierBill::factory()->create([
+            'supplier_id' => $supplierA->id,
+            'company_id' => $this->companyA->id,
+            'branch_id' => $branch->id,
+            'fiscal_year_id' => $fiscalYear->id,
+            'status' => 'confirmed',
+            'amount_due' => 200 * $multiplier,
+        ]);
+        PurchaseOrder::factory()->create([
+            'company_id' => $this->companyA->id,
+            'supplier_id' => $supplierA->id,
+            'warehouse_id' => $warehouse->id,
+            'status' => 'confirmed',
+        ]);
+        Product::factory()->create([
+            'company_id' => $this->companyA->id,
+            'branch_id' => $branch->id,
+            'status' => 'active',
+        ]);
+    }
+
+    SalesOrder::factory()->create([
+        'company_id' => $this->companyA->id,
+        'customer_id' => $customerA->id,
+        'branch_id' => $this->branchA->id,
+        'order_date' => now()->toDateString(),
+        'status' => 'confirmed',
+    ]);
+    SalesOrder::factory()->create([
+        'company_id' => $this->companyA->id,
+        'customer_id' => $customerA->id,
+        'branch_id' => $otherBranchA->id,
+        'order_date' => now()->toDateString(),
+        'status' => 'confirmed',
+    ]);
+
+    foreach ([[$this->branchA, 1], [$otherBranchA, 4]] as [$branch, $count]) {
+        JournalEntry::factory()->count($count)->create([
+            'company_id' => $this->companyA->id,
+            'branch_id' => $branch->id,
+            'fiscal_year_id' => $fiscalYear->id,
+            'status' => 'posted',
+            'entry_date' => now()->toDateString(),
+        ]);
+    }
+
+    $user = CreatesBranchScopedUser::make($this->branchA->id, [
+        'customer_invoice',
+        'supplier_bill',
+        'purchase_order',
+        'sales_order',
+        'stock_monitor',
+        'journal_entry',
+    ]);
+    Sanctum::actingAs($user);
+
+    $widgets = getJson('/api/dashboard')->assertOk()->json('data.widgets');
+
+    expect($widgets['ar_overview']['open_invoices'])->toBe(1)
+        ->and((int) $widgets['ar_overview']['amount_due'])->toBe(100)
+        ->and($widgets['ap_overview']['open_bills'])->toBe(1)
+        ->and((int) $widgets['ap_overview']['amount_due'])->toBe(200)
+        ->and($widgets['purchasing_overview']['open_orders'])->toBe(1)
+        ->and($widgets['inventory_overview']['active_products'])->toBe(1)
+        ->and($widgets['sales_overview']['month_orders'])->toBe(1)
+        ->and($widgets['finance_overview']['posted_count'])->toBe(1);
+});
+
+test('widget piutang dan penjualan hanya menghitung perusahaan aktif', function () {
+    $customerA = Customer::factory()->create(['company_id' => $this->companyA->id, 'branch_id' => $this->branchA->id]);
+    $customerB = Customer::factory()->create(['company_id' => $this->companyB->id, 'branch_id' => $this->branchB->id]);
+    $fy = FiscalYear::factory()->create();
+
+    foreach ([[$customerA, $this->branchA, 2], [$customerB, $this->branchB, 4]] as [$customer, $branch, $count]) {
+        CustomerInvoice::factory()->count($count)->create([
+            'customer_id' => $customer->id,
+            'company_id' => $branch->company_id,
+            'branch_id' => $branch->id,
+            'fiscal_year_id' => $fy->id,
+            'status' => 'sent',
+            'amount_due' => 500,
+        ]);
+    }
+
+    Sanctum::actingAs(createCompanyUser($this->companyA, ['customer_invoice']));
+    expect(getJson('/api/dashboard')->json('data.widgets.ar_overview.open_invoices'))->toBe(2);
+
+    Sanctum::actingAs(createCompanyUser($this->companyB, ['customer_invoice']));
+    expect(getJson('/api/dashboard')->json('data.widgets.ar_overview.open_invoices'))->toBe(4);
 });
