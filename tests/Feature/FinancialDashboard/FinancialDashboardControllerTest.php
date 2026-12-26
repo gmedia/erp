@@ -3,10 +3,15 @@
 use App\Models\Account;
 use App\Models\Branch;
 use App\Models\CoaVersion;
+use App\Models\Company;
 use App\Models\FiscalYear;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryLine;
+use App\Services\FinancialReportService;
+use App\Support\Accounting\BookQueryScope;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Laravel\Sanctum\Sanctum;
 use Tests\Traits\CreatesTestUserWithPermissions;
 
@@ -624,4 +629,136 @@ describe('Financial Dashboard API', function () {
             ->and((float) $response->json('cash_flow_summary.outflow'))->toBe(0.0)
             ->and((float) $response->json('cash_flow_summary.net'))->toBe(200000.0);
     });
+});
+
+test('monthly trends SQL aggregation matches legacy month bucketing for July fiscal year scopes and negative months', function () {
+    $service = app(FinancialReportService::class);
+    $company = Company::query()->orderByDesc('is_default')->orderBy('id')->firstOrFail();
+    $companyId = (int) $company->id;
+    $otherCompany = Company::factory()->create();
+    $branch = Branch::factory()->create(['company_id' => $companyId]);
+
+    $fy = FiscalYear::factory()->create([
+        'name' => 'FY-Jul-2025',
+        'start_date' => '2025-07-01',
+        'end_date' => '2026-06-30',
+        'status' => 'open',
+    ]);
+    $coaVersion = CoaVersion::factory()->create(['fiscal_year_id' => $fy->id, 'status' => 'active']);
+    $otherCoa = CoaVersion::factory()->create(['status' => 'active']);
+
+    $revA = Account::factory()->create(['coa_version_id' => $coaVersion->id, 'type' => 'revenue', 'normal_balance' => 'credit']);
+    $revB = Account::factory()->create(['coa_version_id' => $coaVersion->id, 'type' => 'revenue', 'normal_balance' => 'credit']);
+    $expA = Account::factory()->create(['coa_version_id' => $coaVersion->id, 'type' => 'expense', 'normal_balance' => 'debit']);
+    $expB = Account::factory()->create(['coa_version_id' => $coaVersion->id, 'type' => 'expense', 'normal_balance' => 'debit']);
+    $otherRev = Account::factory()->create(['coa_version_id' => $otherCoa->id, 'type' => 'revenue', 'normal_balance' => 'credit']);
+    $cash = Account::factory()->create(['coa_version_id' => $coaVersion->id, 'type' => 'asset', 'sub_type' => 'current_asset', 'normal_balance' => 'debit', 'is_cash_flow' => true]);
+
+    // Bulan-bulan dalam FY lintas tahun kalender (Jul 2025 .. Jun 2026), termasuk bulan kosong (Mei = 5).
+    $sampleDates = [
+        '2025-07-05', '2025-07-22', '2025-08-10', '2025-09-15', '2025-10-03', '2025-11-19',
+        '2025-12-28', '2026-01-07', '2026-01-25', '2026-02-14', '2026-03-03', '2026-04-17', '2026-06-29',
+    ];
+    foreach ($sampleDates as $i => $date) {
+        $entry = JournalEntry::factory()->create([
+            'fiscal_year_id' => $fy->id,
+            'status' => 'posted',
+            'entry_date' => $date,
+            'company_id' => $companyId,
+            'book_code' => $i % 5 === 0 ? 'IFRS' : 'STATUTORY',
+        ]);
+        $revAmt = 1000.25 * ($i + 1);
+        $expAmt = 400.75 * ($i + 2);
+        JournalEntryLine::factory()->create(['journal_entry_id' => $entry->id, 'account_id' => $revA->id, 'debit' => 0, 'credit' => $revAmt, 'branch_id' => $branch->id]);
+        JournalEntryLine::factory()->create(['journal_entry_id' => $entry->id, 'account_id' => $revB->id, 'debit' => $revAmt / 4, 'credit' => 0, 'branch_id' => null]);
+        JournalEntryLine::factory()->create(['journal_entry_id' => $entry->id, 'account_id' => $expA->id, 'debit' => $expAmt, 'credit' => 0, 'branch_id' => $branch->id]);
+        JournalEntryLine::factory()->create(['journal_entry_id' => $entry->id, 'account_id' => $expB->id, 'debit' => 0, 'credit' => 125.25, 'branch_id' => null]);
+        // Baris non P&L dan COA lain harus diabaikan.
+        JournalEntryLine::factory()->create(['journal_entry_id' => $entry->id, 'account_id' => $cash->id, 'debit' => 500, 'credit' => 0, 'branch_id' => $branch->id]);
+        JournalEntryLine::factory()->create(['journal_entry_id' => $entry->id, 'account_id' => $otherRev->id, 'debit' => 0, 'credit' => 9999, 'branch_id' => $branch->id]);
+
+        if ($i === 2) {
+            // Revenue negatif (debit melebihi kredit) dan expense kredit.
+            $neg = JournalEntry::factory()->create(['fiscal_year_id' => $fy->id, 'status' => 'posted', 'entry_date' => '2025-08-12', 'company_id' => $companyId, 'book_code' => 'STATUTORY']);
+            JournalEntryLine::factory()->create(['journal_entry_id' => $neg->id, 'account_id' => $revA->id, 'debit' => 5000.5, 'credit' => 0, 'branch_id' => $branch->id]);
+            JournalEntryLine::factory()->create(['journal_entry_id' => $neg->id, 'account_id' => $expB->id, 'debit' => 0, 'credit' => 200.5, 'branch_id' => $branch->id]);
+        }
+    }
+
+    // Draft dan jurnal perusahaan lain tidak boleh ikut.
+    $draft = JournalEntry::factory()->create(['fiscal_year_id' => $fy->id, 'status' => 'draft', 'entry_date' => '2026-05-10', 'company_id' => $companyId, 'book_code' => 'STATUTORY']);
+    JournalEntryLine::factory()->create(['journal_entry_id' => $draft->id, 'account_id' => $revA->id, 'debit' => 0, 'credit' => 8888, 'branch_id' => $branch->id]);
+    $foreign = JournalEntry::factory()->create(['fiscal_year_id' => $fy->id, 'status' => 'posted', 'entry_date' => '2026-05-10', 'company_id' => $otherCompany->id, 'book_code' => 'STATUTORY']);
+    JournalEntryLine::factory()->create(['journal_entry_id' => $foreign->id, 'account_id' => $revA->id, 'debit' => 0, 'credit' => 7777, 'branch_id' => $branch->id]);
+
+    $referenceTrends = static function (int $fyId, ?int $branchId, ?int $companyId, string $bookCode) use ($coaVersion): array {
+        $fy = FiscalYear::findOrFail($fyId);
+        $rows = JournalEntryLine::query()
+            ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
+            ->join('accounts', 'accounts.id', '=', 'journal_entry_lines.account_id')
+            ->where('journal_entries.fiscal_year_id', $fyId)
+            ->where('journal_entries.status', 'posted')
+            ->where('accounts.coa_version_id', $coaVersion->id)
+            ->whereIn('accounts.type', ['revenue', 'expense'])
+            ->when($branchId !== null, fn ($q) => $q->where('journal_entry_lines.branch_id', $branchId))
+            ->tap(fn ($q) => CompanyQueryScope::applyColumn($q, 'journal_entries.company_id', $companyId))
+            ->tap(fn ($q) => BookQueryScope::apply($q, 'journal_entries.book_code', $companyId, $bookCode))
+            ->select([
+                'journal_entries.entry_date as entry_date',
+                'accounts.type as account_type',
+                'journal_entry_lines.debit as debit',
+                'journal_entry_lines.credit as credit',
+            ])
+            ->get();
+
+        $dataByMonth = [];
+        foreach ($rows as $row) {
+            $month = Carbon::parse((string) $row->entry_date)->month;
+            $debit = (float) $row->debit;
+            $credit = (float) $row->credit;
+            $dataByMonth[$month] ??= ['revenue' => 0.0, 'expenses' => 0.0];
+            if ($row->account_type === 'revenue') {
+                $dataByMonth[$month]['revenue'] += $credit - $debit;
+            } else {
+                $dataByMonth[$month]['expenses'] += $debit - $credit;
+            }
+        }
+
+        $months = [];
+        $startMonth = (int) $fy->start_date->format('n');
+        for ($i = 0; $i < 12; $i++) {
+            $monthNum = (($startMonth - 1 + $i) % 12) + 1;
+            $revenue = $dataByMonth[$monthNum]['revenue'] ?? 0.0;
+            $expenses = $dataByMonth[$monthNum]['expenses'] ?? 0.0;
+            $months[] = [
+                'month' => $monthNum,
+                'label' => date('M', mktime(0, 0, 0, $monthNum, 1)),
+                'revenue' => $revenue,
+                'expenses' => $expenses,
+                'net_income' => $revenue - $expenses,
+            ];
+        }
+
+        return $months;
+    };
+
+    foreach ([null, $branch->id] as $branchId) {
+        $actual = $service->getMonthlyTrends($fy->id, $branchId, $companyId, 'STATUTORY');
+        $expected = $referenceTrends($fy->id, $branchId, $companyId, 'STATUTORY');
+        expect($actual)->toHaveCount(12);
+        foreach ($actual as $idx => $row) {
+            expect($row['month'])->toBe($expected[$idx]['month'])
+                ->and($row['label'])->toBe($expected[$idx]['label'])
+                ->and(round($row['revenue'], 6))->toBe(round($expected[$idx]['revenue'], 6))
+                ->and(round($row['expenses'], 6))->toBe(round($expected[$idx]['expenses'], 6))
+                ->and(round($row['net_income'], 6))->toBe(round($expected[$idx]['net_income'], 6));
+        }
+
+        // Bulan Mei (5) tanpa baris posted yang cocok bernilai nol.
+        $may = collect($actual)->firstWhere('month', 5);
+        expect((float) $may['revenue'])->toBe(0.0)->and((float) $may['expenses'])->toBe(0.0);
+    }
+
+    expect($service->getMonthlyTrends($fy->id, $branch->id, $companyId, 'STATUTORY'))
+        ->toBe($referenceTrends($fy->id, $branch->id, $companyId, 'STATUTORY'));
 });

@@ -1,17 +1,23 @@
 <?php
 
+use App\Actions\AccountingPosting\PostAssetDisposalJournalAction;
 use App\Exports\CashFlowReportExport;
 use App\Models\Account;
 use App\Models\Branch;
 use App\Models\CoaVersion;
+use App\Models\Company;
 use App\Models\FiscalYear;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryLine;
 use App\Models\ReportSection;
 use App\Models\Setting;
+use App\Services\FinancialReportService;
+use App\Support\Accounting\BookQueryScope;
+use App\Support\Company\CompanyQueryScope;
 use Database\Seeders\ReportConfigurationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Maatwebsite\Excel\Facades\Excel;
@@ -983,4 +989,225 @@ test('it classifies asset disposal loss from a sale below book value as investin
     expect((float) $response->json('activities.operating'))->toBe(0.0)
         ->and((float) $response->json('activities.investing'))->toBe(50.0)
         ->and((float) $response->json('net_change'))->toBe(50.0);
+});
+
+test('cash flow SQL aggregations match legacy PHP grouping reference across scopes and opening exclusions', function () {
+    $service = app(FinancialReportService::class);
+    $company = Company::query()->orderByDesc('is_default')->orderBy('id')->firstOrFail();
+    $companyId = (int) $company->id;
+    $otherCompany = Company::factory()->create();
+    $branchA = Branch::factory()->create(['company_id' => $companyId]);
+    $branchB = Branch::factory()->create(['company_id' => $companyId]);
+
+    $previousYear = FiscalYear::create([
+        'name' => '2024',
+        'start_date' => '2024-01-01',
+        'end_date' => '2024-12-31',
+        'status' => 'closed',
+    ]);
+    $oldCoa = CoaVersion::factory()->create(['fiscal_year_id' => $previousYear->id, 'status' => 'active']);
+    $oldCash = Account::factory()->create([
+        'coa_version_id' => $oldCoa->id, 'code' => '11110', 'type' => 'asset',
+        'sub_type' => 'current_asset', 'normal_balance' => 'debit', 'is_cash_flow' => true,
+    ]);
+
+    $coaVersion = CoaVersion::factory()->create(['fiscal_year_id' => $this->fiscalYear->id, 'status' => 'active']);
+    $makeAccount = static fn (string $code, string $type, ?string $subType, string $normal, bool $isCash = false): Account => Account::factory()->create([
+        'coa_version_id' => $coaVersion->id,
+        'code' => $code,
+        'type' => $type,
+        'sub_type' => $subType,
+        'normal_balance' => $normal,
+        'is_cash_flow' => $isCash,
+    ]);
+
+    $cash = $makeAccount('11101', 'asset', 'current_asset', 'debit', true);
+    $cash2 = $makeAccount('11102', 'asset', 'current_asset', 'debit', true);
+    $oldSales = $makeAccount('41199', 'revenue', null, 'credit');
+    $ar = $makeAccount('11201', 'asset', 'current_asset', 'debit');
+    $equipment = $makeAccount('12101', 'asset', 'non_current_asset', 'debit');
+    $loan = $makeAccount('22101', 'liability', 'non_current_liability', 'credit');
+    $payable = $makeAccount('21101', 'liability', 'current_liability', 'credit');
+    $equity = $makeAccount('31101', 'equity', null, 'credit');
+    $sales = $makeAccount('41101', 'revenue', null, 'credit');
+    $expense = $makeAccount('51101', 'expense', null, 'debit');
+    $gain = $makeAccount('42101', 'revenue', null, 'credit');
+    $loss = $makeAccount('52101', 'expense', null, 'debit');
+
+    Setting::set(PostAssetDisposalJournalAction::GAIN_SETTING_KEY, (string) $gain->id);
+    Setting::set(PostAssetDisposalJournalAction::LOSS_SETTING_KEY, (string) $loss->id);
+
+    $createJournal = function (
+        array $lines,
+        string $entryDate = '2025-03-15',
+        string $status = 'posted',
+        ?int $journalCompanyId = null,
+        string $bookCode = 'STATUTORY',
+        ?string $journalType = 'general',
+        ?string $reference = null,
+        ?int $fiscalYearId = null,
+    ) use ($companyId): JournalEntry {
+        $journal = JournalEntry::factory()->create([
+            'fiscal_year_id' => $fiscalYearId ?? $this->fiscalYear->id,
+            'status' => $status,
+            'entry_date' => $entryDate,
+            'company_id' => $journalCompanyId ?? $companyId,
+            'book_code' => $bookCode,
+            'journal_type' => $journalType,
+            'reference' => $reference,
+        ]);
+        foreach ($lines as [$account, $debit, $credit, $lineBranchId]) {
+            JournalEntryLine::factory()->create([
+                'journal_entry_id' => $journal->id,
+                'account_id' => $account->id,
+                'debit' => $debit,
+                'credit' => $credit,
+                'branch_id' => $lineBranchId,
+            ]);
+        }
+
+        return $journal;
+    };
+
+    // 1) Operasi biasa cabang A
+    $createJournal([[$cash, 1000, 0, $branchA->id], [$sales, 0, 1000, $branchA->id]]);
+    // 2) Transfer antar kas (baris kas saja -> aktivitas 0, net change kas 0)
+    $createJournal([[$cash, 250, 0, $branchA->id], [$cash2, 0, 250, $branchA->id]]);
+    // 3) Jurnal non-kas murni -> tidak masuk aktivitas maupun perubahan kas
+    $createJournal([[$ar, 500, 0, $branchA->id], [$sales, 0, 500, $branchA->id]]);
+    // 4) Investasi: pembelian aset tetap & kewajiban lancar
+    $createJournal([[$equipment, 300, 0, null], [$cash, 0, 300, $branchA->id]]);
+    $createJournal([[$payable, 120, 0, $branchB->id], [$cash, 0, 120, $branchB->id]]);
+    // 5) Pendanaan: pinjaman jangka panjang dan ekuitas
+    $createJournal([[$cash, 800, 0, $branchB->id], [$loan, 0, 800, $branchB->id]]);
+    $createJournal([[$cash, 400, 0, null], [$equity, 0, 400, null]]);
+    // 6) Pelepasan aset: gain & loss di-override ke investing walaupun type revenue/expense
+    $createJournal([[$cash, 600, 0, $branchA->id], [$equipment, 0, 500, $branchA->id], [$gain, 0, 100, $branchA->id]]);
+    $createJournal([[$cash, 450, 0, $branchA->id], [$loss, 50, 0, $branchA->id], [$equipment, 0, 500, $branchA->id]]);
+    // 7) Beban operasi & ekspense lain
+    $createJournal([[$expense, 210, 0, $branchB->id], [$cash, 0, 210, $branchB->id]]);
+    // 8) Baris campur cabang: baris kas di cabang A, baris lawan di cabang B
+    $createJournal([[$cash, 600, 0, $branchA->id], [$sales, 0, 600, $branchB->id]]);
+    // 9) Baris kas di satu baris bercabang dan baris kas lain tanpa cabang
+    $createJournal([[$cash, 75, 0, $branchA->id], [$cash2, 0, 75, null]]);
+    // 10) Jurnal saldo awal / cutover yang dikecualikan dari arus kas periode
+    $createJournal([[$cash, 5000, 0, $branchA->id], [$equity, 0, 5000, $branchA->id]], '2025-01-05', 'posted', $companyId, 'STATUTORY', 'opening', null);
+    $createJournal([[$cash, 1700, 0, $branchA->id], [$equity, 0, 1700, $branchA->id]], '2025-01-06', 'posted', $companyId, 'STATUTORY', 'general', 'OPENING-FY-2025-1');
+    $createJournal([[$cash, 2300, 0, $branchA->id], [$equity, 0, 2300, $branchA->id]], '2025-02-01', 'posted', $companyId, 'STATUTORY', 'general', 'CUTOVER-OB-99');
+    // 11) Draft, perusahaan lain, buku lain, dan tahun lalu
+    $createJournal([[$cash, 999, 0, $branchA->id], [$sales, 0, 999, $branchA->id]], '2025-03-20', 'draft');
+    $createJournal([[$cash, 777, 0, $branchA->id], [$sales, 0, 777, $branchA->id]], '2025-03-20', 'posted', $otherCompany->id);
+    $createJournal([[$cash, 333, 0, $branchA->id], [$sales, 0, 333, $branchA->id]], '2025-03-20', 'posted', $companyId, 'IFRS');
+    $createJournal([[$oldCash, 4500, 0, $branchA->id], [$oldSales, 0, 4500, $branchA->id]], '2024-06-01', 'posted', $companyId, 'STATUTORY', 'general', null, $previousYear->id);
+
+    $referenceActivity = static function (int $fyId, ?int $branchId, ?int $companyId, string $bookCode) use ($service): array {
+        $disposalIds = (new ReflectionClass(FinancialReportService::class))->getMethod('assetDisposalAccountIds')
+            ->invoke($service);
+        $classify = (new ReflectionClass(FinancialReportService::class))->getMethod('classifyCashFlowActivity');
+
+        $excludeOpening = static fn ($q) => $q
+            ->where(fn ($n) => $n->whereNull('journal_entries.journal_type')->orWhere('journal_entries.journal_type', '<>', 'opening'))
+            ->where(fn ($n) => $n->whereNull('journal_entries.reference')
+                ->orWhere(fn ($r) => $r->where('journal_entries.reference', 'not like', 'OPENING-FY-%')->where('journal_entries.reference', 'not like', 'CUTOVER-OB-%')));
+
+        $lines = JournalEntryLine::query()
+            ->toBase()
+            ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
+            ->join('accounts as line_accounts', 'line_accounts.id', '=', 'journal_entry_lines.account_id')
+            ->where('journal_entries.fiscal_year_id', $fyId)
+            ->where('journal_entries.status', 'posted')
+            ->when($branchId !== null, fn ($q) => $q->where('journal_entry_lines.branch_id', $branchId))
+            ->tap(fn ($q) => CompanyQueryScope::applyColumn($q, 'journal_entries.company_id', $companyId))
+            ->tap(fn ($q) => BookQueryScope::apply($q, 'journal_entries.book_code', $companyId, $bookCode))
+            ->tap(fn ($q) => $excludeOpening($q))
+            ->get([
+                'journal_entry_lines.journal_entry_id',
+                'journal_entry_lines.debit',
+                'journal_entry_lines.credit',
+                'line_accounts.is_cash_flow',
+                'line_accounts.id as account_id',
+                'line_accounts.type as account_type',
+                'line_accounts.sub_type as account_sub_type',
+            ]);
+
+        $totals = ['operating' => 0.0, 'investing' => 0.0, 'financing' => 0.0];
+        foreach ($lines->groupBy('journal_entry_id') as $journalLines) {
+            if (! $journalLines->contains(fn (object $line): bool => (bool) $line->is_cash_flow)) {
+                continue;
+            }
+            foreach ($journalLines->reject(fn (object $line): bool => (bool) $line->is_cash_flow) as $counter) {
+                $contribution = (float) $counter->credit - (float) $counter->debit;
+                if ($contribution === 0.0) {
+                    continue;
+                }
+                $activity = in_array((int) $counter->account_id, $disposalIds, true)
+                    ? 'investing'
+                    : $classify->invoke($service, $counter->account_type, $counter->account_sub_type);
+                $totals[$activity] += $contribution;
+            }
+        }
+
+        return [
+            'operating' => round($totals['operating'], 2),
+            'investing' => round($totals['investing'], 2),
+            'financing' => round($totals['financing'], 2),
+        ];
+    };
+
+    foreach ([null, $branchA->id, $branchB->id] as $branchId) {
+        foreach (['STATUTORY', 'IFRS'] as $bookCode) {
+            expect($service->getCashFlowActivityTotals($this->fiscalYear->id, $branchId, $companyId, $bookCode))
+                ->toBe($referenceActivity($this->fiscalYear->id, $branchId, $companyId, $bookCode));
+        }
+    }
+
+    // Net change & opening cash diverifikasi terhadap query SUM non-derived langsung (rumus lama).
+    $sumCashReference = static function (int $fyId, ?int $branchId, ?int $companyId, string $bookCode, bool $opening): float {
+        $fy = FiscalYear::findOrFail($fyId);
+        $q = DB::table('journal_entry_lines')
+            ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
+            ->join('accounts as line_accounts', 'line_accounts.id', '=', 'journal_entry_lines.account_id')
+            ->where('journal_entries.status', 'posted')
+            ->where('line_accounts.is_cash_flow', true)
+            ->when($branchId !== null, fn ($q) => $q->where('journal_entry_lines.branch_id', $branchId))
+            ->tap(fn ($q) => CompanyQueryScope::applyColumn($q, 'journal_entries.company_id', $companyId))
+            ->tap(fn ($q) => BookQueryScope::apply($q, 'journal_entries.book_code', $companyId, $bookCode));
+
+        if ($opening) {
+            $q->where(function ($sub) use ($fy, $fyId): void {
+                $sub->where('journal_entries.entry_date', '<', $fy->start_date->toDateString())
+                    ->orWhere(function ($cur) use ($fyId): void {
+                        $cur->where('journal_entries.fiscal_year_id', $fyId)
+                            ->where(fn ($o) => $o->where('journal_entries.journal_type', 'opening')->orWhere('journal_entries.reference', 'like', 'CUTOVER-OB-%'))
+                            ->where(fn ($r) => $r->whereNull('journal_entries.reference')->orWhere('journal_entries.reference', 'not like', 'OPENING-FY-%'));
+                    });
+            });
+        } else {
+            $q->where('journal_entries.fiscal_year_id', $fyId)
+                ->where(fn ($n) => $n->whereNull('journal_entries.journal_type')->orWhere('journal_entries.journal_type', '<>', 'opening'))
+                ->where(fn ($n) => $n->whereNull('journal_entries.reference')
+                    ->orWhere(fn ($r) => $r->where('journal_entries.reference', 'not like', 'OPENING-FY-%')->where('journal_entries.reference', 'not like', 'CUTOVER-OB-%')));
+        }
+
+        return round((float) $q->selectRaw('COALESCE(SUM(journal_entry_lines.debit - journal_entry_lines.credit), 0) as balance')->value('balance'), 2);
+    };
+
+    foreach ([null, $branchA->id, $branchB->id] as $branchId) {
+        expect($service->getCashNetChange($this->fiscalYear->id, $branchId, $companyId))
+            ->toBe($sumCashReference($this->fiscalYear->id, $branchId, $companyId, 'STATUTORY', false))
+            ->and($service->getOpeningCashBalance($this->fiscalYear->id, $branchId, $companyId))
+            ->toBe($sumCashReference($this->fiscalYear->id, $branchId, $companyId, 'STATUTORY', true));
+    }
+
+    // Signature getCashFlowTotals tetap bekerja dengan $rows eksplisit maupun null.
+    $customRows = [['inflow' => 1234.5, 'outflow' => 234.5]];
+    $totalsWithRows = $service->getCashFlowTotals($this->fiscalYear->id, $branchA->id, $customRows, $companyId);
+    $totalsNullRows = $service->getCashFlowTotals($this->fiscalYear->id, $branchA->id, null, $companyId);
+
+    expect($totalsWithRows['cash_inflow'])->toBe(1234.5)
+        ->and($totalsWithRows['cash_outflow'])->toBe(234.5)
+        ->and($totalsWithRows['net_change'])->toBe($service->getCashNetChange($this->fiscalYear->id, $branchA->id, $companyId))
+        ->and($totalsNullRows['net_change'])->toBe($totalsWithRows['net_change'])
+        ->and($totalsNullRows['operating_cash_flow'])->toBe($totalsWithRows['operating_cash_flow'])
+        ->and($totalsWithRows)->toHaveKeys(['cash_inflow', 'cash_outflow', 'net_change', 'operating_cash_flow', 'investing_cash_flow', 'financing_cash_flow']);
 });
