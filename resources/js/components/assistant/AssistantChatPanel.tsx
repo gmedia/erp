@@ -215,22 +215,45 @@ function LlmChatPanel({
         };
     }, []);
 
-    // Gulir ke bawah setiap daftar pesan berubah (ulang setelah layout & font settle).
+    // Tetap di dasar saat pesan baru atau reflow tinggi (mis. font) selama pengguna belum menggulir ke atas.
+    const isPinnedToBottomRef = useRef(true);
+    const contentRef = useRef<HTMLDivElement | null>(null);
+
     useEffect(() => {
+        const node = scrollRef.current;
+        if (!node) {
+            return;
+        }
+        const onScroll = () => {
+            isPinnedToBottomRef.current =
+                node.scrollHeight - node.scrollTop - node.clientHeight < 32;
+        };
+        node.addEventListener('scroll', onScroll, { passive: true });
+        return () => node.removeEventListener('scroll', onScroll);
+    }, []);
+
+    useEffect(() => {
+        isPinnedToBottomRef.current = true;
         const scrollToEnd = () => {
             const node = scrollRef.current;
-            if (node) {
+            if (node && isPinnedToBottomRef.current) {
                 node.scrollTop = node.scrollHeight;
             }
         };
 
         scrollToEnd();
         const rafId = window.requestAnimationFrame(scrollToEnd);
-        const timerId = window.setTimeout(scrollToEnd, 80);
+
+        const target = contentRef.current;
+        let observer: ResizeObserver | null = null;
+        if (target && typeof ResizeObserver !== 'undefined') {
+            observer = new ResizeObserver(() => scrollToEnd());
+            observer.observe(target);
+        }
 
         return () => {
             window.cancelAnimationFrame(rafId);
-            window.clearTimeout(timerId);
+            observer?.disconnect();
         };
     }, [messages]);
 
@@ -432,6 +455,7 @@ function LlmChatPanel({
                 className="min-h-0 min-w-0 flex-1 overflow-y-auto rounded-md border border-border"
             >
                 <div
+                    ref={contentRef}
                     className="flex w-full min-w-0 flex-col gap-3 p-3"
                     data-testid="assistant-message-list"
                 >
