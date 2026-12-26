@@ -6,6 +6,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
+import {
     Table,
     TableBody,
     TableCell,
@@ -35,7 +42,12 @@ import {
     formatDateTime,
     formatNumber,
 } from '@/utils/formatters';
-import { AlertTriangle, MessageSquarePlus, Trash2 } from 'lucide-react';
+import {
+    AlertTriangle,
+    History,
+    MessageSquarePlus,
+    Trash2,
+} from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 
@@ -61,6 +73,7 @@ export default function AssistantPage() {
         useState<AssistantConversation | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
     const [listError, setListError] = useState<string | null>(null);
+    const [historyOpen, setHistoryOpen] = useState(false);
 
     const refreshConversations = useCallback(async () => {
         try {
@@ -126,6 +139,7 @@ export default function AssistantPage() {
         try {
             const created = await createAssistantConversation();
             setActiveUlid(created.ulid);
+            setHistoryOpen(false);
             await refreshConversations();
         } catch (caught) {
             setListError((caught as AssistantApiError).message);
@@ -162,12 +176,12 @@ export default function AssistantPage() {
                 </title>
             </Helmet>
 
-            <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
-                <div className="flex flex-col gap-1">
-                    <h1 className="text-xl font-semibold text-foreground">
+            <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 max-md:h-[calc(100dvh_-_4rem_-_var(--safe-area-top))] max-md:min-h-[22rem] max-md:flex-none max-md:gap-2 max-md:overflow-hidden max-md:p-2 md:p-6">
+                <div className="flex shrink-0 flex-col gap-1">
+                    <h1 className="text-xl font-semibold text-foreground max-md:text-lg">
                         {t('assistant.page.title')}
                     </h1>
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-sm text-muted-foreground max-md:hidden">
                         {t('assistant.page.description')}
                     </p>
                     {showRemainingBudget && status !== null && (
@@ -188,14 +202,17 @@ export default function AssistantPage() {
                 </div>
 
                 {statusError && (
-                    <p role="alert" className="text-sm text-destructive">
+                    <p
+                        role="alert"
+                        className="shrink-0 text-sm text-destructive"
+                    >
                         {statusError}
                     </p>
                 )}
 
                 {showQueueAttention && (
                     <Alert
-                        className="border-warning bg-warning-soft text-foreground"
+                        className="shrink-0 border-warning bg-warning-soft text-foreground"
                         data-testid="assistant-queue-attention"
                     >
                         <AlertTriangle className="text-warning" />
@@ -212,9 +229,9 @@ export default function AssistantPage() {
 
                 <Tabs
                     defaultValue="chat"
-                    className="flex min-h-0 flex-1 flex-col gap-4"
+                    className="flex min-h-0 flex-1 flex-col gap-4 max-md:gap-2"
                 >
-                    <TabsList className="w-fit">
+                    <TabsList className="w-fit max-w-full overflow-x-auto">
                         <TabsTrigger value="chat">
                             {t('assistant.page.tab_chat')}
                         </TabsTrigger>
@@ -230,7 +247,7 @@ export default function AssistantPage() {
 
                     <TabsContent
                         value="chat"
-                        className="mt-0 flex min-h-0 flex-1 flex-col"
+                        className="mt-0 flex min-h-0 flex-1 flex-col overflow-hidden"
                     >
                         {status === null ? null : status.mode === 'off' ||
                           !status.enabled ? (
@@ -238,131 +255,153 @@ export default function AssistantPage() {
                                 {t('assistant.page.disabled')}
                             </p>
                         ) : (
-                            <div className="grid min-h-0 flex-1 gap-4 md:grid-cols-[18rem_1fr]">
-                                <Card className="min-h-0">
-                                    <CardHeader className="flex-row items-center justify-between gap-2 space-y-0">
-                                        <CardTitle className="text-sm">
-                                            {t('assistant.page.history')}
-                                        </CardTitle>
-                                        <Button
-                                            type="button"
-                                            size="sm"
-                                            variant="outline"
-                                            onClick={() => void handleNew()}
-                                            data-testid="assistant-new-conversation"
-                                        >
-                                            <MessageSquarePlus className="size-4" />
-                                            {t('assistant.page.new')}
-                                        </Button>
-                                    </CardHeader>
-                                    <CardContent className="p-0">
-                                        {listError && (
-                                            <p
-                                                role="alert"
-                                                className="px-4 pb-2 text-sm text-destructive"
-                                            >
-                                                {listError}
-                                            </p>
+                            <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 md:gap-4">
+                                <div
+                                    className="flex min-h-11 shrink-0 items-center justify-between gap-2 md:hidden"
+                                    data-testid="assistant-mobile-toolbar"
+                                >
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        className="min-h-11 min-w-0 flex-1 justify-start"
+                                        onClick={() => setHistoryOpen(true)}
+                                        aria-label={t(
+                                            'assistant.ui.open_history',
                                         )}
-                                        <ScrollArea className="max-h-[60vh]">
-                                            {conversations.length === 0 ? (
-                                                <p className="px-4 py-6 text-sm text-muted-foreground">
-                                                    {t(
-                                                        'assistant.page.no_history',
-                                                    )}
-                                                </p>
-                                            ) : (
-                                                <ul className="flex flex-col divide-y divide-border">
-                                                    {conversations.map(
-                                                        (conversation) => (
-                                                            <li
-                                                                key={
-                                                                    conversation.ulid
-                                                                }
-                                                                className="flex items-center gap-2 px-3 py-2"
-                                                            >
-                                                                <Button
-                                                                    type="button"
-                                                                    variant={
-                                                                        activeUlid ===
-                                                                        conversation.ulid
-                                                                            ? 'secondary'
-                                                                            : 'ghost'
-                                                                    }
-                                                                    onClick={() =>
-                                                                        setActiveUlid(
-                                                                            conversation.ulid,
-                                                                        )
-                                                                    }
-                                                                    aria-current={
-                                                                        activeUlid ===
-                                                                        conversation.ulid
-                                                                            ? 'true'
-                                                                            : undefined
-                                                                    }
-                                                                    className="h-auto min-w-0 flex-1 flex-col items-start gap-0 px-2 py-1 text-left whitespace-normal"
-                                                                >
-                                                                    <span className="block w-full min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-                                                                        {conversation.title ??
-                                                                            t(
-                                                                                'assistant.page.untitled',
-                                                                            )}
-                                                                    </span>
-                                                                    <span className="block w-full text-xs font-normal text-muted-foreground">
-                                                                        {conversation.last_message_at
-                                                                            ? formatDateTime(
-                                                                                  conversation.last_message_at,
-                                                                              )
-                                                                            : formatDate(
-                                                                                  conversation.created_at,
-                                                                              )}
-                                                                    </span>
-                                                                </Button>
-                                                                <Button
-                                                                    type="button"
-                                                                    variant="ghost"
-                                                                    size="icon"
-                                                                    aria-label={t(
-                                                                        'assistant.page.delete',
-                                                                    )}
-                                                                    onClick={() =>
-                                                                        setPendingDelete(
-                                                                            conversation,
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <Trash2 className="size-4" />
-                                                                </Button>
-                                                            </li>
-                                                        ),
-                                                    )}
-                                                </ul>
-                                            )}
-                                        </ScrollArea>
-                                    </CardContent>
-                                </Card>
+                                        data-testid="assistant-mobile-history"
+                                    >
+                                        <History className="size-4 shrink-0" />
+                                        <span className="truncate">
+                                            {t('assistant.page.history')}
+                                        </span>
+                                        {conversations.length > 0 && (
+                                            <span className="shrink-0 text-xs text-muted-foreground">
+                                                ({conversations.length})
+                                            </span>
+                                        )}
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        size="icon"
+                                        variant="outline"
+                                        className="size-11 shrink-0"
+                                        onClick={() => void handleNew()}
+                                        aria-label={t('assistant.page.new')}
+                                        data-testid="assistant-mobile-new-conversation"
+                                    >
+                                        <MessageSquarePlus className="size-4" />
+                                    </Button>
+                                </div>
 
-                                <Card className="flex min-h-0 flex-col">
-                                    <CardContent className="flex min-h-0 flex-1 flex-col gap-3 p-4">
-                                        <AssistantChatPanel
-                                            status={status}
-                                            conversationUlid={activeUlid}
-                                            onConversationCreated={
-                                                setActiveUlid
-                                            }
-                                            onTurnSettled={() => {
-                                                void refreshConversations();
-                                                void refreshStatus();
-                                            }}
-                                        />
-                                    </CardContent>
-                                </Card>
+                                <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 max-md:grid-rows-[minmax(0,1fr)] md:grid-cols-[18rem_1fr]">
+                                    <Card className="hidden min-h-0 flex-col md:flex">
+                                        <CardHeader className="shrink-0 flex-row items-center justify-between gap-2 space-y-0">
+                                            <CardTitle className="text-sm">
+                                                {t('assistant.page.history')}
+                                            </CardTitle>
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="outline"
+                                                className="max-md:min-h-11"
+                                                onClick={() => void handleNew()}
+                                                data-testid="assistant-new-conversation"
+                                            >
+                                                <MessageSquarePlus className="size-4" />
+                                                {t('assistant.page.new')}
+                                            </Button>
+                                        </CardHeader>
+                                        <CardContent className="flex min-h-0 flex-1 flex-col p-0">
+                                            <ConversationList
+                                                conversations={conversations}
+                                                activeUlid={activeUlid}
+                                                listError={listError}
+                                                onSelect={setActiveUlid}
+                                                onDelete={setPendingDelete}
+                                                scrollClassName="max-h-[60vh] min-h-0 flex-1 md:max-h-full"
+                                            />
+                                        </CardContent>
+                                    </Card>
+
+                                    <Card className="flex min-h-0 min-w-0 flex-col overflow-hidden max-md:gap-0 max-md:py-0">
+                                        <CardContent className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-4 max-md:gap-2 max-md:p-3">
+                                            <AssistantChatPanel
+                                                status={status}
+                                                conversationUlid={activeUlid}
+                                                onConversationCreated={
+                                                    setActiveUlid
+                                                }
+                                                onTurnSettled={() => {
+                                                    void refreshConversations();
+                                                    void refreshStatus();
+                                                }}
+                                            />
+                                        </CardContent>
+                                    </Card>
+                                </div>
+
+                                <Sheet
+                                    open={historyOpen}
+                                    onOpenChange={setHistoryOpen}
+                                >
+                                    <SheetContent
+                                        side="left"
+                                        className="flex h-dvh max-h-dvh w-[85vw] max-w-xs flex-col gap-0 overflow-hidden p-0"
+                                        data-testid="assistant-mobile-history-sheet"
+                                    >
+                                        <SheetHeader className="shrink-0 border-b border-border p-4 pr-12">
+                                            <SheetTitle>
+                                                {t('assistant.page.history')}
+                                            </SheetTitle>
+                                            <SheetDescription className="sr-only">
+                                                {t(
+                                                    'assistant.ui.history_sheet_description',
+                                                )}
+                                            </SheetDescription>
+                                        </SheetHeader>
+                                        <div className="shrink-0 border-b border-border p-3">
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="outline"
+                                                className="min-h-11 w-full justify-start"
+                                                onClick={() => void handleNew()}
+                                                data-testid="assistant-sheet-new-conversation"
+                                            >
+                                                <MessageSquarePlus className="size-4" />
+                                                {t('assistant.page.new')}
+                                            </Button>
+                                        </div>
+                                        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                                            <ConversationList
+                                                conversations={conversations}
+                                                activeUlid={activeUlid}
+                                                listError={listError}
+                                                onSelect={(ulid) => {
+                                                    setActiveUlid(ulid);
+                                                    setHistoryOpen(false);
+                                                }}
+                                                onDelete={(conversation) => {
+                                                    setHistoryOpen(false);
+                                                    setPendingDelete(
+                                                        conversation,
+                                                    );
+                                                }}
+                                                scrollClassName="min-h-0 flex-1"
+                                            />
+                                        </div>
+                                    </SheetContent>
+                                </Sheet>
                             </div>
                         )}
                     </TabsContent>
 
                     {canAdmin && (
-                        <TabsContent value="usage" className="mt-0">
+                        <TabsContent
+                            value="usage"
+                            className="mt-0 min-h-0 flex-1 overflow-y-auto"
+                        >
                             <AssistantUsagePanel />
                         </TabsContent>
                     )}
@@ -457,7 +496,7 @@ function AssistantUsagePanel() {
                 />
             </div>
 
-            <Card>
+            <Card className="min-w-0">
                 <CardHeader>
                     <CardTitle className="text-sm">
                         {t('assistant.usage.daily_title', {
@@ -465,7 +504,7 @@ function AssistantUsagePanel() {
                         })}
                     </CardTitle>
                 </CardHeader>
-                <CardContent className="overflow-x-auto p-0">
+                <CardContent className="min-w-0 p-0">
                     <Table>
                         <TableHeader>
                             <TableRow>
@@ -505,13 +544,13 @@ function AssistantUsagePanel() {
                 </CardContent>
             </Card>
 
-            <Card>
+            <Card className="min-w-0">
                 <CardHeader>
                     <CardTitle className="text-sm">
                         {t('assistant.usage.tools_title')}
                     </CardTitle>
                 </CardHeader>
-                <CardContent className="overflow-x-auto p-0">
+                <CardContent className="min-w-0 p-0">
                     {usage.tools.length === 0 ? (
                         <p className="px-4 pb-4 text-sm text-muted-foreground">
                             {t('assistant.usage.no_tools')}
@@ -579,6 +618,93 @@ function AssistantUsagePanel() {
                 </CardContent>
             </Card>
         </div>
+    );
+}
+
+function ConversationList({
+    conversations,
+    activeUlid,
+    listError,
+    onSelect,
+    onDelete,
+    scrollClassName,
+}: {
+    conversations: AssistantConversation[];
+    activeUlid: string | null;
+    listError: string | null;
+    onSelect: (ulid: string) => void;
+    onDelete: (conversation: AssistantConversation) => void;
+    scrollClassName: string;
+}) {
+    const { t } = useTranslation();
+
+    return (
+        <>
+            {listError && (
+                <p role="alert" className="px-4 pb-2 text-sm text-destructive">
+                    {listError}
+                </p>
+            )}
+            <ScrollArea className={scrollClassName}>
+                {conversations.length === 0 ? (
+                    <p className="px-4 py-6 text-sm text-muted-foreground">
+                        {t('assistant.page.no_history')}
+                    </p>
+                ) : (
+                    <ul
+                        className="flex flex-col divide-y divide-border"
+                        data-testid="assistant-conversation-list"
+                    >
+                        {conversations.map((conversation) => (
+                            <li
+                                key={conversation.ulid}
+                                className="flex items-center gap-2 px-3 py-2"
+                            >
+                                <Button
+                                    type="button"
+                                    variant={
+                                        activeUlid === conversation.ulid
+                                            ? 'secondary'
+                                            : 'ghost'
+                                    }
+                                    onClick={() => onSelect(conversation.ulid)}
+                                    aria-current={
+                                        activeUlid === conversation.ulid
+                                            ? 'true'
+                                            : undefined
+                                    }
+                                    className="h-auto min-h-11 min-w-0 flex-1 flex-col items-start gap-0 px-2 py-1 text-left whitespace-normal"
+                                >
+                                    <span className="block w-full min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                                        {conversation.title ??
+                                            t('assistant.page.untitled')}
+                                    </span>
+                                    <span className="block w-full text-xs font-normal text-muted-foreground">
+                                        {conversation.last_message_at
+                                            ? formatDateTime(
+                                                  conversation.last_message_at,
+                                              )
+                                            : formatDate(
+                                                  conversation.created_at,
+                                              )}
+                                    </span>
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="shrink-0 max-md:h-11 max-md:w-11"
+                                    aria-label={t('assistant.page.delete')}
+                                    onClick={() => onDelete(conversation)}
+                                >
+                                    <Trash2 className="size-4" />
+                                </Button>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </ScrollArea>
+        </>
     );
 }
 

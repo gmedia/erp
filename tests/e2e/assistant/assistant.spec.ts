@@ -400,7 +400,7 @@ test.describe('Asisten AI (menu, panduan, dan LLM)', () => {
         await setAssistantMode(page, { enabled: '1', mode: 'llm' });
         await page.goto('/assistant');
 
-        await page.getByTestId('assistant-new-conversation').click();
+        await page.getByTestId('assistant-mobile-new-conversation').click();
         await page
             .getByTestId('assistant-chat-input')
             .fill('Cara meminjam kendaraan?');

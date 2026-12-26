@@ -4,7 +4,6 @@ import { DraftActionCard } from '@/components/assistant/DraftActionCard';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/contexts/i18n-context';
 import {
@@ -216,12 +215,46 @@ function LlmChatPanel({
         };
     }, []);
 
-    // Gulir ke bawah setiap daftar pesan berubah.
+    // Tetap di dasar saat pesan baru atau reflow tinggi (mis. font) selama pengguna belum menggulir ke atas.
+    const isPinnedToBottomRef = useRef(true);
+    const contentRef = useRef<HTMLDivElement | null>(null);
+
     useEffect(() => {
         const node = scrollRef.current;
-        if (node) {
-            node.scrollTop = node.scrollHeight;
+        if (!node) {
+            return;
         }
+        const onScroll = () => {
+            isPinnedToBottomRef.current =
+                node.scrollHeight - node.scrollTop - node.clientHeight < 32;
+        };
+        node.addEventListener('scroll', onScroll, { passive: true });
+        return () => node.removeEventListener('scroll', onScroll);
+    }, []);
+
+    useEffect(() => {
+        isPinnedToBottomRef.current = true;
+        const scrollToEnd = () => {
+            const node = scrollRef.current;
+            if (node && isPinnedToBottomRef.current) {
+                node.scrollTop = node.scrollHeight;
+            }
+        };
+
+        scrollToEnd();
+        const rafId = window.requestAnimationFrame(scrollToEnd);
+
+        const target = contentRef.current;
+        let observer: ResizeObserver | null = null;
+        if (target && typeof ResizeObserver !== 'undefined') {
+            observer = new ResizeObserver(() => scrollToEnd());
+            observer.observe(target);
+        }
+
+        return () => {
+            window.cancelAnimationFrame(rafId);
+            observer?.disconnect();
+        };
     }, [messages]);
 
     /**
@@ -389,17 +422,17 @@ function LlmChatPanel({
 
     return (
         <div
-            className="flex min-h-0 flex-1 flex-col gap-3"
+            className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden"
             data-testid="assistant-llm-panel"
         >
-            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                <span>{t('assistant.quota.label')}</span>
+            <div className="flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span className="min-w-0">{t('assistant.quota.label')}</span>
                 <QuotaBadge status={status} quotaExceeded={quotaExceeded} />
             </div>
 
             {status.quota.budget_warning === true && !quotaExceeded && (
                 <Alert
-                    className="border-warning bg-warning-soft text-foreground"
+                    className="shrink-0 border-warning bg-warning-soft text-foreground"
                     data-testid="assistant-quota-warning"
                 >
                     <AlertDescription>
@@ -416,10 +449,14 @@ function LlmChatPanel({
                 </Alert>
             )}
 
-            <ScrollArea className="min-h-0 flex-1 rounded-md border border-border">
+            <div
+                ref={scrollRef}
+                data-slot="scroll-area-viewport"
+                className="min-h-0 min-w-0 flex-1 overflow-y-auto rounded-md border border-border"
+            >
                 <div
-                    ref={scrollRef}
-                    className="flex flex-col gap-3 p-3"
+                    ref={contentRef}
+                    className="flex w-full min-w-0 flex-col gap-3 p-3"
                     data-testid="assistant-message-list"
                 >
                     {isLoadingHistory && (
@@ -466,12 +503,12 @@ function LlmChatPanel({
                         />
                     ))}
                 </div>
-            </ScrollArea>
+            </div>
 
             {error && (
                 <p
                     role="alert"
-                    className="text-sm text-destructive"
+                    className="shrink-0 text-sm text-destructive"
                     data-testid="assistant-error"
                 >
                     {error}
@@ -479,12 +516,15 @@ function LlmChatPanel({
             )}
 
             {quotaExceeded && (
-                <p className="text-sm text-warning">
+                <p className="shrink-0 text-sm text-warning">
                     {t('assistant.errors.quota_exceeded')}
                 </p>
             )}
 
-            <form onSubmit={handleSend} className="flex flex-col gap-2">
+            <form
+                onSubmit={handleSend}
+                className="flex shrink-0 flex-col gap-2"
+            >
                 <Textarea
                     value={draft}
                     onChange={(event) => setDraft(event.target.value)}
@@ -501,6 +541,7 @@ function LlmChatPanel({
                         <Button
                             type="button"
                             variant="outline"
+                            className="max-md:min-h-11"
                             onClick={() => void handleCancel()}
                             data-testid="assistant-cancel"
                         >
@@ -510,6 +551,7 @@ function LlmChatPanel({
                     )}
                     <Button
                         type="submit"
+                        className="max-md:min-h-11"
                         disabled={
                             isBusy || quotaExceeded || draft.trim() === ''
                         }
@@ -580,7 +622,7 @@ function SuggestedPrompts({
             data-testid="assistant-suggestions"
         >
             <p className="text-sm font-medium text-foreground">{heading}</p>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-col gap-2">
                 {prompts.map((item) => (
                     <Button
                         key={item.key}
@@ -588,6 +630,7 @@ function SuggestedPrompts({
                         variant="outline"
                         size="sm"
                         disabled={disabled}
+                        className="h-auto min-h-11 w-full max-w-full items-start justify-start rounded-lg px-3 py-2 text-left text-xs leading-snug font-medium break-words whitespace-normal sm:text-sm"
                         onClick={() => onPick(item.label)}
                     >
                         {item.label}
@@ -629,18 +672,21 @@ function MessageBubble({
 
     return (
         <div
-            className={cn(
-                'flex flex-col gap-1',
-                isUser ? 'items-end' : 'items-start',
-            )}
+            className="flex w-full min-w-0 flex-col gap-1"
             data-testid={`assistant-message-${message.role}`}
         >
-            <span className="text-xs text-muted-foreground">
+            <span
+                className={cn(
+                    'text-xs text-muted-foreground',
+                    isUser ? 'self-end' : 'self-start',
+                )}
+            >
                 {isUser ? labels.user : labels.assistant}
             </span>
             <div
                 className={cn(
-                    'max-w-[90%] rounded-lg px-3 py-2',
+                    'w-fit max-w-[90%] min-w-0 rounded-lg px-3 py-2',
+                    isUser ? 'self-end' : 'self-start',
                     isUser
                         ? 'bg-primary text-primary-foreground'
                         : 'border border-border bg-card',
@@ -695,6 +741,7 @@ function MessageBubble({
                         type="button"
                         variant="ghost"
                         size="icon"
+                        className="max-md:h-11 max-md:w-11"
                         aria-label={labels.helpful}
                         aria-pressed={feedback === 1}
                         onClick={() => onFeedback(message.ulid, 1)}
@@ -706,6 +753,7 @@ function MessageBubble({
                         type="button"
                         variant="ghost"
                         size="icon"
+                        className="max-md:h-11 max-md:w-11"
                         aria-label={labels.notHelpful}
                         aria-pressed={feedback === -1}
                         onClick={() => onFeedback(message.ulid, -1)}

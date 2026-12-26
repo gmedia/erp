@@ -78,7 +78,7 @@ export function AssistantGuidePanel({ onNavigate }: AssistantGuidePanelProps) {
     };
 
     return (
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto">
             <p className="text-sm text-muted-foreground">
                 {t('assistant.guide.intro')}
             </p>
@@ -91,10 +91,12 @@ export function AssistantGuidePanel({ onNavigate }: AssistantGuidePanelProps) {
                     placeholder={t('assistant.guide.placeholder')}
                     aria-label={t('assistant.guide.placeholder')}
                     maxLength={255}
+                    className="min-w-0 flex-1"
                     data-testid="assistant-guide-input"
                 />
                 <Button
                     type="submit"
+                    className="shrink-0 max-md:min-h-11"
                     disabled={isLoading}
                     data-testid="assistant-guide-submit"
                 >
