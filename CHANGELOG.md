@@ -7,6 +7,63 @@ Semua perubahan penting pada produk ERP ini dicatat di berkas ini. Format mengik
 
 ## [Unreleased]
 
+## [3.9.0] - 2026-12-26
+
+Rilis minor `v3.9.0` memuat `11` PR sejak `v3.8.0`: uang muka pelanggan sebagai liabilitas kontrak (PSAK 115) lengkap dengan pemakaian ke faktur, antarmuka, laporan, dan pemakaian mata uang asing dengan penyesuaian pendapatan, perbaikan saldo penerimaan dan aging piutang, tindak lanjut keamanan kata sandi/token/email persetujuan, penolakan `422` saat menghapus master yang masih dipakai transaksi, serta perapihan test dan shard CI.
+
+Ada `6` migrasi aditif (`391` → `397`), `2` tabel baru (`304` → `306`), `4` izin baru (`636` → `640`), dan `1` menu baru (`207` → `208` setelah `MenuSeeder`). **Tidak ada seeder izin yang wajib dijalankan** karena migrasi sudah membuat keempat izin; `MenuSeeder` diperlukan bila ingin menu sidebar baru muncul, dan izin baru harus diberikan eksplisit kepada karyawan/admin. Ikuti [docs/upgrade/v3.8-to-v3.9.md](./docs/upgrade/v3.8-to-v3.9.md). Issue rilis: [#2111](https://github.com/gmedia/erp/issues/2111).
+
+Baseline empiris `main @ a8e9e65c4` (`11` commit, `187` berkas, `+14.708 / -1.911` sejak `v3.8.0`): `162` berkas route API (`+10` endpoint), `315` berkas controller, `291` model (`304` berkas termasuk `13` trait), `215` kelas model ber-ULID, `397` migrasi, `140` seeder, `183` factory, `208` entri menu (diukur setelah `db:seed`), `640` izin, `306` tabel, `97` panduan pengguna, `231` berkas `*.tsx` halaman React, `74` berkas layanan & `26` tool Asisten AI, `1.293` berkas `*Test.php` (`+16`; `10` shard), `31` berkas unit test frontend (`+1`), dan `337` spec Playwright web aktif CI (`+1`; `7` shard).
+
+### Security
+
+- **Ganti dan reset kata sandi mencabut token API** ([#2105](https://github.com/gmedia/erp/pull/2105), issue [#2088](https://github.com/gmedia/erp/issues/2088)):
+  - `PUT /api/password` dan `POST /api/social/set-password` mencabut **token lain** pengguna itu dan mengganti `remember_token`; token sesi yang sedang dipakai tetap berlaku. Perangkat lain yang sedang masuk akan keluar.
+  - Reset kata sandi lewat tautan (`POST /api/reset-password`) dan perubahan kata sandi oleh admin (`POST /api/employees/{employee}/user` lewat `SyncUserForEmployeeAction`) mencabut **semua** token pengguna target.
+  - Log Keamanan kini mencatat `password_changed` untuk ganti kata sandi sendiri dan `password_reset` sekali untuk reset lewat tautan maupun perubahan oleh admin (`by_admin: true`); gagal ganti/reset tidak menulis log. Daftar filter Log Keamanan (API dan UI) kini memuat `password_changed`.
+- **Audit Log menyembunyikan lokasi gambar tanda tangan** ([#2105](https://github.com/gmedia/erp/pull/2105)): nilai `pdf_signature_path` di `attribute_changes` pada respons API Audit Log dan ekspor Excel diganti `"[hidden]"` (kunci tetap ada dan penyamaran dilakukan rekursif tanpa mengubah isi tabel log).
+
+### Added
+
+- **Uang Muka Pelanggan** ([#2099](https://github.com/gmedia/erp/pull/2099), issue [#2096](https://github.com/gmedia/erp/issues/2096); [#2101](https://github.com/gmedia/erp/pull/2101), issue [#2097](https://github.com/gmedia/erp/issues/2097); [#2103](https://github.com/gmedia/erp/pull/2103), issue [#2098](https://github.com/gmedia/erp/issues/2098)):
+  - Dokumen uang muka (URL publik ber-ULID, nomor otomatis `DP-YYYY-NNNNNN`) tercatat sebagai **liabilitas kontrak** pada akun baru `21320 Customer Down Payments` di bawah `21000` (PSAK 115), dengan `amount` sebagai nilai bersih sebelum PPN dan `total_amount` sebagai kas diterima. Isian nilai bersih dihitung PPN-nya di server dari grup pajak pada tanggal dokumen.
+  - Siklus status: **Draf** (`draft`, bisa diubah/dihapus, tanpa jurnal) → **Konfirmasi** (`confirmed`, memposting jurnal Dr kas/bank / Cr `21320` / Cr PPN keluaran bila ada PPN) → **Pakai ke Faktur** menjadi `partially_applied` atau `fully_applied`, atau **Void** (`void` dengan alasan dan jurnal konfirmasi dibalik; hanya bila `applied_amount` masih nol).
+  - Pemakaian ke faktur hanya untuk pelanggan, perusahaan, dan **mata uang yang sama**, berstatus `sent`/`partially_paid`/`overdue`, pada tanggal di antara tanggal uang muka, tanggal faktur, dan hari ini. Nilai pemakaian adalah bruto (termasuk PPN) dan tidak boleh melebihi sisa uang muka, sisa tagihan faktur, maupun sisa PPN faktur yang tersedia. Faktur cabang berbeda memakai akun kliring antarcabang `1999-IBC`.
+  - Satu **Balik** membalik satu baris pemakaian (jurnal pembalik di tanggal hari ini dan alasan wajib); baris alokasi tidak dihapus melainkan diberi status `reversed` beserta `reversal_date` sehingga laporan per tanggal tetap tepat.
+  - Empat izin baru `customer_down_payment`, `customer_down_payment.create`, `customer_down_payment.edit`, dan `customer_down_payment.delete` (dibuat migrasi, tidak otomatis diberikan ke siapa pun). Satu menu baru `customer_down_payment` (ikon `HandCoins`, URL `/customer-down-payments`) di bawah **Piutang Usaha** (`accounts_receivable`), **10** endpoint API (`routes/api/customer-down-payments.php`), halaman SPA `/customer-down-payments`, dan bagian baru pada [user-guide-accounts-receivable.md](./docs/user-guide-accounts-receivable.md). Paket izin bawaan `finance` kini memuat `customer_down_payment` dan `.create`/`.edit`.
+- **Uang muka valas bisa dipakai dengan penyesuaian pendapatan** ([#2107](https://github.com/gmedia/erp/pull/2107), issue [#2104](https://github.com/gmedia/erp/issues/2104)): uang muka dalam mata uang asing dapat dipakai ke faktur ber-mata uang sama. Liabilitas `21320` dan PPN uang muka dilepas pada kurs uang muka (pos nonmoneter, tidak direvaluasi), piutang `11200` dikredit pada kurs historis faktur, dan selisih nilai dasarnya menyesuaikan akun pendapatan baris faktur secara proporsional (ISAK 122 / PSAK 221). Empat kolom nilai dasar disimpan di `customer_down_payment_allocations` (`net_base_amount`, `tax_base_amount`, `ar_base_amount`, `revenue_adjustment_base`).
+
+### Changed
+
+- **Satu rumus sisa faktur pelanggan** ([#2101](https://github.com/gmedia/erp/pull/2101)): faktur menyimpan `down_payment_applied` (jumlah alokasi uang muka aktif, termasuk PPN, hanya ditulis server), dan sisa faktur kini dihitung lewat `CustomerInvoice::balance()`/`balanceBeforeReceipts()`/`updateBalance()` yang mengurangi `grand_total` dengan nota kredit, uang muka terpakai, penerimaan, dan PPh dipotong. Potongan uang muka tampil dan ikut dihitung di detail faktur, portal pelanggan (daftar, detail, ringkasan), laporan Umur Piutang, Piutang Belum Lunas, dan Mutasi Pelanggan (kolom baru **Uang Muka yang Dipakai**), laporan per tanggal (`as_of`), serta ekspor laporan dan faktur.
+- **Email persetujuan baru hanya satu kali per permintaan dan lewat jalur notifikasi** ([#2105](https://github.com/gmedia/erp/pull/2105)): listener/job/mailable khusus `SendApprovalRequestNotifications` dihapus. Email penyetuju kini dikirim lewat `NotificationService` dan `GenericAppNotification` dari worker antrean, mengikuti kanal pada pengaturan notifikasi dan preferensi pengguna, serta memakai SMTP dari **Pengaturan**. Bila SMTP belum disiapkan (transport `smtp` tanpa host/url atau pengirim kosong/masih contoh `hello@example.com`/`no-reply@example.com`), email dilewati tanpa job gagal dan dicatat sebagai peringatan `notification_email.smtp_not_configured` di log — berbeda dari mailable lama yang langsung memakai `MAIL_*` tanpa pemeriksaan itu.
+- **Label halaman `/settings/password` dilokalkan EN/ID** ([#2105](https://github.com/gmedia/erp/pull/2105)) melalui `lang/{en,id}/settings.json` (`settings.password.*`), bukan lagi teks Inggris tetap.
+
+### Fixed
+
+- **Menghapus penerimaan AR berstatus draf tidak lagi mengubah saldo faktur** ([#2106](https://github.com/gmedia/erp/pull/2106), issue [#2102](https://github.com/gmedia/erp/issues/2102)): sebelumnya penghapusan draf mengurangi `amount_received` faktur dengan nilai alokasi draf, padahal draf tidak pernah menambahnya. Sekarang alokasi draf dihapus dalam transaksi lalu saldo dihitung ulang dari penerimaan posted.
+- **Kesetaraan `amount_received` faktur dan angka AR per tanggal (`as_of`)** ([#2106](https://github.com/gmedia/erp/pull/2106)):
+  - `amount_received` dan status pembayaran kini dihitung ulang oleh `refreshInvoices()` (dipakai juga oleh siklus giro AR) dari alokasi penerimaan **posted** (alokasi + diskon) ditambah alokasi **giro AR aktif** (`contributingAr`: arah `receivable`, status `received`/`deposited`/`cleared`), bukan penambahan inkremental yang bisa timpang saat giro dicairkan/ditolak atau sinkronisasi penerimaan berjalan. Batas alokasi penerimaan baru juga memperhitungkan giro aktif dan uang muka terpakai.
+  - Sisa AR per tanggal pada laporan Umur Piutang dan Piutang Belum Lunas (`AgingReportBoundaries`) kini menyertakan PPh yang berslip (`withholding_tax_slip_id IS NOT NULL`), alokasi giro AR yang berlaku pada tanggal itu (`issue_date <= as_of`, belum `bounced_date` atau `bounced_date > as_of`, bukan `cancelled`), dan pemakaian uang muka per tanggal (`application_date <= as_of`, belum `reversal_date`). Total faktur dengan potong PPh berslip atau giro mundur bisa berbeda (lebih akurat dan lebih dekat ke saldo `11200`) dibandingkan `v3.8.0`.
+- **Menghapus pelanggan, pemasok, atau produk yang masih punya transaksi menjawab `422`, bukan `500`** ([#2109](https://github.com/gmedia/erp/pull/2109), issue [#2100](https://github.com/gmedia/erp/issues/2100)): penghapusan dijalankan di dalam transaksi; pelanggaran FK `RESTRICT` (`SQLSTATE 23000`, errno `1451`) dijawab `422` (`customer.in_use`, `supplier.in_use`, atau `product.in_use` — pelanggan dengan faktur, penerimaan, uang muka, pesanan, atau nota kredit dicek langsung). Error database lain (mis. duplikat `1062` atau NOT NULL `1048`) tetap dilempar seperti semula, dan data tanpa rujukan tetap terhapus `204`.
+- **Test dan shard CI:**
+  - Unit test request yang menyentuh database diisolasi dengan `RefreshDatabase` ([#2108](https://github.com/gmedia/erp/pull/2108), issue [#2095](https://github.com/gmedia/erp/issues/2095)) dan test Omnichannel/`asset-movements` dibuat tidak bergantung urutan eksekusi ([#2094](https://github.com/gmedia/erp/pull/2094)).
+  - Snapshot shard Pest dan E2E disegarkan dua kali dari run penuh CI ([#2092](https://github.com/gmedia/erp/pull/2092) dan [#2112](https://github.com/gmedia/erp/pull/2112)).
+- **Audit dependensi pada tanggal rilis:** `composer audit --locked` `0` advisory dan `npm audit --omit=dev` `0 vulnerabilities`. `npm audit` penuh melaporkan `4` temuan high pada `domutils`/`css-select`/`node-html-parser` di rantai dependensi pengembangan `@capacitor/assets`.
+
+### Changed / Operations
+
+- **Android:** `versionCode 25`, `versionName "3.9.0"`.
+- **Image produksi:** default `APP_IMAGE` pada `docker/compose/docker-compose.prod.yml` (5 service aplikasi) naik ke `ghcr.io/gmedia/erp/app:v3.9.0`; `.env.production.example` memakai placeholder netral `registry.example.com/erp/app:v3.9.0`.
+
+### Upgrade Notes
+
+- **Migrasi:** `6` migrasi aditif (`391` → `397`), berjalan sebagai satu batch migrasi baru. Tidak ada kolom lama yang dihapus atau diperkecil. Akun `21320` ditambahkan ke setiap versi COA yang memenuhi syarat (`21000` bertipe `liability` tanpa baris jurnal posted, dan `21320` belum ada), dan `customer_down_payment_account_id` hanya diisi bila masih kosong serta akun aktif memenuhi syarat.
+- **Seeder:** `PermissionSeeder` tidak wajib (keempat izin sudah dibuat migrasi). `MenuSeeder` opsional tetapi diperlukan agar menu sidebar `customer_down_payment` muncul (`MenuSeeder` aman dijalankan ulang). `PermissionPresetSeeder` opsional untuk memperbarui isi paket bawaan `finance` di basis data; menjalankannya **tidak** otomatis memberi izin ke karyawan yang sebelumnya menerima paket itu — berikan izin secara eksplisit (panduan §6).
+- **Kata sandi & email:** informasikan ke pengguna bahwa perangkat lain akan keluar saat mereka mengganti kata sandi. Pastikan SMTP di **Pengaturan** terisi benar sebelum mengandalkan email persetujuan.
+- **Rollback image ke `v3.8.0`:** script rollback tidak memulihkan skema database. Kode `v3.8.0` tidak mengenal `down_payment_applied` maupun penjumlahan giro aktif saat menghitung ulang saldo faktur — balik semua pemakaian uang muka dan void uang muka terlebih dahulu, atau pulihkan backup database pra-upgrade (panduan §8).
+- **Panduan lengkap:** [docs/upgrade/v3.8-to-v3.9.md](./docs/upgrade/v3.8-to-v3.9.md).
+
 ## [3.8.0] - 2026-12-24
 
 Rilis minor `v3.8.0` memuat `7` PR sejak `v3.7.1`: 2FA pada login kata sandi dan reset 2FA oleh admin, kontak dan penanda tangan PDF per perusahaan, lampiran jurnal dan faktur pelanggan, serta perbaikan ganti kata sandi, email notifikasi, dan listener ganda.
