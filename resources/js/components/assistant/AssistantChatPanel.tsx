@@ -4,7 +4,6 @@ import { DraftActionCard } from '@/components/assistant/DraftActionCard';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/contexts/i18n-context';
 import {
@@ -216,12 +215,23 @@ function LlmChatPanel({
         };
     }, []);
 
-    // Gulir ke bawah setiap daftar pesan berubah.
+    // Gulir ke bawah setiap daftar pesan berubah (ulang setelah layout & font settle).
     useEffect(() => {
-        const node = scrollRef.current;
-        if (node) {
-            node.scrollTop = node.scrollHeight;
-        }
+        const scrollToEnd = () => {
+            const node = scrollRef.current;
+            if (node) {
+                node.scrollTop = node.scrollHeight;
+            }
+        };
+
+        scrollToEnd();
+        const rafId = window.requestAnimationFrame(scrollToEnd);
+        const timerId = window.setTimeout(scrollToEnd, 80);
+
+        return () => {
+            window.cancelAnimationFrame(rafId);
+            window.clearTimeout(timerId);
+        };
     }, [messages]);
 
     /**
@@ -416,12 +426,13 @@ function LlmChatPanel({
                 </Alert>
             )}
 
-            <ScrollArea
-                viewportRef={scrollRef}
-                className="min-h-0 flex-1 rounded-md border border-border"
+            <div
+                ref={scrollRef}
+                data-slot="scroll-area-viewport"
+                className="min-h-0 min-w-0 flex-1 overflow-y-auto rounded-md border border-border"
             >
                 <div
-                    className="flex flex-col gap-3 p-3"
+                    className="flex w-full min-w-0 flex-col gap-3 p-3"
                     data-testid="assistant-message-list"
                 >
                     {isLoadingHistory && (
@@ -468,7 +479,7 @@ function LlmChatPanel({
                         />
                     ))}
                 </div>
-            </ScrollArea>
+            </div>
 
             {error && (
                 <p
@@ -637,18 +648,21 @@ function MessageBubble({
 
     return (
         <div
-            className={cn(
-                'flex flex-col gap-1',
-                isUser ? 'items-end' : 'items-start',
-            )}
+            className="flex w-full min-w-0 flex-col gap-1"
             data-testid={`assistant-message-${message.role}`}
         >
-            <span className="text-xs text-muted-foreground">
+            <span
+                className={cn(
+                    'text-xs text-muted-foreground',
+                    isUser ? 'self-end' : 'self-start',
+                )}
+            >
                 {isUser ? labels.user : labels.assistant}
             </span>
             <div
                 className={cn(
-                    'max-w-[90%] min-w-0 rounded-lg px-3 py-2',
+                    'w-fit max-w-[90%] min-w-0 rounded-lg px-3 py-2',
+                    isUser ? 'self-end' : 'self-start',
                     isUser
                         ? 'bg-primary text-primary-foreground'
                         : 'border border-border bg-card',

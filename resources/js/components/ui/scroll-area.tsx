@@ -8,13 +8,8 @@ import { cn } from "@/lib/utils"
 function ScrollArea({
   className,
   children,
-  viewportRef,
   ...props
-}: Readonly<
-  React.ComponentProps<typeof ScrollAreaPrimitive.Root> & {
-    viewportRef?: React.Ref<HTMLDivElement>
-  }
->) {
+}: Readonly<React.ComponentProps<typeof ScrollAreaPrimitive.Root>>) {
   return (
     <ScrollAreaPrimitive.Root
       data-slot="scroll-area"
@@ -22,7 +17,6 @@ function ScrollArea({
       {...props}
     >
       <ScrollAreaPrimitive.Viewport
-        ref={viewportRef}
         data-slot="scroll-area-viewport"
         className="focus-visible:ring-ring/50 size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:outline-1"
       >
