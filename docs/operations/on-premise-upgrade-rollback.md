@@ -92,7 +92,7 @@ Opsi yang tersedia:
    ```
 
    Berkas ini tidak ditulis saat `--dry-run`. Isinya tersanitasi (hanya referensi image dan waktu UTC) dan dapat dipakai operator untuk rollback manual.
-5. Script mendeteksi apakah `assistant-queue` aktif melalui `docker compose ps --services --status running`. Bila aktif, service tersebut ikut di-recreate dengan `--profile assistant`.
+5. Script mendeteksi apakah `assistant-queue` aktif melalui `docker compose ps --services --status running`. Bila aktif, service tersebut ikut di-recreate dengan `--profile assistant`. Opsi `--with-assistant` memaksa `assistant-queue` ikut dinyalakan dan diperbarui walau sebelumnya belum berjalan.
 6. Bila `--skip-backup` dipakai, script mencetak peringatan eksplisit. Pada mode `--rollback-to` dengan `--skip-backup`, peringatan rollback tanpa backup juga dicetak.
 
 ## 4. Urutan Rolling Upgrade Tanpa Downtime
@@ -135,7 +135,9 @@ Urutan eksekusi:
 
 5. **Rolling recreate `app-2` + reload nginx.** Langkah yang sama untuk `app-2`: `compose_target up -d --no-deps --wait --wait-timeout 180 app-2`, verifikasi `/up`, lalu `compose exec -T nginx nginx -s reload`.
 
-6. **Recreate worker.** Script menjalankan `compose_target up -d --no-deps --wait --wait-timeout 120 queue scheduler`. Bila `assistant-queue` aktif, script menjalankan `compose_target --profile assistant up -d --no-deps --wait --wait-timeout 120 assistant-queue`. `scheduler` tetap satu replika agar tugas terjadwal tidak berjalan ganda.
+6. **Recreate worker.** Script menjalankan `compose_target up -d --no-deps --wait --wait-timeout 120 queue scheduler`. Bila `assistant-queue` aktif (atau opsi `--with-assistant` diberikan), script menjalankan `compose_target --profile assistant up -d --no-deps --wait --wait-timeout 120 assistant-queue`. `scheduler` tetap satu replika agar tugas terjadwal tidak berjalan ganda.
+
+   Untuk menjalankan Asisten AI mode `llm` di produksi, worker antrean `assistant` harus aktif. Bila profil `assistant` belum pernah dinyalakan, jalankan langsung `docker compose -f docker/compose/docker-compose.prod.yml --env-file .env.production --profile assistant up -d assistant-queue`, atau gunakan `scripts/ops/upgrade-onprem.sh --to <image_ref> --with-assistant` saat upgrade berikutnya agar worker ikut diperbarui dan tetap berjalan.
 
    Saat dihentikan, `scheduler` menunggu tugas terjadwal yang sedang berjalan sampai batas `stop_grace_period` (30 detik), lalu keluar dengan exit code `0`. Tanpa tugas aktif, container berhenti dalam hitungan detik. Tugas yang melewati batas itu tetap dihentikan paksa (`137`), jadi hindari upgrade pada jam backup dan penagihan langganan (`01:30` UTC, yaitu `08:30` WIB). Image `v3.7.0` dan sebelumnya belum memiliki penanganan ini: container `scheduler` dari image tersebut selalu menunggu 30 detik lalu keluar `137`, termasuk saat digantikan pada upgrade pertama ke image yang lebih baru.
 

@@ -148,7 +148,7 @@ services:
         volumes:
             - 'app_logs:/var/www/html/storage/logs'
         command: php artisan queue:work assistant --queue=assistant --sleep=3 --tries=1 --timeout=120 --max-time=3600
-        stop_grace_period: 60s
+        stop_grace_period: 130s
         depends_on:
             mariadb:
                 condition: service_healthy

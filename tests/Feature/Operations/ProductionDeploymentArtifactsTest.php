@@ -170,6 +170,13 @@ test('scheduler produksi menerima SIGTERM langsung dari docker stop', function (
         ->and(File::get(base_path(PRODUCTION_BASE_DOCKERFILE_RELATIVE_PATH)))->toMatch('/docker-php-ext-install[^&]*\bpcntl\b/s');
 });
 
+test('assistant-queue produksi punya stop_grace_period di atas timeout job 120s', function () {
+    $service = productionDeploymentCompose()['services']['assistant-queue'];
+
+    expect($service['stop_grace_period'] ?? null)->toBe('130s')
+        ->and($service['command'] ?? null)->toContain('--timeout=120');
+});
+
 test('image dasar produksi membangun gd dengan webp dan jpeg lalu memeriksanya setelah paket build dihapus', function () {
     $dockerfile = File::get(base_path(PRODUCTION_BASE_DOCKERFILE_RELATIVE_PATH));
 

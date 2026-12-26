@@ -32,7 +32,7 @@ scripts/
 | Company APK or AAB | `build-company-mobile.sh`, builds committed `HEAD` in a temporary worktree. `copy-mobile-public.mjs` lists the public files to ship, called by `npm run build:mobile` |
 | Install on a customer server | `ops/install-onprem.sh`, migrates without demo data. `--init-reference` seeds permissions, menus and the built-in permission presets |
 | Check an on-prem stack before upgrading | `ops/pre-upgrade-check.sh` (read-only, no `[WIPES]`): checks `app-1`/`app-2` via `exec -T` and `docker inspect` — migrations count/guide mapping, confirmed 2FA emails, `user.reset_two_factor` holders, `customer_down_payment` permissions, `21320` COA slot/setting, SMTP readiness, `failed_jobs`, `erp:doctor` summary, no secrets. `--output` writes mode `600` (`--force-output` to overwrite). Exit `0` can still carry advisory `[WARN]` items; exit `1` only when checks cannot run; exit `2` for bad CLI args. `--dry-run` and `--self-test` run without Docker |
-| Upgrade or roll back a customer server | `ops/upgrade-onprem.sh`, `--dry-run` first |
+| Upgrade or roll back a customer server | `ops/upgrade-onprem.sh`, `--dry-run` first. `--with-assistant` also starts and updates `assistant-queue` (profile `assistant`) when it was not running before |
 | Prove that a backup restores | `ops/backup-restore-drill.sh` [WIPES] the `--drill-db` database. Weekly in `dr-backup-restore.yml` |
 | Load test the two-node Octane stack | `ops/run-octane-soak.sh` |
 

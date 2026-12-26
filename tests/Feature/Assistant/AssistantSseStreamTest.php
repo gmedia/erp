@@ -134,7 +134,7 @@ test('GET status menampilkan sse_enabled false secara default dan true saat diak
     $this->getJson('/api/assistant/status')
         ->assertOk()
         ->assertJsonPath('sse_enabled', false)
-        ->assertJsonStructure(['enabled', 'mode', 'supports_tools', 'quota', 'suggested_prompts']);
+        ->assertJsonStructure(['enabled', 'mode', 'supports_tools', 'quota', 'suggested_prompts', 'queued_overdue_count']);
 
     config(['assistant.sse_enabled' => true]);
     $this->getJson('/api/assistant/status')

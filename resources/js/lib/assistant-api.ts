@@ -52,6 +52,7 @@ export interface AssistantStatusResponse {
     supports_tools: boolean;
     quota: AssistantQuota;
     suggested_prompts: AssistantSuggestedPrompt[];
+    queued_overdue_count?: number | null;
 }
 
 export interface AssistantGuideHit {

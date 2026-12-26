@@ -3,6 +3,7 @@
 namespace App\Services\Assistant;
 
 use App\Assistant\AssistantSettings;
+use App\Models\AssistantMessage;
 use App\Models\Employee;
 use App\Models\Setting;
 use App\Models\User;
@@ -43,6 +44,7 @@ class AssistantStatusService
      *         budget_utilization_percent: float,
      *     },
      *     suggested_prompts: list<array{key: string, category: string, label: string}>,
+     *     queued_overdue_count: int|null,
      * }
      */
     public function forUser(User $user, string $locale = 'id'): array
@@ -65,7 +67,19 @@ class AssistantStatusService
                 'budget_utilization_percent' => $this->budgetUtilizationPercent($budget, $usedToday),
             ],
             'suggested_prompts' => $this->suggestedPrompts($employee, $locale === 'en' ? 'en' : 'id'),
+            'queued_overdue_count' => ($employee?->hasPermission('assistant.admin') ?? false)
+                ? $this->queuedOverdueCount()
+                : null,
         ];
+    }
+
+    private function queuedOverdueCount(): int
+    {
+        return (int) AssistantMessage::query()
+            ->where('role', AssistantMessage::ROLE_ASSISTANT)
+            ->where('status', AssistantMessage::STATUS_QUEUED)
+            ->where('created_at', '<', now()->subSeconds(60))
+            ->count();
     }
 
     /**

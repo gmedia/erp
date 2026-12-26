@@ -5,8 +5,8 @@
 # Alur upgrade: backup database terenkripsi -> pull image target -> migrasi database
 # sekali -> recreate app-1 + verifikasi /up + reload nginx -> recreate app-2 +
 # verifikasi /up + reload nginx -> recreate queue/scheduler (+ assistant-queue bila
-# aktif) -> refresh heartbeat antrean/scheduler -> gerbang doctor produksi -> persist
-# APP_IMAGE secara atomik ke .env.production.
+# aktif atau --with-assistant) -> refresh heartbeat antrean/scheduler -> gerbang
+# doctor produksi -> persist APP_IMAGE secara atomik ke .env.production.
 #
 # Tidak pernah mencetak nilai .env.production atau rahasia apa pun.
 
@@ -28,6 +28,7 @@ SKIP_BACKUP=0
 ALLOW_LOCAL=0
 DRY_RUN=0
 HAS_ASSISTANT=0
+WITH_ASSISTANT=0
 PREV_IMAGE=""
 CONTAINERS_UPDATED=0
 APP_IMAGE_PERSISTED=0
@@ -47,6 +48,9 @@ Opsi:
   --skip-backup           Lewati backup database pra-upgrade (opt-out lab/legacy
                           pre-v3.1.1; default backup wajib).
   --allow-local           Lewati pull bila image target sudah ada lokal.
+  --with-assistant        Start dan perbarui service worker assistant-queue
+                          (profile assistant) setelah upgrade walau sebelumnya
+                          tidak berjalan.
   --dry-run               Validasi dan cetak rencana tersensor tanpa mengubah
                           container, database, atau .env.production.
   -h, --help              Tampilkan bantuan ini.
@@ -127,6 +131,10 @@ while [ $# -gt 0 ]; do
             ;;
         --allow-local)
             ALLOW_LOCAL=1
+            shift
+            ;;
+        --with-assistant)
+            WITH_ASSISTANT=1
             shift
             ;;
         --dry-run)
@@ -309,6 +317,10 @@ detect_assistant_queue() {
 
 detect_assistant_queue
 
+if [ "$WITH_ASSISTANT" -eq 1 ]; then
+    HAS_ASSISTANT=1
+fi
+
 if [ "$SKIP_BACKUP" -eq 1 ]; then
     log "PERINGATAN: --skip-backup dipakai; backup database pra-upgrade dilewati (hanya untuk lab/legacy)."
 fi
@@ -386,7 +398,7 @@ print_dry_run_plan() {
     if [ "$HAS_ASSISTANT" -eq 1 ]; then
         log "[dry-run]  11. Worker asisten: compose_target --profile assistant up -d --no-deps --wait --wait-timeout 120 assistant-queue"
     else
-        log "[dry-run]  11. Worker asisten: dilewati (assistant-queue tidak aktif)"
+        log "[dry-run]  11. Worker asisten: dilewati (assistant-queue tidak aktif; gunakan --with-assistant untuk memulainya)"
     fi
     log "[dry-run]  12. Refresh heartbeat: compose exec -T app-1 php artisan health:queue-check-heartbeat; poll erp:doctor --json (maks 30 detik) hingga queue_heartbeat ok; compose exec -T scheduler php artisan health:schedule-check-heartbeat"
     log "[dry-run]  13. Verifikasi: compose exec -T app-1 php artisan erp:doctor --strict"
@@ -465,7 +477,7 @@ if [ "$HAS_ASSISTANT" -eq 1 ]; then
     log "Recreate worker assistant-queue..."
     compose_target --profile assistant up -d --no-deps --wait --wait-timeout 120 assistant-queue
 else
-    log "assistant-queue tidak aktif; dilewati."
+    log "assistant-queue tidak aktif; dilewati. Bila mode AI assistant 'llm' diaktifkan, jalankan upgrade dengan --with-assistant (atau: docker compose --profile assistant up -d assistant-queue)."
 fi
 
 log "Memicu heartbeat antrean dan menunggu worker memprosesnya (maks 30 detik)..."

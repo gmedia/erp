@@ -194,7 +194,7 @@ test('GET status mengembalikan mode, kuota, dan saran pertanyaan', function () {
         ->assertOk()
         ->assertJsonPath('enabled', true)
         ->assertJsonPath('mode', AssistantSettings::MODE_LLM)
-        ->assertJsonStructure(['quota' => ['daily_budget_units', 'used_today', 'remaining', 'exceeded', 'installation_used_today'], 'suggested_prompts']);
+        ->assertJsonStructure(['quota' => ['daily_budget_units', 'used_today', 'remaining', 'exceeded', 'installation_used_today'], 'suggested_prompts', 'queued_overdue_count']);
 });
 
 test('GET guides/search mengembalikan query dan hasil dengan bentuk source/anchor/heading/snippet/url', function () {
