@@ -111,7 +111,7 @@ test('assistant:reap-stuck tidak menyentuh pesan running yang masih baru (1 meni
         ->and(app(AssistantTurnStreamBuffer::class)->since((string) $fresh->ulid))->toBe([]);
 });
 
-test('opsi --minutes yang tidak valid mengembalikan exit code 2 tanpa mengubah pesan', function (string $minutes) {
+test('opsi --minutes yang tidak valid mengembalikan exit code 2 tanpa mengubah pesan', function (string|int $minutes) {
     $user = User::factory()->create();
     $stuck = makeStuckRunningMessage($user, now()->subMinutes(10));
 
