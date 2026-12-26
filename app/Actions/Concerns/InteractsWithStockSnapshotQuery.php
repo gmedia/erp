@@ -37,11 +37,15 @@ trait InteractsWithStockSnapshotQuery
     {
         $stockValueExpr = $this->stockSnapshotValueExpression();
 
+        // Mengemudikan query dari derived table latest (via fromSub + LEFT JOIN) mencegah
+        // MariaDB mengubah urutan join menjadi nested-loop per product x warehouse yang
+        // menguji ulang derived table ratusan ribu kali (left join menjaga latest di kiri).
         return $this->stockMovementModelClass()::query()
-            ->whereIn('stock_movements.id', $this->latestStockMovementIdsQuery())
+            ->fromSub($this->latestStockMovementIdsQuery(), 'latest_stock_movements')
+            ->leftJoin('stock_movements', 'stock_movements.id', '=', 'latest_stock_movements.id')
             ->with($this->stockSnapshotRelations($includeProductUnit))
-            ->join('products', 'stock_movements.product_id', '=', 'products.id')
-            ->join('warehouses', 'stock_movements.warehouse_id', '=', 'warehouses.id')
+            ->leftJoin('products', 'products.id', '=', 'stock_movements.product_id')
+            ->leftJoin('warehouses', 'warehouses.id', '=', 'stock_movements.warehouse_id')
             ->leftJoin('branches', 'warehouses.branch_id', '=', 'branches.id')
             ->leftJoin('product_categories', 'products.product_category_id', '=', 'product_categories.id')
             ->select([
@@ -62,32 +66,28 @@ trait InteractsWithStockSnapshotQuery
     }
 
     /**
-     * @return Builder<StockMovement>
-     */
-    /**
      * Latest movement per (product, warehouse) by (moved_at, id) — the same
      * ordering the movement ledger and balance chain use. Using MAX(id) alone
      * picks the wrong row when documents are posted out of chronological
      * order (W7-04).
+     *
+     * Memakai window ROW_NUMBER di derived table (dievaluasi sekali per batch)
+     * alih-alih anti-join NOT EXISTS yang berkorelasi per baris stock_movements.
+     *
+     * @return Builder<StockMovement>
      */
     protected function latestStockMovementIdsQuery(): Builder
     {
+        $ranked = DB::table('stock_movements')
+            ->select([
+                'id',
+                DB::raw('ROW_NUMBER() OVER (PARTITION BY product_id, warehouse_id ORDER BY moved_at DESC, id DESC) as rn'),
+            ]);
+
         return $this->stockMovementModelClass()::query()
-            ->from('stock_movements as sm_latest')
-            ->select('sm_latest.id')
-            ->whereNotExists(function ($query): void {
-                $query->selectRaw('1')
-                    ->from('stock_movements as sm_newer')
-                    ->whereColumn('sm_newer.product_id', 'sm_latest.product_id')
-                    ->whereColumn('sm_newer.warehouse_id', 'sm_latest.warehouse_id')
-                    ->where(function ($inner): void {
-                        $inner->whereColumn('sm_newer.moved_at', '>', 'sm_latest.moved_at')
-                            ->orWhere(function ($tie): void {
-                                $tie->whereColumn('sm_newer.moved_at', '=', 'sm_latest.moved_at')
-                                    ->whereColumn('sm_newer.id', '>', 'sm_latest.id');
-                            });
-                    });
-            });
+            ->fromSub($ranked, 'ranked')
+            ->select('id')
+            ->where('rn', 1);
     }
 
     protected function applyStockSnapshotFilters(Request $request, Builder $query): void

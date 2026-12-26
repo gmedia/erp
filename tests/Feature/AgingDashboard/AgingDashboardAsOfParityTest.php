@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\AgingDashboard\GetAgingDashboardDataAction;
+use App\Exceptions\Currency\MixedCurrencyException;
 use App\Models\Account;
 use App\Models\ApPayment;
 use App\Models\ApPaymentAllocation;
@@ -14,6 +16,7 @@ use App\Models\JournalEntryLine;
 use App\Models\Supplier;
 use App\Models\SupplierBill;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use Tests\Traits\CreatesTestUserWithPermissions;
 
@@ -196,4 +199,164 @@ test('diskon AR tanpa jurnal diskon tidak mengurangi sisa di dashboard maupun la
     // Diskon 5000 tidak terjurnal -> tidak dihitung: sisa tetap 5000 (= laporan).
     expect($report->json('summary.totals.amount_due'))->toBe('5000.00')
         ->and($dashboard->json('ar_summary.total_outstanding'))->toEqual(5000);
+});
+
+test('includeAr false skips AR queries and returns zeroed AR sections with identical shape', function () {
+    $customer = Customer::factory()->create();
+    CustomerInvoice::factory()->create([
+        'customer_id' => $customer->id,
+        'fiscal_year_id' => $this->fiscalYear->id,
+        'invoice_date' => '2026-01-10',
+        'due_date' => '2026-02-10',
+        'status' => 'overdue',
+        'currency' => 'IDR',
+        'grand_total' => 200000,
+        'amount_due' => 200000,
+    ]);
+
+    $supplier = Supplier::factory()->create();
+    $bill = SupplierBill::factory()->confirmed()->create([
+        'supplier_id' => $supplier->id,
+        'fiscal_year_id' => $this->fiscalYear->id,
+        'bill_date' => '2026-01-10',
+        'due_date' => '2026-02-10',
+        'currency' => 'IDR',
+        'grand_total' => 150000,
+        'amount_due' => 150000,
+    ]);
+    ApPaymentAllocation::create([
+        'ap_payment_id' => ApPayment::factory()->confirmed()->create([
+            'supplier_id' => $supplier->id,
+            'payment_date' => '2026-02-15',
+        ])->id,
+        'supplier_bill_id' => $bill->id,
+        'allocated_amount' => 50000,
+        'discount_taken' => 0,
+    ]);
+
+    $action = app(GetAgingDashboardDataAction::class);
+
+    DB::enableQueryLog();
+    $full = $action->execute('2026-03-15');
+    $fullQueryCount = count(DB::getQueryLog());
+    DB::flushQueryLog();
+
+    $skipAr = $action->execute('2026-03-15', null, 'original', null, false, null);
+    $skipArSql = array_column(DB::getQueryLog(), 'query');
+    $skipArQueryCount = count($skipArSql);
+    DB::disableQueryLog();
+    DB::flushQueryLog();
+
+    $expectedZeroSummary = [
+        'total_outstanding' => 0.0,
+        'current' => 0.0,
+        '1_30' => 0.0,
+        '31_60' => 0.0,
+        '61_90' => 0.0,
+        'over_90' => 0.0,
+        'overdue_amount' => 0.0,
+        'overdue_percentage' => 0.0,
+        'invoice_count' => 0,
+        'overdue_count' => 0,
+    ];
+
+    expect($full['ar_summary']['total_outstanding'])->toEqual(200000.0)
+        ->and($full['ap_summary']['total_outstanding'])->toEqual(100000.0)
+        ->and($skipAr['ar_summary'])->toBe($expectedZeroSummary)
+        ->and($skipAr['ar_buckets'])->toHaveCount(5)
+        ->and(array_column($skipAr['ar_buckets'], 'label'))->toBe(['Current', '1-30 Days', '31-60 Days', '61-90 Days', 'Over 90 Days'])
+        ->and(array_column($skipAr['ar_buckets'], 'amount'))->toBe([0.0, 0.0, 0.0, 0.0, 0.0])
+        ->and($skipAr['top_overdue_customers'])->toBe([])
+        // Sisi AP tidak berubah sama sekali dibanding hitung penuh.
+        ->and($skipAr['ap_summary'])->toBe($full['ap_summary'])
+        ->and($skipAr['ap_buckets'])->toBe($full['ap_buckets'])
+        ->and($skipAr['top_overdue_suppliers'])->toBe($full['top_overdue_suppliers'])
+        ->and($skipArQueryCount)->toBeLessThan($fullQueryCount);
+
+    foreach ($skipArSql as $sql) {
+        expect($sql)->not->toContain('customer_invoices')
+            ->and($sql)->not->toContain('ar_receipt_allocations');
+    }
+});
+
+test('includeAp false skips AP queries and mixed currency AR does not block skipped AR side', function () {
+    $customer = Customer::factory()->create();
+    CustomerInvoice::factory()->create([
+        'customer_id' => $customer->id,
+        'fiscal_year_id' => $this->fiscalYear->id,
+        'invoice_date' => '2026-01-10',
+        'due_date' => '2026-02-10',
+        'status' => 'overdue',
+        'currency' => 'IDR',
+        'grand_total' => 200000,
+        'amount_due' => 200000,
+    ]);
+    $supplier = Supplier::factory()->create();
+    SupplierBill::factory()->confirmed()->create([
+        'supplier_id' => $supplier->id,
+        'fiscal_year_id' => $this->fiscalYear->id,
+        'bill_date' => '2026-01-10',
+        'due_date' => '2026-02-10',
+        'currency' => 'IDR',
+        'grand_total' => 300000,
+        'amount_due' => 300000,
+    ]);
+
+    $action = app(GetAgingDashboardDataAction::class);
+
+    DB::enableQueryLog();
+    $action->execute('2026-03-15');
+    $fullQueryCount = count(DB::getQueryLog());
+    DB::flushQueryLog();
+    $skipAp = $action->execute('2026-03-15', null, 'original', null, null, false);
+    $skipApSql = array_column(DB::getQueryLog(), 'query');
+    $skipApQueryCount = count($skipApSql);
+    DB::disableQueryLog();
+    DB::flushQueryLog();
+
+    // Tambah faktur mata uang lain: guard mata uang AR harus ikut dilewati bila includeAr=false.
+    CustomerInvoice::factory()->create([
+        'customer_id' => $customer->id,
+        'fiscal_year_id' => $this->fiscalYear->id,
+        'invoice_date' => '2026-01-10',
+        'due_date' => '2026-02-10',
+        'status' => 'sent',
+        'currency' => 'USD',
+        'exchange_rate' => '15000.000000',
+        'grand_total' => 100,
+        'amount_due' => 100,
+    ]);
+
+    $skipAr = $action->execute('2026-03-15', null, 'original', null, false, null);
+    expect(fn () => $action->execute('2026-03-15'))
+        ->toThrow(MixedCurrencyException::class);
+
+    expect($skipAr['ar_summary']['total_outstanding'])->toBe(0.0)
+        ->and($skipAr['ar_summary']['invoice_count'])->toBe(0)
+        ->and($skipAr['top_overdue_customers'])->toBe([])
+        ->and($skipAr['ap_summary']['total_outstanding'])->toEqual(300000.0);
+
+    expect($skipAp['ar_summary']['total_outstanding'])->toEqual(200000.0)
+        ->and($skipAp['ar_summary']['invoice_count'])->toBe(1)
+        ->and($skipAp['ap_summary'])->toBe([
+            'total_outstanding' => 0.0,
+            'current' => 0.0,
+            '1_30' => 0.0,
+            '31_60' => 0.0,
+            '61_90' => 0.0,
+            'over_90' => 0.0,
+            'overdue_amount' => 0.0,
+            'overdue_percentage' => 0.0,
+            'invoice_count' => 0,
+            'overdue_count' => 0,
+        ])
+        ->and($skipAp['ap_buckets'])->toHaveCount(5)
+        ->and(array_column($skipAp['ap_buckets'], 'amount'))->toBe([0.0, 0.0, 0.0, 0.0, 0.0])
+        ->and($skipAp['top_overdue_suppliers'])->toBe([])
+        ->and($skipApQueryCount)->toBeLessThan($fullQueryCount);
+
+    foreach ($skipApSql as $sql) {
+        expect($sql)->not->toContain('supplier_bills')
+            ->and($sql)->not->toContain('ap_payment_allocations');
+    }
 });
