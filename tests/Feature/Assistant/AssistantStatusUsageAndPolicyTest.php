@@ -243,7 +243,7 @@ test('status: aman saat Auth::user() null dan tidak memanggil Auth', function ()
 
     $status = app(AssistantStatusService::class)->forUser($user);
 
-    expect($status)->toHaveKeys(['enabled', 'mode', 'supports_tools', 'quota', 'suggested_prompts'])
+    expect($status)->toHaveKeys(['enabled', 'mode', 'supports_tools', 'quota', 'suggested_prompts', 'queued_overdue_count'])
         ->and(assistantPromptKeys($status))->toContain('stock_on_hand')
         ->and(Auth::user())->toBeNull();
 });
@@ -417,4 +417,42 @@ test('admin usage: rentang kosong menghasilkan nol tanpa error', function () {
     ])
         ->and($summary['tools'])->toBe([])
         ->and($summary['daily'])->toHaveCount(3);
+});
+
+test('status: queued_overdue_count null untuk non-admin dan menghitung antrean > 60 detik untuk assistant.admin', function () {
+    Auth::logout();
+    $admin = assistantUserWithPermissions(['assistant.use', 'assistant.admin']);
+    $regular = assistantUserWithPermissions(['assistant.use']);
+    $service = app(AssistantStatusService::class);
+
+    $owner = User::factory()->create();
+    $conversation = AssistantConversation::factory()->create(['user_id' => $owner->id]);
+
+    $overdueQueued = AssistantMessage::factory()->create([
+        'conversation_id' => $conversation->id,
+        'user_id' => $owner->id,
+        'role' => AssistantMessage::ROLE_ASSISTANT,
+        'status' => AssistantMessage::STATUS_QUEUED,
+    ]);
+    AssistantMessage::query()->whereKey($overdueQueued->getKey())->update(['created_at' => now()->subSeconds(120)]);
+
+    $freshQueued = AssistantMessage::factory()->create([
+        'conversation_id' => $conversation->id,
+        'user_id' => $owner->id,
+        'role' => AssistantMessage::ROLE_ASSISTANT,
+        'status' => AssistantMessage::STATUS_QUEUED,
+    ]);
+    AssistantMessage::query()->whereKey($freshQueued->getKey())->update(['created_at' => now()->subSeconds(10)]);
+
+    $running = AssistantMessage::factory()->fromAssistant()->create([
+        'conversation_id' => $conversation->id,
+        'user_id' => $owner->id,
+        'status' => AssistantMessage::STATUS_RUNNING,
+    ]);
+    AssistantMessage::query()->whereKey($running->getKey())->update(['created_at' => now()->subSeconds(300)]);
+
+    expect($service->forUser($regular)['queued_overdue_count'])->toBeNull()
+        ->and(Auth::user())->toBeNull();
+
+    expect($service->forUser($admin)['queued_overdue_count'])->toBe(1);
 });

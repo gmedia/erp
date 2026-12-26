@@ -130,6 +130,11 @@ Schedule::command('assistant:prune')
     ->daily()
     ->name('prune-assistant-history');
 
+Schedule::command('assistant:reap-stuck')
+    ->everyFiveMinutes()
+    ->withoutOverlapping()
+    ->name('reap-stuck-assistant-turns');
+
 Schedule::command('journals:detect-cross-branch', ['--posted-only'])
     ->weekly()
     ->mondays()

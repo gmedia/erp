@@ -51,6 +51,7 @@ test('script upgrade on-premise ada, executable, lolos bash -n, dan menolak argu
         ->and($help->getOutput())->toContain('--env-file')
         ->and($help->getOutput())->toContain('--skip-backup')
         ->and($help->getOutput())->toContain('--allow-local')
+        ->and($help->getOutput())->toContain('--with-assistant')
         ->and($help->getOutput())->toContain('--dry-run');
 
     $missing = new Process([$bash, $path]);
@@ -84,6 +85,7 @@ test('script upgrade memuat validasi ketat, rolling zero-downtime, heartbeat, da
         '--env-file',
         '--skip-backup',
         '--allow-local',
+        '--with-assistant',
         '--dry-run',
         '-h|--help',
         'export ERP_ENV_FILE="$ENV_FILE"',
@@ -476,6 +478,112 @@ BASH;
     }
 });
 
+test('opsi --with-assistant memaksa langkah assistant-queue di dry-run dan mode nyata serta mencetak petunjuk bila profil tidak aktif', function () {
+    $bash = upgradeOnpremBashBinary();
+
+    if ($bash === null) {
+        $this->markTestSkipped('bash tidak tersedia di environment ini.');
+    }
+
+    $tmp = sys_get_temp_dir() . '/erp-upgrade-with-assistant-' . bin2hex(random_bytes(6));
+    File::makeDirectory($tmp . '/bin', 0755, true);
+    File::makeDirectory($tmp . '/state', 0700, true);
+
+    $envPath = $tmp . '/production.env';
+    $prevImage = 'registry.example.com/erp/app:v1.0.0';
+    $targetImage = 'registry.example.com/erp/app:v2.0.0';
+    $callsLog = $tmp . '/docker-calls.log';
+
+    File::put($envPath, implode("\n", [
+        'APP_ENV=production',
+        'APP_DEBUG=false',
+        'RUN_MIGRATIONS=false',
+        'DB_DATABASE=erp_test',
+        'DB_USERNAME=erp_user',
+        'DB_PASSWORD=strong-db-password-123',
+        'DB_ROOT_PASSWORD=strong-root-password-123',
+        'REDIS_PASSWORD=strong-redis-password-123',
+        'AWS_ACCESS_KEY_ID=access-key-id',
+        'AWS_SECRET_ACCESS_KEY=strong-secret-key-123',
+        'APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+        'APP_IMAGE=' . $prevImage,
+        '',
+    ]));
+    chmod($envPath, 0600);
+
+    $stub = <<<'BASH'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "${DOCKER_CALLS_LOG:?}"
+case " $* " in
+  *" erp:doctor --json "*)
+    printf '{\n  "code": "queue_heartbeat",\n  "status": "ok"\n}\n'
+    exit 0
+    ;;
+  *" ps -q app-1 "*)
+    echo 'container-app-1'
+    exit 0
+    ;;
+  *" inspect "*)
+    exit 0
+    ;;
+  *)
+    exit 0
+    ;;
+esac
+BASH;
+
+    $stubPath = $tmp . '/bin/docker';
+    File::put($stubPath, $stub);
+    chmod($stubPath, 0755);
+
+    $run = function (array $extraArgs) use ($bash, $envPath, $targetImage, $tmp, $callsLog) {
+        $process = new Process(
+            array_merge(
+                [$bash, upgradeOnpremScriptPath(), '--to', $targetImage, '--env-file', $envPath, '--skip-backup', '--allow-local'],
+                $extraArgs,
+            ),
+            base_path(),
+            [
+                'PATH' => $tmp . '/bin' . PATH_SEPARATOR . (string) getenv('PATH'),
+                'XDG_STATE_HOME' => $tmp . '/state',
+                'DOCKER_CALLS_LOG' => $callsLog,
+            ],
+        );
+        $process->run();
+
+        return $process;
+    };
+
+    try {
+        $dryDefault = $run(['--dry-run']);
+        expect($dryDefault->getExitCode())->toBe(0, $dryDefault->getErrorOutput())
+            ->and($dryDefault->getOutput())->toContain('[dry-run] HAS_ASSISTANT: 0')
+            ->and($dryDefault->getOutput())->toContain('11. Worker asisten: dilewati');
+
+        $dryForced = $run(['--dry-run', '--with-assistant']);
+        expect($dryForced->getExitCode())->toBe(0, $dryForced->getErrorOutput())
+            ->and($dryForced->getOutput())->toContain('[dry-run] HAS_ASSISTANT: 1')
+            ->and($dryForced->getOutput())->toContain('11. Worker asisten: compose_target --profile assistant up -d --no-deps --wait --wait-timeout 120 assistant-queue');
+
+        File::delete($callsLog);
+        $realDefault = $run([]);
+        $defaultCalls = File::exists($callsLog) ? File::get($callsLog) : '';
+        expect($realDefault->getExitCode())->toBe(0, $realDefault->getErrorOutput())
+            ->and($realDefault->getOutput())->toContain('--with-assistant')
+            ->and($realDefault->getOutput())->toContain("'llm'")
+            ->and($defaultCalls)->not->toContain('--profile assistant up -d');
+
+        File::put($envPath, str_replace('APP_IMAGE=' . $targetImage, 'APP_IMAGE=' . $prevImage, File::get($envPath)));
+        File::delete($callsLog);
+        $realForced = $run(['--with-assistant']);
+        $forcedCalls = File::exists($callsLog) ? File::get($callsLog) : '';
+        expect($realForced->getExitCode())->toBe(0, $realForced->getErrorOutput())
+            ->and($forcedCalls)->toContain('--profile assistant up -d --no-deps --wait --wait-timeout 120 assistant-queue');
+    } finally {
+        File::deleteDirectory($tmp);
+    }
+});
+
 test('checklist pilot go-live mendokumentasikan catatan operasional dan split-brain warning', function () {
     $path = base_path('docs/operations/pilot-go-live-checklist.md');
 
@@ -525,6 +633,7 @@ test('runbook upgrade/rollback lengkap, netral, tautan valid, dan perintah artis
         '--env-file',
         '--skip-backup',
         '--allow-local',
+        '--with-assistant',
         '--dry-run',
         'APP_IMAGE',
         'PREV_IMAGE',

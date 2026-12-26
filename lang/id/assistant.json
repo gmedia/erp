@@ -3,5 +3,8 @@
     "assistant.month_end_close.blockers.fiscal_year_missing": "Tidak ada tahun fiskal yang mencakup :period.",
     "assistant.month_end_close.blockers.fiscal_year_not_open": "Status tahun fiskal adalah :status; tahun fiskal harus berstatus open.",
     "assistant.month_end_close.blockers.period_already_closed": "Periode :period sudah ditutup.",
-    "assistant.month_end_close.invalid_period": "Periode harus menggunakan format YYYY-MM."
+    "assistant.month_end_close.invalid_period": "Periode harus menggunakan format YYYY-MM.",
+    "assistant.status.queue_attention": "Jawaban Asisten AI menunggu di antrean (:count melebihi 60 detik). Worker assistant-queue (profil assistant) mungkin tidak berjalan. Periksa service assistant-queue dengan docker compose ps atau jalankan php artisan queue:work assistant.",
+    "assistant.status.queue_attention_title": "Antrean Asisten perlu perhatian",
+    "assistant.status.remaining_tokens": "Sisa kuota token harian Asisten: :remaining dari :total token"
 }

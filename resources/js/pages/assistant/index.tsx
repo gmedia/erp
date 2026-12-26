@@ -1,5 +1,6 @@
 import { AssistantChatPanel } from '@/components/assistant/AssistantChatPanel';
 import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -34,7 +35,7 @@ import {
     formatDateTime,
     formatNumber,
 } from '@/utils/formatters';
-import { MessageSquarePlus, Trash2 } from 'lucide-react';
+import { AlertTriangle, MessageSquarePlus, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 
@@ -71,6 +72,23 @@ export default function AssistantPage() {
         }
     }, [t]);
 
+    const refreshStatus = useCallback(
+        async (signal?: AbortSignal) => {
+            try {
+                const response = await getAssistantStatus(signal);
+                if (!signal?.aborted) {
+                    setStatus(response);
+                    setStatusError(null);
+                }
+            } catch {
+                if (!signal?.aborted) {
+                    setStatusError(t('assistant.errors.generic'));
+                }
+            }
+        },
+        [t],
+    );
+
     useEffect(() => {
         if (!canUse) {
             return;
@@ -78,22 +96,19 @@ export default function AssistantPage() {
 
         const controller = new AbortController();
 
-        getAssistantStatus(controller.signal)
-            .then((response) => {
-                if (!controller.signal.aborted) {
-                    setStatus(response);
-                }
-            })
-            .catch(() => {
-                if (!controller.signal.aborted) {
-                    setStatusError(t('assistant.errors.generic'));
-                }
-            });
-
+        void refreshStatus(controller.signal);
         void refreshConversations();
 
         return () => controller.abort();
-    }, [canUse, refreshConversations, t]);
+    }, [canUse, refreshConversations, refreshStatus]);
+
+    const queuedOverdueCount = status?.queued_overdue_count;
+    const showQueueAttention =
+        canAdmin &&
+        typeof queuedOverdueCount === 'number' &&
+        queuedOverdueCount > 0;
+    const showRemainingBudget =
+        status !== null && status.quota.daily_budget_units > 0;
 
     if (!canUse) {
         return (
@@ -155,12 +170,44 @@ export default function AssistantPage() {
                     <p className="text-sm text-muted-foreground">
                         {t('assistant.page.description')}
                     </p>
+                    {showRemainingBudget && status !== null && (
+                        <p
+                            className="text-xs text-muted-foreground"
+                            data-testid="assistant-remaining-tokens"
+                        >
+                            {t('assistant.status.remaining_tokens', {
+                                remaining: formatNumber(
+                                    status.quota.remaining ?? 0,
+                                ),
+                                total: formatNumber(
+                                    status.quota.daily_budget_units,
+                                ),
+                            })}
+                        </p>
+                    )}
                 </div>
 
                 {statusError && (
                     <p role="alert" className="text-sm text-destructive">
                         {statusError}
                     </p>
+                )}
+
+                {showQueueAttention && (
+                    <Alert
+                        className="border-warning bg-warning-soft text-foreground"
+                        data-testid="assistant-queue-attention"
+                    >
+                        <AlertTriangle className="text-warning" />
+                        <AlertTitle>
+                            {t('assistant.status.queue_attention_title')}
+                        </AlertTitle>
+                        <AlertDescription>
+                            {t('assistant.status.queue_attention', {
+                                count: formatNumber(queuedOverdueCount ?? 0),
+                            })}
+                        </AlertDescription>
+                    </Alert>
                 )}
 
                 <Tabs
@@ -303,9 +350,10 @@ export default function AssistantPage() {
                                             onConversationCreated={
                                                 setActiveUlid
                                             }
-                                            onTurnSettled={() =>
-                                                void refreshConversations()
-                                            }
+                                            onTurnSettled={() => {
+                                                void refreshConversations();
+                                                void refreshStatus();
+                                            }}
                                         />
                                     </CardContent>
                                 </Card>
