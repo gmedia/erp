@@ -26,7 +26,7 @@ Elsewhere: setting keys in `app/Assistant/AssistantSettings.php`, routes in `rou
 1. `AssistantTurnController::store`: owner check, LLM mode (422), then daily budget, per-user lock and installation slot (429 each). A later failure frees the locks.
 2. One transaction saves the question (`done`) and an empty answer (`queued`), and dispatches `RunAssistantTurnJob` after commit. Reply: 202.
 3. Job, on queue connection `assistant`: stops if already cancelled, claims the answer (`queued` to `running`), loads the user by id, runs the orchestrator. `finally` and `failed()` both free lock, slot and cancel flag. Answers stuck on `queued` usually mean no worker; locally run `sail artisan queue:work assistant --queue=assistant`.
-4. Orchestrator builds system prompt, history, question. `ToolRegistry::toolsForUser()` keeps what the user may use. `ContextualToolSelector` picks from that, in this order: guide search and report links, page tools, draft tools, keyword tools, registry order until full.
+4. Orchestrator builds system prompt, history, question. When setting `assistant_supports_tools` is off, no tools are offered and tool calls in the reply are ignored. Otherwise `ToolRegistry::toolsForUser()` keeps what the user may use. `ContextualToolSelector` picks from that, in this order: guide search and report links, page tools, draft tools, keyword tools, registry order until full. `max_tokens` is sent from `assistant_max_output_units` (clamped 64–16384).
 5. Loop: check cancel flag, check deadline, call the model. A reply without tool calls ends it.
 6. Every tool call goes through `ToolRegistry::invoke()`, the only execution path: authorize again, validate arguments, run. Result goes to the model, redacted arguments to `assistant_tool_calls`.
 7. A failed call doesn't end the turn. The model sees only `denied`, `invalid_arguments`, `not_found` or `error`, not your message.
@@ -75,5 +75,5 @@ Elsewhere: setting keys in `app/Assistant/AssistantSettings.php`, routes in `rou
 
 - User data in a tool property. Registry and tools are singletons, so the worker carries it into the next user's turn.
 - Raising setting `assistant_timeout_total` for longer turns. It's only the HTTP timeout; the deadline is config `assistant.timeout_total`, and the job dies at 120 s anyway.
-- Expecting `assistant_supports_tools`, `assistant_max_output_units` or `assistant_supports_stream_usage` to change a turn. The orchestrator reads none of them.
+- Expecting `assistant_supports_stream_usage` to change a turn. The orchestrator does not read it.
 - Whole models or raw notes in a result. Pick columns, cut text with `truncateUntrustedText()`, leave out salaries, bank accounts and ID numbers.

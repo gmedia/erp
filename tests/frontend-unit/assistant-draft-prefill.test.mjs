@@ -125,6 +125,53 @@ describe('parseAssistantDraftAction (whitelist & pemetaan 1:1)', () => {
         assert.equal(prefill.parseAssistantDraftAction(external), null);
     });
 
+    it('menerima payload parsial tanpa product_id dan mempertahankan warnings jumlah', () => {
+        const partial = {
+            ...PURCHASE_ACTION,
+            prefill: {
+                department_id: null,
+                priority: 'normal',
+                items: [],
+            },
+            summary_lines: [
+                'Prioritas: normal',
+                'Item 1: produk "printer" belum dipilih (jumlah diminta: 5)',
+            ],
+            warnings: [
+                'Item 1: produk "printer" tidak cocok persis; kandidat terdekat "OS-ATK-002 Tinta Printer Hitam 003". Pilih produk di formulir. Jumlah diminta: 5.',
+            ],
+        };
+
+        const parsed = prefill.parseAssistantDraftAction(partial);
+        assert.notEqual(parsed, null);
+        assert.deepEqual(parsed.prefill.items, []);
+        assert.deepEqual(prefill.prefillArray(parsed.prefill.items), []);
+        assert.equal(prefill.prefillId(null), '');
+        assert.equal(prefill.prefillNumber(5), 5);
+        assert.equal(parsed.warnings.length, 1);
+
+        const storage = new MemoryStorage();
+        globalThis.window = {
+            sessionStorage: storage,
+            dispatchEvent: () => true,
+        };
+        try {
+            assert.equal(
+                prefill.saveAssistantDraftPrefill(partial, 5000),
+                true,
+            );
+            const consumed = prefill.consumeAssistantDraftPrefill(
+                'purchase_request',
+                5000,
+            );
+            assert.deepEqual(consumed?.warnings, partial.warnings);
+            assert.deepEqual(consumed?.summary_lines, partial.summary_lines);
+            assert.deepEqual(consumed?.prefill.items, []);
+        } finally {
+            delete globalThis.window;
+        }
+    });
+
     it('menolak tipe tidak dikenal dan bentuk yang cacat', () => {
         assert.equal(
             prefill.parseAssistantDraftAction({

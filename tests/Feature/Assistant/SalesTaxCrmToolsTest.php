@@ -620,6 +620,7 @@ test('crm_pipeline_summary: nama owner/contact di dalam title dan company_name i
 
 test('AssistantOrchestrator: token CRM_P1 dari crm_pipeline_summary tidak pernah ditulis ulang menjadi nama pengguna', function () {
     Setting::set('assistant_pseudonymize_people', true);
+    Setting::set('assistant_supports_tools', true);
 
     // Pengguna yang login (P1 orkestrator) dan pemilik peluang (P1 lokal tool) harus tetap terpisah.
     $branch = Branch::factory()->create();

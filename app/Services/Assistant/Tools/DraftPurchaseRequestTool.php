@@ -20,7 +20,9 @@ final class DraftPurchaseRequestTool extends AbstractDraftActionTool
     public function description(): string
     {
         return 'Prepare a purchase request DRAFT (items, department, required date, priority) for the user to review and submit in the form. '
-            . 'Does not save anything. Products are matched within the user\'s branch.';
+            . 'Does not save anything. Products are matched within the user\'s branch. '
+            . 'Call this tool even when some details are missing; do not refuse to call just to ask clarifying questions in chat unless required arguments cannot be formed. '
+            . 'Missing or non-exact fields are returned as form warnings.';
     }
 
     public function inputSchema(): array
@@ -63,7 +65,7 @@ final class DraftPurchaseRequestTool extends AbstractDraftActionTool
         $warnings = [];
 
         $department = $this->matchDepartment($args['department_query'] ?? null);
-        $this->addMatchWarning($warnings, $department['status'], $args['department_query'] ?? null, 'Departemen', 'Pilih departemen di formulir.');
+        $this->addMatchWarning($warnings, $department['status'], $args['department_query'] ?? null, 'Departemen', 'Pilih departemen di formulir.', $department['candidates']);
 
         $requiredDate = $this->sanitizeDate($args['required_date'] ?? null);
 
@@ -86,7 +88,9 @@ final class DraftPurchaseRequestTool extends AbstractDraftActionTool
         ];
 
         $summaryLines = array_values(array_filter([
-            $department['item'] !== null ? 'Departemen: ' . $department['item']['name'] : null,
+            $department['item'] !== null
+                ? 'Departemen: ' . $department['item']['name']
+                : ($department['status'] === 'partial' ? 'Departemen belum dipilih; kandidat terdekat ' . $this->formatCandidateNames($department['candidates']) : null),
             $requiredDate !== null ? 'Dibutuhkan: ' . $requiredDate : null,
             'Prioritas: ' . $priority,
             ...$itemSummary,

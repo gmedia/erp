@@ -1,25 +1,31 @@
 <?php
 
+use App\Assistant\AssistantSettings;
 use App\Jobs\Assistant\RunAssistantTurnJob;
 use App\Models\AssistantConversation;
 use App\Models\AssistantMessage;
 use App\Models\AssistantToolCall;
 use App\Models\AssistantUsageDaily;
+use App\Models\Setting;
 use App\Models\User;
 use App\Services\Assistant\AssistantOrchestrator;
 use App\Services\Assistant\AssistantTurnStreamBuffer;
 use App\Services\Assistant\Guard\AssistantTurnLock;
+use App\Services\Assistant\Llm\AssistantUrlGuard;
 use App\Services\Assistant\Llm\FakeLlmClient;
 use App\Services\Assistant\Llm\LlmClient;
 use App\Services\Assistant\Llm\LlmClientException;
 use App\Services\Assistant\Llm\LlmResult;
+use App\Services\Assistant\Llm\LlmToolCall;
 use App\Services\Assistant\Llm\LlmUsage;
+use App\Services\Assistant\Llm\OpenAiCompatibleClient;
 use App\Services\Assistant\Tools\AbstractAssistantTool;
 use App\Services\Assistant\Tools\ToolInvocationResult;
 use App\Services\Assistant\Tools\ToolRegistry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 
@@ -28,6 +34,7 @@ uses(RefreshDatabase::class)->group('assistant');
 beforeEach(function () {
     Cache::flush();
     config(['assistant.lock_store' => '']);
+    Setting::set('assistant_supports_tools', true);
 });
 
 /**
@@ -494,6 +501,108 @@ test('usage harian bertambah tepat sekali per giliran selesai', function () {
     expect($usage->requests)->toBe(1)
         ->and($usage->tokens_in)->toBe(10)
         ->and($usage->tokens_out)->toBe(5);
+});
+
+test('assistant_supports_tools=false mengirim tools kosong dan menyelesaikan done dari respons teks tanpa eksekusi tool', function () {
+    Setting::set('assistant_supports_tools', false);
+    $fixture = assistantTurnFixture();
+
+    $llm = (new FakeLlmClient)->pushResponse('Jawaban teks tanpa tool.');
+    $result = assistantOrchestratorWith($llm, assistantTestRegistry())->run($fixture['message'], $fixture['user']);
+
+    expect($result->status)->toBe(AssistantMessage::STATUS_DONE)
+        ->and($result->content)->toBe('Jawaban teks tanpa tool.')
+        ->and(AssistantToolCall::query()->where('message_id', $fixture['message']->id)->count())->toBe(0)
+        ->and($llm->recordedRequests())->toHaveCount(1)
+        ->and($llm->recordedRequests()[0]['tools'])->toBe([]);
+});
+
+test('assistant_supports_tools=false tidak menjalankan toolCalls yang tetap dikembalikan klien', function () {
+    Setting::set('assistant_supports_tools', false);
+    $fixture = assistantTurnFixture();
+
+    $llm = new FakeLlmClient;
+    $llm->pushCallback(fn (): LlmResult => new LlmResult(
+        content: 'Selesai dari konten model.',
+        toolCalls: [new LlmToolCall(id: 'call_unexpected', name: 'lookup_item', arguments: ['code' => 'ABC-1'])],
+        finishReason: 'tool_calls',
+        usage: new LlmUsage(tokensIn: 10, tokensOut: 5, estimated: false),
+        model: 'fake-model',
+        latencyMs: 0,
+    ));
+
+    $result = assistantOrchestratorWith($llm, assistantTestRegistry())->run($fixture['message'], $fixture['user']);
+
+    expect($result->status)->toBe(AssistantMessage::STATUS_DONE)
+        ->and($result->content)->toBe('Selesai dari konten model.')
+        ->and(AssistantToolCall::query()->where('message_id', $fixture['message']->id)->count())->toBe(0)
+        ->and($llm->recordedRequests())->toHaveCount(1)
+        ->and($llm->recordedRequests()[0]['tools'])->toBe([]);
+});
+
+test('assistant_max_output_units dikirim sebagai max_tokens int ke chat dan di-clamp pada rentang aman', function (int $settingValue, int $expectedTokens) {
+    Setting::set('assistant_max_output_units', $settingValue);
+    $fixture = assistantTurnFixture();
+
+    $llm = (new FakeLlmClient)->pushResponse('ok');
+    assistantOrchestratorWith($llm, assistantTestRegistry())->run($fixture['message'], $fixture['user']);
+
+    $options = $llm->recordedRequests()[0]['options'];
+
+    expect($options['max_tokens'])->toBe($expectedTokens)
+        ->and($options['max_tokens'])->toBeInt()
+        ->and(array_key_exists('temperature', $options))->toBeFalse();
+})->with([
+    'nilai normal 512' => [512, 512],
+    'di bawah minimum' => [10, 64],
+    'di atas maksimum' => [999999, 16384],
+]);
+
+test('max_tokens dari setting mencapai payload JSON OpenAiCompatibleClient tanpa membawa api_key di body', function () {
+    Setting::set('assistant_max_output_units', 512);
+    Setting::set('assistant_supports_tools', true);
+    Setting::set('assistant_base_url', 'http://127.0.0.1:8080/v1');
+    Setting::set(AssistantSettings::API_KEY, 'rahasia-body-123');
+
+    config(['assistant.base_url' => 'http://127.0.0.1:8080/v1', 'assistant.allow_cloud' => false]);
+
+    Http::fake([
+        '*/chat/completions' => Http::response([
+            'model' => 'model-contoh',
+            'choices' => [['index' => 0, 'message' => ['role' => 'assistant', 'content' => 'Jawaban HTTP.'], 'finish_reason' => 'stop']],
+            'usage' => ['prompt_tokens' => 10, 'completion_tokens' => 5],
+        ], 200),
+    ]);
+
+    $fixture = assistantTurnFixture();
+    app()->instance(LlmClient::class, new OpenAiCompatibleClient(new AssistantUrlGuard));
+
+    $result = app(AssistantOrchestrator::class)->run($fixture['message'], $fixture['user']);
+
+    expect($result->status)->toBe(AssistantMessage::STATUS_DONE)
+        ->and($result->content)->toBe('Jawaban HTTP.');
+
+    Http::assertSent(function ($request): bool {
+        $body = $request->data();
+
+        return ($body['max_tokens'] ?? null) === 512
+            && is_int($body['max_tokens'])
+            && isset($body['tools'])
+            && ! array_key_exists('api_key', $body)
+            && ! array_key_exists('temperature', $body)
+            && ! str_contains((string) json_encode($body), 'rahasia-body-123');
+    });
+});
+
+test('system prompt memuat instruksi draft_action agar model tidak menyangkal draf yang sudah dibuat', function () {
+    $fixture = assistantTurnFixture();
+    $llm = (new FakeLlmClient)->pushResponse('ok');
+
+    assistantOrchestratorWith($llm, assistantTestRegistry())->run($fixture['message'], $fixture['user']);
+
+    $system = $llm->recordedRequests()[0]['messages'][0]['content'];
+
+    expect($system)->toContain('draft_action');
 });
 
 test('dispatchForMessage memakai koneksi, queue, dan afterCommit dari konfigurasi', function () {

@@ -34,6 +34,9 @@ abstract class AbstractDraftActionTool extends AbstractAssistantTool
 
     private const MATCH_LIMIT = 2;
 
+    /** Maksimum kandidat yang disebutkan pada peringatan kandidat parsial/ambigu. */
+    private const CANDIDATE_LIMIT = 3;
+
     public function scopeMode(): string
     {
         return 'branch';
@@ -90,14 +93,14 @@ abstract class AbstractDraftActionTool extends AbstractAssistantTool
      * Pelanggan dalam cabang efektif saja. Hanya id dan nama (tanpa PII).
      * Kecocokan persis lebih dulu; LIKE hanya bila persis tidak ditemukan.
      *
-     * @return array{status: 'found'|'missing'|'ambiguous', item: array{id: int, name: string}|null}
+     * @return array{status: 'found'|'missing'|'ambiguous'|'partial', item: array{id: int, name: string}|null, candidates: list<array<string, mixed>>}
      */
     protected function matchCustomer(?string $query, ?int $branchId, ?User $user = null): array
     {
         $term = $this->cleanQuery($query);
 
         if ($term === null) {
-            return ['status' => 'missing', 'item' => null];
+            return ['status' => 'missing', 'item' => null, 'candidates' => []];
         }
 
         $base = Customer::query()
@@ -109,23 +112,24 @@ abstract class AbstractDraftActionTool extends AbstractAssistantTool
             $this->scopeToUserCompany($base, $user, 'customers.company_id');
         }
 
-        $matches = $this->matchRows($base, 'name', $term);
+        ['rows' => $matches, 'exact' => $isExact] = $this->matchRows($base, 'name', $term);
 
-        return $this->singleMatch($matches, fn (Model $c): array => ['id' => (int) $c->getKey(), 'name' => (string) $c->getAttribute('name')]);
+        return $this->singleMatch($matches, $isExact, fn (Model $c): array => ['id' => (int) $c->getKey(), 'name' => (string) $c->getAttribute('name')]);
     }
 
     /**
      * Produk aktif dalam cabang efektif (produk global branch_id NULL ikut).
-     * Kecocokan persis code/name lebih dulu; LIKE aman bila persis tidak ditemukan.
+     * Hanya kecocokan persis code/name yang `found`; kandidat LIKE tunggal berstatus `partial`
+     * dan TIDAK mengisi item prefill.
      *
-     * @return array{status: 'found'|'missing'|'ambiguous', item: array<string, mixed>|null}
+     * @return array{status: 'found'|'missing'|'ambiguous'|'partial', item: array<string, mixed>|null, candidates: list<array<string, mixed>>}
      */
     protected function matchProduct(string $query, ?int $branchId, ?User $user = null): array
     {
         $term = $this->cleanQuery($query);
 
         if ($term === null) {
-            return ['status' => 'missing', 'item' => null];
+            return ['status' => 'missing', 'item' => null, 'candidates' => []];
         }
 
         $base = Product::query()
@@ -140,9 +144,9 @@ abstract class AbstractDraftActionTool extends AbstractAssistantTool
             $this->scopeToUserCompany($base, $user, 'products.company_id');
         }
 
-        $matches = $this->matchRows($base, ['code', 'name'], $term);
+        ['rows' => $matches, 'exact' => $isExact] = $this->matchRows($base, ['code', 'name'], $term);
 
-        return $this->singleMatch($matches, fn (Model $p): array => [
+        return $this->singleMatch($matches, $isExact, fn (Model $p): array => [
             'id' => (int) $p->getKey(),
             'code' => (string) $p->getAttribute('code'),
             'name' => (string) $p->getAttribute('name'),
@@ -155,19 +159,19 @@ abstract class AbstractDraftActionTool extends AbstractAssistantTool
     /**
      * Departemen (nama saja; tanpa cabang). Kecocokan persis lalu LIKE aman.
      *
-     * @return array{status: 'found'|'missing'|'ambiguous', item: array{id: int, name: string}|null}
+     * @return array{status: 'found'|'missing'|'ambiguous'|'partial', item: array{id: int, name: string}|null, candidates: list<array<string, mixed>>}
      */
     protected function matchDepartment(?string $query): array
     {
         $term = $this->cleanQuery($query);
 
         if ($term === null) {
-            return ['status' => 'missing', 'item' => null];
+            return ['status' => 'missing', 'item' => null, 'candidates' => []];
         }
 
-        $matches = $this->matchRows(Department::query()->select(['id', 'name']), 'name', $term);
+        ['rows' => $matches, 'exact' => $isExact] = $this->matchRows(Department::query()->select(['id', 'name']), 'name', $term);
 
-        return $this->singleMatch($matches, fn (Model $d): array => ['id' => (int) $d->getKey(), 'name' => (string) $d->getAttribute('name')]);
+        return $this->singleMatch($matches, $isExact, fn (Model $d): array => ['id' => (int) $d->getKey(), 'name' => (string) $d->getAttribute('name')]);
     }
 
     /**
@@ -241,7 +245,8 @@ abstract class AbstractDraftActionTool extends AbstractAssistantTool
 
     /**
      * Item baris produk untuk formulir pembelian/penjualan. Baris tanpa produk sah dilewati
-     * dengan peringatan, sehingga satu baris buruk tidak menggagalkan draft.
+     * dengan peringatan, sehingga satu baris buruk tidak menggagalkan draft. Kandidat parsial
+     * tidak dipilihkan: item tidak dimasukkan ke prefill dan jumlah diminta tetap disebut.
      *
      * @param  array<string, mixed>  $args
      * @param  list<string>  $warnings
@@ -271,6 +276,14 @@ abstract class AbstractDraftActionTool extends AbstractAssistantTool
             }
 
             $product = $this->matchProduct($query, $branchId, $user);
+
+            if ($product['status'] === 'partial') {
+                $candidatesText = $this->formatCandidateNames($product['candidates']);
+                $warnings[] = "Item {$line}: produk \"{$query}\" tidak cocok persis; kandidat terdekat {$candidatesText}. Pilih produk di formulir. Jumlah diminta: {$quantity}.";
+                $summary[] = "Item {$line}: produk \"{$query}\" belum dipilih (jumlah diminta: {$quantity})";
+
+                continue;
+            }
 
             if ($product['status'] !== 'found') {
                 $warnings[] = $product['status'] === 'ambiguous'
@@ -306,21 +319,47 @@ abstract class AbstractDraftActionTool extends AbstractAssistantTool
     }
 
     /**
-     * Peringatan bila kueri pelanggan/departemen kosong-hasil atau ambigu. Tanpa kueri = tidak ada peringatan.
+     * Peringatan bila kueri pelanggan/departemen parsial, kosong-hasil, atau ambigu. Tanpa kueri = tidak ada peringatan.
      *
      * @param  list<string>  $warnings
+     * @param  list<array<string, mixed>>  $candidates
      */
-    protected function addMatchWarning(array &$warnings, string $status, ?string $query, string $label, string $hint): void
+    protected function addMatchWarning(array &$warnings, string $status, ?string $query, string $label, string $hint, array $candidates = []): void
     {
         if ($query === null || trim($query) === '') {
             return;
         }
 
-        if ($status === 'ambiguous') {
+        if ($status === 'partial') {
+            $warnings[] = "{$label} \"{$query}\" tidak cocok persis; kandidat terdekat {$this->formatCandidateNames($candidates)}. {$hint}";
+        } elseif ($status === 'ambiguous') {
             $warnings[] = "{$label} \"{$query}\" ditemukan lebih dari satu. {$hint}";
         } elseif ($status === 'missing') {
             $warnings[] = "{$label} \"{$query}\" tidak ditemukan di cabang Anda. {$hint}";
         }
+    }
+
+    /**
+     * Format maksimum 3 nama kandidat sebagai daftar string berkutip untuk pesan peringatan.
+     *
+     * @param  list<array<string, mixed>>  $candidates
+     */
+    protected function formatCandidateNames(array $candidates): string
+    {
+        $quoted = [];
+
+        foreach (array_slice($candidates, 0, self::CANDIDATE_LIMIT) as $candidate) {
+            if (isset($candidate['label']) && is_string($candidate['label'])) {
+                $label = $candidate['label'];
+            } else {
+                $code = isset($candidate['code']) && is_string($candidate['code']) && $candidate['code'] !== '' ? $candidate['code'] . ' ' : '';
+                $label = $code . (string) ($candidate['name'] ?? '');
+            }
+
+            $quoted[] = '"' . $label . '"';
+        }
+
+        return implode(', ', $quoted);
     }
 
     /**
@@ -333,12 +372,13 @@ abstract class AbstractDraftActionTool extends AbstractAssistantTool
 
     /**
      * Ambil kecocokan persis (kolom sama dengan term) lalu, bila kosong, LIKE aman.
+     * Flag `exact` membedakan kecocokan persis dari kandidat LIKE parsial.
      *
      * @template TModel of Model
      *
      * @param  Builder<TModel>  $base
      * @param  string|list<string>  $columns
-     * @return list<TModel>
+     * @return array{rows: list<TModel>, exact: bool}
      */
     private function matchRows(Builder $base, string|array $columns, string $term): array
     {
@@ -356,39 +396,49 @@ abstract class AbstractDraftActionTool extends AbstractAssistantTool
             ->all();
 
         if ($exact !== []) {
-            return $exact;
+            return ['rows' => $exact, 'exact' => true];
         }
 
         $pattern = $this->likePattern($term);
-
-        return (clone $base)
+        $partial = (clone $base)
             ->where(function (Builder $q) use ($columns, $pattern): void {
                 foreach ($columns as $column) {
                     $q->orWhere($column, 'like', $pattern);
                 }
             })
             ->orderBy('id')
-            ->limit(self::MATCH_LIMIT)
+            ->limit(self::CANDIDATE_LIMIT)
             ->get()
             ->all();
+
+        return ['rows' => $partial, 'exact' => false];
     }
 
     /**
+     * Hanya kecocokan persis tunggal yang `found`. LIKE tunggal menjadi `partial` (tanpa item),
+     * dan >1 baris tetap `ambiguous`. Keduanya menyertakan kandidat untuk peringatan.
+     *
      * @param  list<Model>  $matches
      * @param  callable(Model): array<string, mixed>  $project
-     * @return array{status: 'found'|'missing'|'ambiguous', item: array<string, mixed>|null}
+     * @return array{status: 'found'|'missing'|'ambiguous'|'partial', item: array<string, mixed>|null, candidates: list<array<string, mixed>>}
      */
-    private function singleMatch(array $matches, callable $project): array
+    private function singleMatch(array $matches, bool $isExact, callable $project): array
     {
         if ($matches === []) {
-            return ['status' => 'missing', 'item' => null];
+            return ['status' => 'missing', 'item' => null, 'candidates' => []];
         }
 
         if (count($matches) > 1) {
-            return ['status' => 'ambiguous', 'item' => null];
+            $candidates = array_map($project, array_slice($matches, 0, self::CANDIDATE_LIMIT));
+
+            return ['status' => 'ambiguous', 'item' => null, 'candidates' => $candidates];
         }
 
-        return ['status' => 'found', 'item' => $project($matches[0])];
+        if (! $isExact) {
+            return ['status' => 'partial', 'item' => null, 'candidates' => [$project($matches[0])]];
+        }
+
+        return ['status' => 'found', 'item' => $project($matches[0]), 'candidates' => []];
     }
 
     /**

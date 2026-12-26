@@ -25,6 +25,7 @@ uses(RefreshDatabase::class)->group('assistant');
 beforeEach(function () {
     Cache::flush();
     config(['assistant.lock_store' => '']);
+    Setting::set('assistant_supports_tools', true);
 });
 
 // ---------------------------------------------------------------------------
