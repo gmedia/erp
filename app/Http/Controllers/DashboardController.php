@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Dashboard\GetHomeDashboardDataAction;
 use App\Http\Controllers\Concerns\ResolvesBranchScope;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Models\Asset;
 use App\Models\Customer;
 use App\Models\Employee;
 use App\Models\Supplier;
+use App\Models\User;
 use App\Support\Company\CompanyQueryScope;
 use App\Support\Company\EmployeeCompanyQueryScope;
 use Illuminate\Http\JsonResponse;
@@ -26,6 +28,11 @@ class DashboardController extends Controller
         $employees = Employee::query();
         EmployeeCompanyQueryScope::apply($employees, $companyId, $branchId);
 
+        $user = $request->user();
+        $homeData = $user instanceof User
+            ? app(GetHomeDashboardDataAction::class)->execute($user, $companyId, $branchId)
+            : ['widgets' => [], 'shortcuts' => []];
+
         return response()->json([
             'data' => [
                 'totals' => [
@@ -34,6 +41,8 @@ class DashboardController extends Controller
                     'suppliers' => $this->countScoped(Supplier::class, $branchId, $companyId),
                     'assets' => $this->countScoped(Asset::class, $branchId, $companyId),
                 ],
+                'widgets' => $homeData['widgets'],
+                'shortcuts' => $homeData['shortcuts'],
             ],
         ]);
     }
