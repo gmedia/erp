@@ -176,7 +176,7 @@ export default function AssistantPage() {
                 </title>
             </Helmet>
 
-            <div className="flex min-w-0 flex-1 flex-col max-md:flex-none gap-4 p-4 max-md:h-[calc(100dvh_-_4rem_-_var(--safe-area-top))] max-md:min-h-[22rem] max-md:gap-2 max-md:overflow-hidden max-md:p-2 md:p-6">
+            <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 max-md:h-[calc(100dvh_-_4rem_-_var(--safe-area-top))] max-md:min-h-[22rem] max-md:flex-none max-md:gap-2 max-md:overflow-hidden max-md:p-2 md:p-6">
                 <div className="flex shrink-0 flex-col gap-1">
                     <h1 className="text-xl font-semibold text-foreground max-md:text-lg">
                         {t('assistant.page.title')}
