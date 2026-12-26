@@ -54,7 +54,7 @@ final class SearchUserGuideTool extends AbstractAssistantTool
                 'locale' => [
                     'type' => 'string',
                     'enum' => ['id', 'en'],
-                    'description' => 'Guide language. Defaults to the language the guide is written in.',
+                    'description' => 'Guide language. Bundled guides are in Indonesian; en falls back to Indonesian guide sections.',
                 ],
                 'limit' => [
                     'type' => 'integer',
@@ -87,10 +87,10 @@ final class SearchUserGuideTool extends AbstractAssistantTool
         $query = $this->normalizeQuery($args['query'] ?? null);
         $limit = $this->resolveSearchLimit($args['limit'] ?? null);
         $locale = $args['locale'] ?? null;
+        $this->assertValidLocale($locale);
 
-        $results = $this->isCorpusLocale($locale)
-            ? $this->projectHits($this->search->search($query, $limit))
-            : [];
+        // Korpus hanya tersedia dalam Bahasa Indonesia: locale 'en' memakai fallback korpus ini.
+        $results = $this->projectHits($this->search->search($query, $limit));
 
         return new ToolInvocationResult(
             data: ['results' => $results],
@@ -136,11 +136,19 @@ final class SearchUserGuideTool extends AbstractAssistantTool
     }
 
     /**
-     * Korpus panduan hanya ditulis dalam satu locale. Locale lain tidak punya hasil.
+     * Locale non-null harus salah satu nilai enum schema ('id' atau 'en').
+     *
+     * @throws ValidationException
      */
-    private function isCorpusLocale(mixed $locale): bool
+    private function assertValidLocale(mixed $locale): void
     {
-        return $locale === null || $locale === GuideParser::LOCALE;
+        if ($locale === null || $locale === GuideParser::LOCALE || $locale === 'en') {
+            return;
+        }
+
+        throw ValidationException::withMessages([
+            'locale' => ['Argumen locale harus id atau en.'],
+        ]);
     }
 
     /**

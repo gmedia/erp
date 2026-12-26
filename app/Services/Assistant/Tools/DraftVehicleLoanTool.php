@@ -23,7 +23,9 @@ final class DraftVehicleLoanTool extends AbstractDraftActionTool
     public function description(): string
     {
         return 'Prepare a vehicle loan request DRAFT for the user to review and submit in the form. '
-            . 'Does not save anything. Finds an active vehicle within the user\'s branch by plate number or name.';
+            . 'Does not save anything. Finds an active vehicle within the user\'s branch by plate number or name. '
+            . 'Call this tool even when some details are missing; do not refuse to call just to ask clarifying questions in chat unless required arguments cannot be formed. '
+            . 'Missing fields are returned as form warnings.';
     }
 
     public function inputSchema(): array
@@ -52,22 +54,31 @@ final class DraftVehicleLoanTool extends AbstractDraftActionTool
         $branchId = $this->effectiveBranch($user);
         $warnings = [];
 
-        $vehicle = $this->matchVehicle($this->cleanQuery($args['vehicle_query'] ?? null), $branchId, $user);
+        $vehicleQuery = $this->cleanQuery($this->stringArg($args, 'vehicle_query'));
+        $vehicle = $this->matchVehicle($vehicleQuery, $branchId, $user);
         $startDate = $this->sanitizeDate($args['start_date'] ?? null);
         $endDate = $this->sanitizeDate($args['end_date'] ?? null);
 
-        if (($args['vehicle_query'] ?? null) !== null && $vehicle['status'] !== 'found') {
-            $warnings[] = $vehicle['status'] === 'ambiguous'
-                ? 'Kendaraan ditemukan lebih dari satu. Pilih kendaraan di formulir.'
-                : 'Kendaraan tidak ditemukan di cabang Anda. Pilih kendaraan di formulir.';
+        if ($vehicleQuery === null) {
+            $warnings[] = 'Kendaraan belum dipilih. Pilih kendaraan di formulir.';
+        } elseif ($vehicle['status'] !== 'found') {
+            $warnings[] = match ($vehicle['status']) {
+                'ambiguous' => 'Kendaraan ditemukan lebih dari satu. Pilih kendaraan di formulir.',
+                'partial' => "Kendaraan \"{$vehicleQuery}\" tidak cocok persis; kandidat terdekat {$this->formatCandidateNames($vehicle['candidates'])}. Pilih kendaraan di formulir.",
+                default => 'Kendaraan tidak ditemukan di cabang Anda. Pilih kendaraan di formulir.',
+            };
         }
 
-        if (($args['start_date'] ?? null) !== null && $startDate === null) {
-            $warnings[] = 'Tanggal mulai tidak valid (format Y-m-d). Isi tanggal mulai di formulir.';
+        if ($startDate === null) {
+            $warnings[] = ($args['start_date'] ?? null) !== null
+                ? 'Tanggal mulai tidak valid (format Y-m-d). Isi tanggal mulai di formulir.'
+                : 'Tanggal mulai belum diisi (format Y-m-d). Isi tanggal mulai di formulir.';
         }
 
-        if (($args['end_date'] ?? null) !== null && $endDate === null) {
-            $warnings[] = 'Tanggal selesai tidak valid (format Y-m-d). Isi tanggal selesai di formulir.';
+        if ($endDate === null) {
+            $warnings[] = ($args['end_date'] ?? null) !== null
+                ? 'Tanggal selesai tidak valid (format Y-m-d). Isi tanggal selesai di formulir.'
+                : 'Tanggal selesai belum diisi (format Y-m-d). Isi tanggal selesai di formulir.';
         }
 
         if ($startDate !== null && $endDate !== null && $endDate <= $startDate) {
@@ -94,6 +105,7 @@ final class DraftVehicleLoanTool extends AbstractDraftActionTool
 
         $summaryLines = array_values(array_filter([
             $vehicle['item'] !== null ? 'Kendaraan: ' . $vehicle['item']['label'] : null,
+            $vehicle['status'] === 'partial' ? 'Kendaraan belum dipilih; kandidat terdekat ' . $this->formatCandidateNames($vehicle['candidates']) : null,
             $startDate !== null ? 'Mulai: ' . $startDate : null,
             $endDate !== null ? 'Selesai: ' . $endDate : null,
             $purpose !== '' ? 'Tujuan: ' . $purpose : null,
@@ -131,13 +143,14 @@ final class DraftVehicleLoanTool extends AbstractDraftActionTool
 
     /**
      * Unit kendaraan aktif dalam cabang efektif, dicocokkan dengan nomor plat atau nama aset.
+     * Hanya plat persis tunggal yang `found`; LIKE tunggal berstatus `partial` tanpa prefill id.
      *
-     * @return array{status: 'found'|'missing'|'ambiguous', item: array{id: int, label: string}|null}
+     * @return array{status: 'found'|'missing'|'ambiguous'|'partial', item: array{id: int, label: string}|null, candidates: list<array<string, mixed>>}
      */
     private function matchVehicle(?string $query, ?int $branchId, User $user): array
     {
         if ($query === null) {
-            return ['status' => 'missing', 'item' => null];
+            return ['status' => 'missing', 'item' => null, 'candidates' => []];
         }
 
         // whereHas('asset') selalu aktif: Asset soft-deleted (dan cabang di luar izin) tidak ikut cocok,
@@ -152,38 +165,42 @@ final class DraftVehicleLoanTool extends AbstractDraftActionTool
                 $this->scopeToUserCompany($a, $user, 'assets.company_id');
             });
 
-        // Kecocokan persis plat lebih dulu (seperti matchRows); LIKE hanya bila persis kosong.
-        $matches = (clone $base)->where('plate_number', $query)->orderBy('id')->limit(2)->get();
+        // Kecocokan persis plat lebih dulu; LIKE hanya bila persis kosong.
+        $isExact = true;
+        $matches = (clone $base)->where('plate_number', $query)->orderBy('id')->limit(3)->get();
 
         if ($matches->isEmpty()) {
+            $isExact = false;
             $pattern = $this->likePattern($query);
             $matches = (clone $base)
                 ->where(fn (Builder $q) => $q->where('plate_number', 'like', $pattern)
                     ->orWhereHas('asset', fn (Builder $a) => $a->where('name', 'like', $pattern)))
                 ->orderBy('id')
-                ->limit(2)
+                ->limit(3)
                 ->get();
         }
 
         if ($matches->isEmpty()) {
-            return ['status' => 'missing', 'item' => null];
+            return ['status' => 'missing', 'item' => null, 'candidates' => []];
         }
 
-        if ($matches->count() > 1) {
-            return ['status' => 'ambiguous', 'item' => null];
-        }
+        $candidates = $matches->map(function (VehicleUnit $unit): array {
+            $assetName = $unit->asset instanceof Asset ? (string) $unit->asset->name : '';
 
-        /** @var VehicleUnit $unit */
-        $unit = $matches->first();
-
-        $assetName = $unit->asset instanceof Asset ? (string) $unit->asset->name : '';
-
-        return [
-            'status' => 'found',
-            'item' => [
+            return [
                 'id' => (int) $unit->id,
                 'label' => trim((string) $unit->plate_number . ' ' . $assetName),
-            ],
-        ];
+            ];
+        })->all();
+
+        if (count($candidates) > 1) {
+            return ['status' => 'ambiguous', 'item' => null, 'candidates' => $candidates];
+        }
+
+        if (! $isExact) {
+            return ['status' => 'partial', 'item' => null, 'candidates' => $candidates];
+        }
+
+        return ['status' => 'found', 'item' => $candidates[0], 'candidates' => []];
     }
 }

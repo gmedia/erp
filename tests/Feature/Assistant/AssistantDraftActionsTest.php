@@ -6,10 +6,12 @@ use App\Models\AssistantConversation;
 use App\Models\AssistantMessage;
 use App\Models\Branch;
 use App\Models\Customer;
+use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Employment;
 use App\Models\Permission;
 use App\Models\Product;
+use App\Models\Setting;
 use App\Models\Unit;
 use App\Models\User;
 use App\Models\VehicleLoan;
@@ -32,6 +34,7 @@ uses(RefreshDatabase::class)->group('assistant');
 beforeEach(function () {
     Cache::flush();
     config(['assistant.lock_store' => '']);
+    Setting::set('assistant_supports_tools', true);
 });
 
 /** Nama tool draft F2 (T2D-PR4). */
@@ -537,6 +540,103 @@ test('daftar item dibatasi maksimum 20 baris', function () {
 
     expect(count($data['draft_action']['warnings']))->toBe(20);
 });
+
+test('produk hanya cocok LIKE parsial (printer -> Tinta Printer) tidak mengisi product_id dan menjaga jumlah di warning serta summary', function () {
+    $branch = Branch::factory()->create();
+    $user = draftUser(['purchase_request.create'], $branch);
+    $tinta = draftProduct('OS-ATK-002', 'Tinta Printer Hitam 003', $branch);
+
+    $data = draftInvoke('draft_purchase_request', $user, [
+        'items' => [['product_query' => 'printer', 'quantity' => 5]],
+    ]);
+
+    expectCanonicalDraft($data, 'purchase_request', '/purchase-requests');
+
+    $draft = $data['draft_action'];
+    $productIds = array_column($draft['prefill']['items'], 'product_id');
+
+    expect($productIds)->not->toContain($tinta->id)
+        ->and($draft['prefill']['items'])->toBe([])
+        ->and($draft['warnings'])->toContain('Item 1: produk "printer" tidak cocok persis; kandidat terdekat "OS-ATK-002 Tinta Printer Hitam 003". Pilih produk di formulir. Jumlah diminta: 5.')
+        ->and(implode("\n", $draft['summary_lines']))->toContain('printer')
+        ->and(implode("\n", $draft['summary_lines']))->toContain('5')
+        ->and(implode("\n", $draft['summary_lines']))->toContain('belum dipilih');
+});
+
+test('produk dengan nama persis tetap ter-prefill meski ada produk lain yang mengandung kata yang sama', function () {
+    $branch = Branch::factory()->create();
+    $user = draftUser(['purchase_request.create'], $branch);
+    $tinta = draftProduct('OS-ATK-002', 'Tinta Printer Hitam 003', $branch);
+    draftProduct('OS-ATK-001', 'Printer Laser Mono', $branch);
+
+    $data = draftInvoke('draft_purchase_request', $user, [
+        'items' => [['product_query' => 'Tinta Printer Hitam 003', 'quantity' => 5]],
+    ]);
+
+    expect($data['draft_action']['prefill']['items'][0]['product_id'])->toBe($tinta->id)
+        ->and($data['draft_action']['warnings'])->toBe([]);
+});
+
+test('departemen, pelanggan, dan kendaraan yang hanya cocok LIKE parsial tidak mengisi id di prefill', function () {
+    $branch = Branch::factory()->create();
+    $department = Department::factory()->create(['name' => 'Operasional Lapangan']);
+    $customer = draftCustomer('CV Maju Jaya Sentosa', $branch);
+    $asset = Asset::factory()->create(['branch_id' => $branch->id, 'name' => 'Toyota Avanza']);
+    $unit = VehicleUnit::factory()->create(['asset_id' => $asset->id, 'plate_number' => 'B 4321 LPN', 'is_active' => true]);
+
+    $prUser = draftUser(['purchase_request.create'], $branch);
+    $prData = draftInvoke('draft_purchase_request', $prUser, ['department_query' => 'Operasional']);
+
+    expect($prData['draft_action']['prefill']['department_id'])->toBeNull()
+        ->and(implode("\n", $prData['draft_action']['warnings']))->toContain($department->name)
+        ->and(implode("\n", $prData['draft_action']['warnings']))->toContain('tidak cocok persis');
+
+    $soUser = draftUser(['sales_order.create'], $branch);
+    $soData = draftInvoke('draft_sales_order', $soUser, ['customer_query' => 'Maju Jaya']);
+
+    expect($soData['draft_action']['prefill']['customer_id'])->toBeNull()
+        ->and(implode("\n", $soData['draft_action']['warnings']))->toContain($customer->name)
+        ->and(implode("\n", $soData['draft_action']['warnings']))->toContain('tidak cocok persis');
+
+    $loanUser = draftUser(['vehicle_loan.request'], $branch);
+    $loanData = draftInvoke('draft_vehicle_loan', $loanUser, [
+        'vehicle_query' => 'Avanza',
+        'destination' => 'Bandung',
+    ]);
+
+    expectCanonicalDraft($loanData, 'vehicle_loan', '/vehicle-loans/request');
+
+    expect($loanData['draft_action']['prefill']['vehicle_unit_id'])->toBeNull()
+        ->and($loanData['draft_action']['prefill']['vehicle_unit_id'])->not->toBe($unit->id)
+        ->and(implode("\n", $loanData['draft_action']['warnings']))->toContain('B 4321 LPN Toyota Avanza')
+        ->and(implode("\n", $loanData['draft_action']['warnings']))->toContain('tidak cocok persis')
+        ->and(implode("\n", $loanData['draft_action']['summary_lines']))->toContain('belum dipilih');
+});
+
+test('draft_vehicle_loan dengan argumen parsial tetap menghasilkan draft_action valid dengan warnings', function () {
+    $branch = Branch::factory()->create();
+    $user = draftUser(['vehicle_loan.request'], $branch);
+
+    $data = draftInvoke('draft_vehicle_loan', $user, [
+        'start_date' => 'besok',
+        'purpose' => 'Perjalanan dinas ke luar kota',
+        'destination' => 'Bandung',
+    ]);
+
+    expectCanonicalDraft($data, 'vehicle_loan', '/vehicle-loans/request');
+
+    expect($data['draft_action']['warnings'])->not->toBeEmpty()
+        ->and($data['draft_action']['prefill']['start_at'])->toBeNull()
+        ->and($data['draft_action']['prefill']['vehicle_unit_id'])->toBeNull()
+        ->and($data['draft_action']['prefill']['purpose'])->toBe('Perjalanan dinas ke luar kota');
+});
+
+test('keempat deskripsi draft tool menyatakan boleh dipanggil walau detail belum lengkap', function (string $tool) {
+    $description = app(ToolRegistry::class)->get($tool)->description();
+
+    expect($description)->toContain('even when some details are missing')
+        ->and($description)->toContain('warnings');
+})->with(DRAFT_TOOL_NAMES);
 
 // ---------------------------------------------------------------------------
 // 7. ContextualToolSelector: draft hanya bila niat membuat

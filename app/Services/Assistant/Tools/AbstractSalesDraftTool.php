@@ -39,7 +39,9 @@ abstract class AbstractSalesDraftTool extends AbstractDraftActionTool
 
     public function description(): string
     {
-        return $this->spec()['tool_description'] . ' Does not save anything. Customers and products are matched within the user\'s branch.';
+        return $this->spec()['tool_description'] . ' Does not save anything. Customers and products are matched within the user\'s branch. '
+            . 'Call this tool even when some details are missing; do not refuse to call just to ask clarifying questions in chat unless required arguments cannot be formed. '
+            . 'Missing or non-exact fields are returned as form warnings.';
     }
 
     public function inputSchema(): array
@@ -78,7 +80,7 @@ abstract class AbstractSalesDraftTool extends AbstractDraftActionTool
         $warnings = [];
 
         $customer = $this->matchCustomer($args['customer_query'] ?? null, $branchId, $user);
-        $this->addMatchWarning($warnings, $customer['status'], $args['customer_query'] ?? null, 'Pelanggan', 'Pilih pelanggan di formulir.');
+        $this->addMatchWarning($warnings, $customer['status'], $args['customer_query'] ?? null, 'Pelanggan', 'Pilih pelanggan di formulir.', $customer['candidates']);
 
         $spec = $this->spec();
         $dateArgument = $spec['date_argument'];
@@ -101,7 +103,9 @@ abstract class AbstractSalesDraftTool extends AbstractDraftActionTool
         ];
 
         $summaryLines = array_values(array_filter([
-            $customer['item'] !== null ? 'Pelanggan: ' . $customer['item']['name'] : null,
+            $customer['item'] !== null
+                ? 'Pelanggan: ' . $customer['item']['name']
+                : ($customer['status'] === 'partial' ? 'Pelanggan belum dipilih; kandidat terdekat ' . $this->formatCandidateNames($customer['candidates']) : null),
             $date !== null ? $spec['date_label'] . ': ' . $date : null,
             ...$itemSummary,
         ]));

@@ -110,6 +110,38 @@ it('membatasi limit ke rentang 1..5 dengan default 3', function (?int $limit, in
     'di atas maksimum' => [50, 5],
 ]);
 
+it('fallback ke korpus panduan Indonesia saat locale en diminta', function () {
+    $user = plainAssistantUser();
+    $registry = searchUserGuideRegistry();
+
+    $default = $registry->invoke('search_user_guide', $user, ['query' => 'pinjam mobil'])->data;
+    $id = $registry->invoke('search_user_guide', $user, ['query' => 'pinjam mobil', 'locale' => 'id'])->data;
+    $en = $registry->invoke('search_user_guide', $user, ['query' => 'pinjam mobil', 'locale' => 'en']);
+
+    expect($en->rowCount)->toBeGreaterThan(0)
+        ->and($en->data['results'])->toBe($id['results'])
+        ->and($id['results'])->toBe($default['results'])
+        ->and($en->data)->toHaveKey('results');
+
+    foreach ($en->data['results'] as $row) {
+        expect(array_keys($row))->toBe(['title', 'section', 'snippet', 'url']);
+    }
+});
+
+it('menolak locale tidak sah via invoke langsung dengan ValidationException', function (mixed $locale) {
+    expect(fn () => app(SearchUserGuideTool::class)->invoke(plainAssistantUser(), [
+        'query' => 'PO',
+        'locale' => $locale,
+    ]))->toThrow(ValidationException::class);
+})->with(['fr' => ['fr'], 'angka' => [123]]);
+
+it('menerangkan fallback bahasa Indonesia pada deskripsi schema locale', function () {
+    $schema = app(SearchUserGuideTool::class)->inputSchema();
+
+    expect($schema['properties']['locale']['description'])->toContain('Indonesian')
+        ->and($schema['properties']['locale']['description'])->toContain('en');
+});
+
 it('menerapkan konstanta DEFAULT_LIMIT=3 dan MAX_LIMIT=5', function () {
     expect(SearchUserGuideTool::DEFAULT_LIMIT)->toBe(3)
         ->and(SearchUserGuideTool::MAX_LIMIT)->toBe(5);

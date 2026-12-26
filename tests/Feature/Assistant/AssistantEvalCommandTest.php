@@ -275,6 +275,7 @@ function configureEvalProvider(string $baseUrl = 'http://localhost:8000/v1', str
         ['key' => 'assistant_model'],
         ['group' => 'assistant', 'value' => $model, 'type' => 'string'],
     );
+    Setting::set('assistant_supports_tools', true);
 
     $fake = new FakeLlmClient;
     app()->instance(LlmClient::class, $fake);
