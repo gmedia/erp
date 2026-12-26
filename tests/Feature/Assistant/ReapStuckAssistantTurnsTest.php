@@ -118,7 +118,13 @@ test('opsi --minutes yang tidak valid mengembalikan exit code 2 tanpa mengubah p
     $this->artisan('assistant:reap-stuck', ['--minutes' => $minutes])->assertExitCode(2);
 
     expect($stuck->fresh()->status)->toBe(AssistantMessage::STATUS_RUNNING);
-})->with(['0', '-1', '61', 'abc', '1.5']);
+})->with(['0', '-1', '61', 'abc', '1.5', '', 0, -1, 61]);
+
+test('opsi --minutes menerima integer maupun string dari Artisan::call', function () {
+    $this->artisan('assistant:reap-stuck', ['--minutes' => 3])->assertExitCode(0);
+    $this->artisan('assistant:reap-stuck', ['--minutes' => '5'])->assertExitCode(0);
+    $this->artisan('assistant:reap-stuck', ['--minutes' => 5])->assertExitCode(0);
+});
 
 test('lock dari giliran yang lebih baru (baru 1 menit) tidak dilepas oleh reaper', function () {
     $turnLock = app(AssistantTurnLock::class);
