@@ -5,6 +5,7 @@ namespace App\Actions\AgingDashboard;
 use App\Actions\Concerns\AssertsSingleCurrency;
 use App\Actions\Reports\Concerns\AgingReportBoundaries;
 use App\Support\Company\CompanyQueryScope;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -28,6 +29,17 @@ class GetAgingDashboardDataAction
     private const AP_OUTSTANDING_STATUSES = ['confirmed', 'partially_paid', 'overdue'];
 
     /**
+     * Default (`includeAr: null` / `includeAp: null` atau `true`) menghitung kedua sisi
+     * persis seperti perilaku lama sehingga semua pemanggil lama tidak berubah.
+     *
+     * Bila `includeAr === false`: seluruh query AR (termasuk guard mata uang, agregat bucket,
+     * dan top overdue customers) dilewati. Bagian AR tetap dikembalikan dalam bentuk yang valid
+     * untuk UI/tools: `ar_summary` berisi semua key numerik bernilai 0 (float untuk nominal/persen,
+     * int untuk count), `ar_buckets` tetap berisi 5 entri bucket standar dengan amount/percentage
+     * 0.0 (bukan array kosong), dan `top_overdue_customers` berupa array kosong `[]`.
+     * Hal yang sama berlaku untuk `includeAp === false` pada `ap_summary`, `ap_buckets`,
+     * dan `top_overdue_suppliers` (`[]`).
+     *
      * @return array{
      *     ar_summary: array{
      *         total_outstanding: float,
@@ -47,7 +59,7 @@ class GetAgingDashboardDataAction
      *         "1_30": float,
      *         "31_60": float,
      *         "61_90": float,
-     *         over_90: float,
+     *         "over_90": float,
      *         overdue_amount: float,
      *         overdue_percentage: float,
      *         invoice_count: int,
@@ -75,8 +87,17 @@ class GetAgingDashboardDataAction
      *     }>
      * }
      */
-    public function execute(string $asOfDate, ?int $branchId = null, string $currencyMode = 'original', ?int $companyId = null): array
-    {
+    public function execute(
+        string $asOfDate,
+        ?int $branchId = null,
+        string $currencyMode = 'original',
+        ?int $companyId = null,
+        ?bool $includeAr = null,
+        ?bool $includeAp = null,
+    ): array {
+        $runAr = $includeAr !== false;
+        $runAp = $includeAp !== false;
+
         $asOf = Carbon::parse($asOfDate)->startOfDay();
         $asOfStr = $asOf->toDateString();
         $isBase = $currencyMode === 'base';
@@ -88,57 +109,37 @@ class GetAgingDashboardDataAction
         $d61 = $asOf->copy()->subDays(61)->toDateString();
         $d90 = $asOf->copy()->subDays(90)->toDateString();
 
-        // Mode original: guard satu mata uang tetap dijalankan persis seperti sebelumnya.
+        $emptyRow = $this->emptyBucketRow();
+
+        // Mode original: guard satu mata uang hanya dijalankan untuk sisi yang dihitung.
         if (! $isBase) {
-            $this->guardHomogeneousCurrency(
-                'customer_invoices',
-                self::AR_OUTSTANDING_STATUSES,
-                $branchId,
-                'aging-dashboard:ar',
-                $companyId,
-            );
-            $this->guardHomogeneousCurrency(
-                'supplier_bills',
-                self::AP_OUTSTANDING_STATUSES,
-                $branchId,
-                'aging-dashboard:ap',
-                $companyId,
-            );
+            if ($runAr) {
+                $this->guardHomogeneousCurrency(
+                    'customer_invoices',
+                    self::AR_OUTSTANDING_STATUSES,
+                    $branchId,
+                    'aging-dashboard:ar',
+                    $companyId,
+                );
+            }
+
+            if ($runAp) {
+                $this->guardHomogeneousCurrency(
+                    'supplier_bills',
+                    self::AP_OUTSTANDING_STATUSES,
+                    $branchId,
+                    'aging-dashboard:ap',
+                    $companyId,
+                );
+            }
         }
 
-        $arRow = $this->aggregateBuckets(
-            'customer_invoices',
-            self::AR_OUTSTANDING_STATUSES,
-            $branchId,
-            $asOfStr,
-            $d1,
-            $d30,
-            $d31,
-            $d60,
-            $d61,
-            $d90,
-            $isBase
-                ? $this->historicalArDueBaseSql('ci', $asOfStr)
-                : $this->historicalArDueSql('ci', $asOfStr),
-            $companyId,
-        );
-
-        $apRow = $this->aggregateBuckets(
-            'supplier_bills',
-            self::AP_OUTSTANDING_STATUSES,
-            $branchId,
-            $asOfStr,
-            $d1,
-            $d30,
-            $d31,
-            $d60,
-            $d61,
-            $d90,
-            $isBase
-                ? $this->historicalApDueBaseSql('sb', $asOfStr)
-                : $this->historicalApDueSql('sb', $asOfStr),
-            $companyId,
-        );
+        $arRow = $runAr
+            ? $this->aggregateBuckets('customer_invoices', $branchId, $asOfStr, $d1, $d30, $d31, $d60, $d61, $d90, $isBase, $companyId)
+            : $emptyRow;
+        $apRow = $runAp
+            ? $this->aggregateBuckets('supplier_bills', $branchId, $asOfStr, $d1, $d30, $d31, $d60, $d61, $d90, $isBase, $companyId)
+            : $emptyRow;
 
         $arSummary = $this->buildSummary($arRow);
         $apSummary = $this->buildSummary($apRow);
@@ -148,69 +149,31 @@ class GetAgingDashboardDataAction
             'ap_summary' => $apSummary,
             'ar_buckets' => $this->buildBuckets($arSummary),
             'ap_buckets' => $this->buildBuckets($apSummary),
-            'top_overdue_customers' => $this->topOverdueCustomers($branchId, $asOf, $isBase, $companyId),
-            'top_overdue_suppliers' => $this->topOverdueSuppliers($branchId, $asOf, $isBase, $companyId),
+            'top_overdue_customers' => $runAr
+                ? $this->topOverduePartners('customer', $branchId, $asOf, $isBase, $companyId)
+                : [],
+            'top_overdue_suppliers' => $runAp
+                ? $this->topOverduePartners('supplier', $branchId, $asOf, $isBase, $companyId)
+                : [],
         ];
     }
 
     /**
-     * @param  list<string>  $statuses
-     * @return object
+     * @return object{
+     *     total_outstanding: int|float|string,
+     *     current_amount: int|float|string,
+     *     amount_1_30: int|float|string,
+     *     amount_31_60: int|float|string,
+     *     amount_61_90: int|float|string,
+     *     amount_over_90: int|float|string,
+     *     overdue_amount: int|float|string,
+     *     invoice_count: int,
+     *     overdue_count: int
+     * }
      */
-    private function aggregateBuckets(
-        string $table,
-        array $statuses,
-        ?int $branchId,
-        string $asOfStr,
-        string $d1,
-        string $d30,
-        string $d31,
-        string $d60,
-        string $d61,
-        string $d90,
-        string $dueSql,
-        ?int $companyId = null,
-    ) {
-        $alias = $table === 'customer_invoices' ? 'ci' : 'sb';
-        $dateColumn = $table === 'customer_invoices' ? 'invoice_date' : 'bill_date';
-
-        // Basis sama dengan laporan AR/AP: dokumen bertanggal <= as_of, sisa historis > 0.
-        $query = DB::table("{$table} as {$alias}")
-            ->whereIn("{$alias}.status", $statuses)
-            ->whereDate("{$alias}.{$dateColumn}", '<=', $asOfStr)
-            ->whereRaw('(' . $dueSql . ') > 0');
-
-        if ($branchId !== null) {
-            $query->where("{$alias}.branch_id", $branchId);
-        }
-
-        CompanyQueryScope::applyColumn($query, "{$alias}.company_id", $companyId);
-
-        $due = $dueSql;
-        $dueCol = "{$alias}.due_date";
-
-        $row = $query->selectRaw(
-            "COALESCE(SUM({$due}), 0) AS total_outstanding,
-             COALESCE(SUM(CASE WHEN {$dueCol} >= ? THEN {$due} ELSE 0 END), 0) AS current_amount,
-             COALESCE(SUM(CASE WHEN {$dueCol} BETWEEN ? AND ? THEN {$due} ELSE 0 END), 0) AS amount_1_30,
-             COALESCE(SUM(CASE WHEN {$dueCol} BETWEEN ? AND ? THEN {$due} ELSE 0 END), 0) AS amount_31_60,
-             COALESCE(SUM(CASE WHEN {$dueCol} BETWEEN ? AND ? THEN {$due} ELSE 0 END), 0) AS amount_61_90,
-             COALESCE(SUM(CASE WHEN {$dueCol} < ? THEN {$due} ELSE 0 END), 0) AS amount_over_90,
-             COALESCE(SUM(CASE WHEN {$dueCol} < ? THEN {$due} ELSE 0 END), 0) AS overdue_amount,
-             COUNT(*) AS invoice_count,
-             COALESCE(SUM(CASE WHEN {$dueCol} < ? THEN 1 ELSE 0 END), 0) AS overdue_count",
-            [
-                $asOfStr,
-                $d30, $d1,
-                $d60, $d31,
-                $d90, $d61,
-                $d90,
-                $asOfStr,
-                $asOfStr,
-            ]
-        )->first();
-
-        return $row ?? (object) [
+    private function emptyBucketRow(): object
+    {
+        return (object) [
             'total_outstanding' => 0,
             'current_amount' => 0,
             'amount_1_30' => 0,
@@ -221,6 +184,100 @@ class GetAgingDashboardDataAction
             'invoice_count' => 0,
             'overdue_count' => 0,
         ];
+    }
+
+    /**
+     * Membangun derived table per dokumen dengan kolom `partner_id`, `due_date`, dan satu nilai
+     * `due_amount` yang dihitung dari komponen yang sudah dipre-agregasi (tanpa subquery
+     * berkorelasi yang diulang di setiap CASE bucket).
+     */
+    private function perDocumentDueQuery(string $type, string $asOfStr, bool $isBase): Builder
+    {
+        if ($type === 'customer') {
+            $alias = 'ci';
+            $query = DB::table('customer_invoices as ci');
+            $this->joinHistoricalArComponents($query, $alias, $asOfStr, 'dash_ar_');
+            $dueSql = $this->joinedArDueSql($alias, 'dash_ar_', $isBase);
+            $statuses = self::AR_OUTSTANDING_STATUSES;
+            $dateColumn = 'ci.invoice_date';
+            $partnerSelect = 'ci.customer_id as partner_id';
+            $branchCol = 'ci.branch_id';
+            $companyCol = 'ci.company_id';
+        } else {
+            $alias = 'sb';
+            $query = DB::table('supplier_bills as sb');
+            $this->joinHistoricalApPaidComponent($query, $alias, $asOfStr, 'dash_ap_');
+            $dueSql = $this->joinedApDueSql($alias, 'dash_ap_', $isBase);
+            $statuses = self::AP_OUTSTANDING_STATUSES;
+            $dateColumn = 'sb.bill_date';
+            $partnerSelect = 'sb.supplier_id as partner_id';
+            $branchCol = 'sb.branch_id';
+            $companyCol = 'sb.company_id';
+        }
+
+        $query->whereIn("{$alias}.status", $statuses)
+            ->whereDate($dateColumn, '<=', $asOfStr)
+            ->selectRaw("{$partnerSelect}, {$alias}.due_date as due_date, {$dueSql} as due_amount");
+
+        return $query;
+    }
+
+    private function applyDocumentScope(Builder $query, string $type, ?int $branchId, ?int $companyId): void
+    {
+        $prefix = $type === 'customer' ? 'ci' : 'sb';
+
+        if ($branchId !== null) {
+            $query->where("{$prefix}.branch_id", $branchId);
+        }
+
+        CompanyQueryScope::applyColumn($query, "{$prefix}.company_id", $companyId);
+    }
+
+    private function aggregateBuckets(
+        string $table,
+        ?int $branchId,
+        string $asOfStr,
+        string $d1,
+        string $d30,
+        string $d31,
+        string $d60,
+        string $d61,
+        string $d90,
+        bool $isBase,
+        ?int $companyId = null,
+    ): object {
+        $type = $table === 'customer_invoices' ? 'customer' : 'supplier';
+        $documents = $this->perDocumentDueQuery($type, $asOfStr, $isBase);
+        $this->applyDocumentScope($documents, $type, $branchId, $companyId);
+
+        // Agregat di atas derived table per dokumen: setiap kolom CASE hanya membaca due_amount
+        // yang sudah dihitung sekali per dokumen (basis sama: sisa historis > 0).
+        $row = DB::query()
+            ->fromSub($documents, 'd')
+            ->where('d.due_amount', '>', 0)
+            ->selectRaw(
+                'COALESCE(SUM(d.due_amount), 0) AS total_outstanding,
+                 COALESCE(SUM(CASE WHEN d.due_date >= ? THEN d.due_amount ELSE 0 END), 0) AS current_amount,
+                 COALESCE(SUM(CASE WHEN d.due_date BETWEEN ? AND ? THEN d.due_amount ELSE 0 END), 0) AS amount_1_30,
+                 COALESCE(SUM(CASE WHEN d.due_date BETWEEN ? AND ? THEN d.due_amount ELSE 0 END), 0) AS amount_31_60,
+                 COALESCE(SUM(CASE WHEN d.due_date BETWEEN ? AND ? THEN d.due_amount ELSE 0 END), 0) AS amount_61_90,
+                 COALESCE(SUM(CASE WHEN d.due_date < ? THEN d.due_amount ELSE 0 END), 0) AS amount_over_90,
+                 COALESCE(SUM(CASE WHEN d.due_date < ? THEN d.due_amount ELSE 0 END), 0) AS overdue_amount,
+                 COUNT(*) AS invoice_count,
+                 COALESCE(SUM(CASE WHEN d.due_date < ? THEN 1 ELSE 0 END), 0) AS overdue_count',
+                [
+                    $asOfStr,
+                    $d30, $d1,
+                    $d60, $d31,
+                    $d90, $d61,
+                    $d90,
+                    $asOfStr,
+                    $asOfStr,
+                ]
+            )
+            ->first();
+
+        return $row ?? $this->emptyBucketRow();
     }
 
     /**
@@ -285,38 +342,6 @@ class GetAgingDashboardDataAction
     }
 
     /**
-     * @return array<int, array{
-     *     customer_id: int,
-     *     customer_name: string,
-     *     outstanding_amount: float,
-     *     overdue_amount: float,
-     *     invoice_count: int,
-     *     oldest_due_date: ?string,
-     *     max_days_overdue: int,
-     * }>
-     */
-    private function topOverdueCustomers(?int $branchId, Carbon $asOf, bool $isBase = false, ?int $companyId = null): array
-    {
-        return $this->topOverduePartners('customer', $branchId, $asOf, $isBase, $companyId);
-    }
-
-    /**
-     * @return array<int, array{
-     *     supplier_id: int,
-     *     supplier_name: string,
-     *     outstanding_amount: float,
-     *     overdue_amount: float,
-     *     bill_count: int,
-     *     oldest_due_date: ?string,
-     *     max_days_overdue: int,
-     * }>
-     */
-    private function topOverdueSuppliers(?int $branchId, Carbon $asOf, bool $isBase = false, ?int $companyId = null): array
-    {
-        return $this->topOverduePartners('supplier', $branchId, $asOf, $isBase, $companyId);
-    }
-
-    /**
      * @param  'customer'|'supplier'  $type
      * @return array<int, array<string, mixed>>
      */
@@ -325,18 +350,12 @@ class GetAgingDashboardDataAction
         $asOfStr = $asOf->toDateString();
 
         if ($type === 'customer') {
-            $statuses = self::AR_OUTSTANDING_STATUSES;
-            $table = 'customer_invoices';
-            $tableAlias = 'ci';
             $partnerTable = 'customers';
             $partnerAlias = 'c';
             $partnerFk = 'customer_id';
             $partnerNameCol = 'customer_name';
             $countCol = 'invoice_count';
         } else {
-            $statuses = self::AP_OUTSTANDING_STATUSES;
-            $table = 'supplier_bills';
-            $tableAlias = 'sb';
             $partnerTable = 'suppliers';
             $partnerAlias = 's';
             $partnerFk = 'supplier_id';
@@ -344,43 +363,19 @@ class GetAgingDashboardDataAction
             $countCol = 'bill_count';
         }
 
-        $dateColumn = $type === 'customer' ? 'invoice_date' : 'bill_date';
-        $dueSql = match (true) {
-            $type === 'customer' && $isBase => $this->historicalArDueBaseSql($tableAlias, $asOfStr),
-            $type === 'customer' => $this->historicalArDueSql($tableAlias, $asOfStr),
-            $isBase => $this->historicalApDueBaseSql($tableAlias, $asOfStr),
-            default => $this->historicalApDueSql($tableAlias, $asOfStr),
-        };
-
-        // Per-document due amount is computed in a derived table first. The due SQL holds
-        // correlated subqueries on {$tableAlias}.id; aggregating it directly under GROUP BY
-        // partner is rejected by MariaDB with ONLY_FULL_GROUP_BY (1055), so production 500s.
-        $documents = DB::table("{$table} as {$tableAlias}")
-            ->join("{$partnerTable} as {$partnerAlias}", "{$partnerAlias}.id", '=', "{$tableAlias}.{$partnerFk}")
-            ->whereIn("{$tableAlias}.status", $statuses)
-            ->whereDate("{$tableAlias}.{$dateColumn}", '<=', $asOfStr)
-            ->whereRaw('(' . $dueSql . ') > 0')
-            ->selectRaw(
-                "{$tableAlias}.{$partnerFk} AS partner_id,
-                 {$partnerAlias}.name AS partner_name,
-                 {$tableAlias}.due_date AS due_date,
-                 {$dueSql} AS due_amount"
-            );
-
-        if ($branchId !== null) {
-            $documents->where("{$tableAlias}.branch_id", $branchId);
-        }
-
-        CompanyQueryScope::applyColumn($documents, "{$tableAlias}.company_id", $companyId);
+        $documents = $this->perDocumentDueQuery($type, $asOfStr, $isBase);
+        $this->applyDocumentScope($documents, $type, $branchId, $companyId);
 
         $overdueCase = 'CASE WHEN d.due_date < ? THEN d.due_amount ELSE 0 END';
 
         $rows = DB::query()
             ->fromSub($documents, 'd')
-            ->groupBy('d.partner_id', 'd.partner_name')
+            ->join("{$partnerTable} as {$partnerAlias}", "{$partnerAlias}.id", '=', 'd.partner_id')
+            ->where('d.due_amount', '>', 0)
+            ->groupBy('d.partner_id', "{$partnerAlias}.name")
             ->selectRaw(
                 "d.partner_id AS {$partnerFk},
-                 d.partner_name AS {$partnerNameCol},
+                 {$partnerAlias}.name AS {$partnerNameCol},
                  COALESCE(SUM(d.due_amount), 0) AS outstanding_amount,
                  COALESCE(SUM({$overdueCase}), 0) AS overdue_amount,
                  COUNT(*) AS {$countCol},

@@ -6,11 +6,14 @@ use App\Actions\Reports\Concerns\AgingReportBoundaries;
 use App\Actions\Reports\Concerns\BuildsCustomerInvoiceReportQuery;
 use App\Actions\Reports\Concerns\HandlesReportQuery;
 use App\Actions\Reports\Concerns\SumsReportTotals;
+use App\Models\CustomerInvoice;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class IndexArAgingReportAction
 {
@@ -90,34 +93,69 @@ class IndexArAgingReportAction
         $asOfDate ??= Carbon::today()->toDateString();
         $boundaries = $this->agingBoundaries($asOfDate);
         $isBase = $this->isBaseCurrencyMode($currencyMode);
-        $dueSql = $isBase
-            ? $this->historicalArDueBaseSql('ci', $asOfDate)
-            : $this->historicalArDueSql('ci', $asOfDate);
+        $rate = 'ci.exchange_rate';
 
-        return $this->buildBaseCustomerInvoiceQuery(
-            $companyId,
-            [$this->agingBucketSelectSql('ci', $dueSql)],
-            $this->agingBucketBindings($boundaries),
-            $dueSql,
-            $isBase
-                ? $this->scaleToBaseReportSql($this->historicalReceivedSql('ci', $asOfDate))
-                : $this->historicalReceivedSql('ci', $asOfDate),
-            $isBase
-                ? $this->scaleToBaseReportSql($this->historicalCreditNoteSql('ci', $asOfDate))
-                : $this->historicalCreditNoteSql('ci', $asOfDate),
-            // B6: grand_total ikut dikonversi agar konsisten dengan amount_due (keduanya IDR di mode base).
-            $isBase
-                ? $this->grandTotalBaseSql('ci', 'grand_total', 'base_grand_total', 'ci.exchange_rate')
-                : null,
-            $isBase
-                ? $this->scaleToBaseReportSql($this->historicalDownPaymentSql('ci', $asOfDate))
-                : $this->historicalDownPaymentSql('ci', $asOfDate),
-        )
+        // Layer 1 (derived inputs): tiap komponen sudah diagregasi per faktur lalu di-LEFT JOIN
+        // sekali per baris; derived table ini menghitung satu nilai due per faktur.
+        $inputs = DB::table('customer_invoices as ci');
+        $this->joinHistoricalArComponents($inputs, 'ci', $asOfDate, 'ar_in_');
+
+        $receivedSql = $this->joinedArReceivedOriginalSql('ar_in_');
+        $cnSql = 'COALESCE(ar_in_cn.credit_note_total, 0)';
+        $dpSql = 'COALESCE(ar_in_dp.dp_total, 0)';
+        $dueSql = $this->joinedArDueSql('ci', 'ar_in_', $isBase);
+        $grandSql = $isBase
+            ? $this->grandTotalBaseSql('ci', 'grand_total', 'base_grand_total', $rate)
+            : 'ci.grand_total';
+
+        $inputs->select([
+            'ci.id',
+            'ci.customer_id',
+            'ci.branch_id',
+            'ci.company_id',
+            'ci.invoice_number',
+            'ci.invoice_date',
+            'ci.due_date',
+            'ci.status',
+        ])
+            ->selectRaw($grandSql . ' as report_grand_total')
+            ->selectRaw(($isBase ? $this->scaleToBaseSql($receivedSql, $rate) : $receivedSql) . ' as report_amount_received')
+            ->selectRaw(($isBase ? $this->scaleToBaseSql($cnSql, $rate) : $cnSql) . ' as report_credit_note_amount')
+            ->selectRaw(($isBase ? $this->scaleToBaseSql($dpSql, $rate) : $dpSql) . ' as report_down_payment_applied')
+            ->selectRaw($dueSql . ' as report_amount_due');
+
+        // Layer 2: bucket CASE dan filter > 0 merujuk kolom due yang sudah dihitung di layer 1
+        // (bukan mengulang ekspresi due maupun subquery per bucket). summarize() membungkus
+        // query ini sebagai derived table dan hanya menjumlahkan kolom hasil yang sederhana.
+        $selectSql = implode(', ', [
+            'ci.id as customer_invoice_id',
+            'ci.invoice_number',
+            'ci.invoice_date',
+            'ci.due_date',
+            'ci.report_grand_total as grand_total',
+            'ci.report_amount_received as amount_received',
+            'ci.report_credit_note_amount as credit_note_amount',
+            'ci.report_down_payment_applied as down_payment_applied',
+            'ci.report_amount_due as amount_due',
+            'ci.status',
+            'c.id as customer_id',
+            'c.name as customer_name',
+            'b.id as branch_id',
+            'b.name as branch_name',
+            $this->agingBucketSelectSql('ci', 'ci.report_amount_due'),
+        ]);
+
+        return CustomerInvoice::query()
+            ->fromSub($inputs, 'ci')
+            ->join('customers as c', 'ci.customer_id', '=', 'c.id')
+            ->leftJoin('branches as b', 'ci.branch_id', '=', 'b.id')
+            ->selectRaw($selectSql, $this->agingBucketBindings($boundaries))
             // Draft/cancelled/void tidak ikut. Paid tetap tampil bila sisa historis
             // pada as_of > 0 (lunas setelah as_of); sisa 0 disaring di bawah.
             ->whereIn('ci.status', ['sent', 'partially_paid', 'overdue', 'paid'])
             ->whereDate('ci.invoice_date', '<=', $asOfDate)
-            ->whereRaw('(' . $dueSql . ') > 0')
+            ->where('ci.report_amount_due', '>', 0)
+            ->tap(fn (Builder $query) => CompanyQueryScope::applyColumn($query, 'ci.company_id', $companyId))
             ->withCasts(array_merge($this->getBaseCasts(), [
                 'aging_current' => 'decimal:2',
                 'aging_1_30' => 'decimal:2',

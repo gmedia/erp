@@ -8,7 +8,9 @@ use App\Actions\AgingDashboard\GetAgingDashboardDataAction;
 use App\Actions\ApPayments\SyncApPaymentAllocationsAction;
 use App\Actions\ArReceipts\SyncArReceiptAllocationsAction;
 use App\Models\PostDatedCheck;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Computes Carbon-based aging bucket boundaries (today, 1, 30, 31, 60, 61, 90)
@@ -282,5 +284,149 @@ trait AgingReportBoundaries
     {
         return "COALESCE({$alias}.{$baseColumn}, "
             . $this->scaleToBaseSql("{$alias}.{$grandColumn}", $rateSql) . ')';
+    }
+
+    /**
+     * Menggabungkan komponen pelunasan AR historis sebagai 4 derived table yang sudah
+     * diagregasi per faktur (GROUP BY customer_invoice_id) lewat LEFT JOIN satu kali per baris.
+     * Semantik filter tanggal/status/PPh/slip/giro identik dengan metode scalar SQL di atas.
+     *
+     * Kolom hasil join dengan prefix yang diberikan:
+     * - `{p}rc.received_total`  : alokasi receipt + diskon terjurnal + PPh berslip (status posted, receipt_date <= as_of)
+     * - `{p}chk.check_total`    : alokasi giro receivable yang berlaku per as_of
+     * - `{p}cn.credit_note_total`: credit note status applied dengan credit_note_date <= as_of
+     * - `{p}dp.dp_total`        : uang muka terpakai antara application_date dan reversal_date
+     *
+     * Dipakai bersama oleh aging report dan dashboard agar ekspresi sisa cukup merujuk kolom join
+     * (tanpa subquery berkorelasi yang diulang di setiap bucket CASE dan WHERE).
+     */
+    protected function joinHistoricalArComponents(Builder $query, string $invoiceAlias, string $asOfDate, string $prefix): void
+    {
+        $asOf = Carbon::parse($asOfDate)->toDateString();
+
+        $receipts = DB::table('ar_receipt_allocations as ara')
+            ->join('ar_receipts as arr', 'arr.id', '=', 'ara.ar_receipt_id')
+            ->whereIn('arr.status', SyncArReceiptAllocationsAction::POSTED_STATUSES)
+            ->whereDate('arr.receipt_date', '<=', $asOf)
+            ->groupBy('ara.customer_invoice_id')
+            ->select('ara.customer_invoice_id')
+            ->selectRaw(
+                'SUM(ara.allocated_amount'
+                . ' + CASE WHEN EXISTS (SELECT 1 FROM journal_entry_lines jel'
+                . ' JOIN accounts acc ON acc.id = jel.account_id'
+                . ' WHERE jel.journal_entry_id = arr.journal_entry_id'
+                . ' AND acc.code = ?) THEN ara.discount_given ELSE 0 END'
+                . ' + CASE WHEN ara.withholding_tax_slip_id IS NOT NULL THEN ara.withholding_amount ELSE 0 END) AS received_total',
+                [PostArReceiptJournalAction::AR_DISCOUNT_ACCOUNT_CODE],
+            );
+
+        $checks = DB::table('post_dated_check_allocations as pda')
+            ->join('post_dated_checks as pdc', 'pdc.id', '=', 'pda.post_dated_check_id')
+            ->where('pdc.direction', PostDatedCheck::DIRECTION_RECEIVABLE)
+            ->where('pdc.status', '<>', PostDatedCheck::STATUS_CANCELLED)
+            ->whereDate('pdc.issue_date', '<=', $asOf)
+            ->where(function (Builder $q) use ($asOf): void {
+                $q->whereNull('pdc.bounced_date')->orWhereDate('pdc.bounced_date', '>', $asOf);
+            })
+            ->groupBy('pda.customer_invoice_id')
+            ->select('pda.customer_invoice_id')
+            ->selectRaw('SUM(pda.allocated_amount) AS check_total');
+
+        $creditNotes = DB::table('credit_notes as cn')
+            ->where('cn.status', 'applied')
+            ->whereDate('cn.credit_note_date', '<=', $asOf)
+            ->groupBy('cn.customer_invoice_id')
+            ->select('cn.customer_invoice_id')
+            ->selectRaw('SUM(cn.grand_total) AS credit_note_total');
+
+        $downPayments = DB::table('customer_down_payment_allocations as cda')
+            ->whereDate('cda.application_date', '<=', $asOf)
+            ->where(function (Builder $q) use ($asOf): void {
+                $q->whereNull('cda.reversal_date')->orWhereDate('cda.reversal_date', '>', $asOf);
+            })
+            ->groupBy('cda.customer_invoice_id')
+            ->select('cda.customer_invoice_id')
+            ->selectRaw('SUM(cda.amount) AS dp_total');
+
+        $query
+            ->leftJoinSub($receipts, "{$prefix}rc", "{$prefix}rc.customer_invoice_id", '=', "{$invoiceAlias}.id")
+            ->leftJoinSub($checks, "{$prefix}chk", "{$prefix}chk.customer_invoice_id", '=', "{$invoiceAlias}.id")
+            ->leftJoinSub($creditNotes, "{$prefix}cn", "{$prefix}cn.customer_invoice_id", '=', "{$invoiceAlias}.id")
+            ->leftJoinSub($downPayments, "{$prefix}dp", "{$prefix}dp.customer_invoice_id", '=', "{$invoiceAlias}.id");
+    }
+
+    /**
+     * Total pelunasan AR historis (receipt + giro) dalam mata uang dokumen dari kolom join
+     * hasil {@see joinHistoricalArComponents()}.
+     */
+    protected function joinedArReceivedOriginalSql(string $prefix): string
+    {
+        return '(COALESCE(' . $prefix . 'rc.received_total, 0) + COALESCE(' . $prefix . 'chk.check_total, 0))';
+    }
+
+    /**
+     * Ekspresi sisa AR historis murni dari kolom join (tanpa subquery berkorelasi).
+     * Rumus skala base identik dengan historicalArDueBaseSql().
+     */
+    protected function joinedArDueSql(string $invoiceAlias, string $prefix, bool $isBase): string
+    {
+        $rate = "{$invoiceAlias}.exchange_rate";
+        $cn = "COALESCE({$prefix}cn.credit_note_total, 0)";
+        $received = $this->joinedArReceivedOriginalSql($prefix);
+        $dp = "COALESCE({$prefix}dp.dp_total, 0)";
+
+        if ($isBase) {
+            $grand = $this->grandTotalBaseSql($invoiceAlias, 'grand_total', 'base_grand_total', $rate);
+
+            return "({$grand}"
+                . ' - ' . $this->scaleToBaseSql($cn, $rate)
+                . ' - ' . $this->scaleToBaseSql($received, $rate)
+                . ' - ' . $this->scaleToBaseSql($dp, $rate) . ')';
+        }
+
+        return "({$invoiceAlias}.grand_total - {$cn} - {$received} - {$dp})";
+    }
+
+    /**
+     * Menggabungkan komponen pembayaran AP historis sebagai derived table per bill.
+     * Kolom hasil: `{p}paid.paid_total` (alokasi + diskon terjurnal pada payment posted <= as_of).
+     */
+    protected function joinHistoricalApPaidComponent(Builder $query, string $billAlias, string $asOfDate, string $prefix): void
+    {
+        $asOf = Carbon::parse($asOfDate)->toDateString();
+
+        $payments = DB::table('ap_payment_allocations as apa')
+            ->join('ap_payments as app', 'app.id', '=', 'apa.ap_payment_id')
+            ->whereIn('app.status', SyncApPaymentAllocationsAction::POSTED_STATUSES)
+            ->whereDate('app.payment_date', '<=', $asOf)
+            ->groupBy('apa.supplier_bill_id')
+            ->select('apa.supplier_bill_id')
+            ->selectRaw(
+                'SUM(apa.allocated_amount'
+                . ' + CASE WHEN EXISTS (SELECT 1 FROM journal_entry_lines jel'
+                . ' JOIN accounts acc ON acc.id = jel.account_id'
+                . ' WHERE jel.journal_entry_id = app.journal_entry_id'
+                . ' AND acc.code = ?) THEN apa.discount_taken ELSE 0 END) AS paid_total',
+                [PostApPaymentJournalAction::AP_DISCOUNT_ACCOUNT_CODE],
+            );
+
+        $query->leftJoinSub($payments, "{$prefix}paid", "{$prefix}paid.supplier_bill_id", '=', "{$billAlias}.id");
+    }
+
+    /**
+     * Ekspresi sisa AP historis murni dari kolom join (tanpa subquery berkorelasi).
+     */
+    protected function joinedApDueSql(string $billAlias, string $prefix, bool $isBase): string
+    {
+        $rate = "{$billAlias}.exchange_rate";
+        $paid = "COALESCE({$prefix}paid.paid_total, 0)";
+
+        if ($isBase) {
+            $grand = $this->grandTotalBaseSql($billAlias, 'grand_total', 'base_grand_total', $rate);
+
+            return "({$grand} - " . $this->scaleToBaseSql($paid, $rate) . ')';
+        }
+
+        return "({$billAlias}.grand_total - {$paid})";
     }
 }
