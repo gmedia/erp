@@ -130,6 +130,14 @@ export const formatChangePercentage = (
     })}%`;
 };
 
+const ACCOUNT_COLUMN_CLASS = 'w-48 shrink-0 sm:w-64 md:w-96';
+const NUMERIC_GROUP_CLASS =
+    'ml-auto flex shrink-0 items-center gap-2 text-right tabular-nums sm:gap-3 md:gap-4';
+const AMOUNT_COLUMN_CLASS =
+    'w-32 shrink-0 px-1 text-right whitespace-nowrap tabular-nums md:w-36';
+const PERCENT_COLUMN_CLASS =
+    'w-16 shrink-0 px-1 text-right whitespace-nowrap tabular-nums md:w-20';
+
 function AccountRow({
     node,
     depth = 0,
@@ -150,45 +158,62 @@ function AccountRow({
     const hasChildren = node.children && node.children.length > 0;
     const changeValue = node.change || 0;
     const changeTextClass = getChangeTextClass(changeValue, metric);
+    const indentRem = isMobile
+        ? Math.min(depth * 0.5, compactIndent ? 1 : 1.25)
+        : depth * 1.5;
     const expandIcon = expanded ? (
-        <ChevronDown className="h-4 w-4 text-muted-foreground" />
+        <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
     ) : (
-        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
     );
 
     return (
-        <div className="flex flex-col">
+        <>
             <div
+                data-testid="financial-account-row"
                 className={cn(
-                    'flex w-full items-center gap-2 border-b border-border/40 px-2 py-2 text-sm hover:bg-muted/40 md:w-auto md:min-w-max',
-                    hasChildren && 'bg-muted/20 font-semibold',
+                    'flex w-max min-w-full items-stretch border-b border-border/40 bg-background text-sm hover:bg-muted/40',
+                    hasChildren && 'bg-card font-semibold',
                 )}
             >
-                <Button
-                    type="button"
-                    variant="ghost"
+                <div
                     className={cn(
-                        'h-auto min-w-[10rem] flex-1 items-start justify-start gap-2 rounded-md px-0 py-0 text-left text-sm whitespace-normal hover:bg-transparent md:items-center',
-                        hasChildren ? 'font-semibold' : 'font-normal',
+                        'sticky left-0 z-10 flex items-stretch self-stretch border-r border-border bg-background px-2',
+                        ACCOUNT_COLUMN_CLASS,
                     )}
-                    aria-expanded={hasChildren ? expanded : undefined}
-                    onClick={() => hasChildren && setExpanded(!expanded)}
-                    style={{
-                        paddingLeft: `${depth * (isMobile && compactIndent ? 0.375 : 1.5)}rem`,
-                    }}
                 >
-                    {hasChildren ? expandIcon : <div className="w-4" />}
-                    <span className="font-mono text-xs whitespace-nowrap text-muted-foreground">
-                        {node.code}
-                    </span>
-                    <span className="min-w-0 break-normal md:truncate">
-                        {node.name}
-                    </span>
-                </Button>
-                <div className="flex shrink-0 gap-2 text-right tabular-nums sm:gap-4">
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        className={cn(
+                            'h-auto w-full min-w-0 flex-1 items-center justify-start gap-1.5 self-center rounded-md px-0 py-1.5 text-left text-sm whitespace-normal hover:bg-transparent max-md:min-h-11',
+                            hasChildren ? 'font-semibold' : 'font-normal',
+                        )}
+                        aria-expanded={hasChildren ? expanded : undefined}
+                        onClick={() => hasChildren && setExpanded(!expanded)}
+                        style={{
+                            paddingLeft: `${indentRem}rem`,
+                        }}
+                    >
+                        {hasChildren ? (
+                            expandIcon
+                        ) : (
+                            <div className="w-4 shrink-0" aria-hidden />
+                        )}
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5 md:flex-row md:items-baseline md:gap-2">
+                            <span className="shrink-0 font-mono text-xs leading-tight whitespace-nowrap text-muted-foreground">
+                                {node.code}
+                            </span>
+                            <span className="min-w-0 flex-1 leading-snug break-words">
+                                {node.name}
+                            </span>
+                        </span>
+                    </Button>
+                </div>
+                <div className={NUMERIC_GROUP_CLASS}>
                     <div
                         className={cn(
-                            'w-28 shrink-0 md:w-36',
+                            AMOUNT_COLUMN_CLASS,
                             getSignedAmountTextClass(node.balance),
                         )}
                     >
@@ -198,7 +223,8 @@ function AccountRow({
                         <>
                             <div
                                 className={cn(
-                                    'w-28 shrink-0 text-muted-foreground md:w-36',
+                                    AMOUNT_COLUMN_CLASS,
+                                    'text-muted-foreground',
                                     getSignedAmountTextClass(
                                         node.comparison_balance || 0,
                                     ),
@@ -208,7 +234,7 @@ function AccountRow({
                             </div>
                             <div
                                 className={cn(
-                                    'w-24 shrink-0 md:w-36',
+                                    AMOUNT_COLUMN_CLASS,
                                     changeTextClass,
                                 )}
                             >
@@ -216,7 +242,7 @@ function AccountRow({
                             </div>
                             <div
                                 className={cn(
-                                    'w-16 shrink-0 md:w-20',
+                                    PERCENT_COLUMN_CLASS,
                                     getChangePercentageTextClass(
                                         node.change_percentage,
                                         node.comparison_balance,
@@ -232,21 +258,19 @@ function AccountRow({
                     )}
                 </div>
             </div>
-            {hasChildren && expanded && (
-                <div>
-                    {node.children!.map((child) => (
-                        <AccountRow
-                            key={child.id}
-                            node={child}
-                            depth={depth + 1}
-                            showComparison={showComparison}
-                            metric={metric}
-                            compactIndent={compactIndent}
-                        />
-                    ))}
-                </div>
-            )}
-        </div>
+            {hasChildren &&
+                expanded &&
+                node.children!.map((child) => (
+                    <AccountRow
+                        key={child.id}
+                        node={child}
+                        depth={depth + 1}
+                        showComparison={showComparison}
+                        metric={metric}
+                        compactIndent={compactIndent}
+                    />
+                ))}
+        </>
     );
 }
 
@@ -288,18 +312,19 @@ export function FinancialReportSection({
     };
 
     return (
-        <Card className="min-w-0">
-            <CardHeader className="pb-2">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <Card className="min-w-0 max-md:gap-4 max-md:py-4">
+            <CardHeader className="pb-2 max-md:px-3">
+                <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                     <div className="flex flex-wrap items-center gap-2">
                         <CardTitle className="flex items-center gap-1.5 text-base font-semibold">
                             {sectionTitle}
                             {hintKey ? <HelpHint term={hintKey} /> : null}
                         </CardTitle>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                             <Button
                                 size="sm"
                                 variant="outline"
+                                className="h-9 max-md:min-h-11 md:h-8"
                                 onClick={() => setExpanded(true)}
                                 disabled={expandAll}
                             >
@@ -308,6 +333,7 @@ export function FinancialReportSection({
                             <Button
                                 size="sm"
                                 variant="outline"
+                                className="h-9 max-md:min-h-11 md:h-8"
                                 onClick={() => setExpanded(false)}
                                 disabled={!expandAll}
                             >
@@ -315,10 +341,10 @@ export function FinancialReportSection({
                             </Button>
                         </div>
                     </div>
-                    <div className="flex w-full flex-wrap justify-between gap-2 text-right whitespace-nowrap tabular-nums sm:w-auto sm:flex-nowrap sm:justify-end sm:gap-4">
+                    <div className="grid w-full min-w-0 grid-cols-2 gap-x-3 gap-y-1 text-right tabular-nums md:flex md:w-auto md:flex-nowrap md:items-center md:justify-end md:gap-4">
                         <span
                             className={cn(
-                                'w-28 text-sm font-bold md:w-36',
+                                'min-w-0 text-sm font-bold whitespace-nowrap max-md:overflow-x-auto md:w-36 md:shrink-0',
                                 getSignedAmountTextClass(total),
                             )}
                         >
@@ -328,7 +354,7 @@ export function FinancialReportSection({
                             <>
                                 <span
                                     className={cn(
-                                        'w-28 text-sm font-bold text-muted-foreground md:w-36',
+                                        'min-w-0 text-sm font-bold whitespace-nowrap text-muted-foreground max-md:overflow-x-auto md:w-36 md:shrink-0',
                                         getSignedAmountTextClass(
                                             comparisonTotal || 0,
                                         ),
@@ -338,7 +364,7 @@ export function FinancialReportSection({
                                 </span>
                                 <span
                                     className={cn(
-                                        'w-24 text-sm font-bold md:w-36',
+                                        'min-w-0 text-sm font-bold whitespace-nowrap max-md:overflow-x-auto md:w-36 md:shrink-0',
                                         changeTextClass,
                                     )}
                                 >
@@ -346,7 +372,7 @@ export function FinancialReportSection({
                                 </span>
                                 <span
                                     className={cn(
-                                        'w-16 text-sm font-bold md:w-20',
+                                        'min-w-0 text-sm font-bold whitespace-nowrap max-md:overflow-x-auto md:w-20 md:shrink-0',
                                         getChangePercentageTextClass(
                                             changePercentage,
                                             comparisonTotal,
@@ -363,61 +389,87 @@ export function FinancialReportSection({
                     </div>
                 </div>
             </CardHeader>
-            <CardContent>
+            <CardContent className="max-md:px-3">
                 {nodes.length === 0 ? (
                     <div className="py-4 text-center text-muted-foreground italic">
                         {t('reports.financial.no_accounts')}
                     </div>
                 ) : (
                     <div className="overflow-hidden rounded-lg bg-background">
-                        <div className="max-h-[60vh] w-full min-w-0 overflow-auto">
-                            <div
-                                className={cn(
-                                    'sticky top-0 z-10 flex w-full items-center border-b bg-background px-2 py-2 text-xs font-medium text-muted-foreground md:w-auto md:min-w-max',
-                                )}
-                            >
-                                {/* Spacer selebar ikon expand agar label
-                                    sejajar dengan teks baris (W5-12). */}
-                                <div className="flex min-w-[10rem] flex-1 items-center gap-2 md:min-w-40">
-                                    <div className="w-4" aria-hidden />
-                                    <span>
-                                        {t('reports.financial.column.account')}
-                                    </span>
-                                </div>
-                                <div className="flex shrink-0 gap-2 text-right tabular-nums sm:gap-4">
-                                    <div className="w-28 shrink-0 md:w-36">
-                                        {t('reports.financial.column.current')}
+                        <div
+                            className="max-h-[60dvh] w-full min-w-0 overflow-auto"
+                            data-testid="financial-section-scroller"
+                        >
+                            <div className="w-max min-w-full">
+                                <div
+                                    className="sticky top-0 z-20 flex w-max min-w-full items-stretch border-b border-border bg-background text-xs font-medium text-muted-foreground"
+                                    data-testid="financial-section-header"
+                                >
+                                    <div
+                                        className={cn(
+                                            'sticky left-0 z-30 flex items-center gap-2 border-r border-border bg-background px-2 py-2',
+                                            ACCOUNT_COLUMN_CLASS,
+                                        )}
+                                    >
+                                        <div
+                                            className="w-4 shrink-0"
+                                            aria-hidden
+                                        />
+                                        <span className="min-w-0 flex-1 whitespace-nowrap">
+                                            {t(
+                                                'reports.financial.column.account',
+                                            )}
+                                        </span>
                                     </div>
-                                    {showComparison && (
-                                        <>
-                                            <div className="w-28 shrink-0 md:w-36">
-                                                {t(
-                                                    'reports.financial.column.comparison',
-                                                )}
-                                            </div>
-                                            <div className="w-24 shrink-0 md:w-36">
-                                                {t(
-                                                    'reports.financial.column.change',
-                                                )}
-                                            </div>
-                                            <div className="w-16 shrink-0 md:w-20">
-                                                {t(
-                                                    'reports.financial.column.percentage',
-                                                )}
-                                            </div>
-                                        </>
-                                    )}
+                                    <div className={NUMERIC_GROUP_CLASS}>
+                                        <div className={AMOUNT_COLUMN_CLASS}>
+                                            {t(
+                                                'reports.financial.column.current',
+                                            )}
+                                        </div>
+                                        {showComparison && (
+                                            <>
+                                                <div
+                                                    className={
+                                                        AMOUNT_COLUMN_CLASS
+                                                    }
+                                                >
+                                                    {t(
+                                                        'reports.financial.column.comparison',
+                                                    )}
+                                                </div>
+                                                <div
+                                                    className={
+                                                        AMOUNT_COLUMN_CLASS
+                                                    }
+                                                >
+                                                    {t(
+                                                        'reports.financial.column.change',
+                                                    )}
+                                                </div>
+                                                <div
+                                                    className={
+                                                        PERCENT_COLUMN_CLASS
+                                                    }
+                                                >
+                                                    {t(
+                                                        'reports.financial.column.percentage',
+                                                    )}
+                                                </div>
+                                            </>
+                                        )}
+                                    </div>
                                 </div>
+                                {nodes.map((node) => (
+                                    <AccountRow
+                                        key={`${expandKey}-${node.id}`}
+                                        node={node}
+                                        showComparison={showComparison}
+                                        metric={metric}
+                                        compactIndent={compactIndent}
+                                    />
+                                ))}
                             </div>
-                            {nodes.map((node) => (
-                                <AccountRow
-                                    key={`${expandKey}-${node.id}`}
-                                    node={node}
-                                    showComparison={showComparison}
-                                    metric={metric}
-                                    compactIndent={compactIndent}
-                                />
-                            ))}
                         </div>
                     </div>
                 )}

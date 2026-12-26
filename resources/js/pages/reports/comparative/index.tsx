@@ -134,13 +134,14 @@ export default function ComparativeReport() {
                 />
             }
         >
-            <div className="grid min-w-0 gap-6">
+            <div className="grid min-w-0 gap-6 max-md:gap-4">
                 <ComparisonFinancialReportSectionGroup
                     sections={financialPositionSectionConfigs}
                     report={report}
                     totals={report.totals}
                     showComparison={!!comparisonYearId}
                     compactIndent
+                    className="space-y-6 max-md:space-y-4"
                 />
                 <ComparisonFinancialReportSectionGroup
                     sections={comparativePerformanceSections}
@@ -148,6 +149,7 @@ export default function ComparativeReport() {
                     totals={report.totals}
                     showComparison={!!comparisonYearId}
                     compactIndent
+                    className="space-y-6 max-md:space-y-4"
                 />
             </div>
         </FinancialReportPageShell>

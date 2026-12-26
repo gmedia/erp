@@ -33,22 +33,24 @@ function ComputedSectionRow({
             return <Separator className="my-2" />;
         case 'subtotal':
             return (
-                <div className="flex items-center justify-between gap-4 border-t border-border/60 py-1.5">
-                    <span className="text-sm font-medium text-muted-foreground">
+                <div className="flex items-center justify-between gap-3 border-t border-border/60 py-1.5 sm:gap-4">
+                    <span className="min-w-0 flex-1 text-sm font-medium break-words text-muted-foreground">
                         {label}
                     </span>
-                    <span className="text-sm font-semibold tabular-nums">
+                    <span className="shrink-0 text-sm font-semibold whitespace-nowrap tabular-nums">
                         {formatCurrency(section.value)}
                     </span>
                 </div>
             );
         case 'total':
             return (
-                <div className="flex items-center justify-between gap-4 border-t-2 border-foreground/20 pt-2 pb-1">
-                    <span className="text-sm font-bold">{label}</span>
+                <div className="flex items-center justify-between gap-3 border-t-2 border-foreground/20 pt-2 pb-1 sm:gap-4">
+                    <span className="min-w-0 flex-1 text-sm font-bold break-words">
+                        {label}
+                    </span>
                     <span
                         className={cn(
-                            'text-sm font-bold tabular-nums',
+                            'shrink-0 text-sm font-bold whitespace-nowrap tabular-nums',
                             section.value > 0
                                 ? 'text-success'
                                 : section.value < 0
@@ -62,11 +64,11 @@ function ComputedSectionRow({
             );
         default:
             return (
-                <div className="flex items-center justify-between gap-4 py-1">
-                    <span className="text-sm text-muted-foreground">
+                <div className="flex items-center justify-between gap-3 py-1 sm:gap-4">
+                    <span className="min-w-0 flex-1 text-sm break-words text-muted-foreground">
                         {label}
                     </span>
-                    <span className="text-sm tabular-nums">
+                    <span className="shrink-0 text-sm whitespace-nowrap tabular-nums">
                         {formatCurrency(section.value)}
                     </span>
                 </div>
@@ -94,14 +96,14 @@ export function ComputedSectionsCard({
         titleKey && t(titleKey) !== titleKey ? t(titleKey) : title;
 
     return (
-        <Card>
-            <CardHeader className="pb-2">
-                <CardTitle className="text-base font-semibold">
+        <Card className="min-w-0 max-md:gap-4 max-md:py-4">
+            <CardHeader className="pb-2 max-md:px-3">
+                <CardTitle className="text-base font-semibold break-words">
                     {cardTitle}
                 </CardTitle>
             </CardHeader>
-            <CardContent>
-                <div className="rounded-lg bg-background p-4">
+            <CardContent className="max-md:px-3">
+                <div className="rounded-lg bg-background p-4 max-md:p-3">
                     {sorted.map((section) => (
                         <ComputedSectionRow
                             key={section.code}

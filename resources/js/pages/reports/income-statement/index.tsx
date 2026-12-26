@@ -135,7 +135,7 @@ export default function IncomeStatement() {
                 />
             }
         >
-            <div className="grid min-w-0 gap-6">
+            <div className="grid min-w-0 gap-6 max-md:gap-4">
                 <FinancialReportSection
                     title="Revenue"
                     titleKey="reports.financial.section.revenue"
@@ -170,31 +170,31 @@ export default function IncomeStatement() {
                         />
                     }
                 >
-                    <div className="grid gap-3 rounded-lg bg-background p-4">
-                        <div className="flex items-center justify-between gap-4">
-                            <span className="text-sm text-muted-foreground">
+                    <div className="grid gap-3 rounded-lg bg-background p-4 max-md:p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                            <span className="min-w-0 flex-1 text-sm break-words text-muted-foreground">
                                 {t(
                                     'reports.financial.income_statement.total_revenue',
                                 )}
                             </span>
-                            <span className="text-sm font-semibold tabular-nums">
+                            <span className="ml-auto shrink-0 text-right text-sm font-semibold whitespace-nowrap tabular-nums">
                                 {formatCurrency(totalRevenue)}
                             </span>
                         </div>
                         <Separator />
-                        <div className="flex items-center justify-between gap-4">
-                            <span className="text-sm text-muted-foreground">
+                        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                            <span className="min-w-0 flex-1 text-sm break-words text-muted-foreground">
                                 {t(
                                     'reports.financial.income_statement.total_expense',
                                 )}
                             </span>
-                            <span className="text-sm font-semibold tabular-nums">
+                            <span className="ml-auto shrink-0 text-right text-sm font-semibold whitespace-nowrap tabular-nums">
                                 {formatCurrency(totalExpense)}
                             </span>
                         </div>
                         <Separator />
-                        <div className="flex items-center justify-between gap-4">
-                            <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
+                        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                            <span className="inline-flex min-w-0 flex-1 flex-wrap items-center gap-1 text-sm break-words text-muted-foreground">
                                 {t(
                                     'reports.financial.income_statement.net_income',
                                 )}
@@ -202,7 +202,7 @@ export default function IncomeStatement() {
                             </span>
                             <span
                                 className={cn(
-                                    'text-sm font-semibold tabular-nums',
+                                    'ml-auto shrink-0 text-right text-sm font-semibold whitespace-nowrap tabular-nums',
                                     isProfit
                                         ? 'text-success'
                                         : 'text-destructive-foreground',
@@ -214,35 +214,40 @@ export default function IncomeStatement() {
                         {!!comparisonYearId && (
                             <>
                                 <Separator />
-                                <div className="flex items-center justify-between gap-4">
-                                    <span className="text-sm text-muted-foreground">
+                                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                                    <span className="min-w-0 flex-1 text-sm break-words text-muted-foreground">
                                         {t(
                                             'reports.financial.income_statement.net_income_comparison',
                                         )}
                                     </span>
-                                    <span className="text-sm font-semibold text-muted-foreground tabular-nums">
+                                    <span className="ml-auto shrink-0 text-right text-sm font-semibold whitespace-nowrap text-muted-foreground tabular-nums">
                                         {formatCurrency(netIncomeComparison)}
                                     </span>
                                 </div>
                                 <Separator />
-                                <div className="flex items-center justify-between gap-4">
-                                    <span className="text-sm text-muted-foreground">
+                                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                                    <span className="min-w-0 flex-1 text-sm break-words text-muted-foreground">
                                         {t(
                                             'reports.financial.income_statement.net_income_change',
                                         )}
                                     </span>
                                     <span
                                         className={cn(
-                                            'text-sm font-semibold tabular-nums',
+                                            'ml-auto flex shrink-0 flex-wrap justify-end gap-x-1.5 text-right text-sm font-semibold tabular-nums',
                                             getChangeTextClass(netIncomeChange),
                                         )}
                                     >
-                                        {formatCurrency(netIncomeChange)} (
-                                        {formatChangePercentage(
-                                            netIncomeChangePct,
-                                            netIncomeComparison,
-                                        )}
-                                        )
+                                        <span className="whitespace-nowrap">
+                                            {formatCurrency(netIncomeChange)}
+                                        </span>
+                                        <span className="whitespace-nowrap">
+                                            (
+                                            {formatChangePercentage(
+                                                netIncomeChangePct,
+                                                netIncomeComparison,
+                                            )}
+                                            )
+                                        </span>
                                     </span>
                                 </div>
                             </>

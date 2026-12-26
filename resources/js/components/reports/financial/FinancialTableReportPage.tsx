@@ -1,6 +1,5 @@
 import { LabelText, TranslatedText } from '@/components/common/TranslatedText';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import {
     Table,
     TableBody,
@@ -10,6 +9,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { useIsMobile } from '@/hooks/use-mobile';
 import axios from '@/lib/axios';
 import { cn, formatCurrency } from '@/lib/utils';
 import { useQuery } from '@tanstack/react-query';
@@ -254,10 +254,10 @@ export function FinancialTableCard<TItem extends FinancialTableRow>({
     scrollAreaClassName,
     footerClassName,
     footerLabel = 'Total',
-    footerColSpan = 2,
     footerLeadingCell,
     children,
 }: Readonly<FinancialTableCardProps<TItem>>) {
+    const isMobile = useIsMobile();
     const parentIds = new Set(
         items
             .map((item) => item.parent_id)
@@ -265,161 +265,152 @@ export function FinancialTableCard<TItem extends FinancialTableRow>({
     );
 
     return (
-        <Card className="flex-1">
-            <CardHeader>
+        <Card className="flex-1 max-md:gap-4 max-md:py-4">
+            <CardHeader className="max-md:px-3">
                 <CardTitle className="text-base font-semibold">
                     {title}
                 </CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="max-md:px-3">
                 <div className="overflow-hidden rounded-lg bg-background">
-                    <div className="overflow-x-auto">
-                        <ScrollArea className={scrollAreaClassName}>
-                            <Table className="min-w-[640px] md:min-w-[760px]">
-                                <TableHeader className="sticky top-0 z-10 bg-background">
-                                    <TableRow>
-                                        <TableHead className="w-[120px]">
-                                            <LabelText
-                                                label={{
-                                                    key: 'column.code',
-                                                    fallback: 'Code',
-                                                }}
-                                            />
-                                        </TableHead>
-                                        <TableHead className="min-w-[140px] md:min-w-0">
-                                            <LabelText
-                                                label={{
-                                                    key: 'column.account_name',
-                                                    fallback: 'Account Name',
-                                                }}
-                                            />
-                                        </TableHead>
-                                        <TableHead className="hidden w-[120px] md:table-cell">
-                                            <LabelText
-                                                label={{
-                                                    key: 'column.type',
-                                                    fallback: 'Type',
-                                                }}
-                                            />
-                                        </TableHead>
-                                        {amountColumns.map((column) => (
-                                            <TableHead
-                                                key={column.header}
-                                                className="text-right tabular-nums"
-                                            >
-                                                {column.header}
-                                            </TableHead>
-                                        ))}
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {items.length === 0 ? (
-                                        <TableRow>
-                                            <TableCell
-                                                colSpan={
-                                                    3 + amountColumns.length
-                                                }
-                                                className="h-24 text-center text-muted-foreground"
-                                            >
-                                                {emptyMessage}
-                                            </TableCell>
-                                        </TableRow>
-                                    ) : (
-                                        items.map((item) => {
-                                            const hasChildren =
-                                                typeof item.id === 'number' &&
-                                                parentIds.has(item.id);
+                    <Table
+                        className="min-w-[520px] md:min-w-[680px]"
+                        scrollClassName={cn(
+                            'overflow-auto',
+                            scrollAreaClassName,
+                        )}
+                    >
+                        <TableHeader className="sticky top-0 z-20 bg-background">
+                            <TableRow>
+                                <TableHead
+                                    data-sticky-column="identity"
+                                    className="sticky left-0 z-30 min-w-[11rem] bg-background md:min-w-[16rem]"
+                                >
+                                    <LabelText
+                                        label={{
+                                            key: 'column.account_name',
+                                            fallback: 'Account Name',
+                                        }}
+                                    />
+                                </TableHead>
+                                <TableHead className="hidden w-[120px] md:table-cell">
+                                    <LabelText
+                                        label={{
+                                            key: 'column.type',
+                                            fallback: 'Type',
+                                        }}
+                                    />
+                                </TableHead>
+                                {amountColumns.map((column) => (
+                                    <TableHead
+                                        key={column.header}
+                                        className="min-w-[6.5rem] text-right whitespace-nowrap tabular-nums md:min-w-[7rem]"
+                                    >
+                                        {column.header}
+                                    </TableHead>
+                                ))}
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {items.length === 0 ? (
+                                <TableRow>
+                                    <TableCell
+                                        colSpan={2 + amountColumns.length}
+                                        className="h-24 text-center text-muted-foreground"
+                                    >
+                                        {emptyMessage}
+                                    </TableCell>
+                                </TableRow>
+                            ) : (
+                                items.map((item) => {
+                                    const hasChildren =
+                                        typeof item.id === 'number' &&
+                                        parentIds.has(item.id);
+                                    const indentRem = isMobile
+                                        ? Math.min(
+                                              Math.max(0, item.level - 1) * 0.5,
+                                              1.25,
+                                          )
+                                        : Math.max(0, item.level - 1) * 1.25;
 
-                                            return (
-                                                <TableRow
-                                                    key={item.id}
-                                                    className={cn(
-                                                        hasChildren &&
-                                                            'bg-muted/20 font-medium',
-                                                    )}
-                                                >
-                                                    <TableCell className="font-mono text-xs text-muted-foreground">
-                                                        {item.code}
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        <div
-                                                            className="break-normal"
-                                                            style={{
-                                                                paddingLeft: `${Math.max(0, item.level - 1) * 1.25}rem`,
-                                                            }}
-                                                        >
-                                                            {item.name}
-                                                        </div>
-                                                    </TableCell>
-                                                    <TableCell className="hidden text-muted-foreground capitalize md:table-cell">
-                                                        {item.type}
-                                                    </TableCell>
-                                                    {amountColumns.map(
-                                                        (column) => {
-                                                            const value =
-                                                                column.value(
-                                                                    item,
-                                                                );
-
-                                                            return (
-                                                                <TableCell
-                                                                    key={
-                                                                        column.header
-                                                                    }
-                                                                    className={cn(
-                                                                        'min-w-[96px] text-right',
-                                                                        'whitespace-nowrap tabular-nums md:min-w-0',
-                                                                    )}
-                                                                >
-                                                                    {value === 0
-                                                                        ? '-'
-                                                                        : formatCurrency(
-                                                                              value,
-                                                                          )}
-                                                                </TableCell>
-                                                            );
-                                                        },
-                                                    )}
-                                                </TableRow>
-                                            );
-                                        })
-                                    )}
-                                </TableBody>
-                                {items.length > 0 && (
-                                    <TableFooter>
-                                        <TableRow>
-                                            <TableCell
-                                                colSpan={footerColSpan}
-                                                className="text-right font-semibold"
-                                            >
-                                                <TranslatedText
-                                                    k="column.total"
-                                                    fallback={footerLabel}
-                                                />
-                                            </TableCell>
-                                            {footerLeadingCell ?? (
-                                                <TableCell className="hidden md:table-cell" />
+                                    return (
+                                        <TableRow
+                                            key={item.id}
+                                            className={cn(
+                                                hasChildren &&
+                                                    'bg-muted/20 font-medium',
                                             )}
-                                            {amountColumns.map((column) => (
-                                                <TableCell
-                                                    key={column.header}
-                                                    className={cn(
-                                                        'text-right font-semibold tabular-nums',
-                                                        footerClassName,
-                                                    )}
-                                                >
-                                                    {formatCurrency(
-                                                        column.total,
-                                                    )}
-                                                </TableCell>
-                                            ))}
+                                        >
+                                            <TableCell
+                                                data-sticky-column="identity"
+                                                className="sticky left-0 z-10 max-w-[13rem] min-w-[11rem] bg-background whitespace-normal md:max-w-[22rem] md:min-w-[16rem]"
+                                            >
+                                                <div className="flex min-w-0 flex-col gap-0.5 md:flex-row md:items-baseline md:gap-2">
+                                                    <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                                                        {item.code}
+                                                    </span>
+                                                    <div
+                                                        className="min-w-0 break-words"
+                                                        style={{
+                                                            paddingLeft: `${indentRem}rem`,
+                                                        }}
+                                                    >
+                                                        {item.name}
+                                                    </div>
+                                                </div>
+                                            </TableCell>
+                                            <TableCell className="hidden text-muted-foreground capitalize md:table-cell">
+                                                {item.type}
+                                            </TableCell>
+                                            {amountColumns.map((column) => {
+                                                const value =
+                                                    column.value(item);
+
+                                                return (
+                                                    <TableCell
+                                                        key={column.header}
+                                                        className="min-w-[6.5rem] text-right whitespace-nowrap tabular-nums md:min-w-[7rem]"
+                                                    >
+                                                        {value === 0
+                                                            ? '-'
+                                                            : formatCurrency(
+                                                                  value,
+                                                              )}
+                                                    </TableCell>
+                                                );
+                                            })}
                                         </TableRow>
-                                    </TableFooter>
-                                )}
-                            </Table>
-                            <ScrollBar orientation="horizontal" />
-                        </ScrollArea>
-                    </div>
+                                    );
+                                })
+                            )}
+                        </TableBody>
+                        {items.length > 0 && (
+                            <TableFooter className="sticky bottom-0 z-20 bg-muted">
+                                <TableRow>
+                                    <TableCell className="bg-muted text-right font-semibold">
+                                        <TranslatedText
+                                            k="column.total"
+                                            fallback={footerLabel}
+                                        />
+                                    </TableCell>
+                                    {footerLeadingCell ?? (
+                                        <TableCell className="hidden bg-muted md:table-cell" />
+                                    )}
+                                    {amountColumns.map((column) => (
+                                        <TableCell
+                                            key={column.header}
+                                            className={cn(
+                                                'min-w-[6.5rem] bg-muted text-right font-semibold whitespace-nowrap tabular-nums md:min-w-[7rem]',
+                                                footerClassName,
+                                            )}
+                                        >
+                                            {formatCurrency(column.total)}
+                                        </TableCell>
+                                    ))}
+                                </TableRow>
+                            </TableFooter>
+                        )}
+                    </Table>
                 </div>
                 {children}
             </CardContent>

@@ -134,7 +134,7 @@ export default function BalanceSheet() {
                 />
             }
         >
-            <div className="grid min-w-0 gap-6">
+            <div className="grid min-w-0 gap-6 max-md:gap-4">
                 <ComparisonFinancialReportSection
                     title={financialPositionSectionConfigs[0]?.title ?? ''}
                     titleKey={financialPositionSectionConfigs[0]?.titleKey}
@@ -147,7 +147,7 @@ export default function BalanceSheet() {
                 />
 
                 <ComparisonFinancialReportSectionGroup
-                    className="space-y-6"
+                    className="space-y-6 max-md:space-y-4"
                     sections={balanceSheetSecondarySections}
                     report={report}
                     totals={report.totals}
@@ -170,25 +170,25 @@ export default function BalanceSheet() {
                         />
                     }
                 >
-                    <div className="grid gap-3 rounded-lg bg-background p-4">
-                        <div className="flex items-center justify-between gap-4">
-                            <span className="text-sm text-muted-foreground">
+                    <div className="grid gap-3 rounded-lg bg-background p-4 max-md:p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                            <span className="min-w-0 flex-1 text-sm break-words text-muted-foreground">
                                 {t(
                                     'reports.financial.balance_sheet.total_assets',
                                 )}
                             </span>
-                            <span className="text-sm font-semibold tabular-nums">
+                            <span className="ml-auto shrink-0 text-right text-sm font-semibold whitespace-nowrap tabular-nums">
                                 {formatCurrency(totalAssets)}
                             </span>
                         </div>
                         <Separator />
-                        <div className="flex items-center justify-between gap-4">
-                            <span className="text-sm text-muted-foreground">
+                        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                            <span className="min-w-0 flex-1 text-sm break-words text-muted-foreground">
                                 {t(
                                     'reports.financial.balance_sheet.total_liabilities_equity',
                                 )}
                             </span>
-                            <span className="text-sm font-semibold tabular-nums">
+                            <span className="ml-auto shrink-0 text-right text-sm font-semibold whitespace-nowrap tabular-nums">
                                 {formatCurrency(totalLiabilitiesAndEquity)}
                             </span>
                         </div>
