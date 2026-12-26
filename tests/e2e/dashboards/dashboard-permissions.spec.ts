@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { expectResponseOk, login } from '../helpers';
+import { login } from '../helpers';
 import { resolveArtisanRunner } from '../php-runner';
 
 const RESTRICTED_EMAIL = 'dashboard-restricted-cs@example.com';
@@ -61,20 +61,31 @@ function removeDashboardPermissionFixtures(): void {
 
 async function openDashboardAndCapture(page: Page) {
     await page.addInitScript(() => localStorage.setItem('app_locale', 'en'));
-    const dashboardResponse = page.waitForResponse(
-        (r) =>
-            r.url().includes('/api/dashboard') &&
-            r.request().method() === 'GET',
-    );
     await page.goto('/dashboard');
-    const response = await dashboardResponse;
-    await expectResponseOk(response);
-    return (await response.json()) as {
-        data: {
-            widgets: Record<string, unknown>;
-            shortcuts: Array<{ key: string; href: string }>;
+    await expect(page.getByTestId('dashboard-shortcuts')).toBeVisible();
+
+    // Baca ulang lewat fetch setelah navigasi settle agar tidak terkena body
+    // respons navigasi yang dibatalkan oleh redirect login/SPA.
+    return page.evaluate(async () => {
+        const token = localStorage.getItem('api_token');
+        const companyId = localStorage.getItem('active_company_id');
+        const headers: Record<string, string> = {
+            Accept: 'application/json',
+            'X-Locale': 'en',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            ...(companyId ? { 'X-Company-Id': companyId } : {}),
         };
-    };
+        const response = await fetch('/api/dashboard', { headers });
+        if (!response.ok) {
+            throw new Error(`GET /api/dashboard failed: ${response.status}`);
+        }
+        return (await response.json()) as {
+            data: {
+                widgets: Record<string, unknown>;
+                shortcuts: Array<{ key: string; href: string }>;
+            };
+        };
+    });
 }
 
 test.describe('Dashboard permission-based differentiation', () => {
