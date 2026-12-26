@@ -523,9 +523,6 @@ export function FinancialReportPageShell({
                                     </Button>
                                 )}
                                 <div className="min-w-0 flex-1">
-                                    <span className="sr-only">
-                                        {fiscalYearLabel}
-                                    </span>
                                     <Select
                                         value={String(selectedYearId)}
                                         onValueChange={onYearChange}
