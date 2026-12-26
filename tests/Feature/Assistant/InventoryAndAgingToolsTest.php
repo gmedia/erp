@@ -19,6 +19,7 @@ use App\Services\Assistant\Tools\ToolRegistry;
 use App\Services\Assistant\Tools\ToolRequestFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class)->group('assistant');
@@ -280,6 +281,46 @@ it('returns a structured mixed_currency payload instead of crashing', function (
     expect($result->data['status'])->toBe('mixed_currency')
         ->and($result->data['currencies'])->toEqualCanonicalizing(['IDR', 'USD'])
         ->and($result->data)->not->toHaveKey('summary');
+});
+
+it('only queries AR for ar_aging_summary and ignores mixed-currency AP bills', function (): void {
+    $branchA = Branch::factory()->create();
+    f1Invoice($branchA, 500000, 'IDR');
+    f1Bill($branchA, 300000, 'IDR');
+    f1Bill($branchA, 50, 'USD');
+    $user = f1User(['aging_dashboard'], $branchA);
+
+    $queries = [];
+    DB::listen(function ($query) use (&$queries): void {
+        $queries[] = $query->sql;
+    });
+
+    $result = f1Registry()->invoke('ar_aging_summary', $user, [])->data;
+    $apQueries = array_values(array_filter($queries, fn (string $sql): bool => str_contains($sql, 'supplier_bills')));
+
+    expect($result['status'])->toBe('ok')
+        ->and((float) $result['summary']['total_outstanding'])->toBe(500000.0)
+        ->and($apQueries)->toBe([]);
+});
+
+it('only queries AP for ap_aging_summary and ignores mixed-currency AR invoices', function (): void {
+    $branchA = Branch::factory()->create();
+    f1Invoice($branchA, 100000, 'IDR');
+    f1Invoice($branchA, 50, 'USD');
+    f1Bill($branchA, 300000, 'IDR');
+    $user = f1User(['aging_dashboard'], $branchA);
+
+    $queries = [];
+    DB::listen(function ($query) use (&$queries): void {
+        $queries[] = $query->sql;
+    });
+
+    $result = f1Registry()->invoke('ap_aging_summary', $user, [])->data;
+    $arQueries = array_values(array_filter($queries, fn (string $sql): bool => str_contains($sql, 'customer_invoices')));
+
+    expect($result['status'])->toBe('ok')
+        ->and((float) $result['summary']['total_outstanding'])->toBe(300000.0)
+        ->and($arQueries)->toBe([]);
 });
 
 it('rejects arguments outside the schema with 422', function (): void {
