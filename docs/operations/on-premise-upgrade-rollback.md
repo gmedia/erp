@@ -32,6 +32,10 @@ Berkas terkait:
 
 ## 2. Ringkasan Perintah
 
+Sebelum `upgrade-onprem.sh --dry-run`, jalankan diagnostik pra-upgrade [`scripts/ops/pre-upgrade-check.sh`](../../scripts/ops/pre-upgrade-check.sh) untuk mengumpulkan checklist pra-upgrade dalam satu laporan (`--root <path>` opsional bila checkout berada di direktori lain, atau tambahkan `--force-output` bila berkas laporan lama memang boleh ditimpa).
+
+Script diagnostik ini read-only (tidak mengubah database, container, maupun `.env.production`) dan tersanitasi dari rahasia (mail hanya dilaporkan sebagai nama transport), tetapi laporannya memuat alamat email login pengguna untuk kontak operator — tinjau sebelum membagikannya di luar perusahaan. Berkas `--output` ditulis dengan mode `600` dan tidak menimpa berkas yang sudah ada tanpa `--force-output`. Baris `[WARN]` tetap menghasilkan exit code `0` dan merupakan daftar periksa pra-upgrade (terutama akun ber-2FA terkonfirmasi yang mewajibkan TOTP mulai `v3.8.0`, pemegang `user.reset_two_factor`, serta kesiapan SMTP di Pengaturan aplikasi); selesaikan atau pahami butir tersebut dengan membaca panduan yang dirujuk sebelum menjalankan `--dry-run`.
+
 Dry-run (validasi dan cetak rencana tersensor; tidak mengubah container, database, maupun `.env.production`):
 
 ```bash
