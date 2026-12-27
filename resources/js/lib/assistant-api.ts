@@ -1,4 +1,5 @@
 import type { DraftActionItem } from '@/lib/assistant-draft-prefill';
+import type { AssistantPageContext } from '@/lib/assistant-page-context';
 import { getStoredLocale } from '@/lib/locale-storage';
 import { getToken } from '@/lib/token-storage';
 
@@ -74,7 +75,7 @@ export interface AssistantConversation {
     ulid: string;
     title: string | null;
     locale: string;
-    page_context: { route: string } | null;
+    page_context: AssistantPageContext | null;
     last_message_at: string | null;
     content_purged_at: string | null;
     created_at: string | null;
@@ -340,11 +341,12 @@ export function listAssistantConversations(signal?: AbortSignal): Promise<{
 }
 
 export function createAssistantConversation(
+    pageContext?: AssistantPageContext | null,
     signal?: AbortSignal,
 ): Promise<AssistantConversation> {
     return request<AssistantConversation>('/api/assistant/conversations', {
         method: 'POST',
-        json: {},
+        json: pageContext ? { page_context: pageContext } : {},
         signal,
     });
 }
@@ -375,7 +377,7 @@ export function deleteAssistantConversation(
 export function sendAssistantMessage(
     conversationUlid: string,
     content: string,
-    pageContext?: { route: string } | null,
+    pageContext?: AssistantPageContext | null,
     signal?: AbortSignal,
 ): Promise<AssistantSendMessageResponse> {
     return request<AssistantSendMessageResponse>(

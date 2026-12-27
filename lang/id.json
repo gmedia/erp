@@ -6745,7 +6745,9 @@
         "hide_button": "Sembunyikan bantuan halaman",
         "show_button": "Tampilkan bantuan halaman",
         "settings_label": "Tampilkan tombol bantuan halaman",
-        "settings_description": "Tampilkan tombol bantuan di samping judul setiap halaman. Pengguna dapat menyembunyikannya sendiri."
+        "settings_description": "Tampilkan tombol bantuan di samping judul setiap halaman. Pengguna dapat menyembunyikannya sendiri.",
+        "ask_ai_button": "Tanya AI tentang bagian ini",
+        "ask_ai_prompt": "Tolong jelaskan cara menggunakan \"{title}\" pada halaman ini, langkah utamanya, dan sertakan tautan bagian panduan yang relevan."
     },
     "page_toast": {
         "approval_request_approved": "Permintaan berhasil disetujui",

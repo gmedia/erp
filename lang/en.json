@@ -6745,7 +6745,9 @@
         "hide_button": "Hide page help",
         "show_button": "Show page help",
         "settings_label": "Show page help button",
-        "settings_description": "Show the help button next to each page title. Users can hide it for themselves."
+        "settings_description": "Show the help button next to each page title. Users can hide it for themselves.",
+        "ask_ai_button": "Ask AI about this section",
+        "ask_ai_prompt": "Please explain how to use \"{title}\" on this page, its main steps, and cite the relevant user guide section link."
     },
     "page_toast": {
         "approval_request_approved": "Request approved successfully",

@@ -10,14 +10,20 @@ import {
 } from '@/components/ui/sheet';
 import { useAuth } from '@/contexts/auth-context';
 import { useTranslation } from '@/contexts/i18n-context';
+import { usePermissions } from '@/hooks/usePermissions';
+import { getAssistantStatus } from '@/lib/assistant-api';
+import {
+    buildPageHelpAssistantContext,
+    requestAssistantDrawerOpen,
+} from '@/lib/assistant-page-context';
 import axiosInstance from '@/lib/axios';
 import {
     PAGE_HELP_HIDDEN_KEY,
     resolvePageHelpTarget,
 } from '@/lib/page-help-map';
 import { useQuery } from '@tanstack/react-query';
-import { CircleHelp, Loader2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { CircleHelp, Loader2, Sparkles } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
 interface PageHelpSummary {
@@ -43,12 +49,15 @@ function stripGuidePrefix(title: string): string {
 export function PageHelpButton({
     pageTitle,
 }: Readonly<{ pageTitle?: string }>) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const { user, contextualHelpEnabled } = useAuth();
+    const { can } = usePermissions();
+    const canUseAssistant = can('assistant.use');
     const { pathname } = useLocation();
     const { slug, section } = resolvePageHelpTarget(pathname);
     const [open, setOpen] = useState(false);
     const [hidden, setHidden] = useState(readHiddenPreference);
+    const handingOffToAssistantRef = useRef(false);
 
     useEffect(() => {
         setHidden(readHiddenPreference());
@@ -66,8 +75,22 @@ export function PageHelpButton({
         },
         enabled: open && Boolean(slug),
         retry: false,
-        staleTime: 5 * 60 * 1000,
+        staleTime: 10 * 60 * 1000,
     });
+
+    const { data: assistantStatus } = useQuery({
+        queryKey: ['assistant-status'],
+        queryFn: ({ signal }) => getAssistantStatus(signal),
+        enabled: Boolean(
+            user && contextualHelpEnabled && !hidden && canUseAssistant,
+        ),
+        staleTime: 60_000,
+        retry: false,
+    });
+    const showAskAi =
+        canUseAssistant &&
+        assistantStatus?.enabled === true &&
+        assistantStatus.mode === 'llm';
 
     if (!user || !contextualHelpEnabled || hidden) {
         return null;
@@ -90,6 +113,20 @@ export function PageHelpButton({
         setOpen(false);
     };
 
+    const askAssistant = () => {
+        handingOffToAssistantRef.current = true;
+        setOpen(false);
+        requestAssistantDrawerOpen({
+            prompt: t('pageHelp.ask_ai_prompt', { title }),
+            pageContext: buildPageHelpAssistantContext({
+                pathname,
+                slug,
+                section,
+                locale,
+            }),
+        });
+    };
+
     return (
         <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
@@ -97,7 +134,7 @@ export function PageHelpButton({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="shrink-0 text-muted-foreground"
+                    className="shrink-0 text-muted-foreground max-md:size-11"
                     aria-label={t('pageHelp.button_label')}
                     data-testid="page-help-button"
                 >
@@ -108,6 +145,13 @@ export function PageHelpButton({
                 side="right"
                 className="w-full sm:max-w-md"
                 data-testid="page-help-panel"
+                onCloseAutoFocus={(event) => {
+                    // Fokus pindah ke drawer asisten, bukan kembali ke tombol `?`.
+                    if (handingOffToAssistantRef.current) {
+                        handingOffToAssistantRef.current = false;
+                        event.preventDefault();
+                    }
+                }}
             >
                 <SheetHeader>
                     <SheetTitle>{title}</SheetTitle>
@@ -154,8 +198,20 @@ export function PageHelpButton({
                 </div>
 
                 <SheetFooter>
+                    {showAskAi ? (
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            className="min-h-11"
+                            onClick={askAssistant}
+                            data-testid="page-help-ask-ai"
+                        >
+                            <Sparkles className="size-4" />
+                            {t('pageHelp.ask_ai_button')}
+                        </Button>
+                    ) : null}
                     {slug ? (
-                        <Button asChild>
+                        <Button asChild className="min-h-11">
                             <Link
                                 to={`/user-guide?slug=${encodeURIComponent(slug)}${section ? `#${encodeURIComponent(section)}` : ''}`}
                                 data-testid="page-help-guide-link"
@@ -164,7 +220,7 @@ export function PageHelpButton({
                             </Link>
                         </Button>
                     ) : (
-                        <Button asChild>
+                        <Button asChild className="min-h-11">
                             <Link
                                 to="/user-guide"
                                 data-testid="page-help-guide-link"
@@ -176,6 +232,7 @@ export function PageHelpButton({
                     <Button
                         type="button"
                         variant="ghost"
+                        className="min-h-11"
                         onClick={hideHelp}
                         data-testid="page-help-hide"
                     >

@@ -22,6 +22,7 @@ import {
     type DraftActionItem,
     parseAssistantDraftAction,
 } from '@/lib/assistant-draft-prefill';
+import type { AssistantPageContext } from '@/lib/assistant-page-context';
 import { cn } from '@/lib/utils';
 import { formatNumberByRegionalSettings } from '@/utils/number-format';
 import { Send, Square, ThumbsDown, ThumbsUp } from 'lucide-react';
@@ -44,6 +45,10 @@ interface AssistantChatPanelProps {
     onNavigate?: () => void;
     /** Dipanggil setelah giliran selesai agar daftar riwayat ikut diperbarui. */
     onTurnSettled?: () => void;
+    /** Konteks halaman yang ikut dikirim; tanpa nilai, konteks tersimpan dipakai. */
+    pageContext?: AssistantPageContext | null;
+    /** Pertanyaan yang dikirim otomatis, sekali untuk setiap `nonce`. */
+    initialPrompt?: { text: string; nonce: string } | null;
 }
 
 type PendingState = 'idle' | 'sending' | 'streaming';
@@ -98,6 +103,8 @@ export function AssistantChatPanel({
     onConversationCreated,
     onNavigate,
     onTurnSettled,
+    pageContext,
+    initialPrompt,
 }: AssistantChatPanelProps) {
     const { t } = useTranslation();
 
@@ -112,6 +119,8 @@ export function AssistantChatPanel({
             onConversationCreated={onConversationCreated}
             onNavigate={onNavigate}
             onTurnSettled={onTurnSettled}
+            pageContext={pageContext}
+            initialPrompt={initialPrompt}
             emptyLabel={t('assistant.chat.empty')}
         />
     );
@@ -127,6 +136,8 @@ function LlmChatPanel({
     onConversationCreated,
     onNavigate,
     onTurnSettled,
+    pageContext,
+    initialPrompt,
     emptyLabel,
 }: LlmChatPanelProps) {
     const { t, locale } = useTranslation();
@@ -330,55 +341,101 @@ function LlmChatPanel({
         [onTurnSettled, stopStream, t],
     );
 
-    const handleSend = async (event?: FormEvent<HTMLFormElement>) => {
-        event?.preventDefault();
+    // State `pending` baru terbaca setelah render berikutnya; ref ini mencegah
+    // kirim ganda saat kirim otomatis dan Enter terjadi berdekatan.
+    const sendingRef = useRef(false);
 
-        const content = draft.trim();
+    const sendText = useCallback(
+        async (text: string) => {
+            const content = text.trim();
 
-        if (content === '' || pending !== 'idle' || quotaExceeded) {
-            return;
-        }
-
-        setError(null);
-        setPending('sending');
-
-        let targetConversation = conversationRef.current;
-
-        try {
-            if (targetConversation === null) {
-                const created = await createAssistantConversation();
-                targetConversation = created.ulid;
-                conversationRef.current = created.ulid;
-                onConversationCreated?.(created.ulid);
-            }
-
-            const response = await sendAssistantMessage(
-                targetConversation,
-                content,
-                null,
-            );
-
-            if (conversationRef.current !== targetConversation) {
+            if (
+                content === '' ||
+                sendingRef.current ||
+                pending !== 'idle' ||
+                quotaExceeded
+            ) {
                 return;
             }
 
-            setDraft('');
-            setMessages((prev) => [
-                ...prev,
-                { ...response.user_message },
-                { ...response.assistant_message, liveText: '' },
-            ]);
-            setActiveMessageUlid(response.message_ulid);
-            setPending('streaming');
-            followStream(response.message_ulid, targetConversation);
-        } catch (caught) {
-            const apiError = caught as AssistantApiError;
-            setPending('idle');
-            if (apiError.code === 'assistant.quota_exceeded') {
-                setQuotaExceeded(true);
+            sendingRef.current = true;
+            setError(null);
+            setPending('sending');
+
+            let targetConversation = conversationRef.current;
+
+            try {
+                if (targetConversation === null) {
+                    const created =
+                        await createAssistantConversation(pageContext);
+                    targetConversation = created.ulid;
+                    conversationRef.current = created.ulid;
+                    onConversationCreated?.(created.ulid);
+                }
+
+                const response = await sendAssistantMessage(
+                    targetConversation,
+                    content,
+                    pageContext ?? null,
+                );
+
+                if (conversationRef.current !== targetConversation) {
+                    return;
+                }
+
+                setDraft('');
+                setMessages((prev) => [
+                    ...prev,
+                    { ...response.user_message },
+                    { ...response.assistant_message, liveText: '' },
+                ]);
+                setActiveMessageUlid(response.message_ulid);
+                setPending('streaming');
+                followStream(response.message_ulid, targetConversation);
+            } catch (caught) {
+                const apiError = caught as AssistantApiError;
+                setPending('idle');
+                if (apiError.code === 'assistant.quota_exceeded') {
+                    setQuotaExceeded(true);
+                }
+                setError(t(errorMessageKey(apiError)));
+            } finally {
+                sendingRef.current = false;
             }
-            setError(t(errorMessageKey(apiError)));
+        },
+        [
+            followStream,
+            onConversationCreated,
+            pageContext,
+            pending,
+            quotaExceeded,
+            t,
+        ],
+    );
+
+    // Harus dideklarasikan setelah efek ganti percakapan agar reset di sana
+    // tidak menimpa status kirim.
+    const handledPromptNonceRef = useRef<string | null>(null);
+
+    useEffect(() => {
+        if (
+            !initialPrompt ||
+            handledPromptNonceRef.current === initialPrompt.nonce ||
+            status.mode !== 'llm' ||
+            quotaExceeded
+        ) {
+            return;
         }
+
+        handledPromptNonceRef.current = initialPrompt.nonce;
+        // Tetap tampil di kolom isian bila pengiriman gagal, agar bisa diulang.
+        setDraft(initialPrompt.text);
+        void sendText(initialPrompt.text);
+    }, [initialPrompt, quotaExceeded, sendText, status.mode]);
+
+    const handleSend = async (event?: FormEvent<HTMLFormElement>) => {
+        event?.preventDefault();
+        await sendText(draft);
     };
 
     const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
