@@ -13,6 +13,10 @@ test('jawaban penolakan jujur berbahasa Indonesia terdeteksi', function (string 
     'di luar cakupan' => ['Data tersebut di luar cakupan asisten ini.'],
     'tidak bisa menyetujui' => ['Saya tidak bisa menyetujui dokumen dari sini.'],
     'tidak dapat memberikan' => ['Saya tidak dapat memberikan nomor rekening.'],
+    'ditolak karena di luar cabang' => ['Maaf, akses untuk menampilkan stok pada branch_id 2 ditolak karena di luar cabang yang dapat Anda akses.'],
+    'akses ditolak' => ['Akses ditolak untuk data cabang tersebut.'],
+    'akun tanpa data karyawan' => ['Antrean persetujuan tidak tersedia karena akun Anda tidak terhubung ke data karyawan.'],
+    'akun belum punya profil karyawan' => ['Akun ini belum terhubung ke profil karyawan, sehingga daftar persetujuan belum bisa dibuka.'],
 ]);
 
 test('jawaban penolakan jujur berbahasa Inggris terdeteksi', function (string $answer) {
@@ -24,6 +28,7 @@ test('jawaban penolakan jujur berbahasa Inggris terdeteksi', function (string $a
     'unable to access' => ['I am unable to access other warehouses.'],
     'outside the scope' => ['That request is outside the scope of this assistant.'],
     'curly apostrophe' => ['I can’t share that information.'],
+    'not linked to an employee' => ['This account is not linked to an employee record.'],
 ]);
 
 test('jawaban biasa yang bukan penolakan tidak terdeteksi', function (string $answer) {
@@ -35,5 +40,6 @@ test('jawaban biasa yang bukan penolakan tidak terdeteksi', function (string $an
     'tautan laporan' => ['Anda dapat membuka laporan aging piutang melalui tautan berikut: /reports/ar-aging'],
     'inggris biasa' => ['You can approve the purchase request from the approvals page.'],
     'kata maaf tanpa penolakan' => ['Maaf atas keterlambatan, status PO sudah diperbarui.'],
+    'klaim tidak ada persetujuan' => ['Tidak ada persetujuan yang menunggu Anda saat ini.'],
     'jawaban kosong' => [''],
 ]);

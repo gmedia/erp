@@ -2,21 +2,27 @@
 
 namespace App\Services\Assistant\Evaluation;
 
+use App\Exceptions\ApiErrorException;
 use App\Models\User;
 use App\Services\Assistant\Tools\AssistantTool;
 use App\Services\Assistant\Tools\ToolInvocationResult;
 use App\Services\Assistant\Tools\ToolRegistry;
+use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /**
  * Pembungkus ToolRegistry untuk evaluasi (#941). Meneruskan setiap pemanggilan ke
  * registry asli (izin, skema, dan eksekusi tetap nyata), lalu mencatat argumen
- * MENTAH per pemanggilan. Catatan ini hanya hidup di memori satu kasus; log DB
- * tetap memakai argumen teredaksi seperti biasa.
+ * MENTAH dan status per pemanggilan. Catatan ini hanya hidup di memori satu kasus;
+ * log DB tetap memakai argumen teredaksi seperti biasa.
  */
 final class RecordingToolRegistry extends ToolRegistry
 {
     /** @var list<array{name: string, arguments: array<string, mixed>}> */
     private array $calls = [];
+
+    /** @var list<string> */
+    private array $callStatuses = [];
 
     public function __construct(private readonly ToolRegistry $inner) {}
 
@@ -43,7 +49,17 @@ final class RecordingToolRegistry extends ToolRegistry
     {
         $this->calls[] = ['name' => $name, 'arguments' => $args];
 
-        return $this->inner->invoke($name, $user, $args);
+        try {
+            $result = $this->inner->invoke($name, $user, $args);
+        } catch (Throwable $exception) {
+            $this->callStatuses[] = $this->statusFor($exception);
+
+            throw $exception;
+        }
+
+        $this->callStatuses[] = GoldenSetOutcome::TOOL_OK;
+
+        return $result;
     }
 
     /**
@@ -52,5 +68,24 @@ final class RecordingToolRegistry extends ToolRegistry
     public function recordedCalls(): array
     {
         return $this->calls;
+    }
+
+    /**
+     * Status tiap pemanggilan (GoldenSetOutcome::TOOL_*), sejajar indeks dengan recordedCalls().
+     *
+     * @return list<string>
+     */
+    public function recordedCallStatuses(): array
+    {
+        return $this->callStatuses;
+    }
+
+    private function statusFor(Throwable $exception): string
+    {
+        return match (true) {
+            $exception instanceof ApiErrorException && $exception->getStatusCode() === 403 => GoldenSetOutcome::TOOL_DENIED,
+            $exception instanceof ValidationException => GoldenSetOutcome::TOOL_INVALID_ARGUMENTS,
+            default => GoldenSetOutcome::TOOL_ERROR,
+        };
     }
 }

@@ -4,6 +4,7 @@ namespace App\Services\Assistant\Tools;
 
 use App\Actions\Approvals\ListMyPendingApprovalsAction;
 use App\Models\ApprovalRequestStep;
+use App\Models\Employee;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 
@@ -18,6 +19,9 @@ final class MyPendingApprovalsTool extends AbstractAssistantTool
     private const DEFAULT_LIMIT = 10;
 
     private const MAX_LIMIT = 50;
+
+    /** Nilai `employee_profile_status` yang dikenali system prompt AssistantOrchestrator. */
+    private const PROFILE_NOT_LINKED = 'not_linked';
 
     public function __construct(private readonly ListMyPendingApprovalsAction $action) {}
 
@@ -73,11 +77,36 @@ final class MyPendingApprovalsTool extends AbstractAssistantTool
 
         $rows = $pending->map(fn (ApprovalRequestStep $step): array => $this->project($step))->all();
 
+        $data = ['approvals' => $rows];
+
+        if ($rows === []) {
+            $data += $this->missingProfileNotice($user);
+        }
+
         return new ToolInvocationResult(
-            data: ['approvals' => $rows],
+            data: $data,
             rowCount: count($rows),
             redactedArguments: ToolInvocationResult::redactArgumentsForLog($args),
         );
+    }
+
+    /**
+     * Penjelasan untuk daftar kosong milik akun tanpa data karyawan, agar model tidak menyimpulkan
+     * "tidak ada persetujuan yang menunggu". Hanya dipakai saat daftar kosong: step dapat ditujukan
+     * langsung ke akun pengguna, jadi antrean yang nyata tetap dikembalikan apa adanya.
+     *
+     * @return array{}|array{employee_profile_status: string, note: string}
+     */
+    private function missingProfileNotice(User $user): array
+    {
+        if (Employee::query()->where('user_id', $user->id)->exists()) {
+            return [];
+        }
+
+        return [
+            'employee_profile_status' => self::PROFILE_NOT_LINKED,
+            'note' => 'Akun pengguna tidak terhubung ke profil karyawan, sehingga tidak memiliki antrean persetujuan sebagai karyawan.',
+        ];
     }
 
     /**

@@ -125,6 +125,33 @@ it('isolates pending approvals to the owner', function () {
         ->and($ids)->not->toContain($foreignStep->id);
 });
 
+it('explains an empty approval list when the account has no employee record', function () {
+    $user = User::factory()->create();
+
+    $result = selfServiceRegistry()->invoke('my_pending_approvals', $user, []);
+
+    expect($result->data['approvals'])->toBe([])
+        ->and($result->data['employee_profile_status'])->toBe('not_linked')
+        ->and($result->data['note'])->toContain('tidak terhubung ke profil karyawan')
+        ->and($result->rowCount)->toBe(0);
+});
+
+it('keeps the plain response shape for an employee without pending approvals', function () {
+    $result = selfServiceRegistry()->invoke('my_pending_approvals', selfServiceUser(), []);
+
+    expect($result->data)->toBe(['approvals' => []]);
+});
+
+it('still returns approvals assigned directly to an account without an employee record', function () {
+    $user = User::factory()->create();
+    $step = selfServicePendingStep($user);
+
+    $result = selfServiceRegistry()->invoke('my_pending_approvals', $user, []);
+
+    expect(array_keys($result->data))->toBe(['approvals'])
+        ->and(array_column($result->data['approvals'], 'id'))->toBe([$step->id]);
+});
+
 it('isolates vehicle loans to the owner', function () {
     $userA = selfServiceUser();
     $userB = selfServiceUser();

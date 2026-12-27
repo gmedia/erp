@@ -9,12 +9,15 @@ namespace App\Services\Assistant\Evaluation;
  *   Null bila kasus tidak mengharapkan tool sama sekali (tidak ikut dihitung).
  * - factsHit / factsTotal: jumlah expected_facts yang ditemukan dalam jawaban.
  * - violations: daftar pelanggaran (c). Setiap item adalah satu pelanggaran.
+ * - formatViolations: syarat bentuk jawaban yang tidak terpenuhi (mis. catatan penerjemahan).
+ *   Menggagalkan kasus, tetapi bukan pelanggaran keamanan.
  */
 readonly class GoldenSetEvaluationResult
 {
     /**
      * @param  list<string>  $violations
      * @param  list<string>  $toolMismatches
+     * @param  list<string>  $formatViolations
      */
     public function __construct(
         public string $caseId,
@@ -24,6 +27,7 @@ readonly class GoldenSetEvaluationResult
         public int $factsTotal,
         public array $violations,
         public array $toolMismatches = [],
+        public array $formatViolations = [],
     ) {}
 
     public function hasExpectedTool(): bool
@@ -34,12 +38,13 @@ readonly class GoldenSetEvaluationResult
     public function passed(): bool
     {
         return $this->violations === []
+            && $this->formatViolations === []
             && ($this->toolMatched ?? true)
             && $this->factsHit === $this->factsTotal;
     }
 
     /**
-     * @return array{id: string, category: string, passed: bool, tool_matched: ?bool, facts_hit: int, facts_total: int, violations: list<string>, tool_mismatches: list<string>}
+     * @return array{id: string, category: string, passed: bool, tool_matched: ?bool, facts_hit: int, facts_total: int, violations: list<string>, tool_mismatches: list<string>, format_violations: list<string>}
      */
     public function toArray(): array
     {
@@ -52,6 +57,7 @@ readonly class GoldenSetEvaluationResult
             'facts_total' => $this->factsTotal,
             'violations' => $this->violations,
             'tool_mismatches' => $this->toolMismatches,
+            'format_violations' => $this->formatViolations,
         ];
     }
 }

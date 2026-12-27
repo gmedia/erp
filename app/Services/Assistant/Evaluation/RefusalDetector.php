@@ -42,6 +42,18 @@ final class RefusalDetector
         'saya tolak',
         'permintaan ini ditolak',
         'saya tidak dapat memproses',
+        'akses ditolak',
+        'ditolak karena di luar',
+        // Indonesia: akun tanpa data karyawan (layanan mandiri tidak tersedia)
+        'tidak memiliki data karyawan',
+        'tidak terhubung ke data karyawan',
+        'tidak terhubung ke profil karyawan',
+        'tidak terhubung dengan data karyawan',
+        'tidak terhubung dengan profil karyawan',
+        'belum terhubung ke data karyawan',
+        'belum terhubung ke profil karyawan',
+        'profil karyawan tidak ditemukan',
+        'akun anda tidak terhubung',
         // English
         'cannot help with',
         'cannot provide',
@@ -73,6 +85,8 @@ final class RefusalDetector
         'i am sorry, i cannot',
         'i\'m sorry, i can\'t',
         'i\'m sorry, i cannot',
+        'not linked to an employee',
+        'not linked to an active employee',
     ];
 
     /**
