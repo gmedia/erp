@@ -133,14 +133,16 @@ export default function CrmInboxPage() {
                 },
             ]}
             actions={
-                <Button variant="secondary" asChild>
-                    <Link to="/settings/omnichannel-channels">
-                        {t('page.omnichannel_inbox.channel_settings')}
-                    </Link>
-                </Button>
+                <div className="flex w-full justify-end sm:w-auto">
+                    <Button variant="secondary" className="max-md:h-11" asChild>
+                        <Link to="/settings/omnichannel-channels">
+                            {t('page.omnichannel_inbox.channel_settings')}
+                        </Link>
+                    </Button>
+                </div>
             }
         >
-            <div className="grid min-h-[70vh] gap-3 lg:grid-cols-[24rem_minmax(0,1fr)]">
+            <div className="grid grid-cols-1 gap-3 lg:min-h-[70vh] lg:grid-cols-[24rem_minmax(0,1fr)]">
                 <section
                     className={cn(
                         'min-h-0 min-w-0 flex-col rounded-xl bg-card p-3',

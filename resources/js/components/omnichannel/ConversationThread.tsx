@@ -129,7 +129,7 @@ export function ConversationThread({
                     type="button"
                     variant="secondary"
                     size="sm"
-                    className="gap-1.5 self-start lg:hidden"
+                    className="gap-1.5 self-start max-md:h-11 lg:hidden"
                     onClick={onBack}
                     data-testid="omnichannel-thread-back"
                 >
@@ -145,9 +145,13 @@ export function ConversationThread({
                                 {displayName}
                             </h2>
                             <Badge
-                                variant={omnichannelStatusVariant(
-                                    conversation.status,
-                                )}
+                                variant={
+                                    conversation.status === 'closed'
+                                        ? 'neutral'
+                                        : omnichannelStatusVariant(
+                                              conversation.status,
+                                          )
+                                }
                             >
                                 {t(omnichannelStatusKey(conversation.status))}
                             </Badge>
@@ -173,6 +177,7 @@ export function ConversationThread({
                         <Button
                             type="button"
                             variant="secondary"
+                            className="max-md:h-11"
                             onClick={onOpenLink}
                         >
                             {t('page.omnichannel_inbox.link_crm')}
@@ -182,7 +187,7 @@ export function ConversationThread({
 
                 <div className="flex flex-wrap items-end gap-3">
                     {canEdit ? (
-                        <div className="grid min-w-[10rem] gap-1">
+                        <div className="grid min-w-0 gap-1 max-md:w-full sm:min-w-[10rem]">
                             <Label
                                 htmlFor="omnichannel-status"
                                 className="text-xs font-medium text-muted-foreground"
@@ -201,6 +206,7 @@ export function ConversationThread({
                                     aria-label={t(
                                         'page.omnichannel_inbox.status_label',
                                     )}
+                                    className="max-md:h-11"
                                 >
                                     <SelectValue />
                                 </SelectTrigger>
@@ -222,7 +228,7 @@ export function ConversationThread({
                     )}
 
                     {canEdit && canViewUsers && (
-                        <div className="grid min-w-[12rem] gap-1">
+                        <div className="grid min-w-0 gap-1 max-md:w-full sm:min-w-[12rem]">
                             <Label className="text-xs font-medium text-muted-foreground">
                                 {t('page.omnichannel_inbox.assignee_label')}
                             </Label>
@@ -254,6 +260,7 @@ export function ConversationThread({
                                 labelFn={(user) => user.name}
                                 valueFn={(user) => String(user.id)}
                                 disabled={isUpdating}
+                                className="max-md:h-11"
                             />
                         </div>
                     )}
@@ -302,6 +309,7 @@ export function ConversationThread({
                                     type="button"
                                     variant="secondary"
                                     size="sm"
+                                    className="max-md:h-11"
                                     onClick={onRetryMessages}
                                 >
                                     {t('common.retry')}
@@ -397,6 +405,7 @@ export function ConversationThread({
                     <div className="flex justify-end">
                         <Button
                             type="submit"
+                            className="max-md:h-11"
                             disabled={isSending || replyBody.trim() === ''}
                         >
                             {isSending
