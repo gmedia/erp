@@ -80,7 +80,7 @@ export async function enablePushNotifications(): Promise<PushRegistrationResult>
             (action) => {
                 const target = action.notification.data?.target_url;
 
-                if (typeof target === 'string' && target !== '') {
+                if (typeof target === 'string' && target.startsWith('/')) {
                     globalThis.history.pushState({}, '', target);
                     globalThis.dispatchEvent(new PopStateEvent('popstate'));
                 }
