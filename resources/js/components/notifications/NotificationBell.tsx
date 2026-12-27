@@ -9,6 +9,7 @@ import {
 import axios from '@/lib/axios';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 interface AppNotification {
@@ -24,6 +25,7 @@ interface AppNotification {
 
 export function NotificationBell() {
     const queryClient = useQueryClient();
+    const [open, setOpen] = useState(false);
 
     const { data } = useQuery({
         queryKey: ['notifications', 'unread-count'],
@@ -44,7 +46,7 @@ export function NotificationBell() {
             );
             return response.data.data;
         },
-        enabled: false,
+        enabled: open,
     });
 
     const readAll = useMutation({
@@ -68,15 +70,7 @@ export function NotificationBell() {
     const count = data ?? 0;
 
     return (
-        <DropdownMenu
-            onOpenChange={(open) => {
-                if (open) {
-                    void queryClient.refetchQueries({
-                        queryKey: ['notifications', 'inbox'],
-                    });
-                }
-            }}
-        >
+        <DropdownMenu open={open} onOpenChange={setOpen}>
             <DropdownMenuTrigger asChild>
                 <Button
                     variant="ghost"
