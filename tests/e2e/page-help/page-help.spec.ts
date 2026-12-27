@@ -137,3 +137,66 @@ test('hides help button when contextual help is disabled in admin settings', asy
         });
     }
 });
+
+test('guide cross-links navigate inside SPA and external links open safely', async ({
+    page,
+}) => {
+    test.setTimeout(60000);
+
+    const initialGuide = page.waitForResponse(
+        (response) =>
+            new URL(response.url()).pathname ===
+                '/api/user-guide/aging-dashboard' &&
+            response.request().method() === 'GET',
+        { timeout: 30000 },
+    );
+    await page.goto('/user-guide?slug=aging-dashboard');
+    await expectResponseOk(await initialGuide);
+
+    const crossLink = page
+        .locator(
+            'article a[href="/user-guide?slug=accounts-receivable#penerimaan-piutang"]',
+        )
+        .first();
+    await expect(crossLink).toBeVisible({ timeout: 30000 });
+    await crossLink.scrollIntoViewIfNeeded();
+
+    const targetGuide = page.waitForResponse(
+        (response) =>
+            new URL(response.url()).pathname ===
+                '/api/user-guide/accounts-receivable' &&
+            response.request().method() === 'GET',
+        { timeout: 30000 },
+    );
+    await crossLink.click();
+    await expectResponseOk(await targetGuide);
+
+    await expect(page).toHaveURL(
+        /\/user-guide\?slug=accounts-receivable#penerimaan-piutang$/,
+    );
+
+    const heading = page.locator('article h2#penerimaan-piutang');
+    await expect(heading).toBeVisible({ timeout: 30000 });
+    await expect
+        .poll(async () => {
+            const box = await heading.boundingBox();
+            return Boolean(box && box.y >= 40 && box.y <= 200);
+        })
+        .toBe(true);
+
+    const externalGuide = page.waitForResponse(
+        (response) =>
+            new URL(response.url()).pathname === '/api/user-guide/pipeline' &&
+            response.request().method() === 'GET',
+        { timeout: 30000 },
+    );
+    await page.goto('/user-guide?slug=pipeline');
+    await expectResponseOk(await externalGuide);
+
+    const externalLink = page.locator(
+        'article a[href="https://lucide.dev/icons/"]',
+    );
+    await expect(externalLink).toBeVisible({ timeout: 30000 });
+    await expect(externalLink).toHaveAttribute('target', '_blank');
+    await expect(externalLink).toHaveAttribute('rel', /noopener/);
+});
