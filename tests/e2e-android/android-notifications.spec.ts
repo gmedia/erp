@@ -82,8 +82,8 @@ function seedTwoNotificationsForAdmin(): void {
     const php = [
         `$u = App\\Models\\User::where('email', ${phpStr(ADMIN_EMAIL)})->firstOrFail();`,
         '$u->notifications()->delete();',
-        `$u->notifications()->create(['id' => (string) Illuminate\\Support\\Str::uuid(), 'type' => App\\Notifications\\GenericAppNotification::class, 'dedupe_key' => (string) Illuminate\\Support\\Str::uuid(), 'data' => ['title' => 'APK Notif Alpha', 'body' => 'Notifikasi pertama uji APK.', 'target_url' => '/settings/profile'], 'read_at' => null]);`,
-        `$u->notifications()->create(['id' => (string) Illuminate\\Support\\Str::uuid(), 'type' => App\\Notifications\\GenericAppNotification::class, 'dedupe_key' => (string) Illuminate\\Support\\Str::uuid(), 'data' => ['title' => 'APK Notif Beta', 'body' => 'Notifikasi kedua uji APK.', 'target_url' => '/departments'], 'read_at' => null]);`,
+        `$u->notifications()->create(['id' => (string) Illuminate\\Support\\Str::uuid(), 'type' => App\\Notifications\\GenericAppNotification::class, 'dedupe_key' => (string) Illuminate\\Support\\Str::uuid(), 'data' => ['title' => 'APK Notif Alpha', 'body' => 'Notifikasi pertama uji APK.', 'target_url' => '/assistant'], 'read_at' => null]);`,
+        `$u->notifications()->create(['id' => (string) Illuminate\\Support\\Str::uuid(), 'type' => App\\Notifications\\GenericAppNotification::class, 'dedupe_key' => (string) Illuminate\\Support\\Str::uuid(), 'data' => ['title' => 'APK Notif Beta', 'body' => 'Notifikasi kedua uji APK.', 'target_url' => '/dashboard'], 'read_at' => null]);`,
         "echo 'SEEDED_NOTIF_OK';",
     ].join(' ');
     const out = runTinker(php);
@@ -243,7 +243,7 @@ test('APK WebView: lonceng notifikasi badge, klik Open mark-read, dan Mark all r
         const viewportW = await page.evaluate(() => window.innerWidth);
         expect(menuBox!.x + menuBox!.width).toBeLessThanOrEqual(viewportW + 2);
 
-        const openLink = menu.locator('a[href="/settings/profile"]');
+        const openLink = menu.locator('a[href="/assistant"]');
         await expect(openLink).toBeVisible();
         const [readResp] = await Promise.all([
             page.waitForResponse(
@@ -261,7 +261,7 @@ test('APK WebView: lonceng notifikasi badge, klik Open mark-read, dan Mark all r
 
         await expect
             .poll(() => new URL(page.url()).pathname, { timeout: 30000 })
-            .toBe('/settings/profile');
+            .toBe('/assistant');
         await expect
             .poll(() => getUnreadCount(token), { timeout: 15000 })
             .toBe(1);
@@ -311,7 +311,7 @@ test('APK WebView: lonceng notifikasi badge, klik Open mark-read, dan Mark all r
                 JSON.stringify({
                     initialBadge: 2,
                     afterOpenOneUnreadApi: 1,
-                    navigatedToTargetUrl: '/settings/profile',
+                    navigatedToTargetUrl: '/assistant',
                     dropdownWidth: Math.round(menuBox!.width),
                     afterReadAllUnreadApi: 0,
                     emptyStateShown: true,
