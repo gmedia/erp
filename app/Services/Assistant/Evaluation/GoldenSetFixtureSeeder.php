@@ -111,7 +111,7 @@ final class GoldenSetFixtureSeeder
             $pr = PurchaseRequest::factory()->create();
             $request = ApprovalRequest::factory()->create([
                 'approvable_type' => PurchaseRequest::class,
-                'approvable_id' => $pr->id,
+                'approvable_id' => (int) $pr->getKey(),
                 'approval_flow_id' => $flow->id,
                 'submitted_by' => $user->id,
                 'status' => 'pending',
