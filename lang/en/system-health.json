@@ -92,5 +92,9 @@
     "system_health.metrics.backup_count": "Archive count",
     "system_health.metrics.backup_age": "Newest archive age",
     "system_health.metrics.hours": "hours",
-    "system_health.metrics.backup_latest": "Newest backup time"
+    "system_health.metrics.backup_latest": "Newest backup time",
+    "system_health.metrics.tone_good": "Good",
+    "system_health.metrics.tone_warn": "Check",
+    "system_health.metrics.tone_high": "High",
+    "system_health.metrics.tone_na": "N/A"
 }

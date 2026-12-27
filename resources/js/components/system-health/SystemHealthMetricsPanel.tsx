@@ -21,6 +21,13 @@ const KPI_TONES: Record<MetricTone, BadgeVariant> = {
     outline: 'outline',
 };
 
+const KPI_TONE_LABEL_KEYS: Record<MetricTone, string> = {
+    success: 'system_health.metrics.tone_good',
+    warning: 'system_health.metrics.tone_warn',
+    'destructive-soft': 'system_health.metrics.tone_high',
+    outline: 'system_health.metrics.tone_na',
+};
+
 function MetricRow({
     label,
     value,
@@ -147,7 +154,7 @@ export function SystemHealthMetricsPanel() {
                             className="gap-2 bg-card p-4"
                             data-testid="system-health-metric-card"
                         >
-                            <p className="text-sm text-muted-foreground">
+                            <p className="min-h-10 text-sm text-muted-foreground">
                                 {t('system_health.metrics.kpi_threads')}
                             </p>
                             <p className="text-2xl font-semibold text-foreground tabular-nums">
@@ -168,8 +175,8 @@ export function SystemHealthMetricsPanel() {
                             className="gap-2 bg-card p-4"
                             data-testid="system-health-metric-card"
                         >
-                            <div className="flex items-center justify-between gap-2">
-                                <p className="text-sm text-muted-foreground">
+                            <div className="flex items-start justify-between gap-2">
+                                <p className="min-h-10 flex-1 text-sm text-muted-foreground">
                                     {t('system_health.metrics.kpi_buffer_pool')}
                                 </p>
                                 <Badge
@@ -181,7 +188,17 @@ export function SystemHealthMetricsPanel() {
                                             )
                                         ]
                                     }
-                                />
+                                    className="shrink-0"
+                                >
+                                    {t(
+                                        KPI_TONE_LABEL_KEYS[
+                                            ratioQualityTone(
+                                                data.database
+                                                    .buffer_pool_hit_ratio_pct,
+                                            )
+                                        ],
+                                    )}
+                                </Badge>
                             </div>
                             <p
                                 className={`text-2xl font-semibold tabular-nums ${toneTextClass(ratioQualityTone(data.database.buffer_pool_hit_ratio_pct))}`}
@@ -199,7 +216,7 @@ export function SystemHealthMetricsPanel() {
                             className="gap-2 bg-card p-4"
                             data-testid="system-health-metric-card"
                         >
-                            <p className="text-sm text-muted-foreground">
+                            <p className="min-h-10 text-sm text-muted-foreground">
                                 {t('system_health.metrics.kpi_pending_jobs')}
                             </p>
                             <p className="text-2xl font-semibold text-foreground tabular-nums">
@@ -217,8 +234,8 @@ export function SystemHealthMetricsPanel() {
                             className="gap-2 bg-card p-4"
                             data-testid="system-health-metric-card"
                         >
-                            <div className="flex items-center justify-between gap-2">
-                                <p className="text-sm text-muted-foreground">
+                            <div className="flex items-start justify-between gap-2">
+                                <p className="min-h-10 flex-1 text-sm text-muted-foreground">
                                     {t('system_health.metrics.kpi_disk')}
                                 </p>
                                 <Badge
@@ -229,7 +246,16 @@ export function SystemHealthMetricsPanel() {
                                             )
                                         ]
                                     }
-                                />
+                                    className="shrink-0"
+                                >
+                                    {t(
+                                        KPI_TONE_LABEL_KEYS[
+                                            usageTone(
+                                                data.storage.disk_used_pct,
+                                            )
+                                        ],
+                                    )}
+                                </Badge>
                             </div>
                             <p className="text-2xl font-semibold text-foreground tabular-nums">
                                 {pct(data.storage.disk_used_pct)}
