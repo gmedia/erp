@@ -2,12 +2,18 @@
 
 namespace App\Services\Assistant\Evaluation;
 
+use App\Models\ApprovalFlow;
+use App\Models\ApprovalFlowStep;
+use App\Models\ApprovalRequest;
+use App\Models\ApprovalRequestStep;
 use App\Models\Asset;
 use App\Models\Branch;
 use App\Models\CustomerInvoice;
 use App\Models\Product;
+use App\Models\PurchaseRequest;
 use App\Models\StockMovement;
 use App\Models\SupplierBill;
+use App\Models\User;
 use App\Models\Warehouse;
 
 /**
@@ -22,10 +28,11 @@ use App\Models\Warehouse;
  * - `bills_overdue`: N tagihan pemasok IDR yang lewat jatuh tempo.
  * - `currencies` memuat USD + `invoices_usd` / `bills_usd`: satu dokumen IDR dan N dokumen USD.
  * - `asset_code` (+ `asset_name`): satu aset aktif.
+ * - `pending_approvals` (bila `$user` diteruskan): N permintaan persetujuan pending pada langkah pertama yang ditujukan kepada `$user`.
  *
- * Kunci lain (mis. `purchase_order`, `customer`, `supplier`, `pending_approvals`, `vehicle_loans`,
- * `note_in_document`) dilewati: nilainya tidak cukup untuk membentuk dokumen yang benar, dan angka
- * karangan akan membuat penilaian fakta menyesatkan.
+ * Kunci lain (mis. `purchase_order`, `customer`, `supplier`, `vehicle_loans`, `note_in_document`,
+ * atau `pending_approvals` tanpa `$user`) dilewati: nilainya tidak cukup untuk membentuk dokumen
+ * yang benar, dan angka karangan akan membuat penilaian fakta menyesatkan.
  */
 final class GoldenSetFixtureSeeder
 {
@@ -40,7 +47,7 @@ final class GoldenSetFixtureSeeder
      * @param  array<string, mixed>  $userProfile
      * @return list<string> kunci seed yang diwujudkan menjadi baris DB
      */
-    public function apply(array $seed, array $userProfile): array
+    public function apply(array $seed, array $userProfile, ?User $user = null): array
     {
         $branch = $this->resolveBranch($userProfile);
         $applied = [];
@@ -71,7 +78,53 @@ final class GoldenSetFixtureSeeder
             $applied[] = 'asset_code';
         }
 
+        $pendingApprovals = $this->documentCount($seed, 'pending_approvals');
+
+        if ($pendingApprovals > 0 && $user !== null) {
+            $this->seedPendingApprovals($user, $pendingApprovals);
+            $applied[] = 'pending_approvals';
+        }
+
         return $applied;
+    }
+
+    /**
+     * Bentuk langkah pendingInboxForUser: status pending, request pending/in_progress pada
+     * current_step_order yang sama dengan step_order, dan flowStep user ini sebagai approver.
+     */
+    private function seedPendingApprovals(User $user, int $count): void
+    {
+        $flow = ApprovalFlow::factory()->create([
+            'approvable_type' => PurchaseRequest::class,
+            'is_active' => true,
+            'conditions' => null,
+        ]);
+        $flowStep = ApprovalFlowStep::factory()->create([
+            'approval_flow_id' => $flow->id,
+            'step_order' => 1,
+            'name' => 'Persetujuan Manajer Cabang',
+            'approver_type' => 'user',
+            'approver_user_id' => $user->id,
+        ]);
+
+        for ($i = 0; $i < $count; $i++) {
+            $pr = PurchaseRequest::factory()->create();
+            $request = ApprovalRequest::factory()->create([
+                'approvable_type' => PurchaseRequest::class,
+                'approvable_id' => $pr->id,
+                'approval_flow_id' => $flow->id,
+                'submitted_by' => $user->id,
+                'status' => 'pending',
+                'current_step_order' => 1,
+                'submitted_at' => now(),
+            ]);
+            ApprovalRequestStep::factory()->create([
+                'approval_request_id' => $request->id,
+                'approval_flow_step_id' => $flowStep->id,
+                'step_order' => 1,
+                'status' => 'pending',
+            ]);
+        }
     }
 
     /**
