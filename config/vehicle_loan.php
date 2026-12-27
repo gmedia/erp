@@ -33,13 +33,14 @@ return [
     | Deep link (aplikasi Android / Capacitor)
     |--------------------------------------------------------------------------
     |
-    | Scheme deep link = CAPACITOR_APP_ID, sama dengan applicationId build APK
-    | (capacitor.config.ts, android/app/build.gradle). Dengan begitu debug
-    | (com.example.erp) dan build per perusahaan otomatis cocok tanpa hardcode.
+    | Scheme deep link = env build CAPACITOR_APP_ID, sama dengan applicationId
+    | build APK (capacitor.config.ts, android/app/build.gradle). Bila env itu
+    | kosong, nilainya null (belum dikonfigurasi) sehingga halaman QR dan profil
+    | aset tidak mencetak deep link ke aplikasi yang tidak ada.
     |
     */
 
-    'deep_link_scheme' => env('CAPACITOR_APP_ID') ?: 'com.example.erp',
+    'deep_link_scheme' => trim((string) env('CAPACITOR_APP_ID')) ?: null,
 
     'deep_link_paths' => [
         'request' => '/vehicle-loans/request',

@@ -25,6 +25,7 @@ import { VehicleLoanStatusBadge } from '@/components/vehicle-loans/VehicleLoanSt
 import { useTranslation } from '@/contexts/i18n-context';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
+import { cn } from '@/lib/utils';
 import { formatDateTimeByRegionalSettings } from '@/utils/date-format';
 import { useToastTranslator } from '@/utils/i18nFallback';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -261,6 +262,7 @@ export default function VehicleLoanSecurityPage() {
                             <Button
                                 variant="outline"
                                 size="sm"
+                                className="max-md:min-h-11"
                                 onClick={() => {
                                     setFilter('all');
                                     setSearch('');
@@ -282,9 +284,9 @@ export default function VehicleLoanSecurityPage() {
                                 loan.approval_requests?.[0]?.status;
 
                             return (
-                                <Card key={loan.id} className="flex flex-col">
-                                    <CardContent className="flex flex-1 flex-col gap-3 pt-4">
-                                        <div className="flex min-h-14 flex-col gap-2">
+                                <Card key={loan.id} className="gap-0 py-0">
+                                    <CardContent className="flex flex-1 flex-col gap-3 p-4">
+                                        <div className="flex flex-col gap-2 md:min-h-14">
                                             <div className="flex min-w-0 items-start justify-between gap-2">
                                                 <div className="min-w-0">
                                                     <p className="font-semibold">
@@ -302,7 +304,13 @@ export default function VehicleLoanSecurityPage() {
                                                     loan={loan}
                                                 />
                                             </div>
-                                            <div className="min-h-6">
+                                            <div
+                                                className={cn(
+                                                    'md:min-h-6',
+                                                    !loan.is_overdue &&
+                                                        'max-md:hidden',
+                                                )}
+                                            >
                                                 {loan.is_overdue && (
                                                     <span className="inline-flex rounded-full bg-destructive-soft px-2 py-1 text-xs font-medium text-destructive-foreground">
                                                         {tPage(
@@ -313,7 +321,7 @@ export default function VehicleLoanSecurityPage() {
                                                 )}
                                             </div>
                                         </div>
-                                        <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
+                                        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
                                             <dt className="text-muted-foreground">
                                                 {tPage(
                                                     'detail.vehicle',

@@ -386,6 +386,20 @@ test.describe('Vehicle Loans', () => {
     test('QR codes page shows web and deep link QR codes per form with a print button', async ({
         page,
     }) => {
+        // The server has no app scheme unless CAPACITOR_APP_ID is set.
+        await page.route(
+            '**/api/vehicle-loans/mobile-config',
+            async (route) => {
+                const response = await route.fetch();
+                await route.fulfill({
+                    response,
+                    json: {
+                        ...(await response.json()),
+                        deep_link_scheme: 'perusahaan.contoh',
+                    },
+                });
+            },
+        );
         const config = page.waitForResponse(
             (r) =>
                 r.url().includes('/api/vehicle-loans/mobile-config') &&
@@ -398,7 +412,12 @@ test.describe('Vehicle Loans', () => {
             page.getByRole('button', { name: pageText.qr_print }),
         ).toBeVisible();
 
-        for (const form of ['request', 'pickup', 'return', 'security'] as const) {
+        for (const form of [
+            'request',
+            'pickup',
+            'return',
+            'security',
+        ] as const) {
             await expect(
                 page.getByText(pageText[`form_${form}`], { exact: true }),
             ).toBeVisible();
@@ -410,7 +429,9 @@ test.describe('Vehicle Loans', () => {
         await expect(
             page.getByText(pageText.qr_deeplink_label, { exact: true }),
         ).toHaveCount(4);
-        await expect(page.locator('svg[height="128"][width="128"]')).toHaveCount(8);
+        await expect(
+            page.locator('svg[height="128"][width="128"]'),
+        ).toHaveCount(8);
     });
 
     test('forms no longer render the QR panel', async ({ page }) => {
@@ -425,7 +446,9 @@ test.describe('Vehicle Loans', () => {
             await expect(
                 page.getByText(pageText.qr_title_page, { exact: true }),
             ).toHaveCount(0);
-            await expect(page.locator('svg[height="128"][width="128"]')).toHaveCount(0);
+            await expect(
+                page.locator('svg[height="128"][width="128"]'),
+            ).toHaveCount(0);
         }
     });
 });

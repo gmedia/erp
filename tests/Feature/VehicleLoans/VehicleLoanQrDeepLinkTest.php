@@ -55,6 +55,21 @@ it('asset resource exposes a deep link built from the same scheme', function () 
     expect($data['qrcode_url'])->toBe(config('app.endpoint') . '/assets/' . $asset->ulid);
 });
 
+it('returns no deep link when the app scheme is not configured', function () {
+    config(['vehicle_loan.deep_link_scheme' => null]);
+
+    getJson('/api/vehicle-loans/mobile-config')
+        ->assertOk()
+        ->assertJsonPath('deep_link_scheme', null);
+
+    FiscalYear::factory()->create(['status' => 'open']);
+    $asset = Asset::factory()->create();
+
+    $data = (new AssetResource($asset))->resolve();
+
+    expect($data['qrcode_deep_link'])->toBeNull();
+});
+
 it('asset profile response carries qrcode_deep_link', function () {
     FiscalYear::factory()->create(['status' => 'open']);
     $user = createTestUserWithPermissions(['asset', 'asset_profile', 'asset_movement']);

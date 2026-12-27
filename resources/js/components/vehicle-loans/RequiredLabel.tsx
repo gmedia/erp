@@ -1,4 +1,5 @@
 import { Label } from '@/components/ui/label';
+import { cn } from '@/lib/utils';
 import type { ComponentProps } from 'react';
 
 type RequiredLabelProps = Readonly<
@@ -14,10 +15,11 @@ type RequiredLabelProps = Readonly<
 export function RequiredLabel({
     children,
     required = true,
+    className,
     ...props
 }: RequiredLabelProps) {
     return (
-        <Label {...props}>
+        <Label className={cn('leading-snug', className)} {...props}>
             {children}
             {required && (
                 <span className="ml-1 text-destructive" aria-hidden="true">

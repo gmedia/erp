@@ -130,8 +130,8 @@ export default function VehicleLoanPickupPage() {
                     )}
                 />
 
-                <Card>
-                    <CardHeader className="pb-3">
+                <Card className="gap-4 py-5">
+                    <CardHeader className="pb-0">
                         <CardTitle className="text-base">
                             {tPage('pickup.data_heading', 'Data Pengambilan')}
                         </CardTitle>
@@ -160,7 +160,10 @@ export default function VehicleLoanPickupPage() {
                                 onValueChange={setLoanId}
                                 disabled={!loans.length}
                             >
-                                <SelectTrigger id="loan">
+                                <SelectTrigger
+                                    id="loan"
+                                    className="h-11 sm:h-8"
+                                >
                                     <SelectValue
                                         placeholder={
                                             loaded && !loans.length
@@ -205,8 +208,8 @@ export default function VehicleLoanPickupPage() {
                     </CardContent>
                 </Card>
 
-                <Card>
-                    <CardHeader className="pb-3">
+                <Card className="gap-4 py-5">
+                    <CardHeader className="pb-0">
                         <CardTitle className="text-base">
                             {tPage('pickup.proof_heading', 'Foto Bukti')}
                         </CardTitle>
@@ -220,7 +223,10 @@ export default function VehicleLoanPickupPage() {
                                 value={photoMode}
                                 onValueChange={setPhotoMode}
                             >
-                                <SelectTrigger id="photo_mode">
+                                <SelectTrigger
+                                    id="photo_mode"
+                                    className="h-11 sm:h-8"
+                                >
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -260,6 +266,8 @@ export default function VehicleLoanPickupPage() {
                                     { mb: String(photoMaxMb) },
                                 )}
                                 capture
+                                preferCameraIcon
+                                buttonClassName="min-h-11"
                             />
                         </div>
                         <Button

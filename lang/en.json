@@ -8873,6 +8873,8 @@
         "qr_deeplink_label": "App",
         "qr_scheme_unconfigured": "Not configured: set CAPACITOR_APP_ID.",
         "qr_unavailable": "QR not available yet",
+        "qr_localhost_warning_title": "Web QR points to localhost",
+        "qr_localhost_warning": "Printed web QR codes will point to localhost, so scanning them from another phone will not open the form. Set FRONTEND_URL (or APP_URL) to a public address, then reprint.",
         "form_request": "Request",
         "form_pickup": "Pickup",
         "form_return": "Return",

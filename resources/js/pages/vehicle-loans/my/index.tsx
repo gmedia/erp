@@ -22,6 +22,7 @@ import { useVehicleLoanPageText } from '@/components/vehicle-loans/useVehicleLoa
 import { VehicleLoanStatusBadge } from '@/components/vehicle-loans/VehicleLoanStatusBadge';
 import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
+import { cn } from '@/lib/utils';
 import { formatDateTimeByRegionalSettings } from '@/utils/date-format';
 import {
     AWAITING_KEY_HANDOVER,
@@ -260,7 +261,12 @@ export default function VehicleLoanMyPage() {
                                     )}
                                 </p>
                             </div>
-                            <Button variant="outline" size="sm" asChild>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="max-md:min-h-11"
+                                asChild
+                            >
                                 <Link to="/vehicle-loans/request">
                                     {tPage('my.new_request', 'Permintaan Baru')}
                                 </Link>
@@ -282,9 +288,12 @@ export default function VehicleLoanMyPage() {
                                         data-highlighted={
                                             highlight['data-highlighted']
                                         }
-                                        className={highlight.className}
+                                        className={cn(
+                                            'gap-0 py-0',
+                                            highlight.className,
+                                        )}
                                     >
-                                        <CardContent className="flex flex-col gap-3 pt-4">
+                                        <CardContent className="flex flex-col gap-3 p-4">
                                             <div className="flex items-start justify-between gap-2">
                                                 <div className="min-w-0">
                                                     <p className="font-semibold">
@@ -308,11 +317,11 @@ export default function VehicleLoanMyPage() {
                                                     loan.end_at,
                                                 )}
                                             </p>
-                                            <div className="flex items-center justify-end gap-2 border-t pt-3">
+                                            <div className="flex flex-wrap items-center gap-2 border-t pt-3">
                                                 <Button
                                                     size="sm"
                                                     variant="outline"
-                                                    className="min-h-11"
+                                                    className="min-h-11 grow"
                                                     asChild
                                                 >
                                                     <Link
@@ -327,7 +336,7 @@ export default function VehicleLoanMyPage() {
                                                 {action && (
                                                     <Button
                                                         size="sm"
-                                                        className="min-h-11"
+                                                        className="min-h-11 grow"
                                                         asChild
                                                     >
                                                         <Link to={action.to}>
