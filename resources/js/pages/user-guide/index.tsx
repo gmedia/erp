@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { useTranslation } from '@/contexts/i18n-context';
 import AppLayout from '@/layouts/app-layout';
+import { markdownHeadingSlug } from '@/lib/markdown-heading-slug';
 import { PAGE_HELP_HIDDEN_KEY } from '@/lib/page-help-map';
 import { getToken } from '@/lib/token-storage';
 import { type BreadcrumbItem } from '@/types';
@@ -18,6 +19,7 @@ import {
     Search,
 } from 'lucide-react';
 import {
+    isValidElement,
     useCallback,
     useEffect,
     useMemo,
@@ -26,7 +28,7 @@ import {
 } from 'react';
 import { Helmet } from 'react-helmet-async';
 import Markdown, { type Components } from 'react-markdown';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import remarkGfm from 'remark-gfm';
 
 interface GuideItem {
@@ -44,11 +46,33 @@ const GUIDE_TITLE_KEYS: Record<string, string> = {
     'audit-logs': 'page.user_guide.audit_logs',
 };
 
+function headingText(children: ReactNode): string {
+    if (typeof children === 'string' || typeof children === 'number') {
+        return String(children);
+    }
+    if (Array.isArray(children)) {
+        return children.map(headingText).join('');
+    }
+    if (isValidElement<{ children?: ReactNode }>(children)) {
+        return headingText(children.props.children);
+    }
+
+    return '';
+}
+
 const MARKDOWN_COMPONENTS: Components = {
     table: ({ children }) => (
         <div className="w-full max-w-full overflow-x-auto">
             <table>{children}</table>
         </div>
+    ),
+    h2: ({ children }) => (
+        <h2
+            id={markdownHeadingSlug(headingText(children))}
+            className="scroll-mt-20"
+        >
+            {children}
+        </h2>
     ),
 };
 
@@ -64,6 +88,7 @@ async function fetchWithAuth(url: string) {
 
 export default function UserGuidePage() {
     const { t } = useTranslation();
+    const location = useLocation();
     const [searchParams] = useSearchParams();
     const requestedSlug = searchParams.get('slug');
     const resolveGuideTitle = useCallback(
@@ -152,6 +177,30 @@ export default function UserGuidePage() {
                 setContentLoading(false);
             });
     }, [activeSlug]);
+
+    useEffect(() => {
+        if (!content || contentLoading) return;
+        const hashRaw = location.hash.startsWith('#')
+            ? location.hash.slice(1)
+            : '';
+        let target = searchParams.get('section') ?? '';
+        if (hashRaw) {
+            try {
+                target = decodeURIComponent(hashRaw);
+            } catch {
+                target = hashRaw;
+            }
+        }
+        if (!target) return;
+        const timer = window.setTimeout(() => {
+            const el = document.getElementById(target);
+            if (el) {
+                el.scrollIntoView({ block: 'start', behavior: 'auto' });
+            }
+        }, 80);
+
+        return () => window.clearTimeout(timer);
+    }, [content, contentLoading, location.hash, searchParams]);
 
     if (loading) {
         return (

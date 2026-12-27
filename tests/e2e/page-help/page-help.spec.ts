@@ -9,11 +9,20 @@ const HELP_HIDDEN_KEY = 'erp.page_help_hidden';
 
 const HELP_PAGES = [
     { path: '/products', slug: 'products' },
-    { path: '/reports/balance-sheet', slug: 'financial-reports' },
+    {
+        path: '/reports/balance-sheet',
+        slug: 'financial-reports',
+        expectedHref: '/user-guide?slug=financial-reports#laporan-neraca',
+    },
     { path: '/financial-dashboard', slug: 'financial-dashboard' },
 ];
 
-async function openHelp(page: Page, path: string, slug: string): Promise<void> {
+async function openHelp(
+    page: Page,
+    path: string,
+    slug: string,
+    expectedHref?: string,
+): Promise<void> {
     await page.goto(path);
 
     const button = page.getByTestId(HELP_BUTTON);
@@ -33,7 +42,7 @@ async function openHelp(page: Page, path: string, slug: string): Promise<void> {
     await expect(page.getByTestId(HELP_SUMMARY)).toContainText(/\S/);
     await expect(page.getByTestId(GUIDE_LINK)).toHaveAttribute(
         'href',
-        `/user-guide?slug=${slug}`,
+        expectedHref ?? `/user-guide?slug=${slug}`,
     );
 }
 
@@ -52,7 +61,12 @@ test('shows contextual help on CRUD, report, and dashboard pages', async ({
     test.setTimeout(120000);
 
     for (const entry of HELP_PAGES) {
-        await openHelp(page, entry.path, entry.slug);
+        await openHelp(
+            page,
+            entry.path,
+            entry.slug,
+            'expectedHref' in entry ? entry.expectedHref : undefined,
+        );
         await page.keyboard.press('Escape');
         await expect(page.getByTestId(HELP_PANEL)).toBeHidden();
     }
