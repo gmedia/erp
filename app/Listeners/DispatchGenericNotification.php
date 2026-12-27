@@ -20,9 +20,30 @@ use App\Models\PurchaseRequest;
 use App\Models\VehicleLoan;
 use App\Notifiables\ApprovalEvent;
 use App\Services\NotificationService;
+use Illuminate\Support\Str;
 
 class DispatchGenericNotification
 {
+    /**
+     * Jenis dokumen yang memiliki label terjemahan notifications.approvable.{key}.
+     *
+     * @var list<string>
+     */
+    private const APPROVABLE_LABEL_KEYS = [
+        'cash_advance',
+        'expense_claim',
+        'intercompany_transaction',
+        'leave_request',
+        'overtime_request',
+        'payroll_run',
+        'petty_cash_transaction',
+        'production_order',
+        'project_timesheet',
+        'purchase_order',
+        'purchase_request',
+        'vehicle_loan',
+    ];
+
     public function __construct(private readonly NotificationService $service)
     {
         // Intentionally empty. Dependencies are assigned via promoted properties.
@@ -56,8 +77,10 @@ class DispatchGenericNotification
             $request,
             $approvers,
             [
-                'title' => 'New approval request waiting for you',
-                'body' => $this->approvableLabel($request) . ' needs your review.',
+                'title' => __('notifications.approval.created.title'),
+                'body' => __('notifications.approval.created.body', [
+                    'label' => $this->approvableLabel($request),
+                ]),
             ],
             '/my-approvals',
         ));
@@ -77,8 +100,10 @@ class DispatchGenericNotification
             $request,
             collect([$submitter->id => $submitter]),
             [
-                'title' => 'Your request was approved',
-                'body' => $this->approvableLabel($request) . ' has been approved.',
+                'title' => __('notifications.approval.approved.title'),
+                'body' => __('notifications.approval.approved.body', [
+                    'label' => $this->approvableLabel($request),
+                ]),
             ],
             $this->targetUrlFor($request),
         ));
@@ -88,15 +113,18 @@ class DispatchGenericNotification
     {
         $request = $event->approvalRequest;
         $submitter = $request->submitter;
+        $reason = trim($event->reason);
 
         $this->service->send(new ApprovalEvent(
             'approval.request.rejected',
             $request,
             collect([$submitter->id => $submitter]),
             [
-                'title' => 'Your request was rejected',
-                'body' => $this->approvableLabel($request)
-                    . ' was rejected. Reason: ' . $event->reason,
+                'title' => __('notifications.approval.rejected.title'),
+                'body' => __('notifications.approval.rejected.body', [
+                    'label' => $this->approvableLabel($request),
+                    'reason' => $reason !== '' ? $reason : __('notifications.approval.no_reason'),
+                ]),
             ],
             $this->targetUrlFor($request),
         ));
@@ -113,7 +141,13 @@ class DispatchGenericNotification
 
     private function approvableLabel(ApprovalRequest $request): string
     {
-        return class_basename($request->approvable_type) . ' #' . $request->approvable_id;
+        $key = Str::snake(class_basename((string) $request->approvable_type));
+
+        $typeLabel = in_array($key, self::APPROVABLE_LABEL_KEYS, true)
+            ? (string) __('notifications.approvable.' . $key)
+            : Str::headline($key);
+
+        return $typeLabel . ' #' . $request->approvable_id;
     }
 
     private function targetUrlFor(ApprovalRequest $request): string
