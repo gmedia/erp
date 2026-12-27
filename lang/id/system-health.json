@@ -92,5 +92,9 @@
     "system_health.metrics.backup_count": "Jumlah arsip",
     "system_health.metrics.backup_age": "Umur arsip terbaru",
     "system_health.metrics.hours": "jam",
-    "system_health.metrics.backup_latest": "Waktu backup terbaru"
+    "system_health.metrics.backup_latest": "Waktu backup terbaru",
+    "system_health.metrics.tone_good": "Baik",
+    "system_health.metrics.tone_warn": "Perlu cek",
+    "system_health.metrics.tone_high": "Tinggi",
+    "system_health.metrics.tone_na": "Belum ada"
 }

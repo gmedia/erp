@@ -42,13 +42,15 @@ function QrTile({
     return (
         <div className="flex flex-col items-center gap-2 rounded-md border bg-white p-3 text-center">
             {value ? (
-                <QRCodeSVG
-                    value={value}
-                    size={128}
-                    level="M"
-                    aria-label={label}
-                    className="h-auto max-w-full"
-                />
+                <span className="flex h-32 w-32 items-center justify-center">
+                    <QRCodeSVG
+                        value={value}
+                        size={128}
+                        level="M"
+                        aria-label={label}
+                        className="block"
+                    />
+                </span>
             ) : (
                 <span className="flex h-32 w-32 items-center justify-center text-xs text-black/60">
                     {unavailableText}
