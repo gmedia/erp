@@ -130,11 +130,13 @@ export const formatChangePercentage = (
     })}%`;
 };
 
-const ACCOUNT_COLUMN_CLASS = 'w-48 shrink-0 sm:w-64 md:w-96';
+// Di ponsel kolom akun dibuat sempit agar satu kolom nilai penuh tetap terlihat
+// pada layar 360px (kolom akun + kolom nilai harus muat di scroller).
+const ACCOUNT_COLUMN_CLASS = 'w-40 shrink-0 sm:w-64 md:w-96';
 const NUMERIC_GROUP_CLASS =
     'ml-auto flex shrink-0 items-center gap-2 text-right tabular-nums sm:gap-3 md:gap-4';
 const AMOUNT_COLUMN_CLASS =
-    'w-32 shrink-0 px-1 text-right whitespace-nowrap tabular-nums md:w-36';
+    'w-36 shrink-0 px-1 text-right whitespace-nowrap tabular-nums';
 const PERCENT_COLUMN_CLASS =
     'w-16 shrink-0 px-1 text-right whitespace-nowrap tabular-nums md:w-20';
 
@@ -159,7 +161,7 @@ function AccountRow({
     const changeValue = node.change || 0;
     const changeTextClass = getChangeTextClass(changeValue, metric);
     const indentRem = isMobile
-        ? Math.min(depth * 0.5, compactIndent ? 1 : 1.25)
+        ? Math.min(depth * 0.75, compactIndent ? 1.5 : 1.875)
         : depth * 1.5;
     const expandIcon = expanded ? (
         <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -178,7 +180,8 @@ function AccountRow({
             >
                 <div
                     className={cn(
-                        'sticky left-0 z-10 flex items-stretch self-stretch border-r border-border bg-background px-2',
+                        'sticky left-0 z-10 flex items-stretch self-stretch px-1.5 md:px-2',
+                        hasChildren ? 'bg-card' : 'bg-background',
                         ACCOUNT_COLUMN_CLASS,
                     )}
                 >
@@ -186,7 +189,7 @@ function AccountRow({
                         type="button"
                         variant="ghost"
                         className={cn(
-                            'h-auto w-full min-w-0 flex-1 items-center justify-start gap-1.5 self-center rounded-md px-0 py-1.5 text-left text-sm whitespace-normal hover:bg-transparent max-md:min-h-11',
+                            'h-auto w-full min-w-0 flex-1 items-center justify-start gap-1 self-center rounded-md px-0 py-1.5 text-left text-sm whitespace-normal hover:bg-transparent has-[>svg]:px-0 max-md:min-h-11 max-md:text-[13px] md:gap-1.5',
                             hasChildren ? 'font-semibold' : 'font-normal',
                         )}
                         aria-expanded={hasChildren ? expanded : undefined}
@@ -200,17 +203,17 @@ function AccountRow({
                         ) : (
                             <div className="w-4 shrink-0" aria-hidden />
                         )}
-                        <span className="flex min-w-0 flex-1 flex-col gap-0.5 md:flex-row md:items-baseline md:gap-2">
-                            <span className="shrink-0 font-mono text-xs leading-tight whitespace-nowrap text-muted-foreground">
+                        <span className="block min-w-0 flex-1 leading-snug md:flex md:items-baseline md:gap-2">
+                            <span className="mr-1 font-mono text-[11px] whitespace-nowrap text-muted-foreground md:mr-0 md:shrink-0 md:text-xs">
                                 {node.code}
-                            </span>
-                            <span className="min-w-0 flex-1 leading-snug break-words">
+                            </span>{' '}
+                            <span className="break-words md:min-w-0 md:flex-1">
                                 {node.name}
                             </span>
                         </span>
                     </Button>
                 </div>
-                <div className={NUMERIC_GROUP_CLASS}>
+                <div className={cn(NUMERIC_GROUP_CLASS, 'max-md:text-[13px]')}>
                     <div
                         className={cn(
                             AMOUNT_COLUMN_CLASS,
@@ -274,6 +277,41 @@ function AccountRow({
     );
 }
 
+function SectionTotal({
+    label,
+    value,
+    className,
+    valueClassName,
+}: Readonly<{
+    label: string;
+    value: string;
+    className: string;
+    valueClassName?: string;
+}>) {
+    return (
+        <div
+            className={cn(
+                'flex min-w-0 items-baseline justify-between gap-3 md:block md:shrink-0',
+                className,
+            )}
+        >
+            <dt className="shrink-0 text-xs font-medium text-muted-foreground md:sr-only">
+                {`${label}:`}
+            </dt>
+            <dd className="min-w-0 text-right">
+                <span
+                    className={cn(
+                        'block text-sm font-bold break-words md:whitespace-nowrap',
+                        valueClassName,
+                    )}
+                >
+                    {value}
+                </span>
+            </dd>
+        </div>
+    );
+}
+
 export function FinancialReportSection({
     title,
     titleKey,
@@ -314,17 +352,17 @@ export function FinancialReportSection({
     return (
         <Card className="min-w-0 max-md:gap-4 max-md:py-4">
             <CardHeader className="pb-2 max-md:px-3">
-                <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                    <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-col gap-3 max-md:gap-2 md:flex-row md:items-center md:justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2 md:justify-start">
                         <CardTitle className="flex items-center gap-1.5 text-base font-semibold">
                             {sectionTitle}
                             {hintKey ? <HelpHint term={hintKey} /> : null}
                         </CardTitle>
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex items-center gap-1 md:gap-2">
                             <Button
                                 size="sm"
-                                variant="outline"
-                                className="h-9 max-md:min-h-11 md:h-8"
+                                variant="secondary"
+                                className="max-md:h-11"
                                 onClick={() => setExpanded(true)}
                                 disabled={expandAll}
                             >
@@ -332,8 +370,8 @@ export function FinancialReportSection({
                             </Button>
                             <Button
                                 size="sm"
-                                variant="outline"
-                                className="h-9 max-md:min-h-11 md:h-8"
+                                variant="secondary"
+                                className="max-md:h-11"
                                 onClick={() => setExpanded(false)}
                                 disabled={!expandAll}
                             >
@@ -341,52 +379,53 @@ export function FinancialReportSection({
                             </Button>
                         </div>
                     </div>
-                    <div className="grid w-full min-w-0 grid-cols-2 gap-x-3 gap-y-1 text-right tabular-nums md:flex md:w-auto md:flex-nowrap md:items-center md:justify-end md:gap-4">
-                        <span
-                            className={cn(
-                                'min-w-0 text-sm font-bold whitespace-nowrap max-md:overflow-x-auto md:w-36 md:shrink-0',
-                                getSignedAmountTextClass(total),
-                            )}
-                        >
-                            {formatCurrency(total)}
-                        </span>
+                    <dl className="grid w-full min-w-0 grid-cols-1 gap-y-1 tabular-nums max-md:rounded-lg max-md:bg-background max-md:px-3 max-md:py-2 md:flex md:w-auto md:flex-nowrap md:items-center md:justify-end md:gap-4">
+                        <SectionTotal
+                            label={
+                                showComparison
+                                    ? t('reports.financial.column.current')
+                                    : t('column.total')
+                            }
+                            value={formatCurrency(total)}
+                            className="md:w-36"
+                            valueClassName={getSignedAmountTextClass(total)}
+                        />
                         {showComparison && (
                             <>
-                                <span
-                                    className={cn(
-                                        'min-w-0 text-sm font-bold whitespace-nowrap text-muted-foreground max-md:overflow-x-auto md:w-36 md:shrink-0',
+                                <SectionTotal
+                                    label={t(
+                                        'reports.financial.column.comparison',
+                                    )}
+                                    value={formatCurrency(comparisonTotal || 0)}
+                                    className="md:w-36"
+                                    valueClassName={cn(
+                                        'text-muted-foreground',
                                         getSignedAmountTextClass(
                                             comparisonTotal || 0,
                                         ),
                                     )}
-                                >
-                                    {formatCurrency(comparisonTotal || 0)}
-                                </span>
-                                <span
-                                    className={cn(
-                                        'min-w-0 text-sm font-bold whitespace-nowrap max-md:overflow-x-auto md:w-36 md:shrink-0',
-                                        changeTextClass,
-                                    )}
-                                >
-                                    {formatCurrency(changeValue)}
-                                </span>
-                                <span
-                                    className={cn(
-                                        'min-w-0 text-sm font-bold whitespace-nowrap max-md:overflow-x-auto md:w-20 md:shrink-0',
-                                        getChangePercentageTextClass(
-                                            changePercentage,
-                                            comparisonTotal,
-                                        ),
-                                    )}
-                                >
-                                    {formatChangePercentage(
+                                />
+                                <SectionTotal
+                                    label={t('reports.financial.column.change')}
+                                    value={formatCurrency(changeValue)}
+                                    className="md:w-36"
+                                    valueClassName={changeTextClass}
+                                />
+                                <SectionTotal
+                                    label={`${t('reports.financial.column.change')} ${t('reports.financial.column.percentage')}`}
+                                    value={formatChangePercentage(
                                         changePercentage,
                                         comparisonTotal,
                                     )}
-                                </span>
+                                    className="md:w-20"
+                                    valueClassName={getChangePercentageTextClass(
+                                        changePercentage,
+                                        comparisonTotal,
+                                    )}
+                                />
                             </>
                         )}
-                    </div>
+                    </dl>
                 </div>
             </CardHeader>
             <CardContent className="max-md:px-3">
@@ -407,7 +446,7 @@ export function FinancialReportSection({
                                 >
                                     <div
                                         className={cn(
-                                            'sticky left-0 z-30 flex items-center gap-2 border-r border-border bg-background px-2 py-2',
+                                            'sticky left-0 z-30 flex items-center gap-1 bg-background px-1.5 py-2 md:gap-1.5 md:px-2',
                                             ACCOUNT_COLUMN_CLASS,
                                         )}
                                     >

@@ -24,7 +24,13 @@ import AppLayout from '@/layouts/app-layout';
 import axios from '@/lib/axios';
 import { formatStatusLabel } from '@/lib/status-badge';
 import { useQuery } from '@tanstack/react-query';
-import { Filter } from 'lucide-react';
+import {
+    ArrowLeftRight,
+    Building2,
+    Filter,
+    Users,
+    type LucideIcon,
+} from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useSearchParams } from 'react-router-dom';
@@ -343,7 +349,8 @@ export function FinancialReportHeaderMeta({
                 </span>
             )}
             {showComparisonBadge && (
-                <Badge variant="outline">
+                // Di ponsel info pembanding tampil sebagai chip filter di bawah bar filter.
+                <Badge variant="outline" className="max-md:hidden">
                     {comparisonFiscalYear
                         ? t('reports.financial.compare_with', {
                               year: comparisonFiscalYear.name,
@@ -454,10 +461,41 @@ export function FinancialReportPageShell({
     const hasSecondaryFilters = Boolean(
         onComparisonChange || onBranchChange || onDepartmentChange,
     );
-    const activeFilterCount =
-        (onComparisonChange && comparisonYearId ? 1 : 0) +
-        (onBranchChange && branchId ? 1 : 0) +
-        (onDepartmentChange && departmentId ? 1 : 0);
+    const activeFilterChips: {
+        key: string;
+        icon: LucideIcon;
+        label: string;
+    }[] = [];
+
+    if (onComparisonChange && comparisonYearId) {
+        activeFilterChips.push({
+            key: 'comparison',
+            icon: ArrowLeftRight,
+            label: t('reports.financial.compare_with', {
+                year:
+                    fiscalYears.find((fy) => fy.id === comparisonYearId)
+                        ?.name ?? '',
+            }),
+        });
+    }
+
+    if (onBranchChange && branchId) {
+        activeFilterChips.push({
+            key: 'branch',
+            icon: Building2,
+            label: branchLabel,
+        });
+    }
+
+    if (onDepartmentChange && departmentId) {
+        activeFilterChips.push({
+            key: 'department',
+            icon: Users,
+            label: departmentLabel,
+        });
+    }
+
+    const activeFilterCount = activeFilterChips.length;
 
     let content: ReactNode;
     if (isLoading) {
@@ -482,7 +520,7 @@ export function FinancialReportPageShell({
         // Breakpoint filter mobile memakai `md` (768px) secara konsisten dengan
         // useIsMobile() dan utilitas `max-md:*` di tabel/kartu laporan ini.
         content = (
-            <div className="flex w-full flex-col gap-3 p-4 max-md:gap-2 max-md:px-2 max-md:py-1">
+            <div className="flex w-full flex-col gap-3 p-4 max-md:gap-2 max-md:px-3 max-md:py-1">
                 <PageHeader
                     title={title}
                     description={
@@ -498,58 +536,91 @@ export function FinancialReportPageShell({
                     actionsClassName="w-full sm:w-full md:w-auto"
                     actions={
                         <>
-                            <div
-                                className="flex w-full items-center gap-2 md:hidden"
-                                data-testid="financial-mobile-filter-bar"
-                            >
-                                {hasSecondaryFilters && (
-                                    <Button
-                                        type="button"
-                                        variant="secondary"
-                                        size="sm"
-                                        className="h-11 min-w-11 shrink-0"
-                                        aria-label={t('shell.filters')}
-                                        data-testid="financial-mobile-filter-button"
-                                        onClick={() =>
-                                            setMobileFiltersOpen(true)
-                                        }
-                                    >
-                                        <Filter className="size-4" />
-                                        {activeFilterCount > 0 && (
-                                            <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-none font-semibold text-primary-foreground">
-                                                {activeFilterCount}
-                                            </span>
-                                        )}
-                                    </Button>
-                                )}
-                                <div className="min-w-0 flex-1">
-                                    <Select
-                                        value={String(selectedYearId)}
-                                        onValueChange={onYearChange}
-                                    >
-                                        <SelectTrigger
-                                            aria-label={fiscalYearLabel}
-                                            className="h-11 w-full min-w-0"
-                                            data-testid="financial-mobile-year-trigger"
-                                        >
-                                            <SelectValue
-                                                placeholder={fiscalYearLabel}
-                                            />
-                                        </SelectTrigger>
-                                        <FiscalYearSelectItems
-                                            fiscalYears={fiscalYears}
-                                            showFiscalYearStatus={
-                                                showFiscalYearStatus
+                            <div className="flex w-full flex-col gap-2 md:hidden">
+                                <div
+                                    className="flex w-full items-center gap-2"
+                                    data-testid="financial-mobile-filter-bar"
+                                >
+                                    {hasSecondaryFilters && (
+                                        <Button
+                                            type="button"
+                                            variant="secondary"
+                                            size="icon"
+                                            className="relative size-11 shrink-0"
+                                            aria-label={t('shell.filters')}
+                                            data-testid="financial-mobile-filter-button"
+                                            onClick={() =>
+                                                setMobileFiltersOpen(true)
                                             }
-                                            t={t}
-                                        />
-                                    </Select>
-                                </div>
-                                {headerActions ? (
-                                    <div className="flex shrink-0 items-center [&_button]:h-11 [&_button]:min-w-11">
-                                        {headerActions}
+                                        >
+                                            <Filter className="size-4" />
+                                            {activeFilterCount > 0 && (
+                                                <span className="absolute top-0.5 right-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-none font-semibold text-primary-foreground">
+                                                    {activeFilterCount}
+                                                </span>
+                                            )}
+                                        </Button>
+                                    )}
+                                    <div className="min-w-0 flex-1">
+                                        <Select
+                                            value={String(selectedYearId)}
+                                            onValueChange={onYearChange}
+                                        >
+                                            <SelectTrigger
+                                                aria-label={fiscalYearLabel}
+                                                className="h-11 w-full min-w-0"
+                                                data-testid="financial-mobile-year-trigger"
+                                            >
+                                                <SelectValue
+                                                    placeholder={
+                                                        fiscalYearLabel
+                                                    }
+                                                />
+                                            </SelectTrigger>
+                                            <FiscalYearSelectItems
+                                                fiscalYears={fiscalYears}
+                                                showFiscalYearStatus={
+                                                    showFiscalYearStatus
+                                                }
+                                                t={t}
+                                            />
+                                        </Select>
                                     </div>
-                                ) : null}
+                                    {headerActions ? (
+                                        <div className="flex shrink-0 items-center [&_button]:h-11 [&_button]:min-w-11 [&_button]:px-3">
+                                            {headerActions}
+                                        </div>
+                                    ) : null}
+                                </div>
+                                {activeFilterChips.length > 0 && (
+                                    <div
+                                        className="flex flex-wrap items-center gap-x-2 gap-y-3"
+                                        data-testid="financial-mobile-active-filters"
+                                    >
+                                        {activeFilterChips.map(
+                                            ({ key, icon: Icon, label }) => (
+                                                <Button
+                                                    key={key}
+                                                    type="button"
+                                                    variant="secondary"
+                                                    size="sm"
+                                                    className="relative max-w-full after:absolute after:inset-x-0 after:-inset-y-1.5"
+                                                    aria-haspopup="dialog"
+                                                    onClick={() =>
+                                                        setMobileFiltersOpen(
+                                                            true,
+                                                        )
+                                                    }
+                                                >
+                                                    <Icon className="size-3.5" />
+                                                    <span className="min-w-0 truncate">
+                                                        {label}
+                                                    </span>
+                                                </Button>
+                                            ),
+                                        )}
+                                    </div>
+                                )}
                             </div>
 
                             <div className="hidden md:flex md:w-auto md:flex-row md:flex-wrap md:items-end md:justify-end md:gap-2">
