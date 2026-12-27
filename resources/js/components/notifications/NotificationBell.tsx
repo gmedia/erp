@@ -6,6 +6,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useTranslation } from '@/contexts/i18n-context';
 import axios from '@/lib/axios';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell } from 'lucide-react';
@@ -25,6 +26,7 @@ interface AppNotification {
 
 export function NotificationBell() {
     const queryClient = useQueryClient();
+    const { t } = useTranslation();
     const [open, setOpen] = useState(false);
 
     const { data } = useQuery({
@@ -76,7 +78,7 @@ export function NotificationBell() {
                     variant="ghost"
                     size="icon"
                     className="relative h-11 w-11 cursor-pointer md:h-9 md:w-9"
-                    aria-label="Notifications"
+                    aria-label={t('notifications.bell_title')}
                     data-testid="notification-bell"
                 >
                     <Bell className="!size-5 opacity-80" />
@@ -89,21 +91,22 @@ export function NotificationBell() {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-80 p-2 md:w-96">
                 <DropdownMenuLabel className="flex items-center justify-between">
-                    <span>Notifications</span>
+                    <span>{t('notifications.bell_title')}</span>
                     {count > 0 && (
-                        <button
+                        <Button
                             type="button"
-                            className="text-xs font-normal text-muted-foreground underline"
+                            variant="link"
+                            className="h-auto p-0 text-xs font-normal text-muted-foreground underline hover:text-muted-foreground"
                             onClick={() => readAll.mutate()}
                         >
-                            Mark all read
-                        </button>
+                            {t('notifications.mark_all_read')}
+                        </Button>
                     )}
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {!inbox?.length ? (
                     <p className="px-2 py-4 text-center text-sm text-muted-foreground">
-                        No unread notifications
+                        {t('notifications.empty')}
                     </p>
                 ) : (
                     <div className="max-h-80 space-y-1 overflow-y-auto">
@@ -114,7 +117,8 @@ export function NotificationBell() {
                             >
                                 <div className="min-w-0 flex-1">
                                     <p className="text-sm font-medium">
-                                        {item.data.title ?? 'Notification'}
+                                        {item.data.title ??
+                                            t('notifications.default_title')}
                                     </p>
                                     <p className="line-clamp-2 text-xs text-muted-foreground">
                                         {item.data.body}
@@ -124,9 +128,12 @@ export function NotificationBell() {
                                     <Link
                                         to={item.data.target_url}
                                         className="text-xs text-info underline"
-                                        onClick={() => markRead.mutate(item.id)}
+                                        onClick={() => {
+                                            markRead.mutate(item.id);
+                                            setOpen(false);
+                                        }}
                                     >
-                                        Open
+                                        {t('notifications.open')}
                                     </Link>
                                 )}
                             </div>

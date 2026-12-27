@@ -119,16 +119,15 @@ test('APK native push tanpa Firebase: izin dan channel OS normal, aktivasi tidak
         ]);
         const matchedChannelLine = dumpNotification
             .split('\n')
-            .find(
-                (ln) =>
-                    ln.includes('default') &&
-                    (ln.includes('General') || ln.includes('mId')),
-            );
+            .find((ln) => ln.includes("mId='default'"));
         expect(
             matchedChannelLine,
             'channel id default tidak ditemukan di dumpsys notification OS',
         ).toBeTruthy();
         expect(dumpNotification).toContain(APP_PKG);
+        expect(matchedChannelLine).toContain("mId='default'");
+        expect(matchedChannelLine).toContain('mImportance=5');
+        expect(matchedChannelLine).toContain('General');
 
         adb([
             'shell',
