@@ -9,6 +9,7 @@ import AppLayout from '@/layouts/app-layout';
 import { markdownHeadingSlug } from '@/lib/markdown-heading-slug';
 import { PAGE_HELP_HIDDEN_KEY } from '@/lib/page-help-map';
 import { getToken } from '@/lib/token-storage';
+import { resolveUserGuideMarkdownHref } from '@/lib/user-guide-markdown-link';
 import { type BreadcrumbItem } from '@/types';
 import {
     BookOpen,
@@ -28,7 +29,7 @@ import {
 } from 'react';
 import { Helmet } from 'react-helmet-async';
 import Markdown, { type Components } from 'react-markdown';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import remarkGfm from 'remark-gfm';
 
 interface GuideItem {
@@ -60,6 +61,46 @@ function headingText(children: ReactNode): string {
     return '';
 }
 
+const MARKDOWN_LINK_CLASS =
+    'font-medium text-primary underline decoration-primary/40 underline-offset-4 transition-colors hover:decoration-primary';
+
+function MarkdownAnchor({
+    href,
+    children,
+}: {
+    href?: string;
+    children?: ReactNode;
+}) {
+    const resolved = resolveUserGuideMarkdownHref(href);
+
+    if (resolved.isSpaLink) {
+        return (
+            <Link to={resolved.to} className={MARKDOWN_LINK_CLASS}>
+                {children}
+            </Link>
+        );
+    }
+
+    if (resolved.external) {
+        return (
+            <a
+                href={resolved.to}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={MARKDOWN_LINK_CLASS}
+            >
+                {children}
+            </a>
+        );
+    }
+
+    return (
+        <a href={resolved.to} className={MARKDOWN_LINK_CLASS}>
+            {children}
+        </a>
+    );
+}
+
 const MARKDOWN_COMPONENTS: Components = {
     table: ({ children }) => (
         <div className="w-full max-w-full overflow-x-auto">
@@ -73,6 +114,9 @@ const MARKDOWN_COMPONENTS: Components = {
         >
             {children}
         </h2>
+    ),
+    a: ({ href, children }) => (
+        <MarkdownAnchor href={href}>{children}</MarkdownAnchor>
     ),
 };
 
