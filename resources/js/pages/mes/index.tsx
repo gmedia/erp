@@ -203,6 +203,16 @@ const EVENT_LABEL_KEYS: Record<string, string> = {
     complete_order: 'mes.ui.event_complete_order',
 };
 
+const EVENT_BADGE_VARIANTS: Record<string, BadgeVariant> = {
+    start: 'info',
+    pause: 'warning',
+    resume: 'info',
+    record_output: 'success',
+    record_scrap: 'destructive-soft',
+    scan_material: 'neutral',
+    complete_order: 'success',
+};
+
 function newClientEventUuid(): string {
     return crypto.randomUUID();
 }
@@ -364,11 +374,14 @@ function KpiCard({
     testId,
 }: Readonly<{ label: string; value: string; testId: string }>) {
     return (
-        <Card className="min-w-0 gap-1 py-4" data-testid={testId}>
-            <CardContent className="px-4">
+        <Card
+            className="min-w-0 gap-1 py-4 max-md:border max-md:border-border max-md:py-3"
+            data-testid={testId}
+        >
+            <CardContent className="px-4 max-md:px-3">
                 <p className="text-sm text-muted-foreground">{label}</p>
                 <p
-                    className="mt-1 text-3xl font-semibold tabular-nums"
+                    className="mt-1 text-3xl font-semibold tabular-nums max-md:mt-0.5 max-md:text-xl"
                     data-testid={`${testId}-value`}
                 >
                     {value}
@@ -1029,23 +1042,26 @@ export default function ShopFloorMesPage() {
                 ]}
             >
                 <div
-                    className="flex w-full min-w-0 flex-col gap-4 p-4 max-md:gap-3 max-md:px-2 max-md:py-2"
+                    className="flex w-full min-w-0 flex-col gap-4 p-4 max-md:gap-3 max-md:px-3 max-md:py-3"
                     data-testid="mes-page"
                 >
                     <PageHeader
                         title={t('mes.ui.title')}
                         description={t('mes.ui.description')}
                         actions={
-                            <Button
-                                type="button"
-                                variant="secondary"
-                                onClick={() => void indexQuery.refetch()}
-                                disabled={indexQuery.isFetching}
-                                data-testid="mes-refresh-button"
-                            >
-                                <RefreshCw />
-                                {t('mes.ui.refresh')}
-                            </Button>
+                            <div className="flex w-full justify-end sm:w-auto">
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    className="max-md:h-11"
+                                    onClick={() => void indexQuery.refetch()}
+                                    disabled={indexQuery.isFetching}
+                                    data-testid="mes-refresh-button"
+                                >
+                                    <RefreshCw />
+                                    {t('mes.ui.refresh')}
+                                </Button>
+                            </div>
                         }
                     />
 
@@ -1096,18 +1112,18 @@ export default function ShopFloorMesPage() {
                     ) : null}
 
                     <Card
-                        className="min-w-0 gap-4 py-4"
+                        className="min-w-0 gap-4 py-4 max-md:gap-3 max-md:py-3"
                         data-testid="mes-gs1-scan"
                     >
-                        <CardHeader className="px-4">
+                        <CardHeader className="px-4 max-md:px-3">
                             <CardTitle className="text-base">
                                 {t('mes.ui.gs1_title')}
                             </CardTitle>
-                            <CardDescription>
+                            <CardDescription className="max-md:text-xs max-md:leading-snug">
                                 {t('mes.ui.gs1_description')}
                             </CardDescription>
                         </CardHeader>
-                        <CardContent className="min-w-0 space-y-3 px-4">
+                        <CardContent className="min-w-0 space-y-3 px-4 max-md:space-y-2 max-md:px-3">
                             <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end">
                                 <div className="min-w-0 flex-1 space-y-1.5">
                                     <Label htmlFor="mes-gs1-scan-input">
@@ -1131,13 +1147,13 @@ export default function ShopFloorMesPage() {
                                         )}
                                         autoComplete="off"
                                         spellCheck={false}
-                                        className="font-mono"
+                                        className="font-mono max-md:h-11"
                                     />
                                 </div>
-                                <div className="flex min-w-0 flex-col gap-2 sm:flex-row">
+                                <div className="flex min-w-0 flex-wrap gap-2 sm:flex-nowrap">
                                     <Button
                                         type="button"
-                                        className="min-h-14 w-full sm:w-auto"
+                                        className="min-h-14 flex-auto sm:flex-none"
                                         onClick={handleScanMaterial}
                                         disabled={
                                             !canOperate ||
@@ -1155,7 +1171,7 @@ export default function ShopFloorMesPage() {
                                     <Button
                                         type="button"
                                         variant="secondary"
-                                        className="min-h-14 w-full sm:w-auto"
+                                        className="min-h-14"
                                         onClick={() => setScanValue('')}
                                         disabled={scanValue === ''}
                                         data-testid="mes-gs1-clear-button"
@@ -1169,7 +1185,7 @@ export default function ShopFloorMesPage() {
                                 data-testid="mes-gs1-preview"
                             >
                                 {parsedScan === null ? (
-                                    <p className="text-sm text-muted-foreground">
+                                    <p className="text-sm text-muted-foreground max-md:text-xs">
                                         {t('mes.ui.gs1_empty')}
                                     </p>
                                 ) : (
@@ -1241,7 +1257,7 @@ export default function ShopFloorMesPage() {
                     </Card>
 
                     <div
-                        className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+                        className="grid grid-cols-2 gap-3 max-md:gap-2 lg:grid-cols-4"
                         data-testid="mes-kpi-strip"
                     >
                         <KpiCard
@@ -1266,23 +1282,26 @@ export default function ShopFloorMesPage() {
                         />
                     </div>
 
-                    <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+                    <div className="grid min-w-0 gap-4 max-md:gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
                         <Card
-                            className="min-w-0 gap-4 py-4"
+                            className="min-w-0 gap-4 py-4 max-md:gap-3 max-md:py-3"
                             data-testid="mes-queue-list"
                         >
-                            <CardHeader className="min-w-0 px-4">
-                                <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                            <CardHeader className="min-w-0 px-4 max-md:px-3">
+                                <div className="flex min-w-0 flex-col gap-3 max-md:gap-2 sm:flex-row sm:items-start sm:justify-between">
                                     <div className="min-w-0 space-y-1">
                                         <CardTitle className="text-base">
                                             {t('mes.ui.queue_title')}
                                         </CardTitle>
-                                        <CardDescription>
+                                        <CardDescription className="max-md:text-xs max-md:leading-snug">
                                             {t('mes.ui.queue_description')}
                                         </CardDescription>
                                     </div>
                                     <div className="w-full min-w-0 space-y-1 sm:w-56">
-                                        <Label htmlFor="mes-work-center-filter">
+                                        <Label
+                                            htmlFor="mes-work-center-filter"
+                                            className="max-md:sr-only"
+                                        >
                                             {t('mes.ui.work_center')}
                                         </Label>
                                         <Select
@@ -1296,6 +1315,7 @@ export default function ShopFloorMesPage() {
                                             <SelectTrigger
                                                 id="mes-work-center-filter"
                                                 data-testid="mes-work-center-filter"
+                                                className="max-md:h-11"
                                             >
                                                 <SelectValue
                                                     placeholder={t(
@@ -1327,21 +1347,30 @@ export default function ShopFloorMesPage() {
                                     </div>
                                 </div>
                             </CardHeader>
-                            <CardContent className="min-w-0 space-y-3 px-4">
+                            <CardContent className="min-w-0 space-y-3 px-4 max-md:px-3">
                                 <Tabs
                                     value={queueStatus}
                                     onValueChange={(value) =>
                                         setQueueStatus(value as QueueStatus)
                                     }
                                 >
-                                    <TabsList className="max-w-full overflow-x-auto">
-                                        <TabsTrigger value="all">
+                                    <TabsList className="max-w-full justify-start overflow-x-auto max-md:group-data-[orientation=horizontal]/tabs:h-auto">
+                                        <TabsTrigger
+                                            value="all"
+                                            className="max-md:min-h-11"
+                                        >
                                             {t('mes.ui.queue_all')}
                                         </TabsTrigger>
-                                        <TabsTrigger value="released">
+                                        <TabsTrigger
+                                            value="released"
+                                            className="max-md:min-h-11"
+                                        >
                                             {t('mes.ui.queue_released')}
                                         </TabsTrigger>
-                                        <TabsTrigger value="in_progress">
+                                        <TabsTrigger
+                                            value="in_progress"
+                                            className="max-md:min-h-11"
+                                        >
                                             {t('mes.ui.queue_in_progress')}
                                         </TabsTrigger>
                                     </TabsList>
@@ -1624,10 +1653,10 @@ export default function ShopFloorMesPage() {
 
                         <div className="flex min-w-0 flex-col gap-4">
                             <Card
-                                className="min-w-0 gap-4 py-4"
+                                className="min-w-0 gap-4 py-4 max-md:gap-3 max-md:py-3"
                                 data-testid="mes-operator-station"
                             >
-                                <CardHeader className="px-4">
+                                <CardHeader className="px-4 max-md:px-3">
                                     <CardTitle className="text-base">
                                         {t('mes.ui.operator_station')}
                                     </CardTitle>
@@ -1637,7 +1666,7 @@ export default function ShopFloorMesPage() {
                                             : t('mes.ui.no_work_center')}
                                     </CardDescription>
                                 </CardHeader>
-                                <CardContent className="min-w-0 space-y-4 px-4">
+                                <CardContent className="min-w-0 space-y-4 px-4 max-md:space-y-3 max-md:px-3">
                                     {stationOrder ? (
                                         <div className="min-w-0 space-y-2 rounded-lg bg-secondary p-3">
                                             <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
@@ -1677,7 +1706,7 @@ export default function ShopFloorMesPage() {
                                                             'mes.ui.column_quantity',
                                                         )}
                                                     </p>
-                                                    <p className="font-medium tabular-nums">
+                                                    <p className="font-medium break-words tabular-nums">
                                                         {formatQuantity(
                                                             stationOrder.quantity,
                                                         )}
@@ -1689,7 +1718,7 @@ export default function ShopFloorMesPage() {
                                                             'mes.ui.column_completed',
                                                         )}
                                                     </p>
-                                                    <p className="font-medium tabular-nums">
+                                                    <p className="font-medium break-words tabular-nums">
                                                         {formatQuantity(
                                                             stationOrder.quantity_completed,
                                                         )}
@@ -1701,7 +1730,7 @@ export default function ShopFloorMesPage() {
                                                             'mes.ui.column_scrapped',
                                                         )}
                                                     </p>
-                                                    <p className="font-medium tabular-nums">
+                                                    <p className="font-medium break-words tabular-nums">
                                                         {formatQuantity(
                                                             stationOrder.quantity_scrapped,
                                                         )}
@@ -1943,10 +1972,10 @@ export default function ShopFloorMesPage() {
                             </Card>
 
                             <Card
-                                className="min-w-0 gap-4 py-4"
+                                className="min-w-0 gap-4 py-4 max-md:gap-3 max-md:py-3"
                                 data-testid="mes-event-timeline"
                             >
-                                <CardHeader className="px-4">
+                                <CardHeader className="px-4 max-md:px-3">
                                     <CardTitle className="text-base">
                                         {t('mes.ui.timeline_title')}
                                     </CardTitle>
@@ -1954,7 +1983,7 @@ export default function ShopFloorMesPage() {
                                         {t('mes.ui.timeline_description')}
                                     </CardDescription>
                                 </CardHeader>
-                                <CardContent className="min-w-0 px-4">
+                                <CardContent className="min-w-0 px-4 max-md:px-3">
                                     {recentLogs.length === 0 ? (
                                         <p className="text-sm text-muted-foreground">
                                             {t('mes.ui.empty_logs')}
@@ -1970,7 +1999,15 @@ export default function ShopFloorMesPage() {
                                                         data-testid="mes-event-row"
                                                     >
                                                         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                                                            <Badge variant="outline">
+                                                            <Badge
+                                                                variant={
+                                                                    EVENT_BADGE_VARIANTS[
+                                                                        log
+                                                                            .event_type
+                                                                    ] ??
+                                                                    'neutral'
+                                                                }
+                                                            >
                                                                 {eventTypeLabel(
                                                                     t,
                                                                     log.event_type,

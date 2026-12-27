@@ -111,11 +111,11 @@ export function ConversationList({
                         aria-label={t(
                             'page.omnichannel_inbox.search_placeholder',
                         )}
-                        className="rounded-lg pl-8"
+                        className="rounded-lg pl-8 max-md:h-11"
                     />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                    <div>
+                    <div className="min-w-0">
                         <Label
                             htmlFor="inbox-filter-status"
                             className="sr-only"
@@ -135,6 +135,7 @@ export function ConversationList({
                                 aria-label={t(
                                     'page.omnichannel_inbox.filter_status',
                                 )}
+                                className="max-md:h-11"
                             >
                                 <SelectValue />
                             </SelectTrigger>
@@ -150,7 +151,7 @@ export function ConversationList({
                             </SelectContent>
                         </Select>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                         <Label
                             htmlFor="inbox-filter-channel"
                             className="sr-only"
@@ -170,6 +171,7 @@ export function ConversationList({
                                 aria-label={t(
                                     'page.omnichannel_inbox.filter_channel',
                                 )}
+                                className="max-md:h-11"
                             >
                                 <SelectValue />
                             </SelectTrigger>
@@ -212,6 +214,7 @@ export function ConversationList({
                             }}
                             labelFn={(user) => user.name}
                             valueFn={(user) => String(user.id)}
+                            className="max-md:h-11"
                         />
                     </div>
                 )}
@@ -240,6 +243,7 @@ export function ConversationList({
                                 type="button"
                                 variant="secondary"
                                 size="sm"
+                                className="max-md:h-11"
                                 onClick={onRetry}
                             >
                                 {t('common.retry')}
@@ -251,7 +255,7 @@ export function ConversationList({
                         {t('page.omnichannel_inbox.empty_list')}
                     </div>
                 ) : (
-                    <ul className="flex min-w-0 flex-col gap-1 p-0.5">
+                    <ul className="flex min-w-0 flex-col gap-1.5 p-0.5">
                         {conversations.map((conversation) => {
                             const isSelected =
                                 conversation.ulid === selectedUlid;
@@ -268,42 +272,38 @@ export function ConversationList({
                                             isSelected ? 'true' : undefined
                                         }
                                         className={cn(
-                                            'h-auto w-full min-w-0 flex-col items-stretch justify-start gap-1 overflow-hidden rounded-lg px-3 py-2.5 text-left font-normal whitespace-normal hover:bg-secondary/60',
+                                            'h-auto w-full min-w-0 flex-col items-stretch justify-start gap-1 overflow-hidden rounded-lg bg-background px-3 py-2.5 text-left font-normal whitespace-normal hover:bg-secondary',
                                             isSelected &&
-                                                'bg-secondary hover:bg-secondary',
+                                                'bg-foreground/10 hover:bg-foreground/10',
                                         )}
                                     >
-                                        <div className="flex w-full min-w-0 items-start justify-between gap-2">
-                                            <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                                        <div className="flex min-h-6 w-full min-w-0 items-center gap-2">
+                                            <span className="min-w-0 truncate text-sm font-medium text-foreground">
                                                 {displayName}
                                             </span>
-                                            <div className="flex shrink-0 items-center gap-1.5">
-                                                {conversation.unread_count >
-                                                    0 && (
-                                                    <Badge
-                                                        variant="info"
-                                                        aria-label={t(
-                                                            'page.omnichannel_inbox.unread_badge',
-                                                            {
-                                                                count: String(
-                                                                    conversation.unread_count,
-                                                                ),
-                                                            },
-                                                        )}
-                                                    >
+                                            {conversation.unread_count > 0 && (
+                                                <Badge
+                                                    variant="info"
+                                                    className="tabular-nums"
+                                                    aria-label={t(
+                                                        'page.omnichannel_inbox.unread_badge',
                                                         {
-                                                            conversation.unread_count
-                                                        }
-                                                    </Badge>
-                                                )}
-                                                <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-                                                    {conversation.last_message_at
-                                                        ? formatDateTime(
-                                                              conversation.last_message_at,
-                                                          )
-                                                        : '-'}
-                                                </span>
-                                            </div>
+                                                            count: String(
+                                                                conversation.unread_count,
+                                                            ),
+                                                        },
+                                                    )}
+                                                >
+                                                    {conversation.unread_count}
+                                                </Badge>
+                                            )}
+                                            <span className="ml-auto shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                                                {conversation.last_message_at
+                                                    ? formatDateTime(
+                                                          conversation.last_message_at,
+                                                      )
+                                                    : '-'}
+                                            </span>
                                         </div>
                                         <span className="w-full min-w-0 truncate text-xs text-muted-foreground">
                                             {conversation.channel?.name ?? '-'}{' '}
@@ -320,10 +320,16 @@ export function ConversationList({
                                                     },
                                                 )}
                                             </span>
+                                            {/* `secondary` menyatu dengan permukaan baris; status tertutup memakai abu `neutral`. */}
                                             <Badge
-                                                variant={omnichannelStatusVariant(
-                                                    conversation.status,
-                                                )}
+                                                variant={
+                                                    conversation.status ===
+                                                    'closed'
+                                                        ? 'neutral'
+                                                        : omnichannelStatusVariant(
+                                                              conversation.status,
+                                                          )
+                                                }
                                                 className="shrink-0"
                                             >
                                                 {t(
@@ -341,7 +347,7 @@ export function ConversationList({
                 )}
             </div>
 
-            <div className="flex min-w-0 items-center justify-between gap-2 pt-1 text-xs text-muted-foreground">
+            <div className="flex min-w-0 items-center justify-between gap-2 pt-1 pl-3 text-xs text-muted-foreground">
                 <span className="min-w-0 truncate tabular-nums">
                     {t('page.omnichannel_inbox.conversations_count', {
                         count: String(meta.total),
@@ -352,7 +358,7 @@ export function ConversationList({
                         type="button"
                         variant="ghost"
                         size="icon"
-                        className="size-7"
+                        className="size-7 max-md:size-11"
                         aria-label={t('pagination.previous')}
                         disabled={isLoading || meta.current_page <= 1}
                         onClick={() => onPageChange(meta.current_page - 1)}
@@ -366,7 +372,7 @@ export function ConversationList({
                         type="button"
                         variant="ghost"
                         size="icon"
-                        className="size-7"
+                        className="size-7 max-md:size-11"
                         aria-label={t('pagination.next')}
                         disabled={
                             isLoading || meta.current_page >= meta.last_page
