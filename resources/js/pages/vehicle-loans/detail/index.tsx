@@ -11,6 +11,7 @@ import { approvalStepStatusLabel } from '@/utils/vehicle-loan-status';
 import { useQuery } from '@tanstack/react-query';
 import {
     AlertTriangle,
+    ArrowLeft,
     ArrowRightCircle,
     Ban,
     Camera,
@@ -19,6 +20,7 @@ import {
     Circle,
     FilePen,
     KeyRound,
+    Printer,
     Send,
     UserRoundCog,
     XCircle,
@@ -187,9 +189,9 @@ function Field({
     value,
 }: Readonly<{ label: string; value: string | null | undefined }>) {
     return (
-        <div className="grid gap-0.5">
+        <div className="grid content-start gap-0.5">
             <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="text-sm font-medium">{value || '-'}</dd>
+            <dd className="text-sm font-medium break-words">{value || '-'}</dd>
         </div>
     );
 }
@@ -282,8 +284,9 @@ export default function VehicleLoanDetailPage() {
                 </title>
             </Helmet>
             <div className="mx-auto w-full max-w-6xl space-y-4 p-4 md:p-6">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="grid gap-3 lg:grid-cols-3 lg:items-start lg:gap-4">
                     <PageHeader
+                        className="min-w-0 lg:col-span-2"
                         title={tPage(
                             'detail_page.title_prefix',
                             'Permintaan {code}',
@@ -296,17 +299,25 @@ export default function VehicleLoanDetailPage() {
                             'Detail permintaan, persetujuan, dan riwayat peminjaman.',
                         )}
                     />
-                    <div className="flex gap-2 print:hidden">
-                        <Button variant="outline" size="sm" asChild>
+                    <div className="flex flex-wrap gap-2 print:hidden">
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            className="grow max-md:min-h-11"
+                            asChild
+                        >
                             <Link to="/vehicle-loans/dashboard">
+                                <ArrowLeft aria-hidden="true" />
                                 {tPage('detail_page.back', 'Kembali ke daftar')}
                             </Link>
                         </Button>
                         <Button
-                            variant="outline"
+                            variant="secondary"
                             size="sm"
+                            className="grow max-md:min-h-11"
                             onClick={() => window.print()}
                         >
+                            <Printer aria-hidden="true" />
                             {tPage('detail_page.print', 'Cetak')}
                         </Button>
                     </div>
@@ -345,9 +356,9 @@ export default function VehicleLoanDetailPage() {
                 {data && (
                     <>
                         <div className="grid gap-4 lg:grid-cols-3">
-                            <div className="space-y-4 lg:col-span-2">
-                                <Card>
-                                    <CardHeader className="pb-3">
+                            <div className="min-w-0 space-y-4 lg:col-span-2">
+                                <Card className="gap-4 py-5">
+                                    <CardHeader className="pb-0">
                                         <CardTitle className="text-base">
                                             {tPage(
                                                 'detail_page.section_borrower',
@@ -409,8 +420,8 @@ export default function VehicleLoanDetailPage() {
                                     </CardContent>
                                 </Card>
 
-                                <Card>
-                                    <CardHeader className="pb-3">
+                                <Card className="gap-4 py-5">
+                                    <CardHeader className="pb-0">
                                         <CardTitle className="text-base">
                                             {tPage(
                                                 'detail_page.section_vehicle',
@@ -495,9 +506,9 @@ export default function VehicleLoanDetailPage() {
                                 </Card>
                             </div>
 
-                            <div className="space-y-4 lg:sticky lg:top-4 lg:self-start">
-                                <Card>
-                                    <CardHeader className="pb-3">
+                            <div className="min-w-0 space-y-4 lg:sticky lg:top-4 lg:self-start">
+                                <Card className="gap-4 py-5">
+                                    <CardHeader className="pb-0">
                                         <CardTitle className="text-base">
                                             {tPage(
                                                 'detail_page.section_status',
@@ -548,7 +559,7 @@ export default function VehicleLoanDetailPage() {
                                         </dl>
                                         {action && (
                                             <Button
-                                                className="w-full print:hidden"
+                                                className="w-full max-md:min-h-11 print:hidden"
                                                 asChild
                                             >
                                                 <Link to={action.to}>
@@ -559,8 +570,8 @@ export default function VehicleLoanDetailPage() {
                                     </CardContent>
                                 </Card>
 
-                                <Card>
-                                    <CardHeader className="pb-3">
+                                <Card className="gap-4 py-5">
+                                    <CardHeader className="pb-0">
                                         <CardTitle className="text-base">
                                             {tPage(
                                                 'detail_page.approval_heading',
@@ -588,7 +599,7 @@ export default function VehicleLoanDetailPage() {
                                                         >
                                                             {step.step_order}
                                                         </span>
-                                                        <div className="space-y-1">
+                                                        <div className="min-w-0 space-y-1">
                                                             {step.step_name && (
                                                                 <p className="text-sm font-medium">
                                                                     {
@@ -638,8 +649,8 @@ export default function VehicleLoanDetailPage() {
                                     </CardContent>
                                 </Card>
 
-                                <Card>
-                                    <CardHeader className="pb-3">
+                                <Card className="gap-4 py-5">
+                                    <CardHeader className="pb-0">
                                         <CardTitle className="text-base">
                                             {tPage(
                                                 'detail_page.activity_heading',

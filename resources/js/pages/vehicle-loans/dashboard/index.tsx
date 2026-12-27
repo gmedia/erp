@@ -170,6 +170,7 @@ export default function VehicleLoanDashboardPage() {
                             </p>
                             <Button
                                 variant="outline"
+                                className="max-md:min-h-11"
                                 onClick={() => void refetch()}
                                 disabled={isFetching}
                             >
@@ -217,10 +218,13 @@ export default function VehicleLoanDashboardPage() {
                         {statusCards.map((card) => {
                             const Icon = card.icon;
                             return (
-                                <Card key={card.label}>
-                                    <CardContent className="flex items-center gap-3 pt-5">
+                                <Card
+                                    key={card.label}
+                                    className="max-md:gap-0 max-md:py-0"
+                                >
+                                    <CardContent className="flex items-center gap-3 pt-5 max-md:gap-2 max-md:p-3">
                                         <span
-                                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${card.tone}`}
+                                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg max-md:h-9 max-md:w-9 ${card.tone}`}
                                         >
                                             <Icon className="size-5" />
                                         </span>
@@ -298,13 +302,18 @@ export default function VehicleLoanDashboardPage() {
                                 'Permintaan Terbaru',
                             )}
                         </h2>
-                        <Button variant="outline" size="sm" asChild>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            className="max-md:min-h-11"
+                            asChild
+                        >
                             <Link to="/vehicle-loans/security">
                                 {tPage('dashboard.view_queue', 'Lihat Antrean')}
                             </Link>
                         </Button>
                     </div>
-                    <Card>
+                    <Card className="max-md:py-2">
                         <CardContent className="divide-y py-0">
                             {recentLoans.length === 0 ? (
                                 <p className="py-8 text-center text-sm text-muted-foreground">
@@ -322,7 +331,7 @@ export default function VehicleLoanDashboardPage() {
                                         <div className="min-w-0 flex-1">
                                             <Link
                                                 to={`/vehicle-loans/${loan.ulid}`}
-                                                className="text-sm font-medium hover:underline"
+                                                className="relative text-sm font-medium hover:underline max-md:-my-3 max-md:inline-block max-md:py-3"
                                             >
                                                 {loan.code}
                                             </Link>

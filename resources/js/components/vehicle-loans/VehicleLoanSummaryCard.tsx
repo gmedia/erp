@@ -21,7 +21,7 @@ export function VehicleLoanSummaryCard({ loan }: VehicleLoanSummaryCardProps) {
     const tPage = useVehicleLoanPageText();
 
     return (
-        <div className="space-y-1 rounded-lg border bg-muted/30 p-3 text-sm">
+        <div className="space-y-1 rounded-lg bg-secondary p-3 text-sm break-words">
             <p className="font-medium">{loan.code}</p>
             <p>
                 {tPage('detail.requester', 'Peminjam')}:{' '}

@@ -2,7 +2,9 @@ import { expect, test } from '@playwright/test';
 
 test.use({ locale: 'id-ID' });
 
-test('profil aset menampilkan QR URL web dan QR deep link', async ({ page }) => {
+test('profil aset menampilkan QR URL web dan QR deep link', async ({
+    page,
+}) => {
     await page.addInitScript(() => localStorage.setItem('app_locale', 'id'));
     await page.goto('/assets');
     const adminToken = await page.evaluate(() =>
@@ -25,6 +27,16 @@ test('profil aset menampilkan QR URL web dan QR deep link', async ({ page }) => 
     };
     const asset = list.data.find((a) => a.asset_code === 'FA-000007');
     expect(asset, 'aset FA-000007 hasil seed harus ada').toBeTruthy();
+
+    // Server hanya mengisi deep link bila CAPACITOR_APP_ID dikonfigurasi.
+    await page.route(`**/api/assets/${asset!.ulid}/profile`, async (route) => {
+        const response = await route.fetch();
+        const body = (await response.json()) as {
+            asset: { data: { qrcode_deep_link: string | null } };
+        };
+        body.asset.data.qrcode_deep_link = `perusahaan.contoh://assets/${asset!.ulid}`;
+        await route.fulfill({ response, json: body });
+    });
 
     const profileResponse = page.waitForResponse(
         (response) =>

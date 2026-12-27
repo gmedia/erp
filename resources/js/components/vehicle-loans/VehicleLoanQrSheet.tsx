@@ -1,6 +1,8 @@
+import { PageBanner } from '@/components/common/PageBanner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { deepLink, webUrl } from '@/lib/qr-links';
+import { isLoopbackHttpUrl } from '@/lib/vehicle-loan-qr';
 import { Printer } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useVehicleLoanMobileConfig } from './useVehicleLoanMobileConfig';
@@ -35,6 +37,8 @@ function QrTile({
     value,
     unavailableText,
 }: Readonly<{ label: string; value: string; unavailableText: string }>) {
+    // The tile stays white in both themes for scanner contrast, so its text
+    // cannot use theme tokens: they turn near-white in dark mode.
     return (
         <div className="flex flex-col items-center gap-2 rounded-md border bg-white p-3 text-center">
             {value ? (
@@ -43,15 +47,16 @@ function QrTile({
                     size={128}
                     level="M"
                     aria-label={label}
+                    className="h-auto max-w-full"
                 />
             ) : (
-                <span className="flex h-32 w-32 items-center justify-center text-xs text-muted-foreground">
+                <span className="flex h-32 w-32 items-center justify-center text-xs text-black/60">
                     {unavailableText}
                 </span>
             )}
-            <p className="text-sm font-medium text-foreground">{label}</p>
+            <p className="text-sm font-medium text-black">{label}</p>
             <p
-                className="max-w-full font-mono text-[10px] break-words text-muted-foreground"
+                className="max-w-full font-mono text-[10px] break-words text-black/60"
                 title={value}
             >
                 {splitUrlAtSeparators(value)}
@@ -85,6 +90,26 @@ export function VehicleLoanQrSheet() {
 
     return (
         <div className="space-y-4">
+            {isLoopbackHttpUrl(data.public_base_url) && (
+                <div
+                    data-testid="vehicle-qr-localhost-warning"
+                    className="print:hidden"
+                >
+                    <PageBanner
+                        tone="warning"
+                        title={tPage(
+                            'qr_localhost_warning_title',
+                            'QR web mengarah ke localhost',
+                        )}
+                    >
+                        {tPage(
+                            'qr_localhost_warning',
+                            'QR web hasil cetak akan mengarah ke localhost sehingga tidak bisa dibuka dengan memindai dari ponsel lain. Isi FRONTEND_URL (atau APP_URL) dengan alamat publik, lalu cetak ulang.',
+                        )}
+                    </PageBanner>
+                </div>
+            )}
+
             <div className="flex items-center justify-between gap-3 print:hidden">
                 {schemeMissing ? (
                     <p className="text-sm text-muted-foreground">
@@ -99,6 +124,7 @@ export function VehicleLoanQrSheet() {
                 <Button
                     type="button"
                     variant="outline"
+                    className="min-h-11"
                     onClick={() => window.print()}
                 >
                     <Printer className="h-4 w-4" />

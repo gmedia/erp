@@ -7,9 +7,10 @@ import {
     type ChunkedUploadResult,
 } from '@/hooks/useChunkedUpload';
 import { takePhoto } from '@/lib/camera';
+import { cn } from '@/lib/utils';
 import { Capacitor } from '@capacitor/core';
 import type { AxiosInstance } from 'axios';
-import { Camera, Images, Paperclip } from 'lucide-react';
+import { Camera, CheckCircle2, Images, Paperclip } from 'lucide-react';
 import { memo, useRef, useState, type ChangeEvent } from 'react';
 
 type CameraFailure = 'denied' | 'cancelled' | 'failed';
@@ -62,6 +63,10 @@ export interface ChunkedFileInputProps {
     disabled?: boolean;
     capture?: boolean;
     id?: string;
+    /** Kelas tambahan untuk semua tombol aksi (mis. `min-h-11` untuk target sentuh). */
+    buttonClassName?: string;
+    /** Ikon kamera pada tombol pilih berkas, untuk unggahan yang berupa foto. */
+    preferCameraIcon?: boolean;
 }
 
 /** Sinkron dengan `uploads.chunk_size` (1 MB). */
@@ -85,7 +90,10 @@ export const ChunkedFileInput = memo<ChunkedFileInputProps>(
         disabled = false,
         capture = false,
         id,
+        buttonClassName,
+        preferCameraIcon = false,
     }) {
+        const ChooseIcon = preferCameraIcon ? Camera : Paperclip;
         const { t } = useTranslation();
         const inputRef = useRef<HTMLInputElement>(null);
         const [tooLarge, setTooLarge] = useState(false);
@@ -205,6 +213,7 @@ export const ChunkedFileInput = memo<ChunkedFileInputProps>(
                                 id={id}
                                 type="button"
                                 variant="outline"
+                                className={buttonClassName}
                                 disabled={disabled || isBusy || capturing}
                                 onClick={() => void handleTakePhoto()}
                             >
@@ -217,6 +226,7 @@ export const ChunkedFileInput = memo<ChunkedFileInputProps>(
                             <Button
                                 type="button"
                                 variant="ghost"
+                                className={buttonClassName}
                                 disabled={disabled || isBusy || capturing}
                                 onClick={() => inputRef.current?.click()}
                             >
@@ -228,10 +238,11 @@ export const ChunkedFileInput = memo<ChunkedFileInputProps>(
                         <Button
                             type="button"
                             variant="outline"
+                            className={buttonClassName}
                             disabled={disabled || isBusy}
                             onClick={() => inputRef.current?.click()}
                         >
-                            <Paperclip className="size-4" aria-hidden="true" />
+                            <ChooseIcon className="size-4" aria-hidden="true" />
                             {buttonLabel ?? t('chunkedUpload.choose')}
                         </Button>
                     )}
@@ -279,6 +290,7 @@ export const ChunkedFileInput = memo<ChunkedFileInputProps>(
                                 type="button"
                                 variant="ghost"
                                 size="sm"
+                                className={buttonClassName}
                                 onClick={handleCancel}
                             >
                                 {t('chunkedUpload.cancel')}
@@ -288,14 +300,19 @@ export const ChunkedFileInput = memo<ChunkedFileInputProps>(
                 )}
 
                 {hasToken && (
-                    <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                        <span>
+                    <div className="flex items-center gap-2 rounded-md bg-secondary py-1 pr-1 pl-3 text-sm text-foreground">
+                        <CheckCircle2
+                            className="size-4 shrink-0 text-success"
+                            aria-hidden="true"
+                        />
+                        <span className="min-w-0 flex-1 wrap-anywhere">
                             {t('chunkedUpload.ready', { name: value.fileName })}
                         </span>
                         <Button
                             type="button"
                             variant="ghost"
                             size="sm"
+                            className={cn('shrink-0', buttonClassName)}
                             onClick={handleClear}
                             disabled={disabled}
                         >

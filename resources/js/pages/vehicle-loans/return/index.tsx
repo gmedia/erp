@@ -191,8 +191,8 @@ export default function VehicleLoanReturnPage() {
                     )}
                 />
 
-                <Card>
-                    <CardHeader className="pb-3">
+                <Card className="gap-4 py-5">
+                    <CardHeader className="pb-0">
                         <CardTitle className="text-base">
                             {tPage('return.data_heading', 'Data Pengembalian')}
                         </CardTitle>
@@ -221,7 +221,10 @@ export default function VehicleLoanReturnPage() {
                                 onValueChange={setPickupId}
                                 disabled={!pickups.length}
                             >
-                                <SelectTrigger id="pickup">
+                                <SelectTrigger
+                                    id="pickup"
+                                    className="h-11 sm:h-8"
+                                >
                                     <SelectValue
                                         placeholder={
                                             loaded && !pickups.length
@@ -267,8 +270,8 @@ export default function VehicleLoanReturnPage() {
                     </CardContent>
                 </Card>
 
-                <Card>
-                    <CardHeader className="pb-3">
+                <Card className="gap-4 py-5">
+                    <CardHeader className="pb-0">
                         <CardTitle className="text-base">
                             {tPage(
                                 'return.evidence_heading',
@@ -301,6 +304,8 @@ export default function VehicleLoanReturnPage() {
                                     { mb: String(photoMaxMb) },
                                 )}
                                 capture
+                                preferCameraIcon
+                                buttonClassName="min-h-11"
                             />
                         </div>
                         <div className="grid gap-2">
@@ -327,6 +332,8 @@ export default function VehicleLoanReturnPage() {
                                     { mb: String(photoMaxMb) },
                                 )}
                                 capture
+                                preferCameraIcon
+                                buttonClassName="min-h-11"
                             />
                         </div>
                         <div className="grid gap-2">
@@ -348,7 +355,7 @@ export default function VehicleLoanReturnPage() {
                                     onChange={(e) =>
                                         setOdometerEnd(e.target.value)
                                     }
-                                    className="pr-10"
+                                    className="h-11 pr-10 sm:h-8"
                                 />
                                 <span className="absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
                                     {tPage('return.odometer_unit', 'km')}
@@ -363,7 +370,10 @@ export default function VehicleLoanReturnPage() {
                                     setIncident(checked === true)
                                 }
                             />
-                            <Label htmlFor="incident" className="font-normal">
+                            <Label
+                                htmlFor="incident"
+                                className="flex min-h-11 flex-1 items-center font-normal"
+                            >
                                 {tPage(
                                     'return.incident_label',
                                     'Ada insiden selama peminjaman',

@@ -169,7 +169,7 @@ class VehicleLoanController extends Controller
     {
         return response()->json([
             'public_base_url' => config('vehicle_loan.public_base_url'),
-            'deep_link_scheme' => (string) config('vehicle_loan.deep_link_scheme'),
+            'deep_link_scheme' => trim((string) config('vehicle_loan.deep_link_scheme')) ?: null,
             'deep_link_paths' => config('vehicle_loan.deep_link_paths'),
             'web_paths' => config('vehicle_loan.qr_paths'),
             'qr_paths' => config('vehicle_loan.qr_paths'),

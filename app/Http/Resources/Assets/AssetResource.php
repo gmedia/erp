@@ -20,11 +20,15 @@ class AssetResource extends JsonResource
 
     public function toArray($request): array
     {
+        $deepLinkScheme = trim((string) config('vehicle_loan.deep_link_scheme'));
+
         $data = [
             'id' => $this->resource->id,
             'ulid' => $this->resource->ulid,
             'qrcode_url' => config('app.endpoint') . '/assets/' . $this->resource->ulid,
-            'qrcode_deep_link' => config('vehicle_loan.deep_link_scheme') . '://assets/' . $this->resource->ulid,
+            'qrcode_deep_link' => $deepLinkScheme !== ''
+                ? $deepLinkScheme . '://assets/' . $this->resource->ulid
+                : null,
             'asset_code' => $this->resource->asset_code,
             'name' => $this->resource->name,
             'asset_category_id' => $this->resource->asset_category_id,
