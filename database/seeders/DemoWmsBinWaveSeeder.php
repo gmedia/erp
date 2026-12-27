@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\Customer;
+use App\Models\CustomerCategory;
 use App\Models\DeliveryOrder;
 use App\Models\DeliveryOrderItem;
 use App\Models\FiscalYear;
@@ -47,6 +48,11 @@ class DemoWmsBinWaveSeeder extends Seeder
     private const WAREHOUSE_NAME = 'Gudang Distribusi Bandung';
 
     private const BRANCH_NAME = 'Cabang Bandung';
+
+    private const CUSTOMER_EMAIL = 'pelanggan.gudang@example.com';
+
+    /** Nama kategori resmi dari CustomerCategorySeeder. */
+    private const CUSTOMER_CATEGORY = 'Reseller';
 
     public function run(): void
     {
@@ -463,25 +469,8 @@ class DemoWmsBinWaveSeeder extends Seeder
             return [$existing, $existing->items()->orderBy('id')->get()->all()];
         }
 
-        $fiscalYear = FiscalYear::query()
-            ->where('start_date', '<=', Carbon::today()->toDateString())
-            ->where('end_date', '>=', Carbon::today()->toDateString())
-            ->first()
-            ?? FiscalYear::factory()->create();
-
-        $customer = Customer::query()
-            ->where('branch_id', $branch->id)
-            ->where('status', 'active')
-            ->orderBy('id')
-            ->first()
-            ?? Customer::factory()->create([
-                'email' => 'pelanggan.gudang@example.com',
-                'name' => 'Toko Sinar Jaya',
-                'phone' => '0812-3456-7890',
-                'address' => 'Jl. Soekarno-Hatta No. 120, Bandung',
-                'branch_id' => $branch->id,
-                'status' => 'active',
-            ]);
+        $fiscalYear = $this->fiscalYear();
+        $customer = $this->customer($company, $branch);
 
         $revenueAccountId = Account::query()
             ->where('coa_version_id', DemoCalendar::currentCoaVersionId())
@@ -584,6 +573,56 @@ class DemoWmsBinWaveSeeder extends Seeder
         }
 
         return [$delivery, $items];
+    }
+
+    private function fiscalYear(): FiscalYear
+    {
+        $today = Carbon::today();
+
+        return FiscalYear::query()
+            ->where('start_date', '<=', $today->toDateString())
+            ->where('end_date', '>=', $today->toDateString())
+            ->first()
+            ?? FiscalYear::query()->firstOrCreate(
+                ['name' => (string) $today->year],
+                [
+                    'start_date' => $today->copy()->startOfYear()->toDateString(),
+                    'end_date' => $today->copy()->endOfYear()->toDateString(),
+                    'status' => 'open',
+                ],
+            );
+    }
+
+    /**
+     * Pelanggan aktif cabang demo. Cadangannya dikunci pada email per perusahaan (kunci unik tabel),
+     * sehingga pelanggan yang pindah cabang atau nonaktif dipakai ulang, bukan dibuat ganda.
+     */
+    private function customer(Company $company, Branch $branch): Customer
+    {
+        $existing = Customer::query()
+            ->where('branch_id', $branch->id)
+            ->where('status', 'active')
+            ->orderBy('id')
+            ->first();
+
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        $customer = Customer::query()->firstOrNew(
+            ['email' => self::CUSTOMER_EMAIL, 'company_id' => $company->id],
+            [
+                'name' => 'Toko Sinar Jaya',
+                'phone' => '0812-3456-7890',
+                'address' => 'Jl. Soekarno-Hatta No. 120, Bandung',
+            ],
+        );
+        $customer->category_id ??= CustomerCategory::query()->firstOrCreate(['name' => self::CUSTOMER_CATEGORY])->id;
+
+        // Pesanan mewajibkan pelanggan aktif di cabang yang sama.
+        $customer->fill(['branch_id' => $branch->id, 'status' => 'active'])->save();
+
+        return $customer;
     }
 
     private function wave(

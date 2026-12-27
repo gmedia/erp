@@ -20,7 +20,7 @@ class CustomerCategoryFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => $this->faker->unique()->word() . ' ' . $this->faker->word(),
+            'name' => 'Kategori ' . $this->faker->unique()->numberBetween(10000, 999999),
         ];
     }
 }
