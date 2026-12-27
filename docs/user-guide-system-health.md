@@ -166,3 +166,13 @@ mengandalkan webhook kesehatan sistem sebagai satu-satunya alarm ketersediaan.
 ## Versi aplikasi
 
 Bagian versi menampilkan versi aplikasi, PHP, dan Laravel yang sedang berjalan. Informasi ini membantu saat melaporkan masalah ke tim pengembang.
+
+## Metrik Sumber Daya
+
+Panel **Metrik** di bawah kartu kesiapan dan komponen menampilkan ringkasan sumber daya untuk pengguna berizin `system_health`:
+
+- **KPI utama**: thread database yang sedang berjalan / terhubung dibanding batas maksimum koneksi, rasio hit *buffer pool* InnoDB, total pekerjaan antrean yang menunggu beserta jumlah `failed_jobs`, dan persentase pemakaian disk penyimpanan.
+- **Detail basis data**: ukuran database, *row lock waits*, *slow queries*, dan lima tabel terbesar (nama tabel dan ukuran).
+- **Antrean, cache, PHP, disk, dan backup**: jumlah pekerjaan tertunda per antrean (`default`, `high`, `assistant`), memori dan *evicted keys* cache bila memakai Redis/Valkey (ditampilkan sebagai `-` bila backend cache bukan Redis/Valkey), versi PHP, batas memori, OPcache, ruang disk kosong/total, serta jumlah dan umur arsip backup terbaru.
+
+Data metrik diambil dari API `GET /api/system-health/metrics` yang hanya membutuhkan izin `system_health`, di-cache singkat selama 20 detik di server, dan disegarkan otomatis tiap 30 detik atau lewat tombol **Muat ulang metrik**. Halaman ini tidak mengirim alamat IP internal maupun path folder server ke peramban. Angka `-` berarti sumber metrik tersebut sedang tidak tersedia, bukan nol.

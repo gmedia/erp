@@ -377,4 +377,40 @@ test.describe('System Health', () => {
             ),
         ).toBeVisible();
     });
+
+    test('metrics panel loads metrics and stays within 390px viewport', async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.addInitScript(() => {
+            localStorage.setItem('app_locale', 'id');
+        });
+        await login(page, HEALTH_VIEWER_EMAIL, HEALTH_FIXTURE_PASSWORD);
+
+        const healthPromise = waitForSystemHealthResponse(page, 'GET');
+        const metricsPromise = page.waitForResponse(
+            (response) =>
+                response.url().endsWith('/api/system-health/metrics') &&
+                response.request().method() === 'GET',
+            { timeout: 30000 },
+        );
+        await page.goto('/system-health');
+        await expectResponseOk(await healthPromise);
+        await expectResponseOk(await metricsPromise);
+
+        const panel = page.getByTestId('system-health-metrics-panel');
+        await expect(panel).toBeVisible();
+        await expect(
+            panel.getByTestId('system-health-metric-card').first(),
+        ).toBeVisible();
+
+        const docOverflow = await page.evaluate(
+            () => document.documentElement.scrollWidth - window.innerWidth,
+        );
+        expect(docOverflow).toBeLessThanOrEqual(1);
+        const panelOverflow = await panel.evaluate(
+            (el) => el.scrollWidth - el.clientWidth,
+        );
+        expect(panelOverflow).toBeLessThanOrEqual(1);
+    });
 });

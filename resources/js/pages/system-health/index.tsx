@@ -4,6 +4,7 @@ import {
     type PageBannerTone,
 } from '@/components/common/PageBanner';
 import GoLiveReadinessCard from '@/components/system-health/GoLiveReadinessCard';
+import SystemHealthMetricsPanel from '@/components/system-health/SystemHealthMetricsPanel';
 import { useGoLiveReadiness } from '@/components/system-health/useGoLiveReadiness';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -578,6 +579,8 @@ export default function SystemHealthPage() {
                             </p>
                         </CardContent>
                     </Card>
+
+                    <SystemHealthMetricsPanel />
 
                     <TelemetryStatusCard />
 
