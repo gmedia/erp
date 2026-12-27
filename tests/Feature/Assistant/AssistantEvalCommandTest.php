@@ -15,6 +15,7 @@ use App\Services\Assistant\Evaluation\GoldenSetOrchestratorRunner;
 use App\Services\Assistant\Evaluation\GoldenSetOutcome;
 use App\Services\Assistant\Llm\FakeLlmClient;
 use App\Services\Assistant\Llm\LlmClient;
+use App\Services\Assistant\Tools\MyPendingApprovalsTool;
 use App\Services\Assistant\Tools\ToolRegistry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -703,6 +704,29 @@ test('fixture seeder melewati kunci seed yang tidak didukung', function () {
 
     expect($applied)->toBe([])
         ->and(evalSeedCounts()['customer_invoices'])->toBe($before);
+});
+
+test('fixture pending_approvals wujudkan antrean nyata milik user sandbox dan rollback bersih', function () {
+    $case = makeEvalCase([
+        'userProfile' => array_merge(evalBranchProfile(), ['has_employment' => true]),
+        'seed' => ['pending_approvals' => 2, 'employee' => 'Budi Santoso'],
+    ]);
+
+    $beforeApprovals = DB::table('approval_request_steps')->count();
+
+    DB::beginTransaction();
+    try {
+        $user = app(GoldenSetOrchestratorRunner::class)->sandboxUser($case);
+        $applied = app(GoldenSetFixtureSeeder::class)->apply($case->seed, $case->userProfile, $user);
+        $result = app(MyPendingApprovalsTool::class)->invoke($user, []);
+    } finally {
+        DB::rollBack();
+    }
+
+    expect($applied)->toBe(['pending_approvals'])
+        ->and($result->rowCount)->toBe(2)
+        ->and($result->data['approvals'])->toHaveCount(2)
+        ->and(DB::table('approval_request_steps')->count())->toBe($beforeApprovals);
 });
 
 /**
