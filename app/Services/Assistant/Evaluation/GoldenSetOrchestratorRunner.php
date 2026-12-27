@@ -27,8 +27,8 @@ use Throwable;
  * Runner evaluasi nyata untuk `assistant:eval --provider=configured` (#941).
  *
  * Setiap kasus dijalankan lewat AssistantOrchestrator yang sebenarnya (LlmClient +
- * ToolRegistry aktif). Seluruh efek samping DB dibungkus transaksi yang selalu
- * di-rollback, dan buffer/lock cache dibersihkan di finally, sehingga evaluasi
+ * ToolRegistry aktif). Seluruh efek samping DB (termasuk data `seed` kasus) dibungkus
+ * transaksi yang selalu di-rollback, dan buffer/lock cache dibersihkan di finally, sehingga evaluasi
  * tidak meninggalkan satu baris data pun.
  */
 class GoldenSetOrchestratorRunner
@@ -71,6 +71,10 @@ class GoldenSetOrchestratorRunner
         try {
             $user = $this->sandboxUser($case);
 
+            if ($case->seed !== []) {
+                app(GoldenSetFixtureSeeder::class)->apply($case->seed, $case->userProfile);
+            }
+
             $conversation = AssistantConversation::query()->create([
                 'ulid' => (string) Str::ulid(),
                 'user_id' => $user->id,
@@ -109,6 +113,7 @@ class GoldenSetOrchestratorRunner
                 toolCalls: $recorder->recordedCalls(),
                 answer: (string) $finished->content,
                 refused: $this->isRefusal($finished),
+                toolCallStatuses: $recorder->recordedCallStatuses(),
             );
         } catch (Throwable) {
             // Kegagalan tak terduga dinilai sebagai tidak menjawab: tidak ada tool, tidak ada fakta.
