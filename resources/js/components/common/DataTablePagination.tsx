@@ -60,7 +60,9 @@ export function DataTablePagination({
             <PaginationControls
                 pagination={pagination}
                 onPageChange={onPageChange}
-                onPageSizeChange={(perPage) => onPageSizeChange(Number(perPage))}
+                onPageSizeChange={(perPage) =>
+                    onPageSizeChange(Number(perPage))
+                }
                 renderPageNumbers={renderPageNumbers}
                 disabled={disabled}
             />
