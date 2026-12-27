@@ -67,27 +67,35 @@ trait InteractsWithStockSnapshotQuery
 
     /**
      * Latest movement per (product, warehouse) by (moved_at, id) — the same
-     * ordering the movement ledger and balance chain use. Using MAX(id) alone
-     * picks the wrong row when documents are posted out of chronological
-     * order (W7-04).
-     *
-     * Memakai window ROW_NUMBER di derived table (dievaluasi sekali per batch)
-     * alih-alih anti-join NOT EXISTS yang berkorelasi per baris stock_movements.
+     * ordering the movement ledger and balance chain use (W7-04). Baris pertama
+     * urutan (moved_at DESC, id DESC) identik dengan id maksimum di antara baris
+     * yang bertanggal max(moved_at): memakai MAX(moved_at) via indeks
+     * (product_id, warehouse_id, moved_at) tanpa window sort atas seluruh tabel.
      *
      * @return Builder<StockMovement>
      */
     protected function latestStockMovementIdsQuery(): Builder
     {
-        $ranked = DB::table('stock_movements')
+        $latestDates = DB::table('stock_movements')
             ->select([
-                'id',
-                DB::raw('ROW_NUMBER() OVER (PARTITION BY product_id, warehouse_id ORDER BY moved_at DESC, id DESC) as rn'),
-            ]);
+                'product_id',
+                'warehouse_id',
+                DB::raw('MAX(moved_at) as max_moved_at'),
+            ])
+            ->groupBy('product_id', 'warehouse_id');
+
+        $latestIds = DB::table('stock_movements as sm')
+            ->joinSub($latestDates, 'latest_dates', function ($join): void {
+                $join->on('latest_dates.product_id', '=', 'sm.product_id')
+                    ->on('latest_dates.warehouse_id', '=', 'sm.warehouse_id')
+                    ->on('latest_dates.max_moved_at', '=', 'sm.moved_at');
+            })
+            ->select('sm.product_id', 'sm.warehouse_id', DB::raw('MAX(sm.id) as id'))
+            ->groupBy('sm.product_id', 'sm.warehouse_id');
 
         return $this->stockMovementModelClass()::query()
-            ->fromSub($ranked, 'ranked')
-            ->select('id')
-            ->where('rn', 1);
+            ->fromSub($latestIds, 'latest_movements')
+            ->select('latest_movements.id');
     }
 
     protected function applyStockSnapshotFilters(Request $request, Builder $query): void

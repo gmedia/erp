@@ -762,3 +762,81 @@ test('monthly trends SQL aggregation matches legacy month bucketing for July fis
     expect($service->getMonthlyTrends($fy->id, $branch->id, $companyId, 'STATUTORY'))
         ->toBe($referenceTrends($fy->id, $branch->id, $companyId, 'STATUTORY'));
 });
+
+test('dashboard memo scope refreshes figures between sequential requests', function () {
+    Sanctum::actingAs(createTestUserWithPermissions(['financial_dashboard']), ['*']);
+
+    $fiscalYear = FiscalYear::factory()->create(['status' => 'open']);
+    $coaVersion = CoaVersion::factory()->create([
+        'fiscal_year_id' => $fiscalYear->id,
+        'status' => 'active',
+    ]);
+    $revenueAccount = Account::factory()->create([
+        'coa_version_id' => $coaVersion->id,
+        'type' => 'revenue',
+        'normal_balance' => 'credit',
+        'level' => 1,
+        'parent_id' => null,
+    ]);
+
+    $makeEntry = function (float $amount) use ($fiscalYear, $revenueAccount): void {
+        $journalEntry = JournalEntry::factory()->create([
+            'fiscal_year_id' => $fiscalYear->id,
+            'status' => 'posted',
+        ]);
+        JournalEntryLine::factory()->create([
+            'journal_entry_id' => $journalEntry->id,
+            'account_id' => $revenueAccount->id,
+            'debit' => 0,
+            'credit' => $amount,
+        ]);
+    };
+
+    $makeEntry(500000);
+    $first = getJson("/api/financial-dashboard?fiscal_year_id={$fiscalYear->id}")->assertOk();
+    expect((float) $first->json('kpis.revenue.value'))->toBe(500000.0);
+
+    $makeEntry(250000);
+    $second = getJson("/api/financial-dashboard?fiscal_year_id={$fiscalYear->id}")->assertOk();
+    expect((float) $second->json('kpis.revenue.value'))->toBe(750000.0);
+});
+
+test('financial report service memo cache never persists outside active scope', function () {
+    $fiscalYear = FiscalYear::factory()->create(['status' => 'open']);
+    $coaVersion = CoaVersion::factory()->create([
+        'fiscal_year_id' => $fiscalYear->id,
+        'status' => 'active',
+    ]);
+    $revenueAccount = Account::factory()->create([
+        'coa_version_id' => $coaVersion->id,
+        'type' => 'revenue',
+        'normal_balance' => 'credit',
+        'level' => 1,
+        'parent_id' => null,
+    ]);
+
+    /** @var FinancialReportService $service */
+    $service = app(FinancialReportService::class);
+
+    $service->beginPostedSumsMemoScope();
+    try {
+        $service->getIncomeStatement($fiscalYear->id, companyId: $revenueAccount->company_id);
+    } finally {
+        $service->endPostedSumsMemoScope();
+        $service->endPostedSumsMemoScope();
+    }
+
+    $journalEntry = JournalEntry::factory()->create([
+        'fiscal_year_id' => $fiscalYear->id,
+        'status' => 'posted',
+    ]);
+    JournalEntryLine::factory()->create([
+        'journal_entry_id' => $journalEntry->id,
+        'account_id' => $revenueAccount->id,
+        'debit' => 0,
+        'credit' => 123456,
+    ]);
+
+    $report = $service->getIncomeStatement($fiscalYear->id, companyId: $revenueAccount->company_id);
+    expect(round((float) ($report['totals']['revenue'] ?? 0), 2))->toBe(123456.0);
+});

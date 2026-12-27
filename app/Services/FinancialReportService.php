@@ -20,6 +20,36 @@ use stdClass;
 class FinancialReportService
 {
     /**
+     * Memo koleksi akun ber-saldo hanya untuk satu batch action (mis. financial dashboard).
+     * Bukan properti static dan selalu dibersihkan lewat endPostedSumsMemoScope() di finally.
+     *
+     * @var array<string, Collection<int, Account>>
+     */
+    private array $postedSumsMemo = [];
+
+    private int $postedSumsMemoDepth = 0;
+
+    public function beginPostedSumsMemoScope(): void
+    {
+        if ($this->postedSumsMemoDepth === 0) {
+            $this->postedSumsMemo = [];
+        }
+
+        $this->postedSumsMemoDepth++;
+    }
+
+    public function endPostedSumsMemoScope(): void
+    {
+        if ($this->postedSumsMemoDepth > 0) {
+            $this->postedSumsMemoDepth--;
+        }
+
+        if ($this->postedSumsMemoDepth === 0) {
+            $this->postedSumsMemo = [];
+        }
+    }
+
+    /**
      * Get Trial Balance Report
      */
     public function getTrialBalance(int $fiscalYearId, ?int $branchId = null, ?int $companyId = null, string $bookCode = 'STATUTORY'): array
@@ -81,7 +111,14 @@ class FinancialReportService
             return [];
         }
 
-        $accounts = $this->accountsWithPostedSums($coaVersion->id, $fiscalYearId, $branchId, null, false, true, $companyId, $bookCode)
+        $cashIds = Account::query()
+            ->where('coa_version_id', $coaVersion->id)
+            ->where('is_cash_flow', true)
+            ->pluck('id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+
+        $accounts = $this->accountsWithPostedSums($coaVersion->id, $fiscalYearId, $branchId, null, false, true, $companyId, $bookCode, $cashIds)
             ->where('is_cash_flow', true)
             ->orderBy('code')
             ->get();
@@ -376,9 +413,7 @@ class FinancialReportService
         // Design doc says: "Sistem akan mencoba mencocokkan akun berdasarkan kolom code."
 
         /** @var Collection<int, Account> $allAccounts */
-        $allAccounts = $this->accountsWithPostedSums($coaVersion->id, $fiscalYearId, $branchId, companyId: $companyId, bookCode: $bookCode)
-            ->orderBy('code')
-            ->get();
+        $allAccounts = $this->loadAccountsWithPostedSums($coaVersion->id, $fiscalYearId, $branchId, companyId: $companyId, bookCode: $bookCode);
 
         // Current-year earnings are derived from the same aggregate query, so
         // revenue/expense balances are not fetched a second time.
@@ -454,20 +489,39 @@ class FinancialReportService
 
         $departmentFilter = ['departmentId' => $departmentId, 'withoutDepartment' => $withoutDepartment];
 
-        /** @var Collection<int, Account> $accounts */
-        $accounts = $this->accountsWithPostedSums(
-            $coaVersion->id,
-            $fiscalYearId,
-            $branchId,
-            $departmentId,
-            $withoutDepartment,
-            false,
-            $companyId,
-            $bookCode,
-        )
-            ->whereIn('type', ['revenue', 'expense'])
-            ->orderBy('code')
-            ->get();
+        // Dalam batch dashboard tanpa filter cabang, neraca sudah memuat seluruh akun COA
+        // (termasuk revenue/expense); gunakan ulang koleksi itu di memori tanpa query agregat kedua.
+        // Di luar kondisi itu jalur SQL lama dipertahankan persis.
+        if ($this->postedSumsMemoDepth > 0 && $branchId === null && $departmentId === null && ! $withoutDepartment) {
+            $loadedAll = $this->loadAccountsWithPostedSums(
+                $coaVersion->id,
+                $fiscalYearId,
+                null,
+                null,
+                false,
+                false,
+                $companyId,
+                $bookCode,
+            );
+
+            /** @var Collection<int, Account> $accounts */
+            $accounts = $loadedAll->whereIn('type', ['revenue', 'expense'])->values();
+        } else {
+            /** @var Collection<int, Account> $accounts */
+            $accounts = $this->accountsWithPostedSums(
+                $coaVersion->id,
+                $fiscalYearId,
+                $branchId,
+                $departmentId,
+                $withoutDepartment,
+                false,
+                $companyId,
+                $bookCode,
+            )
+                ->whereIn('type', ['revenue', 'expense'])
+                ->orderBy('code')
+                ->get();
+        }
 
         ['comparisonBalanceByCurrentAccountId' => $comparisonBalanceByCurrentAccountId]
             = $this->prepareComparisonContext($accounts, $comparisonFiscalYearId, $branchId, $departmentFilter, $companyId, $bookCode);
@@ -873,7 +927,7 @@ class FinancialReportService
         // Fetch the comparison CoA once: the same rows feed the comparison
         // balance map, mapping sources, and comparison net income.
         /** @var Collection<int, Account> $comparisonAccounts */
-        $comparisonAccounts = $this->accountsWithPostedSums(
+        $comparisonAccounts = $this->loadAccountsWithPostedSums(
             $comparisonCoaVersion->id,
             $comparisonFiscalYearId,
             $branchId,
@@ -882,7 +936,8 @@ class FinancialReportService
             false,
             $companyId,
             $bookCode,
-        )->get();
+            false,
+        );
 
         return [
             'comparisonCoaVersion' => $comparisonCoaVersion,
@@ -1317,6 +1372,61 @@ class FinancialReportService
         return 'operating';
     }
 
+    /**
+     * @return Collection<int, Account>
+     */
+    private function loadAccountsWithPostedSums(
+        int $coaVersionId,
+        int $fiscalYearId,
+        ?int $branchId = null,
+        ?int $departmentId = null,
+        bool $withoutDepartment = false,
+        bool $excludeOpeningEntries = false,
+        ?int $companyId = null,
+        string $bookCode = 'STATUTORY',
+        bool $orderByCode = true,
+    ): Collection {
+        $key = implode('|', [
+            (string) $coaVersionId,
+            (string) $fiscalYearId,
+            (string) $branchId,
+            (string) $departmentId,
+            (string) (int) $withoutDepartment,
+            (string) (int) $excludeOpeningEntries,
+            (string) $companyId,
+            $bookCode,
+            (string) (int) $orderByCode,
+        ]);
+
+        if ($this->postedSumsMemoDepth > 0 && isset($this->postedSumsMemo[$key])) {
+            return clone $this->postedSumsMemo[$key];
+        }
+
+        $query = $this->accountsWithPostedSums(
+            $coaVersionId,
+            $fiscalYearId,
+            $branchId,
+            $departmentId,
+            $withoutDepartment,
+            $excludeOpeningEntries,
+            $companyId,
+            $bookCode,
+        );
+
+        if ($orderByCode) {
+            $query->orderBy('code');
+        }
+
+        /** @var Collection<int, Account> $rows */
+        $rows = $query->get();
+
+        if ($this->postedSumsMemoDepth > 0) {
+            $this->postedSumsMemo[$key] = $rows;
+        }
+
+        return clone $rows;
+    }
+
     private function accountsWithPostedSums(
         int $coaVersionId,
         int $fiscalYearId,
@@ -1326,6 +1436,7 @@ class FinancialReportService
         bool $excludeOpeningEntries = false,
         ?int $companyId = null,
         string $bookCode = 'STATUTORY',
+        ?array $onlyAccountIds = null,
     ): Builder {
         // Alias columns to posted_*_sum (NOT total_debit/total_credit): the Account
         // model defines getTotalDebitAttribute/getTotalCreditAttribute accessors that
@@ -1340,6 +1451,7 @@ class FinancialReportService
             ->when($departmentId !== null, fn ($q) => $q->where('journal_entry_lines.department_id', $departmentId))
             ->when($withoutDepartment, fn ($q) => $q->whereNull('journal_entry_lines.department_id'))
             ->when($excludeOpeningEntries, fn ($q) => $this->excludeOpeningBalanceEntries($q))
+            ->when($onlyAccountIds !== null, fn ($q) => $q->whereIn('journal_entry_lines.account_id', $onlyAccountIds ?: [0]))
             ->groupBy('journal_entry_lines.account_id')
             ->select('journal_entry_lines.account_id')
             ->selectRaw('SUM(journal_entry_lines.debit) as posted_debit_sum')
