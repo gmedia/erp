@@ -24,13 +24,8 @@ const API_URL = process.env.E2E_ANDROID_API_URL ?? '';
 const ADB_SERIAL = process.env.ANDROID_SERIAL ?? 'emulator-5554';
 const ADB_BIN =
     process.env.ADB_BIN ??
-    (process.env.ADMIN_HOME_OVERRIDE || process.env.ANDROID_HOME
-        ? join(
-              (process.env.ADMIN_HOME_OVERRIDE ||
-                  process.env.ANDROID_HOME) as string,
-              'platform-tools',
-              'adb',
-          )
+    (process.env.ANDROID_HOME
+        ? join(process.env.ANDROID_HOME, 'platform-tools', 'adb')
         : 'adb');
 
 const PUSH_BTN_NAME = /^(Aktifkan notifikasi|Enable notifications)$/;
@@ -160,7 +155,7 @@ test('API device-tokens: ULID, token disembunyikan, dedup, isolasi pengguna, dan
     ].join(' ');
     const otherOut = runTinker(otherPhp);
     const jsonLine = otherOut
-        .splitlines()
+        .split('\n')
         .map((l) => l.trim())
         .find((l) => l.startsWith('OTHER_TOKEN_JSON='));
     expect(jsonLine).toBeTruthy();
@@ -266,7 +261,8 @@ test('APK WebView: lonceng notifikasi badge, klik Open mark-read, dan Mark all r
         const menuBox = await menu.boundingBox();
         expect(menuBox).not.toBeNull();
         expect(menuBox!.x).toBeGreaterThanOrEqual(-1);
-        expect(menuBox!.x + menuBox!.width).toBeLessThanOrEqual(394 + 2);
+        const viewportW = await page.evaluate(() => window.innerWidth);
+        expect(menuBox!.x + menuBox!.width).toBeLessThanOrEqual(viewportW + 2);
 
         const openLink = menu.locator('a[href="/settings/profile"]');
         await expect(openLink).toBeVisible();
@@ -439,7 +435,7 @@ test('APK native push: izin POST_NOTIFICATIONS, channel OS default, dan penangan
             '--noredact',
         ]);
         const matchedChannelLine = dumpNotification
-            .splitlines()
+            .split('\n')
             .find(
                 (ln) =>
                     ln.includes('default') &&
