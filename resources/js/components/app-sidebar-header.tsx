@@ -1,6 +1,7 @@
 import { AssistantDrawerTrigger } from '@/components/assistant/AssistantDrawerTrigger';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { EntitySwitcher } from '@/components/companies/EntitySwitcher';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { SyncStatusIndicator } from '@/components/offline/SyncStatusIndicator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
@@ -29,6 +30,7 @@ export function AppSidebarHeader({
             <div className="ml-auto flex shrink-0 items-center gap-2">
                 <SyncStatusIndicator />
                 <EntitySwitcher />
+                <NotificationBell />
                 <AssistantDrawerTrigger />
             </div>
         </header>

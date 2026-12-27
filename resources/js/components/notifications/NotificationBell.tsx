@@ -81,7 +81,7 @@ export function NotificationBell() {
                 <Button
                     variant="ghost"
                     size="icon"
-                    className="relative h-9 w-9 cursor-pointer"
+                    className="relative h-11 w-11 cursor-pointer md:h-9 md:w-9"
                     aria-label="Notifications"
                     data-testid="notification-bell"
                 >
