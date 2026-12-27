@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\SecurityLogs\RecordSecurityLogAction;
+use App\Actions\SystemHealth\GetSystemHealthMetricsAction;
 use App\Actions\SystemHealth\GetSystemHealthStatusAction;
 use App\Health\SystemHealthRunner;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
@@ -19,6 +20,11 @@ class SystemHealthController extends Controller
     use ResolvesCompanyScope;
 
     public function index(GetSystemHealthStatusAction $action): JsonResponse
+    {
+        return response()->json($action->execute());
+    }
+
+    public function metrics(GetSystemHealthMetricsAction $action): JsonResponse
     {
         return response()->json($action->execute());
     }

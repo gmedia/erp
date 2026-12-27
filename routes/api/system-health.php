@@ -10,6 +10,7 @@ Route::middleware('permission:system_health,true')->group(function () {
 
     Route::get('system-health/backups', [SystemHealthController::class, 'backups']);
     Route::get('system-health/readiness', [SystemHealthController::class, 'readiness']);
+    Route::get('system-health/metrics', [SystemHealthController::class, 'metrics']);
 
     // ID arsip selalu hash 64 heksadesimal dan dicocokkan dengan daftar arsip;
     // tidak pernah dipakai sebagai path dari input pengguna.
