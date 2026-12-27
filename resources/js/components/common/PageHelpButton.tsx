@@ -157,7 +157,7 @@ export function PageHelpButton({
                     {slug ? (
                         <Button asChild>
                             <Link
-                                to={`/user-guide?slug=${encodeURIComponent(slug)}`}
+                                to={`/user-guide?slug=${encodeURIComponent(slug)}${section ? `#${encodeURIComponent(section)}` : ''}`}
                                 data-testid="page-help-guide-link"
                             >
                                 {t('pageHelp.read_full_guide')}
