@@ -244,7 +244,7 @@ test('it computes sql summary matching fixture sums with moved_at then id latest
         ->assertJsonPath('meta.total', 3);
 });
 
-test('it keeps snapshot query count bounded and uses window function without correlated anti-join', function () {
+test('it keeps snapshot query count bounded without correlated anti-join on latest subquery', function () {
     $warehouse = Warehouse::factory()->create();
     $category = ProductCategory::factory()->create();
 
@@ -296,10 +296,61 @@ test('it keeps snapshot query count bounded and uses window function without cor
 
     $snapshotSqls = collect($log)
         ->pluck('query')
-        ->filter(fn (string $sql): bool => str_contains($sql, 'ROW_NUMBER()'));
+        ->filter(fn (string $sql): bool => str_contains($sql, 'MAX(') || str_contains($sql, 'max('));
 
     expect($snapshotSqls)->not->toBeEmpty();
     foreach ($log as $entry) {
         expect($entry['query'])->not->toContain('not exists');
     }
+});
+
+test('it picks highest id on exact moved_at ties and respects chronological moved_at over insertion id', function () {
+    $warehouse = Warehouse::factory()->create();
+    $category = ProductCategory::factory()->create();
+    $product = Product::factory()->create([
+        'product_category_id' => $category->id,
+        'cost' => 100,
+    ]);
+
+    StockMovement::factory()->create([
+        'product_id' => $product->id,
+        'warehouse_id' => $warehouse->id,
+        'moved_at' => '2026-03-10 10:00:00',
+        'balance_after' => 50,
+        'average_cost_after' => 100,
+    ]);
+
+    $tieFirst = StockMovement::factory()->create([
+        'product_id' => $product->id,
+        'warehouse_id' => $warehouse->id,
+        'moved_at' => '2026-03-10 10:00:00',
+        'balance_after' => 70,
+        'average_cost_after' => 100,
+    ]);
+
+    $tieLast = StockMovement::factory()->create([
+        'product_id' => $product->id,
+        'warehouse_id' => $warehouse->id,
+        'moved_at' => '2026-03-10 10:00:00',
+        'balance_after' => 90,
+        'average_cost_after' => 100,
+    ]);
+
+    expect($tieLast->id)->toBeGreaterThan($tieFirst->id);
+
+    StockMovement::factory()->create([
+        'product_id' => $product->id,
+        'warehouse_id' => $warehouse->id,
+        'moved_at' => '2026-03-08 10:00:00',
+        'balance_after' => 111,
+        'average_cost_after' => 100,
+    ]);
+
+    $user = createTestUserWithPermissions(['stock_monitor']);
+    Sanctum::actingAs($user, ['*']);
+
+    getJson('/api/stock-monitor?per_page=25&product_id=' . $product->id)
+        ->assertOk()
+        ->assertJsonPath('summary.total_items', 1)
+        ->assertJsonPath('summary.total_quantity', '90');
 });
