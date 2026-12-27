@@ -2,17 +2,30 @@
 
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { useTranslation } from '@/contexts/i18n-context';
 import AppLayout from '@/layouts/app-layout';
 import { PAGE_HELP_HIDDEN_KEY } from '@/lib/page-help-map';
 import { getToken } from '@/lib/token-storage';
-import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types';
-import { BookOpen, Loader2 } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import {
+    BookOpen,
+    ChevronRight,
+    Eye,
+    EyeOff,
+    Loader2,
+    Search,
+} from 'lucide-react';
+import {
+    useCallback,
+    useEffect,
+    useMemo,
+    useState,
+    type ReactNode,
+} from 'react';
 import { Helmet } from 'react-helmet-async';
-import Markdown from 'react-markdown';
+import Markdown, { type Components } from 'react-markdown';
 import { useSearchParams } from 'react-router-dom';
 import remarkGfm from 'remark-gfm';
 
@@ -31,6 +44,14 @@ const GUIDE_TITLE_KEYS: Record<string, string> = {
     'audit-logs': 'page.user_guide.audit_logs',
 };
 
+const MARKDOWN_COMPONENTS: Components = {
+    table: ({ children }) => (
+        <div className="w-full max-w-full overflow-x-auto">
+            <table>{children}</table>
+        </div>
+    ),
+};
+
 async function fetchWithAuth(url: string) {
     const apiToken = getToken() || '';
     return fetch(url, {
@@ -45,16 +66,19 @@ export default function UserGuidePage() {
     const { t } = useTranslation();
     const [searchParams] = useSearchParams();
     const requestedSlug = searchParams.get('slug');
-    const resolveGuideTitle = (guide: GuideItem) => {
-        const titleKey = GUIDE_TITLE_KEYS[guide.slug];
+    const resolveGuideTitle = useCallback(
+        (guide: GuideItem) => {
+            const titleKey = GUIDE_TITLE_KEYS[guide.slug];
 
-        return titleKey
-            ? t(titleKey)
-            : guide.title.replace(
-                  /^(User Guide:|Panduan Pengguna:|Panduan:)\s*/i,
-                  '',
-              );
-    };
+            return titleKey
+                ? t(titleKey)
+                : guide.title.replace(
+                      /^(User Guide:|Panduan Pengguna:|Panduan:)\s*/i,
+                      '',
+                  );
+        },
+        [t],
+    );
     const breadcrumbs: BreadcrumbItem[] = [
         { title: t('menu.dashboard'), href: '/dashboard' },
         { title: t('shell.user_guide'), href: '/user-guide' },
@@ -64,6 +88,20 @@ export default function UserGuidePage() {
     const [content, setContent] = useState<GuideContent | null>(null);
     const [loading, setLoading] = useState(true);
     const [contentLoading, setContentLoading] = useState(false);
+    const [query, setQuery] = useState('');
+    const filteredGuides = useMemo(() => {
+        const needle = query.trim().toLowerCase();
+
+        if (!needle) {
+            return guides;
+        }
+
+        return guides.filter((guide) =>
+            [resolveGuideTitle(guide), guide.slug].some((value) =>
+                value.toLowerCase().includes(needle),
+            ),
+        );
+    }, [guides, query, resolveGuideTitle]);
     const [helpHidden, setHelpHidden] = useState<boolean>(() => {
         if (typeof localStorage === 'undefined') {
             return false;
@@ -134,17 +172,20 @@ export default function UserGuidePage() {
         );
     } else if (content) {
         mainContent = (
-            <article className="prose max-w-none dark:prose-invert prose-headings:scroll-mt-20 prose-headings:text-foreground prose-h1:text-2xl prose-h2:border-b prose-h2:border-border prose-h2:pb-2 prose-h2:text-lg prose-h3:text-base prose-p:text-foreground/90 prose-a:text-primary prose-a:underline prose-blockquote:border-l-primary/50 prose-blockquote:text-muted-foreground prose-strong:text-foreground prose-code:rounded prose-code:border prose-code:border-border prose-code:bg-muted prose-code:px-1.5 prose-code:py-0.5 prose-code:text-sm prose-code:text-foreground prose-pre:rounded-lg prose-pre:border prose-pre:border-border prose-pre:bg-muted prose-pre:p-4 prose-pre:text-foreground prose-li:text-foreground/90 prose-table:text-sm prose-th:bg-muted/50 prose-th:px-3 prose-th:py-2 prose-th:text-foreground prose-td:border prose-td:border-border prose-td:px-3 prose-td:py-2">
-                <Markdown remarkPlugins={[remarkGfm]}>
+            <article className="prose max-w-full min-w-0 break-words dark:prose-invert prose-headings:scroll-mt-20 prose-headings:text-foreground prose-h1:text-2xl prose-h2:border-b prose-h2:border-border prose-h2:pb-2 prose-h2:text-lg prose-h3:text-base prose-p:text-foreground/90 prose-a:text-primary prose-a:underline prose-blockquote:border-l-primary/50 prose-blockquote:text-muted-foreground prose-strong:text-foreground prose-code:rounded prose-code:border prose-code:border-border prose-code:bg-muted prose-code:px-1.5 prose-code:py-0.5 prose-code:text-sm prose-code:text-foreground prose-pre:rounded-lg prose-pre:border prose-pre:border-border prose-pre:bg-muted prose-pre:p-4 prose-pre:text-foreground prose-li:text-foreground/90 prose-table:text-sm prose-th:bg-muted/50 prose-th:px-3 prose-th:py-2 prose-th:text-foreground prose-td:border prose-td:border-border prose-td:px-3 prose-td:py-2">
+                <Markdown
+                    remarkPlugins={[remarkGfm]}
+                    components={MARKDOWN_COMPONENTS}
+                >
                     {content.content}
                 </Markdown>
             </article>
         );
     } else {
         mainContent = (
-            <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+            <div className="flex flex-col items-center justify-center py-12 text-center text-muted-foreground">
                 <BookOpen className="mb-4 h-12 w-12" />
-                <p>Pilih panduan dari menu di samping</p>
+                <p>{t('user_guide.empty_selection')}</p>
             </div>
         );
     }
@@ -155,54 +196,105 @@ export default function UserGuidePage() {
                 <title>{t('shell.user_guide')}</title>
             </Helmet>
 
-            <div className="px-4 py-6">
-                <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="px-4 py-4 lg:py-6">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 lg:mb-8 [&>div:first-child]:mb-0">
                     <Heading
                         title={t('shell.user_guide')}
-                        description="Panduan penggunaan aplikasi ERP"
+                        description={t('user_guide.description')}
                     />
                     <Button
                         type="button"
-                        variant="outline"
+                        variant="secondary"
                         size="sm"
+                        className="min-h-11"
                         onClick={toggleHelpPreference}
                         data-testid="page-help-preference-toggle"
                     >
+                        {helpHidden ? (
+                            <Eye aria-hidden="true" />
+                        ) : (
+                            <EyeOff aria-hidden="true" />
+                        )}
                         {helpHidden
                             ? t('pageHelp.show_button')
                             : t('pageHelp.hide_button')}
                     </Button>
                 </div>
 
-                <div className="flex flex-col lg:flex-row lg:space-x-12">
-                    <aside className="w-full max-w-xl lg:w-56">
-                        <nav className="flex flex-col space-y-1">
-                            {guides.map((guide) => (
-                                <Button
-                                    key={guide.slug}
-                                    size="sm"
-                                    variant="ghost"
-                                    className={cn(
-                                        'w-full justify-start gap-2',
-                                        {
-                                            'bg-muted':
-                                                activeSlug === guide.slug,
-                                        },
-                                    )}
-                                    onClick={() => setActiveSlug(guide.slug)}
-                                >
-                                    <BookOpen className="h-4 w-4 shrink-0" />
-                                    <span className="truncate text-left">
-                                        {resolveGuideTitle(guide)}
-                                    </span>
-                                </Button>
-                            ))}
-                        </nav>
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10">
+                    <aside className="min-w-0 space-y-2">
+                        <div className="relative">
+                            <Search
+                                aria-hidden="true"
+                                className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+                            />
+                            <Input
+                                type="search"
+                                value={query}
+                                onChange={(event) =>
+                                    setQuery(event.target.value)
+                                }
+                                placeholder={t('user_guide.search_placeholder')}
+                                aria-label={t('user_guide.search_label')}
+                                className="rounded-lg pl-8 max-md:h-11"
+                                data-testid="user-guide-search"
+                            />
+                        </div>
+                        <p
+                            className="px-1 text-xs text-muted-foreground"
+                            aria-live="polite"
+                        >
+                            {t('user_guide.result_count', {
+                                count: String(filteredGuides.length),
+                            })}
+                        </p>
+                        {filteredGuides.length === 0 ? (
+                            <p className="px-1 py-3 text-sm text-muted-foreground">
+                                {t('user_guide.no_results')}
+                            </p>
+                        ) : (
+                            <nav
+                                aria-label={t('user_guide.list_label')}
+                                className="flex max-h-72 flex-col gap-1 overflow-y-auto p-0.5 lg:max-h-none lg:overflow-visible"
+                                data-testid="user-guide-list"
+                            >
+                                {filteredGuides.map((guide) => {
+                                    const active = activeSlug === guide.slug;
+
+                                    return (
+                                        <Button
+                                            key={guide.slug}
+                                            type="button"
+                                            size="sm"
+                                            variant={
+                                                active ? 'secondary' : 'ghost'
+                                            }
+                                            className="h-auto min-h-11 w-full shrink-0 justify-start gap-2 rounded-lg py-2 text-left break-words whitespace-normal"
+                                            aria-current={
+                                                active ? 'page' : undefined
+                                            }
+                                            onClick={() =>
+                                                setActiveSlug(guide.slug)
+                                            }
+                                        >
+                                            <BookOpen aria-hidden="true" />
+                                            <span className="min-w-0 flex-1">
+                                                {resolveGuideTitle(guide)}
+                                            </span>
+                                            <ChevronRight
+                                                aria-hidden="true"
+                                                className="text-muted-foreground"
+                                            />
+                                        </Button>
+                                    );
+                                })}
+                            </nav>
+                        )}
                     </aside>
 
-                    <Separator className="my-6 lg:hidden" />
+                    <Separator className="lg:hidden" />
 
-                    <div className="min-w-0 flex-1">{mainContent}</div>
+                    <div className="min-w-0">{mainContent}</div>
                 </div>
             </div>
         </AppLayout>
