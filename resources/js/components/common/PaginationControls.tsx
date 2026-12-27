@@ -71,8 +71,8 @@ export function PaginationControls({
                 </p>
             </div>
 
-            <Pagination className="mx-0 w-auto justify-end">
-                <PaginationContent>
+            <Pagination className="mx-0 w-full justify-start sm:w-auto sm:justify-end">
+                <PaginationContent className="max-md:flex-wrap max-md:justify-start">
                     <PaginationItem>
                         <PaginationPrevious
                             href="#"
@@ -85,7 +85,7 @@ export function PaginationControls({
                             }}
                             aria-disabled={disabled || pagination.page <= 1}
                             className={
-                                'max-md:h-11 max-md:min-w-11 ' +
+                                'max-md:h-11 max-md:min-w-11 max-md:px-0 ' +
                                 (disabled || pagination.page <= 1
                                     ? 'pointer-events-none text-muted-foreground opacity-60 dark:opacity-70'
                                     : '')
@@ -110,7 +110,7 @@ export function PaginationControls({
                                 pagination.page >= pagination.last_page
                             }
                             className={
-                                'max-md:h-11 max-md:min-w-11 ' +
+                                'max-md:h-11 max-md:min-w-11 max-md:px-0 ' +
                                 (disabled ||
                                 pagination.page >= pagination.last_page
                                     ? 'pointer-events-none text-muted-foreground opacity-60 dark:opacity-70'

@@ -56,12 +56,16 @@ export function DataTablePagination({
     };
 
     return (
-        <PaginationControls
-            pagination={pagination}
-            onPageChange={onPageChange}
-            onPageSizeChange={(perPage) => onPageSizeChange(Number(perPage))}
-            renderPageNumbers={renderPageNumbers}
-            disabled={disabled}
-        />
+        <div className="px-4 sm:px-0">
+            <PaginationControls
+                pagination={pagination}
+                onPageChange={onPageChange}
+                onPageSizeChange={(perPage) =>
+                    onPageSizeChange(Number(perPage))
+                }
+                renderPageNumbers={renderPageNumbers}
+                disabled={disabled}
+            />
+        </div>
     );
 }
