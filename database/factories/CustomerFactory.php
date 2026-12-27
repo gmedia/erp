@@ -23,13 +23,18 @@ class CustomerFactory extends Factory
     {
         return [
             'name' => fake()->name(),
-            'email' => fn () => 'test-' . uniqid() . '-customer@example.com',
+            'email' => fn () => 'pelanggan-' . uniqid() . '@example.com',
             'phone' => fake()->phoneNumber(),
             'address' => fake()->address(),
             'branch_id' => Branch::factory(),
-            'category_id' => CustomerCategory::factory(),
+            // Pakai ulang kategori yang ada agar factory tidak menambah kategori di DB yang sudah di-seed.
+            'category_id' => fn () => CustomerCategory::query()->orderBy('id')->value('id') ?? CustomerCategory::factory(),
             'status' => fake()->randomElement(['active', 'inactive']),
-            'notes' => fake()->optional()->sentence(),
+            'notes' => fake()->optional()->randomElement([
+                'Pembayaran lewat transfer bank.',
+                'Pengiriman hanya pada jam kerja.',
+                'Faktur dikirim ke bagian keuangan.',
+            ]),
         ];
     }
 
