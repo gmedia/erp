@@ -190,7 +190,7 @@ Jika Anda tidak bisa memproses persetujuan (cuti, sakit, perjalanan), Anda bisa 
 |--------|------------|
 | Perutean Permintaan | Permintaan persetujuan akan dirutekan ke penerima delegasi selama periode aktif |
 | Jejak Audit | Semua persetujuan oleh penerima delegasi tercatat sebagai persetujuan yang didelegasikan |
-| Notifikasi | Penerima delegasi menerima notifikasi permintaan yang didelegasikan |
+| Notifikasi | Penerima delegasi tidak otomatis mendapat notifikasi; pantau tab Menunggu Persetujuan Saya |
 
 ---
 
@@ -250,7 +250,7 @@ Saat Anda klik tombol Setujui atau Tolak, dialog konfirmasi muncul dengan kolom 
 
 **Q: Apakah notifikasi dikirim saat ada permintaan persetujuan baru?**
 
-Sistem saat ini tidak mengirim email notifikasi. Namun, Anda bisa memantau permintaan yang menunggu di tab Menunggu Persetujuan Saya dan dasbor Pemantauan Persetujuan. Jadwalkan pengecekan rutin setiap hari.
+Ya, untuk penyetuju yang ditunjuk pada langkah Alur Persetujuan. Notifikasi dalam aplikasi muncul di ikon lonceng **Notifikasi** pada header atas; klik **Buka** untuk menuju halaman Persetujuan Saya (`/my-approvals`). Email dan notifikasi push ke aplikasi seluler hanya terkirim bila email keluar (SMTP) atau layanan push sudah disiapkan pada instalasi Anda, jadi jangan mengandalkannya sebagai satu-satunya pengingat. Tetap periksa tab **Menunggu Persetujuan Saya** dan dasbor Pemantauan Persetujuan secara rutin.
 
 **Q: Apa yang harus dilakukan jika saya tidak sengaja menolak dokumen?**
 

@@ -25,6 +25,10 @@ Izin akses: **tidak ada izin khusus `dashboard`** (nama izin `dashboard` tidak a
 2. Klik **Dasbor** di bilah samping, atau buka `/dashboard`. Tidak perlu izin khusus untuk membuka halaman ini.
 3. Tunggu data termuat. Isi kartu dan tautan mengikuti perusahaan aktif, cabang yang dapat diakses (`view_all_branches` atau cabang karyawan), dan izin Anda.
 
+### Lonceng Notifikasi di header
+
+Ikon lonceng **Notifikasi** ada di bar atas Dasbor dan halaman aplikasi lainnya. Lencana angka menunjukkan jumlah notifikasi yang belum dibaca (`9+` bila lebih dari 9). Klik lonceng untuk membuka daftar notifikasi belum dibaca (paling banyak 5 terbaru). Klik **Buka** pada sebuah notifikasi untuk menandainya sudah dibaca dan membuka halaman tujuannya, atau klik **Tandai semua dibaca** untuk menandai seluruhnya. Label lonceng mengikuti bahasa yang Anda pilih.
+
 ## 2. Kartu Total Data Master (`data.totals`)
 
 Respons API selalu memuat `data.totals` dengan empat kunci (`customers`, `employees`, `suppliers`, `assets`) yang dihitung hanya untuk perusahaan aktif dan batas cabang pengguna. Di tampilan halaman, tiap kartu hanya ditampilkan bila Anda memiliki izin modulnya:

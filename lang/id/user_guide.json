@@ -1,0 +1,9 @@
+{
+    "user_guide.description": "Panduan penggunaan aplikasi ERP",
+    "user_guide.empty_selection": "Pilih panduan dari daftar",
+    "user_guide.search_label": "Cari panduan",
+    "user_guide.search_placeholder": "Cari panduan…",
+    "user_guide.list_label": "Daftar panduan",
+    "user_guide.result_count": "Panduan ditampilkan: {count}",
+    "user_guide.no_results": "Tidak ada panduan yang cocok dengan pencarian."
+}

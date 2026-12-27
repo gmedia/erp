@@ -222,7 +222,7 @@ Kartu ringkasan menjumlahkan **seluruh hasil filter** (bukan hanya halaman yang 
 
 Sumber biaya aktual adalah **buku besar** (jurnal berstatus *posted* bertag proyek), sehingga subledger dan jurnal tidak dihitung ganda. Komitmen yang belum masuk buku besar (klaim disetujui, tagihan pemasok terkonfirmasi tanpa jurnal) tidak ikut total biaya aktual. Margin % kosong (`-`) bila pendapatan nol.
 
-Di layar ponsel, halaman laporan tetap berupa **tabel** yang dapat digeser mendatar.
+Di layar ponsel, daftar transaksi (misalnya daftar Proyek dan Timesheet) umumnya tampil sebagai kartu. Laporan ini tetap berupa **tabel**, seperti tabel matriks dan jadwal lainnya (misalnya Neraca Saldo): geser mendatar **di dalam wadah tabel** untuk melihat kolom lain tanpa memperlebar halaman.
 
 ### 6.4 Ekspor
 

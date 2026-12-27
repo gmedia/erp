@@ -1,0 +1,9 @@
+{
+    "user_guide.description": "ERP application user guides",
+    "user_guide.empty_selection": "Choose a guide from the list",
+    "user_guide.search_label": "Search user guides",
+    "user_guide.search_placeholder": "Search guides…",
+    "user_guide.list_label": "Guide list",
+    "user_guide.result_count": "Guides shown: {count}",
+    "user_guide.no_results": "No guides match your search."
+}
