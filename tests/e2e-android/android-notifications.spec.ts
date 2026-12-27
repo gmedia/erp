@@ -211,6 +211,33 @@ test('APK WebView: lonceng notifikasi badge, klik Open mark-read, dan Mark all r
     seedTwoNotificationsForAdmin();
     expect(await getUnreadCount(token)).toBe(2);
 
+    const directInboxRes = await fetch(
+        `${API_URL}/api/notifications?unread_only=1&per_page=5`,
+        { headers: apiHeaders(token) },
+    );
+    const directInboxText = await directInboxRes.text();
+    let directInboxTitles: unknown[] = [];
+    try {
+        const parsed = JSON.parse(directInboxText) as {
+            data?: Array<{ data?: { title?: string } }>;
+        };
+        if (Array.isArray(parsed.data)) {
+            directInboxTitles = parsed.data.map(
+                (item) => item?.data?.title ?? null,
+            );
+        }
+    } catch {
+        directInboxTitles = ['<non-json>'];
+    }
+    console.log(
+        'DIRECT_NODE_INBOX_DIAG ' +
+            JSON.stringify({
+                status: directInboxRes.status,
+                titles: directInboxTitles,
+                bodySample: directInboxText.slice(0, 500),
+            }),
+    );
+
     const [device] = await android.devices();
     expect(device).toBeDefined();
 
@@ -227,9 +254,46 @@ test('APK WebView: lonceng notifikasi badge, klik Open mark-read, dan Mark all r
             })
             .toBe('2');
 
+        const inboxNetLogs: string[] = [];
+        const webConsoleErrors: string[] = [];
+        page.on('response', async (r) => {
+            const pathname = new URL(r.url()).pathname;
+            if (pathname === '/api/notifications') {
+                try {
+                    const txt = await r.text();
+                    inboxNetLogs.push(
+                        `${r.status()} body=${txt.slice(0, 500)}`,
+                    );
+                } catch {
+                    inboxNetLogs.push(`${r.status()} unreadable`);
+                }
+            }
+        });
+        page.on('console', (m) => {
+            if (m.type() === 'error') {
+                webConsoleErrors.push(m.text().slice(0, 250));
+            }
+        });
+        page.on('pageerror', (e) => {
+            webConsoleErrors.push('pageerror:' + String(e).slice(0, 250));
+        });
+
         await bell.click();
         const menu = page.getByRole('menu');
         await expect(menu).toBeVisible({ timeout: 30000 });
+
+        await page.waitForTimeout(5000);
+        const menuInner = await menu.innerText().catch(() => 'NO_MENU_TEXT');
+        console.log(
+            'NOTIF_BELL_DIAG ' +
+                JSON.stringify({
+                    menuInner,
+                    inboxNetLogs,
+                    webConsoleErrors,
+                    directInboxTitles,
+                    directInboxStatus: directInboxRes.status,
+                }),
+        );
         await expect(
             menu.getByText('APK Notif Alpha', { exact: true }),
         ).toBeVisible();
