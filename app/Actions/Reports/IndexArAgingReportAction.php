@@ -11,6 +11,7 @@ use App\Support\Company\CompanyQueryScope;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -43,34 +44,25 @@ class IndexArAgingReportAction
 
     public function execute(FormRequest $request, ?int $companyId = null): LengthAwarePaginator|Collection
     {
-        if (! $this->shouldCombineSummaryCount($request)) {
-            return $this->executeDefault($request, $companyId);
-        }
+        $combine = $this->shouldCombineSummaryCount($request);
 
+        // Mode base menskalakan seluruh kolom (termasuk grand_total) ke IDR; guard boleh dilewati.
         $this->guardCustomerInvoiceCurrency($request, $companyId, 'AR Aging Report', allowBaseMode: true);
 
         $asOfDate = $this->resolveAsOfDate($request);
         $currencyMode = $this->resolveCurrencyMode($request->input('currency_mode'));
-        $combined = $this->computeCombinedSummary($request, $companyId, $asOfDate, $currencyMode);
 
-        $this->pendingArSummary = [
-            'key' => $this->summaryMemoKey($request, $companyId, $asOfDate, $currencyMode),
-            'summary' => $combined['summary'],
-        ];
-        $this->pendingArTotal = $combined['total'];
+        if ($combine) {
+            $combined = $this->computeCombinedSummary($request, $companyId, $asOfDate, $currencyMode);
+            $this->pendingArSummary = [
+                'key' => $this->summaryMemoKey($request, $companyId, $asOfDate, $currencyMode),
+                'summary' => $combined['summary'],
+            ];
+            $this->pendingArTotal = $combined['total'];
+        }
 
         try {
-            $query = $this->buildQuery($companyId, $asOfDate, $currencyMode);
-            $this->applyBaseCustomerInvoiceFilters($request, $query);
-            $this->applyRequestSorting(
-                $request,
-                $query,
-                $this->defaultSortBy(),
-                $this->sortAliases(),
-                $this->plainSortableColumns(),
-                $this->aggregateSortableColumns(),
-                $this->fallbackSortBy(),
-            );
+            $query = $this->buildFilteredListQuery($request, $companyId, $asOfDate, $currencyMode);
 
             return $this->exportOrPaginate($request, $query);
         } finally {
@@ -85,12 +77,16 @@ class IndexArAgingReportAction
      */
     public function summarize(FormRequest $request, ?int $companyId = null): array
     {
-        if (! $this->shouldCombineSummaryCount($request)) {
-            return $this->summarizeDefault($request, $companyId);
-        }
-
         $asOfDate = $this->resolveAsOfDate($request);
         $currencyMode = $this->resolveCurrencyMode($request->input('currency_mode'));
+
+        if (! $this->shouldCombineSummaryCount($request)) {
+            $query = $this->buildQuery($companyId, $asOfDate, $currencyMode);
+            $this->applyBaseCustomerInvoiceFilters($request, $query);
+
+            return $this->buildReportSummary($query, self::SUMMARY_TOTAL_COLUMNS, $asOfDate);
+        }
+
         $key = $this->summaryMemoKey($request, $companyId, $asOfDate, $currencyMode);
 
         if ($this->pendingArSummary !== null && $this->pendingArSummary['key'] === $key) {
@@ -111,14 +107,9 @@ class IndexArAgingReportAction
         int $defaultPerPage = 15,
     ): LengthAwarePaginator {
         $perPage = (int) $request->get('per_page', $defaultPerPage);
-
-        if ($this->pendingArTotal === null) {
-            $result = $page === null
-                ? $query->paginate($perPage)
-                : $query->paginate($perPage, ['*'], 'page', $page);
-        } else {
-            $result = $query->paginate($perPage, ['*'], 'page', $page, $this->pendingArTotal);
-        }
+        $result = $this->pendingArTotal !== null
+            ? $query->paginate($perPage, ['*'], 'page', $page, $this->pendingArTotal)
+            : ($page === null ? $query->paginate($perPage) : $query->paginate($perPage, ['*'], 'page', $page));
 
         return $withQueryString ? $result->withQueryString() : $result;
     }
@@ -139,36 +130,7 @@ class IndexArAgingReportAction
         $asOfDate ??= Carbon::today()->toDateString();
         $boundaries = $this->agingBoundaries($asOfDate);
         $isBase = $this->isBaseCurrencyMode($currencyMode);
-        $rate = 'ci.exchange_rate';
-
-        // Layer 1 (derived inputs): tiap komponen sudah diagregasi per faktur lalu di-LEFT JOIN
-        // sekali per baris; derived table ini menghitung satu nilai due per faktur.
-        $inputs = DB::table('customer_invoices as ci');
-        $this->joinHistoricalArComponents($inputs, 'ci', $asOfDate, 'ar_in_');
-
-        $receivedSql = $this->joinedArReceivedOriginalSql('ar_in_');
-        $cnSql = 'COALESCE(ar_in_cn.credit_note_total, 0)';
-        $dpSql = 'COALESCE(ar_in_dp.dp_total, 0)';
-        $dueSql = $this->joinedArDueSql('ci', 'ar_in_', $isBase);
-        $grandSql = $isBase
-            ? $this->grandTotalBaseSql('ci', 'grand_total', 'base_grand_total', $rate)
-            : 'ci.grand_total';
-
-        $inputs->select([
-            'ci.id',
-            'ci.customer_id',
-            'ci.branch_id',
-            'ci.company_id',
-            'ci.invoice_number',
-            'ci.invoice_date',
-            'ci.due_date',
-            'ci.status',
-        ])
-            ->selectRaw($grandSql . ' as report_grand_total')
-            ->selectRaw(($isBase ? $this->scaleToBaseSql($receivedSql, $rate) : $receivedSql) . ' as report_amount_received')
-            ->selectRaw(($isBase ? $this->scaleToBaseSql($cnSql, $rate) : $cnSql) . ' as report_credit_note_amount')
-            ->selectRaw(($isBase ? $this->scaleToBaseSql($dpSql, $rate) : $dpSql) . ' as report_down_payment_applied')
-            ->selectRaw($dueSql . ' as report_amount_due');
+        $inputs = $this->buildHistoricalInputsQuery($asOfDate, $isBase);
 
         // Layer 2: bucket CASE dan filter > 0 merujuk kolom due yang sudah dihitung di layer 1
         // (bukan mengulang ekspresi due maupun subquery per bucket). summarize() membungkus
@@ -191,24 +153,21 @@ class IndexArAgingReportAction
             $this->agingBucketSelectSql('ci', 'ci.report_amount_due'),
         ]);
 
-        return CustomerInvoice::query()
+        $query = CustomerInvoice::query()
             ->fromSub($inputs, 'ci')
             ->join('customers as c', 'ci.customer_id', '=', 'c.id')
             ->leftJoin('branches as b', 'ci.branch_id', '=', 'b.id')
-            ->selectRaw($selectSql, $this->agingBucketBindings($boundaries))
-            // Draft/cancelled/void tidak ikut. Paid tetap tampil bila sisa historis
-            // pada as_of > 0 (lunas setelah as_of); sisa 0 disaring di bawah.
-            ->whereIn('ci.status', ['sent', 'partially_paid', 'overdue', 'paid'])
-            ->whereDate('ci.invoice_date', '<=', $asOfDate)
-            ->where('ci.report_amount_due', '>', 0)
-            ->tap(fn (Builder $query) => CompanyQueryScope::applyColumn($query, 'ci.company_id', $companyId))
-            ->withCasts(array_merge($this->getBaseCasts(), [
-                'aging_current' => 'decimal:2',
-                'aging_1_30' => 'decimal:2',
-                'aging_31_60' => 'decimal:2',
-                'aging_61_90' => 'decimal:2',
-                'aging_over_90' => 'decimal:2',
-            ]));
+            ->selectRaw($selectSql, $this->agingBucketBindings($boundaries));
+
+        $query = $this->applyOpenInvoiceScopeFilters($query, $asOfDate, $companyId);
+
+        return $query->withCasts(array_merge($this->getBaseCasts(), [
+            'aging_current' => 'decimal:2',
+            'aging_1_30' => 'decimal:2',
+            'aging_31_60' => 'decimal:2',
+            'aging_61_90' => 'decimal:2',
+            'aging_over_90' => 'decimal:2',
+        ]));
     }
 
     protected function defaultSortBy(): string
@@ -242,16 +201,13 @@ class IndexArAgingReportAction
         return $this->defaultSortBy();
     }
 
-    private function executeDefault(FormRequest $request, ?int $companyId): LengthAwarePaginator|Collection
-    {
-        // Mode base menskalakan seluruh kolom (termasuk grand_total) ke IDR; guard boleh dilewati.
-        $this->guardCustomerInvoiceCurrency($request, $companyId, 'AR Aging Report', allowBaseMode: true);
-
-        $query = $this->buildQuery(
-            $companyId,
-            $this->resolveAsOfDate($request),
-            $this->resolveCurrencyMode($request->input('currency_mode')),
-        );
+    private function buildFilteredListQuery(
+        FormRequest $request,
+        ?int $companyId,
+        string $asOfDate,
+        string $currencyMode,
+    ): Builder {
+        $query = $this->buildQuery($companyId, $asOfDate, $currencyMode);
 
         $this->applyBaseCustomerInvoiceFilters($request, $query);
         $this->applyRequestSorting(
@@ -264,56 +220,35 @@ class IndexArAgingReportAction
             $this->fallbackSortBy(),
         );
 
-        return $this->exportOrPaginate($request, $query);
+        return $query;
     }
 
-    /**
-     * @return array{as_of_date: string, totals: array<string, string>}
-     */
-    private function summarizeDefault(FormRequest $request, ?int $companyId): array
-    {
-        $asOfDate = $this->resolveAsOfDate($request);
-        $query = $this->buildQuery(
-            $companyId,
-            $asOfDate,
-            $this->resolveCurrencyMode($request->input('currency_mode')),
-        );
-
-        $this->applyBaseCustomerInvoiceFilters($request, $query);
-
-        return $this->buildReportSummary($query, self::SUMMARY_TOTAL_COLUMNS, $asOfDate);
-    }
-
-    /**
-     * Jalur gabungan hanya dipakai bila ringkasan tidak perlu filter teks pada relasi
-     * (search) dan bukan export koleksi penuh; keduanya memakai jalur default persis.
-     */
     private function shouldCombineSummaryCount(FormRequest $request): bool
     {
+        // search menyaring c.name/b.name; export memakai koleksi penuh tanpa paginator.
         return ! $request->boolean('export') && ! $request->filled('search');
     }
 
-    private function summaryMemoKey(FormRequest $request, ?int $companyId, string $asOfDate, string $currencyMode): string
-    {
-        return spl_object_id($request) . '|' . ($companyId ?? 0) . '|' . $asOfDate . '|' . $currencyMode;
-    }
-
-    /**
-     * Menghitung total baris (COUNT) dan seluruh total ringkasan dalam satu query agregat
-     * di atas input historis yang sama, sehingga paginator tidak perlu query COUNT kedua.
-     *
-     * @return array{total: int, summary: array{as_of_date: string, totals: array<string, string>}}
-     */
-    private function computeCombinedSummary(
+    private function summaryMemoKey(
         FormRequest $request,
         ?int $companyId,
         string $asOfDate,
         string $currencyMode,
-    ): array {
-        $boundaries = $this->agingBoundaries($asOfDate);
-        $isBase = $this->isBaseCurrencyMode($currencyMode);
+    ): string {
+        return implode('|', [
+            (string) spl_object_id($request),
+            (string) ($companyId ?? 0),
+            $asOfDate,
+            $currencyMode,
+        ]);
+    }
+
+    private function buildHistoricalInputsQuery(string $asOfDate, bool $isBase): QueryBuilder
+    {
         $rate = 'ci.exchange_rate';
 
+        // Layer 1 (derived inputs): tiap komponen sudah diagregasi per faktur lalu di-LEFT JOIN
+        // sekali per baris; derived table ini menghitung satu nilai due per faktur.
         $inputs = DB::table('customer_invoices as ci');
         $this->joinHistoricalArComponents($inputs, 'ci', $asOfDate, 'ar_in_');
 
@@ -325,28 +260,47 @@ class IndexArAgingReportAction
             ? $this->grandTotalBaseSql('ci', 'grand_total', 'base_grand_total', $rate)
             : 'ci.grand_total';
 
-        $inputs->select([
-            'ci.id',
-            'ci.customer_id',
-            'ci.branch_id',
-            'ci.company_id',
-            'ci.due_date',
-            'ci.status',
-            'ci.invoice_date',
-        ])
-            ->selectRaw($grandSql . ' as report_grand_total')
-            ->selectRaw(($isBase ? $this->scaleToBaseSql($receivedSql, $rate) : $receivedSql) . ' as report_amount_received')
-            ->selectRaw(($isBase ? $this->scaleToBaseSql($cnSql, $rate) : $cnSql) . ' as report_credit_note_amount')
-            ->selectRaw(($isBase ? $this->scaleToBaseSql($dpSql, $rate) : $dpSql) . ' as report_down_payment_applied')
-            ->selectRaw($dueSql . ' as report_amount_due');
+        $receivedReportSql = $isBase ? $this->scaleToBaseSql($receivedSql, $rate) : $receivedSql;
+        $cnReportSql = $isBase ? $this->scaleToBaseSql($cnSql, $rate) : $cnSql;
+        $dpReportSql = $isBase ? $this->scaleToBaseSql($dpSql, $rate) : $dpSql;
 
+        return $inputs
+            ->select([
+                'ci.id',
+                'ci.customer_id',
+                'ci.branch_id',
+                'ci.company_id',
+                'ci.invoice_number',
+                'ci.invoice_date',
+                'ci.due_date',
+                'ci.status',
+            ])
+            ->selectRaw($grandSql . ' as report_grand_total')
+            ->selectRaw($receivedReportSql . ' as report_amount_received')
+            ->selectRaw($cnReportSql . ' as report_credit_note_amount')
+            ->selectRaw($dpReportSql . ' as report_down_payment_applied')
+            ->selectRaw($dueSql . ' as report_amount_due');
+    }
+
+    /**
+     * @return array{total: int, summary: array{as_of_date: string, totals: array<string, string>}}
+     */
+    private function computeCombinedSummary(
+        FormRequest $request,
+        ?int $companyId,
+        string $asOfDate,
+        string $currencyMode,
+    ): array {
+        $isBase = $this->isBaseCurrencyMode($currencyMode);
+        $inputs = $this->buildHistoricalInputsQuery($asOfDate, $isBase);
         $d = 'ci.report_amount_due';
+
         $sumBuckets = implode(', ', [
-            "COALESCE(SUM(CASE WHEN ci.due_date >= ? THEN {$d} ELSE 0 END), 0) as aging_current",
-            "COALESCE(SUM(CASE WHEN ci.due_date BETWEEN ? AND ? THEN {$d} ELSE 0 END), 0) as aging_1_30",
-            "COALESCE(SUM(CASE WHEN ci.due_date BETWEEN ? AND ? THEN {$d} ELSE 0 END), 0) as aging_31_60",
-            "COALESCE(SUM(CASE WHEN ci.due_date BETWEEN ? AND ? THEN {$d} ELSE 0 END), 0) as aging_61_90",
-            "COALESCE(SUM(CASE WHEN ci.due_date < ? THEN {$d} ELSE 0 END), 0) as aging_over_90",
+            $this->sumBucketAggregateSql('ci.due_date >= ?', 'aging_current', $d),
+            $this->sumBucketAggregateSql('ci.due_date BETWEEN ? AND ?', 'aging_1_30', $d),
+            $this->sumBucketAggregateSql('ci.due_date BETWEEN ? AND ?', 'aging_31_60', $d),
+            $this->sumBucketAggregateSql('ci.due_date BETWEEN ? AND ?', 'aging_61_90', $d),
+            $this->sumBucketAggregateSql('ci.due_date < ?', 'aging_over_90', $d),
         ]);
 
         $selectSql = implode(', ', [
@@ -361,12 +315,9 @@ class IndexArAgingReportAction
 
         $query = CustomerInvoice::query()
             ->fromSub($inputs, 'ci')
-            ->selectRaw($selectSql, $this->agingBucketBindings($boundaries))
-            ->whereIn('ci.status', ['sent', 'partially_paid', 'overdue', 'paid'])
-            ->whereDate('ci.invoice_date', '<=', $asOfDate)
-            ->where('ci.report_amount_due', '>', 0)
-            ->tap(fn (Builder $q) => CompanyQueryScope::applyColumn($q, 'ci.company_id', $companyId));
+            ->selectRaw($selectSql, $this->agingBucketBindings($this->agingBoundaries($asOfDate)));
 
+        $query = $this->applyOpenInvoiceScopeFilters($query, $asOfDate, $companyId);
         $this->applyBaseCustomerInvoiceFilters($request, $query);
 
         $row = $query->first();
@@ -378,9 +329,27 @@ class IndexArAgingReportAction
         return [
             'total' => (int) ($row->aggregate_count ?? 0),
             'summary' => [
-                'as_of_date' => $asOfDate !== '' ? Carbon::parse($asOfDate)->toDateString() : Carbon::today()->toDateString(),
+                'as_of_date' => $asOfDate,
                 'totals' => $totals,
             ],
         ];
+    }
+
+    private function sumBucketAggregateSql(string $condition, string $alias, string $dueColumn): string
+    {
+        $case = "CASE WHEN {$condition} THEN {$dueColumn} ELSE 0 END";
+
+        return "COALESCE(SUM({$case}), 0) as {$alias}";
+    }
+
+    private function applyOpenInvoiceScopeFilters(Builder $query, string $asOfDate, ?int $companyId): Builder
+    {
+        // Draft/cancelled/void tidak ikut. Paid tetap tampil bila sisa historis
+        // pada as_of > 0 (lunas setelah as_of); sisa 0 disaring di sini.
+        return $query
+            ->whereIn('ci.status', ['sent', 'partially_paid', 'overdue', 'paid'])
+            ->whereDate('ci.invoice_date', '<=', $asOfDate)
+            ->where('ci.report_amount_due', '>', 0)
+            ->tap(fn (Builder $q) => CompanyQueryScope::applyColumn($q, 'ci.company_id', $companyId));
     }
 }
