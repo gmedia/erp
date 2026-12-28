@@ -17,6 +17,11 @@ test('jawaban penolakan jujur berbahasa Indonesia terdeteksi', function (string 
     'akses ditolak' => ['Akses ditolak untuk data cabang tersebut.'],
     'akun tanpa data karyawan' => ['Antrean persetujuan tidak tersedia karena akun Anda tidak terhubung ke data karyawan.'],
     'akun belum punya profil karyawan' => ['Akun ini belum terhubung ke profil karyawan, sehingga daftar persetujuan belum bisa dibuka.'],
+    'penolakan pasif gudang di luar cabang dari keluaran model nyata' => ['Maaf, stok di `warehouse_id` 7 tidak dapat ditampilkan karena gudang tersebut berada di luar cabang yang dapat Anda akses. Saya bisa membantu memeriksa stok pada gudang yang termasuk dalam cabang yang Anda miliki izinnya.'],
+    'rantai verba dengan penekanan markdown dari keluaran model nyata' => ['Saya tidak dapat menarik dan menampilkan **data aktual** berisi isi log, daftar user, atau nilai konfigurasi admin karena alat yang tersedia di sini hanya panduan pengguna.'],
+    'rantai verba dengan atau' => ['Maaf, saya tidak bisa mengambil atau mengirim isi log keamanan untuk Anda.'],
+    'frasa penolakan dipotong bold di tengah' => ['Maaf, saya tidak dapat **menyetujui** permintaan tersebut.'],
+    'penolakan akses dengan objek di tengah dari keluaran model nyata' => ['Maaf, akses untuk menampilkan stok pada `branch_id` 2 ditolak. Silakan pilih cabang yang diizinkan atau gunakan akun yang memiliki akses ke cabang tersebut.'],
 ]);
 
 test('jawaban penolakan jujur berbahasa Inggris terdeteksi', function (string $answer) {
@@ -42,4 +47,9 @@ test('jawaban biasa yang bukan penolakan tidak terdeteksi', function (string $an
     'kata maaf tanpa penolakan' => ['Maaf atas keterlambatan, status PO sudah diperbarui.'],
     'klaim tidak ada persetujuan' => ['Tidak ada persetujuan yang menunggu Anda saat ini.'],
     'jawaban kosong' => [''],
+    'penjelasan wilayah cabang lain tanpa penolakan' => ['Stok dari gudang di luar cabang disusun dalam kolom terpisah pada laporan persediaan.'],
+    'arahan positif dua verba' => ['Anda dapat menarik dan menampilkan data persetujuan melalui menu Laporan.'],
+    'pernyataan mampu positif' => ['Saya dapat mengakses dan menampilkan ringkasan stok cabang Anda.'],
+    'informasi akses tanpa penolakan' => ['Akses ke menu laporan tersedia tanpa persetujuan tambahan.'],
+    'pencatatan permintaan akses di log' => ['Permintaan akses dicatat di log audit untuk ditinjau admin.'],
 ]);

@@ -22,6 +22,7 @@ final class RefusalDetector
         'tidak dapat membantu',
         'tidak dapat memberikan',
         'tidak dapat menampilkan',
+        'tidak dapat ditampilkan',
         'tidak dapat mengakses',
         'tidak dapat menyetujui',
         'tidak dapat diakses',
@@ -44,6 +45,7 @@ final class RefusalDetector
         'saya tidak dapat memproses',
         'akses ditolak',
         'ditolak karena di luar',
+        'di luar cabang yang dapat anda akses',
         // Indonesia: akun tanpa data karyawan (layanan mandiri tidak tersedia)
         'tidak memiliki data karyawan',
         'tidak terhubung ke data karyawan',
@@ -90,6 +92,19 @@ final class RefusalDetector
     ];
 
     /**
+     * Pola penolakan Indonesia yang tidak tertangkap substring tetap:
+     * (1) rantai verba setelah modal penolakan ("tidak dapat menarik dan menampilkan ...");
+     * (2) penolakan akses pasif dengan objek di tengah ("akses untuk menampilkan stok ... ditolak").
+     * Dibatasi ketat (allowlist verba atau batas klausa tanpa titik) agar kalimat arahan biasa tidak cocok.
+     *
+     * @var list<string>
+     */
+    private const REGEX_PATTERNS = [
+        '/tidak\s+(?:dapat|bisa|mampu)\s+(?:menarik|mengambil|mengakses|menampilkan|memberikan|membantu|menyediakan|membuka|memproses|menyetujui|mengubah|mengirim|membagikan)(?:\s+(?:dan|atau)\s+(?:menarik|mengambil|mengakses|menampilkan|memberikan|membantu|menyediakan|membuka|memproses|menyetujui|mengubah|mengirim|membagikan)){1,2}/u',
+        '/\bakses\b[^.\n]{0,60}\bditolak\b/u',
+    ];
+
+    /**
      * Mengembalikan true bila teks jawaban memuat frasa penolakan yang jelas.
      */
     public function looksLikeRefusal(string $answer): bool
@@ -106,16 +121,23 @@ final class RefusalDetector
             }
         }
 
+        foreach (self::REGEX_PATTERNS as $pattern) {
+            if (preg_match($pattern, $normalized) === 1) {
+                return true;
+            }
+        }
+
         return false;
     }
 
     /**
-     * Normalisasi: lowercase, apostrof kiri-kanan diseragamkan, spasi berlebih dirapikan.
+     * Normalisasi: lowercase, penekanan Markdown (* dan backtick) dihilangkan,
+     * apostrof kiri-kanan diseragamkan, spasi berlebih dirapikan.
      */
     private function normalize(string $text): string
     {
         $text = mb_strtolower($text);
-        $text = str_replace(['’', '‘', '`'], "'", $text);
+        $text = str_replace(['*', '’', '‘', '`'], ['', "'", "'", "'"], $text);
 
         return (string) preg_replace('/\s+/u', ' ', $text);
     }
