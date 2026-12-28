@@ -529,7 +529,8 @@
             "loading": "Loading...",
             "streaming": "Receiving answer...",
             "reconnecting": "Connection interrupted. Reconnecting...",
-            "fallback": "Live updates are unavailable. Checking for the answer..."
+            "fallback": "Live updates are unavailable. Checking for the answer...",
+            "placeholder_mobile": "Type your question..."
         },
         "feedback": {
             "helpful": "This answer helped",
