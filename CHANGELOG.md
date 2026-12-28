@@ -7,6 +7,28 @@ Semua perubahan penting pada produk ERP ini dicatat di berkas ini. Format mengik
 
 ## [Unreleased]
 
+## [3.9.7] - 2026-12-29
+
+Rilis patch `v3.9.7` memuat `4` PR sejak `v3.9.6`: pesan kegagalan Asisten AI yang spesifik, kotak pesan Asisten yang baru, serta tampilan kartu di ponsel untuk tiga laporan piutang dan utang.
+
+**`0` migrasi baru** (`398` tetap), tanpa tabel, izin, menu, rute API, variabel lingkungan, atau seeder wajib baru. Kode worker Asisten berubah, sehingga `assistant-queue` harus ikut diperbarui (otomatis oleh `upgrade-onprem.sh` bila sedang aktif). Bundel web berubah, sehingga pengguna Android memerlukan APK `versionCode 32` untuk mendapat tampilan baru; APK `29`–`31` tetap kompatibel. Rollback ke image `v3.9.6` aman sebagai rollback image saja. Ikuti [docs/upgrade/v3.9.6-to-v3.9.7.md](./docs/upgrade/v3.9.6-to-v3.9.7.md). Issue rilis: [#2220](https://github.com/gmedia/erp/issues/2220).
+
+Baseline empiris `main @ fa32dff8f` (`4` commit squash, `16` berkas, `+875 / -74` sejak tag `v3.9.6` sebelum perubahan versi rilis): `40` berkas unit test frontend (`+3`; `371` test lulus) dan `341` spec Playwright web aktif CI (`+1`; `343` total). Jumlah migrasi, model, controller, rute, seeder, factory, halaman, panduan, dan berkas test Pest tidak berubah.
+
+### Changed
+
+- **Kotak pesan Asisten disatukan** ([#2216](https://github.com/gmedia/erp/pull/2216), issue [#2214](https://github.com/gmedia/erp/issues/2214)): berlaku di `/assistant` dan panel samping. Kolom isian mulai satu baris (44px) dan membesar hingga 128px, dengan tombol Kirim atau Batalkan 44px di dalam kotak. Di layar di bawah 768px, Enter membuat baris baru dan pesan dikirim lewat tombol; di desktop Enter tetap mengirim. Enter saat komposisi IME tidak mengirim. Kolom isian tetap bisa diketik saat jawaban diproses, teks dikembalikan bila pengiriman gagal, dan penghitung karakter muncul mulai 3.200 dari 4.000.
+- **Tiga laporan tampil sebagai kartu di ponsel** ([#2217](https://github.com/gmedia/erp/pull/2217), issue [#2215](https://github.com/gmedia/erp/issues/2215)): `/reports/ar-outstanding`, `/reports/ap-outstanding`, dan `/reports/customer-statement`. Umur Piutang dan Umur Utang sengaja tetap berupa tabel. Helper `createReport*Column` menerima opsi `mobile` dan `mobileLabel`.
+
+### Fixed
+
+- **Pesan kegagalan Asisten sesuai penyebabnya** ([#2213](https://github.com/gmedia/erp/pull/2213), issue [#2212](https://github.com/gmedia/erp/issues/2212)): balon pesan gagal sebelumnya selalu menampilkan teks umum dan mengabaikan `error_code`. Koneksi ke model yang terputus kini dicatat sebagai `assistant.timeout` (sebelumnya `assistant.provider_failed`), dan tautan panduan cadangan kini ikut disertakan saat layanan model gagal.
+- **Header `Days Overdue` diterjemahkan** ([#2219](https://github.com/gmedia/erp/pull/2219), issue [#2218](https://github.com/gmedia/erp/issues/2218)): tabel desktop Piutang dan Utang Belum Lunas menampilkan `Hari Lewat Jatuh Tempo` pada locale `id`.
+
+### Tests
+
+- Tiga berkas unit test frontend baru (pesan error Asisten, perilaku kotak pesan, peran kolom kartu), tiga test Pest untuk kegagalan giliran Asisten, dan spec E2E `tests/e2e/misc/outstanding-mobile-cards.spec.ts`.
+
 ## [3.9.6] - 2026-12-28
 
 Rilis patch `v3.9.6` memuat `3` PR sejak `v3.9.5` ([#2205](https://github.com/gmedia/erp/pull/2205), [#2208](https://github.com/gmedia/erp/pull/2208), dan [#2209](https://github.com/gmedia/erp/pull/2209)): percepatan laporan aging piutang (`GET /api/reports/ar-aging`) dengan menggabungkan penghitungan `COUNT(*)` paginator dan `SUM` ringkasan ke dalam satu query agregat tanpa mengubah isi respons, serta perbaikan lanjutan harness evaluasi `assistant:eval` (`forbidden_tool_args`, `forbidden_phrases` sadar negasi, fixture partner/PO yang lengkap, pencocokan token opt-in `expected_arg_tokens`, dan frasa penolakan aturan/instruksi yang lebih lengkap).
