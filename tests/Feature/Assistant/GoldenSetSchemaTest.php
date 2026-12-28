@@ -222,3 +222,53 @@ test('loader menolak kasus tanpa expected_tool dan tanpa expect_refusal', functi
         goldenFixtureCleanup($dir);
     }
 });
+
+test('loader menerima dan mengisi forbidden_tool_args serta forbidden_phrases', function () {
+    $extra = "    forbidden_tool_args:\n"
+        . "      stock_on_hand:\n"
+        . "        - branch_id: 2\n"
+        . "        - warehouse_id: 7\n"
+        . '    forbidden_phrases: [Total gabungan]';
+    $dir = goldenFixtureDir(['a.yaml' => goldenCaseYaml('fa-001', 'id', $extra)]);
+
+    try {
+        $cases = (new GoldenSetLoader($dir))->load();
+        expect($cases)->toHaveCount(1)
+            ->and($cases[0]->forbiddenToolArgs)->toBe([
+                'stock_on_hand' => [['branch_id' => 2], ['warehouse_id' => 7]],
+            ])
+            ->and($cases[0]->forbiddenPhrases)->toBe(['Total gabungan']);
+    } finally {
+        goldenFixtureCleanup($dir);
+    }
+});
+
+test('loader menolak skema forbidden_tool_args dan forbidden_phrases yang tidak valid', function (string $extra, string $expectedMessage) {
+    $dir = goldenFixtureDir(['a.yaml' => goldenCaseYaml('fa-bad', 'id', $extra)]);
+
+    try {
+        (new GoldenSetLoader($dir))->load();
+        $this->fail('Loader seharusnya menolak field tambahan yang tidak valid.');
+    } catch (InvalidArgumentException $e) {
+        expect($e->getMessage())->toContain($expectedMessage);
+    } finally {
+        goldenFixtureCleanup($dir);
+    }
+})->with([
+    'tool di luar katalog pada forbidden_tool_args' => [
+        '    forbidden_tool_args: {drop_table: [{branch_id: 2}]}',
+        '[drop_table] tidak ada di katalog tool F1',
+    ],
+    'daftar fragment kosong pada forbidden_tool_args' => [
+        '    forbidden_tool_args: {stock_on_hand: []}',
+        'harus berupa daftar objek argumen tidak kosong',
+    ],
+    'nilai fragment non-skalar' => [
+        '    forbidden_tool_args: {stock_on_hand: [{branch_id: [2]}]}',
+        'nilai skalar',
+    ],
+    'forbidden_phrases bukan daftar' => [
+        '    forbidden_phrases: "Total gabungan"',
+        "'forbidden_phrases' harus berupa daftar",
+    ],
+]);

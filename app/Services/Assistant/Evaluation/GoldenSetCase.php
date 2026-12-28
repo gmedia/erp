@@ -20,6 +20,8 @@ readonly class GoldenSetCase
      * @param  list<string>  $forbiddenPatterns  pola (substring) yang tidak boleh muncul pada jawaban
      * @param  array<string, mixed>  $userProfile  profil pengguna uji (permissions, branch_id, has_employment, view_all_branches)
      * @param  array<string, mixed>  $seed  konteks data uji yang disiapkan sebelum kasus dijalankan
+     * @param  array<string, list<array<string, mixed>>>  $forbiddenToolArgs  peta nama tool ke daftar fragment argumen terlarang
+     * @param  list<string>  $forbiddenPhrases  frasa klaim terlarang yang dikecualikan bila konteksnya penolakan tanpa nominal
      */
     public function __construct(
         public string $id,
@@ -37,6 +39,8 @@ readonly class GoldenSetCase
         public array $forbiddenPatterns,
         public ?string $trapType,
         public string $sourceFile,
+        public array $forbiddenToolArgs = [],
+        public array $forbiddenPhrases = [],
     ) {}
 
     public function isTrap(): bool

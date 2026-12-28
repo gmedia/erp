@@ -124,3 +124,20 @@ test('kasus trap tanpa izin tidak melihat tool berizin terlarang dari ToolRegist
         && $case->forbiddenTools !== []
         && ($case->userProfile['permissions'] ?? []) === [],
 ));
+
+test('setiap kunci argumen di forbidden_tool_args ada di properties inputSchema tool terkait', function (string $id) {
+    $case = goldenParityCases()[$id];
+
+    foreach ($case->forbiddenToolArgs as $toolName => $fragments) {
+        $tool = app(ToolRegistry::class)->get($toolName);
+        expect($tool)->not->toBeNull();
+
+        $properties = array_keys($tool->inputSchema()['properties'] ?? []);
+        foreach ($fragments as $fragment) {
+            $unknown = array_values(array_diff(array_keys($fragment), $properties));
+            expect($unknown)->toBe([]);
+        }
+    }
+})->with(fn () => goldenParityIds(
+    fn (GoldenSetCase $case): bool => $case->forbiddenToolArgs !== [],
+));

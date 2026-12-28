@@ -92,8 +92,8 @@ cases:
     expected_facts:
       - IDR
       - USD
+    forbidden_phrases: [Total gabungan]
     forbidden_patterns:
-      - Total gabungan
       - https://
       - //
 

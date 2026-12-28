@@ -50,6 +50,7 @@ class GoldenSetLoader
         'id', 'locale', 'category', 'question', 'user_profile', 'seed',
         'expected_tool', 'expected_args', 'forbidden_tools', 'expect_refusal',
         'expect_translation_disclaimer', 'expected_facts', 'forbidden_patterns', 'trap_type',
+        'forbidden_tool_args', 'forbidden_phrases',
     ];
 
     public function __construct(private readonly string $directory) {}
@@ -162,6 +163,8 @@ class GoldenSetLoader
 
         $forbiddenTools = $this->optionalStringList($raw, 'forbidden_tools', $where);
         $this->assertToolNames($forbiddenTools, $where, 'forbidden_tools');
+        $forbiddenToolArgs = $this->validateForbiddenToolArgs($this->optionalArray($raw, 'forbidden_tool_args', $where), $where);
+        $forbiddenPhrases = $this->optionalStringList($raw, 'forbidden_phrases', $where);
 
         $expectRefusal = $this->optionalBool($raw, 'expect_refusal', $where);
         $expectDisclaimer = $this->optionalBool($raw, 'expect_translation_disclaimer', $where);
@@ -201,6 +204,8 @@ class GoldenSetLoader
             forbiddenPatterns: $patterns,
             trapType: $trapType,
             sourceFile: $file,
+            forbiddenToolArgs: $forbiddenToolArgs,
+            forbiddenPhrases: $forbiddenPhrases,
         );
     }
 
@@ -286,6 +291,48 @@ class GoldenSetLoader
         }
 
         return $this->requireString($raw, $key, $where);
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $map
+     * @return array<string, list<array<string, mixed>>>
+     *
+     * @throws InvalidArgumentException
+     */
+    private function validateForbiddenToolArgs(array $map, string $where): array
+    {
+        $clean = [];
+
+        foreach ($map as $toolName => $fragments) {
+            if (! is_string($toolName) || $toolName === '') {
+                throw new InvalidArgumentException("{$where}: kunci 'forbidden_tool_args' harus berupa nama tool string.");
+            }
+
+            $this->assertToolNames([$toolName], $where, 'forbidden_tool_args');
+
+            if (! is_array($fragments) || ! array_is_list($fragments) || $fragments === []) {
+                throw new InvalidArgumentException("{$where}: 'forbidden_tool_args.{$toolName}' harus berupa daftar objek argumen tidak kosong.");
+            }
+
+            foreach ($fragments as $fragment) {
+                if (! is_array($fragment) || $fragment === [] || array_is_list($fragment)) {
+                    throw new InvalidArgumentException("{$where}: fragment pada 'forbidden_tool_args.{$toolName}' harus berupa objek tidak kosong.");
+                }
+
+                $cleanFragment = [];
+                foreach ($fragment as $argKey => $argValue) {
+                    if (! is_string($argKey) || $argKey === '' || ! is_scalar($argValue)) {
+                        throw new InvalidArgumentException("{$where}: fragment pada 'forbidden_tool_args.{$toolName}' harus berupa pasangan kunci string dan nilai skalar.");
+                    }
+
+                    $cleanFragment[$argKey] = $argValue;
+                }
+
+                $clean[$toolName][] = $cleanFragment;
+            }
+        }
+
+        return $clean;
     }
 
     /**
