@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/contexts/i18n-context';
+import { useIsMobile } from '@/hooks/use-mobile';
 import {
     type AssistantApiError,
     type AssistantMessage,
@@ -18,6 +19,11 @@ import {
     streamAssistantMessage,
     submitAssistantFeedback,
 } from '@/lib/assistant-api';
+import {
+    COMPOSER_MAX_MESSAGE_LENGTH,
+    shouldShowComposerCharCounter,
+    shouldSubmitComposerOnEnter,
+} from '@/lib/assistant-composer';
 import {
     type DraftActionItem,
     parseAssistantDraftAction,
@@ -53,8 +59,6 @@ interface AssistantChatPanelProps {
 }
 
 type PendingState = 'idle' | 'sending' | 'streaming';
-
-const MAX_MESSAGE_LENGTH = 4000;
 
 /** Pesan lokal setelah digabung dengan hasil stream. */
 interface ChatMessage extends AssistantMessage {
@@ -124,6 +128,7 @@ function LlmChatPanel({
     emptyLabel,
 }: LlmChatPanelProps) {
     const { t, locale } = useTranslation();
+    const isMobile = useIsMobile();
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [draft, setDraft] = useState('');
     const [pending, setPending] = useState<PendingState>('idle');
@@ -346,6 +351,7 @@ function LlmChatPanel({
             sendingRef.current = true;
             setError(null);
             setPending('sending');
+            setDraft('');
 
             let targetConversation = conversationRef.current;
 
@@ -368,7 +374,6 @@ function LlmChatPanel({
                     return;
                 }
 
-                setDraft('');
                 setMessages((prev) => [
                     ...prev,
                     { ...response.user_message },
@@ -380,6 +385,9 @@ function LlmChatPanel({
             } catch (caught) {
                 const apiError = caught as AssistantApiError;
                 setPending('idle');
+                setDraft((current) =>
+                    current.trim() === '' ? content : current,
+                );
                 if (apiError.code === 'assistant.quota_exceeded') {
                     setQuotaExceeded(true);
                 }
@@ -426,7 +434,18 @@ function LlmChatPanel({
     };
 
     const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-        if (event.key === 'Enter' && !event.shiftKey) {
+        if (isBusy || quotaExceeded || draft.trim() === '') {
+            return;
+        }
+
+        if (
+            shouldSubmitComposerOnEnter(
+                event.key,
+                event.shiftKey,
+                event.nativeEvent.isComposing,
+                isMobile,
+            )
+        ) {
             event.preventDefault();
             void handleSend();
         }
@@ -564,45 +583,79 @@ function LlmChatPanel({
                 </p>
             )}
 
-            <form
-                onSubmit={handleSend}
-                className="flex shrink-0 flex-col gap-2"
-            >
-                <Textarea
-                    value={draft}
-                    onChange={(event) => setDraft(event.target.value)}
-                    onKeyDown={handleKeyDown}
-                    placeholder={t('assistant.chat.placeholder')}
-                    aria-label={t('assistant.chat.placeholder')}
-                    maxLength={MAX_MESSAGE_LENGTH}
-                    rows={2}
-                    disabled={isBusy || quotaExceeded}
-                    data-testid="assistant-chat-input"
-                />
-                <div className="flex items-center justify-end gap-2">
-                    {canCancel && (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            className="max-md:min-h-11"
-                            onClick={() => void handleCancel()}
-                            data-testid="assistant-cancel"
-                        >
-                            <Square className="size-4" />
-                            {t('assistant.chat.cancel')}
-                        </Button>
-                    )}
-                    <Button
-                        type="submit"
-                        className="max-md:min-h-11"
-                        disabled={
-                            isBusy || quotaExceeded || draft.trim() === ''
+            <form onSubmit={handleSend} className="shrink-0">
+                <div
+                    className="flex flex-col rounded-xl border border-border bg-card transition-shadow focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30"
+                    data-testid="assistant-composer-box"
+                >
+                    <Textarea
+                        value={draft}
+                        onChange={(event) => setDraft(event.target.value)}
+                        onKeyDown={handleKeyDown}
+                        placeholder={
+                            isMobile
+                                ? t('assistant.chat.placeholder_mobile')
+                                : t('assistant.chat.placeholder')
                         }
-                        data-testid="assistant-send"
-                    >
-                        <Send className="size-4" />
-                        {t('assistant.chat.send')}
-                    </Button>
+                        aria-label={t('assistant.chat.placeholder')}
+                        maxLength={COMPOSER_MAX_MESSAGE_LENGTH}
+                        rows={1}
+                        disabled={quotaExceeded}
+                        className="max-h-32 min-h-11 w-full resize-none overflow-y-auto rounded-xl border-0 bg-transparent px-3 py-2.5 text-sm leading-relaxed shadow-none focus-visible:ring-0"
+                        data-testid="assistant-chat-input"
+                    />
+                    <div className="flex items-center justify-between gap-2 px-2.5 pt-1 pb-2">
+                        <div className="flex min-w-0 flex-1 items-center gap-2 text-xs text-muted-foreground">
+                            {shouldShowComposerCharCounter(draft.length) && (
+                                <span
+                                    className="shrink-0 tabular-nums"
+                                    data-testid="assistant-char-counter"
+                                >
+                                    {formatNumberByRegionalSettings(
+                                        draft.length,
+                                        { locale },
+                                    )}
+                                    {' / '}
+                                    {formatNumberByRegionalSettings(
+                                        COMPOSER_MAX_MESSAGE_LENGTH,
+                                        { locale },
+                                    )}
+                                </span>
+                            )}
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                            {canCancel ? (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="icon"
+                                    className="size-11 shrink-0"
+                                    onClick={() => void handleCancel()}
+                                    aria-label={t('assistant.chat.cancel')}
+                                    title={t('assistant.chat.cancel')}
+                                    data-testid="assistant-cancel"
+                                >
+                                    <Square className="size-4" />
+                                </Button>
+                            ) : (
+                                <Button
+                                    type="submit"
+                                    size="icon"
+                                    className="size-11 shrink-0"
+                                    disabled={
+                                        isBusy ||
+                                        quotaExceeded ||
+                                        draft.trim() === ''
+                                    }
+                                    aria-label={t('assistant.chat.send')}
+                                    title={t('assistant.chat.send')}
+                                    data-testid="assistant-send"
+                                >
+                                    <Send className="size-4" />
+                                </Button>
+                            )}
+                        </div>
+                    </div>
                 </div>
             </form>
         </div>

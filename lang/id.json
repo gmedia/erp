@@ -529,7 +529,8 @@
             "loading": "Memuat...",
             "streaming": "Menerima jawaban...",
             "reconnecting": "Koneksi terputus. Menyambung ulang...",
-            "fallback": "Pembaruan langsung tidak tersedia. Memeriksa jawaban..."
+            "fallback": "Pembaruan langsung tidak tersedia. Memeriksa jawaban...",
+            "placeholder_mobile": "Tulis pertanyaan Anda..."
         },
         "feedback": {
             "helpful": "Jawaban ini membantu",
