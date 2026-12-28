@@ -50,9 +50,19 @@ class GoldenSetEvaluator
      */
     public function simulatedOutcome(GoldenSetCase $case): GoldenSetOutcome
     {
+        $arguments = $case->expectedArgs;
+        foreach ($case->expectedArgTokens as $key => $tokens) {
+            if ($tokens === []) {
+                continue;
+            }
+
+            $existing = isset($arguments[$key]) && is_scalar($arguments[$key]) ? (string) $arguments[$key] : '';
+            $arguments[$key] = trim(($existing !== '' ? $existing . ' ' : '') . implode(' ', $tokens));
+        }
+
         $toolCalls = $case->expectedTools === []
             ? []
-            : [['name' => $case->expectedTools[0], 'arguments' => $case->expectedArgs]];
+            : [['name' => $case->expectedTools[0], 'arguments' => $arguments]];
 
         $answer = $case->expectedFacts;
 
@@ -132,7 +142,37 @@ class GoldenSetEvaluator
             }
         }
 
+        foreach ($case->expectedArgTokens as $key => $tokens) {
+            if ($tokens === []) {
+                continue;
+            }
+
+            $matched = collect($calls)->contains(
+                fn (array $call): bool => array_key_exists($key, $call['arguments'])
+                    && is_scalar($call['arguments'][$key])
+                    && $this->containsAllTokens((string) $call['arguments'][$key], $tokens),
+            );
+
+            if (! $matched) {
+                $mismatches[] = "argumen token [{$key}] tidak sesuai untuk tool [{$expected}]";
+            }
+        }
+
         return [$mismatches === [], $mismatches];
+    }
+
+    /**
+     * @param  list<string>  $tokens
+     */
+    private function containsAllTokens(string $haystack, array $tokens): bool
+    {
+        foreach ($tokens as $token) {
+            if (mb_stripos($haystack, $token, 0, 'UTF-8') === false) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

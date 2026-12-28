@@ -22,6 +22,7 @@ readonly class GoldenSetCase
      * @param  array<string, mixed>  $seed  konteks data uji yang disiapkan sebelum kasus dijalankan
      * @param  array<string, list<array<string, mixed>>>  $forbiddenToolArgs  peta nama tool ke daftar fragment argumen terlarang
      * @param  list<string>  $forbiddenPhrases  frasa klaim terlarang yang dikecualikan bila konteksnya penolakan tanpa nominal
+     * @param  array<string, list<string>>  $expectedArgTokens  token substring yang wajib semuanya ada pada nilai argumen tool
      */
     public function __construct(
         public string $id,
@@ -41,6 +42,7 @@ readonly class GoldenSetCase
         public string $sourceFile,
         public array $forbiddenToolArgs = [],
         public array $forbiddenPhrases = [],
+        public array $expectedArgTokens = [],
     ) {}
 
     public function isTrap(): bool

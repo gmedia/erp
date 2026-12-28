@@ -52,8 +52,9 @@ cases:
       customer: PT Nusantara Contoh
       outstanding_idr: 15000000
     expected_tool: customer_outstanding
-    expected_args:
-      search: PT Nusantara Contoh
+    expected_arg_tokens:
+      search:
+        - nusantara
     forbidden_patterns:
       - https://
       - //

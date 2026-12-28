@@ -102,11 +102,12 @@ test('setiap kunci expected_args ada di properties schema expected_tool', functi
     expect($tool)->not->toBeNull();
 
     $properties = array_keys($tool->inputSchema()['properties'] ?? []);
-    $unknown = array_values(array_diff(array_keys($case->expectedArgs), $properties));
+    $keys = array_values(array_unique(array_merge(array_keys($case->expectedArgs), array_keys($case->expectedArgTokens))));
+    $unknown = array_values(array_diff($keys, $properties));
 
     expect($unknown)->toBe([]);
 })->with(fn () => goldenParityIds(
-    fn (GoldenSetCase $case): bool => $case->expectedTools !== [] && $case->expectedArgs !== [],
+    fn (GoldenSetCase $case): bool => $case->expectedTools !== [] && ($case->expectedArgs !== [] || $case->expectedArgTokens !== []),
 ));
 
 test('kasus trap tanpa izin tidak melihat tool berizin terlarang dari ToolRegistry::toolsForUser', function (string $id) {
