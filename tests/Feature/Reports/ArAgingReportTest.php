@@ -1,6 +1,8 @@
 <?php
 
 use App\Actions\AccountingPosting\PostArReceiptJournalAction;
+use App\Actions\Reports\IndexArAgingReportAction;
+use App\Http\Requests\Reports\IndexArAgingReportRequest;
 use App\Models\Account;
 use App\Models\ArReceipt;
 use App\Models\ArReceiptAllocation;
@@ -667,4 +669,149 @@ test('it scales historical components to base currency by exchange rate and uses
     expect((float) $baseResponse->json('data.0.amounts.amount_due'))->toBe(116000.0)
         ->and($baseResponse->json('data.0.amounts.grand_total'))->toBe('200000.00')
         ->and($baseResponse->json('summary.totals.amount_due'))->toBe('116000.00');
+});
+
+// ---------------------------------------------------------------------------
+// Gabungan COUNT + SUM satu pass dan konsistensi jalur default (#2207)
+// ---------------------------------------------------------------------------
+
+function seedArAgingComboInvoices(): array
+{
+    $fy = FiscalYear::factory()->create();
+    $customerA = Customer::factory()->create(['name' => 'Customer Alpha Search']);
+    $customerB = Customer::factory()->create(['name' => 'Customer Beta Lain']);
+    $branch = Branch::factory()->create();
+
+    $rows = [
+        ['INV-COMBO-01', $customerA->id, 'sent', 200000, 15],
+        ['INV-COMBO-02', $customerB->id, 'sent', 150000, 40],
+        ['INV-COMBO-03', $customerA->id, 'overdue', 80000, 70],
+        ['INV-COMBO-04', $customerB->id, 'sent', 120000, 5],
+    ];
+
+    $created = [];
+    foreach ($rows as $i => [$number, $custId, $status, $amount, $daysAgo]) {
+        $state = $status === 'overdue' ? 'overdue' : 'sent';
+        $created[] = CustomerInvoice::factory()->{$state}()->create([
+            'invoice_number' => $number,
+            'customer_id' => $custId,
+            'branch_id' => $branch->id,
+            'fiscal_year_id' => $fy->id,
+            'invoice_date' => Carbon::today()->subDays($daysAgo + 20)->toDateString(),
+            'due_date' => Carbon::today()->subDays($daysAgo)->toDateString(),
+            'currency' => 'IDR',
+            'subtotal' => $amount,
+            'tax_amount' => 0,
+            'discount_amount' => 0,
+            'grand_total' => $amount,
+            'amount_received' => 0,
+            'credit_note_amount' => 0,
+            'amount_due' => $amount,
+        ]);
+    }
+
+    CustomerInvoice::factory()->create([
+        'invoice_number' => 'INV-COMBO-DRAFT',
+        'customer_id' => $customerA->id,
+        'branch_id' => $branch->id,
+        'fiscal_year_id' => $fy->id,
+        'status' => 'draft',
+        'currency' => 'IDR',
+        'grand_total' => 999999,
+        'amount_due' => 999999,
+    ]);
+
+    return $created;
+}
+
+test('ringkasan gabungan dan total paginator sama persis dengan jalur default export dan irisan halaman yang cocok', function (string $query, bool $checkSlice) {
+    seedArAgingComboInvoices();
+    Sanctum::actingAs($this->user, ['*']);
+
+    $paged = getJson('/api/reports/ar-aging?' . $query)->assertOk()->json();
+    parse_str($query, $params);
+    $params['export'] = 1;
+    $exported = getJson('/api/reports/ar-aging?' . http_build_query($params))->assertOk()->json();
+
+    expect($paged['summary'])->toBe($exported['summary'])
+        ->and($paged['meta']['total'])->toBe(count($exported['data']));
+
+    if ($checkSlice) {
+        $perPage = (int) ($params['per_page'] ?? 15);
+        $page = (int) ($params['page'] ?? 1);
+        $slice = array_slice($exported['data'], max(0, ($page - 1) * $perPage), $perPage);
+        expect($paged['data'])->toBe($slice);
+    } else {
+        expect($paged['data'])->toHaveCount(0);
+    }
+})->with([
+    'halaman 1 per_page 2' => ['per_page=2&page=1&as_of_date=' . date('Y-m-d'), true],
+    'halaman 2 per_page 2' => ['per_page=2&page=2&as_of_date=' . date('Y-m-d'), true],
+    'filter status sent' => ['status=sent&per_page=2&page=1&as_of_date=' . date('Y-m-d'), true],
+    'rentang tanggal penuh' => ['start_date=2020-01-01&end_date=2099-12-31&per_page=2&page=1&as_of_date=' . date('Y-m-d'), true],
+    'mode mata uang base' => ['currency_mode=base&per_page=3&page=1&as_of_date=' . date('Y-m-d'), true],
+]);
+
+test('paginator halaman di luar rentang tetap melaporkan total dan ringkasan yang benar', function () {
+    seedArAgingComboInvoices();
+    Sanctum::actingAs($this->user, ['*']);
+
+    $res = getJson('/api/reports/ar-aging?per_page=2&page=999')->assertOk()->json();
+
+    expect($res['meta']['total'])->toBe(4)
+        ->and($res['data'])->toHaveCount(0)
+        ->and($res['summary']['totals']['amount_due'])->toBe('550000.00');
+});
+
+test('memo gabungan tidak bocor pada summarize berulang atau request berikutnya dan jalur search tetap konsisten', function () {
+    [$invA] = seedArAgingComboInvoices();
+    Sanctum::actingAs($this->user, ['*']);
+
+    /** @var IndexArAgingReportAction $action */
+    $action = app(IndexArAgingReportAction::class);
+    $asOf = date('Y-m-d');
+    $req1 = IndexArAgingReportRequest::create('/api/reports/ar-aging', 'GET', ['per_page' => 10, 'as_of_date' => $asOf]);
+
+    $standaloneFirst = $action->summarize($req1, (int) $invA->company_id);
+    $paginator1 = $action->execute($req1, (int) $invA->company_id);
+    $sumAfterExecute = $action->summarize($req1, (int) $invA->company_id);
+    $sumRepeated = $action->summarize($req1, (int) $invA->company_id);
+
+    expect($paginator1->total())->toBe(4)
+        ->and($sumAfterExecute)->toBe($sumRepeated)
+        ->and($standaloneFirst['totals']['amount_due'])->toBe('550000.00')
+        ->and($sumAfterExecute['totals']['amount_due'])->toBe('550000.00');
+
+    $branch = Branch::query()->first();
+    $customer = Customer::where('name', 'Customer Alpha Search')->firstOrFail();
+    CustomerInvoice::factory()->sent()->create([
+        'invoice_number' => 'INV-COMBO-05-EXTRA',
+        'customer_id' => $customer->id,
+        'branch_id' => $branch->id,
+        'fiscal_year_id' => $invA->fiscal_year_id,
+        'invoice_date' => Carbon::today()->subDays(12)->toDateString(),
+        'due_date' => Carbon::today()->addDays(10)->toDateString(),
+        'currency' => 'IDR',
+        'subtotal' => 75000,
+        'tax_amount' => 0,
+        'discount_amount' => 0,
+        'grand_total' => 75000,
+        'amount_received' => 0,
+        'credit_note_amount' => 0,
+        'amount_due' => 75000,
+    ]);
+
+    $req2 = IndexArAgingReportRequest::create('/api/reports/ar-aging', 'GET', ['per_page' => 10, 'as_of_date' => $asOf]);
+    $paginator2 = $action->execute($req2, (int) $invA->company_id);
+    $sumSecondRequest = $action->summarize($req2, (int) $invA->company_id);
+
+    expect($paginator2->total())->toBe(5)
+        ->and($sumSecondRequest['totals']['amount_due'])->toBe('625000.00');
+
+    $searchPaged = getJson('/api/reports/ar-aging?' . http_build_query(['search' => 'Alpha Search', 'per_page' => 5]))->assertOk()->json();
+    $searchExport = getJson('/api/reports/ar-aging?' . http_build_query(['search' => 'Alpha Search', 'export' => 1]))->assertOk()->json();
+
+    expect($searchPaged['meta']['total'])->toBe(count($searchExport['data']))
+        ->and($searchPaged['meta']['total'])->toBe(3)
+        ->and($searchPaged['summary'])->toBe($searchExport['summary']);
 });
