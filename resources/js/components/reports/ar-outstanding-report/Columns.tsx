@@ -17,15 +17,14 @@ export const arOutstandingReportColumns: ColumnDef<ArOutstandingReportItem>[] =
         ...createArInvoiceBaseColumns<ArOutstandingReportItem>(),
         createNumberColumn<ArOutstandingReportItem>({
             accessorKey: 'days_overdue',
-            label: 'Days Overdue',
+            label: {
+                key: 'column.days_overdue',
+                fallback: 'Days Overdue',
+            },
             locale: FORMAT_LOCALE,
             minimumFractionDigits: 0,
             maximumFractionDigits: 0,
             className: 'text-right tabular-nums',
             mobile: 'detail',
-            mobileLabel: {
-                key: 'column.days_overdue',
-                fallback: 'Days Overdue',
-            },
         }),
     ];

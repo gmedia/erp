@@ -96,14 +96,13 @@ export const apOutstandingReportColumns: ColumnDef<ApOutstandingReportItem>[] =
         }),
         createNumberColumn<ApOutstandingReportItem>({
             accessorKey: 'days_overdue',
-            label: 'Days Overdue',
-            minimumFractionDigits: 0,
-            maximumFractionDigits: 0,
-            mobile: 'detail',
-            mobileLabel: {
+            label: {
                 key: 'column.days_overdue',
                 fallback: 'Days Overdue',
             },
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 0,
+            mobile: 'detail',
         }),
         createReportStatusBadgeColumn<ApOutstandingReportItem>({
             accessorKey: 'bill.status',

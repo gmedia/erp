@@ -171,6 +171,21 @@ describe('AR outstanding, customer statement, and AP outstanding mobile cards', 
         assert.equal(sets.arAgingReportColumns[0].meta?.mobile, undefined);
     });
 
+    it('translates the days overdue header on desktop and on the card', () => {
+        const label = { key: 'column.days_overdue', fallback: 'Days Overdue' };
+
+        for (const name of [
+            'arOutstandingReportColumns',
+            'apOutstandingReportColumns',
+        ]) {
+            const column = sets[name].find(
+                (item) => item.accessorKey === 'days_overdue',
+            );
+            assert.deepEqual(column.meta.headerLabel, label, name);
+            assert.deepEqual(column.meta.mobileLabel, label, name);
+        }
+    });
+
     it('keeps all desktop column keys and order unchanged across all five sets', () => {
         for (const [name, expectedKeys] of Object.entries(
             expectedDesktopKeys,
