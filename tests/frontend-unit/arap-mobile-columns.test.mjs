@@ -8,8 +8,8 @@ import { after, before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const outDir = mkdtempSync(join(tmpdir(), 'arap-mobile-columns-'));
-const entryOut = join(outDir, 'arap-columns.cjs');
+const outDir = mkdtempSync(join(tmpdir(), 'outstanding-mobile-columns-'));
+const entryOut = join(outDir, 'outstanding-columns.cjs');
 const require = createRequire(join(root, 'package.json'));
 
 let sets;
@@ -54,6 +54,12 @@ const baseArKeys = [
     'credit_note_amount',
     'down_payment_applied',
     'amount_due',
+];
+
+const cardSets = [
+    'arOutstandingReportColumns',
+    'customerStatementReportColumns',
+    'apOutstandingReportColumns',
 ];
 
 const expectedDesktopKeys = {
@@ -119,19 +125,18 @@ function roleCounts(columns) {
     return counts;
 }
 
-describe('AR/AP aging and outstanding mobile card metadata', () => {
-    it('gives every set a single title, subtitle, amount, badge, and at most 3 details', () => {
-        for (const name of Object.keys(expectedDesktopKeys)) {
+describe('AR outstanding, customer statement, and AP outstanding mobile cards', () => {
+    it('gives card sets a single title, subtitle, amount, visible badge, and at most 3 details', () => {
+        for (const name of cardSets) {
             const columns = sets[name];
             const counts = roleCounts(columns);
             assert.equal(counts.title, 1, `${name} title count`);
             assert.equal(counts.subtitle, 1, `${name} subtitle count`);
             assert.equal(counts.amount, 1, `${name} amount count`);
             assert.ok(counts.badge >= 1, `${name} badge count`);
-            assert.ok(counts.detail >= 1, `${name} detail non-empty`);
             assert.ok(
-                counts.detail <= 3,
-                `${name} detail <= default MobileCardList limit (got ${counts.detail})`,
+                counts.detail >= 1 && counts.detail <= 3,
+                `${name} detail count`,
             );
 
             for (const column of columns) {
@@ -139,20 +144,34 @@ describe('AR/AP aging and outstanding mobile card metadata', () => {
                     assert.equal(
                         column.meta.mobileCardVisible,
                         true,
-                        `${name} badge visible on card even when desktop column hidden`,
+                        `${name} badge mobileCardVisible`,
                     );
                 }
                 if (column.meta?.mobile === 'detail') {
                     assert.ok(
                         column.meta.mobileLabel !== undefined,
-                        `${name} detail column must carry mobileLabel`,
+                        `${name} detail mobileLabel`,
                     );
                 }
             }
         }
     });
 
-    it('keeps desktop column keys, order, and identity metadata unchanged', () => {
+    it('keeps AR and AP aging reports in horizontal mobile table mode without mobile card roles', () => {
+        for (const name of ['arAgingReportColumns', 'apAgingReportColumns']) {
+            for (const column of sets[name]) {
+                assert.equal(
+                    column.meta?.mobile,
+                    undefined,
+                    `${name} intentionally keeps mobile table (no card role)`,
+                );
+            }
+        }
+        assert.equal(sets.arAgingReportColumns[0].meta?.identity, true);
+        assert.equal(sets.arAgingReportColumns[0].meta?.mobile, undefined);
+    });
+
+    it('keeps all desktop column keys and order unchanged across all five sets', () => {
         for (const [name, expectedKeys] of Object.entries(
             expectedDesktopKeys,
         )) {
@@ -161,10 +180,5 @@ describe('AR/AP aging and outstanding mobile card metadata', () => {
             );
             assert.deepEqual(actualKeys, expectedKeys, name);
         }
-
-        const arAgingFirst = sets.arAgingReportColumns[0];
-        assert.equal(arAgingFirst.meta?.identity, true);
-        assert.equal(arAgingFirst.meta?.mobile, 'title');
-        assert.ok(arAgingFirst.meta?.headerLabel !== undefined);
     });
 });

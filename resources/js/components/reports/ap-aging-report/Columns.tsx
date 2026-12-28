@@ -52,7 +52,6 @@ export const apAgingReportColumns: ColumnDef<ApAgingReportItem>[] = [
         getPrimary: (item) => item.bill?.number,
         getSecondary: (item) => formatDate(item.bill?.bill_date),
         sortable: true,
-        mobile: 'title',
     }),
     createReportTextColumn<ApAgingReportItem>({
         accessorKey: 'supplier.name',
@@ -60,7 +59,6 @@ export const apAgingReportColumns: ColumnDef<ApAgingReportItem>[] = [
         getValue: (item) => item.supplier?.name,
         className: 'max-w-40 sm:max-w-[12rem]',
         sortable: true,
-        mobile: 'subtitle',
     }),
     createReportTextColumn<ApAgingReportItem>({
         accessorKey: 'branch.name',
@@ -73,15 +71,11 @@ export const apAgingReportColumns: ColumnDef<ApAgingReportItem>[] = [
         header: { key: 'column.due_date', fallback: 'Due Date' },
         getValue: (item) => formatDate(item.bill?.due_date),
         sortable: true,
-        mobile: 'detail',
-        mobileLabel: { key: 'column.due_date', fallback: 'Due Date' },
     }),
     createReportTextColumn<ApAgingReportItem>({
         id: 'grand_total',
         header: { key: 'column.grand_total', fallback: 'Grand Total' },
         getValue: (item) => formatAmount(item.amounts?.grand_total),
-        mobile: 'detail',
-        mobileLabel: { key: 'column.grand_total', fallback: 'Grand Total' },
         sortable: true,
         align: 'right',
     }),
@@ -89,7 +83,6 @@ export const apAgingReportColumns: ColumnDef<ApAgingReportItem>[] = [
         id: 'amount_due',
         header: { key: 'column.amount_due', fallback: 'Amount Due' },
         getValue: (item) => formatAmount(item.amounts?.amount_due),
-        mobile: 'amount',
         sortable: true,
         align: 'right',
     }),
@@ -97,8 +90,6 @@ export const apAgingReportColumns: ColumnDef<ApAgingReportItem>[] = [
         id: 'current',
         header: { key: 'column.current', fallback: 'Current' },
         getValue: (item) => formatAmount(item.aging_buckets?.current),
-        mobile: 'detail',
-        mobileLabel: { key: 'column.current', fallback: 'Current' },
         align: 'right',
     }),
     createReportTextColumn<ApAgingReportItem>({
@@ -129,6 +120,5 @@ export const apAgingReportColumns: ColumnDef<ApAgingReportItem>[] = [
         accessorKey: 'bill.status',
         header: { key: 'column.status', fallback: 'Status' },
         getValue: (item) => item.bill?.status,
-        mobile: 'badge',
     }),
 ];
