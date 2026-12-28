@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { login } from '../helpers';
+import { expectResponseOk, login } from '../helpers';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 
@@ -19,11 +19,6 @@ const REPORT_CASES: ReportCase[] = [
         name: 'Neraca Saldo Rinci',
         route: '/reports/trial-balance-detailed',
         apiPath: '/api/reports/trial-balance-detailed',
-    },
-    {
-        name: 'Umur Piutang',
-        route: '/reports/ar-aging',
-        apiPath: '/api/reports/ar-aging',
     },
     {
         name: 'Selisih Anggaran',
@@ -367,7 +362,15 @@ test.describe('Issue #689: tabel laporan mobile 390px locale id', () => {
     test('Umur Piutang: badge kolom tersembunyi menempel di tombol Kolom', async ({
         page,
     }) => {
-        await openReport(page, REPORT_CASES[2]!);
+        const responsePromise = page.waitForResponse(
+            (response) =>
+                response.request().method() === 'GET' &&
+                new URL(response.url()).pathname === '/api/reports/ar-aging',
+            { timeout: 30000 },
+        );
+        await page.goto('/reports/ar-aging');
+        await expectResponseOk(await responsePromise);
+        await expect(page.getByTestId('mobile-card-list')).toBeVisible();
         const columnsButton = page.getByTestId('columns-button');
         const indicator = columnsButton.getByTestId('hidden-columns-indicator');
         await expect(indicator).toBeVisible();
@@ -483,6 +486,200 @@ test.describe('Issue #689: tabel laporan mobile 390px locale id', () => {
         expect(yearTriggerBox?.height ?? 0).toBeGreaterThanOrEqual(44);
         expect(exportBox?.height ?? 0).toBeGreaterThanOrEqual(44);
     });
+});
+
+test.describe('Kartu laporan AR/AP di mobile 390px locale id', () => {
+    test.use({ viewport: MOBILE_VIEWPORT, hasTouch: true });
+
+    test.beforeEach(async ({ page }) => {
+        await page.addInitScript(() =>
+            localStorage.setItem('app_locale', 'id'),
+        );
+        await login(page, undefined, undefined, { requireDashboard: false });
+    });
+
+    const cardCases = [
+        {
+            name: 'Umur Piutang',
+            route: '/reports/ar-aging',
+            apiPath: '/api/reports/ar-aging',
+            title: 'INV-E2E-MOBILE-0001',
+            subtitle: 'PT Pelanggan Uji Kartu',
+            detailLabel: 'Belum Jatuh Tempo',
+            buildBody: () => {
+                const row = (idx: number, inv: string, due: string) => ({
+                    customer_invoice: {
+                        id: idx,
+                        invoice_number: inv,
+                        invoice_date: '2026-12-01',
+                        due_date: '2026-12-20',
+                        status: 'sent',
+                    },
+                    customer: { id: idx, name: 'PT Pelanggan Uji Kartu' },
+                    branch: { id: 1, name: 'Kantor Pusat' },
+                    amounts: {
+                        grand_total: '12500000.00',
+                        amount_received: '2500000.00',
+                        credit_note_amount: '0.00',
+                        down_payment_applied: '0.00',
+                        amount_due: due,
+                    },
+                    aging_buckets: {
+                        current: '5000000.00',
+                        '1_30': '5000000.00',
+                        '31_60': '0.00',
+                        '61_90': '0.00',
+                        over_90: '0.00',
+                    },
+                });
+                return {
+                    data: [
+                        row(1, 'INV-E2E-MOBILE-0001', '10000000.00'),
+                        row(2, 'INV-E2E-MOBILE-0002', '7500000.00'),
+                    ],
+                    links: { first: null, last: null, prev: null, next: null },
+                    meta: {
+                        current_page: 1,
+                        from: 1,
+                        last_page: 1,
+                        links: [],
+                        path: '/api/reports/ar-aging',
+                        per_page: 15,
+                        to: 2,
+                        total: 2,
+                    },
+                    summary: {
+                        as_of_date: '2026-12-28',
+                        totals: {
+                            grand_total: '25000000.00',
+                            amount_received: '5000000.00',
+                            credit_note_amount: '0.00',
+                            down_payment_applied: '0.00',
+                            amount_due: '17500000.00',
+                            aging_current: '10000000.00',
+                            aging_1_30: '10000000.00',
+                            aging_31_60: '0.00',
+                            aging_61_90: '0.00',
+                            aging_over_90: '0.00',
+                        },
+                    },
+                };
+            },
+        },
+        {
+            name: 'Umur Utang',
+            route: '/reports/ap-aging',
+            apiPath: '/api/reports/ap-aging',
+            title: 'BILL-E2E-MOBILE-0001',
+            subtitle: 'PT Pemasok Uji Kartu',
+            detailLabel: 'Tanggal Jatuh Tempo',
+            buildBody: () => {
+                const row = (idx: number, num: string) => ({
+                    id: idx,
+                    bill: {
+                        number: num,
+                        supplier_invoice_number: null,
+                        bill_date: '2026-12-02',
+                        due_date: '2026-12-25',
+                        status: 'overdue',
+                        currency: 'IDR',
+                        payment_terms: null,
+                        notes: null,
+                    },
+                    supplier: { id: idx, name: 'PT Pemasok Uji Kartu' },
+                    branch: { id: 1, name: 'Kantor Pusat' },
+                    references: {
+                        purchase_order_number: null,
+                        goods_receipt_number: null,
+                    },
+                    amounts: {
+                        grand_total: '10000000.00',
+                        amount_paid: '0.00',
+                        amount_due: '10000000.00',
+                    },
+                    aging_buckets: {
+                        current: '0.00',
+                        days_1_30: '10000000.00',
+                        days_31_60: '0.00',
+                        days_61_90: '0.00',
+                        days_over_90: '0.00',
+                    },
+                });
+                return {
+                    data: [
+                        row(1, 'BILL-E2E-MOBILE-0001'),
+                        row(2, 'BILL-E2E-MOBILE-0002'),
+                    ],
+                    links: { first: null, last: null, prev: null, next: null },
+                    meta: {
+                        current_page: 1,
+                        from: 1,
+                        last_page: 1,
+                        links: [],
+                        path: '/api/reports/ap-aging',
+                        per_page: 15,
+                        to: 2,
+                        total: 2,
+                    },
+                    summary: {
+                        as_of_date: '2026-12-28',
+                        totals: {
+                            grand_total: '20000000.00',
+                            amount_paid: '0.00',
+                            amount_due: '20000000.00',
+                            current_amount: '0.00',
+                            days_1_30: '20000000.00',
+                            days_31_60: '0.00',
+                            days_61_90: '0.00',
+                            days_over_90: '0.00',
+                        },
+                    },
+                };
+            },
+        },
+    ];
+
+    for (const item of cardCases) {
+        test(`${item.name}: kartu lengkap tanpa tabel lebar dan tanpa overflow`, async ({
+            page,
+        }) => {
+            await page.route(
+                (url) => url.pathname.replace(/\/+$/, '') === item.apiPath,
+                async (route) => {
+                    await route.fulfill({
+                        status: 200,
+                        contentType: 'application/json',
+                        body: JSON.stringify(item.buildBody()),
+                    });
+                },
+            );
+
+            await page.goto(item.route);
+            await expect(page.getByTestId('mobile-card-list')).toBeVisible();
+            await expect(page.getByTestId('mobile-card')).toHaveCount(2);
+
+            const firstCard = page.getByTestId('mobile-card').first();
+            await expect(
+                firstCard.getByTestId('mobile-card-title'),
+            ).toContainText(item.title);
+            await expect(
+                firstCard.getByTestId('mobile-card-subtitle'),
+            ).toContainText(item.subtitle);
+            await expect(
+                firstCard.getByTestId('mobile-card-amount'),
+            ).toContainText('10.000.000');
+            await expect(
+                firstCard.locator('dt', { hasText: item.detailLabel }).first(),
+            ).toBeVisible();
+            await expect(page.locator('table:visible')).toHaveCount(0);
+
+            const overflow = await page.evaluate(() => ({
+                scroll: document.documentElement.scrollWidth,
+                client: document.documentElement.clientWidth,
+            }));
+            expect(overflow.scroll).toBeLessThanOrEqual(overflow.client);
+        });
+    }
 });
 
 test.describe('Issue #689: desktop 1440 tidak berubah', () => {

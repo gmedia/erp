@@ -85,9 +85,10 @@ test.describe('Issue #460: checkbox mode terang', () => {
 test.describe('Issue #460: petunjuk scroll kolom identitas di 390', () => {
     test.use({ viewport: { width: 390, height: 844 }, colorScheme: 'light' });
 
-    // Issue #703: halaman CRUD kini memakai kartu di ponsel, jadi mekanika
-    // tabel divalidasi pada halaman laporan yang tetap berupa tabel. Laporan
-    // tidak punya kolom aksi, jadi maksud yang sama (bayangan tepi kolom sticky
+    // Issue #703: halaman CRUD dan laporan umur piutang kini memakai kartu di
+    // ponsel, jadi mekanika tabel divalidasi pada laporan yang sengaja tetap
+    // berupa tabel (`mobileLayout="table"`, yaitu Register Aset). Laporan tidak
+    // punya kolom aksi, jadi maksud yang sama (bayangan tepi kolom sticky
     // yang mengikuti posisi scroll) diuji lewat kolom identitas sticky.
     // Butir 1 (#713): strip gradient diganti garis pemisah halus (::after
     // berlebar 1px + box-shadow blur). Isyarat tetap hanya muncul saat
@@ -98,11 +99,12 @@ test.describe('Issue #460: petunjuk scroll kolom identitas di 390', () => {
         await login(page);
         const listResponse = page.waitForResponse(
             (response) =>
-                new URL(response.url()).pathname === '/api/reports/ar-aging' &&
+                new URL(response.url()).pathname ===
+                    '/api/reports/assets/register' &&
                 response.request().method() === 'GET',
             { timeout: 15000 },
         );
-        await page.goto('/reports/ar-aging');
+        await page.goto('/reports/assets/register');
         await expectResponseOk(await listResponse);
         await page.waitForLoadState('networkidle');
 
@@ -165,11 +167,12 @@ test.describe('Issue #460: petunjuk scroll kolom identitas di 390', () => {
         await login(page);
         const listResponse = page.waitForResponse(
             (response) =>
-                new URL(response.url()).pathname === '/api/reports/ar-aging' &&
+                new URL(response.url()).pathname ===
+                    '/api/reports/assets/register' &&
                 response.request().method() === 'GET',
             { timeout: 15000 },
         );
-        await page.goto('/reports/ar-aging');
+        await page.goto('/reports/assets/register');
         await expectResponseOk(await listResponse);
         await page.evaluate(() => document.fonts.ready);
 
