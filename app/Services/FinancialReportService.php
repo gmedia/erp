@@ -340,24 +340,28 @@ class FinancialReportService
         }
 
         // Agregasi per bulan di SQL: hanya 12 baris agregat yang dikembalikan, bukan
-        // ratusan ribu model baris jurnal yang di-bucket di PHP.
-        $entriesSub = DB::table('journal_entries')
-            ->where('journal_entries.fiscal_year_id', $fiscalYearId)
-            ->where('journal_entries.status', 'posted')
-            ->tap(fn ($query) => CompanyQueryScope::applyColumn($query, 'journal_entries.company_id', $companyId))
-            ->tap(fn ($query) => BookQueryScope::apply($query, 'journal_entries.book_code', $companyId, $bookCode))
-            ->select(['journal_entries.id', 'journal_entries.entry_date']);
+        // ratusan ribu model baris jurnal yang di-bucket di PHP. Klasifikasi jenis akun
+        // lewat daftar ID hasil query kecil di atas menghindari lookup baris `accounts`
+        // untuk setiap baris jurnal, sementara SUM tetap dihitung SQL DECIMAL per bulan.
+        $plIds = $this->profitLossAccountIds((int) $coaVersion->id);
+        $revenueIds = $plIds['revenue'];
+        $expenseIds = $plIds['expense'];
+        $allPlIds = $plIds['all'];
+        $revPh = implode(',', array_fill(0, max(1, count($revenueIds)), '?'));
+        $expPh = implode(',', array_fill(0, max(1, count($expenseIds)), '?'));
 
         $rows = DB::table('journal_entry_lines')
-            ->joinSub($entriesSub, 'je', 'je.id', '=', 'journal_entry_lines.journal_entry_id')
-            ->join('accounts', 'accounts.id', '=', 'journal_entry_lines.account_id')
-            ->where('accounts.coa_version_id', $coaVersion->id)
-            ->whereIn('accounts.type', ['revenue', 'expense'])
+            ->join('journal_entries as je', 'je.id', '=', 'journal_entry_lines.journal_entry_id')
+            ->where('je.fiscal_year_id', $fiscalYearId)
+            ->where('je.status', 'posted')
+            ->tap(fn ($query) => CompanyQueryScope::applyColumn($query, 'je.company_id', $companyId))
+            ->tap(fn ($query) => BookQueryScope::apply($query, 'je.book_code', $companyId, $bookCode))
+            ->whereIn('journal_entry_lines.account_id', $allPlIds !== [] ? $allPlIds : [0])
             ->when($branchId !== null, fn ($query) => $query->where('journal_entry_lines.branch_id', $branchId))
             ->groupByRaw('MONTH(je.entry_date)')
             ->selectRaw('MONTH(je.entry_date) as month_num')
-            ->selectRaw("COALESCE(SUM(CASE WHEN accounts.type = 'revenue' THEN journal_entry_lines.credit - journal_entry_lines.debit ELSE 0 END), 0) as revenue_sum")
-            ->selectRaw("COALESCE(SUM(CASE WHEN accounts.type = 'expense' THEN journal_entry_lines.debit - journal_entry_lines.credit ELSE 0 END), 0) as expenses_sum")
+            ->selectRaw("COALESCE(SUM(CASE WHEN journal_entry_lines.account_id IN ({$revPh}) THEN journal_entry_lines.credit - journal_entry_lines.debit ELSE 0 END), 0) as revenue_sum", $revenueIds !== [] ? $revenueIds : [0])
+            ->selectRaw("COALESCE(SUM(CASE WHEN journal_entry_lines.account_id IN ({$expPh}) THEN journal_entry_lines.debit - journal_entry_lines.credit ELSE 0 END), 0) as expenses_sum", $expenseIds !== [] ? $expenseIds : [0])
             ->get();
 
         $dataByMonth = [];
@@ -936,7 +940,6 @@ class FinancialReportService
             false,
             $companyId,
             $bookCode,
-            false,
         );
 
         return [
@@ -1384,7 +1387,6 @@ class FinancialReportService
         bool $excludeOpeningEntries = false,
         ?int $companyId = null,
         string $bookCode = 'STATUTORY',
-        bool $orderByCode = true,
     ): Collection {
         $key = implode('|', [
             (string) $coaVersionId,
@@ -1395,12 +1397,20 @@ class FinancialReportService
             (string) (int) $excludeOpeningEntries,
             (string) $companyId,
             $bookCode,
-            (string) (int) $orderByCode,
         ]);
 
         if ($this->postedSumsMemoDepth > 0 && isset($this->postedSumsMemo[$key])) {
             return clone $this->postedSumsMemo[$key];
         }
+
+        // Di luar memo scope dashboard SQL lama dipertahankan agar anggaran query laporan mandiri tetap sama.
+        $coaAccountIds = $this->postedSumsMemoDepth > 0
+            ? DB::table('accounts')
+                ->where('coa_version_id', $coaVersionId)
+                ->pluck('id')
+                ->map(fn ($id): int => (int) $id)
+                ->all()
+            : null;
 
         $query = $this->accountsWithPostedSums(
             $coaVersionId,
@@ -1411,20 +1421,42 @@ class FinancialReportService
             $excludeOpeningEntries,
             $companyId,
             $bookCode,
+            $coaAccountIds,
         );
 
-        if ($orderByCode) {
-            $query->orderBy('code');
-        }
-
         /** @var Collection<int, Account> $rows */
-        $rows = $query->get();
+        $rows = $query->orderBy('code')->get();
 
         if ($this->postedSumsMemoDepth > 0) {
             $this->postedSumsMemo[$key] = $rows;
         }
 
         return clone $rows;
+    }
+
+    /**
+     * Daftar ID akun pendapatan dan beban satu versi COA untuk membatasi inner agregat.
+     *
+     * @return array{revenue: list<int>, expense: list<int>, all: list<int>}
+     */
+    private function profitLossAccountIds(int $coaVersionId): array
+    {
+        $rows = DB::table('accounts')
+            ->where('coa_version_id', $coaVersionId)
+            ->whereIn('type', ['revenue', 'expense'])
+            ->get(['id', 'type']);
+
+        $revenue = [];
+        $expense = [];
+        foreach ($rows as $row) {
+            if ($row->type === 'revenue') {
+                $revenue[] = (int) $row->id;
+            } else {
+                $expense[] = (int) $row->id;
+            }
+        }
+
+        return ['revenue' => $revenue, 'expense' => $expense, 'all' => array_merge($revenue, $expense)];
     }
 
     private function accountsWithPostedSums(

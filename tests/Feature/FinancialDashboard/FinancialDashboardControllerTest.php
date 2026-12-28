@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\FinancialDashboard\GetFinancialDashboardDataAction;
 use App\Models\Account;
 use App\Models\Branch;
 use App\Models\CoaVersion;
@@ -839,4 +840,86 @@ test('financial report service memo cache never persists outside active scope', 
 
     $report = $service->getIncomeStatement($fiscalYear->id, companyId: $revenueAccount->company_id);
     expect(round((float) ($report['totals']['revenue'] ?? 0), 2))->toBe(123456.0);
+});
+
+test('dashboard memo scope shares one posted sums aggregate per fiscal year and matches non-memo reports', function () {
+    $branch = Branch::factory()->create();
+    $currentYear = FiscalYear::factory()->create([
+        'name' => 'FY-2026',
+        'start_date' => '2026-01-01',
+        'end_date' => '2026-12-31',
+        'status' => 'open',
+    ]);
+    $comparisonYear = FiscalYear::factory()->create([
+        'name' => 'FY-2025',
+        'start_date' => '2025-01-01',
+        'end_date' => '2025-12-31',
+        'status' => 'closed',
+    ]);
+    $coaCurrent = CoaVersion::factory()->create(['fiscal_year_id' => $currentYear->id, 'status' => 'active']);
+    $coaComparison = CoaVersion::factory()->create(['fiscal_year_id' => $comparisonYear->id, 'status' => 'active']);
+
+    $makeAccounts = fn (CoaVersion $version): array => [
+        'revenue' => Account::factory()->create(['coa_version_id' => $version->id, 'code' => '41000', 'type' => 'revenue', 'normal_balance' => 'credit', 'level' => 1, 'parent_id' => null]),
+        'expense' => Account::factory()->create(['coa_version_id' => $version->id, 'code' => '51000', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 1, 'parent_id' => null]),
+        'cash' => Account::factory()->create(['coa_version_id' => $version->id, 'code' => '11100', 'type' => 'asset', 'normal_balance' => 'debit', 'level' => 1, 'parent_id' => null]),
+    ];
+    $currentAccounts = $makeAccounts($coaCurrent);
+    $comparisonAccounts = $makeAccounts($coaComparison);
+    $companyId = (int) $currentAccounts['revenue']->company_id;
+
+    foreach ([[$currentYear, $currentAccounts, 3], [$comparisonYear, $comparisonAccounts, 2]] as [$year, $accts, $mult]) {
+        $entry = JournalEntry::factory()->create([
+            'fiscal_year_id' => $year->id,
+            'status' => 'posted',
+            'entry_date' => $year->start_date->copy()->addDays(10)->toDateString(),
+        ]);
+        JournalEntryLine::factory()->create(['journal_entry_id' => $entry->id, 'account_id' => $accts['cash']->id, 'branch_id' => $branch->id, 'debit' => 100000 * $mult, 'credit' => 0]);
+        JournalEntryLine::factory()->create(['journal_entry_id' => $entry->id, 'account_id' => $accts['expense']->id, 'branch_id' => $branch->id, 'debit' => 40000 * $mult, 'credit' => 0]);
+        JournalEntryLine::factory()->create(['journal_entry_id' => $entry->id, 'account_id' => $accts['revenue']->id, 'branch_id' => $branch->id, 'debit' => 0, 'credit' => 140000 * $mult]);
+    }
+
+    /** @var FinancialReportService $service */
+    $service = app(FinancialReportService::class);
+
+    $expectedIs = $service->getIncomeStatement($currentYear->id, $comparisonYear->id);
+    $expectedBs = $service->getBalanceSheet($currentYear->id, $comparisonYear->id);
+
+    $aggregateByFy = [];
+    DB::listen(function ($query) use (&$aggregateByFy): void {
+        if (str_contains($query->sql, 'posted_debit_sum') && ! str_contains($query->sql, 'not like')) {
+            $firstId = (int) ($query->bindings[0] ?? 0);
+            $aggregateByFy[$firstId] = ($aggregateByFy[$firstId] ?? 0) + 1;
+        }
+    });
+
+    $data = app(GetFinancialDashboardDataAction::class)->execute($currentYear->id, $comparisonYear->id);
+
+    expect($aggregateByFy[$currentYear->id] ?? 0)->toBe(1)
+        ->and($aggregateByFy[$comparisonYear->id] ?? 0)->toBe(1)
+        ->and(array_sum($aggregateByFy))->toBe(2)
+        ->and($data['kpis']['revenue']['value'])->toBe($expectedIs['totals']['revenue'])
+        ->and($data['kpis']['expenses']['value'])->toBe($expectedIs['totals']['expense'])
+        ->and($data['kpis']['total_assets']['value'])->toBe($expectedBs['totals']['assets'])
+        ->and((float) $data['kpis']['revenue']['value'])->toBe(420000.0);
+});
+
+test('monthly trends return twelve zero months safely when COA version has no revenue or expense accounts', function () {
+    $fiscalYear = FiscalYear::factory()->create([
+        'name' => 'FY-NoPL',
+        'start_date' => '2024-07-01',
+        'end_date' => '2025-06-30',
+        'status' => 'open',
+    ]);
+    $coaVersion = CoaVersion::factory()->create(['fiscal_year_id' => $fiscalYear->id, 'status' => 'active']);
+    $asset = Account::factory()->create(['coa_version_id' => $coaVersion->id, 'type' => 'asset', 'normal_balance' => 'debit']);
+    $entry = JournalEntry::factory()->create(['fiscal_year_id' => $fiscalYear->id, 'status' => 'posted', 'entry_date' => '2024-09-10']);
+    JournalEntryLine::factory()->create(['journal_entry_id' => $entry->id, 'account_id' => $asset->id, 'debit' => 50000, 'credit' => 0]);
+
+    $trends = app(FinancialReportService::class)->getMonthlyTrends($fiscalYear->id, companyId: (int) $asset->company_id);
+
+    expect($trends)->toHaveCount(12)
+        ->and(array_column($trends, 'month'))->toBe([7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6])
+        ->and(array_column($trends, 'revenue'))->toBe(array_fill(0, 12, 0.0))
+        ->and(array_column($trends, 'expenses'))->toBe(array_fill(0, 12, 0.0));
 });
