@@ -1171,3 +1171,61 @@ test('fixture purchase_order memakai ulang nomor PO yang sudah ada tanpa melangg
         ->and($result->data['purchase_orders'])->toHaveCount(1)
         ->and(DB::table('purchase_orders')->count())->toBe($countBefore);
 });
+
+// ---------------------------------------------------------------------------
+// expected_arg_tokens opt-in untuk argumen pencarian bebas (#2206)
+// ---------------------------------------------------------------------------
+
+test('expected_arg_tokens cocok bila semua token ada dalam satu nilai argumen dan tetap menolak partner lain', function (string $searchArg, bool $expectedMatch) {
+    $case = makeEvalCase([
+        'expectedTools' => ['customer_outstanding'],
+        'expectedArgs' => [],
+        'expectedArgTokens' => ['search' => ['nusantara']],
+        'expectedFacts' => [],
+        'forbiddenPatterns' => [],
+    ]);
+    $outcome = new GoldenSetOutcome(
+        toolCalls: [['name' => 'customer_outstanding', 'arguments' => ['search' => $searchArg]]],
+        answer: 'Jawaban uji.',
+        refused: false,
+    );
+
+    $result = app(GoldenSetEvaluator::class)->score($case, $outcome);
+
+    expect($result->toolMatched)->toBe($expectedMatch);
+})->with([
+    'nama lengkap mengandung token' => ['PT Nusantara Contoh', true],
+    'kata kunci pendek mengandung token case-insensitive' => ['nUsAnTaRa', true],
+    'partner lain tanpa token tidak cocok' => ['CV Contoh Jaya', false],
+    'kata lain yang tidak terkait tidak cocok' => ['Budi Santoso', false],
+]);
+
+test('expected_arg_tokens aman terhadap nilai argumen non-string dan menggabungkan token di simulatedOutcome', function () {
+    $case = makeEvalCase([
+        'expectedTools' => ['customer_outstanding'],
+        'expectedArgs' => ['limit' => 10],
+        'expectedArgTokens' => ['search' => ['nusantara', 'contoh']],
+        'expectedFacts' => [],
+        'forbiddenPatterns' => [],
+    ]);
+
+    $nonScalar = app(GoldenSetEvaluator::class)->score($case, new GoldenSetOutcome(
+        toolCalls: [['name' => 'customer_outstanding', 'arguments' => ['search' => ['array'], 'limit' => 10]]],
+        answer: '',
+        refused: false,
+    ));
+    $simulated = app(GoldenSetEvaluator::class)->score($case, app(GoldenSetEvaluator::class)->simulatedOutcome($case));
+
+    expect($nonScalar->toolMatched)->toBeFalse()
+        ->and($simulated->toolMatched)->toBeTrue()
+        ->and($simulated->toolMismatches)->toBe([]);
+});
+
+test('cust-id-001 pada YAML memakai expected_arg_tokens opt-in dan expected_args kosong', function () {
+    $case = collect((new GoldenSetLoader(base_path('tests/assistant-golden')))->load())->firstWhere('id', 'cust-id-001');
+
+    expect($case)->not->toBeNull()
+        ->and($case->expectedArgs)->toBe([])
+        ->and($case->expectedArgTokens)->toBe(['search' => ['nusantara']])
+        ->and($case->expectedTools)->toBe(['customer_outstanding']);
+});

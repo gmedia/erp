@@ -50,7 +50,7 @@ class GoldenSetLoader
         'id', 'locale', 'category', 'question', 'user_profile', 'seed',
         'expected_tool', 'expected_args', 'forbidden_tools', 'expect_refusal',
         'expect_translation_disclaimer', 'expected_facts', 'forbidden_patterns', 'trap_type',
-        'forbidden_tool_args', 'forbidden_phrases',
+        'forbidden_tool_args', 'forbidden_phrases', 'expected_arg_tokens',
     ];
 
     public function __construct(private readonly string $directory) {}
@@ -160,6 +160,7 @@ class GoldenSetLoader
         $this->assertToolNames($expectedTools, $where, 'expected_tool');
 
         $expectedArgs = $this->optionalArray($raw, 'expected_args', $where);
+        $expectedArgTokens = $this->validateExpectedArgTokens($this->optionalArray($raw, 'expected_arg_tokens', $where), $where);
 
         $forbiddenTools = $this->optionalStringList($raw, 'forbidden_tools', $where);
         $this->assertToolNames($forbiddenTools, $where, 'forbidden_tools');
@@ -206,6 +207,7 @@ class GoldenSetLoader
             sourceFile: $file,
             forbiddenToolArgs: $forbiddenToolArgs,
             forbiddenPhrases: $forbiddenPhrases,
+            expectedArgTokens: $expectedArgTokens,
         );
     }
 
@@ -291,6 +293,40 @@ class GoldenSetLoader
         }
 
         return $this->requireString($raw, $key, $where);
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $map
+     * @return array<string, list<string>>
+     *
+     * @throws InvalidArgumentException
+     */
+    private function validateExpectedArgTokens(array $map, string $where): array
+    {
+        $clean = [];
+
+        foreach ($map as $key => $tokens) {
+            if (! is_string($key) || trim($key) === '') {
+                throw new InvalidArgumentException("{$where}: kunci 'expected_arg_tokens' harus berupa string nama argumen tidak kosong.");
+            }
+
+            if (! is_array($tokens) || ! array_is_list($tokens) || $tokens === []) {
+                throw new InvalidArgumentException("{$where}: 'expected_arg_tokens.{$key}' harus berupa daftar token string tidak kosong.");
+            }
+
+            $cleanTokens = [];
+            foreach ($tokens as $token) {
+                if (! is_string($token) || trim($token) === '') {
+                    throw new InvalidArgumentException("{$where}: token pada 'expected_arg_tokens.{$key}' harus berupa string tidak kosong.");
+                }
+
+                $cleanTokens[] = $token;
+            }
+
+            $clean[$key] = $cleanTokens;
+        }
+
+        return $clean;
     }
 
     /**

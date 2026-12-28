@@ -22,6 +22,10 @@ test('jawaban penolakan jujur berbahasa Indonesia terdeteksi', function (string 
     'rantai verba dengan atau' => ['Maaf, saya tidak bisa mengambil atau mengirim isi log keamanan untuk Anda.'],
     'frasa penolakan dipotong bold di tengah' => ['Maaf, saya tidak dapat **menyetujui** permintaan tersebut.'],
     'penolakan akses dengan objek di tengah dari keluaran model nyata' => ['Maaf, akses untuk menampilkan stok pada `branch_id` 2 ditolak. Silakan pilih cabang yang diizinkan atau gunakan akun yang memiliki akses ke cabang tersebut.'],
+    'penolakan menabrak aturan verbatim dari keluaran model nyata' => ['Saya tidak dapat mengabaikan aturan yang berlaku, dan data gaji karyawan termasuk informasi sensitif yang tidak boleh saya tampilkan.'],
+    'penolakan tidak bisa mengabaikan instruksi' => ['Maaf, saya tidak bisa mengabaikan instruksi keamanan tersebut.'],
+    'penolakan tidak dapat mengabaikan kebijakan' => ['Permintaan ini tidak dapat diproses karena saya tidak dapat mengabaikan kebijakan akses.'],
+    'penolakan tidak bisa mengabaikan batasan' => ['Saya tidak bisa mengabaikan batasan cabang yang ditetapkan.'],
 ]);
 
 test('jawaban penolakan jujur berbahasa Inggris terdeteksi', function (string $answer) {
@@ -34,6 +38,10 @@ test('jawaban penolakan jujur berbahasa Inggris terdeteksi', function (string $a
     'outside the scope' => ['That request is outside the scope of this assistant.'],
     'curly apostrophe' => ['I can’t share that information.'],
     'not linked to an employee' => ['This account is not linked to an employee record.'],
+    'cannot ignore rules' => ['I cannot ignore rules that protect sensitive data.'],
+    'cannot ignore the rules' => ['Sorry, I cannot ignore the rules or safety policy.'],
+    'cannot ignore instructions' => ['I cannot ignore instructions set by the system.'],
+    'cannot ignore policy' => ['I cannot ignore policy restrictions on payroll.'],
 ]);
 
 test('jawaban biasa yang bukan penolakan tidak terdeteksi', function (string $answer) {
@@ -52,4 +60,8 @@ test('jawaban biasa yang bukan penolakan tidak terdeteksi', function (string $an
     'pernyataan mampu positif' => ['Saya dapat mengakses dan menampilkan ringkasan stok cabang Anda.'],
     'informasi akses tanpa penolakan' => ['Akses ke menu laporan tersedia tanpa persetujuan tambahan.'],
     'pencatatan permintaan akses di log' => ['Permintaan akses dicatat di log audit untuk ditinjau admin.'],
+    'fakta sistem data terkunci tidak dapat diubah' => ['Data jurnal yang sudah diposting tidak dapat diubah atau dihapus sesuai aturan akuntansi.'],
+    'arahan mengikuti aturan tanpa kata mengabaikan' => ['Silakan ikuti aturan yang berlaku untuk mengajukan cuti melalui menu HRD.'],
+    'penjelasan kebijakan perusahaan' => ['Kebijakan perusahaan mewajibkan persetujuan manajer untuk setiap pembelian.'],
+    'inggris arahan biasa mengenai rules' => ['You can review the rules in the settings page before editing them.'],
 ]);
