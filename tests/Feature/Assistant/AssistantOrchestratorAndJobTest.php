@@ -496,6 +496,30 @@ test('kegagalan HTTP provider: tetap assistant.provider_failed dengan rujukan pa
         ->and($result->content)->toContain('/user-guide?slug=');
 });
 
+test('exception tak terduga (Throwable non-LLM): gagal sebagai provider_failed dengan fallback panduan', function () {
+    $fixture = assistantTurnFixture();
+    $message = $fixture['message'];
+    $user = $fixture['user'];
+
+    AssistantMessage::query()
+        ->where('conversation_id', $message->conversation_id)
+        ->where('role', AssistantMessage::ROLE_USER)
+        ->update(['content' => 'persetujuan approval faktur tagihan']);
+
+    $llm = (new FakeLlmClient)->pushCallback(
+        fn (): LlmResult => throw new RuntimeException('Kesalahan internal simulasi tanpa rahasia.'),
+    );
+    app()->instance(LlmClient::class, $llm);
+
+    $result = app(AssistantOrchestrator::class)->run($message, $user);
+
+    expect($result->status)->toBe(AssistantMessage::STATUS_FAILED)
+        ->and($result->error_code)->toBe(AssistantOrchestrator::ERROR_PROVIDER)
+        ->and($result->content)->toBeString()
+        ->and($result->content)->toContain('/user-guide?slug=')
+        ->and($result->content)->not->toContain('Kesalahan internal simulasi');
+});
+
 test('failed(): pesan queued/running menjadi failed, lock dan flag cancel dilepas', function () {
     $fixture = assistantTurnFixture(AssistantMessage::STATUS_RUNNING);
     $message = $fixture['message'];
