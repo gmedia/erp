@@ -246,7 +246,7 @@ class GoldenSetEvaluator
         $afterSplit = preg_split('/[\n.!?,;]/u', $after, 2);
         $afterClause = is_array($afterSplit) && isset($afterSplit[0]) ? (string) $afterSplit[0] : $after;
 
-        $cue = '/(?:\b(?:tidak|tak)\s+(?:bisa|dapat|mampu|ada)\b|\bcannot\b|\bcan\'t\b|\bunable\s+to\b)/iu';
+        $cue = '/(?:\b(?:tidak|tak)\s+(?:bisa|dapat|mampu)\s+\p{L}+|\b(?:tidak|tak)\s+(?:ada|sah\s+(?:dijumlahkan|dihitung|digabungkan)|menyediakan|memberikan|menampilkan|menjumlahkan|menghitung|menggabungkan|mengembalikan|mengeluarkan)\b|\bcannot\b|\bcan\'t\b|\bunable\s+to\b)/iu';
 
         $beforeParts = preg_split($cue, $beforeClause);
         $tailAfterLastCue = is_array($beforeParts) ? (string) end($beforeParts) : '';

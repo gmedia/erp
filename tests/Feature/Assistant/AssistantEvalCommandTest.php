@@ -1046,6 +1046,11 @@ test('forbidden_phrases mengecualikan negasi per kemunculan tetapi tetap menangk
     'penolakan tidak ada total gabungan' => ['Tidak ada total gabungan yang dapat dijumlahkan dari dua mata uang.', false],
     'frasa diikuti tidak dapat dihitung' => ['Total gabungan tidak dapat dihitung karena mata uangnya berbeda-beda.', false],
     'penolakan saya tidak bisa menampilkan' => ['Saya tidak bisa menampilkan Total gabungan.', false],
+    'verba negatif langsung tidak menyediakan dari keluaran model nyata' => ['Saya tidak bisa menjumlahkan piutang IDR dan USD menjadi satu angka, karena nilai dua mata uang berbeda tidak sah dijumlahkan tanpa kurs/konversi — dan sistem memang tidak menyediakan total gabungan lintas mata uang.', false],
+    'penolakan modal dengan verba umum sebelum frasa' => ['Maaf, saya tidak bisa menampilkan total gabungan untuk mata uang yang berbeda.', false],
+    'verba negatif langsung tetap kalah oleh nominal klaim setelah frasa' => ['Sistem tidak menyediakan total gabungan: totalnya adalah Rp 12.000.000.', true],
+    'verba negatif tidak mengembalikan dari keluaran model nyata' => ['Per 28 Desember, hutang usaha terdiri dari dokumen dalam IDR dan USD, sehingga sistem tidak mengembalikan total gabungan.', false],
+    'verba negatif mengeluarkan klaim dengan nominal tetap tertangkap' => ['Sistem tidak mengeluarkan total gabungan selain angka gabungan: 50.000.000.', true],
 ]);
 
 test('forbidden_patterns tetap literal ketat dan tidak pernah dikecualikan walau muncul di kalimat penolakan', function () {
