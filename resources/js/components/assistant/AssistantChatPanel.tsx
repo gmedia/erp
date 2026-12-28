@@ -22,6 +22,7 @@ import {
     type DraftActionItem,
     parseAssistantDraftAction,
 } from '@/lib/assistant-draft-prefill';
+import { assistantErrorMessageKey } from '@/lib/assistant-error';
 import type { AssistantPageContext } from '@/lib/assistant-page-context';
 import { cn } from '@/lib/utils';
 import { formatNumberByRegionalSettings } from '@/utils/number-format';
@@ -59,24 +60,6 @@ const MAX_MESSAGE_LENGTH = 4000;
 interface ChatMessage extends AssistantMessage {
     /** Teks yang dibangun dari event `delta` selama stream berjalan. */
     liveText?: string;
-}
-
-/** Galat yang sudah diterjemahkan dari `error_code` backend. */
-function errorMessageKey(error: AssistantApiError): string {
-    switch (error.code) {
-        case 'assistant.quota_exceeded':
-            return 'assistant.errors.quota_exceeded';
-        case 'assistant.turn_in_progress':
-            return 'assistant.errors.turn_in_progress';
-        case 'assistant.installation_busy':
-            return 'assistant.errors.installation_busy';
-        case 'assistant.llm_unavailable':
-            return 'assistant.errors.llm_unavailable';
-        default:
-            return error.status === 429
-                ? 'assistant.errors.rate_limited'
-                : 'assistant.errors.generic';
-    }
 }
 
 /** Teks yang sedang ditampilkan untuk satu pesan: hasil akhir atau delta berjalan. */
@@ -335,7 +318,9 @@ function LlmChatPanel({
                 const apiError = caught as AssistantApiError;
                 setPending('idle');
                 setActiveMessageUlid(null);
-                setError(t(errorMessageKey(apiError)));
+                setError(
+                    t(assistantErrorMessageKey(apiError.code, apiError.status)),
+                );
             });
         },
         [onTurnSettled, stopStream, t],
@@ -398,7 +383,9 @@ function LlmChatPanel({
                 if (apiError.code === 'assistant.quota_exceeded') {
                     setQuotaExceeded(true);
                 }
-                setError(t(errorMessageKey(apiError)));
+                setError(
+                    t(assistantErrorMessageKey(apiError.code, apiError.status)),
+                );
             } finally {
                 sendingRef.current = false;
             }
@@ -553,7 +540,6 @@ function LlmChatPanel({
                                 assistant: t('assistant.chat.assistant'),
                                 running: t('assistant.chat.thinking'),
                                 cancelled: t('assistant.chat.cancelled'),
-                                failed: t('assistant.errors.generic'),
                                 helpful: t('assistant.feedback.helpful'),
                                 notHelpful: t('assistant.feedback.not_helpful'),
                             }}
@@ -703,7 +689,6 @@ interface MessageLabels {
     assistant: string;
     running: string;
     cancelled: string;
-    failed: string;
     helpful: string;
     notHelpful: string;
 }
@@ -721,6 +706,7 @@ function MessageBubble({
     onFeedback: (messageUlid: string, rating: 1 | -1) => void;
     labels: MessageLabels;
 }) {
+    const { t } = useTranslation();
     const isUser = message.role === 'user';
     const text = displayText(message);
     const isDone = message.status === 'done';
@@ -768,7 +754,7 @@ function MessageBubble({
                 )}
                 {!isUser && message.status === 'failed' && (
                     <p className="mt-1 text-xs text-destructive">
-                        {labels.failed}
+                        {t(assistantErrorMessageKey(message.error_code))}
                     </p>
                 )}
             </div>

@@ -448,6 +448,54 @@ test('exception provider: status failed, error_code stabil, api_key tidak bocor,
         ->and($lock->isUserBusy($user->id))->toBeFalse();
 });
 
+test('kegagalan transport koneksi: error_code assistant.timeout dan rujukan panduan fallback ikut tersimpan', function () {
+    $fixture = assistantTurnFixture();
+    $message = $fixture['message'];
+    $user = $fixture['user'];
+
+    AssistantMessage::query()
+        ->where('conversation_id', $message->conversation_id)
+        ->where('role', AssistantMessage::ROLE_USER)
+        ->update(['content' => 'persetujuan approval faktur tagihan']);
+
+    app()->instance(LlmClient::class, (new FakeLlmClient)->pushFailure(
+        LlmClientException::CONNECTION_ERROR,
+        'Koneksi ke layanan model terputus.',
+    ));
+
+    $result = app(AssistantOrchestrator::class)->run($message, $user);
+
+    expect($result->status)->toBe(AssistantMessage::STATUS_FAILED)
+        ->and($result->error_code)->toBe(AssistantOrchestrator::ERROR_TIMEOUT)
+        ->and($result->content)->toBeString()
+        ->and($result->content)->toContain('/user-guide?slug=')
+        ->and($result->content)->toContain('- ');
+});
+
+test('kegagalan HTTP provider: tetap assistant.provider_failed dengan rujukan panduan fallback', function () {
+    $fixture = assistantTurnFixture();
+    $message = $fixture['message'];
+    $user = $fixture['user'];
+
+    AssistantMessage::query()
+        ->where('conversation_id', $message->conversation_id)
+        ->where('role', AssistantMessage::ROLE_USER)
+        ->update(['content' => 'persetujuan approval faktur tagihan']);
+
+    app()->instance(LlmClient::class, (new FakeLlmClient)->pushFailure(
+        LlmClientException::HTTP_ERROR,
+        'Layanan asisten mengembalikan status 503.',
+        503,
+    ));
+
+    $result = app(AssistantOrchestrator::class)->run($message, $user);
+
+    expect($result->status)->toBe(AssistantMessage::STATUS_FAILED)
+        ->and($result->error_code)->toBe(AssistantOrchestrator::ERROR_PROVIDER)
+        ->and($result->content)->toBeString()
+        ->and($result->content)->toContain('/user-guide?slug=');
+});
+
 test('failed(): pesan queued/running menjadi failed, lock dan flag cancel dilepas', function () {
     $fixture = assistantTurnFixture(AssistantMessage::STATUS_RUNNING);
     $message = $fixture['message'];

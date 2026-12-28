@@ -556,7 +556,9 @@
             "quota_exceeded": "Kuota harian Asisten AI sudah habis. Coba lagi besok.",
             "turn_in_progress": "Masih ada jawaban yang sedang diproses. Tunggu hingga selesai.",
             "installation_busy": "Asisten AI sedang sibuk. Coba lagi sebentar.",
-            "llm_unavailable": "Mode percakapan belum tersedia. Hubungi administrator."
+            "llm_unavailable": "Mode percakapan belum tersedia. Hubungi administrator.",
+            "timeout": "Pemrosesan jawaban melebihi batas waktu atau koneksi ke layanan model terputus. Silakan coba kirim ulang.",
+            "provider_failed": "Layanan model Asisten sedang mengalami gangguan. Jawaban belum berhasil dibuat — silakan coba lagi sebentar lagi."
         },
         "usage": {
             "requests": "Permintaan",
