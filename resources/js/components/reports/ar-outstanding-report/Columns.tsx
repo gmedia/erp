@@ -22,5 +22,10 @@ export const arOutstandingReportColumns: ColumnDef<ArOutstandingReportItem>[] =
             minimumFractionDigits: 0,
             maximumFractionDigits: 0,
             className: 'text-right tabular-nums',
+            mobile: 'detail',
+            mobileLabel: {
+                key: 'column.days_overdue',
+                fallback: 'Days Overdue',
+            },
         }),
     ];

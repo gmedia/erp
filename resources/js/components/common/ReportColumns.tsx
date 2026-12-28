@@ -13,6 +13,7 @@ import {
     statusTranslationKey,
 } from '@/lib/status-badge';
 import { cn } from '@/lib/utils';
+import type { MobileColumnLabel, MobileColumnRole } from '@/types/table';
 import { createSortingHeader } from '@/utils/columns';
 import type { CellContext, ColumnDef } from '@tanstack/react-table';
 import type { ComponentProps, ReactNode } from 'react';
@@ -33,6 +34,8 @@ type SummaryColumnOptions<TData> = {
     getSecondary: (row: TData) => DisplayValue;
     sortable?: boolean;
     className?: string;
+    mobile?: MobileColumnRole;
+    mobileLabel?: MobileColumnLabel;
 };
 
 type TextColumnOptions<TData> = {
@@ -43,6 +46,8 @@ type TextColumnOptions<TData> = {
     className?: string;
     sortable?: boolean;
     align?: 'left' | 'right';
+    mobile?: MobileColumnRole;
+    mobileLabel?: MobileColumnLabel;
 };
 
 type WarehouseColumnOptions<TData> = {
@@ -61,6 +66,8 @@ type StatusBadgeColumnOptions<TData> = {
     getVariant?: (
         row: TData,
     ) => ComponentProps<typeof Badge>['variant'] | undefined;
+    mobile?: MobileColumnRole;
+    mobileLabel?: MobileColumnLabel;
 };
 
 type ReportDisplayColumnOptions<TData> = {
@@ -70,6 +77,8 @@ type ReportDisplayColumnOptions<TData> = {
     sortable?: boolean;
     align?: 'left' | 'right';
     renderCell: (row: TData) => ReactNode;
+    mobile?: MobileColumnRole;
+    mobileLabel?: MobileColumnLabel;
 };
 
 function resolveDisplayValue(value: DisplayValue): ReactNode {
@@ -216,6 +225,8 @@ function createReportDisplayColumn<TData>({
     sortable,
     align = 'left',
     renderCell,
+    mobile,
+    mobileLabel,
 }: ReportDisplayColumnOptions<TData>): ColumnDef<TData> {
     const cell = ({ row }: CellContext<TData, unknown>) =>
         renderCell(row.original);
@@ -229,6 +240,8 @@ function createReportDisplayColumn<TData>({
     const columnMeta = {
         ...(align === 'right' ? { numeric: true } : {}),
         headerLabel: header,
+        ...(mobile !== undefined ? { mobile } : {}),
+        ...(mobileLabel !== undefined ? { mobileLabel } : {}),
     };
 
     if (sortable && accessorKey) {
@@ -279,6 +292,8 @@ export function createReportSummaryColumn<TData>(
         accessorKey: options.accessorKey,
         header: options.header,
         sortable: options.sortable,
+        mobile: options.mobile,
+        mobileLabel: options.mobileLabel,
         renderCell: (row) => (
             <SummaryCell
                 primary={options.getPrimary(row)}
@@ -299,6 +314,8 @@ export function createReportTextColumn<TData>(
         header: options.header,
         sortable: options.sortable,
         align,
+        mobile: options.mobile,
+        mobileLabel: options.mobileLabel,
         renderCell: (row) => (
             <TextCell
                 value={options.getValue(row)}
@@ -335,7 +352,15 @@ export function createReportStatusBadgeColumn<TData>(
     return {
         id: columnId,
         accessorKey: options.accessorKey,
-        meta: { headerLabel: options.header },
+        meta: {
+            headerLabel: options.header,
+            ...(options.mobile !== undefined
+                ? { mobile: options.mobile, mobileCardVisible: true }
+                : {}),
+            ...(options.mobileLabel !== undefined
+                ? { mobileLabel: options.mobileLabel }
+                : {}),
+        },
         ...createSortingHeader(options.header),
         cell: ({ row }: CellContext<TData, unknown>) => (
             <StatusBadgeCell

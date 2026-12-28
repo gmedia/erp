@@ -71,26 +71,38 @@ export function createArInvoiceBaseColumns<
             getSecondary: (item) =>
                 formatArReportDate(item.customer_invoice?.invoice_date),
             sortable: true,
+            mobile: 'title',
         }),
         createReportTextColumn<T>({
             accessorKey: 'customer.name',
             header: { key: 'column.customer', fallback: 'Customer' },
             getValue: (item) => item.customer?.name,
             sortable: true,
+            mobile: 'subtitle',
         }),
         createReportTextColumn<T>({
             accessorKey: 'branch.name',
             header: { key: 'column.branch', fallback: 'Branch' },
             getValue: (item) => item.branch?.name,
             sortable: true,
+            mobile: 'detail',
+            mobileLabel: { key: 'column.branch', fallback: 'Branch' },
         }),
         createReportStatusBadgeColumn<T>({
             accessorKey: 'customer_invoice.status',
             header: { key: 'column.status', fallback: 'Status' },
             getValue: (item) => item.customer_invoice?.status,
+            mobile: 'badge',
         }),
         {
             id: 'grand_total',
+            meta: {
+                mobile: 'detail',
+                mobileLabel: {
+                    key: 'column.grand_total',
+                    fallback: 'Grand Total',
+                },
+            },
             header: () =>
                 moneyHeader({
                     key: 'column.grand_total',
@@ -129,6 +141,7 @@ export function createArInvoiceBaseColumns<
         },
         {
             id: 'amount_due',
+            meta: { mobile: 'amount' },
             header: () =>
                 moneyHeader({
                     key: 'column.amount_due',

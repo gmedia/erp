@@ -868,6 +868,7 @@
         "hint_max": "Max {mb} MB"
     },
     "column": {
+        "days_overdue": "Days Overdue",
         "max_amount_per_claim": "Max per claim",
         "default_account": "Default account",
         "fund": "Fund",

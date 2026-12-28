@@ -868,6 +868,7 @@
         "hint_max": "Maks. {mb} MB"
     },
     "column": {
+        "days_overdue": "Hari Lewat Jatuh Tempo",
         "max_amount_per_claim": "Maks per klaim",
         "default_account": "Akun default",
         "fund": "Dana",
