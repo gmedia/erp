@@ -7,8 +7,9 @@ import { login } from '../helpers';
  *
  * Memverifikasi antrean order dan sesi demo hasil seeder, stasiun operator
  * 1-tap, pindai GS1-128 dengan lot batch realistis, ukuran sentuh tombol
- * utama, serta nol overflow horizontal pada desktop 1440x900, tablet 768x1024,
- * dan ponsel 390x844 tanpa error konsol/halaman.
+ * utama, serta nol overflow horizontal pada desktop 1440x900, tablet 1024x768 dan
+ * 768x1024, serta ponsel 390x844 tanpa error konsol/halaman. Tombol utama hanya
+ * diringkas di layar lebar tanpa masukan sentuh; panel sentuh 1440px tetap 56px (#2229).
  */
 
 const PAGE_PATH = '/mes';
@@ -24,9 +25,41 @@ const PRIMARY_ACTION_TEST_IDS = [
 ] as const;
 
 const VIEWPORTS = [
-    { name: 'desktop', width: 1440, height: 900 },
-    { name: 'tablet', width: 768, height: 1024 },
-    { name: 'mobile', width: 390, height: 844 },
+    {
+        name: 'desktop',
+        width: 1440,
+        height: 900,
+        hasTouch: false,
+        minActionHeight: 40,
+    },
+    {
+        name: 'touch panel',
+        width: 1440,
+        height: 900,
+        hasTouch: true,
+        minActionHeight: 56,
+    },
+    {
+        name: 'landscape tablet',
+        width: 1024,
+        height: 768,
+        hasTouch: true,
+        minActionHeight: 56,
+    },
+    {
+        name: 'tablet',
+        width: 768,
+        height: 1024,
+        hasTouch: true,
+        minActionHeight: 56,
+    },
+    {
+        name: 'mobile',
+        width: 390,
+        height: 844,
+        hasTouch: true,
+        minActionHeight: 56,
+    },
 ] as const;
 
 function collectConsoleErrors(page: Page): string[] {
@@ -93,7 +126,10 @@ async function expectSeededQueueAndSession(page: Page): Promise<void> {
     await expect(page.getByTestId('mes-event-row').first()).toBeVisible();
 }
 
-async function expectPrimaryTouchSizing(page: Page): Promise<void> {
+async function expectPrimaryActionSizing(
+    page: Page,
+    minHeight: number,
+): Promise<void> {
     for (const testId of PRIMARY_ACTION_TEST_IDS) {
         const button = page.getByTestId(testId);
         await expect(button, `${testId} is visible`).toBeVisible();
@@ -101,8 +137,13 @@ async function expectPrimaryTouchSizing(page: Page): Promise<void> {
 
         expect(
             buttonBox?.height ?? 0,
-            `${testId} height is at least 56px`,
-        ).toBeGreaterThanOrEqual(56);
+            `${testId} height is at least ${minHeight}px`,
+        ).toBeGreaterThanOrEqual(minHeight);
+
+        const clipped = await button.evaluate(
+            (element) => element.scrollWidth > element.clientWidth + 1,
+        );
+        expect(clipped, `${testId} label fits its button`).toBe(false);
     }
 }
 
@@ -145,24 +186,49 @@ test.describe('Shop-Floor MES demo queue and station', () => {
     });
 
     for (const viewport of VIEWPORTS) {
-        test(`renders seeded queue, session, GS1-128 scan, and touch actions at ${viewport.name}`, async ({
-            page,
-        }) => {
-            await page.setViewportSize({
-                width: viewport.width,
-                height: viewport.height,
+        test.describe(viewport.name, () => {
+            test.use({
+                viewport: { width: viewport.width, height: viewport.height },
+                hasTouch: viewport.hasTouch,
             });
-            const consoleErrors = collectConsoleErrors(page);
 
-            await openMes(page);
-            await expectSeededQueueAndSession(page);
-            await expectPrimaryTouchSizing(page);
-            await expectNoHorizontalOverflow(page, viewport.name);
+            test(`renders seeded queue, session, GS1-128 scan, and touch actions at ${viewport.name}`, async ({
+                page,
+            }) => {
+                const consoleErrors = collectConsoleErrors(page);
 
-            await expectGs1Preview(page);
-            await expectNoHorizontalOverflow(page, viewport.name);
+                await openMes(page);
+                await expectSeededQueueAndSession(page);
+                await expectPrimaryActionSizing(page, viewport.minActionHeight);
+                await expectNoHorizontalOverflow(page, viewport.name);
 
-            expect(consoleErrors, consoleErrors.join('\n')).toEqual([]);
+                await expectGs1Preview(page);
+                await expectNoHorizontalOverflow(page, viewport.name);
+
+                expect(consoleErrors, consoleErrors.join('\n')).toEqual([]);
+            });
         });
     }
+
+    test('shows the queue and every station action above the fold at 1440x900', async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await openMes(page);
+        await expectSeededQueueAndSession(page);
+        await page.evaluate(() => window.scrollTo(0, 0));
+
+        for (const testId of [
+            'mes-good-output-button',
+            'mes-scrap-button',
+            'mes-pause-button',
+            'mes-complete-operation-button',
+            'mes-finalize-order-button',
+        ]) {
+            await expect(
+                page.getByTestId(testId),
+                `${testId} is above the fold`,
+            ).toBeInViewport({ ratio: 1 });
+        }
+    });
 });

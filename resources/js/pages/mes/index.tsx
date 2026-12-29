@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { RefreshCw, ScanBarcode } from 'lucide-react';
+import { Check, RefreshCw, ScanBarcode } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
@@ -55,6 +55,13 @@ import { formatDate, formatDateTime, formatNumber } from '@/utils/formatters';
 const API = '/api/mes';
 const PENDING_EVENT_KEY = 'mes.pending-event';
 const ALL_WORK_CENTERS = 'all';
+
+/**
+ * Tombol aksi stasiun: 56px di tablet, ponsel, dan panel sentuh selebar apa pun;
+ * diringkas hanya di layar lebar yang sama sekali tidak punya masukan sentuh.
+ */
+const TOUCH_ACTION_CLASS = 'min-h-14 xl:not-any-pointer-coarse:min-h-10';
+const TOUCH_ROW_ACTION_CLASS = 'min-h-14 xl:not-any-pointer-coarse:min-h-8';
 
 type QueueStatus = 'all' | 'released' | 'in_progress';
 type Translate = (key: string, params?: Record<string, string>) => string;
@@ -375,13 +382,13 @@ function KpiCard({
 }: Readonly<{ label: string; value: string; testId: string }>) {
     return (
         <Card
-            className="min-w-0 gap-1 py-4 max-md:border max-md:border-border max-md:py-3"
+            className="min-w-0 gap-1 py-3 max-md:border max-md:border-border"
             data-testid={testId}
         >
-            <CardContent className="px-4 max-md:px-3">
-                <p className="text-sm text-muted-foreground">{label}</p>
+            <CardContent className="px-4 max-md:px-3 md:flex md:items-center md:justify-between md:gap-3">
+                <p className="min-w-0 text-sm text-muted-foreground">{label}</p>
                 <p
-                    className="mt-1 text-3xl font-semibold tabular-nums max-md:mt-0.5 max-md:text-xl"
+                    className="text-2xl font-semibold tabular-nums max-md:mt-0.5 max-md:text-xl"
                     data-testid={`${testId}-value`}
                 >
                     {value}
@@ -653,6 +660,10 @@ export default function ShopFloorMesPage() {
     const scannedRaw = scanValue.trim();
     const canOperate = can('mes.operate');
     const canComplete = can('mes.complete');
+    const canFinishOperation =
+        stationSession?.status === 'active' ||
+        stationSession?.status === 'paused';
+    const canFinalizeOrder = stationOrder?.status === 'in_progress';
 
     const totalGood = useMemo(
         () =>
@@ -1048,6 +1059,7 @@ export default function ShopFloorMesPage() {
                     <PageHeader
                         title={t('mes.ui.title')}
                         description={t('mes.ui.description')}
+                        actionsClassName="sm:shrink-0"
                         actions={
                             <div className="flex w-full justify-end sm:w-auto">
                                 <Button
@@ -1111,151 +1123,6 @@ export default function ShopFloorMesPage() {
                         </PageBanner>
                     ) : null}
 
-                    <Card
-                        className="min-w-0 gap-4 py-4 max-md:gap-3 max-md:py-3"
-                        data-testid="mes-gs1-scan"
-                    >
-                        <CardHeader className="px-4 max-md:px-3">
-                            <CardTitle className="text-base">
-                                {t('mes.ui.gs1_title')}
-                            </CardTitle>
-                            <CardDescription className="max-md:text-xs max-md:leading-snug">
-                                {t('mes.ui.gs1_description')}
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent className="min-w-0 space-y-3 px-4 max-md:space-y-2 max-md:px-3">
-                            <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end">
-                                <div className="min-w-0 flex-1 space-y-1.5">
-                                    <Label htmlFor="mes-gs1-scan-input">
-                                        {t('mes.ui.gs1_label')}
-                                    </Label>
-                                    <Input
-                                        id="mes-gs1-scan-input"
-                                        data-testid="mes-gs1-scan-input"
-                                        value={scanValue}
-                                        onChange={(event) =>
-                                            setScanValue(event.target.value)
-                                        }
-                                        onKeyDown={(event) => {
-                                            if (event.key === 'Enter') {
-                                                event.preventDefault();
-                                                handleScanMaterial();
-                                            }
-                                        }}
-                                        placeholder={t(
-                                            'mes.ui.gs1_placeholder',
-                                        )}
-                                        autoComplete="off"
-                                        spellCheck={false}
-                                        className="font-mono max-md:h-11"
-                                    />
-                                </div>
-                                <div className="flex min-w-0 flex-wrap gap-2 sm:flex-nowrap">
-                                    <Button
-                                        type="button"
-                                        className="min-h-14 flex-auto sm:flex-none"
-                                        onClick={handleScanMaterial}
-                                        disabled={
-                                            !canOperate ||
-                                            !parsedScan?.valid ||
-                                            !parsedScan.lot_number ||
-                                            eventOrderId === null ||
-                                            eventWorkCenterId === null ||
-                                            isMutating
-                                        }
-                                        data-testid="mes-gs1-scan-button"
-                                    >
-                                        <ScanBarcode />
-                                        {t('mes.ui.gs1_scan_material')}
-                                    </Button>
-                                    <Button
-                                        type="button"
-                                        variant="secondary"
-                                        className="min-h-14"
-                                        onClick={() => setScanValue('')}
-                                        disabled={scanValue === ''}
-                                        data-testid="mes-gs1-clear-button"
-                                    >
-                                        {t('mes.ui.gs1_clear')}
-                                    </Button>
-                                </div>
-                            </div>
-                            <div
-                                className="min-w-0"
-                                data-testid="mes-gs1-preview"
-                            >
-                                {parsedScan === null ? (
-                                    <p className="text-sm text-muted-foreground max-md:text-xs">
-                                        {t('mes.ui.gs1_empty')}
-                                    </p>
-                                ) : (
-                                    <div className="space-y-3">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <Badge
-                                                variant={
-                                                    parsedScan.valid
-                                                        ? 'success'
-                                                        : 'destructive-soft'
-                                                }
-                                                data-testid="mes-gs1-validity"
-                                            >
-                                                {t(
-                                                    parsedScan.valid
-                                                        ? 'mes.ui.gs1_valid'
-                                                        : 'mes.ui.gs1_invalid',
-                                                )}
-                                            </Badge>
-                                            {scannedRaw !== '' ? (
-                                                <Badge variant="outline">
-                                                    {t('mes.ui.gs1_attached')}
-                                                </Badge>
-                                            ) : null}
-                                            {!parsedScan.valid &&
-                                            parsedScan.error ? (
-                                                <span className="text-xs text-muted-foreground">
-                                                    {parsedScan.error}
-                                                </span>
-                                            ) : null}
-                                        </div>
-                                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                                            <Gs1Field
-                                                label={t('mes.ui.gs1_gtin')}
-                                                value={parsedScan.gtin ?? '—'}
-                                                testId="mes-gs1-gtin"
-                                            />
-                                            <Gs1Field
-                                                label={t('mes.ui.gs1_lot')}
-                                                value={
-                                                    parsedScan.lot_number ?? '—'
-                                                }
-                                                testId="mes-gs1-lot"
-                                            />
-                                            <Gs1Field
-                                                label={t('mes.ui.gs1_expiry')}
-                                                value={formatDateOnly(
-                                                    parsedScan.expiry_date,
-                                                )}
-                                                testId="mes-gs1-expiry"
-                                            />
-                                            <Gs1Field
-                                                label={t('mes.ui.gs1_quantity')}
-                                                value={
-                                                    parsedScan.quantity !== null
-                                                        ? formatQuantity(
-                                                              parsedScan.quantity,
-                                                          )
-                                                        : '—'
-                                                }
-                                                testId="mes-gs1-quantity"
-                                                numeric
-                                            />
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        </CardContent>
-                    </Card>
-
                     <div
                         className="grid grid-cols-2 gap-3 max-md:gap-2 lg:grid-cols-4"
                         data-testid="mes-kpi-strip"
@@ -1282,376 +1149,555 @@ export default function ShopFloorMesPage() {
                         />
                     </div>
 
-                    <div className="grid min-w-0 gap-4 max-md:gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
-                        <Card
-                            className="min-w-0 gap-4 py-4 max-md:gap-3 max-md:py-3"
-                            data-testid="mes-queue-list"
-                        >
-                            <CardHeader className="min-w-0 px-4 max-md:px-3">
-                                <div className="flex min-w-0 flex-col gap-3 max-md:gap-2 sm:flex-row sm:items-start sm:justify-between">
-                                    <div className="min-w-0 space-y-1">
-                                        <CardTitle className="text-base">
-                                            {t('mes.ui.queue_title')}
-                                        </CardTitle>
-                                        <CardDescription className="max-md:text-xs max-md:leading-snug">
-                                            {t('mes.ui.queue_description')}
-                                        </CardDescription>
-                                    </div>
-                                    <div className="w-full min-w-0 space-y-1 sm:w-56">
-                                        <Label
-                                            htmlFor="mes-work-center-filter"
-                                            className="max-md:sr-only"
-                                        >
-                                            {t('mes.ui.work_center')}
-                                        </Label>
-                                        <Select
-                                            value={workCenterFilter}
-                                            onValueChange={(value) => {
-                                                setWorkCenterFilter(value);
-                                                setSelectedSessionUlid(null);
-                                                setSessionSnapshot(null);
-                                            }}
-                                        >
-                                            <SelectTrigger
-                                                id="mes-work-center-filter"
-                                                data-testid="mes-work-center-filter"
-                                                className="max-md:h-11"
-                                            >
-                                                <SelectValue
-                                                    placeholder={t(
-                                                        'mes.ui.work_center',
-                                                    )}
-                                                />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem
-                                                    value={ALL_WORK_CENTERS}
-                                                >
-                                                    {t(
-                                                        'mes.ui.all_work_centers',
-                                                    )}
-                                                </SelectItem>
-                                                {workCenters.map((center) => (
-                                                    <SelectItem
-                                                        key={center.ulid}
-                                                        value={String(
-                                                            center.id,
-                                                        )}
-                                                    >
-                                                        {center.code} ·{' '}
-                                                        {center.name}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                </div>
-                            </CardHeader>
-                            <CardContent className="min-w-0 space-y-3 px-4 max-md:px-3">
-                                <Tabs
-                                    value={queueStatus}
-                                    onValueChange={(value) =>
-                                        setQueueStatus(value as QueueStatus)
-                                    }
-                                >
-                                    <TabsList className="max-w-full justify-start overflow-x-auto max-md:group-data-[orientation=horizontal]/tabs:h-auto">
-                                        <TabsTrigger
-                                            value="all"
-                                            className="max-md:min-h-11"
-                                        >
-                                            {t('mes.ui.queue_all')}
-                                        </TabsTrigger>
-                                        <TabsTrigger
-                                            value="released"
-                                            className="max-md:min-h-11"
-                                        >
-                                            {t('mes.ui.queue_released')}
-                                        </TabsTrigger>
-                                        <TabsTrigger
-                                            value="in_progress"
-                                            className="max-md:min-h-11"
-                                        >
-                                            {t('mes.ui.queue_in_progress')}
-                                        </TabsTrigger>
-                                    </TabsList>
-                                </Tabs>
-                                {indexQuery.isLoading ? (
-                                    <p className="py-6 text-sm text-muted-foreground">
-                                        {t('mes.ui.loading')}
-                                    </p>
-                                ) : queueOrders.length === 0 ? (
-                                    <p className="py-6 text-sm text-muted-foreground">
-                                        {t('mes.ui.empty_queue')}
-                                    </p>
-                                ) : (
-                                    <>
-                                        <div className="hidden min-w-0 md:block">
-                                            <Table>
-                                                <TableHeader>
-                                                    <TableRow>
-                                                        <TableHead>
-                                                            {t(
-                                                                'mes.ui.column_order',
-                                                            )}
-                                                        </TableHead>
-                                                        <TableHead>
-                                                            {t(
-                                                                'mes.ui.column_product',
-                                                            )}
-                                                        </TableHead>
-                                                        <TableHead>
-                                                            {t(
-                                                                'mes.ui.column_status',
-                                                            )}
-                                                        </TableHead>
-                                                        <TableHead className="text-right">
-                                                            {t(
-                                                                'mes.ui.column_quantity',
-                                                            )}
-                                                        </TableHead>
-                                                        <TableHead className="text-right">
-                                                            {t(
-                                                                'mes.ui.column_actions',
-                                                            )}
-                                                        </TableHead>
-                                                    </TableRow>
-                                                </TableHeader>
-                                                <TableBody>
-                                                    {queueOrders.map(
-                                                        (order) => {
-                                                            const selected =
-                                                                effectiveOrder?.ulid ===
-                                                                order.ulid;
-
-                                                            return (
-                                                                <TableRow
-                                                                    key={
-                                                                        order.ulid
-                                                                    }
-                                                                    data-state={
-                                                                        selected
-                                                                            ? 'selected'
-                                                                            : undefined
-                                                                    }
-                                                                >
-                                                                    <TableCell>
-                                                                        <div className="min-w-0 space-y-0.5">
-                                                                            <p className="font-medium">
-                                                                                {
-                                                                                    order.order_number
-                                                                                }
-                                                                            </p>
-                                                                            <p className="text-xs text-muted-foreground">
-                                                                                {order
-                                                                                    .product
-                                                                                    ?.code ??
-                                                                                    '—'}
-                                                                            </p>
-                                                                        </div>
-                                                                    </TableCell>
-                                                                    <TableCell className="max-w-48 break-words whitespace-normal">
-                                                                        {order
-                                                                            .product
-                                                                            ?.name ??
-                                                                            t(
-                                                                                'mes.ui.unknown_product',
-                                                                            )}
-                                                                    </TableCell>
-                                                                    <TableCell>
-                                                                        <Badge
-                                                                            variant={orderStatusVariant(
-                                                                                order.status,
-                                                                            )}
-                                                                        >
-                                                                            {t(
-                                                                                statusLabelKey(
-                                                                                    order.status,
-                                                                                ),
-                                                                            )}
-                                                                        </Badge>
-                                                                    </TableCell>
-                                                                    <TableCell className="text-right tabular-nums">
-                                                                        <div className="space-y-0.5">
-                                                                            <p className="font-medium">
-                                                                                {formatQuantity(
-                                                                                    order.quantity,
-                                                                                )}
-                                                                            </p>
-                                                                            <p className="text-xs text-muted-foreground">
-                                                                                {t(
-                                                                                    'mes.ui.completed_short',
-                                                                                )}
-
-                                                                                :{' '}
-                                                                                {formatQuantity(
-                                                                                    order.quantity_completed,
-                                                                                )}{' '}
-                                                                                ·{' '}
-                                                                                {t(
-                                                                                    'mes.ui.scrap_short',
-                                                                                )}
-
-                                                                                :{' '}
-                                                                                {formatQuantity(
-                                                                                    order.quantity_scrapped,
-                                                                                )}
-                                                                            </p>
-                                                                        </div>
-                                                                    </TableCell>
-                                                                    <TableCell className="text-right">
-                                                                        <Button
-                                                                            type="button"
-                                                                            variant={
-                                                                                selected
-                                                                                    ? 'secondary'
-                                                                                    : 'outline'
-                                                                            }
-                                                                            aria-pressed={
-                                                                                selected
-                                                                            }
-                                                                            className="min-h-14"
-                                                                            onClick={() => {
-                                                                                setSelectedOrderUlid(
-                                                                                    order.ulid,
-                                                                                );
-                                                                                setSelectedSessionUlid(
-                                                                                    null,
-                                                                                );
-                                                                                setSessionSnapshot(
-                                                                                    null,
-                                                                                );
-                                                                            }}
-                                                                            data-testid={`mes-select-order-${order.ulid}`}
-                                                                        >
-                                                                            {t(
-                                                                                selected
-                                                                                    ? 'mes.ui.selected'
-                                                                                    : 'mes.ui.select_order',
-                                                                            )}
-                                                                        </Button>
-                                                                    </TableCell>
-                                                                </TableRow>
-                                                            );
-                                                        },
-                                                    )}
-                                                </TableBody>
-                                            </Table>
+                    <div className="grid min-w-0 gap-4 max-md:gap-3 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] xl:items-start">
+                        <div className="flex min-w-0 flex-col gap-4 max-md:gap-3">
+                            <Card
+                                className="min-w-0 gap-4 py-4 max-md:gap-3 max-md:py-3"
+                                data-testid="mes-queue-list"
+                            >
+                                <CardHeader className="min-w-0 px-4 max-md:px-3">
+                                    <div className="flex min-w-0 flex-col gap-3 max-md:gap-2 sm:flex-row sm:items-start sm:justify-between">
+                                        <div className="min-w-0 space-y-1">
+                                            <CardTitle className="text-base">
+                                                {t('mes.ui.queue_title')}
+                                            </CardTitle>
+                                            <CardDescription className="max-md:text-xs max-md:leading-snug">
+                                                {t('mes.ui.queue_description')}
+                                            </CardDescription>
                                         </div>
-                                        <div className="space-y-2 md:hidden">
-                                            {queueOrders.map((order) => {
-                                                const selected =
-                                                    effectiveOrder?.ulid ===
-                                                    order.ulid;
-
-                                                return (
-                                                    <Card
-                                                        key={order.ulid}
-                                                        className="min-w-0 gap-3 bg-secondary py-3"
+                                        <div className="w-full min-w-0 space-y-1 sm:w-56">
+                                            <Label
+                                                htmlFor="mes-work-center-filter"
+                                                className="max-md:sr-only"
+                                            >
+                                                {t('mes.ui.work_center')}
+                                            </Label>
+                                            <Select
+                                                value={workCenterFilter}
+                                                onValueChange={(value) => {
+                                                    setWorkCenterFilter(value);
+                                                    setSelectedSessionUlid(
+                                                        null,
+                                                    );
+                                                    setSessionSnapshot(null);
+                                                }}
+                                            >
+                                                <SelectTrigger
+                                                    id="mes-work-center-filter"
+                                                    data-testid="mes-work-center-filter"
+                                                    className="max-md:h-11"
+                                                >
+                                                    <SelectValue
+                                                        placeholder={t(
+                                                            'mes.ui.work_center',
+                                                        )}
+                                                    />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem
+                                                        value={ALL_WORK_CENTERS}
                                                     >
-                                                        <CardContent className="min-w-0 space-y-3 px-3">
-                                                            <div className="flex min-w-0 items-start justify-between gap-2">
-                                                                <div className="min-w-0 space-y-0.5">
-                                                                    <p className="font-medium">
-                                                                        {
-                                                                            order.order_number
+                                                        {t(
+                                                            'mes.ui.all_work_centers',
+                                                        )}
+                                                    </SelectItem>
+                                                    {workCenters.map(
+                                                        (center) => (
+                                                            <SelectItem
+                                                                key={
+                                                                    center.ulid
+                                                                }
+                                                                value={String(
+                                                                    center.id,
+                                                                )}
+                                                            >
+                                                                {center.code} ·{' '}
+                                                                {center.name}
+                                                            </SelectItem>
+                                                        ),
+                                                    )}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                    </div>
+                                </CardHeader>
+                                <CardContent className="min-w-0 space-y-3 px-4 max-md:px-3">
+                                    <Tabs
+                                        value={queueStatus}
+                                        onValueChange={(value) =>
+                                            setQueueStatus(value as QueueStatus)
+                                        }
+                                    >
+                                        <TabsList className="max-w-full justify-start overflow-x-auto max-md:group-data-[orientation=horizontal]/tabs:h-auto">
+                                            <TabsTrigger
+                                                value="all"
+                                                className="max-md:min-h-11"
+                                            >
+                                                {t('mes.ui.queue_all')}
+                                            </TabsTrigger>
+                                            <TabsTrigger
+                                                value="released"
+                                                className="max-md:min-h-11"
+                                            >
+                                                {t('mes.ui.queue_released')}
+                                            </TabsTrigger>
+                                            <TabsTrigger
+                                                value="in_progress"
+                                                className="max-md:min-h-11"
+                                            >
+                                                {t('mes.ui.queue_in_progress')}
+                                            </TabsTrigger>
+                                        </TabsList>
+                                    </Tabs>
+                                    {indexQuery.isLoading ? (
+                                        <p className="py-6 text-sm text-muted-foreground">
+                                            {t('mes.ui.loading')}
+                                        </p>
+                                    ) : queueOrders.length === 0 ? (
+                                        <p className="py-6 text-sm text-muted-foreground">
+                                            {t('mes.ui.empty_queue')}
+                                        </p>
+                                    ) : (
+                                        <>
+                                            <div className="hidden min-w-0 md:block">
+                                                <Table>
+                                                    <TableHeader>
+                                                        <TableRow>
+                                                            <TableHead>
+                                                                {t(
+                                                                    'mes.ui.column_order',
+                                                                )}
+                                                            </TableHead>
+                                                            <TableHead>
+                                                                {t(
+                                                                    'mes.ui.column_product',
+                                                                )}
+                                                            </TableHead>
+                                                            <TableHead>
+                                                                {t(
+                                                                    'mes.ui.column_status',
+                                                                )}
+                                                            </TableHead>
+                                                            <TableHead className="text-right">
+                                                                {t(
+                                                                    'mes.ui.column_quantity',
+                                                                )}
+                                                            </TableHead>
+                                                            <TableHead className="text-right">
+                                                                {t(
+                                                                    'mes.ui.column_actions',
+                                                                )}
+                                                            </TableHead>
+                                                        </TableRow>
+                                                    </TableHeader>
+                                                    <TableBody>
+                                                        {queueOrders.map(
+                                                            (order) => {
+                                                                const selected =
+                                                                    effectiveOrder?.ulid ===
+                                                                    order.ulid;
+
+                                                                return (
+                                                                    <TableRow
+                                                                        key={
+                                                                            order.ulid
                                                                         }
-                                                                    </p>
-                                                                    <p className="text-xs break-words text-muted-foreground">
-                                                                        {order
-                                                                            .product
-                                                                            ?.code ??
-                                                                            '—'}{' '}
-                                                                        ·{' '}
-                                                                        {order
-                                                                            .product
-                                                                            ?.name ??
-                                                                            t(
-                                                                                'mes.ui.unknown_product',
-                                                                            )}
-                                                                    </p>
-                                                                </div>
-                                                                <Badge
-                                                                    variant={orderStatusVariant(
-                                                                        order.status,
-                                                                    )}
-                                                                >
-                                                                    {t(
-                                                                        statusLabelKey(
+                                                                        data-state={
+                                                                            selected
+                                                                                ? 'selected'
+                                                                                : undefined
+                                                                        }
+                                                                    >
+                                                                        <TableCell>
+                                                                            <div className="min-w-0 space-y-0.5">
+                                                                                <p className="font-medium">
+                                                                                    {
+                                                                                        order.order_number
+                                                                                    }
+                                                                                </p>
+                                                                                <p className="text-xs text-muted-foreground">
+                                                                                    {order
+                                                                                        .product
+                                                                                        ?.code ??
+                                                                                        '—'}
+                                                                                </p>
+                                                                            </div>
+                                                                        </TableCell>
+                                                                        <TableCell className="max-w-48 break-words whitespace-normal">
+                                                                            {order
+                                                                                .product
+                                                                                ?.name ??
+                                                                                t(
+                                                                                    'mes.ui.unknown_product',
+                                                                                )}
+                                                                        </TableCell>
+                                                                        <TableCell>
+                                                                            <Badge
+                                                                                variant={orderStatusVariant(
+                                                                                    order.status,
+                                                                                )}
+                                                                            >
+                                                                                {t(
+                                                                                    statusLabelKey(
+                                                                                        order.status,
+                                                                                    ),
+                                                                                )}
+                                                                            </Badge>
+                                                                        </TableCell>
+                                                                        <TableCell className="text-right tabular-nums">
+                                                                            <div className="space-y-0.5">
+                                                                                <p className="font-medium">
+                                                                                    {formatQuantity(
+                                                                                        order.quantity,
+                                                                                    )}
+                                                                                </p>
+                                                                                <p className="text-xs text-muted-foreground">
+                                                                                    {t(
+                                                                                        'mes.ui.completed_short',
+                                                                                    )}
+
+                                                                                    :{' '}
+                                                                                    {formatQuantity(
+                                                                                        order.quantity_completed,
+                                                                                    )}{' '}
+                                                                                    ·{' '}
+                                                                                    {t(
+                                                                                        'mes.ui.scrap_short',
+                                                                                    )}
+
+                                                                                    :{' '}
+                                                                                    {formatQuantity(
+                                                                                        order.quantity_scrapped,
+                                                                                    )}
+                                                                                </p>
+                                                                            </div>
+                                                                        </TableCell>
+                                                                        <TableCell className="text-right">
+                                                                            <Button
+                                                                                type="button"
+                                                                                variant={
+                                                                                    selected
+                                                                                        ? 'secondary'
+                                                                                        : 'outline'
+                                                                                }
+                                                                                aria-pressed={
+                                                                                    selected
+                                                                                }
+                                                                                className={
+                                                                                    TOUCH_ROW_ACTION_CLASS
+                                                                                }
+                                                                                onClick={() => {
+                                                                                    setSelectedOrderUlid(
+                                                                                        order.ulid,
+                                                                                    );
+                                                                                    setSelectedSessionUlid(
+                                                                                        null,
+                                                                                    );
+                                                                                    setSessionSnapshot(
+                                                                                        null,
+                                                                                    );
+                                                                                }}
+                                                                                data-testid={`mes-select-order-${order.ulid}`}
+                                                                            >
+                                                                                {selected ? (
+                                                                                    <Check />
+                                                                                ) : null}
+                                                                                {t(
+                                                                                    selected
+                                                                                        ? 'mes.ui.selected'
+                                                                                        : 'mes.ui.select_order',
+                                                                                )}
+                                                                            </Button>
+                                                                        </TableCell>
+                                                                    </TableRow>
+                                                                );
+                                                            },
+                                                        )}
+                                                    </TableBody>
+                                                </Table>
+                                            </div>
+                                            <div className="space-y-2 md:hidden">
+                                                {queueOrders.map((order) => {
+                                                    const selected =
+                                                        effectiveOrder?.ulid ===
+                                                        order.ulid;
+
+                                                    return (
+                                                        <Card
+                                                            key={order.ulid}
+                                                            className="min-w-0 gap-3 bg-secondary py-3"
+                                                        >
+                                                            <CardContent className="min-w-0 space-y-3 px-3">
+                                                                <div className="flex min-w-0 items-start justify-between gap-2">
+                                                                    <div className="min-w-0 space-y-0.5">
+                                                                        <p className="font-medium">
+                                                                            {
+                                                                                order.order_number
+                                                                            }
+                                                                        </p>
+                                                                        <p className="text-xs break-words text-muted-foreground">
+                                                                            {order
+                                                                                .product
+                                                                                ?.code ??
+                                                                                '—'}{' '}
+                                                                            ·{' '}
+                                                                            {order
+                                                                                .product
+                                                                                ?.name ??
+                                                                                t(
+                                                                                    'mes.ui.unknown_product',
+                                                                                )}
+                                                                        </p>
+                                                                    </div>
+                                                                    <Badge
+                                                                        variant={orderStatusVariant(
                                                                             order.status,
-                                                                        ),
-                                                                    )}
-                                                                </Badge>
-                                                            </div>
-                                                            <div className="flex flex-wrap items-center justify-between gap-2 text-sm tabular-nums">
-                                                                <span className="text-muted-foreground">
-                                                                    {t(
-                                                                        'mes.ui.column_quantity',
-                                                                    )}
-                                                                </span>
-                                                                <span className="text-right font-medium">
-                                                                    {formatQuantity(
-                                                                        order.quantity,
-                                                                    )}
-                                                                    <span className="ml-2 text-xs font-normal text-muted-foreground">
-                                                                        {t(
-                                                                            'mes.ui.completed_short',
                                                                         )}
-                                                                        :{' '}
-                                                                        {formatQuantity(
-                                                                            order.quantity_completed,
-                                                                        )}{' '}
-                                                                        ·{' '}
+                                                                    >
                                                                         {t(
-                                                                            'mes.ui.scrap_short',
+                                                                            statusLabelKey(
+                                                                                order.status,
+                                                                            ),
                                                                         )}
-                                                                        :{' '}
-                                                                        {formatQuantity(
-                                                                            order.quantity_scrapped,
+                                                                    </Badge>
+                                                                </div>
+                                                                <div className="flex flex-wrap items-center justify-between gap-2 text-sm tabular-nums">
+                                                                    <span className="text-muted-foreground">
+                                                                        {t(
+                                                                            'mes.ui.column_quantity',
                                                                         )}
                                                                     </span>
-                                                                </span>
-                                                            </div>
-                                                            <Button
-                                                                type="button"
-                                                                variant={
-                                                                    selected
-                                                                        ? 'secondary'
-                                                                        : 'outline'
-                                                                }
-                                                                aria-pressed={
-                                                                    selected
-                                                                }
-                                                                className="min-h-14 w-full"
-                                                                onClick={() => {
-                                                                    setSelectedOrderUlid(
-                                                                        order.ulid,
-                                                                    );
-                                                                    setSelectedSessionUlid(
-                                                                        null,
-                                                                    );
-                                                                    setSessionSnapshot(
-                                                                        null,
-                                                                    );
-                                                                }}
-                                                                data-testid={`mes-select-order-mobile-${order.ulid}`}
-                                                            >
-                                                                {t(
-                                                                    selected
-                                                                        ? 'mes.ui.selected'
-                                                                        : 'mes.ui.select_order',
-                                                                )}
-                                                            </Button>
-                                                        </CardContent>
-                                                    </Card>
-                                                );
-                                            })}
-                                        </div>
-                                    </>
-                                )}
-                            </CardContent>
-                        </Card>
+                                                                    <span className="text-right font-medium">
+                                                                        {formatQuantity(
+                                                                            order.quantity,
+                                                                        )}
+                                                                        <span className="ml-2 text-xs font-normal text-muted-foreground">
+                                                                            {t(
+                                                                                'mes.ui.completed_short',
+                                                                            )}
+                                                                            :{' '}
+                                                                            {formatQuantity(
+                                                                                order.quantity_completed,
+                                                                            )}{' '}
+                                                                            ·{' '}
+                                                                            {t(
+                                                                                'mes.ui.scrap_short',
+                                                                            )}
+                                                                            :{' '}
+                                                                            {formatQuantity(
+                                                                                order.quantity_scrapped,
+                                                                            )}
+                                                                        </span>
+                                                                    </span>
+                                                                </div>
+                                                                <Button
+                                                                    type="button"
+                                                                    variant={
+                                                                        selected
+                                                                            ? 'secondary'
+                                                                            : 'outline'
+                                                                    }
+                                                                    aria-pressed={
+                                                                        selected
+                                                                    }
+                                                                    className="min-h-14 w-full"
+                                                                    onClick={() => {
+                                                                        setSelectedOrderUlid(
+                                                                            order.ulid,
+                                                                        );
+                                                                        setSelectedSessionUlid(
+                                                                            null,
+                                                                        );
+                                                                        setSessionSnapshot(
+                                                                            null,
+                                                                        );
+                                                                    }}
+                                                                    data-testid={`mes-select-order-mobile-${order.ulid}`}
+                                                                >
+                                                                    {t(
+                                                                        selected
+                                                                            ? 'mes.ui.selected'
+                                                                            : 'mes.ui.select_order',
+                                                                    )}
+                                                                </Button>
+                                                            </CardContent>
+                                                        </Card>
+                                                    );
+                                                })}
+                                            </div>
+                                        </>
+                                    )}
+                                </CardContent>
+                            </Card>
 
-                        <div className="flex min-w-0 flex-col gap-4">
+                            <Card
+                                className="min-w-0 gap-4 py-4 max-md:gap-3 max-md:py-3"
+                                data-testid="mes-gs1-scan"
+                            >
+                                <CardHeader className="px-4 max-md:px-3">
+                                    <CardTitle className="text-base">
+                                        {t('mes.ui.gs1_title')}
+                                    </CardTitle>
+                                    <CardDescription className="max-md:text-xs max-md:leading-snug">
+                                        {t('mes.ui.gs1_description')}
+                                    </CardDescription>
+                                </CardHeader>
+                                <CardContent className="min-w-0 space-y-3 px-4 max-md:space-y-2 max-md:px-3">
+                                    <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end">
+                                        <div className="min-w-0 flex-1 space-y-1.5">
+                                            <Label htmlFor="mes-gs1-scan-input">
+                                                {t('mes.ui.gs1_label')}
+                                            </Label>
+                                            <Input
+                                                id="mes-gs1-scan-input"
+                                                data-testid="mes-gs1-scan-input"
+                                                value={scanValue}
+                                                onChange={(event) =>
+                                                    setScanValue(
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                onKeyDown={(event) => {
+                                                    if (event.key === 'Enter') {
+                                                        event.preventDefault();
+                                                        handleScanMaterial();
+                                                    }
+                                                }}
+                                                placeholder={t(
+                                                    'mes.ui.gs1_placeholder',
+                                                )}
+                                                autoComplete="off"
+                                                spellCheck={false}
+                                                className="h-14 font-mono max-md:h-11 xl:not-any-pointer-coarse:h-10"
+                                            />
+                                        </div>
+                                        <div className="flex min-w-0 flex-wrap gap-2 sm:flex-nowrap">
+                                            <Button
+                                                type="button"
+                                                className={cn(
+                                                    TOUCH_ACTION_CLASS,
+                                                    'flex-auto sm:flex-none',
+                                                )}
+                                                onClick={handleScanMaterial}
+                                                disabled={
+                                                    !canOperate ||
+                                                    !parsedScan?.valid ||
+                                                    !parsedScan.lot_number ||
+                                                    eventOrderId === null ||
+                                                    eventWorkCenterId ===
+                                                        null ||
+                                                    isMutating
+                                                }
+                                                data-testid="mes-gs1-scan-button"
+                                            >
+                                                <ScanBarcode />
+                                                {t('mes.ui.gs1_scan_material')}
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                className={TOUCH_ACTION_CLASS}
+                                                onClick={() => setScanValue('')}
+                                                disabled={scanValue === ''}
+                                                data-testid="mes-gs1-clear-button"
+                                            >
+                                                {t('mes.ui.gs1_clear')}
+                                            </Button>
+                                        </div>
+                                    </div>
+                                    <div
+                                        className="min-w-0"
+                                        data-testid="mes-gs1-preview"
+                                    >
+                                        {parsedScan === null ? (
+                                            <p className="text-sm text-muted-foreground max-md:text-xs">
+                                                {t('mes.ui.gs1_empty')}
+                                            </p>
+                                        ) : (
+                                            <div className="space-y-3">
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <Badge
+                                                        variant={
+                                                            parsedScan.valid
+                                                                ? 'success'
+                                                                : 'destructive-soft'
+                                                        }
+                                                        data-testid="mes-gs1-validity"
+                                                    >
+                                                        {t(
+                                                            parsedScan.valid
+                                                                ? 'mes.ui.gs1_valid'
+                                                                : 'mes.ui.gs1_invalid',
+                                                        )}
+                                                    </Badge>
+                                                    {scannedRaw !== '' ? (
+                                                        <Badge variant="outline">
+                                                            {t(
+                                                                'mes.ui.gs1_attached',
+                                                            )}
+                                                        </Badge>
+                                                    ) : null}
+                                                    {!parsedScan.valid &&
+                                                    parsedScan.error ? (
+                                                        <span className="text-xs text-muted-foreground">
+                                                            {parsedScan.error}
+                                                        </span>
+                                                    ) : null}
+                                                </div>
+                                                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                                                    <Gs1Field
+                                                        label={t(
+                                                            'mes.ui.gs1_gtin',
+                                                        )}
+                                                        value={
+                                                            parsedScan.gtin ??
+                                                            '—'
+                                                        }
+                                                        testId="mes-gs1-gtin"
+                                                    />
+                                                    <Gs1Field
+                                                        label={t(
+                                                            'mes.ui.gs1_lot',
+                                                        )}
+                                                        value={
+                                                            parsedScan.lot_number ??
+                                                            '—'
+                                                        }
+                                                        testId="mes-gs1-lot"
+                                                    />
+                                                    <Gs1Field
+                                                        label={t(
+                                                            'mes.ui.gs1_expiry',
+                                                        )}
+                                                        value={formatDateOnly(
+                                                            parsedScan.expiry_date,
+                                                        )}
+                                                        testId="mes-gs1-expiry"
+                                                    />
+                                                    <Gs1Field
+                                                        label={t(
+                                                            'mes.ui.gs1_quantity',
+                                                        )}
+                                                        value={
+                                                            parsedScan.quantity !==
+                                                            null
+                                                                ? formatQuantity(
+                                                                      parsedScan.quantity,
+                                                                  )
+                                                                : '—'
+                                                        }
+                                                        testId="mes-gs1-quantity"
+                                                        numeric
+                                                    />
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        </div>
+
+                        <div className="flex min-w-0 flex-col gap-4 max-md:gap-3">
                             <Card
                                 className="min-w-0 gap-4 py-4 max-md:gap-3 max-md:py-3"
                                 data-testid="mes-operator-station"
@@ -1782,7 +1828,7 @@ export default function ShopFloorMesPage() {
                                                     )}
                                                 </Badge>
                                             </div>
-                                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-2">
                                                 <StatBlock
                                                     label={t(
                                                         'mes.ui.started_at',
@@ -1845,127 +1891,155 @@ export default function ShopFloorMesPage() {
                                         </p>
                                     ) : null}
 
-                                    <div className="grid min-w-0 gap-2 sm:grid-cols-2">
-                                        {stationSession?.status === 'active' ? (
-                                            <>
+                                    <div className="space-y-3">
+                                        <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+                                            {stationSession?.status ===
+                                            'active' ? (
+                                                <>
+                                                    <Button
+                                                        type="button"
+                                                        className={cn(
+                                                            TOUCH_ACTION_CLASS,
+                                                            'w-full sm:col-span-2',
+                                                        )}
+                                                        onClick={openGoodDialog}
+                                                        disabled={
+                                                            !canOperate ||
+                                                            isMutating
+                                                        }
+                                                        data-testid="mes-good-output-button"
+                                                    >
+                                                        {t(
+                                                            'mes.ui.add_good_output',
+                                                        )}
+                                                    </Button>
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        className={cn(
+                                                            TOUCH_ACTION_CLASS,
+                                                            'w-full',
+                                                        )}
+                                                        onClick={() =>
+                                                            setScrapDialogOpen(
+                                                                true,
+                                                            )
+                                                        }
+                                                        disabled={
+                                                            !canOperate ||
+                                                            isMutating
+                                                        }
+                                                        data-testid="mes-scrap-button"
+                                                    >
+                                                        {t('mes.ui.add_scrap')}
+                                                    </Button>
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        className={cn(
+                                                            TOUCH_ACTION_CLASS,
+                                                            'w-full',
+                                                        )}
+                                                        onClick={handlePause}
+                                                        disabled={
+                                                            !canOperate ||
+                                                            isMutating
+                                                        }
+                                                        data-testid="mes-pause-button"
+                                                    >
+                                                        {t('mes.ui.pause')}
+                                                    </Button>
+                                                </>
+                                            ) : null}
+                                            {stationSession?.status ===
+                                            'paused' ? (
                                                 <Button
                                                     type="button"
-                                                    variant="secondary"
-                                                    className="min-h-14 w-full"
-                                                    onClick={handlePause}
-                                                    disabled={
-                                                        !canOperate ||
-                                                        isMutating
-                                                    }
-                                                    data-testid="mes-pause-button"
-                                                >
-                                                    {t('mes.ui.pause')}
-                                                </Button>
-                                                <Button
-                                                    type="button"
-                                                    className="min-h-14 w-full"
-                                                    onClick={openGoodDialog}
-                                                    disabled={
-                                                        !canOperate ||
-                                                        isMutating
-                                                    }
-                                                    data-testid="mes-good-output-button"
-                                                >
-                                                    {t(
-                                                        'mes.ui.add_good_output',
+                                                    className={cn(
+                                                        TOUCH_ACTION_CLASS,
+                                                        'w-full sm:col-span-2',
                                                     )}
+                                                    onClick={handleResume}
+                                                    disabled={
+                                                        !canOperate ||
+                                                        isMutating
+                                                    }
+                                                    data-testid="mes-resume-button"
+                                                >
+                                                    {t('mes.ui.resume')}
                                                 </Button>
+                                            ) : null}
+                                            {!stationSession ? (
+                                                <Button
+                                                    type="button"
+                                                    className={cn(
+                                                        TOUCH_ACTION_CLASS,
+                                                        'w-full sm:col-span-2',
+                                                    )}
+                                                    onClick={handleStart}
+                                                    disabled={
+                                                        !canOperate ||
+                                                        !stationOrder ||
+                                                        eventWorkCenterId ===
+                                                            null ||
+                                                        isMutating
+                                                    }
+                                                    data-testid="mes-start-button"
+                                                >
+                                                    {t('mes.ui.start')}
+                                                </Button>
+                                            ) : null}
+                                            {canFinishOperation ? (
                                                 <Button
                                                     type="button"
                                                     variant="outline"
-                                                    className="min-h-14 w-full"
+                                                    className={cn(
+                                                        TOUCH_ACTION_CLASS,
+                                                        'h-auto w-full whitespace-normal sm:col-span-2',
+                                                    )}
                                                     onClick={() =>
-                                                        setScrapDialogOpen(true)
+                                                        setCompleteOperationOpen(
+                                                            true,
+                                                        )
                                                     }
                                                     disabled={
-                                                        !canOperate ||
+                                                        !canComplete ||
+                                                        !canCompleteOrder ||
                                                         isMutating
                                                     }
-                                                    data-testid="mes-scrap-button"
+                                                    data-testid="mes-complete-operation-button"
                                                 >
-                                                    {t('mes.ui.add_scrap')}
+                                                    {t(
+                                                        'mes.ui.complete_operation',
+                                                    )}
                                                 </Button>
-                                            </>
-                                        ) : null}
-                                        {stationSession?.status === 'paused' ? (
-                                            <Button
-                                                type="button"
-                                                className="min-h-14 w-full"
-                                                onClick={handleResume}
-                                                disabled={
-                                                    !canOperate || isMutating
-                                                }
-                                                data-testid="mes-resume-button"
-                                            >
-                                                {t('mes.ui.resume')}
-                                            </Button>
-                                        ) : null}
-                                        {!stationSession ? (
-                                            <Button
-                                                type="button"
-                                                className="min-h-14 w-full"
-                                                onClick={handleStart}
-                                                disabled={
-                                                    !canOperate ||
-                                                    !stationOrder ||
-                                                    eventWorkCenterId ===
-                                                        null ||
-                                                    isMutating
-                                                }
-                                                data-testid="mes-start-button"
-                                            >
-                                                {t('mes.ui.start')}
-                                            </Button>
-                                        ) : null}
-                                        {stationSession &&
-                                        (stationSession.status === 'active' ||
-                                            stationSession.status ===
-                                                'paused') ? (
-                                            <Button
-                                                type="button"
-                                                variant="destructive-soft"
-                                                className="min-h-14 w-full"
-                                                onClick={() =>
-                                                    setCompleteOperationOpen(
-                                                        true,
-                                                    )
-                                                }
-                                                disabled={
-                                                    !canComplete ||
-                                                    !canCompleteOrder ||
-                                                    isMutating
-                                                }
-                                                data-testid="mes-complete-operation-button"
-                                            >
-                                                {t('mes.ui.complete_operation')}
-                                            </Button>
-                                        ) : null}
-                                        {stationOrder &&
-                                        stationOrder.status ===
-                                            'in_progress' ? (
-                                            <Button
-                                                type="button"
-                                                variant="destructive-soft"
-                                                className="min-h-14 w-full"
-                                                onClick={() =>
-                                                    setFinalizeOrder(
-                                                        stationOrder,
-                                                    )
-                                                }
-                                                disabled={
-                                                    !canComplete || isMutating
-                                                }
-                                                data-testid="mes-finalize-order-button"
-                                            >
-                                                {t(
-                                                    'mes.ui.finalize_work_order',
-                                                )}
-                                            </Button>
+                                            ) : null}
+                                        </div>
+                                        {canFinalizeOrder ? (
+                                            <div className="border-t border-border pt-3">
+                                                <Button
+                                                    type="button"
+                                                    variant="destructive-soft"
+                                                    className={cn(
+                                                        TOUCH_ACTION_CLASS,
+                                                        'h-auto w-full whitespace-normal',
+                                                    )}
+                                                    onClick={() =>
+                                                        setFinalizeOrder(
+                                                            stationOrder,
+                                                        )
+                                                    }
+                                                    disabled={
+                                                        !canComplete ||
+                                                        isMutating
+                                                    }
+                                                    data-testid="mes-finalize-order-button"
+                                                >
+                                                    {t(
+                                                        'mes.ui.finalize_work_order',
+                                                    )}
+                                                </Button>
+                                            </div>
                                         ) : null}
                                     </div>
                                 </CardContent>
