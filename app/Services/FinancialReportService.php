@@ -9,6 +9,7 @@ use App\Models\CoaVersion;
 use App\Models\FiscalYear;
 use App\Models\JournalEntryLine;
 use App\Models\Setting;
+use App\Services\Accounting\OpeningBalanceReader;
 use App\Support\Accounting\BookQueryScope;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
@@ -28,6 +29,10 @@ class FinancialReportService
     private array $postedSumsMemo = [];
 
     private int $postedSumsMemoDepth = 0;
+
+    public function __construct(
+        private readonly OpeningBalanceReader $openingBalances,
+    ) {}
 
     public function beginPostedSumsMemoScope(): void
     {
@@ -60,9 +65,11 @@ class FinancialReportService
             return [];
         }
 
+        /** @var Collection<int, Account> $accounts */
         $accounts = $this->accountsWithPostedSums($coaVersion->id, $fiscalYearId, $branchId, companyId: $companyId, bookCode: $bookCode)
             ->orderBy('code')
             ->get();
+        $accounts = $this->withOpeningBalances($accounts, $coaVersion, $branchId, $companyId, $bookCode);
 
         return $this->mapAccountsWithNetMovement(
             $accounts,
@@ -207,7 +214,14 @@ class FinancialReportService
         $entriesSub = DB::table('journal_entries')
             ->where('journal_entries.status', 'posted')
             ->where(function ($query) use ($fiscalYear, $fiscalYearId): void {
-                $query->where('journal_entries.entry_date', '<', $fiscalYear->start_date->toDateString())
+                $query->where(function ($prior) use ($fiscalYear): void {
+                    // Jurnal pembuka tahun sebelumnya merangkum riwayat yang sudah dijumlahkan di sini.
+                    $prior->where('journal_entries.entry_date', '<', $fiscalYear->start_date->toDateString())
+                        ->where(function ($rollover): void {
+                            $rollover->whereNull('journal_entries.reference')
+                                ->orWhere('journal_entries.reference', 'not like', 'OPENING-FY-%');
+                        });
+                })
                     ->orWhere(function ($currentYear) use ($fiscalYearId): void {
                         // Kas cutover yang terjadi pada/atau setelah tanggal mulai FY berjalan
                         // adalah saldo awal, bukan arus kas periode. OPENING-FY-% tidak ikut di
@@ -417,7 +431,13 @@ class FinancialReportService
         // Design doc says: "Sistem akan mencoba mencocokkan akun berdasarkan kolom code."
 
         /** @var Collection<int, Account> $allAccounts */
-        $allAccounts = $this->loadAccountsWithPostedSums($coaVersion->id, $fiscalYearId, $branchId, companyId: $companyId, bookCode: $bookCode);
+        $allAccounts = $this->withOpeningBalances(
+            $this->loadAccountsWithPostedSums($coaVersion->id, $fiscalYearId, $branchId, companyId: $companyId, bookCode: $bookCode),
+            $coaVersion,
+            $branchId,
+            $companyId,
+            $bookCode,
+        );
 
         // Current-year earnings are derived from the same aggregate query, so
         // revenue/expense balances are not fetched a second time.
@@ -431,7 +451,7 @@ class FinancialReportService
         [
             'comparisonBalanceByCurrentAccountId' => $comparisonBalanceByCurrentAccountId,
             'comparisonNetIncome' => $comparisonNetIncome,
-        ] = $this->prepareComparisonContext($accounts, $comparisonFiscalYearId, $branchId, [], $companyId, $bookCode);
+        ] = $this->prepareComparisonContext($accounts, $comparisonFiscalYearId, $branchId, [], $companyId, $bookCode, withOpening: true);
 
         $clearingReclass = $this->extractClearingReclassification(
             $accounts,
@@ -679,9 +699,10 @@ class FinancialReportService
         $accounts = $this->accountsWithPostedSums($coaVersion->id, $fiscalYearId, $branchId, companyId: $companyId, bookCode: $bookCode)
             ->orderBy('code')
             ->get();
+        $accounts = $this->withOpeningBalances($accounts, $coaVersion, $branchId, $companyId, $bookCode);
 
         ['comparisonBalanceByCurrentAccountId' => $comparisonBalanceByCurrentAccountId]
-            = $this->prepareComparisonContext($accounts, $comparisonFiscalYearId, $branchId, [], $companyId, $bookCode);
+            = $this->prepareComparisonContext($accounts, $comparisonFiscalYearId, $branchId, [], $companyId, $bookCode, withOpening: true);
 
         ['buckets' => $buckets, 'totals' => $totals] = $this->collectAccountBuckets(
             $accounts,
@@ -885,7 +906,8 @@ class FinancialReportService
             ->orderByDesc('id')
             ->first();
 
-        return $coaVersion;
+        // Tahun fiskalnya sudah dimuat: hindari query ulang saat menghitung saldo awal.
+        return $coaVersion?->setRelation('fiscalYear', $fiscalYear);
     }
 
     private function resolveComparisonCoaVersion(?int $comparisonFiscalYearId): ?CoaVersion
@@ -917,6 +939,7 @@ class FinancialReportService
         array $departmentFilter = [],
         ?int $companyId = null,
         string $bookCode = 'STATUTORY',
+        bool $withOpening = false,
     ): array {
         $comparisonCoaVersion = $this->resolveComparisonCoaVersion($comparisonFiscalYearId);
 
@@ -941,6 +964,16 @@ class FinancialReportService
             $companyId,
             $bookCode,
         );
+
+        if ($withOpening) {
+            $comparisonAccounts = $this->withOpeningBalances(
+                $comparisonAccounts,
+                $comparisonCoaVersion,
+                $branchId,
+                $companyId,
+                $bookCode,
+            );
+        }
 
         return [
             'comparisonCoaVersion' => $comparisonCoaVersion,
@@ -1432,6 +1465,103 @@ class FinancialReportService
         }
 
         return clone $rows;
+    }
+
+    /**
+     * Gabungkan saldo awal lintas tahun ({@see OpeningBalanceReader}) ke koleksi akun tahun berjalan.
+     * Koleksi asal bisa berasal dari memo dashboard, jadi akun yang berubah selalu disalin.
+     *
+     * @param  Collection<int, Account>  $accounts
+     * @return Collection<int, Account>
+     */
+    private function withOpeningBalances(
+        Collection $accounts,
+        CoaVersion $coaVersion,
+        ?int $branchId,
+        ?int $companyId,
+        string $bookCode,
+    ): Collection {
+        $opening = $this->openingBalances->read(
+            $coaVersion->fiscalYear,
+            $coaVersion,
+            $branchId,
+            $companyId,
+            $bookCode,
+        );
+
+        if ($opening['rows'] === [] && $opening['prior_earnings'] === 0.0) {
+            return $accounts;
+        }
+
+        $netByAccountId = [];
+        $extra = [];
+
+        foreach ($opening['rows'] as $row) {
+            if ($row['mapped']) {
+                $netByAccountId[$row['account_id']] = $row['net'];
+
+                continue;
+            }
+
+            // Akun tahun lalu tanpa padanan tetap tampil, agar laporan tidak kehilangan saldo.
+            $extra[] = $this->syntheticAccount($accounts, [
+                'id' => $row['account_id'],
+                'code' => $row['code'],
+                'name' => $row['name'],
+                'type' => $row['type'],
+                'sub_type' => $row['sub_type'],
+                'normal_balance' => $row['normal_balance'],
+            ], $row['net']);
+        }
+
+        if ($opening['prior_earnings'] !== 0.0) {
+            $extra[] = $this->syntheticAccount($accounts, [
+                'id' => OpeningBalanceReader::PRIOR_EARNINGS_ID,
+                'code' => OpeningBalanceReader::PRIOR_EARNINGS_CODE,
+                'name' => __('financial_reports.prior_years_earnings'),
+                'type' => 'equity',
+                // Bukan 'equity': collectAccountBuckets menjumlahkan sub_type ke kunci total bernama sama.
+                'sub_type' => null,
+                'normal_balance' => 'credit',
+            ], -$opening['prior_earnings']);
+        }
+
+        $merged = $accounts->map(fn (Account $account): Account => isset($netByAccountId[$account->id])
+            ? $this->addNetToAccount(clone $account, $netByAccountId[$account->id])
+            : $account);
+
+        return $extra === []
+            ? $merged
+            : $merged->concat($extra)->sortBy('code', SORT_STRING)->values();
+    }
+
+    /**
+     * @param  Collection<int, Account>  $accounts
+     * @param  array<string, mixed>  $attributes
+     */
+    private function syntheticAccount(Collection $accounts, array $attributes, float $net): Account
+    {
+        // Ditempel ke akun induk bila hanya ada satu akun puncak yang memang punya anak; COA datar tetap datar.
+        $roots = $accounts->filter(
+            fn (Account $account): bool => $account->type === $attributes['type'] && $account->parent_id === null,
+        );
+        $root = $roots->count() === 1 && $accounts->contains('parent_id', $roots->first()?->id) ? $roots->first() : null;
+
+        $account = (new Account)->forceFill([
+            ...$attributes,
+            'level' => $root !== null ? (int) $root->level + 1 : 1,
+            'parent_id' => $root?->id,
+        ]);
+
+        return $this->addNetToAccount($account, $net);
+    }
+
+    private function addNetToAccount(Account $account, float $net): Account
+    {
+        $column = $net >= 0 ? 'posted_debit_sum' : 'posted_credit_sum';
+        $account->setAttribute($column, round((float) ($account->getAttribute($column) ?? 0) + abs($net), 2));
+
+        return $account;
     }
 
     /**

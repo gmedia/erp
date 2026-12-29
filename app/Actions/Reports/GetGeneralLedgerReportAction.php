@@ -5,12 +5,18 @@ namespace App\Actions\Reports;
 use App\Models\Account;
 use App\Models\FiscalYear;
 use App\Models\JournalEntryLine;
+use App\Services\Accounting\OpeningBalanceReader;
+use App\Support\Accounting\BookQueryScope;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 class GetGeneralLedgerReportAction
 {
+    public function __construct(
+        private readonly OpeningBalanceReader $openingBalances,
+    ) {}
+
     public function execute(array $filters): Collection
     {
         if (empty($filters['account_id'])) {
@@ -25,6 +31,7 @@ class GetGeneralLedgerReportAction
             ->whereHas('journalEntry', function (Builder $query) use ($filters): void {
                 $query->where('status', 'posted');
                 CompanyQueryScope::apply($query, $this->companyId($filters));
+                BookQueryScope::apply($query, 'journal_entries.book_code', $this->companyId($filters));
 
                 if (! empty($filters['fiscal_year_id'])) {
                     $query->where('fiscal_year_id', $filters['fiscal_year_id']);
@@ -68,32 +75,30 @@ class GetGeneralLedgerReportAction
     }
 
     /**
-     * Saldo awal = akumulasi debit-kredit jurnal posted sebelum start_date.
-     * Rumus sama dengan trial balance: jurnal tahun fiskal yang dipilih, plus
-     * untuk akun neraca (bukan revenue/expense) jurnal tahun sebelumnya.
-     * Akun laba rugi hanya menghitung tahun berjalan.
+     * Saldo awal memakai rumus trial balance: saldo lintas tahun akun neraca ({@see OpeningBalanceReader})
+     * ditambah jurnal tahun fiskal terpilih sebelum start_date. Akun laba rugi hanya menghitung tahun berjalan.
+     * Tanpa tahun fiskal, saldo awal = semua jurnal sebelum start_date.
+     *
+     * Hanya buku STATUTORY, sama dengan Neraca dan Neraca Saldo.
      */
     private function openingBalance(array $filters): float
     {
-        if (empty($filters['start_date'])) {
-            return $this->carryForwardBalance($filters);
-        }
+        $opening = $this->priorYearsBalance($filters);
 
-        $fiscalYearId = $filters['fiscal_year_id'] ?? null;
-        $accountType = Account::query()->whereKey($filters['account_id'])->value('type');
-        $isPnl = in_array($accountType, ['revenue', 'expense'], true);
+        if (empty($filters['start_date'])) {
+            return $opening;
+        }
 
         $sum = JournalEntryLine::query()
             ->where('account_id', $filters['account_id'])
-            ->whereHas('journalEntry', function (Builder $query) use ($filters, $fiscalYearId, $isPnl): void {
+            ->whereHas('journalEntry', function (Builder $query) use ($filters): void {
                 $query->where('status', 'posted')
                     ->where('entry_date', '<', $filters['start_date']);
                 CompanyQueryScope::apply($query, $this->companyId($filters));
+                BookQueryScope::apply($query, 'journal_entries.book_code', $this->companyId($filters));
 
-                // Neraca: semua jurnal sebelum start_date (termasuk tahun sebelumnya).
-                // Laba rugi: hanya jurnal tahun fiskal yang dipilih.
-                if (! empty($fiscalYearId) && $isPnl) {
-                    $query->where('fiscal_year_id', $fiscalYearId);
+                if (! empty($filters['fiscal_year_id'])) {
+                    $query->where('fiscal_year_id', $filters['fiscal_year_id']);
                 }
 
                 if (! empty($filters['journal_type'])) {
@@ -103,36 +108,32 @@ class GetGeneralLedgerReportAction
             ->selectRaw('COALESCE(SUM(debit), 0) - COALESCE(SUM(credit), 0) as net')
             ->value('net');
 
-        return (float) $sum;
+        return round($opening + (float) $sum, 2);
     }
 
-    /**
-     * Tanpa start_date: akun neraca membawa saldo jurnal sebelum awal tahun fiskal.
-     */
-    private function carryForwardBalance(array $filters): float
+    private function priorYearsBalance(array $filters): float
     {
-        if (empty($filters['fiscal_year_id'])) {
+        $fiscalYear = empty($filters['fiscal_year_id']) ? null : FiscalYear::query()->find((int) $filters['fiscal_year_id']);
+        $account = Account::query()->with('coaVersion')->find((int) $filters['account_id']);
+
+        if ($fiscalYear === null || $account === null || in_array($account->type, ['revenue', 'expense'], true)) {
             return 0.0;
         }
 
-        $fiscalYearStart = FiscalYear::query()->whereKey($filters['fiscal_year_id'])->value('start_date');
-        $accountType = Account::query()->whereKey($filters['account_id'])->value('type');
+        $opening = $this->openingBalances->read(
+            $fiscalYear,
+            $account->coaVersion,
+            companyId: $this->companyId($filters),
+            journalType: empty($filters['journal_type']) ? null : (string) $filters['journal_type'],
+        );
 
-        if ($fiscalYearStart === null || in_array($accountType, ['revenue', 'expense'], true)) {
-            return 0.0;
+        foreach ($opening['rows'] as $row) {
+            if ($row['account_id'] === (int) $account->id) {
+                return $row['net'];
+            }
         }
 
-        $sum = JournalEntryLine::query()
-            ->where('account_id', $filters['account_id'])
-            ->whereHas('journalEntry', function (Builder $query) use ($fiscalYearStart, $filters): void {
-                $query->where('status', 'posted')
-                    ->where('entry_date', '<', $fiscalYearStart);
-                CompanyQueryScope::apply($query, $this->companyId($filters));
-            })
-            ->selectRaw('COALESCE(SUM(debit), 0) - COALESCE(SUM(credit), 0) as net')
-            ->value('net');
-
-        return (float) $sum;
+        return 0.0;
     }
 
     /**

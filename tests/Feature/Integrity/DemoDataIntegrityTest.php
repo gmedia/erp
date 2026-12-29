@@ -22,6 +22,7 @@ use App\Models\SubcontractOrder;
 use App\Models\SupplierBill;
 use App\Models\SupplierReturn;
 use App\Services\BudgetVarianceService;
+use App\Services\FinancialReportService;
 use App\Support\Demo\DemoCalendar;
 use Database\Seeders\DemoMasterData;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -2996,4 +2997,25 @@ invariant('W7-18 general ledger, trial balance and customer statement show defau
         ->count();
 
     expect($openInvoices)->toBeGreaterThan(0, 'Customer statement harus punya invoice terbuka');
+});
+
+// #2232 - Neraca, Neraca Saldo, dan Neraca Saldo Rinci memakai saldo awal yang sama di setiap tahun fiskal.
+invariant('total assets agree across balance sheet, trial balance and detailed trial balance', function () {
+    $service = app(FinancialReportService::class);
+
+    foreach (FiscalYear::query()->orderBy('start_date')->get() as $fiscalYear) {
+        $sheet = $service->getBalanceSheet($fiscalYear->id)['totals'];
+        $net = fn (iterable $rows, string $type, string $debit, string $credit): float => round(
+            (float) collect($rows)->where($type, 'asset')->sum(fn (array $row): float => (float) $row[$debit] - (float) $row[$credit]),
+            2,
+        );
+        $assets = round((float) $sheet['assets'], 2);
+        $detailed = app(GetTrialBalanceReportAction::class)->execute(['fiscal_year_id' => $fiscalYear->id]);
+
+        expect($assets)->toBeGreaterThan(0.0)
+            ->and($net($service->getTrialBalance($fiscalYear->id), 'type', 'debit', 'credit'))->toBe($assets, "Neraca Saldo {$fiscalYear->name}")
+            ->and($net($detailed['data'], 'account_type', 'debit_balance', 'credit_balance'))->toBe($assets, "Neraca Saldo Rinci {$fiscalYear->name}")
+            ->and(round((float) $sheet['liabilities'] + (float) $sheet['equity'], 2))->toBe($assets, "Neraca {$fiscalYear->name} seimbang")
+            ->and($detailed['summary']['is_balanced'])->toBeTrue();
+    }
 });

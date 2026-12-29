@@ -173,7 +173,7 @@ jurnal yang diposting pada rentang bulan yang dipilih.
    **Credit**, **Closing Balance**, **Debit Balance**, dan **Credit Balance**.
 
 Mutasi dihitung dari jurnal yang diposting pada rentang bulan terpilih. Saldo awal akun neraca
-diambil dari seluruh jurnal sebelum periode, sedangkan saldo awal akun laba rugi hanya dari tahun
+dibawa otomatis dari tahun-tahun sebelumnya, sedangkan saldo awal akun laba rugi hanya dari tahun
 fiskal yang sama. Baris total di bawah tabel memakai label **Total (seluruh hasil filter)**.
 
 ## 7. Laporan Buku Besar
@@ -207,6 +207,22 @@ kebutuhan.
 - Neraca Saldo Rinci menerima bulan 1–12; tanpa bulan, seluruh tahun fiskal dihitung.
 - Semua laporan hanya membaca jurnal berstatus diposting. Jurnal draf atau batal tidak dihitung.
 - Halaman laporan tidak menyediakan tambah, ubah, atau hapus data.
+
+## Saldo awal lintas tahun
+
+Neraca, Neraca Saldo, Neraca Saldo Rinci, Laporan Perbandingan, dan Buku Besar memakai aturan saldo
+awal yang sama:
+
+- Saldo akun neraca tahun lalu dibawa otomatis. Anda tidak perlu membuat jurnal saldo awal saat
+  berganti tahun fiskal.
+- Bila sudah ada jurnal pembuka dengan referensi `OPENING-FY-{id tahun fiskal}`, saldo diambil dari
+  jurnal itu dan jurnal tahun-tahun sebelumnya tidak dihitung lagi.
+- Jurnal saldo awal manual dengan referensi lain dihitung sebagai transaksi biasa. Bila jurnal seperti
+  itu mengulang saldo tahun lalu yang sudah tercatat di sistem, saldo akan terhitung dua kali.
+- Laba atau rugi tahun lalu yang belum ditutup tampil sebagai baris **Laba Tahun Lalu (Belum
+  Ditutup)** di ekuitas. Baris ini hilang setelah penutupan tahunan dijalankan.
+- Akun tahun lalu dipasangkan ke bagan akun baru lewat kode yang sama, lalu **Pemetaan Akun**. Akun
+  tanpa padanan tetap ditampilkan dengan kode lamanya.
 
 ## Tanya jawab singkat
 
