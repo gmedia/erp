@@ -7266,6 +7266,8 @@
     },
     "posted_document.values_locked": "Dokumen sudah diposting. Item dan nilainya terkunci; gunakan batal atau void.",
     "postingJournals": {
+        "selectAll": "Pilih semua",
+        "selectRow": "Pilih {number}",
         "searchPlaceholder": "Cari jurnal...",
         "clear": "Bersihkan",
         "postSelected": "Posting Terpilih ({count})",

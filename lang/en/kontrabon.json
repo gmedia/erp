@@ -21,8 +21,6 @@
     "page.kontrabon.all_statuses": "All statuses",
     "page.kontrabon.date_from": "From",
     "page.kontrabon.date_to": "To",
-    "page.kontrabon.reset_filters": "Reset filters",
-    "page.kontrabon.create": "Create Kontrabon",
     "page.kontrabon.direction.receivable": "Receivable (AR)",
     "page.kontrabon.direction.payable": "Payable (AP)",
     "page.kontrabon.status.draft": "Draft",

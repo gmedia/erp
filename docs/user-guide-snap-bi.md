@@ -12,7 +12,7 @@ Modul ini tersedia melalui menu **SNAP BI** di sidebar dengan alamat `/snap-bi`.
 
 ## Mengelola Koneksi SNAP BI
 
-1. Buka menu **SNAP BI**, lalu pilih **Tambah Koneksi**.
+1. Buka menu **SNAP BI**, lalu pilih **Tambah**.
 2. Isi **Nama Koneksi** dan pilih **Rekening Bank** yang akan dipakai sebagai rekening kliring.
 3. Pilih **Lingkungan** (`Sandbox` atau `Production`) dan isi **Base URL** layanan bank mitra, misalnya `https://sandbox.bank.example.com`.
 4. Lengkapi **Nomor Rekening**, **Partner ID**, **Channel ID**, dan **Client ID** sesuai dokumen integrasi dari bank mitra.
@@ -70,7 +70,7 @@ Untuk melihat riwayat notifikasi, buka menu aksi koneksi lalu pilih **Event Webh
 
 ## Pemecahan Masalah
 
-- **Tombol Tambah Koneksi tidak muncul** — pastikan pengguna memiliki izin `snap_bi.manage`.
+- **Tombol Tambah tidak muncul** — pastikan pengguna memiliki izin `snap_bi.manage`.
 - **Cek Saldo atau Tarik Mutasi ditolak** — pastikan koneksi aktif, izin `snap_bi.sync` tersedia, dan Base URL lolos validasi alamat publik.
 - **Webhook dijawab 401** — periksa kesesuaian mode tanda tangan, `Webhook Secret` atau `Bank Public Key`, format `X-TIMESTAMP`, dan panjang `X-EXTERNAL-ID`.
 - **Webhook dijawab 403** — alamat pengirim tidak termasuk `Allowed Webhook CIDRs` atau daftar CIDR berisi entri tidak valid.

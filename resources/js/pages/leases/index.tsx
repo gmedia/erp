@@ -1,10 +1,19 @@
 'use client';
 
+import { DataTable } from '@/components/common/DataTableCore';
+import {
+    createSelectFilterField,
+    translatedOptions,
+    type FieldDescriptor,
+} from '@/components/common/filters';
 import { PageHeader } from '@/components/common/PageHeader';
 import {
-    LeaseJournalMobileList,
-    LeaseScheduleMobileList,
-} from '@/components/leases/LeaseDetailMobile';
+    FinanceAmountCell,
+    financeActionsColumn,
+    financeColumn,
+    financeColumnLabel,
+} from '@/components/finance/finance-columns';
+import { useClientPagination } from '@/components/finance/useClientPagination';
 import {
     journalBookVariant,
     journalStatusLabel,
@@ -13,6 +22,10 @@ import {
     type LeaseSchedule,
     type LeaseScheduleJournal,
 } from '@/components/leases/lease-display';
+import {
+    LeaseJournalMobileList,
+    LeaseScheduleMobileList,
+} from '@/components/leases/LeaseDetailMobile';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -24,13 +37,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -65,14 +72,13 @@ import {
     formatPercent,
 } from '@/utils/formatters';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { MoreHorizontal } from 'lucide-react';
+import type { ColumnDef } from '@tanstack/react-table';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
 import { z } from 'zod';
 
 const API = '/api/leases';
-const ALL = 'all';
 const NONE = 'none';
 const STATUSES = [
     'draft',
@@ -2084,13 +2090,159 @@ function DeleteLeaseDialog({
     );
 }
 
+const LEASE_FILTER_FIELDS: FieldDescriptor[] = [
+    createSelectFilterField(
+        'status',
+        { key: 'leases.ui.filter.status', fallback: 'Status' },
+        translatedOptions(
+            'leases.ui.status.',
+            STATUSES.map((value) => [value, value] as const),
+        ),
+        { key: 'leases.ui.filter.all_statuses', fallback: 'All statuses' },
+    ),
+    createSelectFilterField(
+        'payment_timing',
+        { key: 'leases.ui.filter.timing', fallback: 'Payment timing' },
+        translatedOptions(
+            'leases.ui.timing.',
+            TIMINGS.map((value) => [value, value] as const),
+        ),
+        { key: 'leases.ui.filter.all_timings', fallback: 'All timings' },
+    ),
+];
+
+const leaseLabel = (key: string, fallback: string) =>
+    financeColumnLabel('leases.ui', key, fallback);
+
+function createLeaseColumns(
+    t: Parameters<typeof ui>[0],
+): ColumnDef<LeaseContract>[] {
+    const money = (
+        id: string,
+        fallback: string,
+        mobile: 'amount' | 'detail',
+        value: (lease: LeaseContract) => string,
+    ) =>
+        financeColumn<LeaseContract>({
+            id,
+            label: leaseLabel(id, fallback),
+            accessorFn: value,
+            mobile,
+            numeric: true,
+            cell: (lease) => (
+                <FinanceAmountCell>
+                    {formatCurrency(value(lease), {
+                        currency: lease.currency_code,
+                    })}
+                </FinanceAmountCell>
+            ),
+        });
+
+    return [
+        financeColumn<LeaseContract>({
+            id: 'contract_number',
+            label: leaseLabel('contract_number', 'Contract Number'),
+            accessorKey: 'contract_number',
+            mobile: 'title',
+            identity: true,
+            cell: (lease) => (
+                <div className="min-w-0">
+                    <p className="font-medium">{lease.contract_number}</p>
+                    <p className="text-xs text-muted-foreground tabular-nums">
+                        {formatDate(lease.commencement_date, {
+                            fallback: '—',
+                        })}{' '}
+                        · v{lease.version}
+                    </p>
+                </div>
+            ),
+        }),
+        financeColumn<LeaseContract>({
+            id: 'asset_description',
+            label: leaseLabel('asset_description', 'Asset Description'),
+            accessorKey: 'asset_description',
+            mobile: 'subtitle',
+            cell: (lease) => (
+                <div
+                    className="max-w-56 min-w-0"
+                    title={`${lease.asset_description} · ${ui(t, `tax_treatment.${lease.tax_book_treatment}`)}`}
+                >
+                    <p className="truncate">{lease.asset_description}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                        {ui(t, `timing.${lease.payment_timing}`)}
+                        {' · '}
+                        {ui(t, 'meta.term_months', {
+                            months: String(lease.term_months),
+                        })}
+                    </p>
+                    {lease.is_short_term_exempt || lease.is_low_value_exempt ? (
+                        <p className="truncate text-xs text-warning">
+                            {ui(
+                                t,
+                                lease.is_short_term_exempt
+                                    ? 'detail.exempt_short_term'
+                                    : 'detail.exempt_low_value',
+                            )}
+                        </p>
+                    ) : null}
+                </div>
+            ),
+        }),
+        money(
+            'monthly_payment',
+            'Monthly Payment',
+            'amount',
+            (lease) => lease.monthly_payment_amount,
+        ),
+        financeColumn<LeaseContract>({
+            id: 'annual_ibr',
+            label: leaseLabel('annual_ibr', 'Annual IBR %'),
+            accessorKey: 'annual_ibr_percent',
+            mobile: 'detail',
+            numeric: true,
+            cell: (lease) => (
+                <div className="text-right tabular-nums">
+                    {formatPercent(lease.annual_ibr_percent, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 4,
+                    })}
+                </div>
+            ),
+        }),
+        money(
+            'initial_rou',
+            'Initial ROU',
+            'detail',
+            (lease) => lease.initial_rou_amount,
+        ),
+        money(
+            'initial_liability',
+            'Initial Liability',
+            'detail',
+            (lease) => lease.initial_liability_amount,
+        ),
+        financeColumn<LeaseContract>({
+            id: 'status',
+            label: leaseLabel('status', 'Status'),
+            accessorKey: 'status',
+            mobile: 'badge',
+            cell: (lease) => (
+                <Badge variant={statusBadgeVariant(lease.status)}>
+                    {ui(t, `status.${lease.status}`)}
+                </Badge>
+            ),
+        }),
+        financeActionsColumn<LeaseContract>(),
+    ];
+}
+
 export default function LeasesPage() {
     const { t } = useTranslation();
     const { can } = usePermissions();
     const queryClient = useQueryClient();
     const isMobile = useIsMobile();
-    const [statusFilter, setStatusFilter] = useState<string>(ALL);
-    const [timingFilter, setTimingFilter] = useState<string>(ALL);
+    const [filters, setFilters] = useState<Record<string, string>>({});
+    const [search, setSearch] = useState('');
     const [createOpen, setCreateOpen] = useState(false);
     const [detailUlid, setDetailUlid] = useState<string | null>(null);
     const [remeasureLease, setRemeasureLease] = useState<LeaseContract | null>(
@@ -2160,21 +2312,22 @@ export default function LeasesPage() {
     const filteredLeases = useMemo(
         () =>
             leases.filter((lease) => {
-                if (statusFilter !== ALL && lease.status !== statusFilter) {
-                    return false;
-                }
+                const term = search.trim().toLowerCase();
 
-                if (
-                    timingFilter !== ALL &&
-                    lease.payment_timing !== timingFilter
-                ) {
-                    return false;
-                }
-
-                return true;
+                return (
+                    (!filters.status || lease.status === filters.status) &&
+                    (!filters.payment_timing ||
+                        lease.payment_timing === filters.payment_timing) &&
+                    (term === '' ||
+                        `${lease.contract_number} ${lease.asset_description}`
+                            .toLowerCase()
+                            .includes(term))
+                );
             }),
-        [leases, statusFilter, timingFilter],
+        [filters, leases, search],
     );
+    const paged = useClientPagination(filteredLeases);
+    const columns = useMemo(() => createLeaseColumns(t), [t]);
 
     const activeLeases = useMemo(
         () => leases.filter((lease) => lease.status === 'active'),
@@ -2201,7 +2354,15 @@ export default function LeasesPage() {
         return { rou, liability, exemptOrDraft };
     }, [activeLeases, leases]);
 
-    const filtersAreDefault = statusFilter === ALL && timingFilter === ALL;
+    const applyFilters = (
+        next: Record<string, string | number | undefined>,
+    ) => {
+        setFilters({
+            status: String(next.status ?? ''),
+            payment_timing: String(next.payment_timing ?? ''),
+        });
+        paged.setPage(1);
+    };
 
     const formatKpiCurrency = (value: number) => {
         const full = formatCurrency(value);
@@ -2216,60 +2377,46 @@ export default function LeasesPage() {
     const rouKpi = formatKpiCurrency(totals.rou);
     const liabilityKpi = formatKpiCurrency(totals.liability);
 
-    const renderLeaseActions = (lease: LeaseContract) => (
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-8 text-muted-foreground hover:text-foreground max-md:size-11"
-                    aria-label={ui(t, 'action.actions')}
-                    data-testid={`lease-actions-${lease.ulid}`}
-                >
-                    <MoreHorizontal className="size-4" />
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => setDetailUlid(lease.ulid)}>
-                    {ui(t, 'action.view_schedule')}
-                </DropdownMenuItem>
-                {lease.status === 'draft' ? (
-                    <DropdownMenuItem
-                        disabled={
-                            !can('lease.post') ||
-                            lease.is_short_term_exempt ||
-                            lease.is_low_value_exempt ||
-                            commenceMutation.isPending
-                        }
-                        onSelect={() => commenceMutation.mutate(lease)}
-                    >
-                        {ui(t, 'action.commence')}
-                    </DropdownMenuItem>
-                ) : null}
-                {lease.status === 'active' ? (
-                    <DropdownMenuItem
-                        disabled={!can('lease.remeasure')}
-                        onSelect={() => setRemeasureLease(lease)}
-                    >
-                        {ui(t, 'action.remeasure')}
-                    </DropdownMenuItem>
-                ) : null}
-                {lease.status === 'draft' ? (
-                    <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                            variant="destructive"
-                            disabled={!can('lease.delete')}
-                            onSelect={() => setDeleteLease(lease)}
-                        >
-                            {ui(t, 'action.delete')}
-                        </DropdownMenuItem>
-                    </>
-                ) : null}
-            </DropdownMenuContent>
-        </DropdownMenu>
-    );
+    const leaseActions = (lease: LeaseContract) => [
+        <DropdownMenuItem key="view" onSelect={() => setDetailUlid(lease.ulid)}>
+            {ui(t, 'action.view_schedule')}
+        </DropdownMenuItem>,
+        ...(lease.status === 'draft'
+            ? [
+                  <DropdownMenuItem
+                      key="commence"
+                      disabled={
+                          !can('lease.post') ||
+                          lease.is_short_term_exempt ||
+                          lease.is_low_value_exempt ||
+                          commenceMutation.isPending
+                      }
+                      onSelect={() => commenceMutation.mutate(lease)}
+                  >
+                      {ui(t, 'action.commence')}
+                  </DropdownMenuItem>,
+                  <DropdownMenuItem
+                      key="delete"
+                      variant="destructive"
+                      disabled={!can('lease.delete')}
+                      onSelect={() => setDeleteLease(lease)}
+                  >
+                      {ui(t, 'action.delete')}
+                  </DropdownMenuItem>,
+              ]
+            : []),
+        ...(lease.status === 'active'
+            ? [
+                  <DropdownMenuItem
+                      key="remeasure"
+                      disabled={!can('lease.remeasure')}
+                      onSelect={() => setRemeasureLease(lease)}
+                  >
+                      {ui(t, 'action.remeasure')}
+                  </DropdownMenuItem>,
+              ]
+            : []),
+    ];
 
     return (
         <>
@@ -2286,17 +2433,6 @@ export default function LeasesPage() {
                     <PageHeader
                         title={ui(t, 'title')}
                         description={ui(t, 'description')}
-                        actions={
-                            can('lease.create') ? (
-                                <Button
-                                    type="button"
-                                    onClick={() => setCreateOpen(true)}
-                                    data-testid="leases-create-button"
-                                >
-                                    {ui(t, 'new_contract')}
-                                </Button>
-                            ) : undefined
-                        }
                     />
 
                     <div
@@ -2331,520 +2467,39 @@ export default function LeasesPage() {
                         />
                     </div>
 
-                    <section
-                        className="grid gap-3 rounded-xl bg-card p-3 sm:grid-cols-2 lg:grid-cols-4"
-                        data-testid="leases-filters"
-                    >
-                        <div className="min-w-0 space-y-1.5">
-                            <Label htmlFor="leases-filter-status">
-                                {ui(t, 'filter.status')}
-                            </Label>
-                            <Select
-                                value={statusFilter}
-                                onValueChange={setStatusFilter}
-                            >
-                                <SelectTrigger
-                                    id="leases-filter-status"
-                                    aria-label={ui(t, 'filter.status')}
-                                    data-testid="leases-filter-status"
-                                >
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value={ALL}>
-                                        {ui(t, 'filter.all_statuses')}
-                                    </SelectItem>
-                                    {STATUSES.map((status) => (
-                                        <SelectItem key={status} value={status}>
-                                            {ui(t, `status.${status}`)}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="min-w-0 space-y-1.5">
-                            <Label htmlFor="leases-filter-timing">
-                                {ui(t, 'filter.timing')}
-                            </Label>
-                            <Select
-                                value={timingFilter}
-                                onValueChange={setTimingFilter}
-                            >
-                                <SelectTrigger
-                                    id="leases-filter-timing"
-                                    aria-label={ui(t, 'filter.timing')}
-                                    data-testid="leases-filter-timing"
-                                >
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value={ALL}>
-                                        {ui(t, 'filter.all_timings')}
-                                    </SelectItem>
-                                    {TIMINGS.map((timing) => (
-                                        <SelectItem key={timing} value={timing}>
-                                            {ui(t, `timing.${timing}`)}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="flex items-end sm:col-span-2 lg:col-span-1">
-                            <Button
-                                type="button"
-                                variant="secondary"
-                                onClick={() => {
-                                    setStatusFilter(ALL);
-                                    setTimingFilter(ALL);
-                                }}
-                                disabled={filtersAreDefault}
-                                data-testid="leases-filter-reset"
-                            >
-                                {ui(t, 'filter.reset')}
-                            </Button>
-                        </div>
-                    </section>
-
-                    {isMobile ? (
-                        <div
-                            className="min-w-0 space-y-2 md:hidden"
-                            data-testid="leases-table"
-                        >
-                            {listQuery.isLoading ? (
-                                <div className="rounded-xl bg-card p-6 text-center text-sm text-muted-foreground">
-                                    {ui(t, 'loading')}
-                                </div>
-                            ) : null}
-                            {listQuery.isError ? (
-                                <div className="rounded-xl bg-card p-6 text-center text-sm text-destructive-foreground">
-                                    {ui(t, 'load_error')}
-                                </div>
-                            ) : null}
-                            {!listQuery.isLoading &&
-                            !listQuery.isError &&
-                            filteredLeases.length === 0 ? (
-                                <div className="rounded-xl bg-card p-6 text-center text-sm text-muted-foreground">
-                                    {ui(t, 'empty')}
-                                </div>
-                            ) : null}
-                            {filteredLeases.length > 0 ? (
-                                <table className="block w-full">
-                                    <thead className="sr-only">
-                                        <tr>
-                                            <th scope="col">
-                                                {ui(
-                                                    t,
-                                                    'column.contract_number',
-                                                )}
-                                            </th>
-                                            <th scope="col">
-                                                {ui(
-                                                    t,
-                                                    'column.asset_description',
-                                                )}
-                                            </th>
-                                            <th scope="col">
-                                                {ui(
-                                                    t,
-                                                    'column.monthly_payment',
-                                                )}
-                                            </th>
-                                            <th scope="col">
-                                                {ui(t, 'column.annual_ibr')}
-                                            </th>
-                                            <th scope="col">
-                                                {ui(t, 'column.initial_rou')}
-                                            </th>
-                                            <th scope="col">
-                                                {ui(
-                                                    t,
-                                                    'column.initial_liability',
-                                                )}
-                                            </th>
-                                            <th scope="col">
-                                                {ui(t, 'column.status')}
-                                            </th>
-                                            <th scope="col">
-                                                {ui(t, 'column.actions')}
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="block space-y-2">
-                                        {filteredLeases.map((lease) => (
-                                            <tr
-                                                key={lease.ulid}
-                                                className="block min-w-0 rounded-xl bg-card p-3"
-                                            >
-                                                <td
-                                                    colSpan={8}
-                                                    className="block p-0"
-                                                >
-                                                    <div className="flex items-start justify-between gap-2">
-                                                        <div className="min-w-0 flex-1 space-y-0.5">
-                                                            <p className="font-medium">
-                                                                {
-                                                                    lease.contract_number
-                                                                }
-                                                            </p>
-                                                            <p
-                                                                className="truncate text-sm text-muted-foreground"
-                                                                title={
-                                                                    lease.asset_description
-                                                                }
-                                                            >
-                                                                {
-                                                                    lease.asset_description
-                                                                }
-                                                            </p>
-                                                            <p className="text-xs text-muted-foreground tabular-nums">
-                                                                {formatDate(
-                                                                    lease.commencement_date,
-                                                                    {
-                                                                        fallback:
-                                                                            '—',
-                                                                    },
-                                                                )}{' '}
-                                                                · v
-                                                                {lease.version}
-                                                            </p>
-                                                        </div>
-                                                        <div className="shrink-0">
-                                                            {renderLeaseActions(
-                                                                lease,
-                                                            )}
-                                                        </div>
-                                                    </div>
-                                                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                                                        <Badge
-                                                            variant={statusBadgeVariant(
-                                                                lease.status,
-                                                            )}
-                                                        >
-                                                            {ui(
-                                                                t,
-                                                                `status.${lease.status}`,
-                                                            )}
-                                                        </Badge>
-                                                        <Badge variant="outline">
-                                                            {ui(
-                                                                t,
-                                                                `timing.${lease.payment_timing}`,
-                                                            )}
-                                                        </Badge>
-                                                        <span className="text-xs text-muted-foreground tabular-nums">
-                                                            {ui(
-                                                                t,
-                                                                'meta.term_months',
-                                                                {
-                                                                    months: String(
-                                                                        lease.term_months,
-                                                                    ),
-                                                                },
-                                                            )}
-                                                        </span>
-                                                        {lease.is_short_term_exempt ? (
-                                                            <Badge variant="warning">
-                                                                {ui(
-                                                                    t,
-                                                                    'detail.exempt_short_term',
-                                                                )}
-                                                            </Badge>
-                                                        ) : null}
-                                                        {lease.is_low_value_exempt ? (
-                                                            <Badge variant="warning">
-                                                                {ui(
-                                                                    t,
-                                                                    'detail.exempt_low_value',
-                                                                )}
-                                                            </Badge>
-                                                        ) : null}
-                                                    </div>
-                                                    <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-                                                        <div className="min-w-0 rounded-lg bg-secondary/60 p-2">
-                                                            <p className="text-muted-foreground">
-                                                                {ui(
-                                                                    t,
-                                                                    'column.monthly_payment',
-                                                                )}
-                                                            </p>
-                                                            <p className="text-right font-medium tabular-nums">
-                                                                {formatCurrency(
-                                                                    lease.monthly_payment_amount,
-                                                                    {
-                                                                        currency:
-                                                                            lease.currency_code,
-                                                                    },
-                                                                )}
-                                                            </p>
-                                                        </div>
-                                                        <div className="min-w-0 rounded-lg bg-secondary/60 p-2">
-                                                            <p className="text-muted-foreground">
-                                                                {ui(
-                                                                    t,
-                                                                    'column.annual_ibr',
-                                                                )}
-                                                            </p>
-                                                            <p className="text-right font-medium tabular-nums">
-                                                                {formatPercent(
-                                                                    lease.annual_ibr_percent,
-                                                                    {
-                                                                        minimumFractionDigits: 2,
-                                                                        maximumFractionDigits: 4,
-                                                                    },
-                                                                )}
-                                                            </p>
-                                                        </div>
-                                                        <div className="min-w-0 rounded-lg bg-secondary/60 p-2">
-                                                            <p className="text-muted-foreground">
-                                                                {ui(
-                                                                    t,
-                                                                    'column.initial_rou',
-                                                                )}
-                                                            </p>
-                                                            <p className="text-right font-medium tabular-nums">
-                                                                {formatCurrency(
-                                                                    lease.initial_rou_amount,
-                                                                    {
-                                                                        currency:
-                                                                            lease.currency_code,
-                                                                    },
-                                                                )}
-                                                            </p>
-                                                        </div>
-                                                        <div className="min-w-0 rounded-lg bg-secondary/60 p-2">
-                                                            <p className="text-muted-foreground">
-                                                                {ui(
-                                                                    t,
-                                                                    'column.initial_liability',
-                                                                )}
-                                                            </p>
-                                                            <p className="text-right font-medium tabular-nums">
-                                                                {formatCurrency(
-                                                                    lease.initial_liability_amount,
-                                                                    {
-                                                                        currency:
-                                                                            lease.currency_code,
-                                                                    },
-                                                                )}
-                                                            </p>
-                                                        </div>
-                                                        <div className="col-span-2 min-w-0 rounded-lg bg-secondary/60 p-2">
-                                                            <p className="text-muted-foreground">
-                                                                {ui(
-                                                                    t,
-                                                                    'column.tax_treatment',
-                                                                )}
-                                                            </p>
-                                                            <p className="font-medium">
-                                                                {ui(
-                                                                    t,
-                                                                    `tax_treatment.${lease.tax_book_treatment}`,
-                                                                )}
-                                                            </p>
-                                                        </div>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            ) : null}
-                        </div>
-                    ) : (
-                        <div
-                            className="hidden min-w-0 rounded-xl bg-card p-2 md:block"
-                            data-testid="leases-table"
-                        >
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>
-                                            {ui(t, 'column.contract_number')}
-                                        </TableHead>
-                                        <TableHead>
-                                            {ui(t, 'column.asset_description')}
-                                        </TableHead>
-                                        <TableHead className="text-right">
-                                            {ui(t, 'column.monthly_payment')}
-                                        </TableHead>
-                                        <TableHead className="text-right">
-                                            {ui(t, 'column.annual_ibr')}
-                                        </TableHead>
-                                        <TableHead className="text-right">
-                                            {ui(t, 'column.initial_rou')}
-                                        </TableHead>
-                                        <TableHead className="text-right">
-                                            {ui(t, 'column.initial_liability')}
-                                        </TableHead>
-                                        <TableHead>
-                                            {ui(t, 'column.status')}
-                                        </TableHead>
-                                        <TableHead className="sticky right-0 bg-card text-right">
-                                            {ui(t, 'column.actions')}
-                                        </TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {listQuery.isLoading ? (
-                                        <TableRow>
-                                            <TableCell
-                                                colSpan={8}
-                                                className="py-8 text-center text-sm text-muted-foreground"
-                                            >
-                                                {ui(t, 'loading')}
-                                            </TableCell>
-                                        </TableRow>
-                                    ) : null}
-                                    {listQuery.isError ? (
-                                        <TableRow>
-                                            <TableCell
-                                                colSpan={8}
-                                                className="py-8 text-center text-sm text-destructive-foreground"
-                                            >
-                                                {ui(t, 'load_error')}
-                                            </TableCell>
-                                        </TableRow>
-                                    ) : null}
-                                    {!listQuery.isLoading &&
-                                    !listQuery.isError &&
-                                    filteredLeases.length === 0 ? (
-                                        <TableRow>
-                                            <TableCell
-                                                colSpan={8}
-                                                className="py-8 text-center text-sm text-muted-foreground"
-                                            >
-                                                {ui(t, 'empty')}
-                                            </TableCell>
-                                        </TableRow>
-                                    ) : null}
-                                    {filteredLeases.map((lease) => (
-                                        <TableRow key={lease.ulid}>
-                                            <TableCell>
-                                                <div className="space-y-0.5">
-                                                    <p className="font-medium">
-                                                        {lease.contract_number}
-                                                    </p>
-                                                    <p className="text-xs text-muted-foreground tabular-nums">
-                                                        {formatDate(
-                                                            lease.commencement_date,
-                                                            { fallback: '—' },
-                                                        )}{' '}
-                                                        · v{lease.version}
-                                                    </p>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="whitespace-normal">
-                                                <div className="min-w-0 space-y-1">
-                                                    <span
-                                                        className="block max-w-[240px] truncate text-sm"
-                                                        title={
-                                                            lease.asset_description
-                                                        }
-                                                    >
-                                                        {
-                                                            lease.asset_description
-                                                        }
-                                                    </span>
-                                                    <div className="flex flex-wrap items-center gap-1">
-                                                        <Badge variant="outline">
-                                                            {ui(
-                                                                t,
-                                                                `timing.${lease.payment_timing}`,
-                                                            )}
-                                                        </Badge>
-                                                        <span className="text-xs text-muted-foreground tabular-nums">
-                                                            {ui(
-                                                                t,
-                                                                'meta.term_months',
-                                                                {
-                                                                    months: String(
-                                                                        lease.term_months,
-                                                                    ),
-                                                                },
-                                                            )}
-                                                        </span>
-                                                        <span className="text-xs text-muted-foreground">
-                                                            {ui(
-                                                                t,
-                                                                `tax_treatment.${lease.tax_book_treatment}`,
-                                                            )}
-                                                        </span>
-                                                        {lease.is_short_term_exempt ? (
-                                                            <Badge variant="warning">
-                                                                {ui(
-                                                                    t,
-                                                                    'detail.exempt_short_term',
-                                                                )}
-                                                            </Badge>
-                                                        ) : null}
-                                                        {lease.is_low_value_exempt ? (
-                                                            <Badge variant="warning">
-                                                                {ui(
-                                                                    t,
-                                                                    'detail.exempt_low_value',
-                                                                )}
-                                                            </Badge>
-                                                        ) : null}
-                                                    </div>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="text-right tabular-nums">
-                                                {formatCurrency(
-                                                    lease.monthly_payment_amount,
-                                                    {
-                                                        currency:
-                                                            lease.currency_code,
-                                                    },
-                                                )}
-                                            </TableCell>
-                                            <TableCell className="text-right tabular-nums">
-                                                {formatPercent(
-                                                    lease.annual_ibr_percent,
-                                                    {
-                                                        minimumFractionDigits: 2,
-                                                        maximumFractionDigits: 4,
-                                                    },
-                                                )}
-                                            </TableCell>
-                                            <TableCell className="text-right tabular-nums">
-                                                {formatCurrency(
-                                                    lease.initial_rou_amount,
-                                                    {
-                                                        currency:
-                                                            lease.currency_code,
-                                                    },
-                                                )}
-                                            </TableCell>
-                                            <TableCell className="text-right tabular-nums">
-                                                {formatCurrency(
-                                                    lease.initial_liability_amount,
-                                                    {
-                                                        currency:
-                                                            lease.currency_code,
-                                                    },
-                                                )}
-                                            </TableCell>
-                                            <TableCell>
-                                                <Badge
-                                                    variant={statusBadgeVariant(
-                                                        lease.status,
-                                                    )}
-                                                >
-                                                    {ui(
-                                                        t,
-                                                        `status.${lease.status}`,
-                                                    )}
-                                                </Badge>
-                                            </TableCell>
-                                            <TableCell className="sticky right-0 bg-card text-right">
-                                                {renderLeaseActions(lease)}
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </div>
-                    )}
+                    <div className="min-w-0" data-testid="leases-table">
+                        <DataTable<LeaseContract>
+                            columns={columns}
+                            data={paged.pageRows}
+                            pagination={paged.pagination}
+                            onPageChange={paged.setPage}
+                            onPageSizeChange={paged.onPageSizeChange}
+                            filterValue={search}
+                            onSearchChange={(value) => {
+                                setSearch(value);
+                                paged.setPage(1);
+                            }}
+                            searchPlaceholder={ui(t, 'search_placeholder')}
+                            filters={filters}
+                            filterFields={LEASE_FILTER_FIELDS}
+                            onFilterChange={applyFilters}
+                            onResetFilters={() => {
+                                setSearch('');
+                                applyFilters({});
+                            }}
+                            onAdd={
+                                can('lease.create')
+                                    ? () => setCreateOpen(true)
+                                    : undefined
+                            }
+                            isLoading={listQuery.isLoading}
+                            emptyState={ui(
+                                t,
+                                listQuery.isError ? 'load_error' : 'empty',
+                            )}
+                            getExtraActionItems={leaseActions}
+                        />
+                    </div>
                 </div>
             </AppLayout>
 

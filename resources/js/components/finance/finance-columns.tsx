@@ -98,8 +98,10 @@ export function FinanceCounterpartyCell({
     branchName,
 }: Readonly<{ name: string; branchName: string | null | undefined }>) {
     return (
-        <span className="flex max-w-56 min-w-0 flex-col max-md:max-w-none">
-            <span className="truncate">{name}</span>
+        <span className="flex max-w-44 min-w-0 flex-col max-md:max-w-none">
+            <span className="truncate" title={name}>
+                {name}
+            </span>
             {branchName ? (
                 <span className="truncate text-xs text-muted-foreground">
                     {branchName}

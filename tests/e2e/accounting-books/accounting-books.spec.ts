@@ -126,7 +126,7 @@ for (const [label, viewport] of [
                 await expect(table).toBeVisible();
 
                 const statutoryRow = table
-                    .getByRole('row')
+                    .locator('tbody tr, [data-testid="mobile-card"]')
                     .filter({ hasText: 'STATUTORY' })
                     .first();
                 await expect(statutoryRow).toBeVisible();
@@ -137,7 +137,7 @@ for (const [label, viewport] of [
 
                 for (const code of ['IFRS', 'TAX']) {
                     const row = table
-                        .getByRole('row')
+                        .locator('tbody tr, [data-testid="mobile-card"]')
                         .filter({ hasText: code })
                         .first();
                     await expect(row).toBeVisible();
@@ -198,7 +198,8 @@ for (const [label, viewport] of [
 
                 await expectNoHorizontalOverflow(page);
 
-                await page.getByTestId('accounting-books-add').click();
+                await page.getByTestId('accounting-books-tab-books').click();
+                await page.getByTestId('add-button').click();
                 const dialog = page.getByRole('dialog');
                 await expect(dialog).toBeVisible();
                 await expect(

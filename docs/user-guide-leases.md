@@ -25,7 +25,7 @@ format angka tabular.
    **Total Carrying ROU Asset**, **Total Lease Liability**, serta **Exempt / Draft Contracts**.
 2. Saring daftar berdasarkan **Status** (`draft`, `active`, `modified`, `terminated`,
    `completed`) atau **Payment Timing** (`arrears` / `advance`).
-3. Klik **New Lease Contract**, pilih cabang dan akun posting, isi nomor kontrak,
+3. Klik **Tambah**, pilih cabang dan akun posting, isi nomor kontrak,
    deskripsi aset, tanggal mulai, masa bulan, waktu pembayaran, pembayaran bulanan,
    IBR tahunan, biaya langsung awal, provisi restorasi, jaminan residu, perlakuan buku
    pajak, dan sakelar pengecualian jangka pendek/nilai rendah.

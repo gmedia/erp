@@ -25,7 +25,6 @@
     "anomaly_alert.ui.filter.all_statuses": "Semua status",
     "anomaly_alert.ui.filter.all_severities": "Semua tingkat",
     "anomaly_alert.ui.filter.all_rules": "Semua aturan",
-    "anomaly_alert.ui.filter.reset": "Atur ulang filter",
     "anomaly_alert.ui.lookback_label": "Jendela hari",
     "anomaly_alert.ui.scan_button": "Jalankan Pemindaian",
     "anomaly_alert.ui.scanning": "Memindai...",

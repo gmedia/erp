@@ -88,7 +88,7 @@ async function openLeaseDetail(
 ): Promise<Locator> {
     const row = page
         .getByTestId('leases-table')
-        .getByRole('row')
+        .locator('tbody tr, [data-testid="mobile-card"]')
         .filter({ hasText: contractNumber });
     await expect(row).toBeVisible();
     await row.getByRole('button', { name: 'Actions' }).click();
@@ -201,7 +201,7 @@ async function closeLeaseDetail(page: Page, dialog: Locator): Promise<void> {
 }
 
 async function openAndCloseCreateDialog(page: Page): Promise<void> {
-    await page.getByTestId('leases-create-button').click();
+    await page.getByTestId('add-button').click();
     const dialog = page.getByTestId('leases-create-dialog');
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText('Create Lease Contract')).toBeVisible();

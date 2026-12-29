@@ -35,6 +35,7 @@ test.describe('Posting Journal End-to-End', () => {
       { timeout: 15000 },
     );
     await searchInput.fill(description);
+    await searchInput.press('Enter');
     await expectResponseOk(await searchResponse);
 
     // 5. Verify the entry is in the list (using description as it's visible)

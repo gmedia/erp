@@ -28,7 +28,7 @@ Kontrabon mengelompokkan satu atau beberapa faktur pelanggan atau tagihan pemaso
 
 ### Alur Utama
 
-1. Buka menu **Kontrabon** lalu klik **Buat Kontrabon**.
+1. Buka menu **Kontrabon** lalu klik **Tambah**.
 2. Pilih **Arah** (`Piutang (AR)` atau `Utang (AP)`), lalu pilih pelanggan atau pemasok.
 3. Isi **Jatuh Tempo Kesepakatan** dan pilih satu atau beberapa faktur/tagihan terbuka yang memenuhi syarat, lalu simpan sebagai draf.
 4. Klik **Akui** pada baris Kontrabon untuk mengisi tanggal terima, jatuh tempo kesepakatan, nama penerima, dan nomor referensi.
@@ -56,7 +56,7 @@ Giro Mundur mencatat cek atau bilyet giro bertanggal maju. Penerimaan giro pelan
 
 ### Alur Utama
 
-1. Buka menu **Post-Dated Checks** lalu klik **Terima / Terbitkan Giro**.
+1. Buka menu **Post-Dated Checks** lalu klik **Tambah**.
 2. Pilih arah, pelanggan atau pemasok, isi nomor cek/bilyet, bank penerbit, tanggal terbit, tanggal jatuh tempo, mata uang, kurs, dan nominal giro.
 3. Alokasikan nominal giro ke satu atau beberapa faktur atau tagihan terbuka dengan mata uang yang sama hingga total alokasi sama dengan nominal giro, lalu simpan.
 4. Untuk giro piutang yang akan dikliring, klik **Setor ke Bank** dan isi tanggal setor serta akun bank tujuan.

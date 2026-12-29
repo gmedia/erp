@@ -293,30 +293,34 @@ export function DataTableToolbar<T>({
              * baris data pertama tetap ringkas (issue #687).
              */}
             <div className={controlsClassName}>
-                <Button
-                    variant="secondary"
-                    size="sm"
-                    className="max-md:h-11 max-md:min-w-11"
-                    onClick={() => setIsFilterModalOpen(true)}
-                    aria-label={t('shell.filters')}
-                    data-testid="filter-button"
-                >
-                    <Filter className="h-4 w-4 sm:mr-2" />
-                    <span className="hidden sm:inline">
-                        {t('shell.filters')}
-                    </span>
-                </Button>
+                {hideSearch && filterFields.length === 0 ? null : (
+                    <>
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            className="max-md:h-11 max-md:min-w-11"
+                            onClick={() => setIsFilterModalOpen(true)}
+                            aria-label={t('shell.filters')}
+                            data-testid="filter-button"
+                        >
+                            <Filter className="h-4 w-4 sm:mr-2" />
+                            <span className="hidden sm:inline">
+                                {t('shell.filters')}
+                            </span>
+                        </Button>
 
-                <FilterModal
-                    open={isFilterModalOpen}
-                    onOpenChange={setIsFilterModalOpen}
-                    filterFields={filterFields}
-                    tempFilters={tempFilters}
-                    onTempFiltersChange={onTempFiltersChange}
-                    onApply={onApplyFilters}
-                    onReset={onResetFilters}
-                    onClearAll={onClearAllFilters}
-                />
+                        <FilterModal
+                            open={isFilterModalOpen}
+                            onOpenChange={setIsFilterModalOpen}
+                            filterFields={filterFields}
+                            tempFilters={tempFilters}
+                            onTempFiltersChange={onTempFiltersChange}
+                            onApply={onApplyFilters}
+                            onReset={onResetFilters}
+                            onClearAll={onClearAllFilters}
+                        />
+                    </>
+                )}
 
                 {onAdd && (
                     <Button

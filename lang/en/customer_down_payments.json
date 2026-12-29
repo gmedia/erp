@@ -27,8 +27,6 @@
     "page.customer_down_payments.all_statuses": "All statuses",
     "page.customer_down_payments.date_from": "Date From",
     "page.customer_down_payments.date_to": "Date To",
-    "page.customer_down_payments.reset_filters": "Reset filters",
-    "page.customer_down_payments.create": "Create Down Payment",
     "page.customer_down_payments.empty": "No customer down payments yet.",
     "page.customer_down_payments.load_error": "Failed to load customer down payments.",
     "page.customer_down_payments.column.dp_number": "Down Payment No.",

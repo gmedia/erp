@@ -19,7 +19,7 @@ disk privat.
 ## Alur Singkat
 
 1. Buka menu **e-Meterai** lalu pilih tab **Dokumen Memenuhi Syarat**.
-2. Klik **Gunakan untuk Meterai** pada dokumen yang akan dimeteraikan, atau klik **Meterai Baru**.
+2. Klik **Gunakan untuk Meterai** pada dokumen yang akan dimeteraikan, atau klik **Tambah** pada tab **Meterai Dokumen**.
 3. Pilih dokumen pada daftar **Dokumen memenuhi syarat**, lalu unggah **PDF Sumber** (maksimal 10 MB).
 4. Klik **Meteraikan Dokumen**; hanya token unggahan yang dikirim ke API.
 5. Pantau status pada tab **Meterai Dokumen** (`draft`, `stamped`, `failed`, atau `voided`).

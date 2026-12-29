@@ -125,6 +125,18 @@ export function usePostingJournal() {
         }
     };
 
+    const applyFilters = (
+        next: Record<string, string | number | undefined>,
+    ) => {
+        setFilters((prev) => ({
+            search: prev.search,
+            start_date: next.start_date ? String(next.start_date) : undefined,
+            end_date: next.end_date ? String(next.end_date) : undefined,
+        }));
+        setPagination((prev) => ({ ...prev, page: 1 }));
+        setSelectedIds([]);
+    };
+
     const handleSearch = (query: string) => {
         setSearchQuery(query);
     };
@@ -142,6 +154,7 @@ export function usePostingJournal() {
         clearSelection,
         postSelected,
         isPosting,
+        applyFilters,
         handleSearch,
         setPage,
         setPerPage,

@@ -21,8 +21,6 @@
     "page.kontrabon.all_statuses": "Semua status",
     "page.kontrabon.date_from": "Dari",
     "page.kontrabon.date_to": "Sampai",
-    "page.kontrabon.reset_filters": "Atur ulang filter",
-    "page.kontrabon.create": "Buat Kontrabon",
     "page.kontrabon.direction.receivable": "Piutang (AR)",
     "page.kontrabon.direction.payable": "Utang (AP)",
     "page.kontrabon.status.draft": "Draf",

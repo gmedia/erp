@@ -2,6 +2,11 @@
 
 import { AsyncSelect } from '@/components/common/AsyncSelect';
 import { DataTable } from '@/components/common/DataTableCore';
+import {
+    createSelectFilterField,
+    translatedOptions,
+    type FieldDescriptor,
+} from '@/components/common/filters';
 import { PageBanner } from '@/components/common/PageBanner';
 import { PageHeader } from '@/components/common/PageHeader';
 import {
@@ -13,6 +18,7 @@ import {
     type EmeteraiConfig,
     type StampStatus,
 } from '@/components/emeterai/StampDialogs';
+import { useFinanceList } from '@/components/finance/useFinanceList';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
@@ -58,6 +64,21 @@ const STATUS_VARIANTS: Record<StampStatus, BadgeVariant> = {
     failed: 'destructive-soft',
     voided: 'outline',
 };
+
+const LIST_PARAMS = { status: 'status' } as const;
+const FILTER_FIELDS: FieldDescriptor[] = [
+    createSelectFilterField(
+        'status',
+        { key: 'emeterai.ui.column.status', fallback: 'Status' },
+        translatedOptions(
+            'emeterai.ui.status.',
+            Object.keys(STATUS_VARIANTS).map(
+                (value) => [value, value] as const,
+            ),
+        ),
+        { key: 'filter.select_status', fallback: 'Select status' },
+    ),
+];
 
 const TEXT_FIELDS = [
     ['endpoint_url', 'endpoint_url', 'endpoint_placeholder'],
@@ -199,10 +220,7 @@ function EmeteraiPage() {
     const [prefill, setPrefill] = useState<EligibleDocument | null>(null);
     const [voidTarget, setVoidTarget] = useState<DocumentStamp | null>(null);
     const [downloading, setDownloading] = useState<string | null>(null);
-    const stampsQuery = useQuery<DocumentStamp[]>({
-        queryKey: STAMPS_KEY,
-        queryFn: async () => (await axios.get(`${API}/stamps`, { params: { per_page: 50 } })).data.data as DocumentStamp[],
-    });
+    const stamps = useFinanceList<DocumentStamp>({ endpoint: `${API}/stamps`, queryKey: STAMPS_KEY, params: LIST_PARAMS });
     const eligibleQuery = useQuery<EligibleDocument[]>({
         queryKey: ELIGIBLE_KEY,
         queryFn: async () => (await axios.get(`${API}/eligible-documents`)).data.data as EligibleDocument[],
@@ -229,7 +247,6 @@ function EmeteraiPage() {
             setDownloading(null);
         }
     };
-    const stamps = stampsQuery.data ?? [];
     const eligible = eligibleQuery.data ?? [];
     const openNew = (document: EligibleDocument | null) => { setPrefill(document); setNewOpen(true); };
 
@@ -257,7 +274,6 @@ function EmeteraiPage() {
         }, { mobile: 'badge' }),
         { id: 'actions', enableHiding: false, size: 56, header: () => ui(t, 'column.actions') },
     ];
-    const pagination = { page: 1, per_page: 50, total: stamps.length, last_page: 1, from: stamps.length ? 1 : 0, to: stamps.length };
     const extraActions = (stamp: DocumentStamp): ReactNode[] => {
         if (stamp.status !== 'stamped') return [];
         const items: ReactNode[] = [
@@ -272,7 +288,7 @@ function EmeteraiPage() {
             <Helmet><title>{ui(t, 'title')}</title></Helmet>
             <AppLayout breadcrumbs={[{ title: t('menu.dashboard'), href: '/dashboard' }, { title: ui(t, 'title'), href: '/emeterai' }]}>
                 <div className="flex w-full min-w-0 flex-col gap-4 p-4 max-md:gap-3 max-md:px-2 max-md:py-2">
-                    <PageHeader title={ui(t, 'title')} description={ui(t, 'description')} actions={can('emeterai.stamp') ? <Button onClick={() => openNew(null)}>{ui(t, 'new_stamp')}</Button> : undefined} />
+                    <PageHeader title={ui(t, 'title')} description={ui(t, 'description')} />
                     <PageBanner tone="info" title={ui(t, 'banner.title')}>{ui(t, 'banner.body')}</PageBanner>
                     <Tabs defaultValue="ledger" className="min-w-0">
                         <TabsList scrollHint className="flex h-auto w-full max-w-full flex-nowrap justify-start gap-1 overflow-x-auto rounded-2xl p-1 group-data-[orientation=horizontal]/tabs:h-auto [&>[data-slot=tabs-trigger]]:h-auto [&>[data-slot=tabs-trigger]]:flex-none [&>[data-slot=tabs-trigger]]:shrink-0 [&>[data-slot=tabs-trigger]]:whitespace-nowrap sm:inline-flex sm:w-fit sm:gap-0 sm:rounded-full sm:p-[3px] sm:[&>[data-slot=tabs-trigger]]:h-[calc(100%-1px)] sm:group-data-[orientation=horizontal]/tabs:h-8">
@@ -281,7 +297,7 @@ function EmeteraiPage() {
                             <TabsTrigger value="config">{ui(t, 'tab.config')}</TabsTrigger>
                         </TabsList>
                         <TabsContent value="ledger" className="min-w-0">
-                            <DataTable<DocumentStamp> columns={columns} data={stamps} pagination={pagination} onPageChange={noop} onPageSizeChange={noop} onSearchChange={noop} onFilterChange={noop} onResetFilters={noop} isLoading={stampsQuery.isLoading} hideToolbar emptyState={ui(t, stampsQuery.isLoading ? 'loading' : 'empty')} getExtraActionItems={extraActions} />
+                            <DataTable<DocumentStamp> columns={columns} data={stamps.rows} pagination={stamps.pagination} onPageChange={stamps.table.setPage} onPageSizeChange={stamps.table.onPageSizeChange} onSearchChange={noop} hideSearch filters={stamps.filters} filterFields={FILTER_FIELDS} onFilterChange={stamps.applyFilters} onResetFilters={stamps.reset} onAdd={can('emeterai.stamp') ? () => openNew(null) : undefined} isLoading={stamps.query.isLoading} emptyState={ui(t, stamps.query.isLoading ? 'loading' : 'empty')} getExtraActionItems={extraActions} />
                         </TabsContent>
                         <TabsContent value="eligible" className="space-y-3">
                             <p className="text-sm text-muted-foreground">{ui(t, 'eligible.description')}</p>

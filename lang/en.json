@@ -7266,6 +7266,8 @@
     },
     "posted_document.values_locked": "This document is already posted. Its items and amounts are locked; use cancel or void instead.",
     "postingJournals": {
+        "selectAll": "Select all",
+        "selectRow": "Select {number}",
         "searchPlaceholder": "Search journals...",
         "clear": "Clear",
         "postSelected": "Post Selected ({count})",

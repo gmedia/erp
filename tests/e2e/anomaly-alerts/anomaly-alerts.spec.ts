@@ -73,7 +73,7 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
 
 async function selectFilter(
     page: Page,
-    testId: string,
+    fieldIndex: number,
     optionName: string,
     queryParam: string,
     queryValue: string,
@@ -88,8 +88,11 @@ async function selectFilter(
         );
     });
 
-    await page.getByTestId(testId).click();
+    await page.getByTestId('filter-button').click();
+    const dialog = page.getByRole('dialog', { name: 'Filters' });
+    await dialog.getByRole('combobox').nth(fieldIndex).click();
     await page.getByRole('option', { name: optionName, exact: true }).click();
+    await dialog.getByRole('button', { name: 'Apply Filters' }).click();
     expect((await responsePromise).status()).toBe(200);
 }
 
@@ -106,7 +109,11 @@ async function resetFilters(page: Page): Promise<void> {
         );
     });
 
-    await page.getByTestId('anomaly-filter-reset').click();
+    await page.getByTestId('filter-button').click();
+    await page
+        .getByRole('dialog', { name: 'Filters' })
+        .getByRole('button', { name: 'Clear All' })
+        .click();
     expect((await responsePromise).status()).toBe(200);
 }
 
@@ -191,7 +198,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
             await selectFilter(
                 page,
-                'anomaly-filter-status',
+                0,
                 'Resolved',
                 'status',
                 'resolved',
@@ -210,7 +217,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
             await selectFilter(
                 page,
-                'anomaly-filter-severity',
+                1,
                 'Critical',
                 'severity',
                 'critical',
@@ -229,7 +236,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
             await selectFilter(
                 page,
-                'anomaly-filter-rule',
+                2,
                 'Unit price spike',
                 'rule_code',
                 'UNIT_PRICE_SPIKE',
@@ -385,7 +392,7 @@ for (const scheme of ['light', 'dark'] as const) {
             await expect(
                 page.getByTestId('anomaly-kpi-high-critical-value'),
             ).toHaveText('3');
-            await expect(page.getByTestId('anomaly-filters')).toBeVisible();
+            await expect(page.getByTestId('filter-button')).toBeVisible();
             await expectNoHorizontalOverflow(page);
         });
     });

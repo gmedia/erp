@@ -20,8 +20,6 @@
     "page.post_dated_checks.status": "Status",
     "page.post_dated_checks.all_statuses": "Semua status",
     "page.post_dated_checks.maturity_date": "Jatuh Tempo",
-    "page.post_dated_checks.reset_filters": "Atur ulang filter",
-    "page.post_dated_checks.create": "Terima / Terbitkan Giro",
     "page.post_dated_checks.direction.receivable": "Piutang (AR)",
     "page.post_dated_checks.direction.payable": "Utang (AP)",
     "page.post_dated_checks.status.received": "Diterima",

@@ -1,14 +1,18 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { MoreHorizontal, Plus } from 'lucide-react';
-import { useState } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
+import { useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
 
-import { DataTablePagination } from '@/components/common/DataTablePagination';
+import { DataTable } from '@/components/common/DataTableCore';
 import { PageBanner } from '@/components/common/PageBanner';
 import { PageHeader } from '@/components/common/PageHeader';
+import {
+    financeActionsColumn,
+    financeColumn,
+} from '@/components/finance/finance-columns';
 import {
     SnapBiConnectionDialog,
     type SnapBiConnection,
@@ -23,13 +27,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuLabel,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -45,14 +43,6 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet';
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
 import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
@@ -386,6 +376,102 @@ function WebhookEventsSheet({
     );
 }
 
+const noop = () => undefined;
+const connectionLabel = (key: string, fallback: string) => ({
+    key: `snap_bi.ui.column_${key}`,
+    fallback,
+});
+
+function createConnectionColumns(
+    t: (key: string) => string,
+): ColumnDef<SnapBiConnection>[] {
+    return [
+        financeColumn<SnapBiConnection>({
+            id: 'name',
+            label: connectionLabel('name', 'Connection'),
+            accessorKey: 'name',
+            mobile: 'title',
+            identity: true,
+            cell: (connection) => (
+                <div className="max-w-72 min-w-0">
+                    <p className="truncate font-medium">{connection.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                        {connection.base_url}
+                    </p>
+                </div>
+            ),
+        }),
+        financeColumn<SnapBiConnection>({
+            id: 'environment',
+            label: connectionLabel('environment', 'Environment'),
+            accessorKey: 'environment',
+            mobile: 'badge',
+            cell: (connection) => (
+                <Badge variant="outline">
+                    {t(
+                        connection.environment === 'production'
+                            ? 'snap_bi.ui.production'
+                            : 'snap_bi.ui.sandbox',
+                    )}
+                </Badge>
+            ),
+        }),
+        financeColumn<SnapBiConnection>({
+            id: 'account',
+            label: connectionLabel('account', 'Bank Account'),
+            accessorKey: 'account_no',
+            mobile: 'detail',
+            cell: (connection) => (
+                <span className="tabular-nums">{connection.account_no}</span>
+            ),
+        }),
+        financeColumn<SnapBiConnection>({
+            id: 'mode',
+            label: connectionLabel('mode', 'Inbound Mode'),
+            accessorKey: 'inbound_signature_mode',
+            mobile: 'badge',
+            cell: (connection) => (
+                <Badge variant="outline">
+                    {t(
+                        connection.inbound_signature_mode === 'asymmetric_rsa'
+                            ? 'snap_bi.ui.mode_asymmetric_rsa'
+                            : 'snap_bi.ui.mode_symmetric_hmac',
+                    )}
+                </Badge>
+            ),
+        }),
+        financeColumn<SnapBiConnection>({
+            id: 'status',
+            label: connectionLabel('status', 'Status'),
+            accessorKey: 'is_active',
+            mobile: 'badge',
+            cell: (connection) => (
+                <Badge variant={connection.is_active ? 'success' : 'secondary'}>
+                    {t(
+                        connection.is_active
+                            ? 'snap_bi.ui.active'
+                            : 'snap_bi.ui.inactive',
+                    )}
+                </Badge>
+            ),
+        }),
+        financeColumn<SnapBiConnection>({
+            id: 'last_synced',
+            label: connectionLabel('last_synced', 'Last Synced'),
+            accessorKey: 'last_synced_at',
+            mobile: 'detail',
+            cell: (connection) => (
+                <span className="whitespace-nowrap text-muted-foreground tabular-nums">
+                    {connection.last_synced_at
+                        ? formatDateTime(connection.last_synced_at)
+                        : t('snap_bi.ui.never_synced')}
+                </span>
+            ),
+        }),
+        financeActionsColumn<SnapBiConnection>(),
+    ];
+}
+
 export default function SnapBiPage() {
     const { t } = useTranslation();
     const { can } = usePermissions();
@@ -496,12 +582,7 @@ export default function SnapBiPage() {
         to: Math.min(total, currentPage * pageSize),
     };
 
-    let stateMessage: string | null = null;
-
-    if (!canView) stateMessage = t('snap_bi.ui.no_permission');
-    else if (connections.isLoading) stateMessage = t('common.loading');
-    else if (connections.isError) stateMessage = t('snap_bi.ui.load_failed');
-    else if (rows.length === 0) stateMessage = t('snap_bi.ui.empty');
+    const columns = useMemo(() => createConnectionColumns(t), [t]);
 
     const actionsFor = (connection: SnapBiConnection) => {
         const items: Array<{
@@ -541,54 +622,6 @@ export default function SnapBiPage() {
         return items;
     };
 
-    const renderActions = (connection: SnapBiConnection) => (
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t('snap_bi.ui.actions')}
-                >
-                    <MoreHorizontal className="size-4" />
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-                <DropdownMenuLabel>{t('snap_bi.ui.actions')}</DropdownMenuLabel>
-                {actionsFor(connection).map((action) => (
-                    <DropdownMenuItem key={action.key} onClick={action.onClick}>
-                        {action.label}
-                    </DropdownMenuItem>
-                ))}
-            </DropdownMenuContent>
-        </DropdownMenu>
-    );
-
-    const environmentBadge = (connection: SnapBiConnection) => (
-        <Badge variant="outline">
-            {connection.environment === 'production'
-                ? t('snap_bi.ui.production')
-                : t('snap_bi.ui.sandbox')}
-        </Badge>
-    );
-    const modeBadge = (connection: SnapBiConnection) => (
-        <Badge variant="outline">
-            {connection.inbound_signature_mode === 'asymmetric_rsa'
-                ? t('snap_bi.ui.mode_asymmetric_rsa')
-                : t('snap_bi.ui.mode_symmetric_hmac')}
-        </Badge>
-    );
-    const statusBadge = (connection: SnapBiConnection) => (
-        <Badge variant={connection.is_active ? 'success' : 'secondary'}>
-            {connection.is_active
-                ? t('snap_bi.ui.active')
-                : t('snap_bi.ui.inactive')}
-        </Badge>
-    );
-    const lastSynced = (connection: SnapBiConnection) =>
-        connection.last_synced_at
-            ? formatDateTime(connection.last_synced_at)
-            : t('snap_bi.ui.never_synced');
-
     return (
         <>
             <Helmet>
@@ -604,20 +637,6 @@ export default function SnapBiPage() {
                     <PageHeader
                         title={pageTitle}
                         description={t('snap_bi.ui.description')}
-                        actions={
-                            canManage ? (
-                                <Button
-                                    onClick={() => {
-                                        setEditing(null);
-                                        setFormOpen(true);
-                                    }}
-                                    data-testid="snap-bi-add"
-                                >
-                                    <Plus />
-                                    {t('snap_bi.ui.add_connection')}
-                                </Button>
-                            ) : undefined
-                        }
                     />
 
                     {!canView ? (
@@ -625,138 +644,46 @@ export default function SnapBiPage() {
                             tone="warning"
                             title={t('snap_bi.ui.no_permission')}
                         />
-                    ) : null}
-
-                    <div className="hidden rounded-xl bg-card md:block">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>
-                                        {t('snap_bi.ui.column_name')}
-                                    </TableHead>
-                                    <TableHead>
-                                        {t('snap_bi.ui.column_environment')}
-                                    </TableHead>
-                                    <TableHead className="text-right">
-                                        {t('snap_bi.ui.column_account')}
-                                    </TableHead>
-                                    <TableHead>
-                                        {t('snap_bi.ui.column_mode')}
-                                    </TableHead>
-                                    <TableHead>
-                                        {t('snap_bi.ui.column_status')}
-                                    </TableHead>
-                                    <TableHead className="text-right">
-                                        {t('snap_bi.ui.column_last_synced')}
-                                    </TableHead>
-                                    <TableHead className="sticky right-0 bg-card text-right">
-                                        {t('snap_bi.ui.column_actions')}
-                                    </TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {stateMessage !== null ? (
-                                    <TableRow>
-                                        <TableCell
-                                            colSpan={7}
-                                            className="py-8 text-center text-sm text-muted-foreground"
-                                        >
-                                            {stateMessage}
-                                        </TableCell>
-                                    </TableRow>
-                                ) : (
-                                    rows.map((connection) => (
-                                        <TableRow
-                                            key={connection.ulid}
-                                            data-testid="snap-bi-row"
-                                        >
-                                            <TableCell>
-                                                <div className="min-w-0 space-y-0.5">
-                                                    <p className="truncate font-medium">
-                                                        {connection.name}
-                                                    </p>
-                                                    <p className="truncate text-xs text-muted-foreground">
-                                                        {connection.base_url}
-                                                    </p>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell>
-                                                {environmentBadge(connection)}
-                                            </TableCell>
-                                            <TableCell className="text-right tabular-nums">
-                                                {connection.account_no}
-                                            </TableCell>
-                                            <TableCell>
-                                                {modeBadge(connection)}
-                                            </TableCell>
-                                            <TableCell>
-                                                {statusBadge(connection)}
-                                            </TableCell>
-                                            <TableCell className="text-right text-muted-foreground tabular-nums">
-                                                {lastSynced(connection)}
-                                            </TableCell>
-                                            <TableCell className="sticky right-0 bg-card text-right">
-                                                {renderActions(connection)}
-                                            </TableCell>
-                                        </TableRow>
-                                    ))
-                                )}
-                            </TableBody>
-                        </Table>
-                    </div>
-
-                    <div
-                        className="grid gap-2 md:hidden"
-                        data-testid="snap-bi-cards"
-                    >
-                        {stateMessage !== null ? (
-                            <div className="rounded-xl bg-card p-6 text-center text-sm text-muted-foreground">
-                                {stateMessage}
-                            </div>
-                        ) : (
-                            rows.map((connection) => (
-                                <article
-                                    key={connection.ulid}
-                                    className="min-w-0 rounded-xl bg-card p-4"
-                                    data-testid="snap-bi-row"
-                                >
-                                    <div className="flex items-start justify-between gap-2">
-                                        <div className="min-w-0 flex-1 space-y-0.5">
-                                            <p className="truncate font-medium">
-                                                {connection.name}
-                                            </p>
-                                            <p className="truncate text-xs text-muted-foreground">
-                                                {connection.base_url}
-                                            </p>
-                                        </div>
-                                        <div className="shrink-0">
-                                            {renderActions(connection)}
-                                        </div>
-                                    </div>
-                                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                                        {statusBadge(connection)}
-                                        {environmentBadge(connection)}
-                                        {modeBadge(connection)}
-                                    </div>
-                                    <p className="mt-2 truncate text-xs text-muted-foreground tabular-nums">
-                                        {connection.account_no} ·{' '}
-                                        {lastSynced(connection)}
-                                    </p>
-                                </article>
-                            ))
-                        )}
-                    </div>
-
-                    {connections.data ? (
-                        <DataTablePagination
+                    ) : (
+                        <DataTable<SnapBiConnection>
+                            columns={columns}
+                            data={rows}
                             pagination={pagination}
                             onPageChange={setPage}
                             onPageSizeChange={(size) => {
                                 setPerPage(size);
                                 setPage(1);
                             }}
+                            onSearchChange={noop}
+                            onFilterChange={noop}
+                            onResetFilters={noop}
+                            hideSearch
+                            onAdd={
+                                canManage
+                                    ? () => {
+                                          setEditing(null);
+                                          setFormOpen(true);
+                                      }
+                                    : undefined
+                            }
+                            isLoading={connections.isLoading}
+                            emptyState={t(
+                                connections.isError
+                                    ? 'snap_bi.ui.load_failed'
+                                    : 'snap_bi.ui.empty',
+                            )}
+                            getExtraActionItems={(connection) =>
+                                actionsFor(connection).map((action) => (
+                                    <DropdownMenuItem
+                                        key={action.key}
+                                        onClick={action.onClick}
+                                    >
+                                        {action.label}
+                                    </DropdownMenuItem>
+                                ))
+                            }
                         />
-                    ) : null}
+                    )}
                 </div>
             </AppLayout>
 

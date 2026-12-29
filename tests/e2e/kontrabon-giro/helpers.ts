@@ -20,17 +20,14 @@ import {
 
 export interface ListTarget {
     apiPath: string;
-    searchTestId: string;
 }
 
 export const KONTRABON_LIST: ListTarget = {
     apiPath: KONTRABON_API,
-    searchTestId: 'kontrabon-search',
 };
 
 export const CHECK_LIST: ListTarget = {
     apiPath: CHECK_API,
-    searchTestId: 'post-dated-checks-search',
 };
 
 async function clickAndAwaitPost<T>(
@@ -66,7 +63,8 @@ export async function searchList(
             url.searchParams.get('search') === term
         );
     });
-    await page.getByTestId(list.searchTestId).fill(term);
+    await page.getByTestId('search-input').fill(term);
+    await page.getByTestId('search-input').press('Enter');
     await expectResponseOk(await loaded);
 }
 
@@ -94,7 +92,7 @@ export async function createKontrabonViaUi(
     invoice: OpenInvoice,
     agreedDueDate: string,
 ): Promise<KontrabonRecord> {
-    await page.getByTestId('kontrabon-create').click();
+    await page.getByTestId('add-button').click();
     const dialog = page.getByRole('dialog', { name: 'Buat Kontrabon' });
     await expect(dialog).toBeVisible();
 
@@ -158,7 +156,7 @@ export async function receiveCheckViaUi(
     invoice: OpenInvoice,
     checkNumber: string,
 ): Promise<CheckRecord> {
-    await page.getByTestId('post-dated-checks-create').click();
+    await page.getByTestId('add-button').click();
     const dialog = page.getByRole('dialog', {
         name: 'Terima / Terbitkan Giro',
     });

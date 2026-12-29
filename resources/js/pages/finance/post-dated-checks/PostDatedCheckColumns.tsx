@@ -83,7 +83,10 @@ export function createPostDatedCheckColumns(): ColumnDef<PostDatedCheck>[] {
             accessorKey: 'issuer_bank_name',
             mobile: 'hidden',
             cell: (item) => (
-                <span className="block max-w-44 truncate">
+                <span
+                    className="block max-w-28 truncate"
+                    title={item.issuer_bank_name}
+                >
                     {item.issuer_bank_name}
                 </span>
             ),

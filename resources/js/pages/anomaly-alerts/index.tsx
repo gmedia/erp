@@ -9,19 +9,16 @@ import {
     type AnomalyResolutionPayload,
 } from '@/components/anomaly-alerts/AnomalyAlertDetailDialog';
 import { DataTable } from '@/components/common/DataTableCore';
+import {
+    createSelectFilterField,
+    translatedOptions,
+    type FieldDescriptor,
+} from '@/components/common/filters';
 import { KpiCard } from '@/components/common/KpiCard';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
 import AppLayout from '@/layouts/app-layout';
@@ -36,7 +33,6 @@ import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
 
 const API = '/api/anomaly-alerts';
-const ALL = 'all';
 const STATUSES = ['open', 'acknowledged', 'resolved', 'dismissed'] as const;
 const SEVERITIES = ['critical', 'high', 'medium', 'low'] as const;
 const RULES = [
@@ -46,6 +42,42 @@ const RULES = [
     'SPLIT_PAYMENT_THRESHOLD',
 ] as const;
 const noop = () => undefined;
+
+const FILTER_FIELDS: FieldDescriptor[] = [
+    createSelectFilterField(
+        'status',
+        { key: 'anomaly_alert.ui.filter.status', fallback: 'Status' },
+        translatedOptions(
+            'anomaly_alert.status.',
+            STATUSES.map((value) => [value, value] as const),
+        ),
+        {
+            key: 'anomaly_alert.ui.filter.all_statuses',
+            fallback: 'All statuses',
+        },
+    ),
+    createSelectFilterField(
+        'severity',
+        { key: 'anomaly_alert.ui.filter.severity', fallback: 'Severity' },
+        translatedOptions(
+            'anomaly_alert.severity.',
+            SEVERITIES.map((value) => [value, value] as const),
+        ),
+        {
+            key: 'anomaly_alert.ui.filter.all_severities',
+            fallback: 'All severities',
+        },
+    ),
+    createSelectFilterField(
+        'rule_code',
+        { key: 'anomaly_alert.ui.filter.rule', fallback: 'Rule' },
+        translatedOptions(
+            'anomaly_alert.rule.',
+            RULES.map((value) => [value, value] as const),
+        ),
+        { key: 'anomaly_alert.ui.filter.all_rules', fallback: 'All rules' },
+    ),
+];
 
 type T = (key: string, params?: Record<string, string>) => string;
 const ui = (t: T, key: string, params?: Record<string, string>) =>
@@ -85,9 +117,7 @@ export default function AnomalyAlertsPage() {
     const { t } = useTranslation();
     const { can } = usePermissions();
     const queryClient = useQueryClient();
-    const [statusFilter, setStatusFilter] = useState<string>(ALL);
-    const [severityFilter, setSeverityFilter] = useState<string>(ALL);
-    const [ruleFilter, setRuleFilter] = useState<string>(ALL);
+    const [filters, setFilters] = useState<Record<string, string>>({});
     const [page, setPage] = useState(1);
     const [perPage, setPerPage] = useState(15);
     const [lookbackDays, setLookbackDays] = useState('30');
@@ -116,26 +146,12 @@ export default function AnomalyAlertsPage() {
         queryFn: () => fetchAlertTotal({ status: 'resolved' }),
     });
 
-    const listParams: Record<string, string | number> = {
-        page,
-        per_page: perPage,
-    };
-
-    if (statusFilter !== ALL) listParams.status = statusFilter;
-    if (severityFilter !== ALL) listParams.severity = severityFilter;
-    if (ruleFilter !== ALL) listParams.rule_code = ruleFilter;
-
     const listQuery = useQuery<AlertListResponse>({
-        queryKey: [
-            'anomaly-alerts',
-            page,
-            perPage,
-            statusFilter,
-            severityFilter,
-            ruleFilter,
-        ],
+        queryKey: ['anomaly-alerts', page, perPage, filters],
         queryFn: async () => {
-            const response = await axios.get(API, { params: listParams });
+            const response = await axios.get(API, {
+                params: { page, per_page: perPage, ...filters },
+            });
 
             return response.data as AlertListResponse;
         },
@@ -204,30 +220,19 @@ export default function AnomalyAlertsPage() {
         scanMutation.mutate(days);
     };
 
-    const updateStatusFilter = (value: string) => {
-        setStatusFilter(value);
+    const applyFilters = (
+        next: Record<string, string | number | undefined>,
+    ) => {
+        setFilters(
+            Object.fromEntries(
+                FILTER_FIELDS.map(({ name }) => [
+                    name,
+                    String(next[name] ?? ''),
+                ]).filter(([, value]) => value !== ''),
+            ) as Record<string, string>,
+        );
         setPage(1);
     };
-
-    const updateSeverityFilter = (value: string) => {
-        setSeverityFilter(value);
-        setPage(1);
-    };
-
-    const updateRuleFilter = (value: string) => {
-        setRuleFilter(value);
-        setPage(1);
-    };
-
-    const resetFilters = () => {
-        setStatusFilter(ALL);
-        setSeverityFilter(ALL);
-        setRuleFilter(ALL);
-        setPage(1);
-    };
-
-    const filtersAreDefault =
-        statusFilter === ALL && severityFilter === ALL && ruleFilter === ALL;
 
     const columns: ColumnDef<AnomalyAlert>[] = [
         {
@@ -408,136 +413,32 @@ export default function AnomalyAlertsPage() {
                         />
                     </div>
 
-                    <section
-                        className="grid gap-3 rounded-xl bg-card p-3 sm:grid-cols-2 lg:grid-cols-4"
-                        data-testid="anomaly-filters"
-                    >
-                        <div className="min-w-0 space-y-1.5">
-                            <Label htmlFor="anomaly-filter-status">
-                                {ui(t, 'filter.status')}
-                            </Label>
-                            <Select
-                                value={statusFilter}
-                                onValueChange={updateStatusFilter}
-                            >
-                                <SelectTrigger
-                                    id="anomaly-filter-status"
-                                    aria-label={ui(t, 'filter.status')}
-                                    data-testid="anomaly-filter-status"
-                                >
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value={ALL}>
-                                        {ui(t, 'filter.all_statuses')}
-                                    </SelectItem>
-                                    {STATUSES.map((status) => (
-                                        <SelectItem key={status} value={status}>
-                                            {t(
-                                                `anomaly_alert.status.${status}`,
-                                            )}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="min-w-0 space-y-1.5">
-                            <Label htmlFor="anomaly-filter-severity">
-                                {ui(t, 'filter.severity')}
-                            </Label>
-                            <Select
-                                value={severityFilter}
-                                onValueChange={updateSeverityFilter}
-                            >
-                                <SelectTrigger
-                                    id="anomaly-filter-severity"
-                                    aria-label={ui(t, 'filter.severity')}
-                                    data-testid="anomaly-filter-severity"
-                                >
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value={ALL}>
-                                        {ui(t, 'filter.all_severities')}
-                                    </SelectItem>
-                                    {SEVERITIES.map((severity) => (
-                                        <SelectItem
-                                            key={severity}
-                                            value={severity}
-                                        >
-                                            {t(
-                                                `anomaly_alert.severity.${severity}`,
-                                            )}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="min-w-0 space-y-1.5">
-                            <Label htmlFor="anomaly-filter-rule">
-                                {ui(t, 'filter.rule')}
-                            </Label>
-                            <Select
-                                value={ruleFilter}
-                                onValueChange={updateRuleFilter}
-                            >
-                                <SelectTrigger
-                                    id="anomaly-filter-rule"
-                                    aria-label={ui(t, 'filter.rule')}
-                                    data-testid="anomaly-filter-rule"
-                                >
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value={ALL}>
-                                        {ui(t, 'filter.all_rules')}
-                                    </SelectItem>
-                                    {RULES.map((rule) => (
-                                        <SelectItem key={rule} value={rule}>
-                                            {t(`anomaly_alert.rule.${rule}`)}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="flex items-end">
-                            <Button
-                                variant="secondary"
-                                onClick={resetFilters}
-                                disabled={filtersAreDefault}
-                                data-testid="anomaly-filter-reset"
-                            >
-                                {ui(t, 'filter.reset')}
-                            </Button>
-                        </div>
-                    </section>
-
-                    <div className="min-w-0 rounded-xl bg-card p-2">
-                        <DataTable<AnomalyAlert>
-                            columns={columns}
-                            data={alerts}
-                            pagination={pagination}
-                            onPageChange={setPage}
-                            onPageSizeChange={(nextPerPage) => {
-                                setPerPage(nextPerPage);
-                                setPage(1);
-                            }}
-                            onSearchChange={noop}
-                            onFilterChange={noop}
-                            onResetFilters={noop}
-                            isLoading={listQuery.isLoading}
-                            hideToolbar
-                            emptyState={ui(
-                                t,
-                                listQuery.isLoading
-                                    ? 'loading'
-                                    : listQuery.isError
-                                      ? 'load_error'
-                                      : 'empty',
-                            )}
-                            onView={(alert) => setSelectedAlert(alert)}
-                        />
-                    </div>
+                    <DataTable<AnomalyAlert>
+                        columns={columns}
+                        data={alerts}
+                        pagination={pagination}
+                        onPageChange={setPage}
+                        onPageSizeChange={(nextPerPage) => {
+                            setPerPage(nextPerPage);
+                            setPage(1);
+                        }}
+                        onSearchChange={noop}
+                        filters={filters}
+                        onFilterChange={applyFilters}
+                        onResetFilters={() => applyFilters({})}
+                        filterFields={FILTER_FIELDS}
+                        isLoading={listQuery.isLoading}
+                        hideSearch
+                        emptyState={ui(
+                            t,
+                            listQuery.isLoading
+                                ? 'loading'
+                                : listQuery.isError
+                                  ? 'load_error'
+                                  : 'empty',
+                        )}
+                        onView={(alert) => setSelectedAlert(alert)}
+                    />
                 </div>
             </AppLayout>
             {selectedAlert ? (
