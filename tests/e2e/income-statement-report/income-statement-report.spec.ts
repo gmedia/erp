@@ -61,6 +61,53 @@ test.describe('Income Statement Report', () => {
         expect(siblingA?.x ?? 0).toBeGreaterThan((root?.x ?? 0) + 10);
     });
 
+    for (const width of [1440, 1024]) {
+        test(`keeps filters and export on one row below the title at ${width}px`, async ({
+            page,
+        }) => {
+            await page.setViewportSize({ width, height: 900 });
+            const reportResponse = page.waitForResponse(
+                (r) =>
+                    r.url().includes('/api/reports/income-statement') &&
+                    !r.url().includes('/export') &&
+                    r.request().method() === 'GET',
+                { timeout: 30000 },
+            );
+            await page.goto('/reports/income-statement');
+            await expectResponseOk(await reportResponse);
+
+            const bar = page.getByTestId('financial-desktop-filter-bar');
+            await expect(bar).toBeVisible();
+            await expect(bar.getByRole('combobox')).toHaveCount(4);
+
+            const headingBox = await page
+                .getByRole('heading', { level: 1 })
+                .boundingBox();
+            const barBox = await bar.boundingBox();
+            const exportBox = await bar
+                .getByRole('button', { name: /^Export$/i })
+                .boundingBox();
+            expect(headingBox).not.toBeNull();
+            expect(barBox).not.toBeNull();
+            expect(exportBox).not.toBeNull();
+
+            expect(barBox!.y).toBeGreaterThanOrEqual(
+                headingBox!.y + headingBox!.height,
+            );
+            expect(
+                Math.abs(
+                    exportBox!.x + exportBox!.width - barBox!.x - barBox!.width,
+                ),
+            ).toBeLessThanOrEqual(1);
+
+            for (const filter of await bar.getByRole('combobox').all()) {
+                const box = await filter.boundingBox();
+                expect(box).not.toBeNull();
+                expect(Math.abs(box!.y - exportBox!.y)).toBeLessThanOrEqual(2);
+            }
+        });
+    }
+
     test('can change fiscal year selector', async ({ page }) => {
         test.setTimeout(60000);
 
