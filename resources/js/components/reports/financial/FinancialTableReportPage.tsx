@@ -9,7 +9,9 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { useTranslation } from '@/contexts/i18n-context';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { accountTypeLabel } from '@/lib/account-labels';
 import axios from '@/lib/axios';
 import { cn, formatCurrency } from '@/lib/utils';
 import { useQuery } from '@tanstack/react-query';
@@ -257,6 +259,7 @@ export function FinancialTableCard<TItem extends FinancialTableRow>({
     footerLeadingCell,
     children,
 }: Readonly<FinancialTableCardProps<TItem>>) {
+    const { t } = useTranslation();
     const isMobile = useIsMobile();
     const parentIds = new Set(
         items
@@ -360,7 +363,7 @@ export function FinancialTableCard<TItem extends FinancialTableRow>({
                                                 </div>
                                             </TableCell>
                                             <TableCell className="hidden text-muted-foreground capitalize md:table-cell">
-                                                {item.type}
+                                                {accountTypeLabel(t, item.type)}
                                             </TableCell>
                                             {amountColumns.map((column) => {
                                                 const value =

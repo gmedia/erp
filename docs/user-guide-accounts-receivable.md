@@ -16,7 +16,7 @@ Modul Piutang Usaha mengelola **siklus piutang lengkap** — dari penerbitan fak
 - **`ar_receipt.delete`** — menghapus penerimaan berstatus Draf.
 - **`customer_down_payment`** — membuka dan melihat daftar Uang Muka Pelanggan.
 - **`customer_down_payment.create`** — membuat draf uang muka pelanggan.
-- **`customer_down_payment.edit`** — mengubah draf, mengonfirmasi, memakai ke faktur, mem-void, dan membalik pemakaian uang muka.
+- **`customer_down_payment.edit`** — mengubah draf, mengonfirmasi, memakai ke faktur, membatalkan, dan membalik pemakaian uang muka.
 - **`customer_down_payment.delete`** — menghapus draf uang muka pelanggan.
 - **`credit_note`** — membuka dan mengekspor daftar Nota Kredit.
 - **`credit_note.create`** — membuat nota kredit baru.
@@ -327,7 +327,7 @@ Subtotal, Tax Amount, Grand Total, Notes, dan Created At.
 
 Halaman **Uang Muka Pelanggan** mencatat pembayaran di muka dari pelanggan sebelum barang atau jasa
 diserahkan. Uang muka dicatat sebagai **liabilitas kontrak** (akun `21320` Customer Down Payments)
-sampai dipakai untuk faktur pelanggan atau di-void. Daftar menampilkan nomor, tanggal, pelanggan,
+sampai dipakai untuk faktur pelanggan atau dibatalkan. Daftar menampilkan nomor, tanggal, pelanggan,
 total, jumlah yang sudah dipakai, sisa, dan status, dengan pencarian serta filter status dan tanggal.
 
 ### Kapan memakai uang muka, bukan penerimaan
@@ -381,7 +381,7 @@ Mutasi Pelanggan (disembunyikan secara bawaan bersama kolom Nota Kredit pada lap
   jurnal memakai akun kliring antarcabang `1999-IBC` per cabang.
 - **Pembalikan pemakaian** (tanggal hari ini): membalik jurnal pemakaian, memulihkan sisa tagihan
   faktur dan sisa uang muka.
-- **Void** (tanggal hari ini): membalik jurnal konfirmasi uang muka.
+- **Pembatalan** (tanggal hari ini): membalik jurnal konfirmasi uang muka.
 
 ### PPN
 
@@ -402,11 +402,11 @@ historis faktur. Selisih kursnya menyesuaikan akun pendapatan faktur (sesuai ISA
 pendapatan bila nilai dasar piutang lebih besar, atau mengkredit pendapatan bila lebih kecil. Jurnal
 pembalikan pemakaian membalik juga baris penyesuaian pendapatan tersebut.
 
-### Void dan pembalikan pemakaian
+### Pembatalan dan pembalikan pemakaian
 
-- **Void** membatalkan dokumen uang muka itu sendiri. Hanya bisa dilakukan pada status
+- **Batalkan** membatalkan dokumen uang muka itu sendiri. Hanya bisa dilakukan pada status
   **Dikonfirmasi** yang belum pernah dipakai; alasan wajib diisi. Jurnal konfirmasi dibalik dan
-  dokumen tetap tersimpan dengan status **Void**.
+  dokumen tetap tersimpan dengan status **Dibatalkan**.
 - **Balik** (pembalikan pemakaian) membatalkan **satu pemakaian** ke faktur, bukan seluruh uang muka.
   Alasan wajib diisi; jurnal pemakaian dibalik, sisa tagihan faktur pulih, dan uang muka kembali
   berstatus **Dikonfirmasi** atau **Dipakai Sebagian**. Setiap pemakaian dibalik terpisah dari detail
@@ -523,7 +523,7 @@ Pipeline memungkinkan:
 | `ar_receipt.delete` | Menghapus penerimaan |
 | `customer_down_payment` | Lihat & daftar uang muka pelanggan |
 | `customer_down_payment.create` | Membuat uang muka pelanggan |
-| `customer_down_payment.edit` | Mengubah, mengonfirmasi, memakai, mem-void, dan membalik pemakaian uang muka |
+| `customer_down_payment.edit` | Mengubah, mengonfirmasi, memakai, membatalkan, dan membalik pemakaian uang muka |
 | `customer_down_payment.delete` | Menghapus draf uang muka pelanggan |
 | `credit_note` | Lihat & daftar nota kredit |
 | `credit_note.create` | Membuat nota kredit baru |

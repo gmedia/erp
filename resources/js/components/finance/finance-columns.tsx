@@ -4,6 +4,7 @@ import {
     LabelText,
     type TranslatableLabel,
 } from '@/components/common/TranslatedText';
+import { cn } from '@/lib/utils';
 import type { MobileColumnRole } from '@/types/table';
 import { formatDate } from '@/utils/formatters';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -96,9 +97,19 @@ export function FinanceAmountCell({
 export function FinanceCounterpartyCell({
     name,
     branchName,
-}: Readonly<{ name: string; branchName: string | null | undefined }>) {
+    className,
+}: Readonly<{
+    name: string;
+    branchName: string | null | undefined;
+    className?: string;
+}>) {
     return (
-        <span className="flex max-w-44 min-w-0 flex-col max-md:max-w-none">
+        <span
+            className={cn(
+                'flex max-w-44 min-w-0 flex-col max-md:max-w-none',
+                className,
+            )}
+        >
             <span className="truncate" title={name}>
                 {name}
             </span>

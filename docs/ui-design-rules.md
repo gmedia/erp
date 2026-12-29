@@ -128,6 +128,7 @@ Jangan menebak struktur. Baca file di atas sebelum menulis UI baru atau mengorek
 ### 2.4 Tabel data
 
 - **Kolom Actions selalu sticky di kanan** (`sticky right-0`, lihat `DataTableCore.tsx` konstanta `STICKY_ACTIONS_CELL/HEAD`). Jangan biarkan terpotong (EMP-01, SHELL-07, PO-04).
+- Header tabel di desktop: tinggi 40px (`h-10`), `text-sm font-medium text-muted-foreground`, sama untuk kolom yang bisa dan tidak bisa diurutkan. Nilainya sudah ada di `TableHead` dan `DataTable`; jangan menimpanya per halaman.
 - Grand Total (bila ada) sticky tepat di kiri Actions (`STICKY_GRAND_TOTAL_*`), jangan ditaruh di tengah (PO-05).
 - Tabel sparse: jangan biarkan kanvas putih besar di bawah baris sedikit (SHELL-05, RSM-01) — sesuaikan density/empty-state.
 - Pagination konsisten di footer (SHELL-11).

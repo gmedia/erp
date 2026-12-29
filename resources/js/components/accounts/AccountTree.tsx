@@ -8,6 +8,8 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { useTranslation } from '@/contexts/i18n-context';
+import { accountTypeLabel, normalBalanceLabel } from '@/lib/account-labels';
 import { cn } from '@/lib/utils';
 import { type Account } from '@/types/account';
 import {
@@ -38,6 +40,7 @@ function AccountTreeNode({
     onEdit,
     onDelete,
 }: Readonly<AccountTreeNodeProps>) {
+    const { t } = useTranslation();
     const [isOpen, setIsOpen] = useState(true);
     const hasChildren = childAccounts.length > 0;
 
@@ -86,9 +89,11 @@ function AccountTreeNode({
                             </span>
                         </div>
                         <div className="flex items-center gap-2 text-[10px] tracking-wider text-muted-foreground uppercase">
-                            <span>{account.type}</span>
+                            <span>{accountTypeLabel(t, account.type)}</span>
                             <span>•</span>
-                            <span>{account.normal_balance}</span>
+                            <span>
+                                {normalBalanceLabel(t, account.normal_balance)}
+                            </span>
                         </div>
                     </div>
                 </div>
@@ -102,12 +107,15 @@ function AccountTreeNode({
                                     size="icon"
                                     variant="ghost"
                                     className="h-8 w-8 text-primary"
+                                    aria-label={t('accounts.tree.add_child')}
                                     onClick={() => onAddChild(account)}
                                 >
                                     <Plus className="h-4 w-4" />
                                 </Button>
                             </TooltipTrigger>
-                            <TooltipContent>Add Child Account</TooltipContent>
+                            <TooltipContent>
+                                {t('accounts.tree.add_child')}
+                            </TooltipContent>
                         </Tooltip>
 
                         <GenericActions
@@ -156,6 +164,7 @@ export function AccountTree({
     onDelete,
     onAddRoot,
 }: Readonly<AccountTreeProps>) {
+    const { t } = useTranslation();
     const rootAccounts = useMemo(() => {
         return accounts
             .filter((a) => a.parent_id === null)
@@ -166,7 +175,7 @@ export function AccountTree({
         <div className="flex flex-col space-y-4">
             <div className="flex items-center justify-between px-2">
                 <h3 className="text-sm font-semibold tracking-wider text-muted-foreground uppercase">
-                    Hierarchy
+                    {t('accounts.tree.title')}
                 </h3>
                 <Button
                     type="button"
@@ -175,7 +184,7 @@ export function AccountTree({
                     onClick={onAddRoot}
                 >
                     <Plus className="mr-2 h-4 w-4" />
-                    New Root Account
+                    {t('accounts.tree.add_root')}
                 </Button>
             </div>
 
@@ -183,11 +192,11 @@ export function AccountTree({
                 {rootAccounts.length === 0 ? (
                     <div className="p-8 text-center">
                         <p className="mb-4 text-muted-foreground">
-                            No accounts found in this version.
+                            {t('accounts.tree.empty')}
                         </p>
                         <Button type="button" onClick={onAddRoot}>
                             <Plus className="mr-2 h-4 w-4" />
-                            Create Your First Account
+                            {t('accounts.tree.create_first')}
                         </Button>
                     </div>
                 ) : (

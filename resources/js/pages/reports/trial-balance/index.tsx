@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/table';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useExport } from '@/hooks/useExport';
+import { accountTypeLabel } from '@/lib/account-labels';
 import { formatCurrency } from '@/lib/utils';
 
 interface AccountItem extends FinancialTableRow {
@@ -195,7 +196,7 @@ export default function TrialBalance() {
                                                 </div>
                                             </TableCell>
                                             <TableCell className="hidden text-muted-foreground capitalize md:table-cell">
-                                                {item.type}
+                                                {accountTypeLabel(t, item.type)}
                                             </TableCell>
                                             <TableCell
                                                 className={AMOUNT_CELL_CLASS}

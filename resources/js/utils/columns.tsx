@@ -184,6 +184,7 @@ export function createSortingHeader(
                 <Button
                     variant="ghost"
                     className={cn(
+                        'text-sm font-medium',
                         isRight
                             ? 'ml-auto h-8 shrink-0 justify-end px-0 has-[>svg]:px-0'
                             : '-ml-2 h-8 px-2',

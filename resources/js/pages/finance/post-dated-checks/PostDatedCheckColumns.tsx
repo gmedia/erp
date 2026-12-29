@@ -49,6 +49,7 @@ export function createPostDatedCheckColumns(): ColumnDef<PostDatedCheck>[] {
                 <FinanceCounterpartyCell
                     name={postDatedCheckCounterparty(item)}
                     branchName={item.branch?.name}
+                    className="max-w-36"
                 />
             ),
         }),

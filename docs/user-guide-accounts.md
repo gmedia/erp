@@ -30,7 +30,7 @@ Pengguna tanpa permission `account` tidak dapat membuka halaman ini. Menu berada
 | Bagan Akun | `/accounts` | Data Master |
 
 Di bagian atas halaman terdapat pemilih versi COA, tombol **Impor**, tombol ekspor (ikon unduh),
-kolom pencarian, dan tombol **Search**. Pemilih versi menampilkan nama versi beserta statusnya, misalnya
+kolom pencarian, dan tombol **Cari**. Pemilih versi menampilkan nama versi beserta statusnya, misalnya
 `COA 2026 (active)`.
 
 ## 1. Memilih Versi Bagan Akun
@@ -45,12 +45,12 @@ ditampilkan.
 
 ## 2. Membaca Pohon Akun
 
-Bagian **Hierarchy** menampilkan akun dalam bentuk pohon:
+Bagian **Hierarki** menampilkan akun dalam bentuk pohon:
 
 - Ikon folder menandai akun yang memiliki akun anak (akun kelompok).
 - Ikon dokumen menandai akun tanpa anak (akun daun).
 - Kode akun tampil di kotak kecil, diikuti nama akun.
-- Di bawah nama tampil jenis akun dan saldo normal, misalnya `asset • debit`.
+- Di bawah nama tampil jenis akun dan saldo normal, misalnya `Aset • Debit`.
 - Akun nonaktif tampil lebih redup.
 - Gunakan tombol panah untuk membuka atau menutup cabang. Akun diurutkan berdasarkan kode.
 
@@ -60,21 +60,21 @@ halaman menampilkan pesan bahwa belum ada akun dan tombol untuk membuat akun per
 ## 3. Mencari Akun
 
 1. Ketik kode atau nama akun pada kolom pencarian.
-2. Tekan **Enter** atau klik **Search**.
+2. Tekan **Enter** atau klik **Cari**.
 3. Sistem memfilter akun berdasarkan kode atau nama, lalu menyusun ulang pohon dari hasil
    tersebut.
 
-Kosongkan kolom pencarian dan tekan **Enter** atau **Search** untuk menampilkan semua akun pada
+Kosongkan kolom pencarian dan tekan **Enter** atau **Cari** untuk menampilkan semua akun pada
 versi yang dipilih.
 
 ## 4. Menambah Akun Induk
 
 1. Pilih versi COA yang benar.
-2. Klik **New Root Account**.
+2. Klik **Tambah Akun Induk**.
 3. Isi formulir **Buat Akun**:
    - **Kode**: kode akun, misalnya `1-1000`.
    - **Nama**: nama akun, misalnya `Kas`.
-   - **Jenis**: Aset, Kewajiban, Ekuitas, Pendapatan, atau Beban.
+   - **Jenis**: Aset, Liabilitas, Ekuitas, Pendapatan, atau Beban.
    - **Saldo Normal**: Debit atau Kredit.
    - **Aktif**: centang agar akun dapat dipakai transaksi.
    - **Arus Kas**: centang agar akun disertakan dalam laporan arus kas.
@@ -86,7 +86,7 @@ Akun baru langsung muncul di pohon. Level akun induk dihitung otomatis sebagai l
 ## 5. Menambah Akun Anak
 
 1. Arahkan kursor ke akun induk yang dituju.
-2. Klik tombol plus (**Add Child Account**).
+2. Klik tombol plus (**Tambah Akun Anak**).
 3. Formulir **Buat Akun** terbuka dengan informasi akun induk di bagian atas.
 4. Isi **Kode** dan **Nama**. Jenis dan saldo normal mengikuti akun induk dan tidak dapat diubah.
 5. Atur **Aktif**, **Arus Kas**, dan **Deskripsi** bila perlu.
@@ -108,7 +108,7 @@ nama akan terlihat pada jurnal dan laporan yang menampilkan akun tersebut.
 
 1. Pada baris akun, buka menu aksi lalu pilih **Delete**.
 2. Baca konfirmasi yang menampilkan kode dan nama akun.
-3. Klik **Delete** untuk menghapus atau **Cancel** untuk membatalkan.
+3. Klik **Hapus** untuk menghapus atau **Batal** untuk membatalkan.
 
 Penghapusan ditolak bila:
 
@@ -177,7 +177,7 @@ Boleh. Keunikan kode hanya berlaku di dalam satu versi COA.
 **Mengapa daftar akun kosong?**
 
 Periksa versi COA yang dipilih. Bila versi tersebut belum memiliki akun, buat akun pertama melalui
-**New Root Account**. Bila tidak ada versi aktif, halaman memilih versi pertama yang tersedia.
+**Tambah Akun Induk**. Bila tidak ada versi aktif, halaman memilih versi pertama yang tersedia.
 
 **Mengapa akun tidak bisa dihapus?**
 
