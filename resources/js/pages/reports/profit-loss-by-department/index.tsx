@@ -8,10 +8,12 @@ import {
     SingleYearFinancialReportPageShell,
     useSingleYearFinancialReportPage,
 } from '@/components/reports/financial/FinancialTableReportPage';
+import { DepartmentColumnPicker } from '@/components/reports/profit-loss-by-department/DepartmentColumnPicker';
 import { ProfitLossByDepartmentTable } from '@/components/reports/profit-loss-by-department/ProfitLossByDepartmentTable';
 import type { ProfitLossByDepartmentReport } from '@/components/reports/profit-loss-by-department/types';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useExport } from '@/hooks/useExport';
+import { useState } from 'react';
 
 interface ProfitLossByDepartmentResponse {
     fiscalYears: FinancialReportFiscalYear[];
@@ -32,6 +34,7 @@ const emptyProfitLossByDepartmentReport: ProfitLossByDepartmentReport = {
 
 export default function ProfitLossByDepartment() {
     const { t } = useTranslation();
+    const [hiddenKeys, setHiddenKeys] = useState<string[]>([]);
     const {
         fiscalYears,
         selectedYearId,
@@ -82,12 +85,20 @@ export default function ProfitLossByDepartment() {
                 </FinancialReportHeaderMeta>
             }
             headerActions={
-                <FinancialReportExportButton
-                    exporting={exporting}
-                    selectedYearId={selectedYearId}
-                    branchId={branchId}
-                    onExport={exportData}
-                />
+                <>
+                    <DepartmentColumnPicker
+                        departments={report.departments}
+                        hiddenKeys={hiddenKeys}
+                        onHiddenKeysChange={setHiddenKeys}
+                        className="max-md:hidden"
+                    />
+                    <FinancialReportExportButton
+                        exporting={exporting}
+                        selectedYearId={selectedYearId}
+                        branchId={branchId}
+                        onExport={exportData}
+                    />
+                </>
             }
         >
             <ProfitLossByDepartmentTable
@@ -95,6 +106,8 @@ export default function ProfitLossByDepartment() {
                 revenues={report.revenues}
                 expenses={report.expenses}
                 totals={report.totals}
+                hiddenKeys={hiddenKeys}
+                onHiddenKeysChange={setHiddenKeys}
             />
         </SingleYearFinancialReportPageShell>
     );

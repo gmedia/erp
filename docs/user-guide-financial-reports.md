@@ -110,7 +110,7 @@ Kolom tabel:
 2. Baca tabel **Pendapatan** dan **Beban**. Baris mengikuti struktur akun Laba Rugi.
 3. Baris **Laba Bersih** di bawah tabel Beban menunjukkan laba atau rugi per kolom.
 
-Bila ada lebih dari delapan departemen, gunakan tombol **Kolom** untuk memilih departemen yang
+Bila ada lebih dari lima departemen, gunakan tombol **Kolom** untuk memilih departemen yang
 ditampilkan. Menyembunyikan kolom tidak mengubah angka **Total**.
 
 Angka **Total** dan **Laba Bersih** Total sama dengan **Laporan Laba Rugi** untuk tahun fiskal dan

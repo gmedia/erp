@@ -214,6 +214,72 @@ test.describe('Laba Rugi per Departemen (desktop)', () => {
         ).toBeVisible();
     });
 
+    test('pemilih kolom sebaris dengan Ekspor dan menyembunyikan departemen', async ({
+        page,
+    }) => {
+        test.setTimeout(60000);
+
+        await login(page, undefined, undefined, { requireDashboard: false });
+        const total = { by_department: {}, total: 0 };
+        await page.route(
+            '**/api/reports/profit-loss-by-department?*',
+            (route) =>
+                route.fulfill({
+                    json: {
+                        fiscalYears: [
+                            {
+                                id: 1,
+                                name: '2026',
+                                start_date: '2026-01-01',
+                                end_date: '2026-12-31',
+                                status: 'open',
+                            },
+                        ],
+                        selectedYearId: 1,
+                        report: {
+                            departments: [1, 2, 3, 4, 5, 6].map((id) => ({
+                                key: String(id),
+                                id,
+                                name: `Divisi ${id}`,
+                            })),
+                            revenues: [],
+                            expenses: [],
+                            totals: {
+                                revenue: total,
+                                expense: total,
+                                net_income: total,
+                            },
+                        },
+                        computed_sections: [],
+                    },
+                }),
+        );
+        await page.addInitScript(() =>
+            localStorage.setItem('app_locale', 'id'),
+        );
+        await page.goto('/reports/profit-loss-by-department');
+
+        const bar = page.getByTestId('financial-desktop-filter-bar');
+        const picker = bar.getByRole('button', { name: 'Kolom', exact: true });
+        const exportButton = bar.getByRole('button', {
+            name: 'Ekspor',
+            exact: true,
+        });
+        await expect(picker).toBeVisible();
+        const pickerBox = await picker.boundingBox();
+        const exportBox = await exportButton.boundingBox();
+        expect(pickerBox).not.toBeNull();
+        expect(exportBox).not.toBeNull();
+        expect(Math.abs(pickerBox!.y - exportBox!.y)).toBeLessThanOrEqual(1);
+
+        const header = page.getByRole('columnheader', { name: 'Divisi 3' });
+        await expect(header.first()).toBeVisible();
+        await picker.click();
+        await page.getByRole('menuitemcheckbox', { name: 'Divisi 3' }).click();
+        await page.keyboard.press('Escape');
+        await expect(header).toHaveCount(0);
+    });
+
     test('kolom Total terpotong hanya bila kontainer bisa digulir horizontal (1280)', async ({
         page,
     }) => {

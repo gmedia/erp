@@ -533,7 +533,7 @@ export function FinancialReportPageShell({
                         )
                     }
                     meta={headerMeta}
-                    actionsClassName="w-full sm:w-full md:w-auto"
+                    actionsClassName="sm:w-full md:hidden"
                     actions={
                         <>
                             <div className="flex w-full flex-col gap-2 md:hidden">
@@ -621,130 +621,6 @@ export function FinancialReportPageShell({
                                         )}
                                     </div>
                                 )}
-                            </div>
-
-                            <div className="hidden md:flex md:w-auto md:flex-row md:flex-wrap md:items-end md:justify-end md:gap-2">
-                                <div className="flex flex-col gap-1 md:w-[220px] md:shrink-0">
-                                    <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
-                                        {fiscalYearLabel}
-                                    </span>
-                                    <Select
-                                        value={String(selectedYearId)}
-                                        onValueChange={onYearChange}
-                                    >
-                                        <SelectTrigger
-                                            aria-label={fiscalYearLabel}
-                                        >
-                                            <SelectValue
-                                                placeholder={fiscalYearLabel}
-                                            />
-                                        </SelectTrigger>
-                                        <FiscalYearSelectItems
-                                            fiscalYears={fiscalYears}
-                                            showFiscalYearStatus={
-                                                showFiscalYearStatus
-                                            }
-                                            t={t}
-                                        />
-                                    </Select>
-                                </div>
-                                {onComparisonChange && (
-                                    <div className="flex flex-col gap-1 md:w-[220px] md:shrink-0">
-                                        <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
-                                            <LabelText
-                                                label={{
-                                                    key: 'column.compare_fiscal_year',
-                                                    fallback: 'Compare',
-                                                }}
-                                            />
-                                        </span>
-                                        <Select
-                                            value={
-                                                comparisonYearId
-                                                    ? String(comparisonYearId)
-                                                    : 'none'
-                                            }
-                                            onValueChange={onComparisonChange}
-                                        >
-                                            <SelectTrigger
-                                                aria-label={compareYearLabel}
-                                                className={
-                                                    comparisonYearId
-                                                        ? undefined
-                                                        : 'text-muted-foreground'
-                                                }
-                                            >
-                                                <SelectValue
-                                                    placeholder={translateOr(
-                                                        t,
-                                                        'column.compare_with',
-                                                        'Compare With...',
-                                                    )}
-                                                />
-                                            </SelectTrigger>
-                                            <ComparisonYearSelectItems
-                                                fiscalYears={fiscalYears}
-                                                selectedYearId={selectedYearId}
-                                                t={t}
-                                            />
-                                        </Select>
-                                    </div>
-                                )}
-                                {onBranchChange && (
-                                    <div className="flex flex-col gap-1 md:w-[200px] md:shrink-0">
-                                        <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
-                                            <LabelText
-                                                label={{
-                                                    key: 'column.branch',
-                                                    fallback: 'Branch',
-                                                }}
-                                            />
-                                        </span>
-                                        <AsyncSelect
-                                            url="/api/branches"
-                                            placeholder={translateOr(
-                                                t,
-                                                'column.all_branches',
-                                                'All Branches',
-                                            )}
-                                            value={branchId ?? ''}
-                                            onValueChange={onBranchChange}
-                                            label={branchLabel}
-                                        />
-                                    </div>
-                                )}
-                                {onDepartmentChange && (
-                                    <div className="flex flex-col gap-1 md:w-[200px] md:shrink-0">
-                                        <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
-                                            <LabelText
-                                                label={{
-                                                    key: 'column.department',
-                                                    fallback: 'Department',
-                                                }}
-                                            />
-                                        </span>
-                                        <AsyncSelect
-                                            url="/api/departments"
-                                            placeholder={translateOr(
-                                                t,
-                                                'column.all_departments',
-                                                'All Departments',
-                                            )}
-                                            value={departmentId ?? ''}
-                                            onValueChange={onDepartmentChange}
-                                            leadingOption={{
-                                                value: 'none',
-                                                label: translateOr(
-                                                    t,
-                                                    'column.without_department',
-                                                    'Without Department',
-                                                ),
-                                            }}
-                                            label={departmentLabel}
-                                        />
-                                    </div>
-                                )}
-                                {headerActions}
                             </div>
 
                             {hasSecondaryFilters && (
@@ -881,6 +757,135 @@ export function FinancialReportPageShell({
                         </>
                     }
                 />
+
+                <div
+                    className="hidden items-end justify-between gap-2 md:flex"
+                    data-testid="financial-desktop-filter-bar"
+                >
+                    <div className="flex min-w-0 flex-1 flex-wrap items-end gap-2">
+                        <div className="flex max-w-[220px] min-w-[140px] flex-1 flex-col gap-1">
+                            <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
+                                {fiscalYearLabel}
+                            </span>
+                            <Select
+                                value={String(selectedYearId)}
+                                onValueChange={onYearChange}
+                            >
+                                <SelectTrigger aria-label={fiscalYearLabel}>
+                                    <SelectValue
+                                        placeholder={fiscalYearLabel}
+                                    />
+                                </SelectTrigger>
+                                <FiscalYearSelectItems
+                                    fiscalYears={fiscalYears}
+                                    showFiscalYearStatus={showFiscalYearStatus}
+                                    t={t}
+                                />
+                            </Select>
+                        </div>
+                        {onComparisonChange && (
+                            <div className="flex max-w-[220px] min-w-[140px] flex-1 flex-col gap-1">
+                                <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
+                                    <LabelText
+                                        label={{
+                                            key: 'column.compare_fiscal_year',
+                                            fallback: 'Compare',
+                                        }}
+                                    />
+                                </span>
+                                <Select
+                                    value={
+                                        comparisonYearId
+                                            ? String(comparisonYearId)
+                                            : 'none'
+                                    }
+                                    onValueChange={onComparisonChange}
+                                >
+                                    <SelectTrigger
+                                        aria-label={compareYearLabel}
+                                        className={
+                                            comparisonYearId
+                                                ? undefined
+                                                : 'text-muted-foreground'
+                                        }
+                                    >
+                                        <SelectValue
+                                            placeholder={translateOr(
+                                                t,
+                                                'column.compare_with',
+                                                'Compare With...',
+                                            )}
+                                        />
+                                    </SelectTrigger>
+                                    <ComparisonYearSelectItems
+                                        fiscalYears={fiscalYears}
+                                        selectedYearId={selectedYearId}
+                                        t={t}
+                                    />
+                                </Select>
+                            </div>
+                        )}
+                        {onBranchChange && (
+                            <div className="flex max-w-[220px] min-w-[140px] flex-1 flex-col gap-1">
+                                <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
+                                    <LabelText
+                                        label={{
+                                            key: 'column.branch',
+                                            fallback: 'Branch',
+                                        }}
+                                    />
+                                </span>
+                                <AsyncSelect
+                                    url="/api/branches"
+                                    placeholder={translateOr(
+                                        t,
+                                        'column.all_branches',
+                                        'All Branches',
+                                    )}
+                                    value={branchId ?? ''}
+                                    onValueChange={onBranchChange}
+                                    label={branchLabel}
+                                />
+                            </div>
+                        )}
+                        {onDepartmentChange && (
+                            <div className="flex max-w-[220px] min-w-[140px] flex-1 flex-col gap-1">
+                                <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
+                                    <LabelText
+                                        label={{
+                                            key: 'column.department',
+                                            fallback: 'Department',
+                                        }}
+                                    />
+                                </span>
+                                <AsyncSelect
+                                    url="/api/departments"
+                                    placeholder={translateOr(
+                                        t,
+                                        'column.all_departments',
+                                        'All Departments',
+                                    )}
+                                    value={departmentId ?? ''}
+                                    onValueChange={onDepartmentChange}
+                                    leadingOption={{
+                                        value: 'none',
+                                        label: translateOr(
+                                            t,
+                                            'column.without_department',
+                                            'Without Department',
+                                        ),
+                                    }}
+                                    label={departmentLabel}
+                                />
+                            </div>
+                        )}
+                    </div>
+                    {headerActions ? (
+                        <div className="flex shrink-0 items-center gap-2">
+                            {headerActions}
+                        </div>
+                    ) : null}
+                </div>
 
                 {preContent}
                 {children}

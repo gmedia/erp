@@ -1,12 +1,3 @@
-import { Button } from '@/components/ui/button';
-import {
-    DropdownMenu,
-    DropdownMenuCheckboxItem,
-    DropdownMenuContent,
-    DropdownMenuLabel,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import {
     Table,
     TableBody,
@@ -18,15 +9,15 @@ import {
 } from '@/components/ui/table';
 import { useTranslation } from '@/contexts/i18n-context';
 import { cn, formatCurrency } from '@/lib/utils';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 
+import { DepartmentColumnPicker } from './DepartmentColumnPicker';
 import type {
     ProfitLossByDepartmentAccount,
     ProfitLossByDepartmentColumn,
     ProfitLossByDepartmentTotals,
 } from './types';
 
-export const DEPARTMENT_COLUMN_PICKER_THRESHOLD = 5;
 const CODE_WIDTH_CLASS = 'w-[64px] min-w-[64px]';
 const NAME_WIDTH_CLASS = 'w-[160px] min-w-[160px]';
 const AMOUNT_WIDTH_CLASS = 'w-[124px] min-w-[124px]';
@@ -45,6 +36,8 @@ type ProfitLossByDepartmentTableProps = {
     revenues: ProfitLossByDepartmentAccount[];
     expenses: ProfitLossByDepartmentAccount[];
     totals: ProfitLossByDepartmentTotals;
+    hiddenKeys: string[];
+    onHiddenKeysChange: (keys: string[]) => void;
 };
 
 type NamedColumn = { key: string; label: string };
@@ -376,9 +369,10 @@ export function ProfitLossByDepartmentTable({
     revenues,
     expenses,
     totals,
+    hiddenKeys,
+    onHiddenKeysChange,
 }: Readonly<ProfitLossByDepartmentTableProps>) {
     const { t } = useTranslation();
-    const [hiddenKeys, setHiddenKeys] = useState<string[]>([]);
 
     const visibleDepartments = useMemo(
         () =>
@@ -391,56 +385,17 @@ export function ProfitLossByDepartmentTable({
         key: department.key,
         label: department.name ?? t('column.without_department'),
     }));
-    const needsPicker = departments.length > DEPARTMENT_COLUMN_PICKER_THRESHOLD;
     const netIncome = totals.net_income;
-
-    const toggleColumn = (key: string, checked: boolean) => {
-        setHiddenKeys((current) =>
-            checked
-                ? current.filter((item) => item !== key)
-                : [...current, key],
-        );
-    };
 
     return (
         <div className="flex min-w-0 flex-col gap-4">
-            {needsPicker && (
-                <div className="flex justify-end">
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="outline" size="sm">
-                                {t(
-                                    'reports.financial.profit_loss_by_department.pick_columns',
-                                )}
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent
-                            align="end"
-                            className="max-h-80 overflow-y-auto"
-                        >
-                            <DropdownMenuLabel>
-                                {t('column.department')}
-                            </DropdownMenuLabel>
-                            <DropdownMenuSeparator />
-                            {departments.map((department) => (
-                                <DropdownMenuCheckboxItem
-                                    key={department.key}
-                                    checked={
-                                        !hiddenKeys.includes(department.key)
-                                    }
-                                    onCheckedChange={(checked) =>
-                                        toggleColumn(department.key, checked)
-                                    }
-                                    onSelect={(event) => event.preventDefault()}
-                                >
-                                    {department.name ??
-                                        t('column.without_department')}
-                                </DropdownMenuCheckboxItem>
-                            ))}
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                </div>
-            )}
+            {/* Di desktop pemilih kolom berada di baris filter, di samping Ekspor. */}
+            <DepartmentColumnPicker
+                departments={departments}
+                hiddenKeys={hiddenKeys}
+                onHiddenKeysChange={onHiddenKeysChange}
+                className="self-end md:hidden"
+            />
 
             <AccountSection
                 title={t('reports.financial.section.revenue')}
