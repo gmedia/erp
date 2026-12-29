@@ -3,7 +3,10 @@
 namespace App\Actions\Reports;
 
 use App\Actions\FiscalYears\GetPreferredFiscalYearAction;
+use App\Models\CoaVersion;
 use App\Models\FiscalYear;
+use App\Services\Accounting\OpeningBalanceReader;
+use App\Support\Accounting\BookQueryScope;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -16,13 +19,17 @@ use stdClass;
  * account_balances yang hanya terisi saat periode ditutup.
  *
  * - Mutasi: jurnal posted di tahun fiskal pada rentang periode yang dipilih.
- * - Saldo awal akun neraca: semua jurnal posted sebelum awal periode (lintas tahun).
+ * - Saldo awal akun neraca: saldo lintas tahun dari {@see OpeningBalanceReader}, jurnal pembuka tahun ini,
+ *   dan jurnal tahun ini sebelum awal periode.
  * - Saldo awal akun laba rugi: hanya jurnal posted di tahun fiskal yang sama.
+ * - Hanya buku STATUTORY, sama dengan Neraca Saldo dan Neraca.
  * - Jurnal penutup dan pembaliknya ikut dihitung (netto nol setelah tutup-buka-tutup).
  */
 class GetTrialBalanceReportAction
 {
-    private const PNL_TYPES = ['revenue', 'expense'];
+    public function __construct(
+        private readonly OpeningBalanceReader $openingBalances,
+    ) {}
 
     public function execute(array $filters): array
     {
@@ -43,7 +50,7 @@ class GetTrialBalanceReportAction
         $periodYear = $this->intOrNull($filters['period_year'] ?? null);
         [$start, $end] = $this->resolvePeriodRange($fiscalYear, $periodMonth, $periodYear);
 
-        $rows = $this->balancesByAccount($fiscalYear->id, $start, $end, $this->companyId($filters))
+        $rows = $this->balancesByAccount($fiscalYear, $start, $end, $this->companyId($filters))
             ->map(fn (object $balance): array => $this->row($balance, $periodMonth, $periodYear))
             ->values();
 
@@ -94,30 +101,21 @@ class GetTrialBalanceReportAction
     /**
      * @return Collection<int, stdClass>
      */
-    private function balancesByAccount(int $fiscalYearId, string $start, string $end, ?int $companyId = null): Collection
+    private function balancesByAccount(FiscalYear $fiscalYear, string $start, string $end, ?int $companyId = null): Collection
     {
-        $pnlTypes = self::PNL_TYPES;
+        $openingReference = OpeningBalanceReader::REFERENCE_PREFIX . $fiscalYear->id;
+        // Jurnal pembuka bertanggal di dalam tahun ini, tetapi isinya saldo awal, bukan mutasi.
+        $isOpening = '(je.entry_date < ? OR COALESCE(je.reference, \'\') = ?)';
 
-        return DB::table('journal_entry_lines as jel')
+        $rows = DB::table('journal_entry_lines as jel')
             ->join('journal_entries as je', 'je.id', '=', 'jel.journal_entry_id')
             ->join('accounts as a', 'a.id', '=', 'jel.account_id')
             ->where('je.status', 'posted')
+            ->where('je.fiscal_year_id', $fiscalYear->id)
+            ->where('je.entry_date', '<=', $end)
             ->tap(fn ($query) => CompanyQueryScope::applyColumn($query, 'je.company_id', $companyId))
-            ->where(function ($query) use ($fiscalYearId, $start, $end, $pnlTypes): void {
-                $query->where(function ($inPeriod) use ($fiscalYearId, $end): void {
-                    $inPeriod->where('je.fiscal_year_id', $fiscalYearId)
-                        ->where('je.entry_date', '<=', $end);
-                })->orWhere(function ($carry) use ($start, $pnlTypes): void {
-                    $carry->where('je.entry_date', '<', $start)
-                        ->whereNotIn('a.type', $pnlTypes);
-                });
-            })
-            // Satu kode akun bisa punya baris berbeda di beberapa versi CoA
-            // (akun lama untuk saldo awal + akun baru untuk mutasi). Gabungkan
-            // per kode agar kode tidak tampil ganda; total tetap sama karena
-            // saldo awal dan mutasi dijumlahkan sebelum dihitung.
+            ->tap(fn ($query) => BookQueryScope::apply($query, 'je.book_code', $companyId))
             ->groupBy('a.code')
-            ->orderBy('a.code')
             ->select([
                 DB::raw('MAX(a.id) as account_id'),
                 'a.code as account_code',
@@ -126,21 +124,82 @@ class GetTrialBalanceReportAction
                 DB::raw('MAX(a.normal_balance) as normal_balance'),
             ])
             ->selectRaw(
-                'COALESCE(SUM(CASE WHEN je.entry_date < ? AND (je.fiscal_year_id = ? OR a.type NOT IN (?, ?))
-                    THEN jel.debit - jel.credit ELSE 0 END), 0) as opening_net',
-                [$start, $fiscalYearId, ...$pnlTypes],
+                "COALESCE(SUM(CASE WHEN {$isOpening} THEN jel.debit - jel.credit ELSE 0 END), 0) as opening_net",
+                [$start, $openingReference],
             )
             ->selectRaw(
-                'COALESCE(SUM(CASE WHEN je.fiscal_year_id = ? AND je.entry_date BETWEEN ? AND ?
-                    THEN jel.debit ELSE 0 END), 0) as debit_total',
-                [$fiscalYearId, $start, $end],
+                "COALESCE(SUM(CASE WHEN {$isOpening} THEN 0 ELSE jel.debit END), 0) as debit_total",
+                [$start, $openingReference],
             )
             ->selectRaw(
-                'COALESCE(SUM(CASE WHEN je.fiscal_year_id = ? AND je.entry_date BETWEEN ? AND ?
-                    THEN jel.credit ELSE 0 END), 0) as credit_total',
-                [$fiscalYearId, $start, $end],
+                "COALESCE(SUM(CASE WHEN {$isOpening} THEN 0 ELSE jel.credit END), 0) as credit_total",
+                [$start, $openingReference],
             )
-            ->get();
+            ->get()
+            ->keyBy('account_code');
+
+        return $this->mergePriorYears($rows, $fiscalYear, $companyId)
+            ->sortBy('account_code', SORT_STRING)
+            ->values();
+    }
+
+    /**
+     * Gabungkan per kode agar akun COA lama dan baru tidak tampil ganda.
+     *
+     * @param  Collection<array-key, stdClass>  $rows
+     * @return Collection<array-key, stdClass>
+     */
+    private function mergePriorYears(Collection $rows, FiscalYear $fiscalYear, ?int $companyId): Collection
+    {
+        /** @var CoaVersion|null $coaVersion */
+        $coaVersion = $fiscalYear->coaVersions()
+            ->orderByRaw("CASE status WHEN 'active' THEN 0 WHEN 'archived' THEN 1 WHEN 'draft' THEN 2 ELSE 3 END")
+            ->orderByDesc('id')
+            ->first();
+        $opening = $this->openingBalances->read($fiscalYear, $coaVersion, companyId: $companyId);
+
+        foreach ($opening['rows'] as $row) {
+            $this->addOpening($rows, $row['account_id'], $row['code'], $row['name'], $row['type'], $row['normal_balance'], $row['net']);
+        }
+
+        if ($opening['prior_earnings'] !== 0.0) {
+            $this->addOpening(
+                $rows,
+                OpeningBalanceReader::PRIOR_EARNINGS_ID,
+                OpeningBalanceReader::PRIOR_EARNINGS_CODE,
+                __('financial_reports.prior_years_earnings'),
+                'equity',
+                'credit',
+                -$opening['prior_earnings'],
+            );
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param  Collection<array-key, stdClass>  $rows
+     */
+    private function addOpening(Collection $rows, int $id, string $code, string $name, string $type, string $normalBalance, float $net): void
+    {
+        $existing = $rows->get($code);
+
+        if ($existing !== null) {
+            $existing->opening_net = (float) $existing->opening_net + $net;
+
+            return;
+        }
+
+        $rows->put($code, (object) [
+            'account_id' => $id,
+            'account_code' => $code,
+            'account_name' => $name,
+            'account_type' => $type,
+            'normal_balance' => $normalBalance,
+            'opening_net' => $net,
+            'debit_total' => 0,
+            'credit_total' => 0,
+        ]);
     }
 
     /**

@@ -206,6 +206,8 @@ Arsip & Pelaporan
 2. Buat tahun fiskal baru untuk tahun berikutnya.
 3. Status tahun fiskal baru akan otomatis `open`.
 4. Semua transaksi baru akan menggunakan tahun fiskal baru.
+5. Saldo akun neraca tahun lalu terbawa otomatis di laporan keuangan. Jangan membuat jurnal saldo awal
+   yang mengulang saldo tersebut.
 
 ### Skenario 3: Tinjauan Sebelum Penutupan
 

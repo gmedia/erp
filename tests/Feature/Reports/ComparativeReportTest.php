@@ -163,9 +163,10 @@ test('comparative uses matching account code for comparison balance without mapp
             $this->fyPrev->id,
     )
         ->assertStatus(200)
-        ->assertJsonPath('report.totals.assets', 0)
+        // Kas akhir 2025 menjadi saldo awal 2026 (#2232), jadi tidak ada perubahan.
+        ->assertJsonPath('report.totals.assets', 450)
         ->assertJsonPath('report.totals.comparison_assets', 450)
-        ->assertJsonPath('report.totals.change_assets', -450);
+        ->assertJsonPath('report.totals.change_assets', 0);
 });
 
 test('comparative split mapping keeps parent subtotal equal to sum of children', function () {
@@ -265,9 +266,9 @@ test('comparative split mapping keeps parent subtotal equal to sum of children',
             $this->fyPrev->id,
     )
         ->assertStatus(200)
-        ->assertJsonPath('report.totals.assets', 0)
+        ->assertJsonPath('report.totals.assets', 300)
         ->assertJsonPath('report.totals.comparison_assets', 300)
-        ->assertJsonPath('report.totals.change_assets', -300)
+        ->assertJsonPath('report.totals.change_assets', 0)
         ->json();
 
     $currentAssetsNode = comparativeNodeByCode($response['report']['assets'], '11000');
@@ -380,7 +381,8 @@ test('comparative includes current year earnings in equity for both periods', fu
         ->toBe(round((float) $totals['liabilities'] + (float) $totals['equity'], 2))
         ->and(round((float) $totals['comparison_assets'], 2))
         ->toBe(round((float) $totals['comparison_liabilities'] + (float) $totals['comparison_equity'], 2))
-        ->and((float) $totals['equity'])->toBe(600.0)
+        // Laba 2025 yang belum ditutup (400) terbawa sebagai ekuitas 2026 di samping laba berjalan (600).
+        ->and((float) $totals['equity'])->toBe(1000.0)
         ->and((float) $totals['comparison_equity'])->toBe(400.0);
 });
 
@@ -439,7 +441,8 @@ test('comparative keeps archived accumulated depreciation negative like the curr
     $accumulatedDepreciation = comparativeNodeByCode($response['report']['assets'], '12200');
 
     expect($accumulatedDepreciation)->not->toBeNull()
-        ->and((float) $accumulatedDepreciation['balance'])->toBe(-300.0)
+        // Akumulasi 2025 (200) + penyusutan 2026 (300).
+        ->and((float) $accumulatedDepreciation['balance'])->toBe(-500.0)
         ->and((float) $accumulatedDepreciation['comparison_balance'])->toBe(-200.0);
 });
 

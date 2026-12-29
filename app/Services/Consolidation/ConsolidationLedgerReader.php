@@ -3,6 +3,7 @@
 namespace App\Services\Consolidation;
 
 use App\Models\FiscalYear;
+use App\Services\Accounting\OpeningBalanceReader;
 use App\Support\Accounting\BookQueryScope;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Query\Builder;
@@ -17,9 +18,9 @@ use Illuminate\Support\Facades\DB;
  * - Laba rugi (revenue, expense): hanya `fiscal_year.start_date <= entry_date <= as_of_date`.
  * - Laba rugi periode SEBELUM tahun fiskal dilipat menjadi satu baris ekuitas sintetis
  *   {@see self::PRIOR_EARNINGS_CODE} agar neraca tetap seimbang walau tahun lalu belum ditutup.
- * - Bila entitas sudah punya jurnal carry-forward `OPENING-FY-{id tahun fiskal}` (posted, <= as_of_date), saldo
- *   tahun lalu sudah dipindahkan ke tahun berjalan: query dibatasi ke `fiscal_year_id` tahun berjalan agar
- *   Neraca tidak terhitung dua kali. Tanpa carry-forward, fallback kumulatif + {@see self::PRIOR_EARNINGS_CODE}.
+ * - Jurnal carry-forward `OPENING-FY-{id}` (posted, <= as_of_date) sudah memuat saldo tahun-tahun sebelumnya:
+ *   jurnal yang lebih tua dari tahun terakhir yang memilikinya tidak dibaca, per lapisan buku
+ *   ({@see OpeningBalanceReader}). Tanpa carry-forward, fallback kumulatif + {@see self::PRIOR_EARNINGS_CODE}.
  * - Jurnal legacy `company_id IS NULL` ikut terbaca untuk perusahaan default (selaras FinancialReportService).
  * - Jurnal penutup (`journal_type = closing`) bertanggal di dalam tahun fiskal berjalan dikecualikan,
  *   sehingga laba berjalan tetap terbaca dari akun laba rugi (bukan sudah dipindah ke laba ditahan).
@@ -32,6 +33,10 @@ class ConsolidationLedgerReader
 
     private const PROFIT_LOSS_TYPES = ['revenue', 'expense'];
 
+    public function __construct(
+        private readonly OpeningBalanceReader $openingBalances,
+    ) {}
+
     /**
      * @return list<array{code: string, name: string, type: string, debit: string, credit: string}>
      */
@@ -39,13 +44,10 @@ class ConsolidationLedgerReader
     {
         $start = $fiscalYear->start_date->toDateString();
         $asOf = $asOfDate->toDateString();
-        $layerRestrictions = [];
+        $books = BookQueryScope::resolveConstituentBooks($companyId, $bookCode);
+        $anchors = $this->openingBalances->anchors($fiscalYear, $companyId, $books, $asOf);
 
-        foreach (BookQueryScope::resolveConstituentBooks($companyId, $bookCode) as $layerBookCode) {
-            $layerRestrictions[$layerBookCode] = $this->hasCarryForward($companyId, $fiscalYear, $asOf, $layerBookCode);
-        }
-
-        $rows = $this->baseQuery($companyId, $asOf, $fiscalYear->id, $layerRestrictions)
+        $rows = $this->baseQuery($companyId, $asOf, $books, $anchors)
             ->where(function ($query) use ($start): void {
                 $query->whereIn('a.type', self::BALANCE_SHEET_TYPES)
                     ->orWhere(function ($inner) use ($start): void {
@@ -70,7 +72,7 @@ class ConsolidationLedgerReader
             'credit' => ConsolidationMath::add((string) $row->credit, '0'),
         ])->all();
 
-        $prior = $this->baseQuery($companyId, $asOf, $fiscalYear->id, $layerRestrictions)
+        $prior = $this->baseQuery($companyId, $asOf, $books, $anchors)
             ->whereIn('a.type', self::PROFIT_LOSS_TYPES)
             ->where('j.entry_date', '<', $start)
             ->selectRaw('COALESCE(SUM(l.debit), 0) as debit, COALESCE(SUM(l.credit), 0) as credit')
@@ -94,41 +96,20 @@ class ConsolidationLedgerReader
         return $lines;
     }
 
-    private function hasCarryForward(int $companyId, FiscalYear $fiscalYear, string $asOf, string $layerBookCode): bool
-    {
-        $query = DB::table('journal_entries as j')
-            ->where('j.status', 'posted')
-            ->where('j.book_code', $layerBookCode)
-            ->where('j.reference', 'OPENING-FY-' . $fiscalYear->id)
-            ->where('j.entry_date', '<=', $asOf);
-        CompanyQueryScope::applyColumn($query, 'j.company_id', $companyId);
-
-        return $query->exists();
-    }
-
     /**
-     * @param  array<string, bool>  $layerRestrictions  book_code => apakah lapisan sudah punya carry-forward
+     * @param  list<string>  $books
+     * @param  list<array{company_id: int, book_code: string, start: string}>  $anchors
      */
-    private function baseQuery(int $companyId, string $asOf, int $fiscalYearId, array $layerRestrictions): Builder
+    private function baseQuery(int $companyId, string $asOf, array $books, array $anchors): Builder
     {
         $query = DB::table('journal_entry_lines as l')
             ->join('journal_entries as j', 'j.id', '=', 'l.journal_entry_id')
             ->join('accounts as a', 'a.id', '=', 'l.account_id')
             ->where('j.status', 'posted')
-            ->where('j.entry_date', '<=', $asOf);
+            ->where('j.entry_date', '<=', $asOf)
+            ->whereIn('j.book_code', $books);
         CompanyQueryScope::applyColumn($query, 'j.company_id', $companyId);
-
-        $query->where(function ($bookScope) use ($layerRestrictions, $fiscalYearId): void {
-            foreach ($layerRestrictions as $layerBookCode => $hasCarryForward) {
-                $bookScope->orWhere(function ($layer) use ($layerBookCode, $hasCarryForward, $fiscalYearId): void {
-                    $layer->where('j.book_code', $layerBookCode);
-
-                    if ($hasCarryForward) {
-                        $layer->where('j.fiscal_year_id', $fiscalYearId);
-                    }
-                });
-            }
-        });
+        $this->openingBalances->excludeSuperseded($query, $anchors);
 
         return $query;
     }

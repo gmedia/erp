@@ -7,7 +7,6 @@ use App\Models\CoaVersion;
 use App\Models\FiscalYear;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryLine;
-use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 
@@ -249,8 +248,8 @@ test('balance sheet comparison works', function () {
     // Create Previous Fiscal Year
     $prevFiscalYear = FiscalYear::factory()->create([
         'name' => 'FY-2024',
-        'start_date' => Carbon::now()->subYear()->startOfYear(),
-        'end_date' => Carbon::now()->subYear()->endOfYear(),
+        'start_date' => '2024-01-01',
+        'end_date' => '2024-12-31',
         'status' => 'closed',
     ]);
 
@@ -288,7 +287,11 @@ test('balance sheet comparison works', function () {
     ]);
 
     // Prev Year txn
-    $jePrev = JournalEntry::factory()->create(['fiscal_year_id' => $prevFiscalYear->id, 'status' => 'posted']);
+    $jePrev = JournalEntry::factory()->create([
+        'fiscal_year_id' => $prevFiscalYear->id,
+        'entry_date' => $prevFiscalYear->start_date->copy()->addMonth(),
+        'status' => 'posted',
+    ]);
     JournalEntryLine::factory()->create([
         'journal_entry_id' => $jePrev->id,
         'account_id' => $prevAssetAccount->id,
@@ -304,8 +307,8 @@ test('balance sheet comparison works', function () {
             $prevFiscalYear->id,
     )
         ->assertStatus(200)
-        ->assertJsonPath('report.totals.assets', 500)
+        ->assertJsonPath('report.totals.assets', 800) // saldo awal 300 + mutasi 500 (#2232)
         ->assertJsonPath('report.totals.comparison_assets', 300)
-        ->assertJsonPath('report.totals.change_assets', 200) // 500 - 300
-        ->assertJsonPath('report.totals.change_percentage_assets', 66.66666666666666); // (200/300)*100
+        ->assertJsonPath('report.totals.change_assets', 500) // 800 - 300
+        ->assertJsonPath('report.totals.change_percentage_assets', 166.66666666666669); // (500/300)*100
 });

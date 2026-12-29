@@ -40,8 +40,8 @@ test('balance sheet endpoint stays within its query budget', function () {
 
     // Sebelum optimasi endpoint ini memakai 12 query (main). Setelah
     // FinancialReportService/ReportController dioptimalkan menjadi 9 query.
-    // Batas 10 (< 11) memberi margin satu query tanpa meloloskan regresi.
-    expect($count)->toBeLessThanOrEqual(10);
+    // Saldo awal lintas tahun (#2232) menambah satu query: pencarian jurnal pembuka.
+    expect($count)->toBeLessThanOrEqual(11);
 });
 
 test('balance sheet endpoint with comparison year stays within its query budget', function () {
@@ -53,8 +53,9 @@ test('balance sheet endpoint with comparison year stays within its query budget'
     );
 
     // Sebelum optimasi jalur perbandingan memakai 18 query (main). Sekarang 13.
-    // Batas 14 (< 17) memberi margin satu query tanpa meloloskan regresi.
-    expect($count)->toBeLessThanOrEqual(14);
+    // Saldo awal lintas tahun (#2232) menambah 3 query: jurnal pembuka kedua tahun dan
+    // riwayat sebelum tahun pembanding. Tidak bertambah bersama jumlah akun atau jurnal.
+    expect($count)->toBeLessThanOrEqual(17);
 });
 
 test('balance sheet totals remain balanced after the query optimization', function () {
