@@ -147,6 +147,53 @@ async function expectScheduleRows(dialog: Locator): Promise<void> {
     }
 }
 
+/** Versi ponsel: baris ringkas yang bisa dibuka, dengan nominal yang sama seperti tabel desktop. */
+async function expectMobileSchedule(dialog: Locator): Promise<void> {
+    const items = dialog.getByTestId('lease-schedule-item');
+
+    await expect(items.first()).toBeVisible();
+    expect(await items.count()).toBeGreaterThanOrEqual(2);
+    await expect(items.filter({ hasText: /Period \d+/ })).toHaveCount(
+        await items.count(),
+    );
+    await expect(dialog.locator('table')).toHaveCount(0);
+
+    // Satu periode terbuka otomatis; periode lain terbuka saat diketuk.
+    await expect(dialog.locator('dl')).toHaveCount(1);
+    const closed = items.filter({ hasNot: dialog.page().locator('dl') });
+    const trigger = closed.first().getByRole('button').first();
+    expect((await trigger.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(
+        44,
+    );
+    await trigger.click();
+    await expect(dialog.locator('dl')).toHaveCount(2);
+
+    const amounts = dialog.locator('dl').first().locator('dd');
+    await expect(amounts).toHaveCount(7);
+    const styles = await amounts.evaluateAll((cells) =>
+        cells.map((cell) => {
+            const style = window.getComputedStyle(cell);
+
+            return {
+                variant: style.fontVariantNumeric,
+                align: style.textAlign,
+            };
+        }),
+    );
+    for (const style of styles) {
+        expect(style.variant).toContain('tabular-nums');
+        expect(style.align).toBe('right');
+    }
+}
+
+async function expectMobileJournals(dialog: Locator): Promise<void> {
+    await dialog.getByRole('tab', { name: 'Journal Entries' }).click();
+    const items = dialog.getByTestId('lease-journal-item');
+    await expect(items.filter({ hasText: 'STATUTORY' }).first()).toBeVisible();
+    await expect(items.filter({ hasText: 'TAX' }).first()).toBeVisible();
+    await expect(dialog.locator('table')).toHaveCount(0);
+}
+
 async function closeLeaseDetail(page: Page, dialog: Locator): Promise<void> {
     await dialog.getByTestId('leases-detail-close').click();
     await expect(dialog).toBeHidden();
@@ -203,7 +250,9 @@ test.describe('PSAK 116 Leases mobile 390x844', () => {
         await expectNoHorizontalOverflow(page);
 
         const dialog = await openLeaseDetail(page, 'LS-2026-0001');
-        await expectScheduleRows(dialog);
+        await expectMobileSchedule(dialog);
+        await expectNoHorizontalOverflow(page);
+        await expectMobileJournals(dialog);
         await expectNoHorizontalOverflow(page);
 
         await closeLeaseDetail(page, dialog);
