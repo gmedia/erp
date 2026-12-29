@@ -5507,8 +5507,6 @@
             "column_entry_number": "Entry Number",
             "column_description": "Description",
             "column_reference": "Reference",
-            "column_debit": "Debit",
-            "column_credit": "Credit",
             "column_running_balance": "Running Balance"
         },
         "financial_dashboard": {
@@ -7461,6 +7459,8 @@
         "sections": {
             "paid_in_capital": "Paid-in Capital",
             "operating_header": "Cash Flows from Operating Activities",
+            "cash_inflow": "Total Cash Inflow",
+            "cash_outflow": "Total Cash Outflow",
             "net_income_source": "Net Income",
             "depreciation_addback": "Depreciation",
             "working_capital_changes": "Changes in Working Capital",

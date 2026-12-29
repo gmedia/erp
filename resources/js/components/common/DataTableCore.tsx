@@ -884,7 +884,7 @@ export function DataTable<T>({
                                                     identityColumnId,
                                                 )}
                                                 className={cn(
-                                                    'h-9 border-border px-2 py-1.5 text-sm font-medium select-none',
+                                                    'h-10 border-border px-2 py-0.5 text-sm font-medium select-none',
                                                     isCompactColumn(
                                                         header.column.columnDef,
                                                     ) && 'px-1.5',

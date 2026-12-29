@@ -164,8 +164,8 @@ Langkah:
 3. Isi DPP dan nilai PPh yang dipotong. Nilai PPh dihitung dari tarif aturan yang berlaku.
 4. Simpan, lalu pilih **Issue** untuk menerbitkan.
 
-Bukti yang sudah diterbitkan tidak dapat diubah. Gunakan **Void** untuk membatalkan bukti
-tersebut. Void tidak meminta alasan tertulis di layar; catat alasan pembatalan di dokumen
+Bukti yang sudah diterbitkan tidak dapat diubah. Gunakan **Batalkan** untuk membatalkan bukti
+tersebut. Aksi ini tidak meminta alasan tertulis di layar; catat alasan pembatalan di dokumen
 pendukung internal perusahaan.
 
 ## 5. Ekspor Coretax dan Gerbang U6

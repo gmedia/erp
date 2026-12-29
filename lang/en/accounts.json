@@ -1,0 +1,11 @@
+{
+    "accounts.tree.title": "Hierarchy",
+    "accounts.tree.add_root": "New Root Account",
+    "accounts.tree.add_child": "Add Child Account",
+    "accounts.tree.empty": "No accounts found in this version.",
+    "accounts.tree.create_first": "Create Your First Account",
+    "accounts.tree.loading": "Loading accounts...",
+    "accounts.version_placeholder": "Select COA Version",
+    "accounts.delete.title": "Are you sure?",
+    "accounts.delete.description": "This will permanently delete the account {account}. This action cannot be undone."
+}

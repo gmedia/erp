@@ -1,0 +1,11 @@
+{
+    "accounts.tree.title": "Hierarki",
+    "accounts.tree.add_root": "Tambah Akun Induk",
+    "accounts.tree.add_child": "Tambah Akun Anak",
+    "accounts.tree.empty": "Belum ada akun di versi ini.",
+    "accounts.tree.create_first": "Buat Akun Pertama",
+    "accounts.tree.loading": "Memuat akun...",
+    "accounts.version_placeholder": "Pilih Versi COA",
+    "accounts.delete.title": "Hapus akun ini?",
+    "accounts.delete.description": "Akun {account} akan dihapus permanen. Tindakan ini tidak dapat dibatalkan."
+}

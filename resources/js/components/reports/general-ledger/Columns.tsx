@@ -48,11 +48,11 @@ export const generalLedgerColumns: ColumnDef<GeneralLedgerItem>[] = [
     }),
     createRowCurrencyAmountColumn<GLItemWithCurrency>({
         accessorKey: 'debit',
-        label: glLabel('debit', 'Debit'),
+        label: { key: 'column.debit', fallback: 'Debit' },
     }),
     createRowCurrencyAmountColumn<GLItemWithCurrency>({
         accessorKey: 'credit',
-        label: glLabel('credit', 'Credit'),
+        label: { key: 'column.credit', fallback: 'Credit' },
     }),
     createRowCurrencyAmountColumn<GLItemWithCurrency>({
         accessorKey: 'running_balance',

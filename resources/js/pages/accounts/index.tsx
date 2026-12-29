@@ -300,7 +300,11 @@ export default function AccountIndex() {
                                 onValueChange={setSelectedVersionId}
                             >
                                 <SelectTrigger className="w-[320px]">
-                                    <SelectValue placeholder="Select COA Version" />
+                                    <SelectValue
+                                        placeholder={t(
+                                            'accounts.version_placeholder',
+                                        )}
+                                    />
                                 </SelectTrigger>
                                 <SelectContent>
                                     {coaVersions.map((v) => (
@@ -308,7 +312,11 @@ export default function AccountIndex() {
                                             key={v.id}
                                             value={v.id.toString()}
                                         >
-                                            {v.name} ({v.status})
+                                            {v.name} (
+                                            {t(
+                                                `form_fields.coa_versions.status_${v.status}`,
+                                            )}
+                                            )
                                         </SelectItem>
                                     ))}
                                 </SelectContent>
@@ -346,14 +354,16 @@ export default function AccountIndex() {
                             onEnter={fetchAccounts}
                         />
                     </div>
-                    <Button onClick={() => fetchAccounts()}>Search</Button>
+                    <Button onClick={() => fetchAccounts()}>
+                        {t('common.search')}
+                    </Button>
                 </div>
 
                 {isLoading ? (
                     <div className="flex flex-col items-center justify-center space-y-4 p-20">
                         <Loader2 className="h-8 w-8 animate-spin text-primary" />
                         <p className="text-muted-foreground">
-                            Loading accounts...
+                            {t('accounts.tree.loading')}
                         </p>
                     </div>
                 ) : (
@@ -383,18 +393,19 @@ export default function AccountIndex() {
             >
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogTitle>
+                            {t('accounts.delete.title')}
+                        </AlertDialogTitle>
                         <AlertDialogDescription>
-                            This will permanently delete the account{' '}
-                            <strong>
-                                {accountToDelete?.code} -{' '}
-                                {accountToDelete?.name}
-                            </strong>
-                            {' This action cannot be undone.'}
+                            {t('accounts.delete.description', {
+                                account: `${accountToDelete?.code ?? ''} - ${accountToDelete?.name ?? ''}`,
+                            })}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogCancel>
+                            {t('common.cancel')}
+                        </AlertDialogCancel>
                         <AlertDialogAction
                             onClick={(e) => {
                                 e.preventDefault();
@@ -406,7 +417,7 @@ export default function AccountIndex() {
                             {isActionLoading && (
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                             )}
-                            Delete
+                            {t('common.delete')}
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

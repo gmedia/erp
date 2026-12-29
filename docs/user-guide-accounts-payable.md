@@ -122,7 +122,7 @@ Amount Due, Notes, dan Created At.
 
 ### OCR Dokumen Tagihan (On-Premise)
 
-Tombol **Unggah & Praisi OCR** di header daftar Tagihan Pemasok (izin `supplier_bill.ocr`) membuka
+Tombol **Unggah & Isi Otomatis (OCR)** di header daftar Tagihan Pemasok (izin `supplier_bill.ocr`) membuka
 dialog unggah dokumen dan pratinjau hasil ekstraksi.
 
 1. Pilih **Cabang**, lalu pilih dokumen faktur (PDF/JPG/PNG/WEBP maksimum 10 MB).

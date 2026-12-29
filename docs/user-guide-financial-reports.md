@@ -185,7 +185,7 @@ membantu menelusuri asal angka pada laporan keuangan.
 1. Pilih **Akun (Wajib)**. Daftar hanya memuat akun aktif yang tidak memiliki sub-akun.
 2. Pilih **Tahun Fiskal** bila perlu.
 3. Atur **Tanggal Mulai** dan **Tanggal Akhir**, lalu pilih **Jenis Jurnal** bila perlu.
-4. Baca kolom **Tanggal**, **No. Jurnal**, **Deskripsi**, **Referensi**, **Debet**, **Kredit**, dan
+4. Baca kolom **Tanggal**, **No. Jurnal**, **Deskripsi**, **Referensi**, **Debit**, **Kredit**, dan
    **Saldo Berjalan**.
 
 Selama akun belum dipilih, halaman menampilkan petunjuk untuk memilih akun. Jenis jurnal yang
