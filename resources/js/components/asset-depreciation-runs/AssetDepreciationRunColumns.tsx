@@ -1,6 +1,10 @@
 'use client';
 
-import type { TranslatableLabel } from '@/components/common/TranslatedText';
+import {
+    LabelText,
+    type TranslatableLabel,
+} from '@/components/common/TranslatedText';
+import { financeActionsColumn } from '@/components/finance/finance-columns';
 import { Badge } from '@/components/ui/badge';
 import { statusBadgeVariant } from '@/lib/status-badge';
 import type { AssetDepreciationRun } from '@/types/asset-depreciation-run';
@@ -41,9 +45,9 @@ function translateOr(t: Translate, key: string, fallback: string): string {
 }
 
 /**
- * Kolom daftar Proses Penyusutan untuk kartu ponsel. Tahun fiskal menjadi
- * judul kartu, periode menjadi subjudul, status dan jumlah baris menjadi badge,
- * jurnal serta pembuat menjadi detail. Desktop tetap memakai tabel di halaman.
+ * Kolom daftar Proses Penyusutan untuk tabel desktop dan kartu ponsel. Di kartu,
+ * tahun fiskal menjadi judul, periode menjadi subjudul, status dan jumlah baris
+ * menjadi badge, jurnal serta pembuat menjadi detail.
  */
 export function createAssetDepreciationRunColumns(
     t: Translate,
@@ -51,11 +55,17 @@ export function createAssetDepreciationRunColumns(
     return [
         {
             id: 'fiscal_year',
+            header: () => <LabelText label={FISCAL_YEAR_LABEL} />,
             meta: mobileCardMeta('title', FISCAL_YEAR_LABEL),
-            cell: ({ row }) => row.original.fiscal_year?.name || '-',
+            cell: ({ row }) => (
+                <span className="font-medium">
+                    {row.original.fiscal_year?.name || '-'}
+                </span>
+            ),
         },
         {
             id: 'period',
+            header: () => <LabelText label={PERIOD_LABEL} />,
             meta: mobileCardMeta('subtitle', PERIOD_LABEL),
             cell: ({ row }) =>
                 `${formatDateByRegionalSettings(row.original.period_start)} ${translateOr(
@@ -66,6 +76,7 @@ export function createAssetDepreciationRunColumns(
         },
         {
             id: 'status',
+            header: () => <LabelText label={STATUS_LABEL} />,
             meta: mobileCardMeta('badge', STATUS_LABEL),
             cell: ({ row }) => (
                 <Badge
@@ -82,6 +93,7 @@ export function createAssetDepreciationRunColumns(
         },
         {
             id: 'lines_count',
+            header: () => <LabelText label={LINES_LABEL} />,
             meta: mobileCardMeta('badge', LINES_LABEL),
             cell: ({ row }) => (
                 <Badge variant="outline">
@@ -95,6 +107,7 @@ export function createAssetDepreciationRunColumns(
         },
         {
             id: 'journal_entry',
+            header: () => <LabelText label={JOURNAL_LABEL} />,
             meta: mobileCardMeta('detail', JOURNAL_LABEL),
             cell: ({ row }) =>
                 row.original.journal_entry ? (
@@ -107,8 +120,10 @@ export function createAssetDepreciationRunColumns(
         },
         {
             id: 'created_by_user',
+            header: () => <LabelText label={CREATED_BY_LABEL} />,
             meta: mobileCardMeta('detail', CREATED_BY_LABEL),
             cell: ({ row }) => row.original.created_by_user?.name || '-',
         },
+        financeActionsColumn<AssetDepreciationRun>(),
     ];
 }

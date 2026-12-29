@@ -1,7 +1,9 @@
 'use client';
 
-import { FinanceListPage } from '@/components/finance/FinanceListPage';
-import { type FinanceDateFilter } from '@/components/finance/FinanceListToolbar';
+import {
+    FinanceListPage,
+    type FinanceDateFilter,
+} from '@/components/finance/FinanceListPage';
 import { useFinanceList } from '@/components/finance/useFinanceList';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { useTranslation } from '@/contexts/i18n-context';
@@ -35,8 +37,6 @@ const DATE_FILTERS: readonly FinanceDateFilter[] = [
     {
         key: 'maturityDate',
         labelKey: 'maturity_date',
-        testIdSuffix: 'maturity-date',
-        widthClass: 'w-[14rem]',
     },
 ];
 
@@ -113,7 +113,6 @@ export default function PostDatedChecksPage() {
         <>
             <FinanceListPage<PostDatedCheck>
                 i18nPrefix="page.post_dated_checks"
-                testIdPrefix="post-dated-checks"
                 breadcrumbHref="/finance/post-dated-checks"
                 list={list}
                 columns={columns}

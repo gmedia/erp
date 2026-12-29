@@ -22,8 +22,6 @@
     "snap_bi.ui.column_mode": "Inbound Mode",
     "snap_bi.ui.column_status": "Status",
     "snap_bi.ui.column_last_synced": "Last Synced",
-    "snap_bi.ui.column_actions": "Actions",
-    "snap_bi.ui.actions": "Actions",
     "snap_bi.ui.active": "Active",
     "snap_bi.ui.inactive": "Inactive",
     "snap_bi.ui.sandbox": "Sandbox",

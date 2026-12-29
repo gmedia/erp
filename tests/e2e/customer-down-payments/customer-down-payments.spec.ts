@@ -227,7 +227,7 @@ test.describe('Customer down payments', () => {
             row.getByText('Partially Applied', { exact: true }),
         ).toBeVisible();
         await expect(
-            page.getByTestId('customer-down-payments-create'),
+            page.getByTestId('add-button'),
         ).toHaveCount(0);
 
         await row.getByRole('button', { name: 'Actions' }).click();

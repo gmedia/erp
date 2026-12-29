@@ -84,7 +84,7 @@ Untuk buku extension seperti `IFRS`, saldo target mencakup saldo buku dasar dita
 ## Langkah Cepat
 
 1. Buka `/accounting-books` lalu pastikan baris `STATUTORY` tampil sebagai buku leading yang dilindungi.
-2. Pilih **Add Book**, isi kode `IFRS`, nama, standar `IFRS`, mode `extension`, dan buku dasar `STATUTORY`, lalu simpan.
+2. Pilih **Tambah** pada tab **Buku**, isi kode `IFRS`, nama, standar `IFRS`, mode `extension`, dan buku dasar `STATUTORY`, lalu simpan.
 3. Ulangi untuk buku `TAX` dengan mode `standalone`.
 4. Buka tab **Multi-Book Bridge**, pilih tahun fiskal, buku dasar `STATUTORY`, dan buku target `IFRS`.
 5. Periksa kolom **Base Balance**, **Target Balance**, dan **Delta** untuk menelusuri penyesuaian per akun.

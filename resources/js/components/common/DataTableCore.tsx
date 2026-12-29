@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/table';
 import { CustomTableMeta } from '@/utils/columns';
 import {
+    CellContext,
     ColumnDef,
     SortingState,
     VisibilityState,
@@ -221,7 +222,6 @@ type ActionCellOptions<T> = {
     onDelete?: (item: T) => void;
     extraActionItems?: React.ReactNode[];
     getExtraActionItems?: (item: T) => React.ReactNode[];
-    viewPath?: (item: T) => string;
     canEdit?: (item: T) => boolean;
     canDelete?: (item: T) => boolean;
 };
@@ -238,36 +238,35 @@ function mergeExtraActionItems<T>(
     return [...(staticItems ?? []), ...getItems(item)];
 }
 
-function createActionsCell<T>(options: ActionCellOptions<T>) {
-    const {
-        onView,
-        onEdit,
-        onDelete,
-        extraActionItems,
-        getExtraActionItems,
-        viewPath,
-        canEdit,
-        canDelete,
-    } = options;
+const ActionCellContext = React.createContext<ActionCellOptions<unknown>>({});
 
-    return ({ row }: { row: { original: T } }) => (
-        <GenericActions<T>
-            item={row.original}
+/**
+ * Sel aksi baris. Identitas komponennya harus tetap: bila fungsi sel dibuat ulang
+ * setiap render halaman, React memasang ulang sel itu dan menu yang sedang terbuka
+ * tertutup sendiri (mis. saat query lain selesai). Opsi terbaru dibaca lewat context.
+ */
+function ActionsCell({ row, column }: CellContext<unknown, unknown>) {
+    const options = React.useContext(ActionCellContext);
+    const meta = column.columnDef.meta as CustomTableMeta<unknown> | undefined;
+    const item = row.original;
+    const onView = options.onView ?? meta?.onView;
+    const onEdit = options.onEdit ?? meta?.onEdit;
+    const onDelete = options.onDelete ?? meta?.onDelete;
+    const canEdit = options.canEdit ?? meta?.canEdit;
+    const canDelete = options.canDelete ?? meta?.canDelete;
+
+    return (
+        <GenericActions<unknown>
+            item={item}
             onView={onView}
-            onEdit={
-                onEdit && (canEdit?.(row.original) ?? true) ? onEdit : undefined
-            }
-            onDelete={
-                onDelete && (canDelete?.(row.original) ?? true)
-                    ? onDelete
-                    : undefined
-            }
+            onEdit={(canEdit?.(item) ?? true) ? onEdit : undefined}
+            onDelete={(canDelete?.(item) ?? true) ? onDelete : undefined}
             extraItems={mergeExtraActionItems(
-                row.original,
-                extraActionItems,
-                getExtraActionItems,
+                item,
+                options.extraActionItems,
+                options.getExtraActionItems,
             )}
-            viewUrl={viewPath ? viewPath(row.original) : undefined}
+            viewUrl={meta?.viewPath ? meta.viewPath(item) : undefined}
         />
     );
 }
@@ -425,7 +424,7 @@ export function DataTable<T>({
 
     // Add default search field if no filterFields provided and entityName is given
     const defaultFilterFields = React.useMemo(() => {
-        if (filterFields.length === 0 && entityName) {
+        if (filterFields.length === 0 && entityName && !hideSearch) {
             return [
                 {
                     name: 'search',
@@ -439,7 +438,7 @@ export function DataTable<T>({
             ];
         }
         return filterFields;
-    }, [filterFields, entityName]);
+    }, [filterFields, entityName, hideSearch]);
 
     // Remove unused handleSortingChange and use onSortingChange instead
 
@@ -469,45 +468,32 @@ export function DataTable<T>({
     }, [filters, isFilterModalOpen]);
 
     // Enhance columns with a generic actions column when callbacks are provided
-    const columnsWithActions = React.useMemo(() => {
-        if (
-            !onEdit &&
-            !onDelete &&
-            !onView &&
-            !extraActionItems &&
-            !getExtraActionItems
-        ) {
-            return columns;
-        }
-        return columns.map((col) => {
-            if (col.id === 'actions') {
-                const meta = col.meta as CustomTableMeta<T> | undefined;
-                return {
-                    ...col,
-                    cell: createActionsCell<T>({
-                        onView: onView ?? meta?.onView,
-                        onEdit: onEdit ?? meta?.onEdit,
-                        onDelete: onDelete ?? meta?.onDelete,
-                        extraActionItems,
-                        getExtraActionItems,
-                        viewPath: meta?.viewPath,
-                        canEdit: canEdit ?? meta?.canEdit,
-                        canDelete: canDelete ?? meta?.canDelete,
-                    }),
-                };
-            }
-            return col;
-        });
-    }, [
-        columns,
+    const hasInjectedActions = Boolean(
+        onEdit || onDelete || onView || extraActionItems || getExtraActionItems,
+    );
+    const columnsWithActions = React.useMemo(
+        () =>
+            hasInjectedActions
+                ? columns.map((col) =>
+                      col.id === 'actions'
+                          ? {
+                                ...col,
+                                cell: ActionsCell as ColumnDef<T>['cell'],
+                            }
+                          : col,
+                  )
+                : columns,
+        [columns, hasInjectedActions],
+    );
+    const actionCellOptions = {
+        onView,
         onEdit,
         onDelete,
-        onView,
         canEdit,
         canDelete,
         extraActionItems,
         getExtraActionItems,
-    ]);
+    } as ActionCellOptions<unknown>;
 
     const hasStickyGrandTotal = React.useMemo(() => {
         const columnKey = (column: (typeof columnsWithActions)[number]) => {
@@ -942,7 +928,9 @@ export function DataTable<T>({
                             </TableRow>
                         ))}
                     </TableHeader>
-                    <TableBody>{tableContent}</TableBody>
+                    <ActionCellContext.Provider value={actionCellOptions}>
+                        <TableBody>{tableContent}</TableBody>
+                    </ActionCellContext.Provider>
                     {summaryRow ? (
                         <TableFooter
                             data-testid="report-summary"

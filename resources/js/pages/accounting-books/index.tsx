@@ -1,7 +1,13 @@
 'use client';
 
+import { DataTable } from '@/components/common/DataTableCore';
 import { PageBanner } from '@/components/common/PageBanner';
 import { PageHeader } from '@/components/common/PageHeader';
+import {
+    financeActionsColumn,
+    financeColumn,
+} from '@/components/finance/finance-columns';
+import { useClientPagination } from '@/components/finance/useClientPagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,13 +19,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -48,7 +47,8 @@ import axios from '@/lib/axios';
 import { handleApiError } from '@/utils/errorHandling';
 import { formatCurrency, formatNumber } from '@/utils/formatters';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, MoreHorizontal, Plus } from 'lucide-react';
+import type { ColumnDef } from '@tanstack/react-table';
+import { Loader2 } from 'lucide-react';
 import {
     useEffect,
     useMemo,
@@ -180,6 +180,90 @@ function summaryCard(
             </CardContent>
         </Card>
     );
+}
+
+const noop = () => undefined;
+const isEditableBook = (book: AccountingBook) => book.code !== 'STATUTORY';
+const bookLabel = (key: string, fallback: string) => ({
+    key: `accounting_books.ui.column_${key}`,
+    fallback,
+});
+
+function createBookColumns(t: Translate): ColumnDef<AccountingBook>[] {
+    return [
+        financeColumn<AccountingBook>({
+            id: 'code',
+            label: bookLabel('code', 'Code'),
+            accessorKey: 'code',
+            mobile: 'title',
+            identity: true,
+            cell: (book) => (
+                <span className="flex items-center gap-2">
+                    <span className="font-medium">{book.code}</span>
+                    {isEditableBook(book) ? null : (
+                        <Badge
+                            variant="neutral"
+                            data-testid="accounting-books-protected"
+                        >
+                            {t('accounting_books.ui.protected')}
+                        </Badge>
+                    )}
+                </span>
+            ),
+        }),
+        financeColumn<AccountingBook>({
+            id: 'name',
+            label: bookLabel('name', 'Name'),
+            accessorKey: 'name',
+            mobile: 'subtitle',
+            cell: (book) => book.name,
+        }),
+        financeColumn<AccountingBook>({
+            id: 'standard',
+            label: bookLabel('standard', 'Standard'),
+            accessorKey: 'standard',
+            mobile: 'badge',
+            cell: (book) => (
+                <Badge variant="outline">
+                    {standardLabel(t, book.standard)}
+                </Badge>
+            ),
+        }),
+        financeColumn<AccountingBook>({
+            id: 'ledger_mode',
+            label: bookLabel('ledger_mode', 'Ledger Mode'),
+            accessorKey: 'ledger_mode',
+            mobile: 'badge',
+            cell: (book) => (
+                <Badge variant="outline" className="capitalize">
+                    {ledgerModeLabel(t, book.ledger_mode)}
+                </Badge>
+            ),
+        }),
+        financeColumn<AccountingBook>({
+            id: 'base_book',
+            label: bookLabel('base_book', 'Base Book'),
+            accessorKey: 'base_book_code',
+            mobile: 'detail',
+            cell: (book) => book.base_book_code ?? '—',
+        }),
+        financeColumn<AccountingBook>({
+            id: 'status',
+            label: bookLabel('status', 'Status'),
+            accessorKey: 'is_active',
+            mobile: 'badge',
+            cell: (book) => (
+                <Badge variant={book.is_active ? 'success' : 'secondary'}>
+                    {t(
+                        book.is_active
+                            ? 'accounting_books.ui.active'
+                            : 'accounting_books.ui.inactive',
+                    )}
+                </Badge>
+            ),
+        }),
+        financeActionsColumn<AccountingBook>(),
+    ];
 }
 
 export default function AccountingBooksPage() {
@@ -320,6 +404,8 @@ export default function AccountingBooksPage() {
     });
 
     const books = useMemo(() => booksQuery.data ?? [], [booksQuery.data]);
+    const pagedBooks = useClientPagination(books);
+    const bookColumns = useMemo(() => createBookColumns(t), [t]);
 
     const bookCodeOptions = useMemo(
         () =>
@@ -368,65 +454,6 @@ export default function AccountingBooksPage() {
         saveMutation.mutate({ ulid: editing?.ulid, payload: form });
     };
 
-    const renderBookActions = (book: AccountingBook) => {
-        if (book.code === 'STATUTORY' || (!canEdit && !canDelete)) {
-            return null;
-        }
-
-        return (
-            <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="size-8 text-muted-foreground hover:text-foreground"
-                        aria-label={t('accounting_books.ui.column_actions')}
-                        data-testid={`accounting-books-actions-${book.code}`}
-                    >
-                        <MoreHorizontal className="size-4" />
-                    </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                    {canEdit ? (
-                        <DropdownMenuItem
-                            aria-label={`${t('accounting_books.ui.edit')} ${book.code}`}
-                            onClick={() => openEdit(book)}
-                            data-testid={`accounting-books-edit-${book.code}`}
-                        >
-                            {t('accounting_books.ui.edit')}
-                        </DropdownMenuItem>
-                    ) : null}
-                    {canDelete ? (
-                        <>
-                            {canEdit ? <DropdownMenuSeparator /> : null}
-                            <DropdownMenuItem
-                                variant="destructive"
-                                aria-label={`${t('accounting_books.ui.delete')} ${book.code}`}
-                                onClick={() => setDeleting(book)}
-                                data-testid={`accounting-books-delete-${book.code}`}
-                            >
-                                {t('accounting_books.ui.delete')}
-                            </DropdownMenuItem>
-                        </>
-                    ) : null}
-                </DropdownMenuContent>
-            </DropdownMenu>
-        );
-    };
-
-    let booksStateMessage: string | null = null;
-
-    if (!canView) {
-        booksStateMessage = t('accounting_books.ui.no_permission');
-    } else if (booksQuery.isLoading) {
-        booksStateMessage = t('accounting_books.ui.loading');
-    } else if (booksQuery.isError) {
-        booksStateMessage = t('accounting_books.ui.load_failed');
-    } else if (books.length === 0) {
-        booksStateMessage = t('accounting_books.ui.empty');
-    }
-
     const bridgeRows = bridgeQuery.data?.data ?? [];
     const bridgeSummary = bridgeQuery.data?.summary;
     const hasFiscalYears = (fiscalYearsQuery.data?.length ?? 0) > 0;
@@ -461,19 +488,6 @@ export default function AccountingBooksPage() {
                     <PageHeader
                         title={title}
                         description={t('accounting_books.ui.description')}
-                        actions={
-                            canCreate ? (
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    onClick={openCreate}
-                                    data-testid="accounting-books-add"
-                                >
-                                    <Plus className="mr-2 h-4 w-4" />
-                                    {t('accounting_books.ui.add_book')}
-                                </Button>
-                            ) : undefined
-                        }
                     />
 
                     {!canView ? (
@@ -509,300 +523,36 @@ export default function AccountingBooksPage() {
                                 value="books"
                                 className="min-w-0 space-y-3"
                             >
-                                {isMobile ? (
-                                    <Card className="min-w-0 overflow-hidden md:hidden">
-                                        <CardContent className="min-w-0 p-0">
-                                            <div
-                                                className="space-y-2 p-2"
-                                                data-testid="accounting-books-table"
-                                            >
-                                                {booksStateMessage !== null ? (
-                                                    <p className="rounded-lg bg-card p-6 text-center text-sm text-muted-foreground">
-                                                        {booksStateMessage}
-                                                    </p>
-                                                ) : (
-                                                    <table className="block w-full">
-                                                        <thead className="sr-only">
-                                                            <tr>
-                                                                <th scope="col">
-                                                                    {t(
-                                                                        'accounting_books.ui.column_code',
-                                                                    )}
-                                                                </th>
-                                                                <th scope="col">
-                                                                    {t(
-                                                                        'accounting_books.ui.column_name',
-                                                                    )}
-                                                                </th>
-                                                                <th scope="col">
-                                                                    {t(
-                                                                        'accounting_books.ui.column_standard',
-                                                                    )}
-                                                                </th>
-                                                                <th scope="col">
-                                                                    {t(
-                                                                        'accounting_books.ui.column_ledger_mode',
-                                                                    )}
-                                                                </th>
-                                                                <th scope="col">
-                                                                    {t(
-                                                                        'accounting_books.ui.column_base_book',
-                                                                    )}
-                                                                </th>
-                                                                <th scope="col">
-                                                                    {t(
-                                                                        'accounting_books.ui.column_status',
-                                                                    )}
-                                                                </th>
-                                                                <th scope="col">
-                                                                    {t(
-                                                                        'accounting_books.ui.column_actions',
-                                                                    )}
-                                                                </th>
-                                                            </tr>
-                                                        </thead>
-                                                        <tbody className="block space-y-2">
-                                                            {books.map(
-                                                                (book) => (
-                                                                    <tr
-                                                                        key={
-                                                                            book.ulid
-                                                                        }
-                                                                        data-testid="accounting-books-row"
-                                                                        className="block min-w-0 rounded-xl bg-card p-3"
-                                                                    >
-                                                                        <td
-                                                                            colSpan={
-                                                                                7
-                                                                            }
-                                                                            className="block p-0"
-                                                                        >
-                                                                            <div className="flex items-start justify-between gap-2">
-                                                                                <div className="min-w-0 space-y-0.5">
-                                                                                    <p className="font-medium tabular-nums">
-                                                                                        {
-                                                                                            book.code
-                                                                                        }
-                                                                                    </p>
-                                                                                    <p
-                                                                                        className="truncate text-sm"
-                                                                                        title={
-                                                                                            book.name
-                                                                                        }
-                                                                                    >
-                                                                                        {
-                                                                                            book.name
-                                                                                        }
-                                                                                    </p>
-                                                                                </div>
-                                                                                <Badge
-                                                                                    variant={
-                                                                                        book.is_active
-                                                                                            ? 'success'
-                                                                                            : 'secondary'
-                                                                                    }
-                                                                                >
-                                                                                    {book.is_active
-                                                                                        ? t(
-                                                                                              'accounting_books.ui.active',
-                                                                                          )
-                                                                                        : t(
-                                                                                              'accounting_books.ui.inactive',
-                                                                                          )}
-                                                                                </Badge>
-                                                                            </div>
-                                                                            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                                                                                <Badge variant="outline">
-                                                                                    {standardLabel(
-                                                                                        t,
-                                                                                        book.standard,
-                                                                                    )}
-                                                                                </Badge>
-                                                                                <Badge
-                                                                                    variant="outline"
-                                                                                    className="capitalize"
-                                                                                >
-                                                                                    {ledgerModeLabel(
-                                                                                        t,
-                                                                                        book.ledger_mode,
-                                                                                    )}
-                                                                                </Badge>
-                                                                                <Badge
-                                                                                    variant="neutral"
-                                                                                    className="tabular-nums"
-                                                                                >
-                                                                                    {t(
-                                                                                        'accounting_books.ui.column_base_book',
-                                                                                    )}
-
-                                                                                    :{' '}
-                                                                                    {book.base_book_code ??
-                                                                                        '—'}
-                                                                                </Badge>
-                                                                            </div>
-                                                                            <div className="mt-2 flex items-center justify-between gap-2">
-                                                                                {book.code ===
-                                                                                'STATUTORY' ? (
-                                                                                    <Badge
-                                                                                        variant="neutral"
-                                                                                        data-testid="accounting-books-protected"
-                                                                                    >
-                                                                                        {t(
-                                                                                            'accounting_books.ui.protected',
-                                                                                        )}
-                                                                                    </Badge>
-                                                                                ) : (
-                                                                                    <span />
-                                                                                )}
-                                                                                {renderBookActions(
-                                                                                    book,
-                                                                                )}
-                                                                            </div>
-                                                                        </td>
-                                                                    </tr>
-                                                                ),
-                                                            )}
-                                                        </tbody>
-                                                    </table>
-                                                )}
-                                            </div>
-                                        </CardContent>
-                                    </Card>
-                                ) : (
-                                    <Card className="hidden min-w-0 overflow-hidden md:block">
-                                        <CardContent className="min-w-0 p-0">
-                                            <Table data-testid="accounting-books-table">
-                                                <TableHeader>
-                                                    <TableRow>
-                                                        <TableHead>
-                                                            {t(
-                                                                'accounting_books.ui.column_code',
-                                                            )}
-                                                        </TableHead>
-                                                        <TableHead>
-                                                            {t(
-                                                                'accounting_books.ui.column_name',
-                                                            )}
-                                                        </TableHead>
-                                                        <TableHead>
-                                                            {t(
-                                                                'accounting_books.ui.column_standard',
-                                                            )}
-                                                        </TableHead>
-                                                        <TableHead>
-                                                            {t(
-                                                                'accounting_books.ui.column_ledger_mode',
-                                                            )}
-                                                        </TableHead>
-                                                        <TableHead>
-                                                            {t(
-                                                                'accounting_books.ui.column_base_book',
-                                                            )}
-                                                        </TableHead>
-                                                        <TableHead>
-                                                            {t(
-                                                                'accounting_books.ui.column_status',
-                                                            )}
-                                                        </TableHead>
-                                                        <TableHead className="text-right">
-                                                            {t(
-                                                                'accounting_books.ui.column_actions',
-                                                            )}
-                                                        </TableHead>
-                                                    </TableRow>
-                                                </TableHeader>
-                                                <TableBody>
-                                                    {booksStateMessage !==
-                                                    null ? (
-                                                        <TableRow>
-                                                            <TableCell
-                                                                colSpan={7}
-                                                                className="py-8 text-center text-sm text-muted-foreground"
-                                                            >
-                                                                {
-                                                                    booksStateMessage
-                                                                }
-                                                            </TableCell>
-                                                        </TableRow>
-                                                    ) : (
-                                                        books.map((book) => (
-                                                            <TableRow
-                                                                key={book.ulid}
-                                                                data-testid="accounting-books-row"
-                                                            >
-                                                                <TableCell className="font-medium tabular-nums">
-                                                                    {book.code}
-                                                                </TableCell>
-                                                                <TableCell>
-                                                                    {book.name}
-                                                                </TableCell>
-                                                                <TableCell>
-                                                                    <Badge variant="outline">
-                                                                        {standardLabel(
-                                                                            t,
-                                                                            book.standard,
-                                                                        )}
-                                                                    </Badge>
-                                                                </TableCell>
-                                                                <TableCell>
-                                                                    <Badge
-                                                                        variant="outline"
-                                                                        className="capitalize"
-                                                                    >
-                                                                        {ledgerModeLabel(
-                                                                            t,
-                                                                            book.ledger_mode,
-                                                                        )}
-                                                                    </Badge>
-                                                                </TableCell>
-                                                                <TableCell className="tabular-nums">
-                                                                    {book.base_book_code ??
-                                                                        '—'}
-                                                                </TableCell>
-                                                                <TableCell>
-                                                                    <Badge
-                                                                        variant={
-                                                                            book.is_active
-                                                                                ? 'success'
-                                                                                : 'secondary'
-                                                                        }
-                                                                    >
-                                                                        {book.is_active
-                                                                            ? t(
-                                                                                  'accounting_books.ui.active',
-                                                                              )
-                                                                            : t(
-                                                                                  'accounting_books.ui.inactive',
-                                                                              )}
-                                                                    </Badge>
-                                                                </TableCell>
-                                                                <TableCell className="text-right">
-                                                                    {book.code ===
-                                                                    'STATUTORY' ? (
-                                                                        <Badge
-                                                                            variant="neutral"
-                                                                            data-testid="accounting-books-protected"
-                                                                        >
-                                                                            {t(
-                                                                                'accounting_books.ui.protected',
-                                                                            )}
-                                                                        </Badge>
-                                                                    ) : (
-                                                                        <div className="flex justify-end">
-                                                                            {renderBookActions(
-                                                                                book,
-                                                                            )}
-                                                                        </div>
-                                                                    )}
-                                                                </TableCell>
-                                                            </TableRow>
-                                                        ))
-                                                    )}
-                                                </TableBody>
-                                            </Table>
-                                        </CardContent>
-                                    </Card>
-                                )}
+                                <div data-testid="accounting-books-table">
+                                    <DataTable<AccountingBook>
+                                        columns={bookColumns}
+                                        data={pagedBooks.pageRows}
+                                        pagination={pagedBooks.pagination}
+                                        onPageChange={pagedBooks.setPage}
+                                        onPageSizeChange={
+                                            pagedBooks.onPageSizeChange
+                                        }
+                                        onSearchChange={noop}
+                                        onFilterChange={noop}
+                                        onResetFilters={noop}
+                                        hideSearch
+                                        onAdd={
+                                            canCreate ? openCreate : undefined
+                                        }
+                                        onEdit={canEdit ? openEdit : undefined}
+                                        onDelete={
+                                            canDelete ? setDeleting : undefined
+                                        }
+                                        canEdit={isEditableBook}
+                                        canDelete={isEditableBook}
+                                        isLoading={booksQuery.isLoading}
+                                        emptyState={t(
+                                            booksQuery.isError
+                                                ? 'accounting_books.ui.load_failed'
+                                                : 'accounting_books.ui.empty',
+                                        )}
+                                    />
+                                </div>
                                 <p className="text-xs text-muted-foreground">
                                     {t('accounting_books.ui.protected_hint')}
                                 </p>

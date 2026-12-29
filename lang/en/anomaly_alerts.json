@@ -25,7 +25,6 @@
     "anomaly_alert.ui.filter.all_statuses": "All statuses",
     "anomaly_alert.ui.filter.all_severities": "All severities",
     "anomaly_alert.ui.filter.all_rules": "All rules",
-    "anomaly_alert.ui.filter.reset": "Reset filters",
     "anomaly_alert.ui.lookback_label": "Lookback days",
     "anomaly_alert.ui.scan_button": "Run Scan",
     "anomaly_alert.ui.scanning": "Scanning...",

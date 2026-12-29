@@ -5,8 +5,10 @@ import {
     StatusActionDialog,
     type StatusActionConfig,
 } from '@/components/common/StatusActionDialog';
-import { FinanceListPage } from '@/components/finance/FinanceListPage';
-import { type FinanceDateFilter } from '@/components/finance/FinanceListToolbar';
+import {
+    FinanceListPage,
+    type FinanceDateFilter,
+} from '@/components/finance/FinanceListPage';
 import { useFinanceList } from '@/components/finance/useFinanceList';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { useTranslation } from '@/contexts/i18n-context';
@@ -39,14 +41,10 @@ const DATE_FILTERS: readonly FinanceDateFilter[] = [
     {
         key: 'dpDateFrom',
         labelKey: 'date_from',
-        testIdSuffix: 'date-from',
-        widthClass: 'w-[12rem]',
     },
     {
         key: 'dpDateTo',
         labelKey: 'date_to',
-        testIdSuffix: 'date-to',
-        widthClass: 'w-[12rem]',
     },
 ];
 
@@ -191,7 +189,6 @@ export default function CustomerDownPaymentsPage() {
         <>
             <FinanceListPage<CustomerDownPayment>
                 i18nPrefix="page.customer_down_payments"
-                testIdPrefix="customer-down-payments"
                 breadcrumbHref="/customer-down-payments"
                 breadcrumbGroupKey="menu.accounts_receivable"
                 list={list}
@@ -200,7 +197,6 @@ export default function CustomerDownPaymentsPage() {
                 statuses={CUSTOMER_DOWN_PAYMENT_STATUSES}
                 dateFilters={DATE_FILTERS}
                 showDirectionFilter={false}
-                hideCreateWhenForbidden
                 canCreate={canCreate}
                 onCreate={() => {
                     setEditItem(null);

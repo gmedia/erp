@@ -98,7 +98,7 @@ async function createConnectionViaUi(
     webhookSecret: string,
     accountLabel: string,
 ): Promise<CreatedConnection> {
-    await page.getByTestId('snap-bi-add').click();
+    await page.getByTestId('add-button').click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
 
@@ -130,7 +130,7 @@ async function createConnectionViaUi(
 
 function visibleRow(page: Page, name: string) {
     return page
-        .locator('[data-testid="snap-bi-row"]:visible')
+        .locator('tbody tr:visible, [data-testid="mobile-card"]:visible')
         .filter({ hasText: name })
         .first();
 }

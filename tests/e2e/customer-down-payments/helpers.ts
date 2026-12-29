@@ -56,7 +56,8 @@ export async function searchDownPayments(
         );
     });
 
-    await page.getByTestId('customer-down-payments-search').fill(term);
+    await page.getByTestId('search-input').fill(term);
+    await page.getByTestId('search-input').press('Enter');
     await expectResponseOk(await loaded);
 }
 
@@ -79,7 +80,7 @@ export async function createDownPaymentViaUi(
     context: CustomerDownPaymentContext,
     options: { amount: number; reference?: string; notes?: string },
 ): Promise<DownPaymentRecord> {
-    await page.getByTestId('customer-down-payments-create').click();
+    await page.getByTestId('add-button').click();
     const dialog = page.getByRole('dialog', {
         name: 'Create Customer Down Payment',
     });

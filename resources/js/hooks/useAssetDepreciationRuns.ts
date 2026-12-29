@@ -51,8 +51,15 @@ export function useAssetDepreciationRuns() {
         setPagination({ page: 1, per_page });
     };
 
-    const handleFilterChange = (key: string, value: string | undefined) => {
-        setFilters((prev) => ({ ...prev, [key]: value }));
+    const applyFilters = (
+        next: Record<string, string | number | undefined>,
+    ) => {
+        setFilters({
+            fiscal_year_id: next.fiscal_year_id
+                ? String(next.fiscal_year_id)
+                : undefined,
+            status: next.status ? String(next.status) : undefined,
+        });
         setPagination((prev) => ({ ...prev, page: 1 }));
     };
 
@@ -158,7 +165,7 @@ export function useAssetDepreciationRuns() {
         isVoiding,
         setPage,
         setPerPage,
-        handleFilterChange,
+        applyFilters,
         calculateDepreciation,
         postToJournal,
         voidRun,

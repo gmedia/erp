@@ -341,7 +341,7 @@ total, jumlah yang sudah dipakai, sisa, dan status, dengan pencarian serta filte
 
 ### Membuat dan mengonfirmasi
 
-1. Buka menu **Uang Muka Pelanggan** → klik **Buat Uang Muka**.
+1. Buka menu **Uang Muka Pelanggan** → klik **Tambah**.
 2. Isi pelanggan, cabang, tanggal uang muka, metode pembayaran, akun bank, mata uang, dan **nilai
    bersih sebelum PPN**. Untuk mata uang asing, isi kurs atau biarkan kosong agar sistem memakai
    kurs komersial yang berlaku pada tanggal dokumen.
@@ -553,7 +553,7 @@ Pipeline memungkinkan:
 
 **J:** Buka menu **Penerimaan Piutang**, klik **Tambah**. Isi bagian utama: pilih Pelanggan, Cabang, Tahun Fiskal, Tanggal Penerimaan, Metode Pembayaran, Akun Bank, dan Jumlah Total sesuai jumlah yang diterima. Kemudian klik **Tambah Alokasi** untuk setiap faktur yang dilunasi. Pilih Faktur Pelanggan yang sesuai, masukkan Nominal Alokasi (tidak boleh melebihi sisa amount_due faktur tersebut), dan klik Simpan. Ulangi untuk setiap faktur yang termasuk dalam pembayaran tersebut. Pastikan total seluruh alokasi tidak melebihi Jumlah Total di bagian utama. Setelah semua alokasi ditambahkan, klik Simpan pada formulir utama. Sistem otomatis membuat nomor penerimaan (format RCV-YYYY-XXXXXX) dan memperbarui status faktur terkait.
 
-Bila pelanggan membayar **sebelum** faktur terbit (uang muka), jangan catat sebagai Penerimaan Piutang. Buka menu **Uang Muka Pelanggan** → klik **Buat Uang Muka** (lihat bagian Uang Muka Pelanggan).
+Bila pelanggan membayar **sebelum** faktur terbit (uang muka), jangan catat sebagai Penerimaan Piutang. Buka menu **Uang Muka Pelanggan** → klik **Tambah** (lihat bagian Uang Muka Pelanggan).
 
 **Q:** Apa perbedaan status Penerimaan "Draf", "Dikonfirmasi", dan "Dibatalkan"? Kapan masing-masing digunakan?
 

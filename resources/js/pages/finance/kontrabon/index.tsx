@@ -1,8 +1,10 @@
 'use client';
 
 import { StatusActionDialog } from '@/components/common/StatusActionDialog';
-import { FinanceListPage } from '@/components/finance/FinanceListPage';
-import { type FinanceDateFilter } from '@/components/finance/FinanceListToolbar';
+import {
+    FinanceListPage,
+    type FinanceDateFilter,
+} from '@/components/finance/FinanceListPage';
 import { useFinanceList } from '@/components/finance/useFinanceList';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { useTranslation } from '@/contexts/i18n-context';
@@ -33,14 +35,10 @@ const DATE_FILTERS: readonly FinanceDateFilter[] = [
     {
         key: 'dateFrom',
         labelKey: 'date_from',
-        testIdSuffix: 'date-from',
-        widthClass: 'w-[12rem]',
     },
     {
         key: 'dateTo',
         labelKey: 'date_to',
-        testIdSuffix: 'date-to',
-        widthClass: 'w-[12rem]',
     },
 ];
 
@@ -144,7 +142,6 @@ export default function KontrabonPage() {
         <>
             <FinanceListPage<Kontrabon>
                 i18nPrefix="page.kontrabon"
-                testIdPrefix="kontrabon"
                 breadcrumbHref="/finance/kontrabon"
                 list={list}
                 columns={columns}

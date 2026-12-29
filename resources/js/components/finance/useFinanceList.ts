@@ -71,13 +71,17 @@ export function useFinanceList<T>({
     });
 
     const meta = query.data?.meta;
+    const page = meta?.current_page ?? table.page;
+    const perPage = meta?.per_page ?? table.perPage;
+    const total = meta?.total ?? 0;
     const pagination = {
-        page: meta?.current_page ?? table.page,
-        per_page: meta?.per_page ?? table.perPage,
-        total: meta?.total ?? 0,
+        page,
+        per_page: perPage,
+        total,
         last_page: meta?.last_page ?? 1,
-        from: meta?.from ?? 0,
-        to: meta?.to ?? 0,
+        // Sebagian API daftar tidak mengirim `from`/`to`.
+        from: meta?.from ?? (total === 0 ? 0 : (page - 1) * perPage + 1),
+        to: meta?.to ?? Math.min(page * perPage, total),
     };
 
     return {
@@ -86,8 +90,16 @@ export function useFinanceList<T>({
         filters,
         pagination,
         rows: query.data?.data ?? [],
-        setFilter: (key: string, value: string) => {
-            setFilters((previous) => ({ ...previous, [key]: value }));
+        /** Terapkan isi modal Filter sekaligus; kunci yang tidak dikirim dikosongkan. */
+        applyFilters: (next: Record<string, string | number | undefined>) => {
+            setFilters(
+                Object.fromEntries(
+                    Object.keys(params).map((key) => [
+                        key,
+                        String(next[key] ?? ''),
+                    ]),
+                ),
+            );
             table.setPage(1);
         },
         reset: () => {

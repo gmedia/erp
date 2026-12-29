@@ -276,10 +276,10 @@ test.describe('Issue #750: Jurnal Posting sebagai kartu di ponsel', () => {
         const headers = await page.getByRole('columnheader').allInnerTexts();
         expect(headers).toEqual(
             expect.arrayContaining([
-                'Journal',
-                'Lines',
+                'Jurnal',
+                'Baris',
                 'Debit',
-                'Credit',
+                'Kredit',
                 'Status',
             ]),
         );

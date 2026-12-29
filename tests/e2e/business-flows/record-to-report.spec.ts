@@ -56,6 +56,7 @@ test.describe('Record-to-report: jurnal manual sampai laporan keuangan', () => {
         await page.waitForLoadState('networkidle');
         const searchInput = page.getByPlaceholder(/Search journals\.\.\./i);
         await searchInput.fill(description);
+        await searchInput.press('Enter');
         await page.waitForLoadState('networkidle');
 
         const row = page.locator('tr').filter({ hasText: description });
