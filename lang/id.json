@@ -5507,6 +5507,7 @@
             "column_entry_number": "No. Jurnal",
             "column_description": "Deskripsi",
             "column_reference": "Referensi",
+            "column_credit": "Kredit",
             "column_running_balance": "Saldo Berjalan"
         },
         "financial_dashboard": {

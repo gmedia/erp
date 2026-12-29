@@ -5507,6 +5507,7 @@
             "column_entry_number": "Entry Number",
             "column_description": "Description",
             "column_reference": "Reference",
+            "column_credit": "Credit",
             "column_running_balance": "Running Balance"
         },
         "financial_dashboard": {

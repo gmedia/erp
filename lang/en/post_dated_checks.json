@@ -20,6 +20,8 @@
     "page.post_dated_checks.status": "Status",
     "page.post_dated_checks.all_statuses": "All statuses",
     "page.post_dated_checks.maturity_date": "Maturity Date",
+    "page.post_dated_checks.reset_filters": "Reset filters",
+    "page.post_dated_checks.create": "Receive / Issue Giro",
     "page.post_dated_checks.direction.receivable": "Receivable (AR)",
     "page.post_dated_checks.direction.payable": "Payable (AP)",
     "page.post_dated_checks.status.received": "Received",

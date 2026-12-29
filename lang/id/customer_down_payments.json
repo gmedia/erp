@@ -27,6 +27,8 @@
     "page.customer_down_payments.all_statuses": "Semua status",
     "page.customer_down_payments.date_from": "Tanggal Dari",
     "page.customer_down_payments.date_to": "Tanggal Sampai",
+    "page.customer_down_payments.reset_filters": "Reset filter",
+    "page.customer_down_payments.create": "Buat Uang Muka",
     "page.customer_down_payments.empty": "Belum ada uang muka pelanggan.",
     "page.customer_down_payments.load_error": "Gagal memuat uang muka pelanggan.",
     "page.customer_down_payments.column.dp_number": "No. Uang Muka",
