@@ -488,7 +488,7 @@ function LlmChatPanel({
             className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden"
             data-testid="assistant-llm-panel"
         >
-            <div className="flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            <div className="flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground md:min-h-8">
                 <span className="min-w-0">{t('assistant.quota.label')}</span>
                 <QuotaBadge status={status} quotaExceeded={quotaExceeded} />
             </div>

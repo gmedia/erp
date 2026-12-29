@@ -35,6 +35,7 @@ import {
     getAssistantStatus,
     listAssistantConversations,
 } from '@/lib/assistant-api';
+import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types';
 import {
     formatCurrency,
@@ -120,8 +121,6 @@ export default function AssistantPage() {
         canAdmin &&
         typeof queuedOverdueCount === 'number' &&
         queuedOverdueCount > 0;
-    const showRemainingBudget =
-        status !== null && status.quota.daily_budget_units > 0;
 
     if (!canUse) {
         return (
@@ -176,29 +175,14 @@ export default function AssistantPage() {
                 </title>
             </Helmet>
 
-            <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 max-md:h-[calc(100dvh_-_4rem_-_var(--safe-area-top))] max-md:min-h-[22rem] max-md:flex-none max-md:gap-2 max-md:overflow-hidden max-md:p-2 md:p-6">
+            <div className="flex h-[calc(100dvh_-_5rem_-_var(--safe-area-top))] min-h-[32rem] min-w-0 flex-none flex-col gap-4 overflow-hidden p-4 max-md:h-[calc(100dvh_-_4rem_-_var(--safe-area-top))] max-md:min-h-[22rem] max-md:gap-2 max-md:p-2">
                 <div className="flex shrink-0 flex-col gap-1">
-                    <h1 className="text-xl font-semibold text-foreground max-md:text-lg">
+                    <h1 className="text-2xl font-semibold tracking-tight text-foreground max-md:text-lg">
                         {t('assistant.page.title')}
                     </h1>
                     <p className="text-sm text-muted-foreground max-md:hidden">
                         {t('assistant.page.description')}
                     </p>
-                    {showRemainingBudget && status !== null && (
-                        <p
-                            className="text-xs text-muted-foreground"
-                            data-testid="assistant-remaining-tokens"
-                        >
-                            {t('assistant.status.remaining_tokens', {
-                                remaining: formatNumber(
-                                    status.quota.remaining ?? 0,
-                                ),
-                                total: formatNumber(
-                                    status.quota.daily_budget_units,
-                                ),
-                            })}
-                        </p>
-                    )}
                 </div>
 
                 {statusError && (
@@ -294,9 +278,9 @@ export default function AssistantPage() {
                                     </Button>
                                 </div>
 
-                                <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 max-md:grid-rows-[minmax(0,1fr)] md:grid-cols-[18rem_1fr]">
-                                    <Card className="hidden min-h-0 flex-col md:flex">
-                                        <CardHeader className="shrink-0 flex-row items-center justify-between gap-2 space-y-0">
+                                <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 max-md:grid-rows-[minmax(0,1fr)] md:grid-cols-[18rem_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)]">
+                                    <Card className="hidden min-h-0 min-w-0 flex-col gap-3 overflow-hidden py-3 md:flex">
+                                        <CardHeader className="shrink-0 flex-row items-center justify-between gap-2 pr-3 pl-4">
                                             <CardTitle className="text-sm">
                                                 {t('assistant.page.history')}
                                             </CardTitle>
@@ -312,20 +296,20 @@ export default function AssistantPage() {
                                                 {t('assistant.page.new')}
                                             </Button>
                                         </CardHeader>
-                                        <CardContent className="flex min-h-0 flex-1 flex-col p-0">
+                                        <CardContent className="flex min-h-0 min-w-0 flex-1 flex-col p-0">
                                             <ConversationList
                                                 conversations={conversations}
                                                 activeUlid={activeUlid}
                                                 listError={listError}
                                                 onSelect={setActiveUlid}
                                                 onDelete={setPendingDelete}
-                                                scrollClassName="max-h-[60vh] min-h-0 flex-1 md:max-h-full"
+                                                scrollClassName="min-h-0 flex-1"
                                             />
                                         </CardContent>
                                     </Card>
 
-                                    <Card className="flex min-h-0 min-w-0 flex-col overflow-hidden max-md:gap-0 max-md:py-0">
-                                        <CardContent className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-4 max-md:gap-2 max-md:p-3">
+                                    <Card className="flex min-h-0 min-w-0 flex-col gap-0 overflow-hidden py-0">
+                                        <CardContent className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-4 pt-3 pb-4 max-md:gap-2 max-md:p-3">
                                             <AssistantChatPanel
                                                 status={status}
                                                 conversationUlid={activeUlid}
@@ -645,35 +629,43 @@ function ConversationList({
                     {listError}
                 </p>
             )}
-            <ScrollArea className={scrollClassName}>
+            {/* Radix membungkus isi dengan `display: table`, sehingga judul panjang melebarkan baris dan mendorong
+                tombol hapus keluar panel; `block` mengembalikan lebar baris ke lebar panel. */}
+            <ScrollArea
+                className={cn(
+                    '[&_[data-slot=scroll-area-viewport]>div]:!block',
+                    scrollClassName,
+                )}
+            >
                 {conversations.length === 0 ? (
                     <p className="px-4 py-6 text-sm text-muted-foreground">
                         {t('assistant.page.no_history')}
                     </p>
                 ) : (
                     <ul
-                        className="flex flex-col divide-y divide-border"
+                        className="flex flex-col gap-0.5 pr-3 pb-2 pl-2 max-md:pt-2"
                         data-testid="assistant-conversation-list"
                     >
                         {conversations.map((conversation) => (
                             <li
                                 key={conversation.ulid}
-                                className="flex items-center gap-2 px-3 py-2"
+                                className={cn(
+                                    'flex min-w-0 items-center gap-1 rounded-lg pr-1 transition-colors',
+                                    activeUlid === conversation.ulid
+                                        ? 'bg-background shadow-xs dark:bg-accent'
+                                        : 'hover:bg-accent',
+                                )}
                             >
                                 <Button
                                     type="button"
-                                    variant={
-                                        activeUlid === conversation.ulid
-                                            ? 'secondary'
-                                            : 'ghost'
-                                    }
+                                    variant="ghost"
                                     onClick={() => onSelect(conversation.ulid)}
                                     aria-current={
                                         activeUlid === conversation.ulid
                                             ? 'true'
                                             : undefined
                                     }
-                                    className="h-auto min-h-11 min-w-0 flex-1 flex-col items-start gap-0 px-2 py-1 text-left whitespace-normal"
+                                    className="h-auto min-h-11 min-w-0 flex-1 flex-col items-start gap-0.5 rounded-lg px-2 py-2 text-left whitespace-normal hover:bg-transparent"
                                 >
                                     <span className="block w-full min-w-0 flex-1 truncate text-sm font-medium text-foreground">
                                         {conversation.title ??
@@ -693,7 +685,7 @@ function ConversationList({
                                     type="button"
                                     variant="ghost"
                                     size="icon"
-                                    className="shrink-0 max-md:h-11 max-md:w-11"
+                                    className="shrink-0 text-muted-foreground hover:text-destructive-foreground max-md:h-11 max-md:w-11"
                                     aria-label={t('assistant.page.delete')}
                                     onClick={() => onDelete(conversation)}
                                 >
