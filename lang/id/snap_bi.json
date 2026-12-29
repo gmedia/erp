@@ -22,6 +22,8 @@
     "snap_bi.ui.column_mode": "Mode Masuk",
     "snap_bi.ui.column_status": "Status",
     "snap_bi.ui.column_last_synced": "Sinkron Terakhir",
+    "snap_bi.ui.column_actions": "Aksi",
+    "snap_bi.ui.actions": "Aksi",
     "snap_bi.ui.active": "Aktif",
     "snap_bi.ui.inactive": "Nonaktif",
     "snap_bi.ui.sandbox": "Sandbox",

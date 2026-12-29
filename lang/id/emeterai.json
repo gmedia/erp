@@ -17,6 +17,7 @@
     "emeterai.ui.tab.ledger": "Meterai Dokumen",
     "emeterai.ui.tab.eligible": "Dokumen Memenuhi Syarat",
     "emeterai.ui.tab.config": "Konfigurasi Konektor",
+    "emeterai.ui.new_stamp": "Meterai Baru",
     "emeterai.ui.refresh": "Muat Ulang",
     "emeterai.ui.loading": "Memuat data e-Meterai...",
     "emeterai.ui.load_error": "Gagal memuat data e-Meterai.",

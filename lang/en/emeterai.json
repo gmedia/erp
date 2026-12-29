@@ -17,6 +17,7 @@
     "emeterai.ui.tab.ledger": "Document Stamps",
     "emeterai.ui.tab.eligible": "Eligible Documents",
     "emeterai.ui.tab.config": "Connector Configuration",
+    "emeterai.ui.new_stamp": "New Stamp",
     "emeterai.ui.refresh": "Refresh",
     "emeterai.ui.loading": "Loading e-Meterai data...",
     "emeterai.ui.load_error": "Failed to load e-Meterai data.",

@@ -65,3 +65,35 @@ test('__() resolves a modular key from its module file in both locales', functio
 
     App::setLocale($locale);
 });
+
+test('translation keys read by installed Android apps stay available', function () {
+    // APK membawa bundel web lama tetapi mengambil terjemahan dari server. Kunci ini tidak dipakai web terbaru,
+    // tetapi masih dibaca APK versionCode 33 ke bawah; tanpa kunci ini tombolnya menampilkan kode mentah.
+    $keys = [
+        'accounting_books.ui.add_book',
+        'accounting_books.ui.column_actions',
+        'accounting_books.ui.delete',
+        'accounting_books.ui.edit',
+        'anomaly_alert.ui.filter.reset',
+        'assistant.status.remaining_tokens',
+        'emeterai.ui.new_stamp',
+        'leases.ui.action.actions',
+        'leases.ui.column.actions',
+        'leases.ui.filter.reset',
+        'leases.ui.loading',
+        'leases.ui.new_contract',
+        'page.customer_down_payments.create',
+        'page.customer_down_payments.reset_filters',
+        'page.kontrabon.create',
+        'page.kontrabon.reset_filters',
+        'page.post_dated_checks.create',
+        'page.post_dated_checks.reset_filters',
+        'snap_bi.ui.actions',
+        'snap_bi.ui.column_actions',
+    ];
+
+    foreach (['en', 'id'] as $locale) {
+        expect(array_diff($keys, array_keys(translationsAll($locale))))->toBe([], "locale [{$locale}]");
+        expect(data_get(translationsAll($locale), 'page.general_ledger.column_credit'))->toBeString();
+    }
+});
