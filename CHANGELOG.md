@@ -7,6 +7,28 @@ Semua perubahan penting pada produk ERP ini dicatat di berkas ini. Format mengik
 
 ## [Unreleased]
 
+## [3.9.8] - 2026-12-29
+
+Rilis patch `v3.9.8` memuat `4` PR sejak `v3.9.7`: penutupan `9` advisory keamanan pada `5` paket PHP, tampilan ponsel halaman Sewa, dan pembaruan pustaka npm serta Capacitor.
+
+**`0` migrasi baru** (`398` tetap), tanpa tabel, izin, menu, rute API, variabel lingkungan, atau seeder wajib baru. Upgrade disarankan untuk semua instalasi. Bundel web dan pustaka Android berubah, sehingga pengguna Android memerlukan APK `versionCode 33`; APK `29`–`32` tetap kompatibel. Rollback ke image `v3.9.7` aman sebagai rollback image saja, tetapi membuka kembali celah yang ditutup. Ikuti [docs/upgrade/v3.9.7-to-v3.9.8.md](./docs/upgrade/v3.9.7-to-v3.9.8.md). Issue rilis: [#2226](https://github.com/gmedia/erp/issues/2226).
+
+Baseline empiris `main @ 0dfd4d880` (`4` commit squash, `8` berkas, `+994 / -630` sejak tag `v3.9.7` sebelum perubahan versi rilis): `41` berkas unit test frontend (`+1`; `373` test lulus). Jumlah migrasi, model, controller, rute, seeder, factory, halaman, panduan, berkas test Pest, dan spec Playwright tidak berubah.
+
+### Security
+
+- **Tiga paket PHP dengan advisory tinggi atau sedang** ([#2225](https://github.com/gmedia/erp/pull/2225), issue [#2224](https://github.com/gmedia/erp/issues/2224)): `egulias/email-validator` 4.0.7, `masterminds/html5` 2.15.1, dan `league/commonmark` 2.12.1.
+- **Pembaruan Composer** ([#2188](https://github.com/gmedia/erp/pull/2188)): `nesbot/carbon` 3.17.0 dan `nette/utils` 4.1.7 menutup tiga advisory lain; `laravel/framework` naik ke 12.78.0.
+
+### Changed
+
+- **Jadwal dan jurnal Sewa nyaman dibaca di ponsel** ([#2223](https://github.com/gmedia/erp/pull/2223), issue [#2222](https://github.com/gmedia/erp/issues/2222)): tab Jadwal di `/leases` menjadi daftar periode yang bisa dibuka dan tab Jurnal menjadi kartu. Tabel desktop tidak berubah.
+- **31 paket npm** ([#2189](https://github.com/gmedia/erp/pull/2189)): termasuk Capacitor 8.7.2, axios 1.23.0, dan react-hook-form 7.94.0.
+
+### Tests
+
+- Unit test baru `tests/frontend-unit/lease-display.test.mjs`, dan `tests/e2e/leases/leases.spec.ts` kini memeriksa tampilan ponsel.
+
 ## [3.9.7] - 2026-12-29
 
 Rilis patch `v3.9.7` memuat `4` PR sejak `v3.9.6`: pesan kegagalan Asisten AI yang spesifik, kotak pesan Asisten yang baru, serta tampilan kartu di ponsel untuk tiga laporan piutang dan utang.
