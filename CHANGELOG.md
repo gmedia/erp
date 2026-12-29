@@ -7,6 +7,39 @@ Semua perubahan penting pada produk ERP ini dicatat di berkas ini. Format mengik
 
 ## [Unreleased]
 
+## [3.9.9] - 2026-12-30
+
+Rilis patch `v3.9.9` memuat `7` PR sejak `v3.9.8`: saldo awal laporan keuangan yang benar lintas tahun fiskal, tampilan modul keuangan yang seragam, serta tata letak desktop `/assistant` dan `/mes`.
+
+**Angka laporan keuangan dapat berubah setelah upgrade.** Data jurnal tidak diubah. Baca §2 dan §3.1 panduan upgrade sebelum memulai.
+
+**`0` migrasi baru** (`398` tetap), tanpa tabel, izin, menu, rute API, pustaka, variabel lingkungan, atau seeder wajib baru. Bundel web berubah, sehingga pengguna Android memerlukan APK `versionCode 34` untuk tampilan baru; APK `29`–`33` tetap kompatibel. Rollback ke image `v3.9.8` aman sebagai rollback image saja, tetapi laporan kembali memakai perhitungan lama. Ikuti [docs/upgrade/v3.9.8-to-v3.9.9.md](./docs/upgrade/v3.9.8-to-v3.9.9.md). Issue rilis: [#2242](https://github.com/gmedia/erp/issues/2242).
+
+Baseline empiris `main @ a024f589c` (`7` commit squash, `88` berkas, `+3634 / -3280` sejak tag `v3.9.8` sebelum perubahan versi rilis): `1.301` berkas test Pest (`+1`) dan `342` spec Playwright web aktif CI (`+1`; `344` total). Jumlah migrasi, model, controller, rute, seeder, factory, halaman, panduan, dan berkas unit test frontend tidak berubah.
+
+### Fixed
+
+- **Saldo awal lintas tahun fiskal** ([#2233](https://github.com/gmedia/erp/pull/2233), issue [#2232](https://github.com/gmedia/erp/issues/2232)): Neraca, Neraca Saldo, Neraca Saldo Rinci, Perbandingan, Buku Besar, kas awal Arus Kas, dan Konsolidasi memakai satu aturan (`OpeningBalanceReader`). Saldo tahun lalu terbawa otomatis dan tidak lagi terhitung dua kali bila ada jurnal `OPENING-FY-{id}`. Neraca Saldo Rinci dan Buku Besar kini hanya memuat buku `STATUTORY`.
+- **Menu aksi `⋯` di tabel bersama** ([#2235](https://github.com/gmedia/erp/pull/2235)): tidak lagi menutup sendiri saat halaman diperbarui. e-Meterai kini menampilkan semua data, bukan hanya 50 pertama.
+- **`/assistant` di desktop** ([#2230](https://github.com/gmedia/erp/pull/2230), issue [#2228](https://github.com/gmedia/erp/issues/2228)): tombol hapus riwayat dan kolom isian selalu terlihat.
+- **`/mes` di desktop** ([#2231](https://github.com/gmedia/erp/pull/2231), issue [#2229](https://github.com/gmedia/erp/issues/2229)): antrean, pindai, dan aksi stasiun terlihat tanpa menggulir pada 1440x900.
+
+- **Teks di APK lama** ([#2241](https://github.com/gmedia/erp/pull/2241), issue [#2240](https://github.com/gmedia/erp/issues/2240)): kunci terjemahan yang masih dibaca APK terpasang dipertahankan di server dan dijaga oleh tes.
+
+### Changed
+
+- **Sepuluh halaman daftar keuangan** ([#2235](https://github.com/gmedia/erp/pull/2235), issue [#2234](https://github.com/gmedia/erp/issues/2234)) memakai toolbar dan tabel standar.
+- **Filter enam laporan keuangan** ([#2237](https://github.com/gmedia/erp/pull/2237), issue [#2236](https://github.com/gmedia/erp/issues/2236)) berada dalam satu baris di bawah judul, dengan Ekspor di ujung kanan.
+- **Teks dan header tabel** ([#2239](https://github.com/gmedia/erp/pull/2239), issue [#2238](https://github.com/gmedia/erp/issues/2238)): Bagan Akun dan Arus Kas mengikuti bahasa aktif; "Void" menjadi "Batalkan"/"Dibatalkan", "Debet" menjadi "Debit", dan jenis akun "Kewajiban" menjadi "Liabilitas". Header tabel di semua modul kini setinggi 40px dengan warna yang sama.
+
+### Documentation
+
+- Panduan upgrade `v3.9.8` dikoreksi: versi `domutils` yang sudah diperbaiki tersedia di npm, tetapi `@capacitor/assets` masih meminta versi lama.
+
+### Tests
+
+- `tests/Feature/Reports/FiscalYearOpeningBalanceTest.php` dan `tests/e2e/assistant/assistant-desktop.spec.ts` baru; `DemoDataIntegrityTest` kini memeriksa total aset yang sama di tiga laporan.
+
 ## [3.9.8] - 2026-12-29
 
 Rilis patch `v3.9.8` memuat `4` PR sejak `v3.9.7`: penutupan `9` advisory keamanan pada `5` paket PHP, tampilan ponsel halaman Sewa, dan pembaruan pustaka npm serta Capacitor.
