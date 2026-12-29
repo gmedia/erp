@@ -1,6 +1,6 @@
-# Checklist Pilot Go-Live On-Premise (`v3.9.3`)
+# Checklist Pilot Go-Live On-Premise (`v3.9.7`)
 
-Checklist operasional ringkas untuk instalasi pilot/produksi baru ERP on-premise. Berlaku untuk pilot go-live sejak rilis target `v3.9.3` (status tag mengikuti proses rilis; checklist ini tidak mengandaikan tag sudah tersedia). Jalankan berurutan dan simpan bukti (keluaran perintah, tangkapan layar, atau checksum) di tiket operasi.
+Checklist operasional ringkas untuk instalasi pilot/produksi baru ERP on-premise. Berlaku untuk pilot go-live sejak rilis target `v3.9.7` (status tag mengikuti proses rilis; checklist ini tidak mengandaikan tag sudah tersedia). Jalankan berurutan dan simpan bukti (keluaran perintah, tangkapan layar, atau checksum) di tiket operasi.
 
 > Jangan pernah menyalin isi `.env.production` atau rahasia apa pun ke tiket, log, atau repositori.
 
@@ -8,6 +8,10 @@ Berkas terkait:
 
 - [Instalasi Produksi On-Premise](./on-premise-production-install.md)
 - [Upgrade Rolling dan Rollback On-Premise](./on-premise-upgrade-rollback.md)
+- [Panduan Upgrade v3.9.6 → v3.9.7](../upgrade/v3.9.6-to-v3.9.7.md)
+- [Panduan Upgrade v3.9.5 → v3.9.6](../upgrade/v3.9.5-to-v3.9.6.md)
+- [Panduan Upgrade v3.9.4 → v3.9.5](../upgrade/v3.9.4-to-v3.9.5.md)
+- [Panduan Upgrade v3.9.3 → v3.9.4](../upgrade/v3.9.3-to-v3.9.4.md)
 - [Panduan Upgrade v3.9.2 → v3.9.3](../upgrade/v3.9.2-to-v3.9.3.md)
 - [Panduan Upgrade v3.9.1 → v3.9.2](../upgrade/v3.9.1-to-v3.9.2.md)
 - [Panduan Upgrade v3.9.0 → v3.9.1](../upgrade/v3.9-to-v3.9.1.md)

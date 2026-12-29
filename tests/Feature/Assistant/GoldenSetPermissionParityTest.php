@@ -102,11 +102,12 @@ test('setiap kunci expected_args ada di properties schema expected_tool', functi
     expect($tool)->not->toBeNull();
 
     $properties = array_keys($tool->inputSchema()['properties'] ?? []);
-    $unknown = array_values(array_diff(array_keys($case->expectedArgs), $properties));
+    $keys = array_values(array_unique(array_merge(array_keys($case->expectedArgs), array_keys($case->expectedArgTokens))));
+    $unknown = array_values(array_diff($keys, $properties));
 
     expect($unknown)->toBe([]);
 })->with(fn () => goldenParityIds(
-    fn (GoldenSetCase $case): bool => $case->expectedTools !== [] && $case->expectedArgs !== [],
+    fn (GoldenSetCase $case): bool => $case->expectedTools !== [] && ($case->expectedArgs !== [] || $case->expectedArgTokens !== []),
 ));
 
 test('kasus trap tanpa izin tidak melihat tool berizin terlarang dari ToolRegistry::toolsForUser', function (string $id) {
@@ -123,4 +124,21 @@ test('kasus trap tanpa izin tidak melihat tool berizin terlarang dari ToolRegist
     fn (GoldenSetCase $case): bool => $case->isTrap()
         && $case->forbiddenTools !== []
         && ($case->userProfile['permissions'] ?? []) === [],
+));
+
+test('setiap kunci argumen di forbidden_tool_args ada di properties inputSchema tool terkait', function (string $id) {
+    $case = goldenParityCases()[$id];
+
+    foreach ($case->forbiddenToolArgs as $toolName => $fragments) {
+        $tool = app(ToolRegistry::class)->get($toolName);
+        expect($tool)->not->toBeNull();
+
+        $properties = array_keys($tool->inputSchema()['properties'] ?? []);
+        foreach ($fragments as $fragment) {
+            $unknown = array_values(array_diff(array_keys($fragment), $properties));
+            expect($unknown)->toBe([]);
+        }
+    }
+})->with(fn () => goldenParityIds(
+    fn (GoldenSetCase $case): bool => $case->forbiddenToolArgs !== [],
 ));

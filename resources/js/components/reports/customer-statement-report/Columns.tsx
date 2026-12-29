@@ -19,6 +19,13 @@ export const customerStatementReportColumns: ColumnDef<CustomerStatementReportIt
         {
             id: 'running_balance',
             accessorKey: 'running_balance',
+            meta: {
+                mobile: 'detail',
+                mobileLabel: {
+                    key: 'column.running_balance',
+                    fallback: 'Running Balance',
+                },
+            },
             header: () =>
                 createElement(LabelText, {
                     label: {

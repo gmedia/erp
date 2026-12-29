@@ -529,7 +529,8 @@
             "loading": "Loading...",
             "streaming": "Receiving answer...",
             "reconnecting": "Connection interrupted. Reconnecting...",
-            "fallback": "Live updates are unavailable. Checking for the answer..."
+            "fallback": "Live updates are unavailable. Checking for the answer...",
+            "placeholder_mobile": "Type your question..."
         },
         "feedback": {
             "helpful": "This answer helped",
@@ -556,7 +557,9 @@
             "quota_exceeded": "The daily AI Assistant quota has been used up. Try again tomorrow.",
             "turn_in_progress": "An answer is still being processed. Wait until it finishes.",
             "installation_busy": "The AI Assistant is busy. Try again shortly.",
-            "llm_unavailable": "Conversation mode is not available yet. Contact your administrator."
+            "llm_unavailable": "Conversation mode is not available yet. Contact your administrator.",
+            "timeout": "Response processing timed out or the connection to the model service dropped. Please try sending again.",
+            "provider_failed": "The AI assistant model service is experiencing an issue. The answer could not be generated — please try again shortly."
         },
         "usage": {
             "requests": "Requests",
@@ -865,6 +868,7 @@
         "hint_max": "Max {mb} MB"
     },
     "column": {
+        "days_overdue": "Days Overdue",
         "max_amount_per_claim": "Max per claim",
         "default_account": "Default account",
         "fund": "Fund",

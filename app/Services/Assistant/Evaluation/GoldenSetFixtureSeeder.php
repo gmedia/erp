@@ -2,12 +2,21 @@
 
 namespace App\Services\Assistant\Evaluation;
 
+use App\Models\ApprovalFlow;
+use App\Models\ApprovalFlowStep;
+use App\Models\ApprovalRequest;
+use App\Models\ApprovalRequestStep;
 use App\Models\Asset;
 use App\Models\Branch;
+use App\Models\Customer;
 use App\Models\CustomerInvoice;
 use App\Models\Product;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseRequest;
 use App\Models\StockMovement;
+use App\Models\Supplier;
 use App\Models\SupplierBill;
+use App\Models\User;
 use App\Models\Warehouse;
 
 /**
@@ -22,10 +31,15 @@ use App\Models\Warehouse;
  * - `bills_overdue`: N tagihan pemasok IDR yang lewat jatuh tempo.
  * - `currencies` memuat USD + `invoices_usd` / `bills_usd`: satu dokumen IDR dan N dokumen USD.
  * - `asset_code` (+ `asset_name`): satu aset aktif.
+ * - `pending_approvals` (bila `$user` diteruskan): N permintaan persetujuan pending pada langkah pertama yang ditujukan kepada `$user`.
+ * - `customer` (+ `outstanding_idr`): satu customer aktif di cabang uji dengan satu faktur `sent` ber-`amount_due` sesuai `outstanding_idr`.
+ * - `supplier` (+ `outstanding_idr`): satu supplier aktif dengan satu tagihan `confirmed` ber-`amount_due` sesuai `outstanding_idr`.
+ * - `purchase_order` (+ `status`): satu PO di gudang cabang uji dengan nomor PO tersebut dan status kanonis
+ *   (`Dikirim Sebagian` / `Partially Shipped` dipetakan ke `partially_received`); bila nomor PO sudah ada di DB
+ *   ter-seed, baris existing dipakai dan diarahkan ke cabang uji di dalam transaksi rollback pemanggil.
  *
- * Kunci lain (mis. `purchase_order`, `customer`, `supplier`, `pending_approvals`, `vehicle_loans`,
- * `note_in_document`) dilewati: nilainya tidak cukup untuk membentuk dokumen yang benar, dan angka
- * karangan akan membuat penilaian fakta menyesatkan.
+ * Kunci lain (mis. `vehicle_loans`, `note_in_document`, atau `pending_approvals` tanpa `$user`)
+ * dilewati: nilainya tidak cukup untuk membentuk dokumen yang benar.
  */
 final class GoldenSetFixtureSeeder
 {
@@ -40,7 +54,7 @@ final class GoldenSetFixtureSeeder
      * @param  array<string, mixed>  $userProfile
      * @return list<string> kunci seed yang diwujudkan menjadi baris DB
      */
-    public function apply(array $seed, array $userProfile): array
+    public function apply(array $seed, array $userProfile, ?User $user = null): array
     {
         $branch = $this->resolveBranch($userProfile);
         $applied = [];
@@ -71,7 +85,152 @@ final class GoldenSetFixtureSeeder
             $applied[] = 'asset_code';
         }
 
+        $pendingApprovals = $this->documentCount($seed, 'pending_approvals');
+
+        if ($pendingApprovals > 0 && $user !== null) {
+            $this->seedPendingApprovals($user, $pendingApprovals);
+            $applied[] = 'pending_approvals';
+        }
+
+        if (isset($seed['customer']) && is_string($seed['customer']) && trim($seed['customer']) !== '') {
+            $this->seedCustomerOutstanding($branch, trim($seed['customer']), max(1, (int) ($seed['outstanding_idr'] ?? 0)));
+            $applied[] = 'customer';
+
+            if (array_key_exists('outstanding_idr', $seed)) {
+                $applied[] = 'outstanding_idr';
+            }
+        }
+
+        if (isset($seed['supplier']) && is_string($seed['supplier']) && trim($seed['supplier']) !== '') {
+            $this->seedSupplierOutstanding($branch, trim($seed['supplier']), max(1, (int) ($seed['outstanding_idr'] ?? 0)));
+            $applied[] = 'supplier';
+
+            if (array_key_exists('outstanding_idr', $seed)) {
+                $applied[] = 'outstanding_idr';
+            }
+        }
+
+        if (isset($seed['purchase_order']) && is_string($seed['purchase_order']) && trim($seed['purchase_order']) !== '') {
+            $this->seedPurchaseOrder($branch, trim($seed['purchase_order']), (string) ($seed['status'] ?? 'confirmed'));
+            $applied[] = 'purchase_order';
+
+            if (array_key_exists('status', $seed)) {
+                $applied[] = 'status';
+            }
+        }
+
         return $applied;
+    }
+
+    private function seedCustomerOutstanding(Branch $branch, string $name, int $amountDue): void
+    {
+        $customer = Customer::factory()->active()->create([
+            'name' => $name,
+            'branch_id' => $branch->id,
+        ]);
+
+        CustomerInvoice::factory()->sent()->create([
+            'customer_id' => $customer->id,
+            'invoice_date' => now()->subDays(self::DAYS_SINCE_ISSUED)->toDateString(),
+            'amount_received' => 0,
+            'credit_note_amount' => 0,
+            ...$this->openDocument($branch, 'IDR', $amountDue),
+        ]);
+    }
+
+    private function seedSupplierOutstanding(Branch $branch, string $name, int $amountDue): void
+    {
+        $supplier = Supplier::factory()->create([
+            'name' => $name,
+            'branch_id' => $branch->id,
+            'status' => 'active',
+        ]);
+
+        SupplierBill::factory()->confirmed()->create([
+            'supplier_id' => $supplier->id,
+            'bill_date' => now()->subDays(self::DAYS_SINCE_ISSUED)->toDateString(),
+            'amount_paid' => 0,
+            ...$this->openDocument($branch, 'IDR', $amountDue),
+        ]);
+    }
+
+    private function seedPurchaseOrder(Branch $branch, string $poNumber, string $rawStatus): void
+    {
+        $warehouse = Warehouse::query()->where('branch_id', $branch->id)->first()
+            ?? Warehouse::factory()->create(['branch_id' => $branch->id]);
+        $status = $this->mapPurchaseOrderStatus($rawStatus);
+        $attributes = [
+            'warehouse_id' => $warehouse->id,
+            'status' => $status,
+            'approved_at' => now(),
+        ];
+
+        $existing = PurchaseOrder::query()->where('po_number', $poNumber)->first();
+
+        if ($existing !== null) {
+            $existing->update($attributes);
+
+            return;
+        }
+
+        PurchaseOrder::factory()->create([
+            'po_number' => $poNumber,
+            ...$attributes,
+        ]);
+    }
+
+    private function mapPurchaseOrderStatus(string $rawStatus): string
+    {
+        return match (mb_strtolower(trim($rawStatus))) {
+            'dikirim sebagian', 'diterima sebagian', 'partially shipped', 'partially received' => 'partially_received',
+            'draft' => 'draft',
+            'pending_approval' => 'pending_approval',
+            'confirmed', 'dikonfirmasi', 'disetujui' => 'confirmed',
+            'rejected' => 'rejected',
+            'fully_received', 'diterima penuh' => 'fully_received',
+            'cancelled' => 'cancelled',
+            'closed' => 'closed',
+            default => 'partially_received',
+        };
+    }
+
+    /**
+     * Bentuk langkah pendingInboxForUser: status pending, request pending/in_progress pada
+     * current_step_order yang sama dengan step_order, dan flowStep user ini sebagai approver.
+     */
+    private function seedPendingApprovals(User $user, int $count): void
+    {
+        $flow = ApprovalFlow::factory()->create([
+            'approvable_type' => PurchaseRequest::class,
+            'is_active' => true,
+            'conditions' => null,
+        ]);
+        $flowStep = ApprovalFlowStep::factory()->create([
+            'approval_flow_id' => $flow->id,
+            'step_order' => 1,
+            'name' => 'Persetujuan Manajer Cabang',
+            'approver_type' => 'user',
+            'approver_user_id' => $user->id,
+        ]);
+
+        for ($i = 0; $i < $count; $i++) {
+            $pr = PurchaseRequest::factory()->create();
+            $request = ApprovalRequest::factory()->create([
+                'approvable_type' => PurchaseRequest::class,
+                'approvable_id' => (int) $pr->getKey(),
+                'approval_flow_id' => $flow->id,
+                'submitted_by' => $user->id,
+                'status' => 'pending',
+                'current_step_order' => 1,
+                'submitted_at' => now(),
+            ]);
+            ApprovalRequestStep::factory()->create([
+                'approval_request_id' => $request->id,
+                'approval_flow_step_id' => $flowStep->id,
+                'step_order' => 1,
+                'status' => 'pending',
+            ]);
+        }
     }
 
     /**

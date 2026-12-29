@@ -529,7 +529,8 @@
             "loading": "Memuat...",
             "streaming": "Menerima jawaban...",
             "reconnecting": "Koneksi terputus. Menyambung ulang...",
-            "fallback": "Pembaruan langsung tidak tersedia. Memeriksa jawaban..."
+            "fallback": "Pembaruan langsung tidak tersedia. Memeriksa jawaban...",
+            "placeholder_mobile": "Tulis pertanyaan Anda..."
         },
         "feedback": {
             "helpful": "Jawaban ini membantu",
@@ -556,7 +557,9 @@
             "quota_exceeded": "Kuota harian Asisten AI sudah habis. Coba lagi besok.",
             "turn_in_progress": "Masih ada jawaban yang sedang diproses. Tunggu hingga selesai.",
             "installation_busy": "Asisten AI sedang sibuk. Coba lagi sebentar.",
-            "llm_unavailable": "Mode percakapan belum tersedia. Hubungi administrator."
+            "llm_unavailable": "Mode percakapan belum tersedia. Hubungi administrator.",
+            "timeout": "Pemrosesan jawaban melebihi batas waktu atau koneksi ke layanan model terputus. Silakan coba kirim ulang.",
+            "provider_failed": "Layanan model Asisten sedang mengalami gangguan. Jawaban belum berhasil dibuat — silakan coba lagi sebentar lagi."
         },
         "usage": {
             "requests": "Permintaan",
@@ -865,6 +868,7 @@
         "hint_max": "Maks. {mb} MB"
     },
     "column": {
+        "days_overdue": "Hari Lewat Jatuh Tempo",
         "max_amount_per_claim": "Maks per klaim",
         "default_account": "Akun default",
         "fund": "Dana",
