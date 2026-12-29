@@ -118,6 +118,7 @@ class AssistantOrchestrator
         // Pseudonimisasi hanya hidup di memori satu giliran. Nonaktif = no-op.
         $pseudonymizer = new PersonPseudonymizer(enabled: app(AssistantRuntimeConfig::class)->pseudonymizePeople());
         $personNames = [(string) $user->name];
+        $messages = [];
 
         try {
             $question = '';
@@ -189,11 +190,34 @@ class AssistantOrchestrator
                 }
             }
         } catch (LlmClientException $exception) {
-            return $this->finishFailed($assistantMessage, self::ERROR_PROVIDER, $startedAt, $tokensIn, $tokensOut, $estimated, $model, [], $exception->errorCode);
+            $errorCode = $exception->errorCode === LlmClientException::CONNECTION_ERROR
+                ? self::ERROR_TIMEOUT
+                : self::ERROR_PROVIDER;
+
+            return $this->finishFailed(
+                $assistantMessage,
+                $errorCode,
+                $startedAt,
+                $tokensIn,
+                $tokensOut,
+                $estimated,
+                $model,
+                $messages,
+                $exception->errorCode,
+            );
         } catch (Throwable $exception) {
             report($exception);
 
-            return $this->finishFailed($assistantMessage, self::ERROR_PROVIDER, $startedAt, $tokensIn, $tokensOut, $estimated, $model, []);
+            return $this->finishFailed(
+                $assistantMessage,
+                self::ERROR_PROVIDER,
+                $startedAt,
+                $tokensIn,
+                $tokensOut,
+                $estimated,
+                $model,
+                $messages,
+            );
         }
     }
 

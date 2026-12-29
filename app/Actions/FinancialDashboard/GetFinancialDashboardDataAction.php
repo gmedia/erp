@@ -14,6 +14,17 @@ class GetFinancialDashboardDataAction
 
     public function execute(int $fiscalYearId, ?int $comparisonYearId = null, ?int $branchId = null, ?int $companyId = null): array
     {
+        $this->reportService->beginPostedSumsMemoScope();
+
+        try {
+            return $this->buildDashboardData($fiscalYearId, $comparisonYearId, $branchId, $companyId);
+        } finally {
+            $this->reportService->endPostedSumsMemoScope();
+        }
+    }
+
+    private function buildDashboardData(int $fiscalYearId, ?int $comparisonYearId, ?int $branchId, ?int $companyId): array
+    {
         // Segment reporting (Option 3): branch is a P&L dimension only.
         // Income statement + monthly trends are branch-scoped; balance sheet and
         // cash flow stay company-wide (cash is centrally pooled at null-branch).

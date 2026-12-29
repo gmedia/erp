@@ -72,7 +72,7 @@ class GoldenSetOrchestratorRunner
             $user = $this->sandboxUser($case);
 
             if ($case->seed !== []) {
-                app(GoldenSetFixtureSeeder::class)->apply($case->seed, $case->userProfile);
+                app(GoldenSetFixtureSeeder::class)->apply($case->seed, $case->userProfile, $user);
             }
 
             $conversation = AssistantConversation::query()->create([

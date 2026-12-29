@@ -1,6 +1,18 @@
 'use client';
 
 import { PageHeader } from '@/components/common/PageHeader';
+import {
+    LeaseJournalMobileList,
+    LeaseScheduleMobileList,
+} from '@/components/leases/LeaseDetailMobile';
+import {
+    journalBookVariant,
+    journalStatusLabel,
+    scheduleStatusVariant,
+    ui,
+    type LeaseSchedule,
+    type LeaseScheduleJournal,
+} from '@/components/leases/lease-display';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -188,44 +200,6 @@ interface LeaseContract {
     schedule_journals?: LeaseScheduleJournal[];
 }
 
-interface LeaseSchedule {
-    id: number;
-    ulid: string;
-    lease_contract_id: number;
-    contract_version: number;
-    period_number: number;
-    due_date: string;
-    opening_liability: string;
-    payment_amount: string;
-    interest_amount: string;
-    principal_reduction: string;
-    closing_liability: string;
-    rou_depreciation_amount: string;
-    closing_rou_nbv: string;
-    payment_functional: string;
-    interest_functional: string;
-    principal_functional: string;
-    rou_depreciation_functional: string;
-    closing_rou_nbv_functional: string;
-    status: string;
-}
-
-interface LeaseScheduleJournal {
-    id: number;
-    lease_schedule_id: number | null;
-    lease_contract_id: number;
-    journal_entry_id: number;
-    book_code: string;
-    posting_stage: string;
-    journal_entry?: {
-        id: number;
-        entry_number?: string | null;
-        status?: string | null;
-        entry_date?: string | null;
-        description?: string | null;
-    } | null;
-}
-
 interface LeasePreview {
     initial_liability_amount: string;
     initial_rou_amount: string;
@@ -352,22 +326,6 @@ const ACCOUNT_FIELDS: Array<{
     },
 ];
 
-type Translate = (key: string, params?: Record<string, string>) => string;
-
-const ui = (t: Translate, key: string, params?: Record<string, string>) =>
-    t(`leases.ui.${key}`, params);
-
-function journalStatusLabel(t: Translate, status?: string | null): string {
-    if (!status) {
-        return '—';
-    }
-
-    const key = `leases.ui.detail.journal_status.${status}`;
-    const translated = t(key);
-
-    return translated === key ? status : translated;
-}
-
 function exchangeRateText(value: string | null | undefined): string {
     if (!value) {
         return '—';
@@ -446,17 +404,6 @@ function statusBadgeVariant(status: string): BadgeVariant {
     if (status === 'completed') return 'secondary';
 
     return 'outline';
-}
-
-function scheduleStatusVariant(status: string): BadgeVariant {
-    if (status === 'posted') return 'success';
-    if (status === 'scheduled') return 'warning';
-
-    return 'neutral';
-}
-
-function journalBookVariant(bookCode: string): BadgeVariant {
-    return bookCode === 'TAX' ? 'warning' : 'info';
 }
 
 function Field({
@@ -1230,6 +1177,7 @@ function LeaseDetailDialog({
 }>) {
     const { t } = useTranslation();
     const queryClient = useQueryClient();
+    const isMobile = useIsMobile();
 
     const detailQuery = useQuery<LeaseContract>({
         queryKey: ['lease', leaseUlid],
@@ -1454,7 +1402,26 @@ function LeaseDetailDialog({
                                     <p className="rounded-xl bg-card p-4 text-sm text-muted-foreground">
                                         {ui(t, 'detail.schedule_empty')}
                                     </p>
-                                ) : (
+                                ) : null}
+                                {schedules.length > 0 && isMobile ? (
+                                    <LeaseScheduleMobileList
+                                        schedules={schedules}
+                                        journals={scheduleJournals}
+                                        currency={lease.currency_code}
+                                        canPost={
+                                            canPost && lease.status === 'active'
+                                        }
+                                        isPosting={postMutation.isPending}
+                                        onPost={(schedule) =>
+                                            postMutation.mutate({
+                                                scheduleUlid: schedule.ulid,
+                                                periodNumber:
+                                                    schedule.period_number,
+                                            })
+                                        }
+                                    />
+                                ) : null}
+                                {schedules.length > 0 && !isMobile ? (
                                     <Table className="min-w-[1080px]">
                                         <TableHeader>
                                             <TableRow>
@@ -1705,7 +1672,7 @@ function LeaseDetailDialog({
                                             })}
                                         </TableBody>
                                     </Table>
-                                )}
+                                ) : null}
                             </TabsContent>
 
                             <TabsContent value="journals" className="min-w-0">
@@ -1713,7 +1680,14 @@ function LeaseDetailDialog({
                                     <p className="rounded-xl bg-card p-4 text-sm text-muted-foreground">
                                         {ui(t, 'detail.journals_empty')}
                                     </p>
-                                ) : (
+                                ) : null}
+                                {scheduleJournals.length > 0 && isMobile ? (
+                                    <LeaseJournalMobileList
+                                        journals={scheduleJournals}
+                                        schedules={schedules}
+                                    />
+                                ) : null}
+                                {scheduleJournals.length > 0 && !isMobile ? (
                                     <Table className="min-w-[720px]">
                                         <TableHeader>
                                             <TableRow>
@@ -1808,7 +1782,7 @@ function LeaseDetailDialog({
                                             })}
                                         </TableBody>
                                     </Table>
-                                )}
+                                ) : null}
                             </TabsContent>
                         </Tabs>
                     </div>

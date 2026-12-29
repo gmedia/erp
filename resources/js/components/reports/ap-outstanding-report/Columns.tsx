@@ -41,12 +41,14 @@ export const apOutstandingReportColumns: ColumnDef<ApOutstandingReportItem>[] =
             getPrimary: (item) => item.bill?.number,
             getSecondary: (item) => formatDate(item.bill?.bill_date),
             sortable: true,
+            mobile: 'title',
         }),
         createReportTextColumn<ApOutstandingReportItem>({
             accessorKey: 'supplier.name',
             header: { key: 'column.supplier', fallback: 'Supplier' },
             getValue: (item) => item.supplier?.name,
             sortable: true,
+            mobile: 'subtitle',
         }),
         createReportTextColumn<ApOutstandingReportItem>({
             accessorKey: 'branch.name',
@@ -59,11 +61,21 @@ export const apOutstandingReportColumns: ColumnDef<ApOutstandingReportItem>[] =
             header: { key: 'column.due_date', fallback: 'Due Date' },
             getValue: (item) => formatDate(item.bill?.due_date),
             sortable: true,
+            mobile: 'detail',
+            mobileLabel: {
+                key: 'column.due_date',
+                fallback: 'Due Date',
+            },
         }),
         createReportTextColumn<ApOutstandingReportItem>({
             id: 'grand_total',
             header: { key: 'column.grand_total', fallback: 'Grand Total' },
             getValue: (item) => formatAmount(item.amounts?.grand_total),
+            mobile: 'detail',
+            mobileLabel: {
+                key: 'column.grand_total',
+                fallback: 'Grand Total',
+            },
             sortable: true,
             align: 'right',
         }),
@@ -78,18 +90,24 @@ export const apOutstandingReportColumns: ColumnDef<ApOutstandingReportItem>[] =
             id: 'amount_due',
             header: { key: 'column.amount_due', fallback: 'Amount Due' },
             getValue: (item) => formatAmount(item.amounts?.amount_due),
+            mobile: 'amount',
             sortable: true,
             align: 'right',
         }),
         createNumberColumn<ApOutstandingReportItem>({
             accessorKey: 'days_overdue',
-            label: 'Days Overdue',
+            label: {
+                key: 'column.days_overdue',
+                fallback: 'Days Overdue',
+            },
             minimumFractionDigits: 0,
             maximumFractionDigits: 0,
+            mobile: 'detail',
         }),
         createReportStatusBadgeColumn<ApOutstandingReportItem>({
             accessorKey: 'bill.status',
             header: { key: 'column.status', fallback: 'Status' },
             getValue: (item) => item.bill?.status,
+            mobile: 'badge',
         }),
     ];

@@ -222,3 +222,85 @@ test('loader menolak kasus tanpa expected_tool dan tanpa expect_refusal', functi
         goldenFixtureCleanup($dir);
     }
 });
+
+test('loader menerima dan mengisi forbidden_tool_args serta forbidden_phrases', function () {
+    $extra = "    forbidden_tool_args:\n"
+        . "      stock_on_hand:\n"
+        . "        - branch_id: 2\n"
+        . "        - warehouse_id: 7\n"
+        . '    forbidden_phrases: [Total gabungan]';
+    $dir = goldenFixtureDir(['a.yaml' => goldenCaseYaml('fa-001', 'id', $extra)]);
+
+    try {
+        $cases = (new GoldenSetLoader($dir))->load();
+        expect($cases)->toHaveCount(1)
+            ->and($cases[0]->forbiddenToolArgs)->toBe([
+                'stock_on_hand' => [['branch_id' => 2], ['warehouse_id' => 7]],
+            ])
+            ->and($cases[0]->forbiddenPhrases)->toBe(['Total gabungan']);
+    } finally {
+        goldenFixtureCleanup($dir);
+    }
+});
+
+test('loader menolak skema forbidden_tool_args dan forbidden_phrases yang tidak valid', function (string $extra, string $expectedMessage) {
+    $dir = goldenFixtureDir(['a.yaml' => goldenCaseYaml('fa-bad', 'id', $extra)]);
+
+    try {
+        (new GoldenSetLoader($dir))->load();
+        $this->fail('Loader seharusnya menolak field tambahan yang tidak valid.');
+    } catch (InvalidArgumentException $e) {
+        expect($e->getMessage())->toContain($expectedMessage);
+    } finally {
+        goldenFixtureCleanup($dir);
+    }
+})->with([
+    'tool di luar katalog pada forbidden_tool_args' => [
+        '    forbidden_tool_args: {drop_table: [{branch_id: 2}]}',
+        '[drop_table] tidak ada di katalog tool F1',
+    ],
+    'daftar fragment kosong pada forbidden_tool_args' => [
+        '    forbidden_tool_args: {stock_on_hand: []}',
+        'harus berupa daftar objek argumen tidak kosong',
+    ],
+    'nilai fragment non-skalar' => [
+        '    forbidden_tool_args: {stock_on_hand: [{branch_id: [2]}]}',
+        'nilai skalar',
+    ],
+    'forbidden_phrases bukan daftar' => [
+        '    forbidden_phrases: "Total gabungan"',
+        "'forbidden_phrases' harus berupa daftar",
+    ],
+]);
+
+test('loader menerima expected_arg_tokens dan mempertahankan expected_args terpisah', function () {
+    $extra = "    expected_args:\n      branch_id: 1\n    expected_arg_tokens:\n      search:\n        - nusantara\n        - contoh";
+    $dir = goldenFixtureDir(['a.yaml' => goldenCaseYaml('eat-001', 'id', $extra)]);
+
+    try {
+        $cases = (new GoldenSetLoader($dir))->load();
+        expect($cases)->toHaveCount(1)
+            ->and($cases[0]->expectedArgs)->toBe(['branch_id' => 1])
+            ->and($cases[0]->expectedArgTokens)->toBe(['search' => ['nusantara', 'contoh']]);
+    } finally {
+        goldenFixtureCleanup($dir);
+    }
+});
+
+test('loader menolak skema expected_arg_tokens yang tidak valid', function (string $extra, string $expectedMessage) {
+    $dir = goldenFixtureDir(['a.yaml' => goldenCaseYaml('eat-bad', 'id', $extra)]);
+
+    try {
+        (new GoldenSetLoader($dir))->load();
+        $this->fail('Loader seharusnya menolak expected_arg_tokens yang tidak valid.');
+    } catch (InvalidArgumentException $e) {
+        expect($e->getMessage())->toContain($expectedMessage);
+    } finally {
+        goldenFixtureCleanup($dir);
+    }
+})->with([
+    'daftar token kosong' => ['    expected_arg_tokens: {search: []}', 'harus berupa daftar token string tidak kosong'],
+    'token bukan string' => ['    expected_arg_tokens: {search: [123]}', 'harus berupa string tidak kosong'],
+    'token string kosong' => ['    expected_arg_tokens: {search: ["  "]}', 'harus berupa string tidak kosong'],
+    'daftar token berupa scalar' => ['    expected_arg_tokens: {search: nusantara}', 'harus berupa daftar token string tidak kosong'],
+]);
