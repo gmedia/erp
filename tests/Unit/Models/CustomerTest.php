@@ -64,6 +64,7 @@ test('fillable attributes are defined correctly', function () {
         'credit_limit',
         'payment_terms_days',
         'credit_hold',
+        'payment_reminders_enabled',
         'company_id',
     ]);
 });
