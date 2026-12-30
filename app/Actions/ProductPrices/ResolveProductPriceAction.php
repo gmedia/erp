@@ -4,11 +4,15 @@ namespace App\Actions\ProductPrices;
 
 use App\Models\Product;
 use App\Models\ProductPrice;
+use App\Support\Accounting\BcMath;
 use Illuminate\Support\Carbon;
 
 /**
  * Menentukan harga satuan secara deterministik untuk produk, pelanggan, cabang,
  * tanggal transaksi, dan kuantitas (blueprint §2.2).
+ *
+ * Daftar harga dan harga jual produk selalu per satuan stok. Untuk satuan tambahan (#2251), kuantitas dokumen dikonversi
+ * dulu supaya tier `min_qty` tepat, lalu harganya dikalikan isi satuan itu.
  */
 class ResolveProductPriceAction
 {
@@ -28,7 +32,12 @@ class ResolveProductPriceAction
         ?int $branchId,
         Carbon $transactionDate,
         string $quantity,
+        string $conversionFactor = '1',
     ): array {
+        $converted = bccomp($conversionFactor, '1', 4) !== 0;
+        $stockQuantity = $converted ? BcMath::round(bcmul($quantity, $conversionFactor, 8), 2) : $quantity;
+        $documentPrice = static fn (string $price): string => $converted ? BcMath::round(bcmul($price, $conversionFactor, 8), 2) : $price;
+
         // Perbandingan langsung pada string tanggal agar indeks pp_resolve_idx terpakai (sargable).
         $date = $transactionDate->toDateString();
 
@@ -41,7 +50,7 @@ class ResolveProductPriceAction
                 $q->whereNull('effective_until')
                     ->orWhere('effective_until', '>=', $date);
             })
-            ->where('min_qty', '<=', $quantity)
+            ->where('min_qty', '<=', $stockQuantity)
             ->where(function ($q) use ($branchId) {
                 $q->whereNull('branch_id');
                 if ($branchId !== null) {
@@ -66,7 +75,7 @@ class ResolveProductPriceAction
 
         if ($match === null) {
             return [
-                'unit_price' => (string) $product->selling_price,
+                'unit_price' => $documentPrice((string) $product->selling_price),
                 'price_source' => 'catalog_default',
                 'is_tax_inclusive' => false,
                 'product_price_id' => null,
@@ -76,7 +85,7 @@ class ResolveProductPriceAction
         }
 
         return [
-            'unit_price' => (string) $match->price,
+            'unit_price' => $documentPrice((string) $match->price),
             'price_source' => 'price_list',
             'is_tax_inclusive' => (bool) $match->is_tax_inclusive,
             'product_price_id' => $match->id,

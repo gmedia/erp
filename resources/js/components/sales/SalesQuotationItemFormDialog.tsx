@@ -90,6 +90,7 @@ export function SalesQuotationItemFormDialog({
     useResetFormOnDefaultValues(form, defaultValues, { enabled: open });
 
     const productId = useWatch({ control: form.control, name: 'product_id' });
+    const unitId = useWatch({ control: form.control, name: 'unit_id' });
     const quantity = useWatch({ control: form.control, name: 'quantity' });
     const itemType = useWatch({ control: form.control, name: 'item_type' });
     const unitPrice = useWatch({ control: form.control, name: 'unit_price' });
@@ -166,6 +167,7 @@ export function SalesQuotationItemFormDialog({
         let cancelled = false;
         void resolvePrice({
             productId: String(productId),
+            unitId: unitId ? String(unitId) : undefined,
             branchId,
             customerCategoryId,
             transactionDate,
@@ -192,6 +194,7 @@ export function SalesQuotationItemFormDialog({
     }, [
         open,
         productId,
+        unitId,
         quantity,
         itemType,
         branchId,
@@ -217,6 +220,7 @@ export function SalesQuotationItemFormDialog({
                 placeholder={fl('item_type_placeholder', 'Select item type')}
             />
             <ItemProductUnitFields
+                unitScope="product"
                 form={form}
                 open={open}
                 productInitialId={defaultValues.product_id}

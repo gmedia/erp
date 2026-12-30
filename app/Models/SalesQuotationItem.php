@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\ConvertsToStockUnit;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -17,6 +18,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $product_id
  * @property string $item_type
  * @property int|null $unit_id
+ * @property string $conversion_factor
  * @property int|null $account_id
  * @property string $description
  * @property string $quantity
@@ -47,7 +49,7 @@ use Illuminate\Support\Carbon;
  */
 class SalesQuotationItem extends Model
 {
-    use HasFactory;
+    use ConvertsToStockUnit, HasFactory;
 
     public const TYPE_STOCKABLE = 'stockable';
 
@@ -69,6 +71,7 @@ class SalesQuotationItem extends Model
         'product_id',
         'item_type',
         'unit_id',
+        'conversion_factor',
         'account_id',
         'description',
         'quantity',

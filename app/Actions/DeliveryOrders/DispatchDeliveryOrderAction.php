@@ -8,6 +8,7 @@ use App\Models\DeliveryOrder;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Models\StockReservation;
+use App\Services\Inventory\SalesLineStockQuantity;
 use App\Services\StockPostingService;
 use App\Services\StockReservationService;
 use App\Support\Database\TransactionRetrier;
@@ -29,6 +30,7 @@ class DispatchDeliveryOrderAction
         private readonly PostDeliveryOrderCogsJournalAction $cogsJournal,
         private readonly SalesOrderStatusSyncAction $salesOrderStatus,
         private readonly AssertPeriodOpenForPostingAction $periodOpen,
+        private readonly SalesLineStockQuantity $stockQuantities,
     ) {}
 
     public function execute(DeliveryOrder $deliveryOrder, ?int $dispatchedBy): DeliveryOrder
@@ -128,9 +130,10 @@ class DispatchDeliveryOrderAction
             }
 
             $remaining = $reservation->remainingQty();
-            $quantity = min((float) $item->quantity_delivered, (float) $remaining);
+            $quantity = $this->stockQuantities->dispatched($item);
+            $quantity = bccomp($quantity, $remaining, 2) > 0 ? $remaining : $quantity;
 
-            if ($quantity > 0) {
+            if (bccomp($quantity, '0', 2) > 0) {
                 $this->reservations->fulfill($reservation, $quantity);
             }
         }

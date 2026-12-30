@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\ConvertsToStockUnit;
 use Database\Factories\SalesReturnItemFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -9,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Baris retur penjualan (T1B-PR8). Tertaut ke baris DO asal agar batas retur dapat diverifikasi.
+ * `unit_cost` selalu per satuan stok, sedangkan kuantitas dan `unit_price` memakai satuan dokumen (#2251).
  *
  * @property int $id
  * @property int $sales_return_id
@@ -17,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $customer_invoice_item_id
  * @property int $product_id
  * @property int|null $unit_id
+ * @property string $conversion_factor
  * @property string $quantity
  * @property string $unit_price
  * @property string $unit_cost
@@ -26,11 +29,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $line_total
  * @property int|null $tax_group_id
  * @property string|null $notes
+ * @property-read DeliveryOrderItem|null $deliveryOrderItem
  */
 class SalesReturnItem extends Model
 {
     /** @use HasFactory<SalesReturnItemFactory> */
-    use HasFactory;
+    use ConvertsToStockUnit, HasFactory;
 
     /**
      * @var list<string>
@@ -42,6 +46,7 @@ class SalesReturnItem extends Model
         'customer_invoice_item_id',
         'product_id',
         'unit_id',
+        'conversion_factor',
         'quantity',
         'unit_price',
         'unit_cost',

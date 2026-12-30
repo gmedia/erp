@@ -54,6 +54,7 @@ class SalesReturnResource extends JsonResource
                     'sales_order_item_id' => $item->sales_order_item_id,
                     'product' => $this->simple($item->product?->only(['id', 'name'])),
                     'unit' => $this->simple($item->unit?->only(['id', 'name'])),
+                    'conversion_factor' => $item->conversionFactor(),
                     'tax_group_id' => $item->tax_group_id,
                     'quantity' => $item->quantity,
                     'unit_price' => $item->unit_price,

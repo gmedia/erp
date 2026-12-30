@@ -16,6 +16,7 @@ use App\Http\Resources\ProductPriceResource;
 use App\Imports\ProductPriceImport;
 use App\Models\Product;
 use App\Models\ProductPrice;
+use App\Services\Inventory\ProductUnitFactorResolver;
 use App\Support\Company\CompanyQueryScope;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -121,8 +122,9 @@ class ProductPriceController extends Controller
 
     /**
      * Resolve harga satuan untuk kombinasi produk, kategori pelanggan, cabang, tanggal, dan qty.
+     * Dengan `unit_id`, qty dan harga memakai satuan itu; tanpa `unit_id`, memakai satuan stok.
      */
-    public function resolve(Request $request, ResolveProductPriceAction $action): JsonResponse
+    public function resolve(Request $request, ResolveProductPriceAction $action, ProductUnitFactorResolver $unitFactors): JsonResponse
     {
         // Middleware hanya memeriksa payload tulis; di endpoint baca ini id datang dari query.
         $this->ensurePayloadInCompanyScope($request, $request->all());
@@ -133,6 +135,7 @@ class ProductPriceController extends Controller
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             'transaction_date' => ['nullable', 'date'],
             'quantity' => ['nullable', 'numeric', 'min:0.01'],
+            'unit_id' => ['nullable', 'integer', 'exists:units,id'],
         ]);
 
         $product = Product::query()->findOrFail((int) $validated['product_id']);
@@ -154,6 +157,7 @@ class ProductPriceController extends Controller
             branchId: $branchId,
             transactionDate: Carbon::parse($validated['transaction_date'] ?? now()),
             quantity: (string) ($validated['quantity'] ?? '1'),
+            conversionFactor: $unitFactors->forItems([$validated])[0],
         );
 
         return response()->json(['data' => $result]);

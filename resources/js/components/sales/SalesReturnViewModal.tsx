@@ -34,7 +34,8 @@ function createSalesReturnItemColumns(
         {
             key: 'quantity',
             header: translate('column.return_qty', 'Return Qty'),
-            render: (item) => item.quantity,
+            render: (item) =>
+                `${item.quantity} ${item.unit?.name ?? ''}`.trim(),
         },
         {
             key: 'unit_price',

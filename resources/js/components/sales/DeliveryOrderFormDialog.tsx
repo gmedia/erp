@@ -73,6 +73,7 @@ const getDeliveryOrderFormDefaults = (
         items: (deliveryOrder.items ?? []).map((it) => ({
             sales_order_item_id: String(it.sales_order_item_id),
             product_label: it.product?.name ?? '',
+            unit_label: it.unit?.name ?? '',
             remaining_quantity: it.quantity_ordered,
             quantity_delivered: Number(it.quantity_delivered || 0),
             notes: it.notes ?? '',
@@ -152,6 +153,7 @@ export const DeliveryOrderFormDialog = memo<DeliveryOrderFormDialogProps>(
                             .map((row) => ({
                                 sales_order_item_id: String(row.id),
                                 product_label: row.product?.name ?? '',
+                                unit_label: row.unit?.name ?? '',
                                 remaining_quantity: row.remaining_quantity,
                                 quantity_delivered: Number(
                                     row.remaining_quantity,
@@ -274,7 +276,8 @@ export const DeliveryOrderFormDialog = memo<DeliveryOrderFormDialogProps>(
                                         </p>
                                         <p className="text-xs text-muted-foreground">
                                             {fl('remaining', 'Remaining')}:{' '}
-                                            {field.remaining_quantity}
+                                            {field.remaining_quantity}{' '}
+                                            {field.unit_label}
                                         </p>
                                     </div>
                                     {/* register (bukan update()) agar fokus & desimal "1." tidak terputus. */}

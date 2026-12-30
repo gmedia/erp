@@ -37,11 +37,12 @@ class CalculatesSalesDocumentLines
      *   eksplisit, flag inklusif diambil dari price list secara otoritatif (hindari pajak ganda / terlewat).
      * - Tanpa `unit_price` dan dengan produk, harga dari ResolveProductPriceAction.
      * - Tanpa produk dan tanpa harga, harga 0 (manual).
+     * - `$quantity` dan harga hasil memakai satuan dokumen; `$conversionFactor` = isi satuan itu dalam satuan stok.
      *
      * @param  array<string, mixed>  $row
      * @return array{unit_price: string, price_source: string, is_tax_inclusive: bool}
      */
-    public function resolveUnitPrice(array $row, ?Product $product, ?int $customerCategoryId, ?int $branchId, Carbon $date, string $quantity): array
+    public function resolveUnitPrice(array $row, ?Product $product, ?int $customerCategoryId, ?int $branchId, Carbon $date, string $quantity, string $conversionFactor = '1'): array
     {
         $priceSource = $row['price_source'] ?? null;
         $explicitInclusive = array_key_exists('is_tax_inclusive', $row) ? (bool) $row['is_tax_inclusive'] : null;
@@ -54,6 +55,7 @@ class CalculatesSalesDocumentLines
                     branchId: $branchId,
                     transactionDate: $date,
                     quantity: $quantity,
+                    conversionFactor: $conversionFactor,
                 )['is_tax_inclusive'];
             }
 
@@ -78,6 +80,7 @@ class CalculatesSalesDocumentLines
             branchId: $branchId,
             transactionDate: $date,
             quantity: $quantity,
+            conversionFactor: $conversionFactor,
         );
 
         return [

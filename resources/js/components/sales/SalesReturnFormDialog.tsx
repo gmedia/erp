@@ -61,6 +61,7 @@ const getSalesReturnFormDefaults = (
         items: (salesReturn.items ?? []).map((it) => ({
             delivery_order_item_id: String(it.delivery_order_item_id),
             product_label: it.product?.name ?? '',
+            unit_label: it.unit?.name ?? '',
             returnable_quantity: it.quantity,
             quantity: Number(it.quantity || 0),
             unit_price: Number(it.unit_price || 0),
@@ -139,6 +140,7 @@ export const SalesReturnFormDialog = memo<SalesReturnFormDialogProps>(
                             .map((row) => ({
                                 delivery_order_item_id: String(row.id),
                                 product_label: row.product?.name ?? '',
+                                unit_label: row.unit?.name ?? '',
                                 returnable_quantity: row.returnable_quantity,
                                 quantity: Number(row.returnable_quantity),
                                 unit_price: Number(row.unit_price || 0),
@@ -235,7 +237,8 @@ export const SalesReturnFormDialog = memo<SalesReturnFormDialogProps>(
                                         </p>
                                         <p className="text-xs text-muted-foreground">
                                             {fl('returnable', 'Returnable')}:{' '}
-                                            {field.returnable_quantity}
+                                            {field.returnable_quantity}{' '}
+                                            {field.unit_label}
                                         </p>
                                     </div>
                                     {/* register (bukan update()) agar fokus & desimal "1." tidak terputus. */}

@@ -42,7 +42,8 @@ bila belum tersedia.
 
 ## Satuan tambahan
 
-Gunakan **Satuan tambahan** bila produk dibeli dalam satuan lain, misalnya disimpan per buah tetapi dibeli per dus.
+Gunakan **Satuan tambahan** bila produk dibeli atau dijual dalam satuan lain, misalnya disimpan per buah tetapi dibeli
+dan dijual per dus.
 
 1. Di formulir produk, klik **Tambah satuan**.
 2. Pilih satuannya, misalnya `Dus`, lalu isi **Isi dalam satuan stok**, misalnya `24`.
@@ -52,9 +53,12 @@ Gunakan **Satuan tambahan** bila produk dibeli dalam satuan lain, misalnya disim
   memakai satuan yang dipilih: 10 dus @ Rp100.000 tetap bernilai Rp1.000.000.
 - Penerimaan barang dan retur ke pemasok mengikuti satuan di pesanan. Stok bertambah dan berkurang dalam satuan stok:
   menerima 10 dus isi 24 menambah 240 buah, dengan harga pokok per buah dibulatkan ke dua desimal.
-- Untuk produk bernomor lot atau seri, jumlah lot diisi dalam satuan stok.
+- Penawaran dan pesanan penjualan juga menawarkan satuan tambahan. Surat jalan dan retur penjualan mengikuti satuan di
+  pesanan, sedangkan stok berkurang dan bertambah dalam satuan stok.
+- Untuk produk bernomor lot atau seri, jumlah lot diisi dalam satuan stok. Produk bernomor seri harus menghasilkan jumlah
+  bulat dalam satuan stok.
 - Mengubah isi satuan hanya berlaku untuk dokumen baru. Dokumen yang sudah ada memakai isi saat disimpan.
-- Transfer dan penyesuaian stok memakai satuan stok. Dokumen penjualan belum memakai satuan tambahan.
+- Transfer dan penyesuaian stok, POS, dan marketplace memakai satuan stok.
 
 ## Mengubah produk
 

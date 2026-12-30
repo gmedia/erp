@@ -57,7 +57,7 @@ class MrpDemandReader
             ->where('sales_order_items.item_type', SalesOrderItem::ITEM_TYPE_STOCKABLE)
             ->whereNotNull('sales_order_items.product_id')
             ->whereIn(DB::raw('COALESCE(sales_order_items.warehouse_id, sales_orders.default_warehouse_id)'), $warehouseIds)
-            ->selectRaw('sales_order_items.id AS item_id, sales_order_items.product_id, sales_order_items.quantity, sales_order_items.delivered_quantity, COALESCE(sales_order_items.warehouse_id, sales_orders.default_warehouse_id) AS demand_warehouse_id')
+            ->selectRaw('sales_order_items.id AS item_id, sales_order_items.product_id, sales_order_items.quantity, sales_order_items.delivered_quantity, sales_order_items.conversion_factor, COALESCE(sales_order_items.warehouse_id, sales_orders.default_warehouse_id) AS demand_warehouse_id')
             ->get();
 
         $reserved = $this->reservedBySalesOrderItem($items->pluck('item_id')->all());
@@ -66,7 +66,13 @@ class MrpDemandReader
         foreach ($items as $item) {
             $warehouseId = (int) $item->demand_warehouse_id;
 
-            $remaining = bcsub((string) $item->quantity, (string) $item->delivered_quantity, self::SCALE);
+            // Reservasi dicatat dalam satuan stok, jadi sisa pesanan dikonversi dengan pembulatan yang sama.
+            $line = new SalesOrderItem(['conversion_factor' => $item->conversion_factor]);
+            $remaining = bcsub(
+                $line->toStockQuantity((string) $item->quantity),
+                $line->toStockQuantity((string) $item->delivered_quantity),
+                self::SCALE,
+            );
             $unreserved = bcsub($remaining, $reserved[(int) $item->item_id] ?? '0', self::SCALE);
 
             if (bccomp($unreserved, '0', self::SCALE) <= 0) {

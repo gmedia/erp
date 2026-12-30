@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Contracts\HasOwningCompany;
+use App\Models\Concerns\ConvertsToStockUnit;
 use App\Models\Concerns\DerivesCompanyFromRelation;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -10,12 +11,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Baris surat jalan (T1B-PR7, blueprint §3.2 #5). `unit_cost` & `cogs_amount` diisi saat dispatch.
+ * `unit_cost` selalu per satuan stok, sedangkan kuantitas memakai satuan dokumen (#2251).
  *
  * @property int $id
  * @property int $delivery_order_id
  * @property int $sales_order_item_id
  * @property int $product_id
  * @property int|null $unit_id
+ * @property string $conversion_factor
  * @property int|null $warehouse_bin_id
  * @property string $quantity_ordered
  * @property string $quantity_delivered
@@ -29,7 +32,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class DeliveryOrderItem extends Model implements HasOwningCompany
 {
-    use DerivesCompanyFromRelation, HasFactory;
+    use ConvertsToStockUnit, DerivesCompanyFromRelation, HasFactory;
 
     /**
      * @var list<string>
@@ -39,6 +42,7 @@ class DeliveryOrderItem extends Model implements HasOwningCompany
         'sales_order_item_id',
         'product_id',
         'unit_id',
+        'conversion_factor',
         'warehouse_bin_id',
         'quantity_ordered',
         'quantity_delivered',

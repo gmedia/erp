@@ -167,10 +167,11 @@ class SaveSalesReturnDraftAction
                 'customer_invoice_item_id' => $this->customerInvoiceItemIdFor($doItem),
                 'product_id' => $doItem->product_id,
                 'unit_id' => $doItem->unit_id,
+                'conversion_factor' => $doItem->conversionFactor(),
                 'quantity' => $quantity,
                 'unit_price' => $unitPrice,
                 'unit_cost' => (string) $doItem->unit_cost,
-                'cogs_amount' => round((float) $quantity * (float) $doItem->unit_cost, 2),
+                'cogs_amount' => round((float) $doItem->toStockQuantity($quantity) * (float) $doItem->unit_cost, 2),
                 'subtotal' => $subtotal,
                 // Pajak dihitung saat konfirmasi (aturan pajak aktif pada tanggal retur); draf hanya nilai komersial.
                 'tax_amount' => 0,

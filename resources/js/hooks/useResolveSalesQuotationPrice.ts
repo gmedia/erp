@@ -12,6 +12,8 @@ export type ResolvedSalesPrice = {
 
 type ResolveParams = {
     productId: string;
+    /** Satuan baris; jumlah dan harga hasil memakai satuan ini. */
+    unitId?: string;
     branchId: string;
     customerCategoryId?: string;
     transactionDate: string;
@@ -36,6 +38,7 @@ export function useResolveSalesQuotationPrice() {
                 }>('/api/product-prices/resolve', {
                     params: {
                         product_id: params.productId,
+                        unit_id: params.unitId || undefined,
                         branch_id: params.branchId || undefined,
                         customer_category_id:
                             params.customerCategoryId || undefined,

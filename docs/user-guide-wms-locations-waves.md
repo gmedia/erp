@@ -72,6 +72,8 @@ Lokasi yang masih dipakai rak, bin, atau pergerakan stok tidak dapat dihapus; no
 4. Simpan. Sistem membuat nomor `WAVE-YYYY-NNNNNN` dan tugas picking yang diurutkan menurut
    `pick_sequence` bin, dengan alokasi lot FIFO/FEFO sesuai strategi produk.
 
+Jumlah di tugas picking selalu memakai satuan stok. Surat jalan 3 dus isi 24 menjadi tugas mengambil 72 botol.
+
 Satu baris surat jalan hanya boleh berada pada satu wave aktif. Untuk memindahkan baris ke
 wave lain, batalkan wave lama terlebih dahulu.
 

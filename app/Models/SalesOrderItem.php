@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Contracts\HasOwningCompany;
+use App\Models\Concerns\ConvertsToStockUnit;
 use App\Models\Concerns\DerivesCompanyFromRelation;
 use Database\Factories\SalesOrderItemFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,6 +25,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $warehouse_id
  * @property string $item_type
  * @property int|null $unit_id
+ * @property string $conversion_factor
  * @property int|null $account_id
  * @property string $description
  * @property string $quantity
@@ -59,7 +61,7 @@ use Illuminate\Support\Carbon;
 class SalesOrderItem extends Model implements HasOwningCompany
 {
     /** @use HasFactory<SalesOrderItemFactory> */
-    use DerivesCompanyFromRelation, HasFactory;
+    use ConvertsToStockUnit, DerivesCompanyFromRelation, HasFactory;
 
     public const ITEM_TYPE_STOCKABLE = 'stockable';
 
@@ -83,6 +85,7 @@ class SalesOrderItem extends Model implements HasOwningCompany
         'warehouse_id',
         'item_type',
         'unit_id',
+        'conversion_factor',
         'account_id',
         'description',
         'quantity',
