@@ -87,7 +87,8 @@ penawaran atau pesanan. Pilihan yang muncul hanya satuan milik produk itu. Satua
 - Harga otomatis dihitung dari harga per satuan stok. Contoh: harga Rp4.000 per botol menjadi Rp96.000 per dus. Jumlah
   minimum di daftar harga dibandingkan dengan jumlah botolnya, jadi 3 dus memenuhi harga grosir minimal 50 botol.
 - Harga yang Anda ketik sendiri berlaku per satuan yang dipilih dan tidak diubah saat satuannya diganti.
-- Penawaran dan pesanan menyimpan isi satuan saat disimpan. Mengubah isi di data produk tidak mengubah dokumen yang ada.
+- Penawaran dan pesanan menyimpan isi satuan saat disimpan. Mengubah isi di data produk tidak mengubah dokumen yang ada,
+  termasuk draf yang disimpan ulang. Isi terbaru baru dipakai bila satuan atau harga barisnya ikut berubah.
 
 ### Unduh PDF dan cetak penawaran atau pesanan
 

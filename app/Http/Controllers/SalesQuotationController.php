@@ -140,7 +140,6 @@ class SalesQuotationController extends Controller
             $sales_quotation->update($validated);
 
             if (is_array($items)) {
-                $sales_quotation->items()->delete();
                 $action->syncItemsOnly($sales_quotation, $items);
             }
         });

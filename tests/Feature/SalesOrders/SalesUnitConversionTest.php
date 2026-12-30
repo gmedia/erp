@@ -31,13 +31,14 @@ use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\postJson;
+use function Pest\Laravel\putJson;
 
 uses(RefreshDatabase::class)->group('sales-orders');
 
 beforeEach(function () {
     Carbon::setTestNow('2026-01-20 09:00:00');
     Sanctum::actingAs(createTestUserWithPermissions([
-        'sales_quotation', 'sales_quotation.create', 'sales_quotation.convert',
+        'sales_quotation', 'sales_quotation.create', 'sales_quotation.edit', 'sales_quotation.convert',
         'sales_order', 'sales_order.create', 'sales_order.edit', 'sales_order.approve',
         'delivery_order', 'delivery_order.create', 'delivery_order.edit', 'delivery_order.dispatch',
         'sales_return', 'sales_return.create', 'sales_return.edit', 'sales_return.confirm',
@@ -397,6 +398,31 @@ it('menyalin satuan dan isinya dari penawaran sampai surat jalan walau isi di pr
     postJson("/api/delivery-orders/{$ulid}/dispatch")->assertOk();
 
     expect(uomSellBalance($fixture))->toEqual('216.00');
+});
+
+it('mempertahankan isi satuan saat draf disimpan ulang, dan memakai isi terbaru bila harganya berubah', function () {
+    $fixture = uomSellFixture();
+    $order = uomSellOrder($fixture, '3')->assertCreated()->json('data.ulid');
+    $quotation = postJson('/api/sales-quotations', [...uomSellPayload($fixture, '3'), 'quotation_date' => '2026-01-10'])->assertCreated()->json('data.ulid');
+    $fixture['product']->unitConversions()->update(['factor' => '12']);
+
+    // Formulir mengirim ulang semua baris walau yang diubah hanya kepala dokumen.
+    foreach (["/api/sales-orders/{$order}", "/api/sales-quotations/{$quotation}"] as $url) {
+        putJson($url, uomSellPayload($fixture, '3', null, ['unit_price' => 96000]))
+            ->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.conversion_factor', '24.0000');
+        putJson($url, uomSellPayload($fixture, '3', null, ['unit_price' => 48000]))
+            ->assertOk()
+            ->assertJsonPath('data.items.0.conversion_factor', '12.0000');
+    }
+
+    // Satuan yang sudah dihapus dari produk tidak mengunci draf lama.
+    $fixture['product']->unitConversions()->delete();
+    $fixture['product']->unitConversions()->create(['unit_id' => Unit::factory()->create()->id, 'factor' => '6']);
+    putJson("/api/sales-orders/{$order}", uomSellPayload($fixture, '3', null, ['unit_price' => 48000]))
+        ->assertOk()
+        ->assertJsonPath('data.items.0.conversion_factor', '12.0000');
 });
 
 it('menolak satuan yang tidak terdaftar untuk produk', function () {
