@@ -163,7 +163,8 @@ Neraca saldo membutuhkan periode yang ditutup untuk menampilkan saldo akurat.
 
 ### Laba Rugi
 
-Laporan laba rugi bergantung pada penutupan pendapatan dan beban yang benar.
+Laporan laba rugi tidak menghitung jurnal penutupan, jadi angkanya sama sebelum dan sesudah penutupan tahunan. Tahun yang sudah
+ditutup tetap bisa dibuka dan dipakai sebagai pembanding.
 
 ### Neraca
 

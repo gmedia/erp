@@ -20,6 +20,8 @@ use stdClass;
 
 class FinancialReportService
 {
+    private const CLOSING_JOURNAL_TYPE = 'closing';
+
     /**
      * Memo koleksi akun ber-saldo hanya untuk satu batch action (mis. financial dashboard).
      * Bukan properti static dan selalu dibersihkan lewat endPostedSumsMemoScope() di finally.
@@ -368,6 +370,7 @@ class FinancialReportService
             ->join('journal_entries as je', 'je.id', '=', 'journal_entry_lines.journal_entry_id')
             ->where('je.fiscal_year_id', $fiscalYearId)
             ->where('je.status', 'posted')
+            ->where('je.journal_type', '<>', self::CLOSING_JOURNAL_TYPE)
             ->tap(fn ($query) => CompanyQueryScope::applyColumn($query, 'je.company_id', $companyId))
             ->tap(fn ($query) => BookQueryScope::apply($query, 'je.book_code', $companyId, $bookCode))
             ->whereIn('journal_entry_lines.account_id', $allPlIds !== [] ? $allPlIds : [0])
@@ -516,7 +519,9 @@ class FinancialReportService
         // Dalam batch dashboard tanpa filter cabang, neraca sudah memuat seluruh akun COA
         // (termasuk revenue/expense); gunakan ulang koleksi itu di memori tanpa query agregat kedua.
         // Di luar kondisi itu jalur SQL lama dipertahankan persis.
-        if ($this->postedSumsMemoDepth > 0 && $branchId === null && $departmentId === null && ! $withoutDepartment) {
+        // Tahun yang sudah ditutup dikecualikan: neraca menghitung jurnal penutup, laba rugi tidak.
+        if ($this->postedSumsMemoDepth > 0 && $branchId === null && $departmentId === null && ! $withoutDepartment
+            && ! $this->hasClosingEntries($fiscalYearId)) {
             $loadedAll = $this->loadAccountsWithPostedSums(
                 $coaVersion->id,
                 $fiscalYearId,
@@ -543,7 +548,7 @@ class FinancialReportService
         }
 
         ['comparisonBalanceByCurrentAccountId' => $comparisonBalanceByCurrentAccountId]
-            = $this->prepareComparisonContext($accounts, $comparisonFiscalYearId, $branchId, $departmentFilter, $companyId, $bookCode);
+            = $this->prepareComparisonContext($accounts, $comparisonFiscalYearId, $branchId, $departmentFilter, $companyId, $bookCode, excludeClosing: true);
 
         ['buckets' => $buckets, 'totals' => $totals] = $this->collectAccountBuckets(
             $accounts,
@@ -917,6 +922,7 @@ class FinancialReportService
             ->join('accounts', 'accounts.id', '=', 'journal_entry_lines.account_id')
             ->where('journal_entries.fiscal_year_id', $fiscalYearId)
             ->where('journal_entries.status', 'posted')
+            ->where('journal_entries.journal_type', '<>', self::CLOSING_JOURNAL_TYPE)
             ->where('accounts.coa_version_id', $coaVersionId)
             ->whereIn('accounts.type', ['revenue', 'expense'])
             ->when($branchId !== null, fn ($q) => $q->where('journal_entry_lines.branch_id', $branchId))
@@ -1016,6 +1022,7 @@ class FinancialReportService
         ?int $companyId = null,
         string $bookCode = 'STATUTORY',
         bool $withOpening = false,
+        bool $excludeClosing = false,
     ): array {
         $comparisonCoaVersion = $this->resolveComparisonCoaVersion($comparisonFiscalYearId);
 
@@ -1039,6 +1046,7 @@ class FinancialReportService
             false,
             $companyId,
             $bookCode,
+            $excludeClosing && $this->hasClosingEntries($comparisonFiscalYearId),
         );
 
         if ($withOpening) {
@@ -1478,6 +1486,7 @@ class FinancialReportService
         bool $excludeOpeningEntries = false,
         ?int $companyId = null,
         string $bookCode = 'STATUTORY',
+        bool $excludeClosingEntries = false,
     ): Collection {
         $key = implode('|', [
             (string) $coaVersionId,
@@ -1488,6 +1497,7 @@ class FinancialReportService
             (string) (int) $excludeOpeningEntries,
             (string) $companyId,
             $bookCode,
+            (string) (int) $excludeClosingEntries,
         ]);
 
         if ($this->postedSumsMemoDepth > 0 && isset($this->postedSumsMemo[$key])) {
@@ -1513,6 +1523,7 @@ class FinancialReportService
             $companyId,
             $bookCode,
             $coaAccountIds,
+            $excludeClosingEntries,
         );
 
         /** @var Collection<int, Account> $rows */
@@ -1669,6 +1680,7 @@ class FinancialReportService
             false,
             $companyId,
             $bookCode,
+            excludeClosingEntries: true,
         )
             ->whereIn('type', ['revenue', 'expense'])
             ->orderBy('code')
@@ -1687,6 +1699,7 @@ class FinancialReportService
         ?int $companyId = null,
         string $bookCode = 'STATUTORY',
         ?array $onlyAccountIds = null,
+        bool $excludeClosingEntries = false,
     ): Builder {
         // Alias columns to posted_*_sum (NOT total_debit/total_credit): the Account
         // model defines getTotalDebitAttribute/getTotalCreditAttribute accessors that
@@ -1701,6 +1714,7 @@ class FinancialReportService
             ->when($departmentId !== null, fn ($q) => $q->where('journal_entry_lines.department_id', $departmentId))
             ->when($withoutDepartment, fn ($q) => $q->whereNull('journal_entry_lines.department_id'))
             ->when($excludeOpeningEntries, fn ($q) => $this->excludeOpeningBalanceEntries($q))
+            ->when($excludeClosingEntries, fn ($q) => $q->where('journal_entries.journal_type', '<>', self::CLOSING_JOURNAL_TYPE))
             ->when($onlyAccountIds !== null, fn ($q) => $q->whereIn('journal_entry_lines.account_id', $onlyAccountIds ?: [0]))
             ->groupBy('journal_entry_lines.account_id')
             ->select('journal_entry_lines.account_id')
@@ -1711,6 +1725,18 @@ class FinancialReportService
             ->where('accounts.coa_version_id', $coaVersionId)
             ->leftJoinSub($postedSums, 'posted_sums', 'posted_sums.account_id', '=', 'accounts.id')
             ->select('accounts.*', 'posted_sums.posted_debit_sum', 'posted_sums.posted_credit_sum');
+    }
+
+    /**
+     * Jurnal penutup tahunan beserta pembaliknya. Hanya laporan laba rugi yang mengecualikannya; neraca dan neraca saldo
+     * tetap menghitungnya karena jurnal itulah yang memindahkan laba ke laba ditahan.
+     */
+    private function hasClosingEntries(int $fiscalYearId): bool
+    {
+        return DB::table('journal_entries')
+            ->where('fiscal_year_id', $fiscalYearId)
+            ->where('journal_type', self::CLOSING_JOURNAL_TYPE)
+            ->exists();
     }
 
     /**

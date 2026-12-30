@@ -133,8 +133,6 @@ perusahaan Anda:
 
 - Format ini tidak ditujukan bagi perusahaan yang usaha utamanya investasi atau memberi pembiayaan,
   misalnya bank dan asuransi. PSAK 118 punya aturan kategori khusus untuk mereka.
-- Tahun yang sudah menjalani penutupan tahunan tampil nol di kedua format, karena jurnal penutup ikut
-  dihitung. Ekspor laporan tahun itu sebelum menjalankan penutupan tahunan.
 
 ## Laporan Laba Rugi per Departemen
 
