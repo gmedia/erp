@@ -3,7 +3,7 @@
     "products.unit_not_registered": "Satuan ini belum terdaftar untuk :product. Tambahkan dulu di data produk.",
     "products.unit_conversion_is_stock_unit": "Satuan stok tidak bisa ditambahkan sebagai satuan tambahan.",
     "products.unit_conversions": "Satuan tambahan",
-    "products.unit_conversions_help": "Daftarkan satuan yang dipakai saat membeli, misalnya 1 dus = 24 buah. Dokumen yang sudah ada tetap memakai isi saat disimpan.",
+    "products.unit_conversions_help": "Daftarkan satuan yang dipakai saat membeli atau menjual, misalnya 1 dus = 24 buah. Dokumen yang sudah ada tetap memakai isi saat disimpan.",
     "products.unit_conversion_factor": "Isi dalam satuan stok",
     "products.unit_conversion_add": "Tambah satuan",
     "products.unit_conversion_remove": "Hapus satuan",

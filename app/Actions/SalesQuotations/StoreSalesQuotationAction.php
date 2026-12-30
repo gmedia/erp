@@ -10,6 +10,7 @@ use App\Models\DocumentSequence;
 use App\Models\Product;
 use App\Models\SalesQuotation;
 use App\Models\SalesQuotationItem;
+use App\Services\Inventory\ProductUnitFactorResolver;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Support\Carbon;
 
@@ -34,6 +35,7 @@ class StoreSalesQuotationAction
     public function __construct(
         private readonly GenerateDocumentNumberAction $numbers,
         private readonly CalculatesSalesDocumentLines $lines,
+        private readonly ProductUnitFactorResolver $unitFactors,
         private readonly EnsureDefaultDocumentSequenceAction $defaults,
         private readonly SyncYearlyDocumentCounterAction $syncCounter,
     ) {}
@@ -140,6 +142,7 @@ class StoreSalesQuotationAction
         $discount = '0';
         $tax = '0';
         $grand = '0';
+        $factors = $this->unitFactors->forItems($items);
 
         foreach ($items as $index => $row) {
             $product = isset($row['product_id']) ? Product::query()->find((int) $row['product_id']) : null;
@@ -151,6 +154,7 @@ class StoreSalesQuotationAction
                 $quotation->branch_id,
                 $quotationDate,
                 $quantity,
+                $factors[$index],
             );
             $calc = $this->lines->calculateLine($row, $resolved, $quantity, $quotationDate);
 
@@ -159,6 +163,7 @@ class StoreSalesQuotationAction
                 'product_id' => $product?->id,
                 'item_type' => $row['item_type'] ?? SalesQuotationItem::TYPE_STOCKABLE,
                 'unit_id' => $row['unit_id'] ?? null,
+                'conversion_factor' => $factors[$index],
                 'account_id' => $row['account_id'] ?? null,
                 'description' => $row['description'] ?? ($product !== null ? $product->name : ''),
                 'quantity' => $quantity,

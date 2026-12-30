@@ -91,6 +91,7 @@ export interface SalesReturnDeliveryOrderItemOption {
 export interface SalesReturnFormItem {
     delivery_order_item_id: string;
     product_label: string;
+    unit_label?: string;
     returnable_quantity: string;
     quantity: number;
     unit_price: number;

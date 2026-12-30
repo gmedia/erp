@@ -62,6 +62,7 @@ export interface DeliveryOrderSalesOrderItemOption {
 export interface DeliveryOrderFormItem {
     sales_order_item_id: string;
     product_label: string;
+    unit_label?: string;
     remaining_quantity: string;
     quantity_delivered: number;
     notes: string;

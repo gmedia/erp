@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderBillingMilestone;
 use App\Models\SalesOrderItem;
+use App\Services\Inventory\ProductUnitFactorResolver;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
@@ -29,6 +30,7 @@ class StoreSalesOrderAction
     public function __construct(
         private readonly GenerateSalesOrderNumberAction $numbers,
         private readonly CalculatesSalesDocumentLines $lines,
+        private readonly ProductUnitFactorResolver $unitFactors,
     ) {}
 
     /**
@@ -118,6 +120,7 @@ class StoreSalesOrderAction
         $discount = '0';
         $tax = '0';
         $grand = '0';
+        $factors = $this->unitFactors->forItems($items);
 
         foreach ($items as $index => $row) {
             $product = isset($row['product_id']) ? Product::query()->find((int) $row['product_id']) : null;
@@ -129,6 +132,7 @@ class StoreSalesOrderAction
                 $order->branch_id,
                 $orderDate,
                 $quantity,
+                $factors[$index],
             );
             $calc = $this->lines->calculateLine($row, $resolved, $quantity, $orderDate);
 
@@ -138,6 +142,7 @@ class StoreSalesOrderAction
                 'warehouse_id' => $row['warehouse_id'] ?? null,
                 'item_type' => $row['item_type'] ?? SalesOrderItem::ITEM_TYPE_STOCKABLE,
                 'unit_id' => $row['unit_id'] ?? null,
+                'conversion_factor' => $factors[$index],
                 'account_id' => $row['account_id'] ?? null,
                 'description' => $row['description'] ?? ($product !== null ? $product->name : ''),
                 'quantity' => $quantity,

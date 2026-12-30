@@ -8,6 +8,7 @@ use App\Models\DeliveryOrderItem;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Models\StockReservation;
+use App\Services\Inventory\SalesLineStockQuantity;
 use App\Services\StockPostingService;
 use App\Services\StockReservationService;
 use App\Support\Database\TransactionRetrier;
@@ -28,6 +29,7 @@ class DeliverAndCancelDeliveryOrderAction
         private readonly PostDeliveryOrderCogsJournalAction $cogsJournal,
         private readonly SalesOrderStatusSyncAction $salesOrderStatus,
         private readonly StockReservationService $reservations,
+        private readonly SalesLineStockQuantity $stockQuantities,
     ) {}
 
     public function deliver(DeliveryOrder $deliveryOrder): DeliveryOrder
@@ -131,9 +133,10 @@ class DeliverAndCancelDeliveryOrderAction
         }
 
         $fulfilled = (string) $reservation->fulfilled_qty;
-        $restore = min((float) $item->quantity_delivered, (float) $fulfilled);
+        $dispatched = $this->stockQuantities->dispatched($item);
+        $restore = bccomp($dispatched, $fulfilled, 2) > 0 ? $fulfilled : $dispatched;
 
-        if ($restore > 0) {
+        if (bccomp($restore, '0', 2) > 0) {
             $this->reservations->restoreFulfillment($reservation, $restore);
         }
     }

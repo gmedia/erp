@@ -38,7 +38,8 @@ function createDeliveryOrderItemColumns(
         {
             key: 'quantity_delivered',
             header: translate('column.quantity_delivered', 'Delivered Qty'),
-            render: (item) => item.quantity_delivered,
+            render: (item) =>
+                `${item.quantity_delivered} ${item.unit?.name ?? ''}`.trim(),
         },
         {
             key: 'unit_cost',

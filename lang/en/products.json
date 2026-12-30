@@ -3,7 +3,7 @@
     "products.unit_not_registered": "This unit is not registered for :product. Add it to the product first.",
     "products.unit_conversion_is_stock_unit": "The stock unit cannot be added as an additional unit.",
     "products.unit_conversions": "Additional units",
-    "products.unit_conversions_help": "Register units used when buying, for example 1 box = 24 pieces. Existing documents keep the contents they were saved with.",
+    "products.unit_conversions_help": "Register units used when buying or selling, for example 1 box = 24 pieces. Existing documents keep the contents they were saved with.",
     "products.unit_conversion_factor": "Contents in stock units",
     "products.unit_conversion_add": "Add unit",
     "products.unit_conversion_remove": "Remove unit",

@@ -19,6 +19,7 @@ Menu: **Master Data > Product Price**. API: `GET /api/product-prices`, `GET /api
 
 - Harga produk berlaku dalam rentang tanggal (`effective_from` dan `effective_until`). Sistem menolak rentang yang tanggal akhirnya lebih awal dari tanggal awal.
 - Saat memuat harga, sistem mencari harga yang berlaku berdasarkan produk, kategori pelanggan, cabang, dan tanggal transaksi.
+- Harga dan jumlah minimum selalu diisi per satuan stok. Lihat **Menjual dalam satuan tambahan** untuk penjualan per dus.
 
 ### Impor Harga Produk
 
@@ -76,6 +77,18 @@ Menu: **Penjualan > Pesanan Penjualan**.
     - hanya berisi item jasa. Untuk pesanan jasa, sistem menanyakan konfirmasi **"Buat faktur untuk item jasa?"** sebelum membuat faktur.
 - Faktur yang sudah terbit tidak dapat diubah. Koreksi dilakukan lewat nota kredit.
 
+### Menjual dalam satuan tambahan
+
+Bila produk punya satuan tambahan, misalnya 1 dus = 24 botol, pilih satuannya di kolom **Unit** saat menambah item
+penawaran atau pesanan. Pilihan yang muncul hanya satuan milik produk itu. Satuan tambahan didaftarkan di menu **Produk**.
+
+- Jumlah dan harga di penawaran, pesanan, surat jalan, faktur, dan retur memakai satuan yang dipilih.
+- Stok memakai satuan stok. Menjual 3 dus isi 24 memesan 72 botol, dan 72 botol keluar saat surat jalan dikirim.
+- Harga otomatis dihitung dari harga per satuan stok. Contoh: harga Rp4.000 per botol menjadi Rp96.000 per dus. Jumlah
+  minimum di daftar harga dibandingkan dengan jumlah botolnya, jadi 3 dus memenuhi harga grosir minimal 50 botol.
+- Harga yang Anda ketik sendiri berlaku per satuan yang dipilih dan tidak diubah saat satuannya diganti.
+- Penawaran dan pesanan menyimpan isi satuan saat disimpan. Mengubah isi di data produk tidak mengubah dokumen yang ada.
+
 ### Unduh PDF dan cetak penawaran atau pesanan
 
 Buka detail penawaran atau pesanan lewat aksi **Lihat**, lalu klik **Unduh PDF** untuk menyimpan berkas, atau **Cetak** untuk membuka PDF di tab baru dan mencetaknya dari penampil PDF browser. Izinkan pop-up bila browser memblokirnya.
@@ -103,13 +116,17 @@ Tombol **Kirim Email** di detail penawaran tampil bila Anda memegang izin `sales
 Menu: **Penjualan > Surat Jalan**.
 
 1. Pilih pesanan penjualan. Baris barang stok dimuat otomatis dengan sisa yang belum dikirim.
-2. Isi kuantitas kirim, gudang, dan data pengiriman (sopir, nomor kendaraan, nomor resi bila ada).
+2. Isi kuantitas kirim, gudang, dan data pengiriman (sopir, nomor kendaraan, nomor resi bila ada). Kuantitas memakai
+   satuan di pesanan, misalnya dus.
 3. Klik **Kirim** (dispatch) untuk mengeluarkan stok dan memposting HPP (COGS).
 4. Tandai **Terkirim** setelah barang diterima pelanggan.
 
 **Kliring antar cabang (`1999-IBC`).** Bila gudang asal dan cabang pesanan berbeda, sistem menambahkan baris penyeimbang akun kliring `1999-IBC` per cabang pada jurnal HPP. Akun ini otomatis mengosongkan dirinya saat kedua cabang sudah mencatat sisi masing-masing. Pengguna tidak perlu membuat jurnal kliring secara manual.
 
 Pembatalan surat jalan yang sudah dikirim membalik stok dan jurnal HPP-nya.
+
+Kolom **Harga Satuan** di detail surat jalan adalah harga pokok per satuan stok. Untuk baris 3 dus isi 24 dengan
+harga pokok Rp2.500 per botol, HPP-nya 72 x Rp2.500 = Rp180.000.
 
 ### Unduh PDF dan cetak surat jalan
 

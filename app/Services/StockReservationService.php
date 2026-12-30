@@ -65,7 +65,7 @@ class StockReservationService
                     'item' => $item,
                     'product_id' => (int) $item->product_id,
                     'warehouse_id' => (int) ($item->warehouse_id ?? $lockedOrder->default_warehouse_id),
-                    'quantity' => (string) $item->quantity,
+                    'quantity' => $item->toStockQuantity((string) $item->quantity),
                 ])
                 ->values();
 

@@ -12,6 +12,7 @@ use App\Models\WarehouseBin;
 use App\Models\WarehousePickTask;
 use App\Models\WarehousePickTaskAllocation;
 use App\Models\WarehousePickWave;
+use App\Services\Inventory\SalesLineStockQuantity;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -69,6 +70,10 @@ class PlanWarehousePickTasksService
      * @var array<int, string>
      */
     private array $warehouseStockState = [];
+
+    public function __construct(
+        private readonly SalesLineStockQuantity $stockQuantities,
+    ) {}
 
     /**
      * Membuat tugas picking untuk seluruh baris DeliveryOrder pada wave.
@@ -141,6 +146,9 @@ class PlanWarehousePickTasksService
         }
     }
 
+    /**
+     * Kuantitas yang harus dipicking, dalam satuan stok seperti saldo bin dan lot.
+     */
     private function remainingQuantity(DeliveryOrderItem $item): string
     {
         // `SaveDeliveryOrderDraftAction::syncItems` menyimpan `quantity_ordered` = kuantitas baris
@@ -149,11 +157,11 @@ class PlanWarehousePickTasksService
         $delivered = $this->amount($item->quantity_delivered, self::SCALE);
 
         if (bccomp($delivered, self::ZERO, self::SCALE) > 0) {
-            return $delivered;
+            return $this->amount($this->stockQuantities->toDispatch($item), self::SCALE);
         }
 
         // Baris legacy/sintetis tanpa kuantitas kirim: jatuh ke kuantitas baris SO.
-        return $this->amount($item->quantity_ordered, self::SCALE);
+        return $this->amount($item->toStockQuantity((string) $item->quantity_ordered), self::SCALE);
     }
 
     /**

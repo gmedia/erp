@@ -27,6 +27,7 @@ use App\Models\StockTransfer;
 use App\Models\SubcontractOrder;
 use App\Models\SupplierReturn;
 use App\Models\Warehouse;
+use App\Services\Inventory\SalesLineStockQuantity;
 use App\Services\Wms\AllocateStockLotsService;
 use App\Services\Wms\BinAllocationService;
 use App\Support\Accounting\BcMath;
@@ -84,6 +85,8 @@ class StockPostingService
 
     private readonly BinAllocationService $binAllocator;
 
+    private readonly SalesLineStockQuantity $salesQuantities;
+
     /**
      * Alokasi lot/serial (T2B-PR2, #998) bersifat aditif: produk `tracking_mode = none`
      * tidak menyentuh tabel lot/serial sama sekali. Alokasi bin (T5C1-PR3, #1311) juga aditif:
@@ -92,9 +95,11 @@ class StockPostingService
     public function __construct(
         ?AllocateStockLotsService $lotAllocator = null,
         ?BinAllocationService $binAllocator = null,
+        ?SalesLineStockQuantity $salesQuantities = null,
     ) {
         $this->lotAllocator = $lotAllocator ?? app(AllocateStockLotsService::class);
         $this->binAllocator = $binAllocator ?? app(BinAllocationService::class);
+        $this->salesQuantities = $salesQuantities ?? app(SalesLineStockQuantity::class);
     }
 
     /**
@@ -531,9 +536,11 @@ class StockPostingService
 
         $outflows = [];
         $binOutflows = [];
+        $stockQuantities = [];
 
         foreach ($deliveryOrder->items as $item) {
-            $quantity = $this->decimalString((string) $item->quantity_delivered);
+            $quantity = $this->decimalString($this->salesQuantities->toDispatch($item));
+            $stockQuantities[$item->id] = $quantity;
 
             if (bccomp($quantity, '0', 4) > 0) {
                 $outflows[] = [(int) $item->product_id, (int) $deliveryOrder->warehouse_id, $quantity];
@@ -564,7 +571,7 @@ class StockPostingService
         $scopes = [];
 
         foreach ($deliveryOrder->items as $item) {
-            $quantity = $this->decimalString((string) $item->quantity_delivered);
+            $quantity = $stockQuantities[$item->id];
 
             if (bccomp($quantity, '0', 4) <= 0) {
                 continue;
@@ -598,7 +605,7 @@ class StockPostingService
         $this->assertNoNegativeStockFrom($outflows, $movedAt);
 
         foreach ($deliveryOrder->items as $item) {
-            $quantity = $this->decimalString((string) $item->quantity_delivered);
+            $quantity = $stockQuantities[$item->id];
 
             if (bccomp($quantity, '0', 4) <= 0) {
                 continue;
@@ -760,9 +767,11 @@ class StockPostingService
         $scopes = [];
 
         foreach ($salesReturn->items as $item) {
-            $quantity = $this->decimalString((string) $item->quantity);
+            $quantity = $this->decimalString($this->salesQuantities->toReturn($item));
 
             if (bccomp($quantity, '0', 4) <= 0) {
+                $item->forceFill(['cogs_amount' => 0])->save();
+
                 continue;
             }
 

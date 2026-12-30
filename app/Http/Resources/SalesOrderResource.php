@@ -73,6 +73,7 @@ class SalesOrderResource extends JsonResource
                     'warehouse_id' => $item->warehouse_id,
                     'item_type' => $item->item_type,
                     'unit_id' => $item->unit_id,
+                    'conversion_factor' => $item->conversionFactor(),
                     'account_id' => $item->account_id,
                     'description' => $item->description,
                     'quantity' => $item->quantity,

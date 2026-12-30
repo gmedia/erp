@@ -11,6 +11,7 @@ use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Models\WarehousePickTask;
 use App\Models\WarehousePickTaskAllocation;
+use App\Services\Inventory\SalesLineStockQuantity;
 use App\Services\Wms\BinAllocationService;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Support\Carbon;
@@ -37,6 +38,7 @@ class SaveDeliveryOrderDraftAction
     public function __construct(
         private readonly GenerateDeliveryOrderNumberAction $numbers,
         private readonly BinAllocationService $bins,
+        private readonly SalesLineStockQuantity $stockQuantities,
     ) {}
 
     /**
@@ -221,30 +223,31 @@ class SaveDeliveryOrderDraftAction
                 ])->status(422);
             }
 
-            // T5C1-PR3: bin opsional/aditif; null = picking level gudang seperti sebelumnya.
-            $binId = isset($row['warehouse_bin_id']) ? (int) $row['warehouse_bin_id'] : null;
-
-            $warehouseBinId = $this->bins->resolvePickingBin(
-                warehouseId: (int) $delivery->warehouse_id,
-                companyId: $delivery->company_id !== null ? (int) $delivery->company_id : null,
-                product: $product,
-                quantity: $quantity,
-                binId: $binId,
-                autoAllocate: (bool) ($row['auto_allocate_bin'] ?? false),
-            );
-
-            DeliveryOrderItem::query()->create([
+            $line = new DeliveryOrderItem([
                 'delivery_order_id' => $delivery->id,
                 'sales_order_item_id' => $soItem->id,
                 'product_id' => (int) $soItem->product_id,
-                'unit_id' => $row['unit_id'] ?? $soItem->unit_id,
-                'warehouse_bin_id' => $warehouseBinId,
+                // Satuan dan isinya mengikuti baris pesanan; satuan dari klien hanya mengisi baris pesanan tanpa satuan.
+                'unit_id' => $soItem->unit_id ?? $row['unit_id'] ?? null,
+                'conversion_factor' => $soItem->conversionFactor(),
                 'quantity_ordered' => (string) $soItem->quantity,
                 'quantity_delivered' => $quantity,
                 'unit_cost' => 0,
                 'cogs_amount' => 0,
                 'notes' => $row['notes'] ?? null,
             ]);
+
+            // T5C1-PR3: bin opsional/aditif; null = picking level gudang seperti sebelumnya.
+            $line->warehouse_bin_id = $this->bins->resolvePickingBin(
+                warehouseId: (int) $delivery->warehouse_id,
+                companyId: $delivery->company_id !== null ? (int) $delivery->company_id : null,
+                product: $product,
+                quantity: $this->stockQuantities->toDispatch($line),
+                binId: isset($row['warehouse_bin_id']) ? (int) $row['warehouse_bin_id'] : null,
+                autoAllocate: (bool) ($row['auto_allocate_bin'] ?? false),
+            );
+
+            $line->save();
         }
     }
 
