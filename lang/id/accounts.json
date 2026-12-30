@@ -7,5 +7,9 @@
     "accounts.tree.loading": "Memuat akun...",
     "accounts.version_placeholder": "Pilih Versi COA",
     "accounts.delete.title": "Hapus akun ini?",
-    "accounts.delete.description": "Akun {account} akan dihapus permanen. Tindakan ini tidak dapat dibatalkan."
+    "accounts.delete.description": "Akun {account} akan dihapus permanen. Tindakan ini tidak dapat dibatalkan.",
+    "accounts.income_statement_category.label": "Kategori PSAK 118",
+    "accounts.income_statement_category.default": "Bawaan",
+    "accounts.income_statement_category.hint": "Dipakai di laporan laba rugi format PSAK 118. Bawaan berarti Operasi, kecuali beberapa akun bawaan seperti bunga sewa.",
+    "accounts.income_statement_category.profit_loss_only": "Kategori PSAK 118 hanya bisa diisi untuk akun pendapatan dan beban."
 }

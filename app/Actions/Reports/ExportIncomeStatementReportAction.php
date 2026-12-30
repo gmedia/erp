@@ -4,6 +4,8 @@ namespace App\Actions\Reports;
 
 use App\Actions\Concerns\ExportsReportToExcel;
 use App\Exports\IncomeStatementReportExport;
+use App\Exports\Psak118IncomeStatementReportExport;
+use App\Http\Requests\Reports\IncomeStatementReportRequest;
 
 class ExportIncomeStatementReportAction
 {
@@ -16,6 +18,8 @@ class ExportIncomeStatementReportAction
 
     protected function makeExport(array $filters): object
     {
-        return new IncomeStatementReportExport($filters);
+        return ($filters['presentation'] ?? null) === IncomeStatementReportRequest::PRESENTATION_PSAK118
+            ? new Psak118IncomeStatementReportExport($filters)
+            : new IncomeStatementReportExport($filters);
     }
 }

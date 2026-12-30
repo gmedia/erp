@@ -76,6 +76,9 @@ versi yang dipilih.
    - **Nama**: nama akun, misalnya `Kas`.
    - **Jenis**: Aset, Liabilitas, Ekuitas, Pendapatan, atau Beban.
    - **Saldo Normal**: Debit atau Kredit.
+   - **Kategori PSAK 118**: hanya untuk Pendapatan dan Beban. Menentukan letak akun di laporan laba
+     rugi [format PSAK 118](user-guide-financial-reports.md#laporan-laba-rugi-format-psak-118).
+     Biarkan **Bawaan** bila tidak yakin.
    - **Aktif**: centang agar akun dapat dipakai transaksi.
    - **Arus Kas**: centang agar akun disertakan dalam laporan arus kas.
    - **Deskripsi**: keterangan tambahan (opsional).
@@ -165,6 +168,8 @@ Tombol **Impor** menambah banyak akun sekaligus dari berkas Excel (.xlsx) atau C
 - **Saldo Normal** harus `debit` atau `credit`.
 - **Akun induk** harus akun yang sudah ada pada versi yang sama.
 - **Level** minimal 1 dan dihitung otomatis dari akun induk.
+- **Kategori PSAK 118** hanya boleh diisi untuk akun pendapatan dan beban. Bila jenis akun diganti ke
+  jenis lain, kategorinya ikut dikosongkan.
 - Akun yang sudah dipakai baris jurnal tidak dapat dihapus.
 - Menghapus versi COA akan menghapus seluruh akun di dalamnya, sehingga lakukan dengan hati-hati.
 

@@ -30,7 +30,7 @@ export type FinancialReportMetric =
     | 'revenue'
     | 'expense';
 
-type FinancialReportTotals = Partial<
+type FinancialReportTotalValues = Partial<
     Record<FinancialReportMetric, number> &
         Record<`comparison_${FinancialReportMetric}`, number> &
         Record<`change_${FinancialReportMetric}`, number> &
@@ -312,6 +312,73 @@ function SectionTotal({
     );
 }
 
+/** Angka total satu baris: nilai, pembanding, perubahan, dan persentasenya. */
+export function FinancialReportTotals({
+    total,
+    comparisonTotal,
+    change,
+    changePercentage,
+    showComparison,
+    metric = 'assets',
+}: Readonly<{
+    total: number;
+    comparisonTotal?: number;
+    change?: number;
+    changePercentage?: number;
+    showComparison?: boolean;
+    metric?: FinancialReportMetric;
+}>) {
+    const { t } = useTranslation();
+    const changeValue = change || 0;
+    const changeTextClass = getChangeTextClass(changeValue, metric);
+
+    return (
+        <dl className="grid w-full min-w-0 grid-cols-1 gap-y-1 tabular-nums max-md:rounded-lg max-md:bg-background max-md:px-3 max-md:py-2 md:flex md:w-auto md:flex-nowrap md:items-center md:justify-end md:gap-4">
+            <SectionTotal
+                label={
+                    showComparison
+                        ? t('reports.financial.column.current')
+                        : t('column.total')
+                }
+                value={formatCurrency(total)}
+                className="md:w-36"
+                valueClassName={getSignedAmountTextClass(total)}
+            />
+            {showComparison && (
+                <>
+                    <SectionTotal
+                        label={t('reports.financial.column.comparison')}
+                        value={formatCurrency(comparisonTotal || 0)}
+                        className="md:w-36"
+                        valueClassName={cn(
+                            'text-muted-foreground',
+                            getSignedAmountTextClass(comparisonTotal || 0),
+                        )}
+                    />
+                    <SectionTotal
+                        label={t('reports.financial.column.change')}
+                        value={formatCurrency(changeValue)}
+                        className="md:w-36"
+                        valueClassName={changeTextClass}
+                    />
+                    <SectionTotal
+                        label={`${t('reports.financial.column.change')} ${t('reports.financial.column.percentage')}`}
+                        value={formatChangePercentage(
+                            changePercentage,
+                            comparisonTotal,
+                        )}
+                        className="md:w-20"
+                        valueClassName={getChangePercentageTextClass(
+                            changePercentage,
+                            comparisonTotal,
+                        )}
+                    />
+                </>
+            )}
+        </dl>
+    );
+}
+
 export function FinancialReportSection({
     title,
     titleKey,
@@ -340,8 +407,6 @@ export function FinancialReportSection({
     const { t } = useTranslation();
     const [expandAll, setExpandAll] = useState(true);
     const [expandKey, setExpandKey] = useState(0);
-    const changeValue = change || 0;
-    const changeTextClass = getChangeTextClass(changeValue, metric);
     const sectionTitle = titleKey ? translateOr(t, titleKey, title) : title;
 
     const setExpanded = (value: Readonly<boolean>) => {
@@ -379,53 +444,14 @@ export function FinancialReportSection({
                             </Button>
                         </div>
                     </div>
-                    <dl className="grid w-full min-w-0 grid-cols-1 gap-y-1 tabular-nums max-md:rounded-lg max-md:bg-background max-md:px-3 max-md:py-2 md:flex md:w-auto md:flex-nowrap md:items-center md:justify-end md:gap-4">
-                        <SectionTotal
-                            label={
-                                showComparison
-                                    ? t('reports.financial.column.current')
-                                    : t('column.total')
-                            }
-                            value={formatCurrency(total)}
-                            className="md:w-36"
-                            valueClassName={getSignedAmountTextClass(total)}
-                        />
-                        {showComparison && (
-                            <>
-                                <SectionTotal
-                                    label={t(
-                                        'reports.financial.column.comparison',
-                                    )}
-                                    value={formatCurrency(comparisonTotal || 0)}
-                                    className="md:w-36"
-                                    valueClassName={cn(
-                                        'text-muted-foreground',
-                                        getSignedAmountTextClass(
-                                            comparisonTotal || 0,
-                                        ),
-                                    )}
-                                />
-                                <SectionTotal
-                                    label={t('reports.financial.column.change')}
-                                    value={formatCurrency(changeValue)}
-                                    className="md:w-36"
-                                    valueClassName={changeTextClass}
-                                />
-                                <SectionTotal
-                                    label={`${t('reports.financial.column.change')} ${t('reports.financial.column.percentage')}`}
-                                    value={formatChangePercentage(
-                                        changePercentage,
-                                        comparisonTotal,
-                                    )}
-                                    className="md:w-20"
-                                    valueClassName={getChangePercentageTextClass(
-                                        changePercentage,
-                                        comparisonTotal,
-                                    )}
-                                />
-                            </>
-                        )}
-                    </dl>
+                    <FinancialReportTotals
+                        total={total}
+                        comparisonTotal={comparisonTotal}
+                        change={change}
+                        changePercentage={changePercentage}
+                        showComparison={showComparison}
+                        metric={metric}
+                    />
                 </div>
             </CardHeader>
             <CardContent className="max-md:px-3">
@@ -532,7 +558,7 @@ export function ComparisonFinancialReportSection({
     hintKey?: string;
     metric: FinancialReportMetric;
     nodes: ReportAccountNode[];
-    totals: FinancialReportTotals;
+    totals: FinancialReportTotalValues;
     showComparison?: boolean;
     compactIndent?: boolean;
 }>) {
@@ -563,7 +589,7 @@ export function ComparisonFinancialReportSectionGroup({
 }: Readonly<{
     sections: readonly FinancialReportSectionConfig[];
     report: FinancialReportSectionGroupReport;
-    totals: FinancialReportTotals;
+    totals: FinancialReportTotalValues;
     showComparison?: boolean;
     className?: string;
     compactIndent?: boolean;

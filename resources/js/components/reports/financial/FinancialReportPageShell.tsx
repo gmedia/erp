@@ -113,93 +113,59 @@ export function useComparisonReportSearchParams() {
     const urlBranchId = searchParams.get('branch_id');
     const urlDepartmentId = searchParams.get('department_id');
 
-    const handleYearChange = (value: string) => {
-        const params: Record<string, string> = { fiscal_year_id: value };
+    const urlPresentation = searchParams.get('presentation');
 
-        if (urlComparisonId) {
-            params.comparison_year_id = urlComparisonId;
-        }
+    // Nilai kosong menghapus parameter; parameter lain di URL tetap dipertahankan.
+    const updateParams = (changes: Record<string, string>) =>
+        setSearchParams((previous) => {
+            const params = new URLSearchParams(previous);
 
-        if (urlBranchId) {
-            params.branch_id = urlBranchId;
-        }
+            for (const [key, value] of Object.entries(changes)) {
+                if (value) {
+                    params.set(key, value);
+                } else {
+                    params.delete(key);
+                }
+            }
 
-        if (urlDepartmentId) {
-            params.department_id = urlDepartmentId;
-        }
+            return params;
+        });
 
-        setSearchParams(params);
-    };
+    const handleYearChange = (value: string) =>
+        updateParams({ fiscal_year_id: value });
 
-    const handleComparisonChange = (value: string, selectedYearId: number) => {
-        const params: Record<string, string> = {
+    const handleComparisonChange = (value: string, selectedYearId: number) =>
+        updateParams({
             fiscal_year_id: String(selectedYearId),
-        };
+            comparison_year_id: value === 'none' ? '' : value,
+        });
 
-        if (value !== 'none') {
-            params.comparison_year_id = value;
-        }
-
-        if (urlBranchId) {
-            params.branch_id = urlBranchId;
-        }
-
-        if (urlDepartmentId) {
-            params.department_id = urlDepartmentId;
-        }
-
-        setSearchParams(params);
-    };
-
-    const handleBranchChange = (value: string, selectedYearId: number) => {
-        const params: Record<string, string> = {
+    const handleBranchChange = (value: string, selectedYearId: number) =>
+        updateParams({
             fiscal_year_id: String(selectedYearId),
-        };
+            branch_id: value,
+        });
 
-        if (urlComparisonId) {
-            params.comparison_year_id = urlComparisonId;
-        }
-
-        if (value) {
-            params.branch_id = value;
-        }
-
-        if (urlDepartmentId) {
-            params.department_id = urlDepartmentId;
-        }
-
-        setSearchParams(params);
-    };
-
-    const handleDepartmentChange = (value: string, selectedYearId: number) => {
-        const params: Record<string, string> = {
+    const handleDepartmentChange = (value: string, selectedYearId: number) =>
+        updateParams({
             fiscal_year_id: String(selectedYearId),
-        };
+            department_id: value,
+        });
 
-        if (urlComparisonId) {
-            params.comparison_year_id = urlComparisonId;
-        }
-
-        if (urlBranchId) {
-            params.branch_id = urlBranchId;
-        }
-
-        if (value) {
-            params.department_id = value;
-        }
-
-        setSearchParams(params);
-    };
+    const handlePresentationChange = (value: string) =>
+        updateParams({ presentation: value });
 
     return {
         urlYearId,
         urlComparisonId,
         urlBranchId,
         urlDepartmentId,
+        urlPresentation,
         handleYearChange,
         handleComparisonChange,
         handleBranchChange,
         handleDepartmentChange,
+        handlePresentationChange,
     };
 }
 
@@ -210,6 +176,7 @@ export function useComparisonFinancialReportQuery<TReport>(
     urlComparisonId: string | null,
     urlBranchId: string | null,
     urlDepartmentId: string | null = null,
+    urlPresentation: string | null = null,
 ) {
     return useQuery<ComparisonReportResponse<TReport>>({
         queryKey: [
@@ -218,6 +185,7 @@ export function useComparisonFinancialReportQuery<TReport>(
             urlComparisonId,
             urlBranchId,
             urlDepartmentId,
+            urlPresentation,
         ],
         queryFn: async () => {
             const params = new URLSearchParams();
@@ -236,6 +204,10 @@ export function useComparisonFinancialReportQuery<TReport>(
 
             if (urlDepartmentId) {
                 params.append('department_id', urlDepartmentId);
+            }
+
+            if (urlPresentation) {
+                params.append('presentation', urlPresentation);
             }
 
             const response = await axios.get(
@@ -270,10 +242,12 @@ export function useComparisonFinancialReportPage<TReport>({
         urlComparisonId,
         urlBranchId,
         urlDepartmentId,
+        urlPresentation,
         handleYearChange,
         handleComparisonChange,
         handleBranchChange,
         handleDepartmentChange,
+        handlePresentationChange,
     } = useComparisonReportSearchParams();
 
     const { data, isLoading, error } =
@@ -284,6 +258,7 @@ export function useComparisonFinancialReportPage<TReport>({
             urlComparisonId,
             urlBranchId,
             urlDepartmentId,
+            urlPresentation,
         );
 
     const fiscalYears = data?.fiscalYears || [];
@@ -304,6 +279,7 @@ export function useComparisonFinancialReportPage<TReport>({
         comparisonYearId,
         branchId: urlBranchId,
         departmentId: urlDepartmentId,
+        presentation: urlPresentation,
         report,
         computedSections,
         selectedFiscalYear,
@@ -312,6 +288,7 @@ export function useComparisonFinancialReportPage<TReport>({
         handleComparisonChange,
         handleBranchChange,
         handleDepartmentChange,
+        handlePresentationChange,
         isLoading,
         error,
     };

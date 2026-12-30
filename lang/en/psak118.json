@@ -1,0 +1,16 @@
+{
+    "psak118.presentation.label": "Presentation",
+    "psak118.presentation.standard": "Standard format",
+    "psak118.presentation.psak118": "PSAK 118",
+    "psak118.note": "Income is shown as a positive amount and expenses as a negative amount. To change an account's category, edit it in Chart of Accounts.",
+    "psak118.category.operating": "Operating",
+    "psak118.category.investing": "Investing",
+    "psak118.category.financing": "Financing",
+    "psak118.category.income_tax": "Income Tax",
+    "psak118.category.discontinued": "Discontinued Operations",
+    "psak118.subtotal.operating_profit": "Operating Profit",
+    "psak118.subtotal.profit_before_financing_and_income_tax": "Profit Before Financing and Income Taxes",
+    "psak118.subtotal.profit_before_income_tax": "Profit Before Income Taxes",
+    "psak118.subtotal.profit_from_continuing_operations": "Profit from Continuing Operations",
+    "psak118.subtotal.net_profit": "Net Profit"
+}

@@ -20,8 +20,10 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/contexts/i18n-context';
 import {
+    INCOME_STATEMENT_CATEGORIES,
     type Account,
     type AccountType,
+    type IncomeStatementCategory,
     type NormalBalance,
 } from '@/types/account';
 
@@ -32,12 +34,18 @@ const accountSchema = z.object({
     name: z.string().min(1, 'validation.account.name_required'),
     type: z.enum(['asset', 'liability', 'equity', 'revenue', 'expense']),
     sub_type: z.string().optional().nullable(),
+    income_statement_category: z.enum(INCOME_STATEMENT_CATEGORIES).nullable(),
     normal_balance: z.enum(['debit', 'credit']),
     level: z.number().min(1),
     is_active: z.boolean().default(true),
     is_cash_flow: z.boolean().default(false),
     description: z.string().optional().nullable(),
 });
+
+const DEFAULT_CATEGORY = 'default';
+
+const isProfitLossType = (type: AccountType) =>
+    type === 'revenue' || type === 'expense';
 
 export type AccountFormData = z.infer<typeof accountSchema>;
 
@@ -83,6 +91,7 @@ export function AccountForm({
             name: '',
             type: 'asset',
             sub_type: '',
+            income_statement_category: null,
             normal_balance: 'debit',
             level: 1,
             is_active: true,
@@ -101,6 +110,8 @@ export function AccountForm({
                     name: account.name,
                     type: account.type,
                     sub_type: account.sub_type || '',
+                    income_statement_category:
+                        account.income_statement_category,
                     normal_balance: account.normal_balance,
                     level: account.level,
                     is_active: account.is_active,
@@ -115,6 +126,7 @@ export function AccountForm({
                     name: '',
                     type: parentAccount.type,
                     sub_type: '',
+                    income_statement_category: null,
                     normal_balance: parentAccount.normal_balance,
                     level: parentAccount.level + 1,
                     is_active: true,
@@ -129,6 +141,7 @@ export function AccountForm({
                     name: '',
                     type: 'asset',
                     sub_type: '',
+                    income_statement_category: null,
                     normal_balance: 'debit',
                     level: 1,
                     is_active: true,
@@ -214,9 +227,16 @@ export function AccountForm({
                     <div className="col-span-3">
                         <Select
                             value={form.watch('type')}
-                            onValueChange={(val) =>
-                                form.setValue('type', val as AccountType)
-                            }
+                            onValueChange={(val) => {
+                                const type = val as AccountType;
+                                form.setValue('type', type);
+                                if (!isProfitLossType(type)) {
+                                    form.setValue(
+                                        'income_statement_category',
+                                        null,
+                                    );
+                                }
+                            }}
                             disabled={!!parentAccount}
                         >
                             <SelectTrigger>
@@ -284,6 +304,59 @@ export function AccountForm({
                         </Select>
                     </div>
                 </div>
+
+                {isProfitLossType(form.watch('type')) && (
+                    <div className="grid grid-cols-4 items-start gap-4">
+                        <Label
+                            htmlFor="income_statement_category"
+                            className="mt-2 text-right"
+                        >
+                            {t('accounts.income_statement_category.label')}
+                        </Label>
+                        <div className="col-span-3 grid gap-1">
+                            <Select
+                                value={
+                                    form.watch('income_statement_category') ??
+                                    DEFAULT_CATEGORY
+                                }
+                                onValueChange={(val) =>
+                                    form.setValue(
+                                        'income_statement_category',
+                                        val === DEFAULT_CATEGORY
+                                            ? null
+                                            : (val as IncomeStatementCategory),
+                                    )
+                                }
+                            >
+                                <SelectTrigger id="income_statement_category">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value={DEFAULT_CATEGORY}>
+                                        {t(
+                                            'accounts.income_statement_category.default',
+                                        )}
+                                    </SelectItem>
+                                    {INCOME_STATEMENT_CATEGORIES.map(
+                                        (category) => (
+                                            <SelectItem
+                                                key={category}
+                                                value={category}
+                                            >
+                                                {t(
+                                                    `psak118.category.${category}`,
+                                                )}
+                                            </SelectItem>
+                                        ),
+                                    )}
+                                </SelectContent>
+                            </Select>
+                            <p className="text-xs text-muted-foreground">
+                                {t('accounts.income_statement_category.hint')}
+                            </p>
+                        </div>
+                    </div>
+                )}
 
                 <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="is_active" className="text-right">

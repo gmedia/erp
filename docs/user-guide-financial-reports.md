@@ -93,6 +93,49 @@ Lencana **Laba** muncul bila laba bersih nol atau positif; **Rugi** muncul bila 
 perbandingan aktif, ringkasan juga menampilkan **Laba Bersih (Pembanding)** dan **Perubahan Laba
 Bersih** beserta persentasenya.
 
+## Laporan Laba Rugi Format PSAK 118
+
+PSAK 118 mengatur susunan baru laporan laba rugi untuk periode yang dimulai 1 Januari 2027. Angka
+tahun 2026 sebagai pembanding juga harus disajikan ulang dengan susunan yang sama. Di halaman
+**Laporan Laba Rugi** ada dua pilihan: **Format standar** (bawaan) dan **PSAK 118**. Laba bersih di
+kedua format selalu sama; yang berbeda hanya pengelompokannya.
+
+1. Buka **Laporan > Laporan Laba Rugi**, lalu pilih **PSAK 118** di bawah baris filter.
+2. Pilih **Tahun Fiskal**, misalnya 2027, dan **Bandingkan tahun fiskal**, misalnya 2026. Filter
+   **Cabang** dan **Departemen** juga tetap berlaku.
+3. Baca setiap kategori dan subtotalnya. Pendapatan tampil positif dan beban tampil negatif, jadi
+   baris bisa langsung dijumlahkan.
+4. Klik **Ekspor**. Berkas Excel mengikuti format yang sedang dipilih.
+
+| Kategori | Isi | Subtotal setelahnya |
+|---|---|---|
+| Operasi | Kegiatan usaha utama dan semua akun yang tidak masuk kategori lain | **Laba Operasi** |
+| Investasi | Misalnya bunga bank dan hasil investasi | **Laba Sebelum Pendanaan dan Pajak Penghasilan** |
+| Pendanaan | Misalnya bunga pinjaman dan bunga sewa | **Laba Sebelum Pajak Penghasilan** |
+| Pajak Penghasilan | Beban pajak penghasilan | **Laba dari Operasi yang Dilanjutkan** |
+| Operasi yang Dihentikan | Hasil bagian usaha yang dihentikan | **Laba Bersih** |
+
+**Memeriksa kategori akun.** Pembagian bawaan hanya titik awal dan harus diperiksa oleh akuntan
+perusahaan Anda:
+
+- Bunga sewa (`52300`) masuk Pendanaan. Semua akun lain masuk Operasi, termasuk selisih kurs serta
+  laba atau rugi pelepasan aset tetap.
+- Sistem tidak menebak dari nama akun. Akun yang Anda buat sendiri, misalnya bunga pinjaman, bunga
+  bank, hasil investasi, atau beban pajak penghasilan, perlu diberi kategori di **Bagan Akun**.
+  Kategori Pajak Penghasilan kosong selama belum ada akun yang diberi kategori itu.
+- Bila selisih kurs berasal dari pinjaman atau investasi, catat di akun terpisah agar kategorinya
+  bisa dibedakan.
+- Setiap tahun fiskal memakai kategori dari Versi Bagan Akun tahun itu. Bila Anda mengganti kategori
+  untuk 2027, ganti juga di versi 2026 agar kedua tahun bisa dibandingkan.
+- Kategori berlaku per akun dan tidak menurun ke akun anaknya.
+
+**Batasan:**
+
+- Format ini tidak ditujukan bagi perusahaan yang usaha utamanya investasi atau memberi pembiayaan,
+  misalnya bank dan asuransi. PSAK 118 punya aturan kategori khusus untuk mereka.
+- Tahun yang sudah menjalani penutupan tahunan tampil nol di kedua format, karena jurnal penutup ikut
+  dihitung. Ekspor laporan tahun itu sebelum menjalankan penutupan tahunan.
+
 ## Laporan Laba Rugi per Departemen
 
 Menampilkan pendapatan dan beban per departemen dalam satu tahun fiskal. Setiap departemen menjadi

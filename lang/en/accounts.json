@@ -7,5 +7,9 @@
     "accounts.tree.loading": "Loading accounts...",
     "accounts.version_placeholder": "Select COA Version",
     "accounts.delete.title": "Are you sure?",
-    "accounts.delete.description": "This will permanently delete the account {account}. This action cannot be undone."
+    "accounts.delete.description": "This will permanently delete the account {account}. This action cannot be undone.",
+    "accounts.income_statement_category.label": "PSAK 118 Category",
+    "accounts.income_statement_category.default": "Default",
+    "accounts.income_statement_category.hint": "Used by the PSAK 118 income statement. Default means Operating, except for a few built-in accounts such as lease interest.",
+    "accounts.income_statement_category.profit_loss_only": "The PSAK 118 category can only be set on revenue and expense accounts."
 }
