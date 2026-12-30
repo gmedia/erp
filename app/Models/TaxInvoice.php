@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\HasPublicUlid;
 use App\Models\Concerns\LogsFinancialActivity;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -144,6 +145,34 @@ class TaxInvoice extends Model
         'approved_by' => 'integer',
         'approved_at' => 'datetime',
     ];
+
+    /**
+     * Nota retur pembelian: dibuat dari retur pemasok, dengan nilai dan jurnal yang dihitung server (#2252).
+     */
+    public function isPurchaseNotaRetur(): bool
+    {
+        return $this->direction === self::DIRECTION_INPUT
+            && $this->document_kind === self::KIND_NOTA_RETUR
+            && $this->source_type === SupplierReturn::class;
+    }
+
+    /**
+     * Nota retur pembelian yang masih berlaku atas semua faktur pajak sebuah tagihan, termasuk faktur yang sudah diganti.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeActivePurchaseNotaReturOf(Builder $query, SupplierBill $bill): Builder
+    {
+        return $query
+            ->where('direction', self::DIRECTION_INPUT)
+            ->where('document_kind', self::KIND_NOTA_RETUR)
+            ->where('source_type', SupplierReturn::class)
+            ->where('status', '!=', self::STATUS_CANCELLED)
+            ->whereHas('replacedTaxInvoice', fn (Builder $original): Builder => $original
+                ->where('source_type', SupplierBill::class)
+                ->where('source_id', $bill->getKey()));
+    }
 
     public function source(): MorphTo
     {

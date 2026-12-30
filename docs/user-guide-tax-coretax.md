@@ -121,10 +121,14 @@ pembelian). Setiap faktur memiliki arah **Output** (keluaran, penjualan) atau **
 | **Faktur Pengganti** | Mengganti faktur yang sudah terbit karena kesalahan data |
 | **Nota Retur** | Mengurangi DPP dan PPN atas retur atau potongan harga |
 
-Nota Retur hanya dapat dibuat dari Faktur Pajak keluaran yang berstatus `ready_to_export`,
-`exported`, atau `reported`. Faktur berstatus draft, diganti, atau dibatalkan tidak dapat dipakai.
-Jumlah retur kumulatif tidak boleh melebihi nilai faktur asal. Retur ke pemasok belum bisa dicatat
-sebagai Nota Retur di ERP.
+Nota Retur hanya dapat dibuat dari Faktur Pajak yang berstatus `ready_to_export`, `exported`, atau
+`reported`. Faktur berstatus draft, diganti, atau dibatalkan tidak dapat dipakai. Jumlah retur
+kumulatif tidak boleh melebihi nilai faktur asal.
+
+- **Retur penjualan**: buat dari rincian Faktur Pajak keluaran di halaman ini.
+- **Retur pembelian**: buat dari rincian Retur Pemasok. Lihat bagian Nota Retur Pembelian di
+  [Retur Pemasok](user-guide-supplier-returns.md). Tanggal dan nilainya tidak bisa diubah di halaman
+  ini. Bila salah, batalkan atau hapus notanya, lalu buat lagi. Jurnalnya ikut dibalik.
 
 ### Status
 
@@ -226,12 +230,16 @@ impor ke Coretax**.
 Nota Retur atas Faktur Pajak keluaran tetap dihitung di Laporan Rekonsiliasi SPT, tetapi tidak pernah
 masuk berkas ini.
 
-> **Belum bisa dipakai untuk produksi.** ERP belum punya menu untuk mencatat nota retur pembelian, dan
-> tagihan pemasok belum menyimpan aturan pajak yang diperiksa gerbang U6. Sampai keduanya tersedia, ekspor
-> ini berhenti dengan pesan bahwa tidak ada nota retur pembelian. Buat returnya langsung di Coretax:
-> buka **e-Faktur > Pajak Masukan**, lalu pilih retur pada faktur pemasoknya.
+Nota retur pembelian dibuat dari rincian Retur Pemasok, lalu ditandai siap di halaman Faktur Pajak. Nilainya
+dihitung dengan aturan yang sama dengan berkas ini.
 
-Isi berkas setelah nota retur pembelian dapat dicatat:
+> **Ekspor produksi masih tertahan untuk tagihan biasa.** Gerbang U6 memeriksa aturan pajak di tagihan
+> pemasok, sedangkan tagihan yang dibuat di ERP belum menyimpannya. Untuk tagihan seperti itu, ekspor berhenti
+> dengan pesan aturan pajak belum disetujui. Mode simulasi tetap bisa dipakai untuk memeriksa isi berkas.
+> Sementara itu, buat returnya langsung di Coretax: buka **e-Faktur > Pajak Masukan**, lalu pilih retur pada
+> faktur pemasoknya.
+
+Isi berkas:
 
 | Elemen DJP | Diambil dari | Bila kosong atau tidak cocok |
 |---|---|---|

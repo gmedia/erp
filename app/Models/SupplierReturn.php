@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -34,6 +35,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property-read User|null $confirmer
  * @property-read User|null $creator
+ * @property-read TaxInvoice|null $activeNotaRetur
  * @property-read GoodsReceipt|null $goodsReceipt
  * @property-read Collection<int, SupplierReturnItem> $items
  * @property-read int|null $items_count
@@ -132,5 +134,18 @@ class SupplierReturn extends Model
     public function items(): HasMany
     {
         return $this->hasMany(SupplierReturnItem::class);
+    }
+
+    /**
+     * Nota retur pembelian yang masih berlaku; paling banyak satu per retur (#2252).
+     *
+     * @return MorphOne<TaxInvoice, $this>
+     */
+    public function activeNotaRetur(): MorphOne
+    {
+        return $this->morphOne(TaxInvoice::class, 'source')
+            ->where('direction', TaxInvoice::DIRECTION_INPUT)
+            ->where('document_kind', TaxInvoice::KIND_NOTA_RETUR)
+            ->where('status', '!=', TaxInvoice::STATUS_CANCELLED);
     }
 }

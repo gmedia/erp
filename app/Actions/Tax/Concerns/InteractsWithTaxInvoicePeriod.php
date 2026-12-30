@@ -119,19 +119,11 @@ trait InteractsWithTaxInvoicePeriod
         string $ppnbm,
         ?int $excludeId = null,
     ): void {
-        $activeReturns = TaxInvoice::query()
-            ->where('replaced_tax_invoice_id', $original->getKey())
-            ->where('document_kind', TaxInvoice::KIND_NOTA_RETUR)
-            ->where('status', '!=', TaxInvoice::STATUS_CANCELLED)
-            ->when($excludeId !== null, fn ($query) => $query->whereKeyNot($excludeId));
+        $returned = $this->activeNotaReturTotals($original, $excludeId);
 
-        $sumDpp = $this->sumOfColumn(clone $activeReturns, 'dpp_idr');
-        $sumPpn = $this->sumOfColumn(clone $activeReturns, 'ppn_idr');
-        $sumPpnbm = $this->sumOfColumn(clone $activeReturns, 'ppnbm_idr');
-
-        $dppTotal = bcadd($sumDpp, $dpp, 2);
-        $ppnTotal = bcadd($sumPpn, $ppn, 2);
-        $ppnbmTotal = bcadd($sumPpnbm, $ppnbm, 2);
+        $dppTotal = bcadd($returned['dpp'], $dpp, 2);
+        $ppnTotal = bcadd($returned['ppn'], $ppn, 2);
+        $ppnbmTotal = bcadd($returned['ppnbm'], $ppnbm, 2);
 
         if (bccomp($dppTotal, (string) $original->dpp_idr, 2) > 0
             || bccomp($ppnTotal, (string) $original->ppn_idr, 2) > 0
@@ -140,6 +132,26 @@ trait InteractsWithTaxInvoicePeriod
                 'dpp_idr' => __('tax_invoices.nota_retur_exceeds_original'),
             ]);
         }
+    }
+
+    /**
+     * Jumlah DPP, PPN, dan PPnBM seluruh Nota Retur aktif (tidak dibatalkan) atas satu Faktur Pajak asal.
+     *
+     * @return array{dpp: string, ppn: string, ppnbm: string}
+     */
+    protected function activeNotaReturTotals(TaxInvoice $original, ?int $excludeId = null): array
+    {
+        $activeReturns = TaxInvoice::query()
+            ->where('replaced_tax_invoice_id', $original->getKey())
+            ->where('document_kind', TaxInvoice::KIND_NOTA_RETUR)
+            ->where('status', '!=', TaxInvoice::STATUS_CANCELLED)
+            ->when($excludeId !== null, fn ($query) => $query->whereKeyNot($excludeId));
+
+        return [
+            'dpp' => $this->sumOfColumn(clone $activeReturns, 'dpp_idr'),
+            'ppn' => $this->sumOfColumn(clone $activeReturns, 'ppn_idr'),
+            'ppnbm' => $this->sumOfColumn(clone $activeReturns, 'ppnbm_idr'),
+        ];
     }
 
     /**
