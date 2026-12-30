@@ -10,6 +10,7 @@ use App\Actions\SupplierReturns\IndexSupplierReturnsAction;
 use App\Actions\SupplierReturns\PostSupplierReturnMovementsAction;
 use App\Actions\SupplierReturns\SyncSupplierReturnItemsAction;
 use App\DTOs\SupplierReturns\UpdateSupplierReturnData;
+use App\Exceptions\ApiErrorException;
 use App\Http\Controllers\Concerns\ResolvesCompanyScope;
 use App\Http\Controllers\Concerns\StoresItemsInTransaction;
 use App\Http\Requests\SupplierReturns\ExportSupplierReturnRequest;
@@ -162,6 +163,14 @@ class SupplierReturnController extends Controller
                     throw ValidationException::withMessages([
                         'status' => [__('supplier_return.already_cancelled')],
                     ])->status(422);
+                }
+
+                $note = $locked->activeNotaRetur()->first();
+
+                if ($note !== null) {
+                    throw ApiErrorException::translated(422, 'supplier_return.has_active_nota_retur', 'purchase_nota_retur.return_has_active_note', [
+                        'number' => $note->tax_invoice_number,
+                    ]);
                 }
 
                 $supplierReturn->update(UpdateSupplierReturnData::fromArray(

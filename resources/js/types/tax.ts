@@ -171,6 +171,28 @@ export interface NotaReturFormData {
     ppnbm_idr: string;
 }
 
+export interface PurchaseNotaReturFormData {
+    original_tax_invoice_id: string;
+    tax_invoice_number: string;
+    tax_date: string;
+}
+
+/** Faktur masukan yang bisa diretur; DPP dan PPN dihitung server dari barang yang diretur. */
+export interface PurchaseNotaReturOriginal {
+    id: number;
+    tax_invoice_number: string;
+    tax_date: string;
+    bill_number: string | null;
+    dpp_idr: string;
+    ppn_idr: string;
+}
+
+export interface SupplierReturnNotaRetur {
+    note: TaxInvoice | null;
+    can_create: boolean;
+    originals: PurchaseNotaReturOriginal[];
+}
+
 export type WithholdingTaxDirection = 'receivable_credit' | 'payable_withheld';
 
 export type WithholdingTaxSlipStatus =

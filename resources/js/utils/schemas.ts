@@ -645,6 +645,20 @@ export const replaceTaxInvoiceFormSchema = z.object({
     ppnbm_idr: taxAmountField,
 });
 
+export const purchaseNotaReturFormSchema = z.object({
+    original_tax_invoice_id: z
+        .string()
+        .min(1, { message: 'validation.tax_invoice.source_required' }),
+    tax_invoice_number: z
+        .string()
+        .trim()
+        .min(1, { message: 'validation.tax_invoice.number_required' })
+        .max(64),
+    tax_date: z
+        .string()
+        .min(1, { message: 'validation.tax_invoice.date_required' }),
+});
+
 export const notaReturFormSchema = z.object({
     credit_note_id: z
         .string()

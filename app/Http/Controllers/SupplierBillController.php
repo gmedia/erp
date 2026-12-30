@@ -30,6 +30,7 @@ use App\Models\PurchaseOrder;
 use App\Models\Supplier;
 use App\Models\SupplierBill;
 use App\Models\SupplierBillMatchException;
+use App\Models\TaxInvoice;
 use App\Models\ThreeWayMatchPolicy;
 use App\Models\User;
 use App\Services\ThreeWayMatch\ThreeWayMatchEvaluator;
@@ -167,6 +168,11 @@ class SupplierBillController extends Controller
                             ->whereHas('payment', fn ($q) => $q->whereIn('status', ['confirmed', 'reconciled']))
                             ->exists(),
                         __('Supplier bill still has active payment allocations. Remove them before cancelling.'),
+                    ],
+                    // Nota retur sudah membalik sebagian PPN masukan tagihan ini (#2252).
+                    [
+                        static fn (SupplierBill $bill): bool => TaxInvoice::query()->activePurchaseNotaReturOf($bill)->exists(),
+                        __('purchase_nota_retur.bill_has_active_note'),
                     ],
                 ],
                 reference: $supplierBill->bill_number,

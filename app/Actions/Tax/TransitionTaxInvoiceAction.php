@@ -2,6 +2,7 @@
 
 namespace App\Actions\Tax;
 
+use App\Actions\AccountingPosting\PostPurchaseNotaReturJournalAction;
 use App\Actions\Tax\Concerns\InteractsWithTaxInvoicePeriod;
 use App\Models\TaxInvoice;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +17,10 @@ use Illuminate\Validation\ValidationException;
 class TransitionTaxInvoiceAction
 {
     use InteractsWithTaxInvoicePeriod;
+
+    public function __construct(
+        private readonly PostPurchaseNotaReturJournalAction $purchaseNotaReturJournal,
+    ) {}
 
     public function markReady(TaxInvoice $taxInvoice): TaxInvoice
     {
@@ -46,6 +51,7 @@ class TransitionTaxInvoiceAction
             $this->assertTaxInvoicePeriodOpen($locked);
 
             $locked->forceFill(['status' => TaxInvoice::STATUS_CANCELLED])->save();
+            $this->purchaseNotaReturJournal->reverse($locked);
 
             return $locked->refresh();
         });

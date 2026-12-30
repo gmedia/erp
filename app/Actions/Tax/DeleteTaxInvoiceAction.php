@@ -2,6 +2,7 @@
 
 namespace App\Actions\Tax;
 
+use App\Actions\AccountingPosting\PostPurchaseNotaReturJournalAction;
 use App\Actions\Tax\Concerns\InteractsWithTaxInvoicePeriod;
 use App\Models\TaxInvoice;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +18,10 @@ use Illuminate\Validation\ValidationException;
 class DeleteTaxInvoiceAction
 {
     use InteractsWithTaxInvoicePeriod;
+
+    public function __construct(
+        private readonly PostPurchaseNotaReturJournalAction $purchaseNotaReturJournal,
+    ) {}
 
     public function execute(TaxInvoice $taxInvoice): void
     {
@@ -37,6 +42,7 @@ class DeleteTaxInvoiceAction
                 ]);
             }
 
+            $this->purchaseNotaReturJournal->reverse($locked);
             $locked->delete();
         });
     }

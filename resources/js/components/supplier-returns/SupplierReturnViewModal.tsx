@@ -8,6 +8,8 @@ import { formatDateByRegionalSettings } from '@/utils/date-format';
 import React, { useState } from 'react';
 
 import { CancelSupplierReturnDialog } from '@/components/supplier-returns/CancelSupplierReturnDialog';
+import { SupplierReturnNotaReturSection } from '@/components/supplier-returns/SupplierReturnNotaReturSection';
+import { usePermissions } from '@/hooks/usePermissions';
 import { SupplierReturn } from '@/types/supplier-return';
 
 interface SupplierReturnViewModalProps {
@@ -20,6 +22,7 @@ export const SupplierReturnViewModal = React.memo(
     ({ item, open, onClose }: SupplierReturnViewModalProps) => {
         const { t } = useTranslation();
         const { employee } = useAuth();
+        const { can } = usePermissions();
         const [isCancelOpen, setIsCancelOpen] = useState(false);
 
         if (!item) return null;
@@ -94,6 +97,13 @@ export const SupplierReturnViewModal = React.memo(
                                     value={item.notes || '-'}
                                 />
                             </div>
+
+                            {item.status === 'confirmed' &&
+                                can('tax_report') && (
+                                    <SupplierReturnNotaReturSection
+                                        item={item}
+                                    />
+                                )}
 
                             <div className="space-y-2">
                                 <h4 className="text-sm font-semibold">Items</h4>

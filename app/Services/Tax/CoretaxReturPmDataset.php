@@ -7,7 +7,6 @@ use App\Models\CoretaxExportTemplate;
 use App\Models\SupplierBill;
 use App\Models\SupplierBillItem;
 use App\Models\SupplierReturn;
-use App\Models\SupplierReturnItem;
 use App\Models\TaxInvoice;
 use App\Support\Accounting\BcMath;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -33,6 +32,10 @@ class CoretaxReturPmDataset
     private const INVOICE_NUMBER = '/\A\d{17}\z/';
 
     private const MAX_NUMBERS_IN_MESSAGE = 5;
+
+    public function __construct(
+        private readonly PurchaseReturnTaxCalculator $calculator,
+    ) {}
 
     /**
      * @param  Collection<int, covariant Model|array<string, mixed>>  $records  nota retur masukan (TaxInvoice)
@@ -86,7 +89,7 @@ class CoretaxReturPmDataset
         $rows = [];
 
         foreach ($this->bill($note)->items ?? [] as $item) {
-            if ($this->isTaxed($item)) {
+            if ($this->calculator->isTaxed($item)) {
                 $rows[] = $this->goodsRow($item, $returned[$item->id] ?? '0', $exchangeRate, $config);
             }
         }
@@ -100,30 +103,20 @@ class CoretaxReturPmDataset
      */
     private function goodsRow(SupplierBillItem $item, string $returned, string $exchangeRate, array $config): array
     {
-        $unitPrice = BcMath::round(bcmul((string) $item->unit_price, $exchangeRate, 8), 2);
-        $gross = BcMath::round(bcmul($returned, $unitPrice, 4), 2);
-        $discount = $this->percentOf($gross, (string) $item->discount_percent);
-        $taxBase = bcsub($gross, $discount, 2);
-
-        $conversion = (array) ($config['vat_rate_conversion'] ?? []);
-        $usesOtherTaxBase = $conversion !== []
-            && bccomp((string) $item->tax_percent, (string) $conversion['from_rate'], 2) === 0;
-        $otherTaxBase = $usesOtherTaxBase
-            ? bcdiv(bcmul($taxBase, (string) $conversion['dpp_numerator'], 4), (string) $conversion['dpp_denominator'], 8)
-            : $taxBase;
+        $amounts = $this->calculator->amounts($item, $returned, $exchangeRate, (array) ($config['vat_rate_conversion'] ?? []));
 
         return [
             'type' => $item->product?->isStockable() ? 'A' : 'B',
             'name' => Str::squish($item->description ?: (string) $item->product?->name),
             'quantity' => $this->decimal((string) $item->quantity),
             'unit' => CoretaxUnitCodes::resolve($item->goodsReceiptItem?->unit, $config),
-            'unit_price' => $this->decimal($unitPrice),
+            'unit_price' => $this->decimal($amounts['unit_price']),
             'return_quantity' => $this->decimal($returned),
-            'return_discount' => $this->decimal($discount),
-            'return_tax_base' => $this->decimal($taxBase),
-            'return_other_tax_base' => $this->decimal($otherTaxBase),
-            'uses_other_tax_base' => $usesOtherTaxBase,
-            'return_vat' => $this->decimal($this->percentOf($taxBase, (string) $item->tax_percent)),
+            'return_discount' => $this->decimal($amounts['discount']),
+            'return_tax_base' => $this->decimal($amounts['tax_base']),
+            'return_other_tax_base' => $this->decimal($amounts['other_tax_base']),
+            'uses_other_tax_base' => $amounts['uses_other_tax_base'],
+            'return_vat' => $this->decimal($amounts['vat']),
         ];
     }
 
@@ -137,49 +130,7 @@ class CoretaxReturPmDataset
     {
         $return = $note->getRelationValue('source');
 
-        if (! $return instanceof SupplierReturn || $return->status !== 'confirmed') {
-            return [];
-        }
-
-        $quantities = [];
-
-        foreach ($return->items as $returnedItem) {
-            $matches = $this->bill($note)?->items->filter(
-                fn (SupplierBillItem $item): bool => $this->isSameGoods($item, $returnedItem),
-            );
-            $item = $matches?->first();
-
-            if ($item === null || $matches->count() > 1) {
-                return [];
-            }
-
-            if (! $this->isTaxed($item)) {
-                continue;
-            }
-
-            $quantity = bcadd($quantities[$item->id] ?? '0', (string) $returnedItem->quantity_returned, 2);
-
-            if (bccomp($quantity, (string) $item->quantity, 2) === 1) {
-                return [];
-            }
-
-            $quantities[$item->id] = $quantity;
-        }
-
-        return $quantities;
-    }
-
-    /**
-     * Tagihan menunjuk baris penerimaan barang, atau baris pesanan pembelian bila ditagih langsung dari PO.
-     */
-    private function isSameGoods(SupplierBillItem $item, SupplierReturnItem $returnedItem): bool
-    {
-        if ($item->goods_receipt_item_id !== null) {
-            return (int) $item->goods_receipt_item_id === (int) $returnedItem->goods_receipt_item_id;
-        }
-
-        return $item->purchase_order_item_id !== null
-            && (int) $item->purchase_order_item_id === (int) $returnedItem->goodsReceiptItem->purchase_order_item_id;
+        return $this->calculator->returnedQuantities($this->bill($note), $return instanceof SupplierReturn ? $return : null);
     }
 
     /**
@@ -231,11 +182,6 @@ class CoretaxReturPmDataset
         $bill = $note->replacedTaxInvoice?->getRelationValue('source');
 
         return $bill instanceof SupplierBill ? $bill : null;
-    }
-
-    private function isTaxed(SupplierBillItem $item): bool
-    {
-        return bccomp((string) $item->tax_percent, '0', 2) === 1;
     }
 
     /**
@@ -296,11 +242,6 @@ class CoretaxReturPmDataset
     private function total(array $goods, string $column): string
     {
         return array_reduce($goods, fn (string $sum, array $row): string => bcadd($sum, $row[$column], 2), '0');
-    }
-
-    private function percentOf(string $amount, string $percent): string
-    {
-        return BcMath::round(bcdiv(bcmul($amount, $percent, 4), '100', 6), 2);
     }
 
     /**

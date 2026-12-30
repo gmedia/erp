@@ -3,6 +3,7 @@
 namespace App\Actions\Tax;
 
 use App\Actions\Tax\Concerns\InteractsWithTaxInvoicePeriod;
+use App\Exceptions\ApiErrorException;
 use App\Models\TaxInvoice;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +41,12 @@ class UpdateTaxInvoiceAction
 
             $attributes = $this->editableAttributes($payload, $newTaxDate);
             $locked->fill($attributes);
+
+            // Nilai dan tanggal nota retur pembelian sudah dijurnal dan dihitung dari barang yang diretur.
+            if ($locked->isPurchaseNotaRetur()
+                && $locked->isDirty(['tax_date', 'tax_exchange_rate', 'dpp_idr', 'ppn_idr', 'ppnbm_idr'])) {
+                throw ApiErrorException::translated(422, 'purchase_nota_retur.values_locked', 'purchase_nota_retur.values_locked');
+            }
 
             if ($locked->document_kind === TaxInvoice::KIND_NOTA_RETUR) {
                 $this->assertNotaReturEdit($locked);
