@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $name
  * @property string $type
  * @property string|null $sub_type
+ * @property string|null $income_statement_category
  * @property string $normal_balance
  * @property int $level
  * @property bool $is_active
@@ -49,6 +50,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Account whereCreatedAt($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Account whereDescription($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Account whereId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Account whereIncomeStatementCategory($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Account whereIsActive($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Account whereIsCashFlow($value)
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Account whereLevel($value)
@@ -78,6 +80,7 @@ class Account extends Model
         'name',
         'type',
         'sub_type',
+        'income_statement_category',
         'normal_balance',
         'level',
         'is_active',

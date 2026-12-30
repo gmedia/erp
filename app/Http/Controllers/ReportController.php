@@ -20,6 +20,7 @@ use App\Http\Requests\Reports\IncomeStatementReportRequest;
 use App\Http\Requests\Reports\ProfitLossByDepartmentReportRequest;
 use App\Http\Requests\Reports\TrialBalanceFinancialReportRequest;
 use App\Models\ReportConfiguration;
+use App\Services\Accounting\Psak118IncomeStatementBuilder;
 use App\Services\FinancialReportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -105,9 +106,13 @@ class ReportController extends Controller
         ]);
     }
 
-    public function incomeStatement(Request $request): JsonResponse
+    public function incomeStatement(Request $request, Psak118IncomeStatementBuilder $psak118): JsonResponse
     {
-        $request->validate(['department_id' => IncomeStatementReportRequest::departmentIdRules()]);
+        $request->validate([
+            'department_id' => IncomeStatementReportRequest::departmentIdRules(),
+            'presentation' => IncomeStatementReportRequest::presentationRules(),
+        ]);
+        $isPsak118 = $request->input('presentation') === IncomeStatementReportRequest::PRESENTATION_PSAK118;
 
         [
             'fiscalYears' => $fiscalYears,
@@ -118,17 +123,20 @@ class ReportController extends Controller
         $report = [];
         $computedSections = [];
         // Resolve once per request: reused for computed sections and response.
-        $config = $this->configurationResolver->execute(ReportConfiguration::TYPE_INCOME_STATEMENT);
+        // Bagian konfigurasi menghitung total format standar, jadi tidak dipakai di format PSAK 118.
+        $config = $isPsak118 ? null : $this->configurationResolver->execute(ReportConfiguration::TYPE_INCOME_STATEMENT);
         if ($selectedYearId) {
-            $branchId = $this->resolveBranchId($request);
-            $report = $this->reportService->getIncomeStatement(
+            $filters = [
                 $selectedYearId,
                 $comparisonYearId,
-                $branchId,
+                $this->resolveBranchId($request),
                 $this->resolveDepartmentId($request),
-                withoutDepartment: $this->resolveWithoutDepartment($request),
-                companyId: $this->activeCompanyId($request),
-            );
+                $this->resolveWithoutDepartment($request),
+                $this->activeCompanyId($request),
+            ];
+            $report = $isPsak118
+                ? $psak118->build(...$filters)
+                : $this->reportService->getIncomeStatement(...$filters);
             if ($config) {
                 $computedSections = $this->evaluateSections->execute($config['sections'], $report['totals'] ?? []);
             }

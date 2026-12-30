@@ -152,6 +152,48 @@ describe('Account API Endpoints', function () {
             ->assertJsonValidationErrors(['code']);
     });
 
+    test('the PSAK 118 category is saved on revenue and expense accounts only', function (string $type, ?string $category, bool $valid) {
+        $response = postJson('/api/accounts', [
+            'coa_version_id' => $this->coaVersion->id,
+            'code' => '90000',
+            'name' => 'Akun Kategori',
+            'type' => $type,
+            'normal_balance' => 'debit',
+            'level' => 1,
+            'income_statement_category' => $category,
+        ]);
+
+        if ($valid) {
+            $response->assertCreated()->assertJsonPath('data.income_statement_category', $category);
+        } else {
+            $response->assertUnprocessable()->assertJsonValidationErrors(['income_statement_category']);
+            assertDatabaseMissing('accounts', ['code' => '90000']);
+        }
+    })->with([
+        'expense' => ['expense', 'financing', true],
+        'revenue' => ['revenue', 'investing', true],
+        'default' => ['expense', null, true],
+        'asset without category' => ['asset', null, true],
+        'asset' => ['asset', 'operating', false],
+        'liability' => ['liability', 'financing', false],
+        'equity' => ['equity', 'operating', false],
+        'unknown category' => ['expense', 'other', false],
+    ]);
+
+    test('the PSAK 118 category is kept when omitted and cleared when the account leaves profit or loss', function () {
+        $account = Account::factory()->create([
+            'coa_version_id' => $this->coaVersion->id,
+            'type' => 'expense',
+            'income_statement_category' => 'income_tax',
+        ]);
+        $payload = $account->only(['coa_version_id', 'code', 'name', 'type', 'normal_balance', 'level']);
+
+        putJson("/api/accounts/{$account->ulid}", $payload)
+            ->assertOk()->assertJsonPath('data.income_statement_category', 'income_tax');
+        putJson("/api/accounts/{$account->ulid}", [...$payload, 'type' => 'asset'])
+            ->assertOk()->assertJsonPath('data.income_statement_category', null);
+    });
+
     test('update modifies existing account', function () {
         $account = Account::factory()->create(['coa_version_id' => $this->coaVersion->id]);
 

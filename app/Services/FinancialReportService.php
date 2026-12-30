@@ -531,20 +531,15 @@ class FinancialReportService
             /** @var Collection<int, Account> $accounts */
             $accounts = $loadedAll->whereIn('type', ['revenue', 'expense'])->values();
         } else {
-            /** @var Collection<int, Account> $accounts */
-            $accounts = $this->accountsWithPostedSums(
+            $accounts = $this->profitLossAccountsWithPostedSums(
                 $coaVersion->id,
                 $fiscalYearId,
                 $branchId,
                 $departmentId,
                 $withoutDepartment,
-                false,
                 $companyId,
                 $bookCode,
-            )
-                ->whereIn('type', ['revenue', 'expense'])
-                ->orderBy('code')
-                ->get();
+            );
         }
 
         ['comparisonBalanceByCurrentAccountId' => $comparisonBalanceByCurrentAccountId]
@@ -570,6 +565,26 @@ class FinancialReportService
             'expenses' => $this->buildTree($buckets['expenses']),
             'totals' => $totals,
         ];
+    }
+
+    /**
+     * Akun pendapatan dan beban versi COA tahun fiskal itu beserta mutasi posted-nya, dengan filter yang sama seperti
+     * {@see getIncomeStatement()}. Kosong bila tahun fiskal belum punya versi COA.
+     *
+     * @return Collection<int, Account>
+     */
+    public function getProfitLossAccounts(
+        int $fiscalYearId,
+        ?int $branchId = null,
+        ?int $departmentId = null,
+        bool $withoutDepartment = false,
+        ?int $companyId = null,
+    ): Collection {
+        $coaVersion = $this->resolveRequiredCoaVersion($fiscalYearId);
+
+        return $coaVersion
+            ? $this->profitLossAccountsWithPostedSums($coaVersion->id, $fiscalYearId, $branchId, $departmentId, $withoutDepartment, $companyId)
+            : new Collection;
     }
 
     /**
@@ -733,6 +748,67 @@ class FinancialReportService
             'expenses' => $this->buildTree($buckets['expenses']),
             'totals' => $totals,
         ];
+    }
+
+    /**
+     * @param  array<string, float|int>  $totals
+     * @param  array<int, string>  $keys
+     */
+    public function appendChangeMetrics(array &$totals, array $keys): void
+    {
+        foreach ($keys as $key) {
+            $comparisonKey = "comparison_{$key}";
+            $comparisonValue = (float) ($totals[$comparisonKey] ?? 0);
+            $changeValue = (float) ($totals[$key] ?? 0) - $comparisonValue;
+
+            $totals["change_{$key}"] = $changeValue;
+            $totals["change_percentage_{$key}"] = $comparisonValue != 0
+                ? ($changeValue / abs($comparisonValue)) * 100
+                : 0;
+        }
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $elements
+     * @return array<int, array<string, mixed>>
+     */
+    public function buildTree(array $elements, $parentId = null): array
+    {
+        $branch = [];
+
+        foreach ($elements as $element) {
+            if ($element['parent_id'] == $parentId) {
+                // We MUST pass $elements (the full flat list) to find children.
+                $children = $this->buildTree($elements, $element['id']);
+
+                // Initialize default if not set (for safety, though we set it in main loop)
+                $element['balance'] = $element['balance'] ?? 0;
+                $element['comparison_balance'] = $element['comparison_balance'] ?? 0;
+
+                if ($children) {
+                    $element['children'] = $children;
+
+                    // Aggregate balances from children
+                    $element['balance'] += collect($children)->sum('balance');
+                    $element['comparison_balance'] += collect($children)->sum('comparison_balance');
+                }
+
+                // Calculate Variance (Change & Change %)
+                // Change = Current - Comparison
+                $element['change'] = $element['balance'] - $element['comparison_balance'];
+
+                // Change % = (Change / Comparison) * 100
+                if ($element['comparison_balance'] != 0) {
+                    $element['change_percentage'] = ($element['change'] / abs($element['comparison_balance'])) * 100;
+                } else {
+                    $element['change_percentage'] = 0; // Or null to indicate N/A? Let's use 0 or handle in UI
+                }
+
+                $branch[] = $element;
+            }
+        }
+
+        return $branch;
     }
 
     private function emptyBalanceSheetReport(): array
@@ -1142,24 +1218,6 @@ class FinancialReportService
             'buckets' => $buckets,
             'totals' => $totals,
         ];
-    }
-
-    /**
-     * @param  array<string, float|int>  $totals
-     * @param  array<int, string>  $keys
-     */
-    private function appendChangeMetrics(array &$totals, array $keys): void
-    {
-        foreach ($keys as $key) {
-            $comparisonKey = "comparison_{$key}";
-            $comparisonValue = (float) ($totals[$comparisonKey] ?? 0);
-            $changeValue = (float) ($totals[$key] ?? 0) - $comparisonValue;
-
-            $totals["change_{$key}"] = $changeValue;
-            $totals["change_percentage_{$key}"] = $comparisonValue != 0
-                ? ($changeValue / abs($comparisonValue)) * 100
-                : 0;
-        }
     }
 
     private function effectiveNormalBalance(Account $account): string
@@ -1589,6 +1647,36 @@ class FinancialReportService
         return ['revenue' => $revenue, 'expense' => $expense, 'all' => array_merge($revenue, $expense)];
     }
 
+    /**
+     * @return Collection<int, Account>
+     */
+    private function profitLossAccountsWithPostedSums(
+        int $coaVersionId,
+        int $fiscalYearId,
+        ?int $branchId,
+        ?int $departmentId,
+        bool $withoutDepartment,
+        ?int $companyId,
+        string $bookCode = 'STATUTORY',
+    ): Collection {
+        /** @var Collection<int, Account> $accounts */
+        $accounts = $this->accountsWithPostedSums(
+            $coaVersionId,
+            $fiscalYearId,
+            $branchId,
+            $departmentId,
+            $withoutDepartment,
+            false,
+            $companyId,
+            $bookCode,
+        )
+            ->whereIn('type', ['revenue', 'expense'])
+            ->orderBy('code')
+            ->get();
+
+        return $accounts;
+    }
+
     private function accountsWithPostedSums(
         int $coaVersionId,
         int $fiscalYearId,
@@ -1708,44 +1796,5 @@ class FinancialReportService
         return $balance >= 0
             ? ['debit' => 0, 'credit' => $balance]
             : ['debit' => abs($balance), 'credit' => 0];
-    }
-
-    private function buildTree(array $elements, $parentId = null): array
-    {
-        $branch = [];
-
-        foreach ($elements as $element) {
-            if ($element['parent_id'] == $parentId) {
-                // We MUST pass $elements (the full flat list) to find children.
-                $children = $this->buildTree($elements, $element['id']);
-
-                // Initialize default if not set (for safety, though we set it in main loop)
-                $element['balance'] = $element['balance'] ?? 0;
-                $element['comparison_balance'] = $element['comparison_balance'] ?? 0;
-
-                if ($children) {
-                    $element['children'] = $children;
-
-                    // Aggregate balances from children
-                    $element['balance'] += collect($children)->sum('balance');
-                    $element['comparison_balance'] += collect($children)->sum('comparison_balance');
-                }
-
-                // Calculate Variance (Change & Change %)
-                // Change = Current - Comparison
-                $element['change'] = $element['balance'] - $element['comparison_balance'];
-
-                // Change % = (Change / Comparison) * 100
-                if ($element['comparison_balance'] != 0) {
-                    $element['change_percentage'] = ($element['change'] / abs($element['comparison_balance'])) * 100;
-                } else {
-                    $element['change_percentage'] = 0; // Or null to indicate N/A? Let's use 0 or handle in UI
-                }
-
-                $branch[] = $element;
-            }
-        }
-
-        return $branch;
     }
 }

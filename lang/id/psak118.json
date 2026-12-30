@@ -1,0 +1,16 @@
+{
+    "psak118.presentation.label": "Format penyajian",
+    "psak118.presentation.standard": "Format standar",
+    "psak118.presentation.psak118": "PSAK 118",
+    "psak118.note": "Pendapatan tampil sebagai angka positif dan beban sebagai angka negatif. Untuk mengganti kategori akun, ubah akunnya di Bagan Akun.",
+    "psak118.category.operating": "Operasi",
+    "psak118.category.investing": "Investasi",
+    "psak118.category.financing": "Pendanaan",
+    "psak118.category.income_tax": "Pajak Penghasilan",
+    "psak118.category.discontinued": "Operasi yang Dihentikan",
+    "psak118.subtotal.operating_profit": "Laba Operasi",
+    "psak118.subtotal.profit_before_financing_and_income_tax": "Laba Sebelum Pendanaan dan Pajak Penghasilan",
+    "psak118.subtotal.profit_before_income_tax": "Laba Sebelum Pajak Penghasilan",
+    "psak118.subtotal.profit_from_continuing_operations": "Laba dari Operasi yang Dilanjutkan",
+    "psak118.subtotal.net_profit": "Laba Bersih"
+}

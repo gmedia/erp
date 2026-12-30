@@ -22,6 +22,7 @@ class AccountResource extends JsonResource
             'name' => $this->name,
             'type' => $this->type,
             'sub_type' => $this->sub_type,
+            'income_statement_category' => $this->income_statement_category,
             'normal_balance' => $this->normal_balance,
             'level' => $this->level,
             'is_active' => $this->is_active,
