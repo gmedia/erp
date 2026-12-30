@@ -24,7 +24,7 @@ test('purchase request estimated amount equals sum of rounded line estimates', f
         ];
     }
 
-    $action = new SyncPurchaseRequestItemsAction;
+    $action = app(SyncPurchaseRequestItemsAction::class);
     $action->execute($purchaseRequest, $items);
 
     $purchaseRequest->refresh();

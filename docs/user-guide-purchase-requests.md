@@ -62,7 +62,7 @@ Klik tombol **Tambah** di bilah alat untuk membuka formulir PR baru.
 Klik **Tambah Item** untuk menambahkan barang/jasa yang diminta:
 
 - Product: pilih produk (wajib)
-- Unit: satuan produk (terisi otomatis)
+- Unit: satuan stok produk terisi otomatis; pilih satuan tambahan seperti dus bila terdaftar di data produk
 - Quantity: jumlah yang diminta (wajib)
 - Estimated Unit Price: estimasi harga satuan (opsional)
 - Notes: catatan per item (opsional)

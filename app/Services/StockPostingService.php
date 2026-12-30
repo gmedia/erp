@@ -218,7 +218,7 @@ class StockPostingService
         }
 
         foreach ($goodsReceipt->items as $item) {
-            $quantity = $this->decimalString((string) $item->quantity_accepted);
+            $quantity = $item->toStockQuantity($this->decimalString((string) $item->quantity_accepted));
 
             if (bccomp($quantity, '0', 4) <= 0) {
                 continue;
@@ -235,7 +235,7 @@ class StockPostingService
                 'product_id' => (int) $item->product_id,
                 'quantity_in' => $quantity,
                 'quantity_out' => 0,
-                'unit_cost' => $item->unit_price,
+                'unit_cost' => $item->toStockUnitCost((string) $item->unit_price),
                 'notes' => $goodsReceipt->notes,
                 'moved_at' => $goodsReceipt->receipt_date->copy()->startOfDay(),
                 'created_by' => $goodsReceipt->confirmed_by ?? Auth::id(),
@@ -305,7 +305,7 @@ class StockPostingService
         $scopes = [];
 
         foreach ($supplierReturn->items as $item) {
-            $quantity = $this->decimalString((string) $item->quantity_returned);
+            $quantity = $item->toStockQuantity($this->decimalString((string) $item->quantity_returned));
 
             if (bccomp($quantity, '0', 4) <= 0) {
                 continue;
@@ -321,7 +321,7 @@ class StockPostingService
                 'product_id' => (int) $item->product_id,
                 'quantity_in' => 0,
                 'quantity_out' => $quantity,
-                'unit_cost' => $item->unit_price,
+                'unit_cost' => $item->toStockUnitCost((string) $item->unit_price),
                 'notes' => $supplierReturn->notes,
                 'moved_at' => $supplierReturn->return_date->copy()->startOfDay(),
                 'created_by' => $supplierReturn->confirmed_by ?? Auth::id(),

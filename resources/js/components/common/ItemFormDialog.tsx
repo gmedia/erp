@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/dialog';
 import { Form } from '@/components/ui/form';
 import { useTranslation } from '@/contexts/i18n-context';
+import { formatNumberByRegionalSettings } from '@/utils/number-format';
 
 interface ItemFormDialogShellProps<TFormValues extends FieldValues> {
     readonly open: boolean;
@@ -45,7 +46,21 @@ interface ItemEntitySelectFieldProps<TFormValues extends FieldValues> {
     readonly initialId?: string;
     readonly initialLabel?: string;
     readonly disabled?: boolean;
+    readonly labelFn?: (item: ItemEntityOption) => string;
+    readonly onSelect?: (item: ItemEntityOption) => void;
 }
+
+interface ItemEntityOption {
+    name?: string;
+    unit?: { id: number | string | null; name?: string | null } | null;
+    conversion_factor?: string;
+}
+
+/**
+ * Satuan yang ditawarkan setelah produk dipilih: `any` semua satuan, `product` satuan stok beserta satuan
+ * tambahannya, `stock` hanya satuan stok (dokumen yang jumlahnya langsung masuk ke stok).
+ */
+type ItemUnitScope = 'any' | 'product' | 'stock';
 
 interface ItemProductUnitFieldsProps<TFormValues extends FieldValues> {
     readonly form: UseFormReturn<TFormValues>;
@@ -55,6 +70,7 @@ interface ItemProductUnitFieldsProps<TFormValues extends FieldValues> {
     readonly unitInitialId?: string;
     readonly unitInitialLabel?: string;
     readonly disabled?: boolean;
+    readonly unitScope?: ItemUnitScope;
 }
 
 interface ItemNotesFieldProps {
@@ -147,9 +163,11 @@ export function ItemProductSelectField<TFormValues extends FieldValues>({
     initialId,
     initialLabel,
     disabled = false,
+    labelFn,
+    onSelect,
 }: Readonly<ItemEntitySelectFieldProps<TFormValues>>) {
     return (
-        <AsyncSelectField<{ name?: string }>
+        <AsyncSelectField<ItemEntityOption>
             key={buildAsyncFieldKey(String(name), initialId, open)}
             name={String(name)}
             label={label}
@@ -157,6 +175,7 @@ export function ItemProductSelectField<TFormValues extends FieldValues>({
             placeholder={placeholder}
             initialLabel={initialLabel}
             disabled={disabled}
+            {...(labelFn ? { labelFn } : {})}
             onItemSelect={(item) => {
                 form.setValue(
                     labelName,
@@ -168,6 +187,7 @@ export function ItemProductSelectField<TFormValues extends FieldValues>({
                         shouldDirty: true,
                     },
                 );
+                onSelect?.(item);
             }}
         />
     );
@@ -241,7 +261,30 @@ export function ItemProductUnitFields<TFormValues extends FieldValues>({
     unitInitialId,
     unitInitialLabel,
     disabled = false,
+    unitScope = 'any',
 }: Readonly<ItemProductUnitFieldsProps<TFormValues>>) {
+    const { t } = useTranslation();
+    const productId = String(
+        form.watch('product_id' as Path<TFormValues>) ?? '',
+    );
+    const scoped = unitScope !== 'any' && productId !== '';
+    const productChanged = scoped && productId !== (productInitialId ?? '');
+
+    const applyStockUnit = (product: ItemEntityOption) => {
+        const values: Record<string, string> = {
+            unit_id: String(product.unit?.id ?? ''),
+            unit_label: product.unit?.name ?? '',
+        };
+
+        for (const [field, value] of Object.entries(values)) {
+            form.setValue(
+                field as Path<TFormValues>,
+                value as PathValue<TFormValues, Path<TFormValues>>,
+                { shouldDirty: true, shouldValidate: value !== '' },
+            );
+        }
+    };
+
     return (
         <>
             <ItemProductSelectField
@@ -255,18 +298,45 @@ export function ItemProductUnitFields<TFormValues extends FieldValues>({
                 initialId={productInitialId}
                 initialLabel={productInitialLabel}
                 disabled={disabled}
+                onSelect={unitScope === 'any' ? undefined : applyStockUnit}
             />
             <ItemUnitSelectField
+                key={scoped ? `unit-of-product-${productId}` : 'unit'}
                 form={form}
                 open={open}
                 name={'unit_id' as Path<TFormValues>}
                 labelName={'unit_label' as Path<TFormValues>}
                 label="Unit"
-                url="/api/units"
+                url={
+                    scoped
+                        ? `/api/units?product_id=${productId}${unitScope === 'stock' ? '&stock_unit_only=1' : ''}`
+                        : '/api/units'
+                }
                 placeholder="Select unit"
                 initialId={unitInitialId}
-                initialLabel={unitInitialLabel}
+                initialLabel={
+                    productChanged
+                        ? String(
+                              form.getValues(
+                                  'unit_label' as Path<TFormValues>,
+                              ) ?? '',
+                          )
+                        : unitInitialLabel
+                }
                 disabled={disabled}
+                labelFn={(unit) => {
+                    const factor = Number(unit.conversion_factor ?? 1);
+
+                    return factor === 1
+                        ? (unit.name ?? '')
+                        : t('products.unit_contents', {
+                              unit: unit.name ?? '',
+                              factor: formatNumberByRegionalSettings(factor, {
+                                  minimumFractionDigits: 0,
+                                  maximumFractionDigits: 4,
+                              }),
+                          });
+                }}
             />
         </>
     );

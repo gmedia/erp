@@ -7,6 +7,7 @@ use App\Http\Requests\AuthorizedFormRequest;
 use App\Http\Requests\Concerns\HasSometimesArrayRules;
 use App\Http\Requests\Concerns\ValidatesCustomFields;
 use App\Models\Product;
+use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Unique;
@@ -28,6 +29,9 @@ abstract class AbstractProductRequest extends AuthorizedFormRequest
             ]),
             'product_category_id' => $this->withSometimes(['required', 'exists:product_categories,id']),
             'unit_id' => $this->withSometimes(['required', 'exists:units,id']),
+            'unit_conversions' => ['sometimes', 'array', 'max:20'],
+            'unit_conversions.*.unit_id' => ['required', 'integer', 'distinct', 'exists:units,id', $this->notStockUnitRule()],
+            'unit_conversions.*.factor' => ['required', 'numeric', 'decimal:0,4', 'gt:0', 'max:99999999'],
             'branch_id' => $this->withSometimes(['nullable', 'exists:branches,id']),
             'cost' => $this->withSometimes(['required', 'numeric', 'min:0']),
             'selling_price' => $this->withSometimes(['required', 'numeric', 'min:0']),
@@ -44,6 +48,21 @@ abstract class AbstractProductRequest extends AuthorizedFormRequest
     }
 
     abstract protected function usesSometimes(): bool;
+
+    /**
+     * Satuan stok produk selalu berisi 1, jadi tidak boleh didaftarkan lagi sebagai satuan tambahan.
+     */
+    private function notStockUnitRule(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            $product = $this->route('product');
+            $stockUnitId = $this->input('unit_id') ?? ($product instanceof Product ? $product->unit_id : null);
+
+            if ($stockUnitId !== null && (int) $value === (int) $stockUnitId) {
+                $fail(__('products.unit_conversion_is_stock_unit'));
+            }
+        };
+    }
 
     /**
      * Kode cukup unik di dalam satu perusahaan (#1947). Produk bersama (tanpa `company_id`) dipakai semua perusahaan:

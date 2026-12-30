@@ -59,7 +59,7 @@ Klik tombol **Tambah** untuk membuka formulir PO.
 Klik **Tambah Item** untuk menambahkan produk yang dipesan:
 
 - Product: pilih produk (wajib)
-- Unit: satuan produk (terisi otomatis)
+- Unit: satuan stok produk terisi otomatis; pilih satuan tambahan seperti dus bila terdaftar di data produk
 - Quantity: jumlah dipesan (wajib)
 - Unit Price: harga satuan (wajib)
 - Discount (%): diskon dalam persen (opsional)

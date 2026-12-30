@@ -94,7 +94,7 @@ class PostLandedCostAction
 
                 $split = $this->splitAllocation(
                     allocatedAmount: $allocated[$index],
-                    originalQty: (string) $item->quantity_accepted,
+                    originalQty: $item->toStockQuantity((string) $item->quantity_accepted),
                     onHandQty: $availableByKey[$key],
                 );
 
@@ -105,7 +105,7 @@ class PostLandedCostAction
                     'goods_receipt_item_id' => $item->id,
                     'product_id' => $item->product_id,
                     'warehouse_id' => $warehouseId,
-                    'original_qty' => $item->quantity_accepted,
+                    'original_qty' => $item->toStockQuantity((string) $item->quantity_accepted),
                     'remaining_qty_at_post' => $split['remaining_qty'],
                     'allocated_amount' => $allocated[$index],
                     'inventory_amount' => $split['inventory_amount'],
@@ -188,7 +188,7 @@ class PostLandedCostAction
             }
         }
 
-        return $items->map(fn (GoodsReceiptItem $item): string => (string) $item->quantity_accepted)->all();
+        return $items->map(fn (GoodsReceiptItem $item): string => $item->toStockQuantity((string) $item->quantity_accepted))->all();
     }
 
     /**

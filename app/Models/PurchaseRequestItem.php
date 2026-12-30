@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Contracts\HasOwningCompany;
+use App\Models\Concerns\ConvertsToStockUnit;
 use App\Models\Concerns\DerivesCompanyFromRelation;
 use Database\Factories\PurchaseRequestItemFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -47,7 +48,7 @@ use Illuminate\Support\Carbon;
 class PurchaseRequestItem extends Model implements HasOwningCompany
 {
     /** @use HasFactory<PurchaseRequestItemFactory> */
-    use DerivesCompanyFromRelation, HasFactory;
+    use ConvertsToStockUnit, DerivesCompanyFromRelation, HasFactory;
 
     /**
      * The attributes that are mass assignable.
@@ -58,6 +59,7 @@ class PurchaseRequestItem extends Model implements HasOwningCompany
         'purchase_request_id',
         'product_id',
         'unit_id',
+        'conversion_factor',
         'quantity',
         'quantity_ordered',
         'estimated_unit_price',
