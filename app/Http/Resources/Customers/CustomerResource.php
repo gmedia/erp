@@ -29,6 +29,8 @@ class CustomerResource extends JsonResource
     {
         $data = $this->partyResourceData(includeNotes: true);
         $data['credit_limit'] = $this->resource->credit_limit;
+        // Baris baru yang belum dimuat ulang belum membawa nilai bawaan database.
+        $data['payment_reminders_enabled'] = $this->resource->payment_reminders_enabled ?? true;
         $customFields = $this->customFieldsPayload($request);
 
         if ($customFields !== null) {

@@ -38,6 +38,7 @@ class PurchaseOrderResource extends JsonResource
             $items = $purchaseOrderItems
                 ->map(fn (PurchaseOrderItem $item) => $this->productUnitItemResourceData($item, [
                     'purchase_request_item_id' => $item->purchase_request_item_id,
+                    'conversion_factor' => $item->conversionFactor(),
                     'quantity' => (string) $item->quantity,
                     'quantity_received' => (string) $item->quantity_received,
                     'unit_price' => (string) $item->unit_price,

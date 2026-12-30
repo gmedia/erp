@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Contracts\HasOwningCompany;
+use App\Models\Concerns\ConvertsToStockUnit;
 use App\Models\Concerns\DerivesCompanyFromRelation;
 use Database\Factories\GoodsReceiptItemFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -54,7 +55,7 @@ use Illuminate\Support\Carbon;
 class GoodsReceiptItem extends Model implements HasOwningCompany
 {
     /** @use HasFactory<GoodsReceiptItemFactory> */
-    use DerivesCompanyFromRelation, HasFactory;
+    use ConvertsToStockUnit, DerivesCompanyFromRelation, HasFactory;
 
     /**
      * The attributes that are mass assignable.
@@ -67,6 +68,7 @@ class GoodsReceiptItem extends Model implements HasOwningCompany
         'subcontract_order_item_id',
         'product_id',
         'unit_id',
+        'conversion_factor',
         'warehouse_bin_id',
         'quantity_received',
         'quantity_accepted',

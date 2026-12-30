@@ -84,6 +84,7 @@ use Illuminate\Support\Facades\DB;
  * @property-read Collection<int, ArReceipt> $receipts
  * @property-read int|null $receipts_count
  * @property-read User|null $sender
+ * @property-read Collection<int, CustomerInvoiceReminder> $reminders
  *
  * @method static \Database\Factories\CustomerInvoiceFactory factory($count = null, $state = [])
  * @method static \Illuminate\Database\Eloquent\Builder<static>|CustomerInvoice newModelQuery()
@@ -278,6 +279,14 @@ class CustomerInvoice extends Model
     public function downPaymentAllocations(): HasMany
     {
         return $this->hasMany(CustomerDownPaymentAllocation::class);
+    }
+
+    /**
+     * @return HasMany<CustomerInvoiceReminder, $this>
+     */
+    public function reminders(): HasMany
+    {
+        return $this->hasMany(CustomerInvoiceReminder::class);
     }
 
     public function creditNotes(): HasMany

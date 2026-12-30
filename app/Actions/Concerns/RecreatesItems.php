@@ -9,7 +9,7 @@ trait RecreatesItems
 {
     /**
      * @param  array<int, array<string, mixed>>  $items
-     * @param  callable(array<string, mixed>): array<string, mixed>  $normalizer
+     * @param  callable(array<string, mixed>, array-key): array<string, mixed>  $normalizer
      * @return array<int, array<string, mixed>>
      */
     protected function recreateItems(HasMany $relation, array $items, callable $normalizer): array

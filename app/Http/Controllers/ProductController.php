@@ -6,6 +6,7 @@ use App\Actions\Imports\DownloadImportTemplateAction;
 use App\Actions\Products\ExportProductsAction;
 use App\Actions\Products\ImportProductsAction;
 use App\Actions\Products\IndexProductsAction;
+use App\Actions\Products\SyncProductUnitConversionsAction;
 use App\Actions\Uploads\ConsumeImportSpreadsheetAction;
 use App\Domain\Products\ProductFilterService;
 use App\Exceptions\ApiErrorException;
@@ -30,6 +31,7 @@ use App\Models\WarehousePutawayRule;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -53,20 +55,23 @@ class ProductController extends Controller
     /**
      * Store a newly created product in storage.
      */
-    public function store(StoreProductRequest $request): JsonResponse
+    public function store(StoreProductRequest $request, SyncProductUnitConversionsAction $syncUnits): JsonResponse
     {
         $validated = $request->validated();
         $customFields = ValidatesCustomFields::extractCustomFields($validated);
         $companyId = $this->stampActiveCompany($request, $validated);
 
-        $product = DB::transaction(function () use ($request, $validated, $customFields, $companyId): Product {
+        $conversions = Arr::pull($validated, 'unit_conversions', []);
+
+        $product = DB::transaction(function () use ($request, $validated, $customFields, $companyId, $conversions, $syncUnits): Product {
             $product = Product::create($validated);
+            $syncUnits->execute($product, $conversions);
             $this->persistCustomFields($request, $customFields, 'products', $product->id, $companyId);
 
             return $product;
         });
 
-        return (new ProductResource($product))
+        return (new ProductResource($product->load('unitConversions.unit')))
             ->response()
             ->setStatusCode(201);
     }
@@ -76,7 +81,7 @@ class ProductController extends Controller
      */
     public function show(Product $product): JsonResponse
     {
-        $product->load(['category', 'unit', 'branch']);
+        $product->load(['category', 'unit', 'branch', 'unitConversions.unit']);
 
         return (new ProductResource($product))->response();
     }
@@ -84,18 +89,25 @@ class ProductController extends Controller
     /**
      * Update the specified product in storage.
      */
-    public function update(UpdateProductRequest $request, Product $product): JsonResponse
+    public function update(UpdateProductRequest $request, Product $product, SyncProductUnitConversionsAction $syncUnits): JsonResponse
     {
         $validated = $request->validated();
         $customFields = ValidatesCustomFields::extractCustomFields($validated);
         $companyId = $this->activeCompanyId($request);
 
-        DB::transaction(function () use ($request, $product, $validated, $customFields, $companyId): void {
+        $conversions = Arr::pull($validated, 'unit_conversions');
+
+        DB::transaction(function () use ($request, $product, $validated, $customFields, $companyId, $conversions, $syncUnits): void {
             $product->update($validated);
+
+            if ($conversions !== null) {
+                $syncUnits->execute($product, $conversions);
+            }
+
             $this->persistCustomFields($request, $customFields, 'products', $product->id, $companyId);
         });
 
-        return (new ProductResource($product))->response();
+        return (new ProductResource($product->load('unitConversions.unit')))->response();
     }
 
     /**

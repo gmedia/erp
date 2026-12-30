@@ -360,6 +360,7 @@ export const customerFormSchema = z.object({
         .regex(/^(\d{1,13}(\.\d{1,2})?)?$/, {
             message: 'validation.customer.credit_limit_invalid',
         }),
+    payment_reminders_enabled: z.boolean(),
     custom_fields: z.record(z.string(), z.unknown()).optional(),
 });
 
@@ -687,6 +688,23 @@ export const productFormSchema = z.object({
         .string()
         .min(1, { message: 'validation.product.category_required' }),
     unit_id: z.string().min(1, { message: 'validation.product.unit_required' }),
+    unit_conversions: z
+        .array(
+            z.object({
+                unit_id: z.string().min(1, {
+                    message: 'products.unit_conversion_unit_required',
+                }),
+                factor: z
+                    .string()
+                    .regex(/^\d{1,8}(\.\d{1,4})?$/, {
+                        message: 'products.unit_conversion_factor_invalid',
+                    })
+                    .refine((value) => Number(value) > 0, {
+                        message: 'products.unit_conversion_factor_invalid',
+                    }),
+            }),
+        )
+        .optional(),
     branch_id: z.string().optional(),
     cost: z.string().min(1, { message: 'validation.product.cost_required' }),
     selling_price: z

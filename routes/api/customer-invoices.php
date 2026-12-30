@@ -7,6 +7,7 @@ Route::middleware(['auth:sanctum', 'permission:customer_invoice'])->group(functi
     Route::get('customer-invoices', [CustomerInvoiceController::class, 'index']);
     Route::get('customer-invoices/{customer_invoice}', [CustomerInvoiceController::class, 'show']);
     Route::get('customer-invoices/{customer_invoice}/pdf', [CustomerInvoiceController::class, 'pdf']);
+    Route::get('customer-invoices/{customer_invoice}/reminders', [CustomerInvoiceController::class, 'reminders']);
     Route::post('customer-invoices/export', [CustomerInvoiceController::class, 'export']);
 
     Route::post('customer-invoices', [CustomerInvoiceController::class, 'store'])

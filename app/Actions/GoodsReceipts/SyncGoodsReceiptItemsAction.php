@@ -5,6 +5,7 @@ namespace App\Actions\GoodsReceipts;
 use App\Actions\Concerns\RecreatesItems;
 use App\Models\GoodsReceipt;
 use App\Models\Product;
+use App\Models\PurchaseOrderItem;
 use App\Services\Wms\BinAllocationService;
 
 class SyncGoodsReceiptItemsAction
@@ -22,10 +23,16 @@ class SyncGoodsReceiptItemsAction
             ->get()
             ->keyBy('id');
 
+        // Satuan dan isinya selalu mengikuti baris PO, supaya sisa PO, tagihan, dan stok memakai ukuran yang sama.
+        $orderLines = PurchaseOrderItem::query()
+            ->whereIn('id', array_map(static fn (array $item): int => (int) $item['purchase_order_item_id'], $items))
+            ->get(['id', 'unit_id', 'conversion_factor'])
+            ->keyBy('id');
+
         $warehouseId = (int) $goodsReceipt->warehouse_id;
         $companyId = $goodsReceipt->company_id !== null ? (int) $goodsReceipt->company_id : null;
 
-        $this->recreateItems($goodsReceipt->items(), $items, function (array $item) use ($products, $warehouseId, $companyId): array {
+        $this->recreateItems($goodsReceipt->items(), $items, function (array $item) use ($products, $orderLines, $warehouseId, $companyId): array {
             $quantityReceived = $this->decimal($item['quantity_received']);
             $quantityRejected = $this->decimal($item['quantity_rejected'] ?? '0');
             $quantityAccepted = array_key_exists('quantity_accepted', $item) && $item['quantity_accepted'] !== null && $item['quantity_accepted'] !== ''
@@ -35,12 +42,17 @@ class SyncGoodsReceiptItemsAction
             $product = $products->get((int) $item['product_id'])
                 ?? Product::query()->findOrFail((int) $item['product_id']);
 
+            $orderLine = $orderLines->get((int) $item['purchase_order_item_id']);
+            $converted = $orderLine !== null && ! $orderLine->usesStockUnit();
+            $stockQuantity = $converted ? $orderLine->toStockQuantity($quantityAccepted) : $quantityAccepted;
+
             return [
                 'purchase_order_item_id' => (int) $item['purchase_order_item_id'],
                 'product_id' => (int) $item['product_id'],
-                'unit_id' => (int) $item['unit_id'],
+                'unit_id' => $converted ? (int) $orderLine->unit_id : (int) $item['unit_id'],
+                'conversion_factor' => $converted ? $orderLine->conversionFactor() : '1',
                 // T5C1-PR3: bin opsional/aditif; null = posting level gudang seperti sebelumnya.
-                'warehouse_bin_id' => $this->resolveBin($item, $product, $warehouseId, $companyId, $quantityAccepted),
+                'warehouse_bin_id' => $this->resolveBin($item, $product, $warehouseId, $companyId, $stockQuantity),
                 'quantity_received' => $quantityReceived,
                 'quantity_accepted' => $quantityAccepted,
                 'quantity_rejected' => $quantityRejected,

@@ -29,6 +29,11 @@ const sidebarNavItems: AdminSettingsNavItem[] = [
         icon: null,
     },
     {
+        titleKey: 'payment_reminder.ui.tab',
+        href: '/admin-settings?group=payment_reminder',
+        icon: null,
+    },
+    {
         titleKey: 'admin.tabs.authentication',
         href: '/admin-settings?group=authentication',
         icon: null,

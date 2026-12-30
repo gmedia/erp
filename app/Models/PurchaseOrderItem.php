@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\ConvertsToStockUnit;
 use Database\Factories\PurchaseOrderItemFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -52,7 +53,7 @@ use Illuminate\Support\Carbon;
 class PurchaseOrderItem extends Model
 {
     /** @use HasFactory<PurchaseOrderItemFactory> */
-    use HasFactory;
+    use ConvertsToStockUnit, HasFactory;
 
     /**
      * The attributes that are mass assignable.
@@ -64,6 +65,7 @@ class PurchaseOrderItem extends Model
         'purchase_request_item_id',
         'product_id',
         'unit_id',
+        'conversion_factor',
         'quantity',
         'quantity_received',
         'unit_price',

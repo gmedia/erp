@@ -18,6 +18,8 @@ class UnitResource extends SimpleCrudResource
         return array_merge(parent::toArray($request), [
             'ulid' => $this->resource->ulid,
             'symbol' => $this->resource->symbol,
+        ], $this->resource->getAttribute('conversion_factor') === null ? [] : [
+            'conversion_factor' => (string) $this->resource->getAttribute('conversion_factor'),
         ]);
     }
 }

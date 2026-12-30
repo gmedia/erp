@@ -50,6 +50,7 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, SubscriptionPlan> $subscriptionPlans
  * @property-read int|null $subscription_plans_count
  * @property-read Unit $unit
+ * @property-read Collection<int, ProductUnitConversion> $unitConversions
  * @property-read Collection<int, BillOfMaterial> $usedInBillOfMaterials
  * @property-read int|null $used_in_bill_of_materials_count
  *
@@ -123,6 +124,12 @@ class Product extends Model
     public function unit(): BelongsTo
     {
         return $this->belongsTo(Unit::class);
+    }
+
+    /** Satuan selain satuan stok, beserta isinya. */
+    public function unitConversions(): HasMany
+    {
+        return $this->hasMany(ProductUnitConversion::class)->orderBy('id');
     }
 
     public function branch(): BelongsTo

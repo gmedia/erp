@@ -33,6 +33,7 @@ readonly class UpdateCustomerData
         public ?string $notes = null,
         public int|float|string|null $credit_limit = null,
         public array $taxIdentity = [],
+        public ?bool $payment_reminders_enabled = null,
     ) {}
 
     /**
@@ -47,7 +48,8 @@ readonly class UpdateCustomerData
      *     category_id?: int,
      *     status?: string,
      *     notes?: string|null,
-     *     credit_limit?: int|float|string
+     *     credit_limit?: int|float|string,
+     *     payment_reminders_enabled?: bool|int|string
      * }  $data
      */
     public static function fromArray(array $data): self
@@ -63,6 +65,7 @@ readonly class UpdateCustomerData
             notes: array_key_exists('notes', $data) ? $data['notes'] : null, // Handle nullable notes specifically
             credit_limit: $data['credit_limit'] ?? null,
             taxIdentity: array_intersect_key($data, array_flip(self::TAX_IDENTITY_FIELDS)),
+            payment_reminders_enabled: isset($data['payment_reminders_enabled']) ? (bool) $data['payment_reminders_enabled'] : null,
         );
     }
 
@@ -83,6 +86,7 @@ readonly class UpdateCustomerData
                 'status' => $this->status,
                 'notes' => $this->notes,
                 'credit_limit' => $this->credit_limit,
+                'payment_reminders_enabled' => $this->payment_reminders_enabled,
             ]),
             $this->taxIdentity,
         );

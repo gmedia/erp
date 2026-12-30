@@ -40,6 +40,22 @@ filter, serta tombol **Tambah**, **Impor**, dan **Ekspor**.
 Kategori dan satuan harus sudah ada. Buat lebih dahulu di menu **Kategori Produk** dan **Satuan**
 bila belum tersedia.
 
+## Satuan tambahan
+
+Gunakan **Satuan tambahan** bila produk dibeli dalam satuan lain, misalnya disimpan per buah tetapi dibeli per dus.
+
+1. Di formulir produk, klik **Tambah satuan**.
+2. Pilih satuannya, misalnya `Dus`, lalu isi **Isi dalam satuan stok**, misalnya `24`.
+3. Simpan produk.
+
+- Permintaan dan pesanan pembelian menawarkan satuan stok beserta satuan tambahannya. Jumlah dan harga di dokumen
+  memakai satuan yang dipilih: 10 dus @ Rp100.000 tetap bernilai Rp1.000.000.
+- Penerimaan barang dan retur ke pemasok mengikuti satuan di pesanan. Stok bertambah dan berkurang dalam satuan stok:
+  menerima 10 dus isi 24 menambah 240 buah, dengan harga pokok per buah dibulatkan ke dua desimal.
+- Untuk produk bernomor lot atau seri, jumlah lot diisi dalam satuan stok.
+- Mengubah isi satuan hanya berlaku untuk dokumen baru. Dokumen yang sudah ada memakai isi saat disimpan.
+- Transfer dan penyesuaian stok memakai satuan stok. Dokumen penjualan belum memakai satuan tambahan.
+
 ## Mengubah produk
 
 Klik **Ubah** pada baris yang dituju, ubah kolom yang diperlukan, lalu klik **Simpan**. Kode harus

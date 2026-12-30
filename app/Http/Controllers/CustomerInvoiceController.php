@@ -28,6 +28,7 @@ use App\Http\Requests\CustomerInvoices\IndexCustomerInvoiceRequest;
 use App\Http\Requests\CustomerInvoices\StoreCustomerInvoiceRequest;
 use App\Http\Requests\CustomerInvoices\UpdateCustomerInvoiceRequest;
 use App\Http\Resources\CustomerInvoices\CustomerInvoiceCollection;
+use App\Http\Resources\CustomerInvoices\CustomerInvoiceReminderResource;
 use App\Http\Resources\CustomerInvoices\CustomerInvoiceResource;
 use App\Models\Customer;
 use App\Models\CustomerInvoice;
@@ -238,6 +239,18 @@ class CustomerInvoiceController extends Controller
         $this->abortUnlessBranchInScope($customerInvoice->branch_id);
 
         return $this->documentEmailResponse($request, $customerInvoice, $action);
+    }
+
+    /**
+     * Riwayat pengingat tagihan otomatis (#2248), terbaru lebih dulu.
+     */
+    public function reminders(CustomerInvoice $customerInvoice): JsonResponse
+    {
+        $this->abortUnlessBranchInScope($customerInvoice->branch_id);
+
+        return CustomerInvoiceReminderResource::collection(
+            $customerInvoice->reminders()->latest('id')->get(),
+        )->response();
     }
 
     public function storeAttachment(Request $request, CustomerInvoice $customerInvoice): JsonResponse
