@@ -18,7 +18,7 @@ class IndexProductsAction
 
     public function execute(IndexProductRequest $request, ?int $companyId = null): LengthAwarePaginator
     {
-        $query = Product::query()->with(['category', 'unit', 'branch']);
+        $query = Product::query()->with(['category', 'unit', 'branch', 'unitConversions.unit']);
         $this->scopeToCompany($query, $companyId);
 
         return $this->handleSearchOrPrimaryIndexRequest(

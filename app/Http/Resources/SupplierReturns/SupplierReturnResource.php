@@ -80,6 +80,7 @@ class SupplierReturnResource extends JsonResource
                             'id' => $item->unit_id,
                             'name' => $unit?->name,
                         ] : null,
+                        'conversion_factor' => $item->conversionFactor(),
                         'quantity_returned' => (string) $item->quantity_returned,
                         'unit_price' => (string) $item->unit_price,
                         'notes' => $item->notes,

@@ -1,3 +1,13 @@
 {
-    "product.cannot_delete_in_use": "Produk ini masih dirujuk oleh transaksi atau data lain dan tidak dapat dihapus."
+    "product.cannot_delete_in_use": "Produk ini masih dirujuk oleh transaksi atau data lain dan tidak dapat dihapus.",
+    "products.unit_not_registered": "Satuan ini belum terdaftar untuk :product. Tambahkan dulu di data produk.",
+    "products.unit_conversion_is_stock_unit": "Satuan stok tidak bisa ditambahkan sebagai satuan tambahan.",
+    "products.unit_conversions": "Satuan tambahan",
+    "products.unit_conversions_help": "Daftarkan satuan yang dipakai saat membeli, misalnya 1 dus = 24 buah. Dokumen yang sudah ada tetap memakai isi saat disimpan.",
+    "products.unit_conversion_factor": "Isi dalam satuan stok",
+    "products.unit_conversion_add": "Tambah satuan",
+    "products.unit_conversion_remove": "Hapus satuan",
+    "products.unit_contents": "{unit} (isi {factor})",
+    "products.unit_conversion_unit_required": "Pilih satuan.",
+    "products.unit_conversion_factor_invalid": "Isi harus lebih dari 0, paling banyak 4 desimal."
 }

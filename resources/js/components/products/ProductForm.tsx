@@ -10,6 +10,7 @@ import EntityForm from '@/components/common/EntityForm';
 import { InputField } from '@/components/common/InputField';
 import SelectField from '@/components/common/SelectField';
 import { TextareaField } from '@/components/common/TextareaField';
+import { ProductUnitConversionsEditor } from '@/components/products/ProductUnitConversionsEditor';
 import { useTranslation } from '@/contexts/i18n-context';
 
 import { Product, ProductFormData } from '@/types/entity';
@@ -22,6 +23,8 @@ interface ProductFormProps {
     onSubmit: (data: ProductFormData) => void;
     isLoading?: boolean;
 }
+
+const NO_CONVERSIONS: NonNullable<Product['unit_conversions']> = [];
 
 type FormLabelFn = (key: string, fallback: string) => string;
 
@@ -167,6 +170,7 @@ const getProductFormDefaults = (product?: Product | null): ProductFormData => {
             type: 'finished_good',
             product_category_id: '',
             unit_id: '',
+            unit_conversions: [],
             branch_id: '',
             cost: '0',
             selling_price: '0',
@@ -183,6 +187,10 @@ const getProductFormDefaults = (product?: Product | null): ProductFormData => {
         type: product.type,
         product_category_id: String(product.category.id),
         unit_id: String(product.unit.id),
+        unit_conversions: (product.unit_conversions ?? []).map((row) => ({
+            unit_id: String(row.unit_id),
+            factor: String(Number(row.factor)),
+        })),
         branch_id: product.branch ? String(product.branch.id) : '',
         cost: String(product.cost),
         selling_price: String(product.selling_price),
@@ -234,6 +242,9 @@ export const ProductForm = memo<ProductFormProps>(function ProductForm({
             isLoading={isLoading}
         >
             {renderGeneralInfoSection(fl)}
+            <ProductUnitConversionsEditor
+                initial={entity?.unit_conversions ?? NO_CONVERSIONS}
+            />
             {renderPricingSection(fl)}
             {renderConfigSection(fl)}
             {renderOtherSection(fl)}

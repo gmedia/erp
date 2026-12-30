@@ -52,6 +52,17 @@ export const ProductViewModal = memo<ProductViewModalProps>(
                                     label="Unit"
                                     value={`${item.unit.name} (${item.unit.symbol || '-'})`}
                                 />
+                                {(item.unit_conversions?.length ?? 0) > 0 && (
+                                    <ViewField
+                                        label={t('products.unit_conversions')}
+                                        value={item.unit_conversions
+                                            ?.map(
+                                                (row) =>
+                                                    `1 ${row.unit_name} = ${Number(row.factor)} ${item.unit.name}`,
+                                            )
+                                            .join(', ')}
+                                    />
+                                )}
                                 <ViewField
                                     label="Branch"
                                     value={item.branch?.name || '-'}

@@ -13,7 +13,7 @@ test('sync items action recalculates totals', function () {
     $product = Product::factory()->create();
     $unit = Unit::factory()->create();
 
-    $action = new SyncPurchaseOrderItemsAction;
+    $action = app(SyncPurchaseOrderItemsAction::class);
     $action->execute($purchaseOrder, [
         [
             'product_id' => $product->id,

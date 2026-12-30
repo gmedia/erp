@@ -27,7 +27,7 @@ test('purchase order header equals sum of rounded line totals for fractional lin
         ];
     }
 
-    $action = new SyncPurchaseOrderItemsAction;
+    $action = app(SyncPurchaseOrderItemsAction::class);
     $action->execute($purchaseOrder, $items);
 
     $purchaseOrder->refresh();

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\ConvertsToStockUnit;
 use Database\Factories\SupplierReturnItemFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -44,7 +45,7 @@ use Illuminate\Support\Carbon;
 class SupplierReturnItem extends Model
 {
     /** @use HasFactory<SupplierReturnItemFactory> */
-    use HasFactory;
+    use ConvertsToStockUnit, HasFactory;
 
     /**
      * The attributes that are mass assignable.
@@ -56,6 +57,7 @@ class SupplierReturnItem extends Model
         'goods_receipt_item_id',
         'product_id',
         'unit_id',
+        'conversion_factor',
         'quantity_returned',
         'unit_price',
         'notes',

@@ -143,7 +143,7 @@ class MrpSupplyReader
             ->whereIn('purchase_order_items.product_id', $productIds)
             ->whereIn('purchase_orders.warehouse_id', $warehouseIds)
             ->groupBy('purchase_orders.warehouse_id', 'purchase_order_items.product_id')
-            ->selectRaw('purchase_orders.warehouse_id AS warehouse_id, purchase_order_items.product_id AS product_id, SUM(GREATEST(purchase_order_items.quantity - purchase_order_items.quantity_received, 0)) AS total')
+            ->selectRaw('purchase_orders.warehouse_id AS warehouse_id, purchase_order_items.product_id AS product_id, SUM(GREATEST(purchase_order_items.quantity - purchase_order_items.quantity_received, 0) * purchase_order_items.conversion_factor) AS total')
             ->get();
 
         return $this->indexRows($rows, 'total');

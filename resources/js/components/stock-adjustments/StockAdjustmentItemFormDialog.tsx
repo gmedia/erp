@@ -83,6 +83,7 @@ export function StockAdjustmentItemFormDialog({
         >
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <ItemProductUnitFields
+                    unitScope="stock"
                     form={form}
                     open={open}
                     productInitialId={defaultValues.product_id}

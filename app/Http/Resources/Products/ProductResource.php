@@ -33,6 +33,11 @@ class ProductResource extends JsonResource
                 'name' => $this->resource->unit?->name,
                 'symbol' => $this->resource->unit?->symbol,
             ],
+            'unit_conversions' => $this->whenLoaded('unitConversions', fn () => $this->resource->unitConversions->map(fn ($row): array => [
+                'unit_id' => $row->unit_id,
+                'unit_name' => $row->unit->name,
+                'factor' => (string) $row->factor,
+            ])->values()->all()),
             'branch' => $this->resource->branch_id ? [
                 'id' => $this->resource->branch_id,
                 'name' => $this->resource->branch?->name,

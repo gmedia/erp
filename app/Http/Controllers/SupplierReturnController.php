@@ -291,7 +291,7 @@ class SupplierReturnController extends Controller
             ->map(fn ($item): array => [
                 (int) $item->product_id,
                 (int) $supplierReturn->warehouse_id,
-                (float) $item->quantity_returned,
+                (float) $item->toStockQuantity((string) $item->quantity_returned),
             ])
             ->all();
     }

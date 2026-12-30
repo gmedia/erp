@@ -20,6 +20,11 @@ export interface Product extends BaseEntity {
         name: string;
         symbol: string | null;
     };
+    unit_conversions?: Array<{
+        unit_id: number;
+        unit_name: string;
+        factor: string;
+    }>;
     branch: {
         id: number;
         name: string;
@@ -43,6 +48,7 @@ export interface ProductFormData {
         | 'service';
     product_category_id: string;
     unit_id: string;
+    unit_conversions?: Array<{ unit_id: string; factor: string }>;
     branch_id?: string;
     cost: string;
     selling_price: string;

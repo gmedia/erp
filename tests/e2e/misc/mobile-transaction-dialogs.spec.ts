@@ -111,8 +111,11 @@ async function selectAsyncOption(
     );
     const optionPattern = new RegExp(escapedOptionName, 'i');
 
-    const option = page
-        .locator('[role="option"]:visible, ul[aria-busy]:visible button')
+    // The list only holds the 50 newest rows, so a seeded option must be searched for.
+    const picker = page.getByRole('dialog').last();
+    await picker.getByPlaceholder('Search...').fill(optionName);
+    const option = picker
+        .locator('ul[aria-busy] button')
         .filter({ hasText: optionPattern })
         .first();
 
