@@ -690,11 +690,9 @@ export const productFormSchema = z.object({
     unit_conversions: z
         .array(
             z.object({
-                unit_id: z
-                    .string()
-                    .min(1, {
-                        message: 'products.unit_conversion_unit_required',
-                    }),
+                unit_id: z.string().min(1, {
+                    message: 'products.unit_conversion_unit_required',
+                }),
                 factor: z
                     .string()
                     .regex(/^\d{1,8}(\.\d{1,4})?$/, {
