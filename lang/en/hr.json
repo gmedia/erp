@@ -69,5 +69,9 @@
     "hr.work_shift_end_equals_start": "End time must differ from start time.",
     "hr.work_shift_in_use": "This work shift is already used by attendance records and cannot be deleted.",
     "hr.work_shift_overnight_mismatch": "is_overnight does not match the start and end times.",
-    "hr.work_shift_updated": "Work shift updated."
+    "hr.work_shift_updated": "Work shift updated.",
+    "hr.payroll_run_holiday_date": "Holiday date",
+    "hr.payroll_run_holiday_date_help": "With this date, employees with less than 12 months of service get a prorated amount. Set the THR component to one full month of wages. Leave empty to pay the component amount as is.",
+    "hr.payroll_run_holiday_date_empty": "Not set, THR paid without proration",
+    "hr.payroll_run_holiday_date_range": "The holiday date must fall in the payroll period or the following month."
 }

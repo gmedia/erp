@@ -69,5 +69,9 @@
     "hr.work_shift_end_equals_start": "Jam selesai harus berbeda dengan jam mulai.",
     "hr.work_shift_in_use": "Shift kerja ini sudah dipakai catatan absensi dan tidak dapat dihapus.",
     "hr.work_shift_overnight_mismatch": "is_overnight tidak sesuai dengan jam mulai dan jam selesai.",
-    "hr.work_shift_updated": "Shift kerja berhasil diperbarui."
+    "hr.work_shift_updated": "Shift kerja berhasil diperbarui.",
+    "hr.payroll_run_holiday_date": "Tanggal hari raya",
+    "hr.payroll_run_holiday_date_help": "Bila diisi, THR karyawan dengan masa kerja di bawah 12 bulan dihitung proporsional. Isi komponen THR dengan satu bulan upah penuh. Kosongkan bila nilai THR sudah Anda hitung sendiri.",
+    "hr.payroll_run_holiday_date_empty": "Tidak diisi, THR dibayar tanpa hitungan proporsional",
+    "hr.payroll_run_holiday_date_range": "Tanggal hari raya harus berada di bulan penggajian atau bulan berikutnya."
 }

@@ -82,7 +82,7 @@ class PayrollRunController extends Controller
         $this->abortUnlessBranchInScope($this->scalarPositiveInt($request->input('branch_id')));
         $this->abortUnlessCompanyInScope($request, $this->scalarPositiveInt($request->input('company_id')));
 
-        $validated = Validator::make($request->all(), StorePayrollRunRules::rules())->validate();
+        $validated = StorePayrollRunRules::validate($request->all());
         $this->stampActiveCompany($request, $validated);
 
         return $this->runResponse($this->createAction->execute($validated), 201);
