@@ -81,6 +81,7 @@ export const payrollRunFormSchema = z.object({
     run_type: z
         .string()
         .min(1, { message: 'validation.hr_payroll.run_type_required' }),
+    holiday_date: z.string(),
     notes: z.string().max(2000),
 });
 

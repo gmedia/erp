@@ -120,6 +120,7 @@ export interface PayrollRun {
     period_year: number;
     period_month: number;
     run_type: PayrollRunType;
+    holiday_date: string | null;
     status: string;
     total_gross: string;
     total_tax_pph21: string;
@@ -138,6 +139,7 @@ export interface PayrollRunFormData {
     period_year: string;
     period_month: string;
     run_type: string;
+    holiday_date: string;
     notes: string;
 }
 

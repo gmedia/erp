@@ -786,6 +786,49 @@ test.describe('Penggajian (Payroll Run)', () => {
         await expect(dialog).not.toBeVisible({ timeout: 10000 });
     });
 
+    test('run THR meminta tanggal hari raya dan menyimpannya', async ({
+        page,
+    }) => {
+        await login(page);
+        const { branch } = await seedBranchWithEmployee(page, suffix());
+        await openId(page, '/hr/payroll-runs');
+
+        await page
+            .getByRole('button', { name: /Tambah/ })
+            .first()
+            .click();
+        const dialog = page.getByRole('dialog', { name: 'Tambah Penggajian' });
+        await pickAsyncOption(page, dialog, 'Cabang', branch.name);
+        await dialog.locator('input[name="period_year"]').fill('2026');
+        await pickSelectOption(page, dialog, 'Bulan', 'Maret');
+        await expect(dialog.getByText('Tanggal hari raya')).toHaveCount(0);
+        await pickSelectOption(
+            page,
+            dialog,
+            'Jenis run',
+            'Tunjangan Hari Raya (THR)',
+        );
+        const holiday = dialog.getByLabel('Tanggal hari raya').first();
+        await expect(holiday).toBeVisible();
+        await holiday.fill('20/03/2026');
+        await holiday.press('Tab');
+
+        const saved = page.waitForResponse(
+            (r) =>
+                r.url().includes('/api/payroll-runs') &&
+                r.request().method() === 'POST',
+        );
+        await dialog
+            .getByRole('button', { name: 'Tambah', exact: true })
+            .click();
+        const response = await saved;
+        await expectResponseOk(response);
+        const body = (await response.json()) as {
+            data: Created & { holiday_date: string };
+        };
+        expect(body.data.holiday_date).toBe('2026-03-20');
+    });
+
     test('ubah catatan run draf memakai tombol Perbarui dan URL ULID', async ({
         page,
     }) => {

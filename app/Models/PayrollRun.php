@@ -25,6 +25,7 @@ use Illuminate\Support\Carbon;
  * @property int $period_year
  * @property int $period_month
  * @property string $run_type
+ * @property Carbon|null $holiday_date tanggal hari raya, hanya untuk run THR
  * @property string $status
  * @property string $total_gross
  * @property string $total_tax_pph21
@@ -127,6 +128,7 @@ class PayrollRun extends Model implements EnforcesApprovalSoD
         'period_year',
         'period_month',
         'run_type',
+        'holiday_date',
         'status',
         'total_gross',
         'total_tax_pph21',
@@ -271,6 +273,7 @@ class PayrollRun extends Model implements EnforcesApprovalSoD
             ...$this->integerCasts(['branch_id', 'company_id', 'period_year', 'period_month', 'employee_count', 'submitted_by', 'approved_by',
                 'journal_entry_id', 'payment_journal_entry_id', 'reversal_journal_entry_id', 'payment_reversal_journal_entry_id',
                 'payment_bank_account_id', 'posted_by', 'paid_by', 'reversed_by']),
+            'holiday_date' => 'date:Y-m-d',
             ...$this->datetimeCasts(['calculated_at', 'approved_at', 'posted_at', 'paid_at', 'reversed_at']),
             ...$this->decimalCasts([
                 'total_gross',

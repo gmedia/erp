@@ -182,6 +182,25 @@ atau off-cycle). Kombinasi itu unik; run ganda ditolak.
    dapat dihitung ulang.
 6. **Batalkan** (`hr_payroll.edit`) selama belum final; permintaan persetujuan aktif ikut dibatalkan.
 
+**THR proporsional.** Pada run jenis **Tunjangan Hari Raya (THR)**, isi **Tanggal hari raya** agar THR mengikuti
+masa kerja (Permenaker No. 6 Tahun 2016). Isi komponen THR setiap karyawan dengan **satu bulan upah penuh** (gaji
+pokok ditambah tunjangan tetap), lalu sistem membayar:
+
+| Masa kerja sampai hari raya | THR |
+|---|---|
+| 12 bulan atau lebih | Satu bulan upah penuh |
+| 1 sampai 11 bulan | Masa kerja / 12 x satu bulan upah |
+| Kurang dari 1 bulan | Tidak mendapat THR |
+
+- Masa kerja dihitung dalam bulan penuh. Mutasi dan perpanjangan kontrak yang bersambung digabung; jeda kerja
+  memulai hitungan baru. Slip gaji menampilkan masa kerja yang dipakai, misalnya `masa kerja 7/12 bulan`.
+- Karyawan yang berhenti dalam 30 hari sebelum hari raya tetap dihitung, kecuali jenis hubungan kerjanya tercatat
+  sebagai kontrak. Jenis itu hanya terisi untuk karyawan dari Rekrutmen, jadi periksa sendiri karyawan lain yang
+  kontraknya berakhir sebelum hari raya.
+- Karyawan tanpa komponen THR tetap mendapat nol.
+- Bila **Tanggal hari raya** dikosongkan, nilai komponen THR dibayar apa adanya. Tanggal tidak bisa diubah setelah
+  run dibuat; batalkan run lalu buat yang baru.
+
 Begitu run **dihitung**, absensi, cuti, dan lembur yang menjadi sumbernya **dikunci** agar tidak berubah. Kunci dilepas bila run dibatalkan atau dihitung ulang.
 
 ### 4.4 Slip gaji dan transfer bank

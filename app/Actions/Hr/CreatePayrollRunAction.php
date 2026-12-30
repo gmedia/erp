@@ -47,6 +47,7 @@ class CreatePayrollRunAction
                     'period_year' => (int) $validated['period_year'],
                     'period_month' => (int) $validated['period_month'],
                     'run_type' => (string) $validated['run_type'],
+                    'holiday_date' => $validated['holiday_date'] ?? null,
                     'status' => PayrollRun::STATUS_DRAFT,
                     'notes' => $validated['notes'] ?? null,
                 ])->refresh();

@@ -18,6 +18,7 @@ import { usePayrollRunStatusConfirm } from '@/components/hr-payroll/usePayrollRu
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/contexts/i18n-context';
 import { usePermissions } from '@/hooks/usePermissions';
+import { formatDate } from '@/lib/utils';
 import { type PayrollItem, type PayrollRun } from '@/types/hr-payroll';
 import { Download } from 'lucide-react';
 
@@ -53,6 +54,16 @@ function RunSummary({ run }: Readonly<{ run: PayrollRun }>) {
                     label={t('column.run_type')}
                     value={t(`form_fields.payroll_runs.type_${run.run_type}`)}
                 />
+                {run.run_type === 'thr' && (
+                    <ViewField
+                        label={t('hr.payroll_run_holiday_date')}
+                        value={
+                            run.holiday_date
+                                ? formatDate(run.holiday_date)
+                                : t('hr.payroll_run_holiday_date_empty')
+                        }
+                    />
+                )}
                 <ViewField
                     label={t('column.employee_count')}
                     value={String(run.employee_count)}

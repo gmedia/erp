@@ -25,6 +25,8 @@ use Illuminate\Support\Collection;
  *   Desember atau bulan terminasi memakai true-up Pasal 17 dengan YTD dari run sebelumnya pada tahun yang sama (hasil negatif =
  *   lebih bayar, menambah net_pay).
  * - Upah harian cuti tanpa gaji/absen = gaji pokok / 22 hari kerja (konstanta, tidak diubah per run).
+ * - Run THR bertanggal hari raya: komponen THR berisi satu bulan upah dan dibayar menurut masa kerja
+ *   ({@see ThrEntitlement}). Tanpa tanggal itu, nilainya dibayar apa adanya.
  */
 class PayrollItemCalculator
 {
@@ -39,6 +41,7 @@ class PayrollItemCalculator
     public function __construct(
         private readonly BpjsCalculator $bpjs,
         private readonly Pph21TerCalculator $pph21,
+        private readonly ThrEntitlement $thr,
     ) {}
 
     /**
@@ -60,7 +63,7 @@ class PayrollItemCalculator
         $employeeId = (int) $employment->employee_id;
 
         $lines = [];
-        $amounts = $this->aggregateComponents($run, $employeeId, $start, $end, $lines);
+        $amounts = $this->aggregateComponents($run, $employment, $start, $end, $lines);
 
         $sources = ['attendance' => [], 'overtime' => [], 'leave' => []];
         $overtime = ['amount' => '0.00', 'hours' => '0.00'];
@@ -153,7 +156,7 @@ class PayrollItemCalculator
      *     bpjs_kes_wage: string, bpjs_tk_wage: string
      * }
      */
-    private function aggregateComponents(PayrollRun $run, int $employeeId, CarbonImmutable $start, CarbonImmutable $end, array &$lines): array
+    private function aggregateComponents(PayrollRun $run, Employment $employment, CarbonImmutable $start, CarbonImmutable $end, array &$lines): array
     {
         $totals = [
             'base_salary' => '0.00',
@@ -166,7 +169,11 @@ class PayrollItemCalculator
             'bpjs_tk_wage' => '0.00',
         ];
 
-        foreach ($this->activeComponents($employeeId, $start, $end) as $row) {
+        $thrMonths = $run->run_type === PayrollRun::TYPE_THR && $run->holiday_date !== null
+            ? $this->thr->serviceMonths($employment, $run->holiday_date)
+            : null;
+
+        foreach ($this->activeComponents((int) $employment->employee_id, $start, $end) as $row) {
             $component = $row->payrollComponent;
 
             if ($component === null || ! $component->is_active || ! $this->includedInRun($run->run_type, $component->code, $component->calculation_type)) {
@@ -174,6 +181,13 @@ class PayrollItemCalculator
             }
 
             $amount = PayrollAmounts::money((string) $row->amount);
+            $lineName = $component->name;
+
+            if ($thrMonths !== null) {
+                $amount = $this->thr->amount($amount, $thrMonths);
+                $lineName = sprintf('%s (masa kerja %d/%d bulan)', mb_substr($lineName, 0, 90), $thrMonths, ThrEntitlement::FULL_SERVICE_MONTHS);
+            }
+
             $isRegular = $run->run_type === PayrollRun::TYPE_REGULAR;
 
             if ($component->type === 'deduction') {
@@ -197,7 +211,7 @@ class PayrollItemCalculator
                 $totals['non_taxable_allowances'] = PayrollAmounts::add($totals['non_taxable_allowances'], $amount);
             }
 
-            $lines[] = $this->line($component->id, $component->code, $component->name, $category, (bool) $component->is_taxable, $amount);
+            $lines[] = $this->line($component->id, $component->code, $lineName, $category, (bool) $component->is_taxable, $amount);
 
             if (! $isRegular) {
                 continue;
