@@ -71,7 +71,7 @@ class ProductController extends Controller
             return $product;
         });
 
-        return (new ProductResource($product->load('unitConversions.unit')))
+        return (new ProductResource($product->load(['unitConversions.unit', 'variantGroup'])))
             ->response()
             ->setStatusCode(201);
     }
@@ -81,7 +81,7 @@ class ProductController extends Controller
      */
     public function show(Product $product): JsonResponse
     {
-        $product->load(['category', 'unit', 'branch', 'unitConversions.unit']);
+        $product->load(ProductResource::DETAIL_RELATIONS);
 
         return (new ProductResource($product))->response();
     }
@@ -107,7 +107,7 @@ class ProductController extends Controller
             $this->persistCustomFields($request, $customFields, 'products', $product->id, $companyId);
         });
 
-        return (new ProductResource($product->load('unitConversions.unit')))->response();
+        return (new ProductResource($product->load(['unitConversions.unit', 'variantGroup'])))->response();
     }
 
     /**

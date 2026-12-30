@@ -2,7 +2,12 @@
 
 import { createEntityCrudPage } from '@/components/common/EntityCrudPage';
 import ImportDialog from '@/components/common/ImportDialog';
+import {
+    ProductVariantMenuItem,
+    ProductVariantProvider,
+} from '@/components/products/ProductVariantContext';
 import { useTranslation } from '@/contexts/i18n-context';
+import { type Product } from '@/types/entity';
 import { productConfig } from '@/utils/entity-configs/product';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -29,8 +34,15 @@ function ProductImportAction() {
 const ProductsPage = createEntityCrudPage({
     ...productConfig,
     toolbarActions: <ProductImportAction />,
+    getExtraActionItems: (product: Product) => [
+        <ProductVariantMenuItem key="variants" product={product} />,
+    ],
 });
 
 export default function Page() {
-    return <ProductsPage />;
+    return (
+        <ProductVariantProvider>
+            <ProductsPage />
+        </ProductVariantProvider>
+    );
 }

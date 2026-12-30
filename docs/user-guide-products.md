@@ -60,6 +60,35 @@ dan dijual per dus.
 - Mengubah isi satuan hanya berlaku untuk dokumen baru. Dokumen yang sudah ada memakai isi saat disimpan.
 - Transfer dan penyesuaian stok, POS, dan marketplace memakai satuan stok.
 
+## Varian produk
+
+Gunakan varian bila satu barang dijual dalam beberapa ukuran, warna, atau pilihan lain. Setiap varian adalah produk
+sendiri: punya kode, harga, dan stok sendiri, dan dipilih di dokumen seperti produk biasa.
+
+Untuk membuat varian dari produk yang sudah ada:
+
+1. Klik menu **⋯** pada baris produk, lalu pilih **Buat varian**. Tombol yang sama ada di detail produk.
+2. Isi **Opsi**, misalnya `Ukuran`, lalu ketik nilainya satu per satu, misalnya `S`, `M`, `L`. Tekan Enter setelah setiap
+   nilai. Klik **Tambah opsi** bila ada pilihan lain, misalnya `Warna`.
+3. Di **Produk ini adalah**, pilih kombinasi untuk produk yang sudah ada, misalnya `S` dan `Hitam`. Pilihan ini tidak
+   bisa diganti setelah disimpan. Kode, nama, harga, dan stok produk itu tidak berubah.
+4. Periksa daftar **Kombinasi**. Hapus centang pada kombinasi yang tidak dijual, dan ubah kodenya bila perlu.
+5. Klik **Simpan varian**.
+
+- Nama varian dibuat otomatis, misalnya `Kaos Polos - M / Putih`, dan kodenya misalnya `KAOS-M-PUT`. Nama, kode, dan
+  harga tiap varian bisa diubah kapan saja lewat **Ubah**.
+- Yang disalin ke varian baru: deskripsi, jenis, kategori, satuan dan satuan tambahan, cabang, harga pokok, harga jual,
+  berat, volume, model penagihan, pelacakan lot atau seri beserta masa simpannya, status, catatan, dan field kustom.
+- Yang tidak disalin: stok, harga khusus, bill of material, dan transaksi.
+- Setelah dibuat, setiap varian berdiri sendiri. Mengubah harga satu varian tidak mengubah varian lain.
+- Batasnya 3 opsi, 20 nilai per opsi, dan 100 kombinasi per grup.
+
+Untuk menambah nilai baru, misalnya ukuran `XL`, pilih **Tambah varian** pada salah satu varian, tambahkan nilainya, lalu
+simpan. Hanya kombinasi yang belum ada yang dibuat. Nilai yang masih dipakai produk tidak bisa dihapus, dan jumlah opsi
+tidak bisa diubah.
+
+Membuat atau menambah varian memerlukan permission **`product.create`** dan **`product.edit`** sekaligus.
+
 ## Mengubah produk
 
 Klik **Ubah** pada baris yang dituju, ubah kolom yang diperlukan, lalu klik **Simpan**. Kode harus
@@ -69,7 +98,7 @@ tetap unik. Mengubah satuan atau kategori tidak mengubah transaksi yang sudah ad
 
 Klik **Hapus** pada baris yang dituju dan konfirmasi. Produk yang sudah dipakai transaksi, seperti
 kartu stok atau pesanan pembelian, tidak dapat dihapus. Penghapusan juga menghapus data terkait
-produk, misalnya harga khusus, bill of material, dan dependensi produk.
+produk, misalnya harga khusus, bill of material, dan dependensi produk. Menghapus satu varian tidak menghapus varian lain.
 
 ## Mencari, memfilter, dan mengurutkan
 
@@ -84,7 +113,7 @@ berdasarkan kategori, satuan, atau cabang.
 ## Melihat detail
 
 Klik **Lihat** untuk membuka modal detail yang memuat informasi umum, harga, model penagihan,
-status, dan catatan.
+status, dan catatan. Untuk produk yang punya varian, detail juga menampilkan kombinasinya dan daftar varian lainnya.
 
 ## Ekspor
 
