@@ -13,6 +13,8 @@ import { formatDateByRegionalSettings } from '@/utils/date-format';
 import { FORMAT_LOCALE } from '@/utils/formatters';
 import React from 'react';
 
+import { InvoiceReminderHistory } from './InvoiceReminderHistory';
+
 import {
     createAmountFormatter,
     createPricingColumns,
@@ -224,6 +226,11 @@ export const CustomerInvoiceViewModal = React.memo(
                         resource="customer-invoices"
                         ulid={item.ulid}
                         record={item}
+                    />
+
+                    <InvoiceReminderHistory
+                        ulid={item.ulid}
+                        currency={item.currency}
                     />
 
                     <div className="pt-4 text-sm text-muted-foreground">

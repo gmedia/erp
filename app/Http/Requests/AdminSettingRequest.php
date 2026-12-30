@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Assistant\AssistantSettings;
 use App\Http\Requests\Concerns\HasSupportedCurrencyRules;
 use App\Models\Account;
+use App\Support\PaymentReminders\PaymentReminderSettings;
 use App\Support\Uploads\SafeSvgRule;
 use App\Support\Uploads\UploadTokenRule;
 use App\Theme\ThemePresets;
@@ -159,6 +160,11 @@ class AdminSettingRequest extends AuthorizedFormRequest
             'backup_keep_yearly_years' => ['nullable', 'integer', 'min:0', 'max:10'],
             'backup_max_storage_mb' => ['nullable', 'integer', 'min:100', 'max:100000'],
 
+            // Pengingat tagihan otomatis (grup payment_reminder, #2248).
+            'payment_reminder_enabled' => ['nullable', 'boolean'],
+            'payment_reminder_days' => ['nullable', 'string', 'max:40', $this->reminderDaysRule()],
+            'payment_reminder_locale' => ['nullable', 'string', Rule::in(PaymentReminderSettings::LOCALES)],
+
             // Asisten AI (grup assistant). API key tidak pernah dikembalikan mentah.
             'assistant_enabled' => ['nullable', 'boolean'],
             'assistant_mode' => ['nullable', 'string', Rule::in([
@@ -213,6 +219,18 @@ class AdminSettingRequest extends AuthorizedFormRequest
                 $validator->errors()->add('backup_keep_daily_days', __('admin.backup.order_error'));
             }
         });
+    }
+
+    private function reminderDaysRule(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            if (PaymentReminderSettings::parseDays($value) === null) {
+                $fail(__('payment_reminder.days_invalid', [
+                    'stages' => (string) PaymentReminderSettings::MAX_STAGES,
+                    'max' => (string) PaymentReminderSettings::MAX_DAYS,
+                ]));
+            }
+        };
     }
 
     /**

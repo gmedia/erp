@@ -32,6 +32,7 @@ abstract class AbstractCustomerRequest extends AuthorizedFormRequest
             'notes' => 'nullable|string',
             // Batas atas mengikuti kolom decimal(15,2).
             'credit_limit' => 'nullable|numeric|decimal:0,2|min:0|max:9999999999999.99',
+            'payment_reminders_enabled' => 'sometimes|boolean',
             ...$this->partyTaxIdentityRules(),
             ...$this->customFieldRules(),
         ];

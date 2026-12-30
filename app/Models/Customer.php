@@ -33,6 +33,7 @@ use Illuminate\Support\Carbon;
  * @property string $credit_limit
  * @property int $payment_terms_days
  * @property bool $credit_hold
+ * @property bool $payment_reminders_enabled
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Branch $branch
@@ -85,6 +86,7 @@ class Customer extends Model
         'credit_limit',
         'payment_terms_days',
         'credit_hold',
+        'payment_reminders_enabled',
     ];
 
     /**
@@ -98,6 +100,7 @@ class Customer extends Model
         'credit_limit' => 'decimal:2',
         'payment_terms_days' => 'integer',
         'credit_hold' => 'boolean',
+        'payment_reminders_enabled' => 'boolean',
     ];
 
     /**

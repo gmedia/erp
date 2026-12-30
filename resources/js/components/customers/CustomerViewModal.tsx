@@ -74,6 +74,16 @@ export const CustomerViewModal = memo<CustomerViewModalProps>(
                         }
                         className="tabular-nums"
                     />
+                    <ViewField
+                        label={t(
+                            'form_fields.customers.payment_reminders_enabled',
+                        )}
+                        value={t(
+                            item.payment_reminders_enabled
+                                ? 'payment_reminder.ui.customer_on'
+                                : 'payment_reminder.ui.customer_off',
+                        )}
+                    />
                     {item.notes && (
                         <ViewField label="Notes" value={item.notes} />
                     )}

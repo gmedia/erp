@@ -56,6 +56,7 @@ async function saveAdminSettings(
         | 'save-general-settings'
         | 'save-regional-settings'
         | 'save-smtp-settings'
+        | 'save-payment-reminder-settings'
         | 'save-backup-settings',
 ) {
     const responsePromise = page.waitForResponse(
@@ -761,3 +762,28 @@ for (const viewport of BRANDING_VIEWPORTS) {
         });
     });
 }
+
+test.describe('Payment reminder settings', () => {
+    test('admin can change the reminder days and sees invalid lists rejected', async ({
+        page,
+    }) => {
+        await login(page, undefined, undefined, { requireDashboard: false });
+        await page.goto('/admin-settings?group=payment_reminder');
+
+        const days = page.getByLabel('Days after the due date');
+        await expect(days).toBeVisible();
+        const original = await days.inputValue();
+
+        await days.fill('14,3');
+        await page.getByTestId('save-payment-reminder-settings').click();
+        await expect(page.getByText(/Enter 1 to 5 increasing/)).toBeVisible();
+
+        await days.fill('7,21');
+        await saveAdminSettings(page, 'save-payment-reminder-settings');
+        await page.reload();
+        await expect(days).toHaveValue('7,21');
+
+        await days.fill(original);
+        await saveAdminSettings(page, 'save-payment-reminder-settings');
+    });
+});

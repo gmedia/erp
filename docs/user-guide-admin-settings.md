@@ -24,6 +24,7 @@ Sidebar halaman memiliki kelompok berikut:
 - **General** untuk identitas perusahaan.
 - **Regional** untuk mata uang dan format tanggal/angka.
 - **SMTP** untuk email keluar.
+- **Pengingat Tagihan** untuk email otomatis ke pelanggan yang fakturnya lewat jatuh tempo.
 - **Authentication** untuk metode masuk dan organisasi yang diizinkan.
 - **Accounting** untuk akun pelepasan aset dan persediaan dalam perjalanan.
 - **Security Logs** untuk retensi dan ambang peringatan login gagal.
@@ -107,6 +108,27 @@ Simpan pengaturan SMTP terlebih dahulu sebelum mengirim email uji.
 Tombol **Kirim Email** pada penawaran, faktur, dan pesanan pembelian memakai pengaturan ini. Selama **Mail Host** masih
 `127.0.0.1` atau **From Address** masih alamat contoh (`hello@example.com` atau `no-reply@example.com`), pengiriman ditolak
 dengan pesan bahwa email keluar belum diatur.
+
+## Pengingat Tagihan: email otomatis
+
+Sistem mengirim email ke pelanggan untuk faktur yang lewat jatuh tempo dan belum lunas. PDF faktur ikut terlampir. Fitur ini
+nonaktif sampai Anda menyalakannya, dan membutuhkan pengaturan SMTP yang sudah benar.
+
+| Kolom | Keterangan |
+|---|---|
+| **Aktifkan pengingat** | Menyalakan pengiriman harian pukul 08.00 WIB. |
+| **Hari setelah jatuh tempo** | Satu sampai lima angka yang makin besar, dipisahkan koma. Bawaan: `3,14,30`. |
+| **Bahasa email** | Bahasa isi email dan PDF: Indonesia atau Inggris. |
+
+- Setiap angka hari dikirim sekali untuk setiap faktur. Faktur yang sudah lama menunggak hanya menerima satu email, bukan beberapa
+  sekaligus.
+- Saat pertama dinyalakan, semua faktur yang memenuhi syarat ikut dikirimi pada jadwal berikutnya. Periksa dulu **Laporan Piutang
+  Belum Lunas** agar pelanggan tidak ditagih karena data yang belum diperbarui.
+- Pelanggan tertentu bisa dikecualikan lewat **Kirim pengingat tagihan otomatis** di formulir pelanggan.
+- Pengiriman yang gagal dicoba lagi pada hari berikutnya, paling banyak tiga kali untuk setiap pengingat.
+- Pengaturan ini berlaku untuk semua perusahaan di instalasi ini.
+
+Administrator server bisa melihat daftar penerima tanpa mengirim email dengan `php artisan payment-reminders:send --dry-run`.
 
 ## Authentication: metode masuk
 

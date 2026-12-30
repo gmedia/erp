@@ -15,6 +15,7 @@ use App\Console\Commands\PruneExpiredFieldSalesVisitsCommand;
 use App\Console\Commands\PruneStaleDeviceTokens;
 use App\Console\Commands\RunSubscriptionBillingCommand;
 use App\Console\Commands\RunSystemHealthChecks;
+use App\Console\Commands\SendPaymentRemindersCommand;
 use App\Models\PosAuthSession;
 use App\Models\RecurringJournal;
 use App\Services\Pivot\DeliverScheduledPivotReportService;
@@ -68,6 +69,12 @@ Schedule::command(RunSubscriptionBillingCommand::class)
     ->dailyAt('01:30')
     ->withoutOverlapping()
     ->name('run-subscription-billing');
+
+// Pengingat tagihan (#2248): 01:00 UTC = 08:00 WIB. Tidak mengirim apa pun selama nonaktif di Pengaturan.
+Schedule::command(SendPaymentRemindersCommand::class)
+    ->dailyAt('01:00')
+    ->withoutOverlapping()
+    ->name('send-payment-reminders');
 
 Schedule::command(CleanupSocialLoginTickets::class)
     ->everyFiveMinutes()
