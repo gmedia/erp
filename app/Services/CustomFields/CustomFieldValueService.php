@@ -136,6 +136,30 @@ final class CustomFieldValueService
     }
 
     /**
+     * Salin nilai tersimpan apa adanya ke record baru perusahaan yang sama. Tidak divalidasi ulang: nilai lama tetap
+     * tersalin walau aturan definisinya sudah berubah atau definisinya nonaktif.
+     *
+     * @param  list<int>  $targetIds  record yang belum punya nilai
+     */
+    public function copyValues(string $entity, int $sourceId, array $targetIds): void
+    {
+        $this->assertEntity($entity);
+        $now = Carbon::now();
+        $rows = [];
+
+        foreach (CustomFieldValue::query()->where('entity', $entity)->where('entity_id', $sourceId)->toBase()->get() as $value) {
+            foreach ($targetIds as $targetId) {
+                $rows[] = ['id' => null, 'entity_id' => $targetId, 'created_at' => $now, 'updated_at' => $now] + (array) $value;
+            }
+        }
+
+        // Dipotong supaya jumlah parameter satu query tidak melewati batas database.
+        foreach (array_chunk($rows, 500) as $chunk) {
+            CustomFieldValue::query()->insert($chunk);
+        }
+    }
+
+    /**
      * Baca nilai bertipe untuk satu record: map `code => nilai` untuk semua definisi AKTIF perusahaan dan
      * entity tersebut. Definisi tanpa nilai muncul dengan `null`. Field turunan (`lookup`, `calculated`)
      * dihitung saat baca memakai scope perusahaan + cabang pembaca.

@@ -4,6 +4,7 @@ namespace App\Http\Resources\Products;
 
 use App\Http\Resources\Concerns\ExposesCustomFields;
 use App\Models\Product;
+use App\Models\ProductVariantGroup;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /** @property Product $resource */
@@ -13,6 +14,9 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class ProductResource extends JsonResource
 {
     use ExposesCustomFields;
+
+    /** Relasi untuk halaman detail; hanya di sini produk lain di grup varian ikut dimuat. */
+    public const DETAIL_RELATIONS = ['category', 'unit', 'branch', 'unitConversions.unit', 'variantGroup.products'];
 
     public function toArray($request): array
     {
@@ -38,6 +42,13 @@ class ProductResource extends JsonResource
                 'unit_name' => $row->unit->name,
                 'factor' => (string) $row->factor,
             ])->values()->all()),
+            'variant_group' => $this->whenLoaded('variantGroup', fn (ProductVariantGroup $group): array => [
+                'ulid' => $group->ulid,
+                'name' => $group->name,
+                'options' => $group->options,
+            ]),
+            'variant_combination' => $this->whenLoaded('variantGroup', fn (ProductVariantGroup $group): array => $this->combination($group, $this->resource)),
+            'variants' => $this->when($this->hasLoadedSiblings(), fn (): array => $this->siblings()),
             'branch' => $this->resource->branch_id ? [
                 'id' => $this->resource->branch_id,
                 'name' => $this->resource->branch?->name,
@@ -67,5 +78,43 @@ class ProductResource extends JsonResource
     protected function customFieldEntity(): string
     {
         return 'products';
+    }
+
+    private function hasLoadedSiblings(): bool
+    {
+        return $this->resource->relationLoaded('variantGroup')
+            && ($this->resource->variantGroup === null || $this->resource->variantGroup->relationLoaded('products'));
+    }
+
+    /**
+     * Varian lain di grup yang sama; kosong bila produk ini tidak punya varian.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function siblings(): array
+    {
+        $group = $this->resource->variantGroup;
+
+        return $group === null ? [] : $group->products
+            ->where('id', '!=', $this->resource->id)
+            ->map(fn (Product $product): array => [
+                'ulid' => $product->ulid,
+                'code' => $product->code,
+                'name' => $product->name,
+                'combination' => $this->combination($group, $product),
+                'status' => $product->status,
+            ])->values()->all();
+    }
+
+    /**
+     * @return list<array{option: string, value: string}>
+     */
+    private function combination(ProductVariantGroup $group, Product $product): array
+    {
+        return array_map(
+            static fn (array $option, string $value): array => ['option' => $option['name'], 'value' => $value],
+            $group->options,
+            $product->variant_values ?? [],
+        );
     }
 }

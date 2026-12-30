@@ -1011,3 +1011,16 @@ Selain kode spesifik yang sudah ada (`customer.has_portal_accounts`, `supplier.h
 | `product.in_use` | 422 | `DELETE /api/products/{product}` | This product is still referenced by transactions or records and cannot be deleted. |
 
 Kunci pesan ada di `lang/{en,id}/customers.json`, `lang/{en,id}/suppliers.json`, dan `lang/{en,id}/products.json` (`*.cannot_delete_in_use`).
+
+## Varian produk (#2254)
+
+Berlaku untuk `POST /api/products/{product}/variants` dan pratinjaunya, `POST /api/products/{product}/variants/preview`.
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `product.variant_options_changed` | 422 | keduanya | The number or order of options in this variant group cannot be changed. |
+| `product.variant_value_in_use` | 422 | keduanya | The value :value is used by product :product and cannot be removed. |
+| `product.variant_source_mismatch` | 422 | keduanya | This product already has a different combination in its variant group. |
+| `product.variant_conflict` | 409 | `POST /api/products/{product}/variants` | One of the variant codes was just used by another product. Check the codes and try again. |
+
+Kombinasi yang tidak valid, terlalu banyak, atau kode yang sudah dipakai dijawab 422 biasa dengan `errors` per kolom. Kunci pesan ada di `lang/{en,id}/products.json`.

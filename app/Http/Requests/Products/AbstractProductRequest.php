@@ -78,6 +78,6 @@ abstract class AbstractProductRequest extends AuthorizedFormRequest
             return $rule;
         }
 
-        return $rule->where(fn (Builder $query) => $query->where('company_id', $companyId)->orWhereNull('company_id'));
+        return $rule->where(fn (Builder $query) => Product::limitToCodeScope($query, $companyId));
     }
 }

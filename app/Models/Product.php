@@ -7,11 +7,13 @@ use App\Models\Concerns\BuildsAttributeCasts;
 use App\Models\Concerns\HasPublicUlid;
 use App\Models\Concerns\ScopesByCompanyOrGlobalBranch;
 use Database\Factories\ProductFactory;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 
 /**
@@ -33,6 +35,9 @@ use Illuminate\Support\Carbon;
  * @property int|null $shelf_life_days
  * @property string $status
  * @property string|null $notes
+ * @property int|null $variant_group_id
+ * @property list<string>|null $variant_values Nilai varian, satu per opsi grup dengan urutan yang sama
+ * @property string|null $variant_key Sidik `variant_values`, unik di dalam grup
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Collection<int, BillOfMaterial> $billOfMaterials
@@ -51,6 +56,7 @@ use Illuminate\Support\Carbon;
  * @property-read int|null $subscription_plans_count
  * @property-read Unit $unit
  * @property-read Collection<int, ProductUnitConversion> $unitConversions
+ * @property-read ProductVariantGroup|null $variantGroup
  * @property-read Collection<int, BillOfMaterial> $usedInBillOfMaterials
  * @property-read int|null $used_in_bill_of_materials_count
  *
@@ -116,6 +122,34 @@ class Product extends Model
         'notes',
     ];
 
+    /**
+     * Baris yang kodenya tidak boleh sama dengan produk perusahaan ini: produk perusahaan itu sendiri dan produk bersama
+     * (tanpa `company_id`). Kode produk bersama dibandingkan dengan semua produk, jadi `$companyId` diisi null.
+     */
+    public static function limitToCodeScope(EloquentBuilder|QueryBuilder $query, ?int $companyId): void
+    {
+        if ($companyId !== null) {
+            $query->where(fn (EloquentBuilder|QueryBuilder $scope) => $scope->where('company_id', $companyId)->orWhereNull('company_id'));
+        }
+    }
+
+    protected static function booted(): void
+    {
+        // Grup varian tanpa anggota tidak berguna, jadi ikut dihapus bersama produk terakhirnya.
+        static::deleted(function (self $product): void {
+            if ($product->variant_group_id === null) {
+                return;
+            }
+
+            // Kunci grup dulu: varian yang sedang dibuat bersamaan harus sudah terlihat saat anggota dihitung.
+            $group = ProductVariantGroup::query()->lockForUpdate()->find($product->variant_group_id);
+
+            if ($group !== null && ! $group->products()->exists()) {
+                $group->delete();
+            }
+        });
+    }
+
     public function category(): BelongsTo
     {
         return $this->belongsTo(ProductCategory::class, 'product_category_id');
@@ -130,6 +164,11 @@ class Product extends Model
     public function unitConversions(): HasMany
     {
         return $this->hasMany(ProductUnitConversion::class)->orderBy('id');
+    }
+
+    public function variantGroup(): BelongsTo
+    {
+        return $this->belongsTo(ProductVariantGroup::class, 'variant_group_id');
     }
 
     public function branch(): BelongsTo
@@ -227,7 +266,9 @@ class Product extends Model
             ...$this->decimalCasts(['volume_m3'], 6),
             ...$this->integerCasts([
                 'shelf_life_days',
+                'variant_group_id',
             ]),
+            'variant_values' => 'array',
         ];
     }
 }
