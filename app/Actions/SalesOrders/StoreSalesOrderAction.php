@@ -11,6 +11,7 @@ use App\Models\SalesOrderItem;
 use App\Services\Inventory\ProductUnitFactorResolver;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -87,10 +88,11 @@ class StoreSalesOrderAction
     public function replaceDraftLines(SalesOrder $order, array $items, array $milestones): void
     {
         TransactionRetrier::run(function () use ($order, $items, $milestones): void {
+            $storedLines = $order->items()->get();
             $order->items()->delete();
             $order->billingMilestones()->delete();
 
-            $totals = $this->syncItems($order, $items, Carbon::parse($order->order_date));
+            $totals = $this->syncItems($order, $items, Carbon::parse($order->order_date), $storedLines);
 
             $order->forceFill($totals)->save();
 
@@ -112,15 +114,16 @@ class StoreSalesOrderAction
 
     /**
      * @param  list<array<string, mixed>>  $items
+     * @param  Collection<int, SalesOrderItem>|null  $storedLines  baris sebelum disimpan ulang
      * @return array{subtotal: string, discount_amount: string, tax_amount: string, grand_total: string}
      */
-    private function syncItems(SalesOrder $order, array $items, Carbon $orderDate): array
+    private function syncItems(SalesOrder $order, array $items, Carbon $orderDate, ?Collection $storedLines = null): array
     {
         $subtotal = '0';
         $discount = '0';
         $tax = '0';
         $grand = '0';
-        $factors = $this->unitFactors->forItems($items);
+        $factors = $this->unitFactors->forItems($items, $storedLines);
 
         foreach ($items as $index => $row) {
             $product = isset($row['product_id']) ? Product::query()->find((int) $row['product_id']) : null;

@@ -13,6 +13,7 @@ use App\Models\SalesQuotationItem;
 use App\Services\Inventory\ProductUnitFactorResolver;
 use App\Support\Database\TransactionRetrier;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * Membuat penawaran penjualan beserta barisnya dalam satu transaksi.
@@ -99,7 +100,7 @@ class StoreSalesQuotationAction
     }
 
     /**
-     * Sinkron ulang baris & total untuk penawaran draft (dipakai saat update).
+     * Sinkron ulang baris & total untuk penawaran draft (dipakai saat update). Baris lama dihapus dahulu.
      *
      * @param  list<array<string, mixed>>  $items
      */
@@ -107,7 +108,10 @@ class StoreSalesQuotationAction
     {
         $quotation->setRelation('customer', $quotation->customer()->first());
 
-        $totals = $this->syncItems($quotation, $items, Carbon::parse($quotation->quotation_date));
+        $storedLines = $quotation->items()->get();
+        $quotation->items()->delete();
+
+        $totals = $this->syncItems($quotation, $items, Carbon::parse($quotation->quotation_date), $storedLines);
 
         $quotation->forceFill($totals)->save();
     }
@@ -134,15 +138,16 @@ class StoreSalesQuotationAction
 
     /**
      * @param  list<array<string, mixed>>  $items
+     * @param  Collection<int, SalesQuotationItem>|null  $storedLines  baris sebelum disimpan ulang
      * @return array{subtotal: string, discount_amount: string, tax_amount: string, grand_total: string}
      */
-    private function syncItems(SalesQuotation $quotation, array $items, Carbon $quotationDate): array
+    private function syncItems(SalesQuotation $quotation, array $items, Carbon $quotationDate, ?Collection $storedLines = null): array
     {
         $subtotal = '0';
         $discount = '0';
         $tax = '0';
         $grand = '0';
-        $factors = $this->unitFactors->forItems($items);
+        $factors = $this->unitFactors->forItems($items, $storedLines);
 
         foreach ($items as $index => $row) {
             $product = isset($row['product_id']) ? Product::query()->find((int) $row['product_id']) : null;
