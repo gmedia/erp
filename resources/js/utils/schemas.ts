@@ -360,6 +360,7 @@ export const customerFormSchema = z.object({
         .regex(/^(\d{1,13}(\.\d{1,2})?)?$/, {
             message: 'validation.customer.credit_limit_invalid',
         }),
+    payment_reminders_enabled: z.boolean(),
     custom_fields: z.record(z.string(), z.unknown()).optional(),
 });
 

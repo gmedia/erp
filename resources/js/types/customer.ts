@@ -17,6 +17,7 @@ export interface Customer extends BaseEntity, PartyTaxIdentity {
     notes: string | null;
     /** Decimal string; `0.00` means no credit limit. */
     credit_limit: string;
+    payment_reminders_enabled: boolean;
     custom_fields?: Record<string, unknown>;
 }
 
@@ -30,5 +31,6 @@ export interface CustomerFormData extends PartyTaxIdentityFormData {
     status: 'active' | 'inactive';
     notes: string;
     credit_limit: string;
+    payment_reminders_enabled: boolean;
     custom_fields?: Record<string, unknown>;
 }

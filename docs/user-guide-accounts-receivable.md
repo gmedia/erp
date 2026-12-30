@@ -145,6 +145,19 @@ dari email pelanggan bila ada; **CC**, **Subjek**, dan **Pesan** opsional.
 - Penerima dan nomor dokumen dicatat di **Audit Log**. Batasnya 10 email per menit untuk setiap pengguna.
 - Bila email keluar belum diatur, minta administrator mengisi SMTP di **Pengaturan**.
 
+### Pengingat Tagihan Otomatis
+
+Bila administrator menyalakannya di **Pengaturan Admin > Pengingat Tagihan**, sistem mengirim email dan PDF faktur ke pelanggan
+beberapa hari setelah jatuh tempo (bawaan: hari ke-3, ke-14, dan ke-30).
+
+- Hanya faktur **Terkirim**, **Dibayar Sebagian**, atau **Jatuh Tempo** yang masih punya sisa tagihan.
+- Jatuh tempo mengikuti tanggal kesepakatan kontrabon bila ada. Tagihan yang tertutup giro mundur tidak ditagih, kecuali gironya
+  ditolak.
+- Riwayatnya tampil di detail faktur, bagian **Pengingat tagihan**: tanggal, penerima, sisa tagihan saat itu, dan hasilnya.
+- **Belum pasti terkirim** berarti prosesnya terhenti saat mengirim. Sistem tidak mengulanginya agar pelanggan tidak menerima email
+  ganda; gunakan **Kirim Email** bila perlu.
+- Untuk mengecualikan pelanggan, matikan **Kirim pengingat tagihan otomatis** di formulir pelanggan.
+
 ### Ekspor Faktur Pelanggan
 
 Tombol **Ekspor** mengunduh data sesuai filter aktif dalam format Excel (`.xlsx`) atau CSV. Kolom

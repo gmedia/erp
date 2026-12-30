@@ -61,6 +61,7 @@ Gunakan filter di bagian atas tabel untuk menyaring data:
 | Category | Pilih kategori dari daftar pilihan | Ya |
 | Status | Aktif / Tidak Aktif (default: Aktif) | Ya |
 | Batas kredit | Batas kredit pelanggan. Kosong atau 0 berarti tanpa batas | Tidak |
+| Kirim pengingat tagihan otomatis | Matikan bila pelanggan ini tidak boleh dikirimi email pengingat. Bawaan: menyala | Tidak |
 | Notes | Catatan tambahan (opsional) | Tidak |
 
 4. Klik **Simpan** untuk menyimpan
@@ -89,6 +90,7 @@ Informasi yang ditampilkan:
 - Branch dan Category
 - Status (dengan lencana Aktif/Tidak Aktif)
 - Batas kredit (atau "Tanpa batas")
+- Kirim pengingat tagihan otomatis (Ya/Tidak)
 - Notes (jika ada)
 
 ---

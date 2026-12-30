@@ -15,6 +15,7 @@ import {
     toPartyTaxIdentityFormValues,
 } from '@/components/common/PartyTaxIdentityFields';
 import SelectField from '@/components/common/SelectField';
+import { SwitchField } from '@/components/common/SwitchField';
 import { TextareaField } from '@/components/common/TextareaField';
 import { EntityCustomFieldsSection } from '@/components/custom-fields/EntityCustomFieldsSection';
 import { FormDescription } from '@/components/ui/form';
@@ -56,6 +57,7 @@ const getCustomerFormDefaults = (
             status: 'active',
             notes: '',
             credit_limit: '',
+            payment_reminders_enabled: true,
             ...emptyPartyTaxIdentity,
             custom_fields: {},
         };
@@ -83,6 +85,7 @@ const getCustomerFormDefaults = (
         status: entity.status,
         notes: entity.notes || '',
         credit_limit: entity.credit_limit,
+        payment_reminders_enabled: entity.payment_reminders_enabled ?? true,
         ...toPartyTaxIdentityFormValues(entity),
     };
 };
@@ -171,6 +174,13 @@ export const CustomerForm = memo<CustomerFormProps>(function CustomerForm({
                     )}
                 </FormDescription>
             </InputField>
+            <SwitchField
+                name="payment_reminders_enabled"
+                label={ft(
+                    'payment_reminders_enabled',
+                    'Send automatic payment reminders',
+                )}
+            />
             <TextareaField
                 name="notes"
                 label={ft('notes', 'Notes')}

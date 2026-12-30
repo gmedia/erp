@@ -2,6 +2,10 @@ import {
     AssistantSettingsSection,
     type AssistantSettingsData,
 } from '@/components/admin-settings/AssistantSettingsSection';
+import {
+    PaymentReminderSettings,
+    type PaymentReminderSettingsData,
+} from '@/components/admin-settings/PaymentReminderSettings';
 import { ThemePresetPicker } from '@/components/admin-settings/theme-preset-picker';
 import { AsyncSelect } from '@/components/common/AsyncSelect';
 import { ChunkedFileInput } from '@/components/common/ChunkedFileInput';
@@ -119,6 +123,7 @@ interface SettingsData {
     system_health?: Record<string, string | number | null | undefined>;
     backup?: Record<string, string | number | null | undefined>;
     assistant?: AssistantSettingsData;
+    payment_reminder?: PaymentReminderSettingsData;
 }
 
 function getBreadcrumbs(t: (key: string) => string): BreadcrumbItem[] {
@@ -1799,6 +1804,12 @@ export default function AdminSettings() {
                 {currentGroup === 'smtp' && (
                     <SmtpSettings
                         settings={data?.settings?.smtp}
+                        onSaved={handleGeneralSettingsSaved}
+                    />
+                )}
+                {currentGroup === 'payment_reminder' && (
+                    <PaymentReminderSettings
+                        settings={data?.settings?.payment_reminder}
                         onSaved={handleGeneralSettingsSaved}
                     />
                 )}
