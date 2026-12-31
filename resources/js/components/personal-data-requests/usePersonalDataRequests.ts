@@ -39,6 +39,33 @@ export function usePersonalDataRequestMutations() {
     const refresh = () =>
         queryClient.invalidateQueries({ queryKey: PERSONAL_DATA_QUERY_KEY });
 
+    // Endpoint preview menolak status tertutup; jangan refetch/await preview setelah permintaan selesai/ditolak.
+    const refreshAfterChange = async (
+        ulid: string,
+        updated: PersonalDataRequest,
+    ) => {
+        queryClient.setQueryData(
+            [...PERSONAL_DATA_QUERY_KEY, 'detail', ulid],
+            updated,
+        );
+
+        const tasks = [
+            queryClient.invalidateQueries({
+                queryKey: PERSONAL_DATA_QUERY_KEY,
+                predicate: (query) => query.queryKey[1] !== 'preview',
+            }),
+        ];
+        if (isOpen(updated)) {
+            tasks.push(
+                queryClient.invalidateQueries({
+                    queryKey: [...PERSONAL_DATA_QUERY_KEY, 'preview', ulid],
+                }),
+            );
+        }
+
+        await Promise.all(tasks);
+    };
+
     const create = useMutation({
         mutationFn: (payload: Record<string, unknown>) =>
             axios.post(PERSONAL_DATA_ENDPOINT, payload),
@@ -58,19 +85,24 @@ export function usePersonalDataRequestMutations() {
             action: StepAction;
             payload: Record<string, unknown>;
         }) =>
-            axios.post(`${PERSONAL_DATA_ENDPOINT}/${ulid}/${action}`, payload),
-        onSuccess: async () => {
+            axios.post<{ data: PersonalDataRequest }>(
+                `${PERSONAL_DATA_ENDPOINT}/${ulid}/${action}`,
+                payload,
+            ),
+        onSuccess: async (response, { ulid }) => {
             toast.success(t('personal_data.toast.updated'));
-            await refresh();
+            await refreshAfterChange(ulid, response.data.data);
         },
     });
 
     const execute = useMutation({
         mutationFn: (ulid: string) =>
-            axios.post(`${PERSONAL_DATA_ENDPOINT}/${ulid}/execute`),
-        onSuccess: async () => {
+            axios.post<{ data: PersonalDataRequest }>(
+                `${PERSONAL_DATA_ENDPOINT}/${ulid}/execute`,
+            ),
+        onSuccess: async (response, ulid) => {
             toast.success(t('personal_data.toast.executed'));
-            await refresh();
+            await refreshAfterChange(ulid, response.data.data);
         },
         onError: (error) =>
             handleApiError(error, t('personal_data.toast.failed')),
