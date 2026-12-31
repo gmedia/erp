@@ -166,7 +166,7 @@ class PersonalDataRequestController extends Controller
         }
 
         return response()->json(['data' => [
-            ...$inventory->summary($personalDataRequest->subject_type, $personalDataRequest->subject_id),
+            ...$inventory->summary($personalDataRequest->subject_type, $personalDataRequest->subject_id, $personalDataRequest->company_id),
             'holds' => array_map(
                 static fn (array $hold): array => [...$hold, 'message' => DeletionPreconditions::holdLabel($hold)],
                 $preconditions->holds($personalDataRequest),

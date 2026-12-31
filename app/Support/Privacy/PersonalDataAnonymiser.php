@@ -16,9 +16,6 @@ final class PersonalDataAnonymiser
 {
     private const CHUNK = 500;
 
-    /** Nama sependek ini terlalu umum untuk dicari di dalam teks. */
-    private const MIN_TEXT_LENGTH = 3;
-
     public function __construct(
         private readonly PersonalDataRows $rows,
         private readonly PersonalDataInventory $inventory,
@@ -28,7 +25,7 @@ final class PersonalDataAnonymiser
      * @param  int|null  $keepContactOfRequestId  permintaan yang pemohonnya masih harus diberi tahu
      * @return list<array{disk: string, path: string}> berkas yang harus dihapus setelah commit
      */
-    public function anonymise(string $subjectType, int $subjectId, ?int $keepContactOfRequestId = null): array
+    public function anonymise(string $subjectType, int $subjectId, ?int $keepContactOfRequestId = null, ?int $companyId = null): array
     {
         $sources = PersonalDataMap::sources($subjectType);
         $ids = [];
@@ -37,11 +34,11 @@ final class PersonalDataAnonymiser
         // Semua id, berkas, dan teks lama dibaca sebelum ada yang diubah, karena sebagian tabel dicari lewat kolom yang akan
         // dikosongkan (mis. token reset kata sandi lewat email).
         foreach ($sources as $table => $source) {
-            $ids[$table] = $this->rows->query($subjectType, $subjectId, $source)
+            $ids[$table] = $this->rows->query($subjectType, $subjectId, $source, $companyId)
                 ->lockForUpdate()
                 ->pluck($table . '.' . $source->primaryKey)
                 ->all();
-            $files = [...$files, ...$this->inventory->files($subjectType, $subjectId, $source)];
+            $files = [...$files, ...$this->inventory->files($subjectType, $subjectId, $source, $companyId)];
         }
 
         $texts = $this->identifyingTexts($sources, $ids);
@@ -139,7 +136,7 @@ final class PersonalDataAnonymiser
             foreach (['attribute_changes', 'properties'] as $column) {
                 $value = $entry->{$column} === null ? null : json_decode((string) $entry->{$column}, true);
                 $clean[$column] = is_array($value)
-                    ? json_encode($this->withoutValues($value, $keys, $texts), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)
+                    ? json_encode($this->withoutValues($value, $keys), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)
                     : $entry->{$column};
             }
 
@@ -148,12 +145,13 @@ final class PersonalDataAnonymiser
     }
 
     /**
+     * Hanya nilai pada kunci data pribadi yang diganti; teks bebas di JSON tidak diubah supaya nomor dokumen tetap utuh.
+     *
      * @param  array<array-key, mixed>  $values
      * @param  list<string>  $keys
-     * @param  list<string>  $texts
      * @return array<array-key, mixed>
      */
-    private function withoutValues(array $values, array $keys, array $texts): array
+    private function withoutValues(array $values, array $keys): array
     {
         foreach ($values as $key => $value) {
             if ($value === null) {
@@ -162,8 +160,7 @@ final class PersonalDataAnonymiser
 
             $values[$key] = match (true) {
                 is_string($key) && in_array($key, $keys, true) => PersonalDataColumn::PLACEHOLDER,
-                is_array($value) => $this->withoutValues($value, $keys, $texts),
-                is_string($value) => $this->withoutTexts($value, $texts),
+                is_array($value) => $this->withoutValues($value, $keys),
                 default => $value,
             };
         }
@@ -186,7 +183,7 @@ final class PersonalDataAnonymiser
     }
 
     /**
-     * Nama, kontak, dan nomor identitas lama, yang terpanjang lebih dulu.
+     * Nama, email, dan nomor identitas lengkap lama dari sumber identitas, yang terpanjang lebih dulu.
      *
      * @param  array<string, PersonalDataSource>  $sources
      * @param  array<string, list<int|string>>  $ids
@@ -197,22 +194,28 @@ final class PersonalDataAnonymiser
         $texts = [];
 
         foreach ($sources as $table => $source) {
+            if (! $source->identity) {
+                continue;
+            }
+
             $columns = array_keys(array_filter(
                 $source->columns,
-                static fn (PersonalDataColumn $column): bool => $column->holdsIdentifyingText(),
+                static fn (PersonalDataColumn $column): bool => $column->isErasedPersonalData() && ! $column->encrypted,
             ));
 
-            if (! $source->identity || $columns === []) {
+            if ($columns === []) {
                 continue;
             }
 
             foreach (array_chunk($ids[$table], self::CHUNK) as $chunk) {
                 foreach (DB::table($table)->whereIn($source->primaryKey, $chunk)->get($columns) as $row) {
-                    foreach ((array) $row as $value) {
-                        $text = is_string($value) ? trim($value) : '';
+                    foreach ((array) $row as $name => $value) {
+                        if (! is_string($value)) {
+                            continue;
+                        }
 
-                        // Tanggal bukan pengenal, dan menggantinya akan merusak tanggal dokumen di audit log.
-                        if (mb_strlen($text) >= self::MIN_TEXT_LENGTH && preg_match('/\A\d{4}-\d{2}-\d{2}/', $text) !== 1) {
+                        $text = trim($value);
+                        if ($source->columns[(string) $name]->holdsIdentifyingText($table, (string) $name, $value)) {
                             $texts[$text] = mb_strlen($text);
                         }
                     }

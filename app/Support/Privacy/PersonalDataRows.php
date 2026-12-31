@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Support\Privacy;
 
 use App\Models\Employment;
+use App\Support\Company\CompanyQueryScope;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Baris milik satu subjek di setiap tabel {@see PersonalDataMap}, dan dokumen yang menahan penghapusannya (#2263).
@@ -18,17 +20,24 @@ final class PersonalDataRows
     /** @var list<string> */
     private const ENDED_EMPLOYMENT_STATUSES = ['terminated', 'resigned', 'inactive', 'dismissed', 'retired'];
 
-    public function query(string $subjectType, int $subjectId, PersonalDataSource $source): Builder
+    /**
+     * Tabel yang punya kolom `company_id` tetapi isinya satu per subjek lintas perusahaan, bukan catatan per perusahaan.
+     *
+     * @var list<string>
+     */
+    private const SHARED_COMPANY_TABLES = ['employee_hr_profiles'];
+
+    public function query(string $subjectType, int $subjectId, PersonalDataSource $source, ?int $companyId = null): Builder
     {
-        return DB::table($source->table)->where(function (Builder $rows) use ($subjectType, $subjectId, $source): void {
+        $query = DB::table($source->table)->where(function (Builder $rows) use ($subjectType, $subjectId, $source, $companyId): void {
             foreach ($source->links as $link) {
-                $rows->orWhere(function (Builder $row) use ($subjectType, $subjectId, $source, $link): void {
+                $rows->orWhere(function (Builder $row) use ($subjectType, $subjectId, $source, $companyId, $link): void {
                     $key = $source->table . '.' . $link['key'];
 
                     if (isset($link['via'])) {
                         [$table, $column] = $link['via'];
                         $parent = PersonalDataMap::sources($subjectType)[$table];
-                        $row->whereIn($key, $this->query($subjectType, $subjectId, $parent)->select($table . '.' . $column));
+                        $row->whereIn($key, $this->query($subjectType, $subjectId, $parent, $companyId)->select($table . '.' . $column));
                     } else {
                         $row->where($key, $subjectId);
                     }
@@ -39,6 +48,14 @@ final class PersonalDataRows
                 });
             }
         });
+
+        if ($companyId !== null
+            && ! in_array($source->table, self::SHARED_COMPANY_TABLES, true)
+            && Schema::hasColumn($source->table, 'company_id')) {
+            CompanyQueryScope::applyColumn($query, $source->table . '.company_id', $companyId);
+        }
+
+        return $query;
     }
 
     /**

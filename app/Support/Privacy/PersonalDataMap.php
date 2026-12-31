@@ -227,7 +227,7 @@ final class PersonalDataMap
             ], deletesRows: true),
             new Source('password_reset_tokens', [['key' => 'email', 'via' => ['users', 'email']]], [], deletesRows: true, primaryKey: 'email'),
             self::accessTokens('users', User::class),
-            self::securityLogs([...$byUser, ['key' => 'attempted_email', 'via' => ['users', 'email']]]),
+            self::securityLogs($byUser),
             self::approvalLogs('approval_audit_logs', 'actor_user_id', 'event'),
             self::approvalLogs('pipeline_state_logs', 'performed_by', 'entity_type'),
             new Source('biometric_attendance_logs', $byEmployee, [
@@ -339,7 +339,6 @@ final class PersonalDataMap
             self::customFields('customers'),
             self::portalAccounts('customer_id'),
             self::accessTokens('portal_accounts', PortalAccount::class),
-            self::securityLogs([['key' => 'attempted_email', 'via' => ['portal_accounts', 'email']]]),
             new Source('customer_invoice_reminders', [['key' => 'customer_invoice_id', 'via' => ['customer_invoices', 'id']]], [
                 'recipient_email' => Column::email(),
                 'stage' => Column::keep(),
@@ -445,7 +444,6 @@ final class PersonalDataMap
             self::customFields('suppliers'),
             self::portalAccounts('supplier_id'),
             self::accessTokens('portal_accounts', PortalAccount::class),
-            self::securityLogs([['key' => 'attempted_email', 'via' => ['portal_accounts', 'email']]]),
             new Source('purchase_orders', $bySupplier, [
                 'po_number' => Column::keep(),
                 'order_date' => Column::keep(),
@@ -613,6 +611,9 @@ final class PersonalDataMap
     }
 
     /**
+     * Hanya baris milik user subjek (`user_id`). `attempted_email` bisa tercatat pada baris user lain, dan `security_logs`
+     * tidak punya kolom penghubung ke akun portal.
+     *
      * @param  list<array{key: string, via?: array{0: string, 1: string}, where?: array<string, string>}>  $links
      */
     private static function securityLogs(array $links): Source

@@ -78,7 +78,7 @@ final class ExportPersonalDataAction
                 continue;
             }
 
-            $rows = $this->rows->query($request->subject_type, $request->subject_id, $source)
+            $rows = $this->rows->query($request->subject_type, $request->subject_id, $source, $request->company_id)
                 ->orderBy($source->primaryKey)
                 ->get(array_keys($columns));
 

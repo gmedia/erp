@@ -89,6 +89,19 @@ it('gives every required column a non-null replacement that fits its rules', fun
     expect($problems)->toBe([]);
 })->with('subject types');
 
+it('links security logs only through the subject own user id and never attempted_email', function (string $subjectType) {
+    $sources = PersonalDataMap::sources($subjectType);
+
+    if ($subjectType === PersonalDataMap::EMPLOYEE) {
+        expect($sources)->toHaveKey('security_logs')
+            ->and($sources['security_logs']->links)->toBe([
+                ['key' => 'user_id', 'via' => ['users', 'id']],
+            ]);
+    } else {
+        expect($sources)->not->toHaveKey('security_logs');
+    }
+})->with('subject types');
+
 it('replaces values without using the old one', function () {
     expect(PersonalDataColumn::alias()->replacement('customers', 7))->toBe('ANON-CUSTOMERS-7')
         ->and(PersonalDataColumn::email()->replacement('customers', 7))->toBe('anon-customers-7@anonymised.invalid')

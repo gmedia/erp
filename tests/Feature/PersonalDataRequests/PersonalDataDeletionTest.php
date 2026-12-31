@@ -2,7 +2,9 @@
 
 use App\Models\ArReceipt;
 use App\Models\Asset;
+use App\Models\AttendanceRecord;
 use App\Models\BiometricAttendanceLog;
+use App\Models\BiometricDevice;
 use App\Models\Branch;
 use App\Models\CashAdvance;
 use App\Models\Company;
@@ -16,6 +18,7 @@ use App\Models\JobApplicant;
 use App\Models\JobOffer;
 use App\Models\JournalEntry;
 use App\Models\LeaveRequest;
+use App\Models\OvertimeRequest;
 use App\Models\PayrollItem;
 use App\Models\PayrollRun;
 use App\Models\PersonalDataRequest;
@@ -190,12 +193,140 @@ it('replaces personal values in the audit log but keeps the row, actor, time, an
         ->and(DB::table('activity_log')->get()->toJson())->toContain('Pihak Tidak Terkait')->not->toContain('Kusuma');
 });
 
+it('scrubs only personal identifiers in audit descriptions and leaves other entries and JSON strings intact', function () {
+    $customer = pdrCustomer([
+        'notes' => 'COD',
+        'phone' => '021',
+        'address' => 'Jakarta',
+        'tax_address' => 'Jakarta',
+    ]);
+    $actor = User::factory()->create();
+    $invoice = CustomerInvoice::factory()->paid()->create(['customer_id' => $customer->id]);
+    Activity::query()->delete();
+
+    $write = fn (string $type, int $id, string $description, array $changes = []) => Activity::query()->create([
+        'log_name' => 'finance', 'event' => 'updated', 'description' => $description,
+        'subject_type' => $type, 'subject_id' => $id, 'causer_type' => User::class, 'causer_id' => $actor->id,
+        'attribute_changes' => $changes, 'created_at' => '2026-01-10 08:00:00',
+    ]);
+    $documentEntry = $write(CustomerInvoice::class, $invoice->id, 'Invoice INV/021/2026 created', [
+        'attributes' => ['invoice_number' => 'INV/021/2026', 'to' => 'keuangan@example.com', 'memo' => 'Kirim ke Jakarta, catatan COD'],
+    ]);
+    $ownEntry = $write(Customer::class, $customer->id, 'Pemilik Ratna Kusumawati email ratna.kusumawati@example.com NIK 3374015501900001 NPWP 3374015501900002', [
+        'attributes' => ['name' => 'Ratna Kusumawati', 'nik' => '3374015501900001'],
+    ]);
+    $longNumberEntry = $write(Customer::class, $customer->id, 'Nomor gabungan 99337401550190000199 dan tanggal 2026-01-10');
+
+    pdrDelete('customer', $customer);
+
+    $masked = PersonalDataColumn::PLACEHOLDER;
+    expect($documentEntry->refresh()->description)->toBe('Invoice INV/021/2026 created')
+        ->and($documentEntry->attribute_changes->all())->toBe([
+            'attributes' => ['invoice_number' => 'INV/021/2026', 'to' => $masked, 'memo' => 'Kirim ke Jakarta, catatan COD'],
+        ])
+        ->and($ownEntry->refresh()->description)->toBe("Pemilik {$masked} email {$masked} NIK {$masked} NPWP {$masked}")
+        ->and($ownEntry->attribute_changes->all())->toBe(['attributes' => ['name' => $masked, 'nik' => $masked]])
+        ->and($longNumberEntry->refresh()->description)->toBe('Nomor gabungan 99337401550190000199 dan tanggal 2026-01-10');
+});
+
+it('clears only security logs of the subject own user and never rows linked by attempted email alone', function () {
+    $employee = pdrFormerEmployee();
+    $user = $employee->user;
+    $otherUser = User::factory()->create(['email' => 'petugas.lain@example.com']);
+
+    $own = SecurityLog::factory()->create([
+        'user_id' => $user->id, 'attempted_email' => 'bagas.login@example.com',
+        'ip_address' => '203.0.113.9', 'user_agent' => 'BrowserSendiri/1.0', 'metadata' => ['device' => 'sendiri'],
+    ]);
+    $otherWithSameEmail = SecurityLog::factory()->create([
+        'user_id' => $otherUser->id, 'attempted_email' => 'bagas.login@example.com',
+        'ip_address' => '198.51.100.20', 'user_agent' => 'BrowserLain/2.0', 'metadata' => ['device' => 'lain'],
+    ]);
+    $anonymousWithSameEmail = SecurityLog::factory()->failed('bagas.login@example.com')->create([
+        'ip_address' => '198.51.100.21', 'user_agent' => 'BrowserAnonim/3.0', 'metadata' => ['reason' => 'salah kata sandi'],
+    ]);
+
+    pdrDelete('employee', $employee);
+
+    expect($own->refresh()->only(['attempted_email', 'ip_address', 'user_agent', 'metadata']))->toBe([
+        'attempted_email' => null, 'ip_address' => null, 'user_agent' => null, 'metadata' => null,
+    ])
+        ->and($own->event)->toBe(SecurityLog::EVENT_LOGIN_SUCCESS)
+        ->and($otherWithSameEmail->refresh()->only(['user_id', 'attempted_email', 'ip_address', 'user_agent', 'metadata']))->toBe([
+            'user_id' => $otherUser->id, 'attempted_email' => 'bagas.login@example.com',
+            'ip_address' => '198.51.100.20', 'user_agent' => 'BrowserLain/2.0', 'metadata' => ['device' => 'lain'],
+        ])
+        ->and($anonymousWithSameEmail->refresh()->only(['user_id', 'attempted_email', 'ip_address', 'user_agent', 'metadata']))->toBe([
+            'user_id' => null, 'attempted_email' => 'bagas.login@example.com',
+            'ip_address' => '198.51.100.21', 'user_agent' => 'BrowserAnonim/3.0', 'metadata' => ['reason' => 'salah kata sandi'],
+        ]);
+});
+
+it('scopes employee child row deletion and preview to the request company while keeping shared profiles', function () {
+    $companyA = pdrCompany();
+    $companyB = Company::factory()->create(['is_default' => false]);
+    $branchA = Branch::factory()->create(['company_id' => $companyA->id]);
+    $branchB = Branch::factory()->create(['company_id' => $companyB->id]);
+    $employee = pdrFormerEmployee();
+
+    $leaveA = LeaveRequest::factory()->create([
+        'employee_id' => $employee->id, 'company_id' => $companyA->id, 'branch_id' => $branchA->id,
+        'reason' => 'Cuti tahunan perusahaan A', 'rejection_reason' => 'Catatan A',
+    ]);
+    $leaveB = LeaveRequest::factory()->create([
+        'employee_id' => $employee->id, 'company_id' => $companyB->id, 'branch_id' => $branchB->id,
+        'reason' => 'Cuti tahunan perusahaan B', 'rejection_reason' => 'Catatan B',
+    ]);
+    $overtimeA = OvertimeRequest::factory()->create([
+        'employee_id' => $employee->id, 'company_id' => $companyA->id, 'branch_id' => $branchA->id,
+        'reason' => 'Lembur tutup buku A',
+    ]);
+    $overtimeB = OvertimeRequest::factory()->create([
+        'employee_id' => $employee->id, 'company_id' => $companyB->id, 'branch_id' => $branchB->id,
+        'reason' => 'Lembur tutup buku B',
+    ]);
+    $attendanceA = AttendanceRecord::factory()->create([
+        'employee_id' => $employee->id, 'company_id' => $companyA->id, 'branch_id' => $branchA->id,
+        'attendance_date' => '2026-06-01', 'notes' => 'Catatan hadir A',
+    ]);
+    $attendanceB = AttendanceRecord::factory()->create([
+        'employee_id' => $employee->id, 'company_id' => $companyB->id, 'branch_id' => $branchB->id,
+        'attendance_date' => '2026-06-02', 'notes' => 'Catatan hadir B',
+    ]);
+    EmployeeHrProfile::factory()->create(['employee_id' => $employee->id, 'company_id' => $companyB->id, 'bank_account_holder' => 'Bagas Pramudya']);
+
+    $request = pdrVerified('employee', $employee, 'deletion');
+    pdrActAs(PDR_VIEW, $companyA);
+    $preview = getJson("/api/personal-data-requests/{$request->ulid}/preview")->assertOk()->json('data');
+
+    expect(collect($preview['anonymised'])->firstWhere('table', 'leave_requests')['rows'])->toBe(1)
+        ->and(collect($preview['anonymised'])->firstWhere('table', 'overtime_requests')['rows'])->toBe(1)
+        ->and(collect($preview['anonymised'])->firstWhere('table', 'attendance_records')['rows'])->toBe(1)
+        ->and(collect($preview['kept'])->firstWhere('table', 'leave_requests')['rows'])->toBe(1);
+
+    pdrActAs(PDR_APPROVE, $companyA);
+    pdrPost($request, 'approve', ['documents_archived' => true])->assertOk();
+    pdrPost($request, 'execute')->assertOk()->assertJsonPath('data.status', 'completed');
+
+    expect($leaveA->refresh()->reason)->toBe(PersonalDataColumn::PLACEHOLDER)
+        ->and($leaveA->rejection_reason)->toBeNull()
+        ->and($overtimeA->refresh()->reason)->toBe(PersonalDataColumn::PLACEHOLDER)
+        ->and($attendanceA->refresh()->notes)->toBeNull()
+        ->and($leaveB->refresh()->reason)->toBe('Cuti tahunan perusahaan B')
+        ->and($leaveB->rejection_reason)->toBe('Catatan B')
+        ->and($overtimeB->refresh()->reason)->toBe('Lembur tutup buku B')
+        ->and($attendanceB->refresh()->notes)->toBe('Catatan hadir B')
+        // Profil HR karyawan dibagi lintas perusahaan (satu profil per employee_id) sehingga tetap dianonimkan.
+        ->and(DB::table('employee_hr_profiles')->where('employee_id', $employee->id)->value('bank_account_holder'))->toBeNull();
+});
+
 it('anonymises an employee, the linked login, HR profile, biometrics, and files', function () {
     $employee = pdrFormerEmployee();
     $user = $employee->user;
     $user->createToken('web');
     $profile = EmployeeHrProfile::factory()->create(['employee_id' => $employee->id, 'bank_account_holder' => 'Bagas Pramudya']);
-    $punch = BiometricAttendanceLog::factory()->create(['employee_id' => $employee->id, 'employee_code' => 'KRY-0815', 'raw_payload' => ['name' => 'Bagas Pramudya']]);
+    $device = BiometricDevice::factory()->create(['company_id' => pdrCompany()->id]);
+    $punch = BiometricAttendanceLog::factory()->create(['biometric_device_id' => $device->id, 'company_id' => $device->company_id, 'employee_id' => $employee->id, 'employee_code' => 'KRY-0815', 'raw_payload' => ['name' => 'Bagas Pramudya']]);
     $oldHash = $punch->dedupe_hash;
     VehicleDriver::factory()->create(['employee_id' => $employee->id, 'license_number' => 'SIM-7788990']);
     SecurityLog::factory()->create(['user_id' => $user->id, 'attempted_email' => 'bagas.login@example.com', 'ip_address' => '203.0.113.9']);

@@ -21,6 +21,9 @@ final readonly class PersonalDataColumn
     /** Domain `.invalid` tidak pernah bisa menerima email (RFC 2606). */
     public const EMAIL_DOMAIN = 'anonymised.invalid';
 
+    /** Nama umum yang terlalu sering muncul di kalimat lain untuk dianggap pengenal. */
+    private const GENERIC_NAME_TOKENS = ['user', 'admin', 'guest', 'umum', 'pelanggan', 'customer', 'anonim'];
+
     private function __construct(
         private string $rule,
         private string|int|bool|null $value = null,
@@ -132,11 +135,35 @@ final readonly class PersonalDataColumn
         return ! in_array($this->rule, ['set', 'flag', 'secret'], true);
     }
 
-    /** Nilai lamanya mengenali orangnya, jadi juga dicari di dalam teks audit log. */
-    public function holdsIdentifyingText(): bool
+    /**
+     * Nilai lama yang benar-benar mengenali orangnya, jadi dicari di teks deskripsi audit log.
+     *
+     * Kolom bebas (alamat, catatan, deskripsi) dan nomor telepon pendek tidak dicari di teks bebas karena bisa
+     * merupakan bagian dari nomor dokumen atau kalimat milik orang lain.
+     */
+    public function holdsIdentifyingText(string $table, string $column, string $value): bool
     {
-        return in_array($this->rule, ['alias', 'email'], true)
-            || ($this->rule === 'set' && ! $this->encrypted && in_array($this->value, [null, self::PLACEHOLDER], true));
+        if (! $this->isErasedPersonalData() || $this->encrypted) {
+            return false;
+        }
+
+        $text = trim($value);
+        $length = mb_strlen($text);
+
+        if ($table === 'personal_data_requests') {
+            return match ($column) {
+                'requester_name' => $this->isIdentifyingName($text),
+                'requester_contact' => ($length >= 4 && str_contains($text, '@')) || $this->digitCount($text) >= 8,
+                default => false,
+            };
+        }
+
+        return match (true) {
+            $column === 'name' => $this->isIdentifyingName($text),
+            $this->rule === 'email' || $column === 'email' => $length >= 4 && str_contains($text, '@'),
+            in_array($column, ['phone', 'npwp_16', 'nik'], true) => $this->digitCount($text) >= 8,
+            default => false,
+        };
     }
 
     public function replacement(string $table, int|string $rowId): string|int|bool|null
@@ -148,5 +175,18 @@ final readonly class PersonalDataColumn
             'random_password' => Hash::make(Str::random(64)),
             default => $this->value,
         };
+    }
+
+    private function isIdentifyingName(string $text): bool
+    {
+        return mb_strlen($text) >= 4
+            && preg_match('/\p{L}/u', $text) === 1
+            && ! str_contains($text, '@')
+            && ! in_array(mb_strtolower($text), self::GENERIC_NAME_TOKENS, true);
+    }
+
+    private function digitCount(string $text): int
+    {
+        return (int) preg_match_all('/\d/', $text);
     }
 }

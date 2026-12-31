@@ -76,7 +76,7 @@ final class DeletionPreconditions
         }
 
         if (! $request->documents_archived
-            && $this->inventory->summary($request->subject_type, $request->subject_id)['documents_to_archive'] > 0) {
+            && $this->inventory->summary($request->subject_type, $request->subject_id, $request->company_id)['documents_to_archive'] > 0) {
             throw ApiErrorException::translated(422, 'personal_data.archive_required', 'personal_data.error.archive_required');
         }
     }

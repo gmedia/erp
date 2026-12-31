@@ -40,19 +40,19 @@ final class PersonalDataInventory
     /**
      * @return InventorySummary
      */
-    public function summary(string $subjectType, int $subjectId): array
+    public function summary(string $subjectType, int $subjectId, ?int $companyId = null): array
     {
         $summary = ['anonymised' => [], 'kept' => [], 'files' => 0, 'audit_log_rows' => 0, 'documents_to_archive' => 0];
 
         foreach (PersonalDataMap::sources($subjectType) as $source) {
-            $ids = $this->rows->query($subjectType, $subjectId, $source)->pluck($source->table . '.' . $source->primaryKey)->all();
+            $ids = $this->rows->query($subjectType, $subjectId, $source, $companyId)->pluck($source->table . '.' . $source->primaryKey)->all();
             $count = count($ids);
 
             if ($count === 0) {
                 continue;
             }
 
-            $erased = $source->deletesRows ? $count : $this->rowsWithPersonalData($subjectType, $subjectId, $source);
+            $erased = $source->deletesRows ? $count : $this->rowsWithPersonalData($subjectType, $subjectId, $source, $companyId);
 
             if ($erased > 0) {
                 $summary['anonymised'][] = [
@@ -71,7 +71,7 @@ final class PersonalDataInventory
                 $summary['documents_to_archive'] += $count;
             }
 
-            $summary['files'] += count($this->files($subjectType, $subjectId, $source));
+            $summary['files'] += count($this->files($subjectType, $subjectId, $source, $companyId));
 
             if ($source->model !== null) {
                 foreach (array_chunk($ids, self::ID_CHUNK) as $chunk) {
@@ -86,7 +86,7 @@ final class PersonalDataInventory
     /**
      * @return list<array{disk: string, path: string}>
      */
-    public function files(string $subjectType, int $subjectId, PersonalDataSource $source): array
+    public function files(string $subjectType, int $subjectId, PersonalDataSource $source, ?int $companyId = null): array
     {
         $files = [];
 
@@ -95,7 +95,7 @@ final class PersonalDataInventory
                 continue;
             }
 
-            $paths = $this->rows->query($subjectType, $subjectId, $source)->whereNotNull($name)->pluck($name);
+            $paths = $this->rows->query($subjectType, $subjectId, $source, $companyId)->whereNotNull($name)->pluck($name);
 
             foreach ($paths as $path) {
                 if ($path !== '' && $path !== PersonalDataColumn::PLACEHOLDER) {
@@ -107,11 +107,11 @@ final class PersonalDataInventory
         return $files;
     }
 
-    private function rowsWithPersonalData(string $subjectType, int $subjectId, PersonalDataSource $source): int
+    private function rowsWithPersonalData(string $subjectType, int $subjectId, PersonalDataSource $source, ?int $companyId = null): int
     {
         $columns = $source->erasedPersonalColumns();
 
-        return $columns === [] ? 0 : $this->rows->query($subjectType, $subjectId, $source)
+        return $columns === [] ? 0 : $this->rows->query($subjectType, $subjectId, $source, $companyId)
             ->where(function (Builder $row) use ($columns): void {
                 foreach ($columns as $column) {
                     $row->orWhereNotNull($column);

@@ -54,11 +54,12 @@ final class ExecutePersonalDataDeletionAction
             $this->preconditions->assertSecondPerson($locked, $locked->approved_by);
             $this->preconditions->assertExecutable($locked);
 
-            $summary = $this->inventory->summary($locked->subject_type, $locked->subject_id);
+            $summary = $this->inventory->summary($locked->subject_type, $locked->subject_id, $locked->company_id);
             $files = $this->anonymiser->anonymise(
                 $locked->subject_type,
                 $locked->subject_id,
                 $locked->isNotifiedAbout(now()) ? null : $locked->id,
+                $locked->company_id,
             );
 
             $locked->refresh();
