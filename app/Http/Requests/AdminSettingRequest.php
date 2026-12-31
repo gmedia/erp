@@ -6,6 +6,7 @@ use App\Assistant\AssistantSettings;
 use App\Http\Requests\Concerns\HasSupportedCurrencyRules;
 use App\Models\Account;
 use App\Support\PaymentReminders\PaymentReminderSettings;
+use App\Support\Privacy\PersonalDataRequestSettings;
 use App\Support\Uploads\SafeSvgRule;
 use App\Support\Uploads\UploadTokenRule;
 use App\Theme\ThemePresets;
@@ -164,6 +165,11 @@ class AdminSettingRequest extends AuthorizedFormRequest
             'payment_reminder_enabled' => ['nullable', 'boolean'],
             'payment_reminder_days' => ['nullable', 'string', 'max:40', $this->reminderDaysRule()],
             'payment_reminder_locale' => ['nullable', 'string', Rule::in(PaymentReminderSettings::LOCALES)],
+
+            // Batas waktu permintaan data pribadi (grup personal_data, #2263).
+            PersonalDataRequestSettings::KEY_DEADLINE_HOURS => [
+                'sometimes', 'required', 'integer', 'min:1', 'max:' . PersonalDataRequestSettings::MAX_DEADLINE_HOURS,
+            ],
 
             // Asisten AI (grup assistant). API key tidak pernah dikembalikan mentah.
             'assistant_enabled' => ['nullable', 'boolean'],

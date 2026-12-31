@@ -6,6 +6,10 @@ import {
     PaymentReminderSettings,
     type PaymentReminderSettingsData,
 } from '@/components/admin-settings/PaymentReminderSettings';
+import {
+    PersonalDataSettings,
+    type PersonalDataSettingsData,
+} from '@/components/admin-settings/PersonalDataSettings';
 import { ThemePresetPicker } from '@/components/admin-settings/theme-preset-picker';
 import { AsyncSelect } from '@/components/common/AsyncSelect';
 import { ChunkedFileInput } from '@/components/common/ChunkedFileInput';
@@ -124,6 +128,7 @@ interface SettingsData {
     backup?: Record<string, string | number | null | undefined>;
     assistant?: AssistantSettingsData;
     payment_reminder?: PaymentReminderSettingsData;
+    personal_data?: PersonalDataSettingsData;
 }
 
 function getBreadcrumbs(t: (key: string) => string): BreadcrumbItem[] {
@@ -1810,6 +1815,12 @@ export default function AdminSettings() {
                 {currentGroup === 'payment_reminder' && (
                     <PaymentReminderSettings
                         settings={data?.settings?.payment_reminder}
+                        onSaved={handleGeneralSettingsSaved}
+                    />
+                )}
+                {currentGroup === 'personal_data' && (
+                    <PersonalDataSettings
+                        settings={data?.settings?.personal_data}
                         onSaved={handleGeneralSettingsSaved}
                     />
                 )}

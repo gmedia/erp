@@ -1024,3 +1024,20 @@ Berlaku untuk `POST /api/products/{product}/variants` dan pratinjaunya, `POST /a
 | `product.variant_conflict` | 409 | `POST /api/products/{product}/variants` | One of the variant codes was just used by another product. Check the codes and try again. |
 
 Kombinasi yang tidak valid, terlalu banyak, atau kode yang sudah dipakai dijawab 422 biasa dengan `errors` per kolom. Kunci pesan ada di `lang/{en,id}/products.json`.
+
+## Permintaan data pribadi (#2263)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `personal_data.already_anonymised` | 422 | `POST /api/personal-data-requests`, `POST /api/personal-data-requests/{personalDataRequest}/approve`, `POST .../execute` | This person's data has already been anonymised. |
+| `personal_data.archive_required` | 422 | `POST /api/personal-data-requests/{personalDataRequest}/approve`, `POST .../execute` | Save the documents that print this name first, then confirm it when approving. |
+| `personal_data.export_required` | 422 | `POST /api/personal-data-requests/{personalDataRequest}/complete` | Download the data first, then complete the request. |
+| `personal_data.invalid_status` | 422 | `POST /api/personal-data-requests/{personalDataRequest}/*`, `GET .../preview`, `GET .../pdf` | This action is not allowed while the request is ":status". |
+| `personal_data.second_person_required` | 422 | `POST /api/personal-data-requests/{personalDataRequest}/approve`, `POST .../execute` | Deletion must be approved by someone other than the person who recorded or verified the request. |
+| `personal_data.subject_active` | 422 | `POST /api/personal-data-requests/{personalDataRequest}/approve`, `POST .../execute` | Deletion is blocked: :reasons. |
+| `personal_data.subject_unavailable` | 422 | `POST /api/personal-data-requests/{personalDataRequest}/export`, `POST .../approve`, `POST .../execute` | This record is no longer available in this company. |
+| `personal_data.type_mismatch` | 422 | `POST /api/personal-data-requests/{personalDataRequest}/*`, `GET .../preview`, `GET .../pdf` | This action does not apply to this type of request. |
+
+Subjek yang tidak ada dan subjek milik perusahaan atau cabang lain sama-sama dijawab 422 pada `subject_id` dengan pesan yang sama. Permintaan milik perusahaan atau cabang lain dijawab 404. Kesalahan isian lain (catatan penyelesaian perbaikan wajib, tanggal pemberitahuan sebelum tanggal terima) juga dijawab 422 biasa dengan `errors` per kolom, bukan `error_code`.
+
+Kunci pesan ada di `lang/{en,id}/personal_data.json` (`personal_data.error.*`).

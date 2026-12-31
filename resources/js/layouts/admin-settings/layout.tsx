@@ -34,6 +34,11 @@ const sidebarNavItems: AdminSettingsNavItem[] = [
         icon: null,
     },
     {
+        titleKey: 'personal_data.settings.tab',
+        href: '/admin-settings?group=personal_data',
+        icon: null,
+    },
+    {
         titleKey: 'admin.tabs.authentication',
         href: '/admin-settings?group=authentication',
         icon: null,

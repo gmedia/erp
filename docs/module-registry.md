@@ -967,6 +967,14 @@ Semua modul simple CRUD memiliki konfigurasi E2E yang identik kecuali nama:
   tests:
     - tests/e2e/security-logs/security-logs.spec.ts
 
+- slug: personal-data-requests
+  route: /personal-data-requests
+  api: /api/personal-data-requests
+  view_type: dialog
+  note: "Permintaan data pribadi: akses, perbaikan, dan penghapusan dengan persetujuan orang kedua (#2263). Peta kolom data pribadi: `app/Support/Privacy/PersonalDataMap.php`."
+  tests:
+    - tests/e2e/personal-data-requests/personal-data-requests.spec.ts
+
 - slug: audit-logs
   route: /audit-logs
   api: /api/audit-logs
@@ -1118,6 +1126,7 @@ E2E testing uses Playwright. Tests are organized by module in `tests/e2e/`.
 | 36 | Device Tokens | `device-tokens` | `Feature/DeviceTokens/*.php` (2 files) | Registrasi token perangkat untuk push |
 | 37 | User Guide | `user-guide` | `Feature/UserGuide/UserGuideControllerTest.php` | API markdown untuk halaman Panduan Pengguna |
 | 38 | Social Login | `social-auth` | `Feature/SocialAuth/*.php` (10 files) | OAuth state, policy, 2FA, ticket cleanup; E2E di `tests/e2e/social-login/` |
+| 39 | Personal Data Requests | `personal-data-requests` | `Feature/PersonalDataRequests/*.php` (4 files) | Alur, isolasi, ekspor akses, anonimisasi, berita acara PDF; `PersonalDataMapTest` gagal bila kolom di peta hilang |
 
 ## Registry Pest & E2E — HRM Talent & Biometrik (6D)
 
