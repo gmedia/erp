@@ -34,6 +34,11 @@ const sidebarNavItems: AdminSettingsNavItem[] = [
         icon: null,
     },
     {
+        titleKey: 'personal_data.settings.tab',
+        href: '/admin-settings?group=personal_data',
+        icon: null,
+    },
+    {
         titleKey: 'sales_backorder.ui.tab',
         href: '/admin-settings?group=sales',
         icon: null,

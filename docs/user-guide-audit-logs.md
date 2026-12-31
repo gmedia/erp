@@ -98,6 +98,8 @@ ketentuan berikut:
   kepada pihak yang berwenang, dan hapus bila sudah tidak diperlukan.
 - **Hak subjek data**: bila karyawan meminta informasi tentang data aktivitasnya, sampaikan sesuai
   prosedur internal perusahaan.
+- **Penghapusan data pribadi**: setelah [permintaan penghapusan](./user-guide-personal-data-requests.md#penghapusan)
+  dilaksanakan, nilai pribadi di audit log diganti `[anonymised]`. Baris, pelaku, waktu, dan nama kolomnya tetap ada.
 
 > Catatan: panduan ini bersifat umum dan bukan nasihat hukum. Penafsiran kewajiban kepatuhan UU PDP
 > sebaiknya dikonsultasikan kepada tim hukum atau pejabat pelindungan data pribadi di perusahaan

@@ -14,7 +14,7 @@ Index for agents and developers. Prefer these paths over inventing new status do
 | [database/IMPLEMENTATION_STATUS.md](./database/IMPLEMENTATION_STATUS.md) | Implementation status SSOT (baseline `v3.9.9`, `main @ a024f589c`: `162` route API, `208` menu, `640` izin, `97` panduan, `291` model, `398` migrasi [`0` baru vs `v3.9.8`], `140` seeder, `306` tabel, `1.301` test [`1.309` berkas PHP], `41` unit test frontend, `342` spec E2E aktif, `6` contoh resmi DJP untuk Coretax, `3` skenario `k6`) |
 | [refactor-sonar-progress.md](./refactor-sonar-progress.md) | **FROZEN** Sonar batch A–G history |
 | [prompt-recommendations.md](./prompt-recommendations.md) | Template prompt untuk agent (create/refactor/test) |
-| `user-guide-*.md` | End-user guides served via `/api/user-guide` — indeks lengkap `97` panduan per domain di bagian [Panduan pengguna](#panduan-pengguna-user-guide-md) |
+| `user-guide-*.md` | End-user guides served via `/api/user-guide` — indeks lengkap `98` panduan per domain di bagian [Panduan pengguna](#panduan-pengguna-user-guide-md) |
 
 ## Roadmap & Analisis Kompetitif
 
@@ -33,7 +33,7 @@ Index for agents and developers. Prefer these paths over inventing new status do
 
 ## Panduan pengguna (`user-guide-*.md`)
 
-Seluruh `97` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna) dan dikelompokkan menurut domain berikut.
+Seluruh `98` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna) dan dikelompokkan menurut domain berikut.
 
 ### Umum, Dasbor & Master Data
 
@@ -58,6 +58,7 @@ Seluruh `97` panduan disajikan lewat `/api/user-guide` (halaman Panduan Pengguna
 | [user-guide-permissions.md](./user-guide-permissions.md) | Izin Akses |
 | [user-guide-audit-logs.md](./user-guide-audit-logs.md) | Audit Log |
 | [user-guide-security-logs.md](./user-guide-security-logs.md) | Log Keamanan |
+| [user-guide-personal-data-requests.md](./user-guide-personal-data-requests.md) | Permintaan Data Pribadi |
 | [user-guide-system-health.md](./user-guide-system-health.md) | Kesehatan Sistem |
 | [user-guide-backup.md](./user-guide-backup.md) | Pencadangan & Pemulihan |
 | [user-guide-ai-assistant.md](./user-guide-ai-assistant.md) | Asisten AI |

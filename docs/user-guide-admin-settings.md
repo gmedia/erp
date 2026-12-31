@@ -25,6 +25,7 @@ Sidebar halaman memiliki kelompok berikut:
 - **Regional** untuk mata uang dan format tanggal/angka.
 - **SMTP** untuk email keluar.
 - **Pengingat Tagihan** untuk email otomatis ke pelanggan yang fakturnya lewat jatuh tempo.
+- **Data Pribadi** untuk batas waktu permintaan data pribadi.
 - **Penjualan** untuk pesanan yang melebihi stok.
 - **Authentication** untuk metode masuk dan organisasi yang diizinkan.
 - **Accounting** untuk akun pelepasan aset dan persediaan dalam perjalanan.
@@ -131,6 +132,11 @@ nonaktif sampai Anda menyalakannya, dan membutuhkan pengaturan SMTP yang sudah b
 
 Administrator server bisa melihat daftar penerima tanpa mengirim email dengan `php artisan payment-reminders:send --dry-run`.
 
+## Data Pribadi: batas waktu permintaan
+
+**Batas waktu (jam)** menentukan lama penanganan permintaan data pribadi, 1 sampai 720 jam. Bawaannya 72 jam kalender sejak
+permintaan diterima, termasuk akhir pekan. Perubahan hanya berlaku untuk permintaan baru. Lihat
+[Permintaan Data Pribadi](./user-guide-personal-data-requests.md#batas-waktu).
 ## Penjualan: pesanan melebihi stok
 
 **Terima pesanan melebihi stok** menentukan apa yang terjadi bila pesanan penjualan dikonfirmasi melebihi stok tersedia. Bawaannya

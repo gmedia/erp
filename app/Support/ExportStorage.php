@@ -60,6 +60,18 @@ final class ExportStorage
     }
 
     /**
+     * Isi ekspor xlsx tanpa menyimpannya di disk ekspor, untuk berkas yang tidak boleh punya URL unduhan.
+     */
+    public static function raw(object $export): string
+    {
+        try {
+            return Excel::raw($export, ExcelFormat::XLSX);
+        } finally {
+            self::restoreDefaultValueBinder();
+        }
+    }
+
+    /**
      * Build a download URL for a stored file.
      *
      * Object storage is private, so a plain url() would return a link that

@@ -7,6 +7,10 @@ import {
     type PaymentReminderSettingsData,
 } from '@/components/admin-settings/PaymentReminderSettings';
 import {
+    PersonalDataSettings,
+    type PersonalDataSettingsData,
+} from '@/components/admin-settings/PersonalDataSettings';
+import {
     SalesBackorderSettings,
     type SalesBackorderSettingsData,
 } from '@/components/admin-settings/SalesBackorderSettings';
@@ -128,6 +132,7 @@ interface SettingsData {
     backup?: Record<string, string | number | null | undefined>;
     assistant?: AssistantSettingsData;
     payment_reminder?: PaymentReminderSettingsData;
+    personal_data?: PersonalDataSettingsData;
     sales?: SalesBackorderSettingsData;
 }
 
@@ -1815,6 +1820,12 @@ export default function AdminSettings() {
                 {currentGroup === 'payment_reminder' && (
                     <PaymentReminderSettings
                         settings={data?.settings?.payment_reminder}
+                        onSaved={handleGeneralSettingsSaved}
+                    />
+                )}
+                {currentGroup === 'personal_data' && (
+                    <PersonalDataSettings
+                        settings={data?.settings?.personal_data}
                         onSaved={handleGeneralSettingsSaved}
                     />
                 )}

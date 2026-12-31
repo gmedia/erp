@@ -47,6 +47,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/finance/kontrabon': 'kontrabon-giro#kontrabon-tukar-faktur',
     '/finance/post-dated-checks': 'kontrabon-giro#giro-mundur-post-dated-check',
     '/admin-settings': 'admin-settings',
+    '/personal-data-requests': 'personal-data-requests',
     '/settings/custom-fields': 'custom-fields-pivot#definisi-field-kustom',
     '/settings/data-migration': 'data-migration',
     '/system-health': 'system-health',
