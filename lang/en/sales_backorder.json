@@ -1,0 +1,10 @@
+{
+    "sales_backorder.delivery_exceeds_available": "Only :available of :product can be sent for now. Reduce the quantity or wait for more stock.",
+    "sales_backorder.ui.description": "Decide what happens when a sales order is confirmed for more than the available stock.",
+    "sales_backorder.ui.enabled": "Accept orders beyond available stock",
+    "sales_backorder.ui.enabled_hint": "Available stock is reserved and the rest is recorded as a shortage. When stock arrives, the oldest order is filled first. When off, such orders cannot be confirmed.",
+    "sales_backorder.ui.save_failed": "The sales settings could not be saved. Try again.",
+    "sales_backorder.ui.shortage": "Shortage",
+    "sales_backorder.ui.tab": "Sales",
+    "sales_backorder.ui.title": "Sales Orders"
+}

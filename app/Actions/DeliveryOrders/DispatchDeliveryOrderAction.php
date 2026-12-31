@@ -5,9 +5,11 @@ namespace App\Actions\DeliveryOrders;
 use App\Actions\AccountingPosting\PostDeliveryOrderCogsJournalAction;
 use App\Actions\PeriodClosings\AssertPeriodOpenForPostingAction;
 use App\Models\DeliveryOrder;
+use App\Models\DeliveryOrderItem;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Models\StockReservation;
+use App\Services\Inventory\SalesBackorderDeliveryGuard;
 use App\Services\Inventory\SalesLineStockQuantity;
 use App\Services\StockPostingService;
 use App\Services\StockReservationService;
@@ -18,7 +20,8 @@ use Illuminate\Validation\ValidationException;
 /**
  * Dispatch surat jalan `draft -> dispatched` (T1B-PR7, blueprint §3.3 #3).
  *
- * Satu transaksi dengan urutan kunci tetap: delivery_order -> sales_order -> sales_order_items.
+ * Satu transaksi dengan urutan kunci tetap: delivery_order -> sales_order -> sales_order_items, lalu produk dan reservasi
+ * bila ada baris yang stoknya kurang (#2261).
  * Mencatat movement `sales`, HPP/COGS (kliring 1999-IBC bila lintas cabang), pemenuhan reservasi,
  * dan sinkronisasi status SO.
  */
@@ -31,6 +34,7 @@ class DispatchDeliveryOrderAction
         private readonly SalesOrderStatusSyncAction $salesOrderStatus,
         private readonly AssertPeriodOpenForPostingAction $periodOpen,
         private readonly SalesLineStockQuantity $stockQuantities,
+        private readonly SalesBackorderDeliveryGuard $backorderGuard,
     ) {}
 
     public function execute(DeliveryOrder $deliveryOrder, ?int $dispatchedBy): DeliveryOrder
@@ -87,6 +91,13 @@ class DispatchDeliveryOrderAction
                     ])->status(422);
                 }
             }
+
+            $this->backorderGuard->assertDeliverable(
+                $locked->items->mapWithKeys(fn (DeliveryOrderItem $item): array => [
+                    $item->sales_order_item_id => $this->stockQuantities->toDispatch($item),
+                ])->all(),
+                (int) $locked->warehouse_id,
+            );
 
             $locked->forceFill([
                 'status' => DeliveryOrder::STATUS_DISPATCHED,

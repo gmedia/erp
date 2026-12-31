@@ -25,6 +25,7 @@ Sidebar halaman memiliki kelompok berikut:
 - **Regional** untuk mata uang dan format tanggal/angka.
 - **SMTP** untuk email keluar.
 - **Pengingat Tagihan** untuk email otomatis ke pelanggan yang fakturnya lewat jatuh tempo.
+- **Penjualan** untuk pesanan yang melebihi stok.
 - **Authentication** untuk metode masuk dan organisasi yang diizinkan.
 - **Accounting** untuk akun pelepasan aset dan persediaan dalam perjalanan.
 - **Security Logs** untuk retensi dan ambang peringatan login gagal.
@@ -129,6 +130,18 @@ nonaktif sampai Anda menyalakannya, dan membutuhkan pengaturan SMTP yang sudah b
 - Pengaturan ini berlaku untuk semua perusahaan di instalasi ini.
 
 Administrator server bisa melihat daftar penerima tanpa mengirim email dengan `php artisan payment-reminders:send --dry-run`.
+
+## Penjualan: pesanan melebihi stok
+
+**Terima pesanan melebihi stok** menentukan apa yang terjadi bila pesanan penjualan dikonfirmasi melebihi stok tersedia. Bawaannya
+mati.
+
+- **Mati:** konfirmasi ditolak karena stok tidak cukup.
+- **Menyala:** stok yang ada dipesankan, sisanya dicatat sebagai kekurangan dan diisi otomatis saat stok masuk.
+- Mematikannya lagi hanya berlaku untuk konfirmasi berikutnya. Kekurangan yang sudah ada tetap diisi.
+- Pengaturan ini berlaku untuk semua perusahaan di instalasi ini.
+
+Cara kerjanya dijelaskan di [Panduan Order-to-Cash](user-guide-sales-o2c.md), bagian **Menerima pesanan melebihi stok**.
 
 ## Authentication: metode masuk
 

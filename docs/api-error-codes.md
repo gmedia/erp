@@ -1024,3 +1024,11 @@ Berlaku untuk `POST /api/products/{product}/variants` dan pratinjaunya, `POST /a
 | `product.variant_conflict` | 409 | `POST /api/products/{product}/variants` | One of the variant codes was just used by another product. Check the codes and try again. |
 
 Kombinasi yang tidak valid, terlalu banyak, atau kode yang sudah dipakai dijawab 422 biasa dengan `errors` per kolom. Kunci pesan ada di `lang/{en,id}/products.json`.
+
+## Pesanan melebihi stok (#2261)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `sales_backorder.delivery_exceeds_available` | 422 | `POST /api/delivery-orders/{delivery_order}/dispatch`, `POST /api/warehouse-pick-waves` (baris pesanan yang stoknya kurang) | Only :available of :product can be sent for now. Reduce the quantity or wait for more stock. |
+
+Kunci pesan ada di `lang/{en,id}/sales_backorder.json`.

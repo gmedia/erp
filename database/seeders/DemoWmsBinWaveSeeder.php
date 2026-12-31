@@ -17,6 +17,7 @@ use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
 use App\Models\StockMovement;
 use App\Models\StockMovementLot;
+use App\Models\StockReservation;
 use App\Models\Unit;
 use App\Models\User;
 use App\Models\Warehouse;
@@ -559,6 +560,21 @@ class DemoWmsBinWaveSeeder extends Seeder
                 'tax_amount' => '0.00',
                 'line_total' => $line['line_total'],
                 'sort_order' => $line['sort_order'],
+            ]);
+
+            // Pesanan terkonfirmasi selalu memesan stoknya; tanpa ini baris demo tampil sebagai kurang (#2261).
+            StockReservation::query()->create([
+                'company_id' => $company->id,
+                'branch_id' => $branch->id,
+                'warehouse_id' => $warehouse->id,
+                'product_id' => $line['product']->id,
+                'sales_order_id' => $order->id,
+                'sales_order_item_id' => $soItem->id,
+                'reserved_qty' => $line['quantity'],
+                'fulfilled_qty' => '0.00',
+                'released_qty' => '0.00',
+                'status' => StockReservation::STATUS_ACTIVE,
+                'created_by' => $user->id,
             ]);
 
             $items[] = DeliveryOrderItem::query()->create([

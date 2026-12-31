@@ -165,6 +165,9 @@ class AdminSettingRequest extends AuthorizedFormRequest
             'payment_reminder_days' => ['nullable', 'string', 'max:40', $this->reminderDaysRule()],
             'payment_reminder_locale' => ['nullable', 'string', Rule::in(PaymentReminderSettings::LOCALES)],
 
+            // Pesanan melebihi stok (grup sales, #2261).
+            'sales_backorder_enabled' => ['nullable', 'boolean'],
+
             // Asisten AI (grup assistant). API key tidak pernah dikembalikan mentah.
             'assistant_enabled' => ['nullable', 'boolean'],
             'assistant_mode' => ['nullable', 'string', Rule::in([
