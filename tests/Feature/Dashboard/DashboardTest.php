@@ -164,12 +164,15 @@ describe('Dashboard', function () {
             'status' => 'draft',
             'entry_date' => now()->toDateString(),
         ]);
+        // Another month in the same year, set on the 1st so month-length overflow cannot keep it in the current month.
+        $otherMonthDate = now()->startOfMonth()->month(now()->month === 1 ? 2 : 1)->toDateString();
+
         JournalEntry::factory()->create([
             'company_id' => $companyId,
             'branch_id' => $branch->id,
             'fiscal_year_id' => $fiscalYear->id,
             'status' => 'posted',
-            'entry_date' => now()->subMonth()->startOfMonth()->toDateString(),
+            'entry_date' => $otherMonthDate,
         ]);
 
         Sanctum::actingAs($user, ['*']);
