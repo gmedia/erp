@@ -1,6 +1,6 @@
 import { HelpHint } from '@/components/common/HelpHint';
 import { ComputedSectionsCard } from '@/components/reports/financial/ComputedSectionsCard';
-import { FinancialReportExportButton } from '@/components/reports/financial/FinancialReportExportButton';
+import { FinancialReportExportActions } from '@/components/reports/financial/FinancialReportExportActions';
 import {
     FinancialReportHeaderMeta,
     FinancialReportPageShell,
@@ -23,7 +23,6 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useTranslation } from '@/contexts/i18n-context';
-import { useExport } from '@/hooks/useExport';
 import { cn, formatCurrency } from '@/lib/utils';
 
 interface StandardReport {
@@ -88,10 +87,6 @@ export default function IncomeStatement() {
     const report =
         'sections' in loadedReport ? emptyStandardReport : loadedReport;
 
-    const { exporting, exportData } = useExport({
-        endpoint: '/api/reports/income-statement/export',
-    });
-
     const totalRevenue = report.totals?.revenue || 0;
     const totalExpense = report.totals?.expense || 0;
     const netIncome = report.totals?.net_income || 0;
@@ -138,18 +133,14 @@ export default function IncomeStatement() {
                 </FinancialReportHeaderMeta>
             }
             headerActions={
-                <FinancialReportExportButton
-                    exporting={exporting}
+                <FinancialReportExportActions
+                    report="income-statement"
                     selectedYearId={selectedYearId}
+                    fiscalYearName={selectedFiscalYear?.name}
                     comparisonYearId={comparisonYearId}
                     branchId={branchId}
                     departmentId={departmentId}
-                    onExport={(payload) =>
-                        void exportData({
-                            ...payload,
-                            ...(isPsak118 && { presentation: PSAK118 }),
-                        })
-                    }
+                    presentation={isPsak118 ? PSAK118 : undefined}
                 />
             }
         >

@@ -1,6 +1,6 @@
 import { PageBanner } from '@/components/common/PageBanner';
 import { ComputedSectionsCard } from '@/components/reports/financial/ComputedSectionsCard';
-import { FinancialReportExportButton } from '@/components/reports/financial/FinancialReportExportButton';
+import { FinancialReportExportActions } from '@/components/reports/financial/FinancialReportExportActions';
 import {
     FinancialReportHeaderMeta,
     type FinancialReportFiscalYear,
@@ -21,7 +21,6 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useTranslation } from '@/contexts/i18n-context';
-import { useExport } from '@/hooks/useExport';
 import { accountTypeLabel } from '@/lib/account-labels';
 import { formatCurrency } from '@/lib/utils';
 
@@ -91,10 +90,6 @@ export default function TrialBalance() {
         emptyReport: emptyTrialBalanceReport,
     });
 
-    const { exporting, exportData } = useExport({
-        endpoint: '/api/reports/trial-balance/export',
-    });
-
     const totalDebit = report.reduce((sum, item) => sum + (item.debit || 0), 0);
     const totalCredit = report.reduce(
         (sum, item) => sum + (item.credit || 0),
@@ -132,11 +127,11 @@ export default function TrialBalance() {
                 </FinancialReportHeaderMeta>
             }
             headerActions={
-                <FinancialReportExportButton
-                    exporting={exporting}
+                <FinancialReportExportActions
+                    report="trial-balance"
                     selectedYearId={selectedYearId}
+                    fiscalYearName={selectedFiscalYear?.name}
                     branchId={branchId}
-                    onExport={exportData}
                 />
             }
         >

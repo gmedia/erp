@@ -30,8 +30,8 @@ data diambil dari jurnal yang sudah diposting, bukan dari input langsung di hala
 | Laporan Neraca Saldo Rinci | `trial_balance_report` |
 | Laporan Buku Besar | `general_ledger_report` |
 
-Permission yang sama dipakai untuk melihat laporan dan menekan tombol **Ekspor**; tidak ada
-permission ekspor terpisah. Pengguna tanpa permission akan melihat pesan akses ditolak.
+Permission yang sama dipakai untuk melihat laporan dan menekan tombol **Ekspor** atau **PDF**; tidak
+ada permission ekspor terpisah. Pengguna tanpa permission akan melihat pesan akses ditolak.
 
 ## Menu & Navigasi
 
@@ -105,7 +105,8 @@ kedua format selalu sama; yang berbeda hanya pengelompokannya.
    **Cabang** dan **Departemen** juga tetap berlaku.
 3. Baca setiap kategori dan subtotalnya. Pendapatan tampil positif dan beban tampil negatif, jadi
    baris bisa langsung dijumlahkan.
-4. Klik **Ekspor**. Berkas Excel mengikuti format yang sedang dipilih.
+4. Klik **Ekspor** untuk Excel atau **PDF** untuk berkas siap cetak. Keduanya mengikuti format yang
+   sedang dipilih.
 
 | Kategori | Isi | Subtotal setelahnya |
 |---|---|---|
@@ -237,6 +238,26 @@ tersedia: **Umum**, **Penjualan**, **Pembelian**, **Penerimaan Kas**, dan **Peng
 Tombol **Ekspor** mengunduh data sesuai filter aktif dalam berkas Excel (`.xlsx`). Lakukan ekspor
 setelah tahun fiskal, cabang, departemen, akun, dan rentang tanggal diatur agar isi berkas sesuai
 kebutuhan.
+
+## Unduh PDF
+
+Tombol **PDF** di samping **Ekspor** mengunduh laporan siap cetak dengan kop perusahaan. Tombol ini ada
+di Neraca, Laba Rugi, Laba Rugi per Departemen, Arus Kas, Perbandingan, dan Neraca Saldo.
+
+1. Atur filter laporan, misalnya tahun fiskal, tahun pembanding, cabang, dan departemen.
+2. Klik **PDF**. Berkas langsung terunduh.
+
+- Angka di PDF sama dengan angka di layar untuk filter yang sama. Semua akun tercetak, termasuk baris
+  yang sedang Anda tutup di layar.
+- Bagian atas PDF memuat judul laporan, tahun fiskal dan tanggalnya, tahun pembanding, cabang,
+  departemen, mata uang, dan waktu cetak. Waktu cetak memakai jam server; zona waktunya ikut ditulis.
+- Kertas menjadi mendatar bila kolomnya banyak. Pada Laba Rugi per Departemen, departemen yang tidak
+  muat dilanjutkan di halaman berikutnya. Kolom **Total** ada di bagian terakhir.
+- Semua departemen ikut tercetak, termasuk kolom yang Anda sembunyikan lewat tombol **Kolom**.
+- Bila akun Anda terikat pada satu cabang, PDF selalu berisi angka cabang itu. Nama cabangnya tertulis
+  di bagian atas.
+- Laporan yang sangat besar tidak bisa dibuat sebagai PDF. Bila muncul pesan itu, gunakan **Ekspor**.
+- Logo, alamat, dan NPWP di kop berasal dari data perusahaan.
 
 ## Aturan & validasi penting
 
