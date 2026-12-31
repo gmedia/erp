@@ -9,6 +9,7 @@ import { ViewModalShell } from '@/components/common/ViewModalShell';
 import {
     createAmountFormatter,
     createPricingColumns,
+    formatQuantity,
     type LabelTranslator,
 } from '@/components/common/report-format-helpers';
 import { SalesOrderMilestoneBillingList } from '@/components/sales/SalesOrderMilestoneBillingList';
@@ -24,9 +25,28 @@ interface SalesOrderViewModalProps {
     item: SalesOrder | null;
 }
 
+function hasShortage(item: SalesOrderItem): boolean {
+    return Number(item.shortage_quantity ?? 0) > 0;
+}
+
+function renderShortage(item: SalesOrderItem) {
+    if (!hasShortage(item)) {
+        return '-';
+    }
+
+    const quantity = formatQuantity(item.shortage_quantity);
+
+    return (
+        <span className="font-medium text-warning tabular-nums">
+            {item.unit_label ? `${quantity} ${item.unit_label}` : quantity}
+        </span>
+    );
+}
+
 function createSalesOrderItemColumns(
     formatAmount: ReturnType<typeof createAmountFormatter>,
     translate: LabelTranslator,
+    showShortage: boolean,
 ): ViewModalItemsTableColumn<SalesOrderItem>[] {
     return [
         {
@@ -45,6 +65,19 @@ function createSalesOrderItemColumns(
             header: translate('column.billed_quantity', 'Billed Qty'),
             render: (item) => item.billed_quantity,
         },
+        ...(showShortage
+            ? [
+                  {
+                      key: 'shortage_quantity',
+                      header: translate(
+                          'sales_backorder.ui.shortage',
+                          'Shortage',
+                      ),
+                      align: 'right' as const,
+                      render: renderShortage,
+                  },
+              ]
+            : []),
         ...createPricingColumns<SalesOrderItem>(formatAmount, translate),
     ];
 }
@@ -69,7 +102,11 @@ export const SalesOrderViewModal = React.memo(
 
         const order = liveOrder;
         const formatAmount = createAmountFormatter(order.currency);
-        const itemColumns = createSalesOrderItemColumns(formatAmount, tr);
+        const itemColumns = createSalesOrderItemColumns(
+            formatAmount,
+            tr,
+            (order.items ?? []).some(hasShortage),
+        );
 
         return (
             <ViewModalShell

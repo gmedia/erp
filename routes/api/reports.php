@@ -8,6 +8,7 @@ use App\Http\Controllers\ArOutstandingReportController;
 use App\Http\Controllers\AssetReportController;
 use App\Http\Controllers\BookValueDepreciationReportController;
 use App\Http\Controllers\CustomerStatementReportController;
+use App\Http\Controllers\FinancialReportPdfController;
 use App\Http\Controllers\GoodsReceiptReportController;
 use App\Http\Controllers\InventoryStocktakeVarianceReportController;
 use App\Http\Controllers\InventoryValuationReportController;
@@ -28,26 +29,38 @@ Route::prefix('reports')->group(function () {
         ->middleware('permission:trial_balance_report');
     Route::post('trial-balance/export', [ReportController::class, 'exportTrialBalance'])
         ->middleware('permission:trial_balance_report');
+    Route::post('trial-balance/export/pdf', [FinancialReportPdfController::class, 'trialBalance'])
+        ->middleware('permission:trial_balance_report,true');
     Route::get('balance-sheet', [ReportController::class, 'balanceSheet'])
         ->middleware('permission:balance_sheet_report');
     Route::post('balance-sheet/export', [ReportController::class, 'exportBalanceSheet'])
         ->middleware('permission:balance_sheet_report');
+    Route::post('balance-sheet/export/pdf', [FinancialReportPdfController::class, 'balanceSheet'])
+        ->middleware('permission:balance_sheet_report,true');
     Route::get('income-statement', [ReportController::class, 'incomeStatement'])
         ->middleware('permission:income_statement_report');
     Route::post('income-statement/export', [ReportController::class, 'exportIncomeStatement'])
         ->middleware('permission:income_statement_report');
+    Route::post('income-statement/export/pdf', [FinancialReportPdfController::class, 'incomeStatement'])
+        ->middleware('permission:income_statement_report,true');
     Route::get('profit-loss-by-department', [ReportController::class, 'profitLossByDepartment'])
         ->middleware('permission:income_statement_report');
     Route::post('profit-loss-by-department/export', [ReportController::class, 'exportProfitLossByDepartment'])
         ->middleware('permission:income_statement_report');
+    Route::post('profit-loss-by-department/export/pdf', [FinancialReportPdfController::class, 'profitLossByDepartment'])
+        ->middleware('permission:income_statement_report,true');
     Route::get('cash-flow', [ReportController::class, 'cashFlow'])
         ->middleware('permission:cash_flow_report');
     Route::post('cash-flow/export', [ReportController::class, 'exportCashFlow'])
         ->middleware('permission:cash_flow_report');
+    Route::post('cash-flow/export/pdf', [FinancialReportPdfController::class, 'cashFlow'])
+        ->middleware('permission:cash_flow_report,true');
     Route::get('comparative', [ReportController::class, 'comparative'])
         ->middleware('permission:comparative_report');
     Route::post('comparative/export', [ReportController::class, 'exportComparative'])
         ->middleware('permission:comparative_report');
+    Route::post('comparative/export/pdf', [FinancialReportPdfController::class, 'comparative'])
+        ->middleware('permission:comparative_report,true');
     Route::get('assets/register', [AssetReportController::class, 'register'])
         ->middleware('permission:asset');
     Route::get('book-value-depreciation', [BookValueDepreciationReportController::class, 'index'])

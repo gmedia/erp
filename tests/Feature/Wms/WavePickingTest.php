@@ -8,6 +8,7 @@ use App\Models\Warehouse;
 use App\Models\WarehouseBin;
 use App\Models\WarehousePickTask;
 use App\Models\WarehousePickWave;
+use App\Services\StockPostingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -39,6 +40,8 @@ it('membuat wave dengan tugas urut pick_sequence dan alokasi lot FIFO', function
     $newLot = wmsPickLot($product, $warehouse, 'LOT-NEW', '5.00', null, Carbon::today()->subDay());
     wmsPickInbound($warehouse, $binA, $product, $oldLot, '5.00');
     wmsPickInbound($warehouse, $binB, $product, $newLot, '5.00');
+    // Fixture menulis `balance_after` 5 di kedua baris. Saldo gudang sebenarnya 10, dan kini ikut diperiksa (#2261).
+    app(StockPostingService::class)->rebuildBalances([[$product->id, $warehouse->id]]);
 
     [$orderA] = wmsPickDeliveryOrder($company, $branch, $warehouse, [$product->id => '8.00']);
     [$orderB] = wmsPickDeliveryOrder($company, $branch, $warehouse, [$product->id => '2.00']);

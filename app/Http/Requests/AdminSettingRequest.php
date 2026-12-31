@@ -170,6 +170,8 @@ class AdminSettingRequest extends AuthorizedFormRequest
             PersonalDataRequestSettings::KEY_DEADLINE_HOURS => [
                 'sometimes', 'required', 'integer', 'min:1', 'max:' . PersonalDataRequestSettings::MAX_DEADLINE_HOURS,
             ],
+            // Pesanan melebihi stok (grup sales, #2261).
+            'sales_backorder_enabled' => ['nullable', 'boolean'],
 
             // Asisten AI (grup assistant). API key tidak pernah dikembalikan mentah.
             'assistant_enabled' => ['nullable', 'boolean'],

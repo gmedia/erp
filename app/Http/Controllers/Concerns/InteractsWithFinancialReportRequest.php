@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Concerns;
 
 use App\Actions\FiscalYears\GetPreferredFiscalYearAction;
+use App\DTOs\Reports\FinancialReportFilters;
+use App\Http\Requests\Reports\IncomeStatementReportRequest;
 use App\Models\FiscalYear;
 use App\Services\FinancialReportDepartmentFilter;
 use Illuminate\Database\Eloquent\Collection;
@@ -52,6 +54,26 @@ trait InteractsWithFinancialReportRequest
             'selectedYearId' => $selectedYearId,
             'comparisonYearId' => $comparisonYearId,
         ];
+    }
+
+    /**
+     * Filter laporan dari request; null bila belum ada tahun fiskal sama sekali.
+     */
+    protected function financialReportFilters(Request $request, ?int $selectedYearId, ?int $comparisonYearId = null): ?FinancialReportFilters
+    {
+        return $selectedYearId ? new FinancialReportFilters(
+            fiscalYearId: $selectedYearId,
+            companyId: $this->activeCompanyId($request),
+            comparisonYearId: $comparisonYearId,
+            branchId: $this->resolveBranchId($request),
+            departmentId: $this->resolveDepartmentId($request),
+            withoutDepartment: $this->resolveWithoutDepartment($request),
+        ) : null;
+    }
+
+    protected function isPsak118(Request $request): bool
+    {
+        return $request->input('presentation') === IncomeStatementReportRequest::PRESENTATION_PSAK118;
     }
 
     protected function resolveSelectedYearId(Request $request, ?int $defaultFiscalYearId): ?int

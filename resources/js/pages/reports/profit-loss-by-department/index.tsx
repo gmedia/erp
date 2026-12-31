@@ -1,4 +1,4 @@
-import { FinancialReportExportButton } from '@/components/reports/financial/FinancialReportExportButton';
+import { FinancialReportExportActions } from '@/components/reports/financial/FinancialReportExportActions';
 import {
     FinancialReportHeaderMeta,
     type FinancialReportFiscalYear,
@@ -12,7 +12,6 @@ import { DepartmentColumnPicker } from '@/components/reports/profit-loss-by-depa
 import { ProfitLossByDepartmentTable } from '@/components/reports/profit-loss-by-department/ProfitLossByDepartmentTable';
 import type { ProfitLossByDepartmentReport } from '@/components/reports/profit-loss-by-department/types';
 import { useTranslation } from '@/contexts/i18n-context';
-import { useExport } from '@/hooks/useExport';
 import { useState } from 'react';
 
 interface ProfitLossByDepartmentResponse {
@@ -53,10 +52,6 @@ export default function ProfitLossByDepartment() {
         emptyReport: emptyProfitLossByDepartmentReport,
     });
 
-    const { exporting, exportData } = useExport({
-        endpoint: '/api/reports/profit-loss-by-department/export',
-    });
-
     const isProfit = report.totals.net_income.total >= 0;
     const hasData = report.departments.length > 0;
 
@@ -92,11 +87,11 @@ export default function ProfitLossByDepartment() {
                         onHiddenKeysChange={setHiddenKeys}
                         className="max-md:hidden"
                     />
-                    <FinancialReportExportButton
-                        exporting={exporting}
+                    <FinancialReportExportActions
+                        report="profit-loss-by-department"
                         selectedYearId={selectedYearId}
+                        fiscalYearName={selectedFiscalYear?.name}
                         branchId={branchId}
-                        onExport={exportData}
                     />
                 </>
             }

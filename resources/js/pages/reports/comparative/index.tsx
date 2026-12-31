@@ -1,4 +1,4 @@
-import { FinancialReportExportButton } from '@/components/reports/financial/FinancialReportExportButton';
+import { FinancialReportExportActions } from '@/components/reports/financial/FinancialReportExportActions';
 import {
     FinancialReportHeaderMeta,
     FinancialReportPageShell,
@@ -10,7 +10,6 @@ import {
     financialPositionSectionConfigs,
     type ReportAccountNode,
 } from '@/components/reports/financial/FinancialReportSection';
-import { useExport } from '@/hooks/useExport';
 interface ComparativeReportResponse {
     fiscalYears: FinancialReportFiscalYear[];
     selectedYearId: number;
@@ -94,10 +93,6 @@ export default function ComparativeReport() {
         emptyReport: emptyComparativeReport,
     });
 
-    const { exporting, exportData } = useExport({
-        endpoint: '/api/reports/comparative/export',
-    });
-
     return (
         <FinancialReportPageShell
             title="Comparative Report"
@@ -125,12 +120,12 @@ export default function ComparativeReport() {
                 />
             }
             headerActions={
-                <FinancialReportExportButton
-                    exporting={exporting}
+                <FinancialReportExportActions
+                    report="comparative"
                     selectedYearId={selectedYearId}
+                    fiscalYearName={selectedFiscalYear?.name}
                     comparisonYearId={comparisonYearId}
                     branchId={branchId}
-                    onExport={exportData}
                 />
             }
         >

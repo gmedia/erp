@@ -2,7 +2,7 @@ import {
     ComputedSectionsCard,
     type ComputedSection,
 } from '@/components/reports/financial/ComputedSectionsCard';
-import { FinancialReportExportButton } from '@/components/reports/financial/FinancialReportExportButton';
+import { FinancialReportExportActions } from '@/components/reports/financial/FinancialReportExportActions';
 import {
     FinancialReportHeaderMeta,
     type FinancialReportFiscalYear,
@@ -16,7 +16,6 @@ import {
 } from '@/components/reports/financial/FinancialTableReportPage';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useTranslation } from '@/contexts/i18n-context';
-import { useExport } from '@/hooks/useExport';
 import { cn, formatCurrency } from '@/lib/utils';
 
 interface CashFlowItem extends FinancialTableRow {
@@ -239,10 +238,6 @@ export default function CashFlow() {
         emptyReport: emptyCashFlowReport,
     });
 
-    const { exporting, exportData } = useExport({
-        endpoint: '/api/reports/cash-flow/export',
-    });
-
     const totalInflow = report.reduce(
         (sum, item) => sum + (item.inflow || 0),
         0,
@@ -314,11 +309,11 @@ export default function CashFlow() {
                 <FinancialReportHeaderMeta fiscalYear={selectedFiscalYear} />
             }
             headerActions={
-                <FinancialReportExportButton
-                    exporting={exporting}
+                <FinancialReportExportActions
+                    report="cash-flow"
                     selectedYearId={selectedYearId}
+                    fiscalYearName={selectedFiscalYear?.name}
                     branchId={branchId}
-                    onExport={exportData}
                 />
             }
             preContent={

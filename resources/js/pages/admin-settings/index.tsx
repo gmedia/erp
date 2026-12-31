@@ -10,6 +10,10 @@ import {
     PersonalDataSettings,
     type PersonalDataSettingsData,
 } from '@/components/admin-settings/PersonalDataSettings';
+import {
+    SalesBackorderSettings,
+    type SalesBackorderSettingsData,
+} from '@/components/admin-settings/SalesBackorderSettings';
 import { ThemePresetPicker } from '@/components/admin-settings/theme-preset-picker';
 import { AsyncSelect } from '@/components/common/AsyncSelect';
 import { ChunkedFileInput } from '@/components/common/ChunkedFileInput';
@@ -129,6 +133,7 @@ interface SettingsData {
     assistant?: AssistantSettingsData;
     payment_reminder?: PaymentReminderSettingsData;
     personal_data?: PersonalDataSettingsData;
+    sales?: SalesBackorderSettingsData;
 }
 
 function getBreadcrumbs(t: (key: string) => string): BreadcrumbItem[] {
@@ -1821,6 +1826,12 @@ export default function AdminSettings() {
                 {currentGroup === 'personal_data' && (
                     <PersonalDataSettings
                         settings={data?.settings?.personal_data}
+                        onSaved={handleGeneralSettingsSaved}
+                    />
+                )}
+                {currentGroup === 'sales' && (
+                    <SalesBackorderSettings
+                        settings={data?.settings?.sales}
                         onSaved={handleGeneralSettingsSaved}
                     />
                 )}

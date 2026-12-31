@@ -12,6 +12,7 @@ use App\Services\StockReservationService;
 use App\Services\Tax\TaxCalculatorService;
 use App\Services\Tax\TaxRuleLookupService;
 use App\Support\Database\TransactionRetrier;
+use App\Support\SalesOrders\SalesBackorderSettings;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
@@ -98,7 +99,7 @@ class ConfirmSalesOrderAction
 
             $this->syncItemTaxLines($order);
 
-            $this->reservations->reserveForOrder($order, $confirmedBy);
+            $this->reservations->reserveForOrder($order, $confirmedBy, SalesBackorderSettings::enabled());
 
             $order->forceFill([
                 'status' => SalesOrder::STATUS_CONFIRMED,

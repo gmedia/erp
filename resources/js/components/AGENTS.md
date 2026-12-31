@@ -16,7 +16,7 @@ resources/js/components/
 ├── products/               # CRUD with filters: adds Filters
 ├── customer-invoices/      # transaction with items: adds ItemFormDialog, RowActions
 ├── reports/goods-receipt/  # report list: Columns, Filters, without module prefix
-├── reports/financial/      # financial statements: page shell, sections, export button
+├── reports/financial/      # financial statements: page shell, sections, Excel and PDF buttons
 └── *.tsx                   # app shell: sidebar, header, route guards, two-factor
 ```
 

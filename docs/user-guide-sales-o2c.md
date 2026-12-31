@@ -90,6 +90,31 @@ penawaran atau pesanan. Pilihan yang muncul hanya satuan milik produk itu. Satua
 - Penawaran dan pesanan menyimpan isi satuan saat disimpan. Mengubah isi di data produk tidak mengubah dokumen yang ada,
   termasuk draf yang disimpan ulang. Isi terbaru baru dipakai bila satuan atau harga barisnya ikut berubah.
 
+### Menerima pesanan melebihi stok
+
+Biasanya pesanan yang melebihi stok tersedia tidak bisa dikonfirmasi. Bila administrator menyalakan **Terima pesanan melebihi
+stok** di **Pengaturan Admin > Penjualan**, pesanan itu tetap bisa dikonfirmasi: stok yang ada dipesankan, sisanya dicatat
+sebagai kekurangan.
+
+Contoh dengan stok 10 dan pesanan 25:
+
+| Kejadian | Dipesankan | Kurang |
+|---|---|---|
+| Pesanan dikonfirmasi | 10 | 15 |
+| Barang masuk 8 | 18 | 7 |
+| Barang masuk 20 | 25 | 0 |
+
+Setelah itu masih ada 13 yang bisa dijual ke pelanggan lain.
+
+- Kekurangan tampil di detail pesanan, kolom **Kurang**, dalam satuan pesanan. Kolom ini hanya muncul bila ada yang kurang.
+- Kekurangan terisi otomatis saat stok tersedia lagi, misalnya dari penerimaan barang, retur, hasil produksi, transfer, atau
+  pesanan lain yang dibatalkan. Biasanya selesai dalam hitungan detik.
+- Pesanan yang paling lama dikonfirmasi diisi lebih dulu, untuk gudang dan perusahaan yang sama.
+- Anda bisa mengirim bagian yang sudah dipesankan lewat surat jalan. Surat jalan dan wave picking ditolak bila jumlahnya
+  mengambil barang yang sudah dipesankan untuk pesanan lain.
+- Kirim semua barang sebelum membuat faktur. Pesanan yang sudah ditagih sebagian tidak bisa dibuatkan surat jalan lagi.
+- Bila pengaturannya dimatikan, pesanan baru kembali ditolak, sedangkan kekurangan yang sudah ada tetap diisi.
+
 ### Unduh PDF dan cetak penawaran atau pesanan
 
 Buka detail penawaran atau pesanan lewat aksi **Lihat**, lalu klik **Unduh PDF** untuk menyimpan berkas, atau **Cetak** untuk membuka PDF di tab baru dan mencetaknya dari penampil PDF browser. Izinkan pop-up bila browser memblokirnya.

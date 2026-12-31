@@ -564,7 +564,7 @@ export function FinancialReportPageShell({
                                         </Select>
                                     </div>
                                     {headerActions ? (
-                                        <div className="flex shrink-0 items-center [&_button]:h-11 [&_button]:min-w-11 [&_button]:px-3">
+                                        <div className="flex shrink-0 items-center gap-2 [&_button]:h-11 [&_button]:min-w-11 [&_button]:px-3">
                                             {headerActions}
                                         </div>
                                     ) : null}
@@ -740,7 +740,7 @@ export function FinancialReportPageShell({
                     data-testid="financial-desktop-filter-bar"
                 >
                     <div className="flex min-w-0 flex-1 flex-wrap items-end gap-2">
-                        <div className="flex max-w-[220px] min-w-[140px] flex-1 flex-col gap-1">
+                        <div className="flex max-w-[220px] min-w-[120px] flex-1 flex-col gap-1">
                             <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
                                 {fiscalYearLabel}
                             </span>
@@ -761,7 +761,7 @@ export function FinancialReportPageShell({
                             </Select>
                         </div>
                         {onComparisonChange && (
-                            <div className="flex max-w-[220px] min-w-[140px] flex-1 flex-col gap-1">
+                            <div className="flex max-w-[220px] min-w-[120px] flex-1 flex-col gap-1">
                                 <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
                                     <LabelText
                                         label={{
@@ -803,7 +803,7 @@ export function FinancialReportPageShell({
                             </div>
                         )}
                         {onBranchChange && (
-                            <div className="flex max-w-[220px] min-w-[140px] flex-1 flex-col gap-1">
+                            <div className="flex max-w-[220px] min-w-[120px] flex-1 flex-col gap-1">
                                 <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
                                     <LabelText
                                         label={{
@@ -826,7 +826,7 @@ export function FinancialReportPageShell({
                             </div>
                         )}
                         {onDepartmentChange && (
-                            <div className="flex max-w-[220px] min-w-[140px] flex-1 flex-col gap-1">
+                            <div className="flex max-w-[220px] min-w-[120px] flex-1 flex-col gap-1">
                                 <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">
                                     <LabelText
                                         label={{

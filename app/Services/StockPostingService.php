@@ -27,6 +27,7 @@ use App\Models\StockTransfer;
 use App\Models\SubcontractOrder;
 use App\Models\SupplierReturn;
 use App\Models\Warehouse;
+use App\Services\Inventory\SalesBackorderFillQueue;
 use App\Services\Inventory\SalesLineStockQuantity;
 use App\Services\Wms\AllocateStockLotsService;
 use App\Services\Wms\BinAllocationService;
@@ -87,6 +88,8 @@ class StockPostingService
 
     private readonly SalesLineStockQuantity $salesQuantities;
 
+    private readonly SalesBackorderFillQueue $backorderFills;
+
     /**
      * Alokasi lot/serial (T2B-PR2, #998) bersifat aditif: produk `tracking_mode = none`
      * tidak menyentuh tabel lot/serial sama sekali. Alokasi bin (T5C1-PR3, #1311) juga aditif:
@@ -96,15 +99,20 @@ class StockPostingService
         ?AllocateStockLotsService $lotAllocator = null,
         ?BinAllocationService $binAllocator = null,
         ?SalesLineStockQuantity $salesQuantities = null,
+        ?SalesBackorderFillQueue $backorderFills = null,
     ) {
         $this->lotAllocator = $lotAllocator ?? app(AllocateStockLotsService::class);
         $this->binAllocator = $binAllocator ?? app(BinAllocationService::class);
         $this->salesQuantities = $salesQuantities ?? app(SalesLineStockQuantity::class);
+        $this->backorderFills = $backorderFills ?? app(SalesBackorderFillQueue::class);
     }
 
     /**
      * Rebuild the `balance_after` chain for one or more product+warehouse
      * scopes. Pass null to rebuild every scope.
+     *
+     * Semua dokumen stok melewati method ini setelah movement-nya tercatat, jadi pengisian kekurangan pesanan (#2261)
+     * diminta dari sini. Rebuild penuh hanya untuk pemeliharaan dan tidak memintanya.
      *
      * @param  array<int, array{0:int,1:int}>|null  $scopes
      */
@@ -135,6 +143,8 @@ class StockPostingService
             ->orderBy('id')
             ->get()
             ->groupBy(fn (StockMovement $movement): string => $movement->product_id . ':' . $movement->warehouse_id);
+
+        $stocked = [];
 
         foreach ($grouped as $movements) {
             // BCMath murni: kuantitas skala 2, rata-rata biaya dibawa skala 8 dan dibulatkan ke 2 saat disimpan.
@@ -195,6 +205,14 @@ class StockPostingService
 
                 $this->persistBalanceChain($movement, $balance, $averageCost);
             }
+
+            if (bccomp($balance, '0', 2) > 0) {
+                $stocked[] = [(int) $movements->first()->product_id, (int) $movements->first()->warehouse_id];
+            }
+        }
+
+        if ($scopes !== null) {
+            $this->backorderFills->afterCommit($stocked);
         }
     }
 
