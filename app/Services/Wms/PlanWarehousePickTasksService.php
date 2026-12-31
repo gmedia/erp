@@ -12,6 +12,7 @@ use App\Models\WarehouseBin;
 use App\Models\WarehousePickTask;
 use App\Models\WarehousePickTaskAllocation;
 use App\Models\WarehousePickWave;
+use App\Services\Inventory\SalesBackorderDeliveryGuard;
 use App\Services\Inventory\SalesLineStockQuantity;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -73,6 +74,7 @@ class PlanWarehousePickTasksService
 
     public function __construct(
         private readonly SalesLineStockQuantity $stockQuantities,
+        private readonly SalesBackorderDeliveryGuard $backorderGuard,
     ) {}
 
     /**
@@ -104,6 +106,7 @@ class PlanWarehousePickTasksService
         }
 
         $allocations = [];
+        $requested = [];
 
         foreach ($orders as $order) {
             foreach ($order->items as $item) {
@@ -112,6 +115,8 @@ class PlanWarehousePickTasksService
                 if (bccomp($remaining, self::ZERO, self::SCALE) <= 0) {
                     continue;
                 }
+
+                $requested[$item->sales_order_item_id] = bcadd($requested[$item->sales_order_item_id] ?? '0', $remaining, self::SCALE);
 
                 foreach ($this->allocateItem($wave, $item, $bins, $remaining) as $row) {
                     $allocations[] = $row;
@@ -122,6 +127,10 @@ class PlanWarehousePickTasksService
         if ($allocations === []) {
             throw ApiErrorException::translated(422, 'wms.pick_wave_empty', 'wms_api.pick_wave_empty');
         }
+
+        // Pesanan yang kurang tidak boleh diambilkan barang milik pesanan lain: pengirimannya akan ditolak (#2261), dan
+        // stok yang terkomit di wave ini membuat wave pesanan pemiliknya gagal.
+        $this->backorderGuard->assertDeliverable($requested, (int) $wave->warehouse_id);
 
         usort($allocations, fn (array $left, array $right): int => [
             $left['pick_sequence'],

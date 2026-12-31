@@ -120,6 +120,24 @@ class StockReservation extends Model
     }
 
     /**
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
+    public function scopeUnexpired(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $inner) => $inner->whereNull('expires_at')->orWhere('expires_at', '>', Carbon::now()));
+    }
+
+    /**
+     * Reservasi yang sudah lewat batas waktunya, baik sudah ditandai `expired` maupun belum.
+     */
+    public function hasLapsed(): bool
+    {
+        return $this->status === self::STATUS_EXPIRED
+            || ($this->expires_at !== null && $this->expires_at->lessThanOrEqualTo(Carbon::now()));
+    }
+
+    /**
      * @return BelongsTo<Company, $this>
      */
     public function company(): BelongsTo

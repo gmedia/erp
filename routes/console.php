@@ -10,6 +10,7 @@ use App\Actions\Uploads\CleanupChunkedUploadsAction;
 use App\Actions\VehicleLoans\CleanupVehicleLoansAction;
 use App\Actions\VehicleLoans\NotifyOverdueVehicleLoansAction;
 use App\Console\Commands\CleanupSocialLoginTickets;
+use App\Console\Commands\FillSalesBackordersCommand;
 use App\Console\Commands\PruneApiKeyUsageLogsCommand;
 use App\Console\Commands\PruneExpiredFieldSalesVisitsCommand;
 use App\Console\Commands\PruneStaleDeviceTokens;
@@ -75,6 +76,12 @@ Schedule::command(SendPaymentRemindersCommand::class)
     ->dailyAt('01:00')
     ->withoutOverlapping()
     ->name('send-payment-reminders');
+
+// Kekurangan pesanan (#2261) biasanya terisi lewat antrean begitu stok masuk; ini hanya mengisi yang terlewat.
+Schedule::command(FillSalesBackordersCommand::class)
+    ->everyFifteenMinutes()
+    ->withoutOverlapping()
+    ->name('fill-sales-backorders');
 
 Schedule::command(CleanupSocialLoginTickets::class)
     ->everyFiveMinutes()

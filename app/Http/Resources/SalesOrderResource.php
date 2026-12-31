@@ -3,6 +3,8 @@
 namespace App\Http\Resources;
 
 use App\Models\SalesOrder;
+use App\Models\SalesOrderItem;
+use App\Services\Inventory\SalesOrderShortageReader;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -94,6 +96,7 @@ class SalesOrderResource extends JsonResource
                     'unit' => $this->simple($item->unit?->only(['id', 'name'])),
                     'unit_label' => $item->unit?->name,
                     'tax_group' => $this->simple($item->taxGroup?->only(['id', 'ulid', 'code', 'name'])),
+                    ...$this->shortage($order, $item),
                 ])->values()->all()
                 : null,
             'billing_milestones' => $order->relationLoaded('billingMilestones')
@@ -114,6 +117,27 @@ class SalesOrderResource extends JsonResource
                 : null,
             'created_at' => $order->created_at?->toIso8601String(),
             'updated_at' => $order->updated_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * Kekurangan stok baris (#2261): `shortage_quantity` dalam satuan dokumen, `shortage_stock_quantity` dalam satuan stok.
+     * Null bila reservasinya tidak dimuat.
+     *
+     * @return array{shortage_quantity: string|null, shortage_stock_quantity: string|null}
+     */
+    private function shortage(SalesOrder $order, SalesOrderItem $item): array
+    {
+        if (! $order->relationLoaded('stockReservations')) {
+            return ['shortage_quantity' => null, 'shortage_stock_quantity' => null];
+        }
+
+        $reader = app(SalesOrderShortageReader::class);
+        $shortage = $reader->forItem($order->status, $item, $order->stockReservations->where('sales_order_item_id', $item->id), $order->default_warehouse_id);
+
+        return [
+            'shortage_quantity' => $reader->inDocumentUnit($item, $shortage),
+            'shortage_stock_quantity' => $shortage,
         ];
     }
 

@@ -42,7 +42,12 @@ export interface SalesOrderItem {
     tax_amount: string;
     line_total: string;
     sort_order: number;
+    /** Belum tertutup stok, dalam satuan dokumen. Null bila tidak dihitung. */
+    shortage_quantity?: string | null;
+    /** Sama, dalam satuan stok produk. */
+    shortage_stock_quantity?: string | null;
     product?: SimpleEntity | null;
+    unit_label?: string | null;
     tax_group?: (SimpleEntity & { ulid?: string; code?: string }) | null;
 }
 
