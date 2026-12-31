@@ -170,7 +170,7 @@ class StockReservationService
             foreach ($items as $item) {
                 $reservations = StockReservation::query()->where('sales_order_item_id', $item->id)->orderBy('id')->lockForUpdate()->get();
                 $quantity = $this->smaller(
-                    $this->shortages->forItem($order->status, $item, $reservations),
+                    $this->shortages->forItem($order->status, $item, $reservations, $order->default_warehouse_id),
                     bcsub($available, $filled, self::SCALE),
                 );
 

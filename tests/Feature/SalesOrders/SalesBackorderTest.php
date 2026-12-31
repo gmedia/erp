@@ -415,6 +415,83 @@ test('pengiriman tidak bisa mengambil stok yang dipesan pesanan lain', function 
     expect(backorderState($short))->toBe([['4.00', '4.00']]);
 });
 
+test('guard menolak pengiriman lintas gudang yang mengambil stok dipesan pesanan lain walau shortage baris nol', function () {
+    $world = backorderWorld('10');
+    $other = Warehouse::factory()->create(['branch_id' => $world['warehouse']->branch_id]);
+    backorderReceive($world, '10', $other);
+
+    $holderW1 = backorderConfirmed($world, ['10']);
+    $holderW2 = backorderConfirmed($world, ['10'], ['warehouse_id' => $other->id]);
+    expect(backorderState($holderW1))->toBe([['10.00', '0.00']])
+        ->and(backorderAtp($world))->toBe('0.00')
+        ->and(backorderAtp($world, $other))->toBe('0.00');
+
+    backorderDispatch($world, $holderW1, '10', $other)
+        ->assertUnprocessable()
+        ->assertJsonPath('error_code', 'sales_backorder.delivery_exceeds_available');
+    DeliveryOrder::query()->where('status', DeliveryOrder::STATUS_DRAFT)->update(['status' => DeliveryOrder::STATUS_CANCELLED]);
+
+    backorderDispatch($world, $holderW1, '10')->assertOk();
+    backorderDispatch($world, $holderW2, '10', $other)->assertOk();
+});
+
+test('guard menolak pengiriman dari reservasi kedaluwarsa yang stoknya sudah dipegang pesanan lain', function () {
+    $world = backorderWorld('10');
+    $holder = backorderConfirmed($world, ['10']);
+
+    StockReservation::query()->where('sales_order_id', $holder->id)->update(['expires_at' => Carbon::now()->subMinute()]);
+    expect(app(StockReservationService::class)->expireStale())->toBe(1);
+
+    $lapsed = StockReservation::query()->where('sales_order_id', $holder->id)->firstOrFail();
+    expect($lapsed->status)->toBe(StockReservation::STATUS_EXPIRED)
+        ->and((string) $lapsed->released_qty)->toBe('0.00')
+        ->and(backorderState($holder)[0][1])->toBe('0.00');
+
+    $taker = backorderConfirmed($world, ['10']);
+    expect(backorderAtp($world))->toBe('0.00');
+
+    backorderDispatch($world, $holder, '10')
+        ->assertUnprocessable()
+        ->assertJsonPath('error_code', 'sales_backorder.delivery_exceeds_available');
+    DeliveryOrder::query()->where('status', DeliveryOrder::STATUS_DRAFT)->update(['status' => DeliveryOrder::STATUS_CANCELLED]);
+
+    backorderDispatch($world, $taker, '10')->assertOk();
+});
+
+test('trigger afterCommit, sapuan, dan guard tidak menjalankan openLines tanpa kandidat backorder terbuka', function () {
+    Setting::set('sales_backorder_enabled', false);
+    $world = backorderWorld('10');
+    $draft = backorderDraft($world, ['4']);
+
+    $openLineQueries = 0;
+    DB::listen(function ($query) use (&$openLineQueries): void {
+        if (str_contains($query->sql, 'lapsed') && str_contains($query->sql, 'shortage')) {
+            $openLineQueries++;
+        }
+    });
+
+    // Backorder mati dan tidak ada pesanan terbuka: penerimaan stok, sapuan, dan pelepasan reservasi tidak boleh join berat.
+    backorderReceive($world, '5');
+    artisan('sales-backorders:fill')->assertSuccessful();
+    postJson("/api/sales-orders/{$draft->ulid}/confirm")->assertOk();
+    postJson("/api/sales-orders/{$draft->ulid}/cancel")->assertOk();
+    expect($openLineQueries)->toBe(0);
+
+    // Guard ikut berjalan pada dispatch penuh pesanan tanpa kekurangan, tetap tanpa openLines.
+    $full = backorderDraft($world, ['5']);
+    postJson("/api/sales-orders/{$full->ulid}/confirm")->assertOk();
+    backorderDispatch($world, $full->refresh(), '5')->assertOk();
+    expect($openLineQueries)->toBe(0);
+
+    // Kontrol positif: begitu ada kekurangan terbuka, stok masuk memang memicu openLines.
+    Setting::set('sales_backorder_enabled', true);
+    $backorder = backorderConfirmed($world, ['50']);
+    $openLineQueries = 0;
+    backorderReceive($world, '5');
+    expect($openLineQueries)->toBeGreaterThan(0)
+        ->and(backorderState($backorder))->toBe([['15.00', '35.00']]);
+});
+
 test('barang yang dikirim dari gudang lain tidak dihitung kurang', function () {
     $world = backorderWorld();
     $other = Warehouse::factory()->create(['branch_id' => $world['warehouse']->branch_id]);
@@ -496,6 +573,8 @@ test('rumus SQL dan PHP selalu memberi kekurangan yang sama', function (array $l
     'terkirim di atas reservasi' => [['quantity' => '7', 'delivered_quantity' => '5'], ['reserved_qty' => '3', 'fulfilled_qty' => '3', 'status' => 'fulfilled'], '2.00'],
     'isi pecahan dibulatkan' => [['quantity' => '0.33', 'conversion_factor' => '2.5'], ['reserved_qty' => '0.5'], '0.33'],
     'terisi penuh' => [['quantity' => '7'], ['reserved_qty' => '7'], '0.00'],
+    'reservasi berstatus kedaluwarsa tidak dihitung' => [['quantity' => '7'], ['reserved_qty' => '7', 'status' => 'expired'], '0.00'],
+    'reservasi lewat waktu walau belum ditandai' => [['quantity' => '7'], ['reserved_qty' => '7', 'expires_at' => '2026-01-01 00:00:00'], '0.00'],
 ]);
 
 test('kekurangan hanya diisi untuk perusahaan dan gudang yang sama', function () {

@@ -133,7 +133,7 @@ class SalesOrderResource extends JsonResource
         }
 
         $reader = app(SalesOrderShortageReader::class);
-        $shortage = $reader->forItem($order->status, $item, $order->stockReservations->where('sales_order_item_id', $item->id));
+        $shortage = $reader->forItem($order->status, $item, $order->stockReservations->where('sales_order_item_id', $item->id), $order->default_warehouse_id);
 
         return [
             'shortage_quantity' => $reader->inDocumentUnit($item, $shortage),

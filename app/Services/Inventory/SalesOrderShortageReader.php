@@ -9,6 +9,7 @@ use App\Models\SalesOrderItem;
 use App\Models\StockReservation;
 use App\Services\Manufacturing\MrpDemandReader;
 use App\Support\Accounting\BcMath;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -33,20 +34,44 @@ class SalesOrderShortageReader
     public function __construct(private readonly CompanyScopeResolver $companies) {}
 
     /**
+     * Hanya reservasi aktif dan belum kedaluwarsa di gudang baris ini yang dihitung. Baris yang punya reservasi
+     * kedaluwarsa tidak masuk `openLines`, jadi kekurangannya juga nol di sini.
+     *
      * @param  iterable<int, StockReservation>  $reservations  seluruh reservasi milik baris ini
      */
-    public function forItem(string $orderStatus, SalesOrderItem $item, iterable $reservations): string
+    public function forItem(string $orderStatus, SalesOrderItem $item, iterable $reservations, ?int $defaultWarehouseId = null): string
     {
         if (! in_array($orderStatus, self::OPEN_STATUSES, true) || $item->product_id === null || ! $item->isStockable()) {
             return '0.00';
         }
 
+        $warehouseId = $item->warehouse_id ?? $defaultWarehouseId ?? $item->salesOrder->default_warehouse_id;
+
+        if ($warehouseId === null || (int) $warehouseId <= 0) {
+            return '0.00';
+        }
+
+        $warehouseId = (int) $warehouseId;
         $reserved = '0.00';
         $fulfilled = '0.00';
+        $lapsed = false;
 
         foreach ($reservations as $reservation) {
+            if ($reservation->hasLapsed()) {
+                $lapsed = true;
+            }
+
+            if (! in_array($reservation->status, StockReservation::HOLDING_STATUSES, true)
+                || (int) $reservation->warehouse_id !== $warehouseId) {
+                continue;
+            }
+
             $reserved = bcadd($reserved, bcsub((string) $reservation->reserved_qty, (string) $reservation->released_qty, self::SCALE), self::SCALE);
             $fulfilled = bcadd($fulfilled, (string) $reservation->fulfilled_qty, self::SCALE);
+        }
+
+        if ($lapsed) {
+            return '0.00';
         }
 
         $unreservedDelivery = $this->notNegative(bcsub($item->toStockQuantity((string) $item->delivered_quantity), $fulfilled, self::SCALE));
@@ -88,7 +113,8 @@ class SalesOrderShortageReader
 
         $warehouse = 'COALESCE(soi.warehouse_id, so.default_warehouse_id)';
         $factor = '(CASE WHEN soi.conversion_factor > 0 THEN soi.conversion_factor ELSE 1 END)';
-        $reservations = 'FROM stock_reservations r WHERE r.sales_order_item_id = soi.id';
+        $statuses = "'" . implode("', '", StockReservation::HOLDING_STATUSES) . "'";
+        $reservations = "FROM stock_reservations r WHERE r.sales_order_item_id = soi.id AND r.status IN ({$statuses}) AND r.warehouse_id = {$warehouse}";
         $shortage = "ROUND(soi.quantity * {$factor}, 2)"
             . " - (SELECT COALESCE(SUM(r.reserved_qty - r.released_qty), 0) {$reservations})"
             . " - GREATEST(ROUND(soi.delivered_quantity * {$factor}, 2) - (SELECT COALESCE(SUM(r.fulfilled_qty), 0) {$reservations}), 0)";
@@ -103,13 +129,9 @@ class SalesOrderShortageReader
             ->where('soi.item_type', SalesOrderItem::ITEM_TYPE_STOCKABLE)
             ->where('p.type', '!=', 'service')
             ->whereRaw('COALESCE(so.company_id, ?) = COALESCE(w.company_id, b.company_id, ?)', [$defaultCompanyId, $defaultCompanyId])
-            ->when($pairs !== null, fn ($query) => $query
-                ->whereIn('soi.product_id', array_values(array_unique(array_column($pairs ?? [], 0))))
-                ->where(function ($inner) use ($pairs, $warehouse): void {
-                    foreach ($pairs ?? [] as [$productId, $warehouseId]) {
-                        $inner->orWhereRaw("(soi.product_id = ? AND {$warehouse} = ?)", [$productId, $warehouseId]);
-                    }
-                }))
+            ->when($pairs !== null, function (QueryBuilder $query) use ($pairs): void {
+                $this->scopeCandidatePairs($query, $pairs ?? []);
+            })
             ->whereNotExists(fn ($query) => $query
                 ->selectRaw('1')
                 ->from('stock_reservations as lapsed')
@@ -133,16 +155,71 @@ class SalesOrderShortageReader
     }
 
     /**
+     * Pemeriksaan murah sebelum `openLines`: satu baris kandidat terbuka sudah cukup, tanpa subquery maupun sort.
+     *
+     * @param  list<array{0: int, 1: int}>|null  $pairs  [product_id, warehouse_id]; null = semua
+     */
+    public function hasOpenCandidates(?array $pairs): bool
+    {
+        if ($pairs === []) {
+            return false;
+        }
+
+        $query = DB::table('sales_order_items as soi')
+            ->join('sales_orders as so', 'so.id', '=', 'soi.sales_order_id')
+            ->whereIn('so.status', self::OPEN_STATUSES)
+            ->where('soi.item_type', SalesOrderItem::ITEM_TYPE_STOCKABLE);
+
+        if ($pairs !== null) {
+            $this->scopeCandidatePairs($query, $pairs);
+        }
+
+        return $query->first(['soi.id']) !== null;
+    }
+
+    /**
      * @param  list<array{0: int, 1: int}>|null  $pairs
      * @return list<array{0: int, 1: int}>
      */
     public function waitingPairs(?array $pairs = null): array
     {
+        if (! $this->hasOpenCandidates($pairs)) {
+            return [];
+        }
+
         return $this->openLines($pairs)
             ->map(fn (array $line): array => [$line['product_id'], $line['warehouse_id']])
             ->unique(fn (array $pair): string => $pair[0] . ':' . $pair[1])
             ->values()
             ->all();
+    }
+
+    /**
+     * Saring ke pasangan persis (produk, gudang) tanpa `COALESCE` di sisi kolom agar indeks tetap terpakai.
+     *
+     * @param  list<array{0: int, 1: int}>  $pairs
+     */
+    private function scopeCandidatePairs(QueryBuilder $query, array $pairs): void
+    {
+        $unique = [];
+
+        foreach ($pairs as [$productId, $warehouseId]) {
+            $unique[((int) $productId) . ':' . ((int) $warehouseId)] = [(int) $productId, (int) $warehouseId];
+        }
+
+        $query->where(function (QueryBuilder $inner) use ($unique): void {
+            foreach ($unique as [$productId, $warehouseId]) {
+                $inner->orWhere(function (QueryBuilder $pair) use ($productId, $warehouseId): void {
+                    $pair->where('soi.product_id', $productId)
+                        ->where(function (QueryBuilder $warehouse) use ($warehouseId): void {
+                            $warehouse->where('soi.warehouse_id', $warehouseId)
+                                ->orWhere(fn (QueryBuilder $fallback) => $fallback
+                                    ->whereNull('soi.warehouse_id')
+                                    ->where('so.default_warehouse_id', $warehouseId));
+                        });
+                });
+            }
+        });
     }
 
     private function notNegative(string $value): string
