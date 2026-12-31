@@ -25,6 +25,25 @@ interface UseDocumentPdfOptions {
 // Tab pratinjau butuh waktu untuk memuat blob sebelum URL-nya boleh dicabut.
 const PREVIEW_URL_LIFETIME_MS = 60_000;
 
+/**
+ * Mengunduh satu PDF lewat request terautentikasi; pesan gagal dari server tetap tampil.
+ *
+ * `networkMode: 'always'`: saat offline request langsung gagal, bukan ditahan.
+ */
+export function usePdfDownload(
+    fetchPdf: () => Promise<Blob>,
+    filename: string,
+) {
+    const { t } = useTranslation();
+
+    return useMutation<void, Error, void>({
+        networkMode: 'always',
+        mutationFn: async () => downloadBlob(await fetchPdf(), filename),
+        onError: (error) =>
+            handleBlobApiError(error, t('document_pdf.ui.download_failed')),
+    });
+}
+
 export function useDocumentPdf({
     resource,
     ulid,
@@ -33,24 +52,16 @@ export function useDocumentPdf({
 }: Readonly<UseDocumentPdfOptions>) {
     const { t } = useTranslation();
 
-    // `networkMode: 'always'`: saat offline request langsung gagal, bukan ditahan
-    // sambil membiarkan tab pratinjau kosong.
-    const download = useMutation<void, Error, void>({
-        networkMode: 'always',
-        mutationFn: async () => {
-            const response = await axios.get<Blob>(endpoint, {
-                responseType: 'blob',
-            });
-            const basename = documentNumber
-                ? documentNumber.replace(/[^\w.-]/g, '-')
-                : `${resource}-${ulid}`;
+    const basename = documentNumber
+        ? documentNumber.replace(/[^\w.-]/g, '-')
+        : `${resource}-${ulid}`;
+    const download = usePdfDownload(
+        async () =>
+            (await axios.get<Blob>(endpoint, { responseType: 'blob' })).data,
+        `${basename}.pdf`,
+    );
 
-            downloadBlob(response.data, `${basename}.pdf`);
-        },
-        onError: (error) =>
-            handleBlobApiError(error, t('document_pdf.ui.download_failed')),
-    });
-
+    // `networkMode: 'always'`: tab pratinjau tidak dibiarkan kosong saat offline.
     const preview = useMutation<void, Error, Window>({
         networkMode: 'always',
         mutationFn: async (tab) => {

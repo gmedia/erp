@@ -87,18 +87,21 @@ test.describe('Income Statement Report', () => {
             const exportBox = await bar
                 .getByRole('button', { name: /^Export$/i })
                 .boundingBox();
+            const pdfBox = await bar
+                .getByRole('button', { name: 'Download PDF' })
+                .boundingBox();
             expect(headingBox).not.toBeNull();
             expect(barBox).not.toBeNull();
             expect(exportBox).not.toBeNull();
+            expect(pdfBox).not.toBeNull();
 
             expect(barBox!.y).toBeGreaterThanOrEqual(
                 headingBox!.y + headingBox!.height,
             );
             expect(
-                Math.abs(
-                    exportBox!.x + exportBox!.width - barBox!.x - barBox!.width,
-                ),
+                Math.abs(pdfBox!.x + pdfBox!.width - barBox!.x - barBox!.width),
             ).toBeLessThanOrEqual(1);
+            expect(Math.abs(pdfBox!.y - exportBox!.y)).toBeLessThanOrEqual(1);
 
             for (const filter of await bar.getByRole('combobox').all()) {
                 const box = await filter.boundingBox();

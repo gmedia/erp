@@ -21,7 +21,7 @@ uses(RefreshDatabase::class)->group('permissions');
 function pprsOpenWriteRoutes(array $names): array
 {
     return collect(RouteFacade::getRoutes()->getRoutes())
-        ->reject(fn (Route $route): bool => in_array('GET', $route->methods(), true) || Str::endsWith($route->uri(), 'export'))
+        ->reject(fn (Route $route): bool => in_array('GET', $route->methods(), true) || Str::endsWith($route->uri(), ['export', 'export/pdf']))
         ->filter(function (Route $route) use ($names): bool {
             $middleware = collect($route->gatherMiddleware())->filter(fn (mixed $name): bool => is_string($name));
             $all = $middleware->filter(fn (string $name): bool => Str::startsWith($name, 'permission:'))

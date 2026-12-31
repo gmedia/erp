@@ -1,6 +1,6 @@
 import { PageBanner } from '@/components/common/PageBanner';
 import { ComputedSectionsCard } from '@/components/reports/financial/ComputedSectionsCard';
-import { FinancialReportExportButton } from '@/components/reports/financial/FinancialReportExportButton';
+import { FinancialReportExportActions } from '@/components/reports/financial/FinancialReportExportActions';
 import {
     FinancialReportHeaderMeta,
     FinancialReportPageShell,
@@ -19,7 +19,6 @@ import {
 } from '@/components/reports/financial/FinancialSummaryCard';
 import { Separator } from '@/components/ui/separator';
 import { useTranslation } from '@/contexts/i18n-context';
-import { useExport } from '@/hooks/useExport';
 import { formatCurrency } from '@/lib/utils';
 
 interface BalanceSheetResponse {
@@ -78,10 +77,6 @@ export default function BalanceSheet() {
         emptyReport: emptyBalanceSheetReport,
     });
 
-    const { exporting, exportData } = useExport({
-        endpoint: '/api/reports/balance-sheet/export',
-    });
-
     const totalAssets = report.totals?.assets || 0;
     const totalLiabilitiesAndEquity =
         (report.totals?.liabilities || 0) + (report.totals?.equity || 0);
@@ -125,12 +120,12 @@ export default function BalanceSheet() {
                 </FinancialReportHeaderMeta>
             }
             headerActions={
-                <FinancialReportExportButton
-                    exporting={exporting}
+                <FinancialReportExportActions
+                    report="balance-sheet"
                     selectedYearId={selectedYearId}
+                    fiscalYearName={selectedFiscalYear?.name}
                     comparisonYearId={comparisonYearId}
                     branchId={branchId}
-                    onExport={exportData}
                 />
             }
         >

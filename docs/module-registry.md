@@ -782,7 +782,9 @@ Semua modul simple CRUD memiliki konfigurasi E2E yang identik kecuali nama:
   view_type: page
   note: "Financial report: Income Statement (P&L). Uses FinancialReportPageShell."
   tests:
+    - tests/Feature/Reports/FinancialReportPdfTest.php
     - tests/e2e/income-statement-report/income-statement-report.spec.ts
+    - tests/e2e/income-statement-report/financial-report-pdf.spec.ts
 
 - slug: profit-loss-by-department
   route: /reports/profit-loss-by-department
