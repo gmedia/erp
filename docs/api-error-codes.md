@@ -79,14 +79,14 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `company.has_warehouse_locations` | 422 | `DELETE /api/companies/{company}` | This company still has warehouse zones, racks, or bins and cannot be deleted. |
 | `company.logo_upload_failed` | 422 | `POST/PUT /api/companies` | Failed to store the company logo. Please upload it again. |
 | `company.signature_upload_failed` | 422 | `POST/PUT /api/companies` | Failed to store the signature image. Please upload it again. |
-| `api_key.invalid` | 401 | `/api/external/v1/*` | The API key is missing or invalid. |
-| `api_key.revoked` | 401 | `/api/external/v1/*` | This API key has been revoked. |
-| `api_key.expired` | 401 | `/api/external/v1/*` | This API key has expired. |
-| `api_key.company_inactive` | 401 | `/api/external/v1/*` | The company for this API key is not active. |
-| `api_key.ip_not_allowed` | 403 | `/api/external/v1/*` (di luar `allowed_ips` CIDR) | Requests from this IP address are not allowed for this API key. |
-| `api_key.insufficient_scope` | 403 | `/api/external/v1/*` | This API key does not have the scope required for this endpoint. |
-| `api_key.rate_limited` | 429 | `/api/external/v1/*` (limiter per-key; header `Retry-After`) | Rate limit exceeded for this API key. Retry later. |
-| `api_key.method_not_allowed` | 405 | `/api/external/v1/*` (scope `*:read` dengan method selain GET/HEAD; header `Allow`) | This API key can only be used with read-only methods (GET, HEAD). |
+| `api_key.invalid` | 401 | `/api/external/v1/*`, `POST /api/mcp` | The API key is missing or invalid. |
+| `api_key.revoked` | 401 | `/api/external/v1/*`, `POST /api/mcp` | This API key has been revoked. |
+| `api_key.expired` | 401 | `/api/external/v1/*`, `POST /api/mcp` | This API key has expired. |
+| `api_key.company_inactive` | 401 | `/api/external/v1/*`, `POST /api/mcp` | The company for this API key is not active. |
+| `api_key.ip_not_allowed` | 403 | `/api/external/v1/*`, `POST /api/mcp` (di luar `allowed_ips` CIDR) | Requests from this IP address are not allowed for this API key. |
+| `api_key.insufficient_scope` | 403 | `/api/external/v1/*`, `POST /api/mcp` | This API key does not have the scope required for this endpoint. |
+| `api_key.rate_limited` | 429 | `/api/external/v1/*`, `POST /api/mcp` (limiter per-key; header `Retry-After`) | Rate limit exceeded for this API key. Retry later. |
+| `api_key.method_not_allowed` | 405 | `/api/external/v1/*` (GET/HEAD) dan `POST /api/mcp` (POST saja); header `Allow` | This API key can only be used with read-only methods (GET, HEAD). |
 | `api_key.already_revoked` | 422 | `POST /api/api-keys/{apiKey}/revoke`, `.../rotate` | This API key has already been revoked. |
 | `webhook.url_invalid` | 422 | `POST/PUT /api/webhooks` | The webhook URL is not valid. |
 | `webhook.url_scheme_not_allowed` | 422 | `POST/PUT /api/webhooks`; pengiriman | The webhook URL must use https. |
@@ -1099,3 +1099,21 @@ Kunci pesan ada di `lang/{en,id}/personal_data_incidents.json` (`personal_data_i
 | `sales_promotion.min_subtotal_not_met` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | The subtotal does not meet the minimum requirement for this sales promotion. |
 
 Evaluasi promosi (`POST /api/sales-promotions/evaluate`) mengembalikan alasan penolakan pada `data.rejected[].reason` dengan nilai `inactive`, `not_started`, `expired`, `branch_mismatch`, `max_total_uses_reached`, `customer_required`, `max_uses_per_customer_reached`, `coupon_required`, `coupon_invalid`, `coupon_inactive`, `coupon_expired`, `coupon_usage_limit_reached`, `no_eligible_items`, `min_subtotal_not_met`, `no_discount`, `not_selected`, atau `subtotal_exhausted` (bukan error HTTP). Kunci pesan ada di `lang/{en,id}/sales_promotions.json`.
+
+## Blanket Purchase Agreements (#2304)
+
+Berlaku untuk `/api/blanket-agreements` dan aksi `activate`, `release`, `close`. Record perusahaan lain ditolak 403 `company.scope_forbidden` sebelum validasi; record cabang lain 404.
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `blanket_agreement.not_draft` | 422 | `PUT`/`DELETE /api/blanket-agreements/{blanketAgreement}` | Only draft blanket agreements can be modified or deleted. |
+| `blanket_agreement.invalid_status` | 422 | `POST .../activate`, `POST .../release`, `POST .../close` | This action is not allowed for the current blanket agreement status. |
+| `blanket_agreement.no_items` | 422 | `POST /api/blanket-agreements/{blanketAgreement}/activate` | A blanket agreement must have at least one item before it can be activated. |
+| `blanket_agreement.invalid_period` | 422 | `POST /api/blanket-agreements/{blanketAgreement}/activate` (juga validasi `end_date`) | The agreement end date must be on or after the start date. |
+| `blanket_agreement.release_outside_period` | 422 | `POST /api/blanket-agreements/{blanketAgreement}/release` | The release date must be within the agreement start and end dates. |
+| `blanket_agreement.release_exceeds_item_qty` | 422 | `POST /api/blanket-agreements/{blanketAgreement}/release` | The release quantity exceeds the remaining contracted quantity. |
+| `blanket_agreement.release_exceeds_max_amount` | 422 | `POST /api/blanket-agreements/{blanketAgreement}/release` | The release total exceeds the remaining agreement max amount. |
+| `blanket_agreement.item_not_found` | 422 | `POST /api/blanket-agreements/{blanketAgreement}/release` | The selected agreement item was not found on this blanket agreement. |
+| `blanket_agreement.invalid_quantity` | 422 | `POST /api/blanket-agreements/{blanketAgreement}/release` | The release quantity must be greater than zero. |
+
+Kunci pesan ada di `lang/{en,id}/blanket_agreements.json`.

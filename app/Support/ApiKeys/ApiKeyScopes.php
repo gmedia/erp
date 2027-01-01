@@ -21,6 +21,8 @@ final class ApiKeyScopes
 
     public const PROJECTS_READ = 'projects:read';
 
+    public const MCP_READ = 'mcp:read';
+
     /**
      * @var list<string>
      */
@@ -32,6 +34,7 @@ final class ApiKeyScopes
         self::SUBSCRIPTIONS_READ,
         self::MANUFACTURING_READ,
         self::PROJECTS_READ,
+        self::MCP_READ,
     ];
 
     /**
