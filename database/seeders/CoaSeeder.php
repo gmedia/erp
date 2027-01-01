@@ -17,8 +17,10 @@ class CoaSeeder extends Seeder
      */
     public function run(): void
     {
+        $currentYear = (int) now()->year;
+
         // ==========================================
-        // 2025 Data (Tahun Lalu - dibuat open, ditutup DemoPeriodClosingSeeder)
+        // 2025 Data (Tahun historis awal - dibuat open untuk OPEN-CAP-2025, ditutup DemoPeriodClosingSeeder)
         // ==========================================
         // FY tahun lalu dibuat open agar transaksi demo bisa diposting lewat validasi
         // yang ada. Penutupannya dilakukan sekali di akhir seed oleh alur penutupan periode
@@ -34,9 +36,8 @@ class CoaSeeder extends Seeder
             ],
         );
 
-        // COA tahun lalu dibuat active (#571): posting demo tahun lalu memakai resolver
-        // yang sama dengan produksi. Diarsipkan sekali oleh DemoPeriodClosingSeeder setelah
-        // seluruh transaksinya tercatat, sehingga siklus hidup COA tetap tunggal.
+        // COA 2025 dibuat active untuk posting opening capital 2025-01-01, lalu diarsipkan
+        // bila jendela demo sudah melewati tahun berikutnya (atau oleh DemoPeriodClosingSeeder).
         $coaVersion2025 = CoaVersion::firstOrCreate(
             ['name' => 'COA 2025 Standard'],
             [
@@ -51,7 +52,7 @@ class CoaSeeder extends Seeder
         }
 
         // ==========================================
-        // 2026 Data (Tahun Berjalan - Active)
+        // 2026 Data
         // ==========================================
         $fiscalYear2026 = FiscalYear::firstOrCreate(
             ['name' => '2026'],
@@ -78,57 +79,7 @@ class CoaSeeder extends Seeder
             $this->seedAccountsRecursive($accounts2026, $coaVersion2026->id);
         }
 
-        // Akun laba/rugi pelepasan aset (#442). Ditambahkan idempoten agar
-        // COA yang sudah ada ikut memperoleh akun ini tanpa diseed ulang.
-        $this->ensureAssetDisposalAccounts($coaVersion2026->id);
-
-        // Akun persediaan dalam perjalanan (#495), idempoten seperti akun pelepasan.
-        $this->ensureInventoryInTransitAccount($coaVersion2026->id);
-
-        // Akun selisih kurs (T2A-PR4, #1020). Setting FX hanya diisi bila masih kosong.
-        $this->ensureFxGainLossAccounts($coaVersion2026->id);
-
-        // Akun payroll (T3A-PR1, #1035). Setting payroll hanya diisi bila masih kosong.
-        $this->ensurePayrollAccounts($coaVersion2026->id);
-
-        // Akun Treasury: uang muka karyawan (11350) dan utang klaim beban (21250) (T3B-PR1, #1036).
-        $this->ensureTreasuryAccounts($coaVersion2026->id);
-
-        // Akun Proyek: 11410 (contract asset), 41300 (pendapatan), 51300 (biaya langsung) (T4C-PR1, #1073).
-        $this->ensureProjectAccounts($coaVersion2026->id);
-
-        // Akun langganan berulang: pendapatan (41200) dan pendapatan diterima di muka (21310) (T4A-PR1, #1075).
-        $this->ensureSubscriptionAccounts($coaVersion2026->id);
-
-        // Akun pajak PPN/PPh 23 untuk TaxRuleSeeder (#1159).
-        $this->ensureTaxAccounts($coaVersion2026->id);
-
-        // Akun konsolidasi & antar perusahaan (T4D-PR1, #1069). Setting GL hanya diisi bila masih kosong.
-        $this->ensureConsolidationAccounts($coaVersion2026->id);
-
-        // Akun Manufaktur: WIP (11320), overhead dibebankan (51100), selisih biaya produksi (51200) (T4B-PR1, #1071).
-        $this->ensureManufacturingAccounts($coaVersion2026->id);
-
-        // Rincian varians biaya produksi standar-vs-aktual (T6B-PR7, #1345).
-        $this->ensureProductionCostVarianceAccounts($coaVersion2026->id);
-
-        // Akun Payment Gateway: kliring (11130) dan beban biaya merchant (52210) (T5B-PG-PR1, #1195).
-        $this->ensurePaymentGatewayAccounts($coaVersion2026->id);
-
-        // Akun POS native: kas laci (11140), kliring selisih stok (21160), selisih lebih (41850) dan kurang (52220) kas (T6C-POS-PR1, #1244).
-        $this->ensurePosAccounts($coaVersion2026->id);
-
-        // Akun kliring saldo awal cutover migrasi data (T7A-PR1, #1577).
-        $this->ensureMigrationOpeningClearingAccount($coaVersion2026->id);
-
-        // Akun Giro Mundur: piutang giro (11150) dan utang giro (21170), non-kas (T7B1-PR4, #1585).
-        $this->ensurePostDatedCheckAccounts($coaVersion2026->id);
-
-        // Akun uang muka pelanggan (21320), liabilitas kontrak PSAK 115 (#2096).
-        $this->ensureCustomerDownPaymentAccount($coaVersion2026->id);
-
-        // Akun sewa PSAK 73 / IFRS 16: aset hak-guna, akumulasi penyusutan, dan liabilitas sewa.
-        $this->ensureLeaseAccounts($coaVersion2026->id);
+        $this->ensureModernAccounts($coaVersion2026->id, seedSettings: $currentYear <= 2026);
 
         // Fetch account maps from database for reliability
         $accountMap2025 = Account::where('coa_version_id', $coaVersion2025->id)
@@ -156,6 +107,107 @@ class CoaSeeder extends Seeder
         // menerima setoran modal baru.
         // ==========================================
         $this->seedOpeningCapital($fiscalYear2025, 1000000000);
+
+        // Rollover tahun berjalan (>= 2027): siapkan FY + COA aktif hingga tahun berjalan dan
+        // tutup/arsipkan FY + COA di luar jendela 2 tahun (tahun lalu + tahun berjalan) agar
+        // ResolveControlAccountAction dan PostAssetAcquisitionJournalAction konsisten.
+        if ($currentYear > 2026) {
+            $cutoffDate = ($currentYear - 1) . '-01-01';
+
+            CoaVersion::query()
+                ->where('status', 'active')
+                ->whereHas('fiscalYear', fn ($query) => $query->where('end_date', '<', $cutoffDate))
+                ->update(['status' => 'archived']);
+
+            FiscalYear::query()
+                ->where('status', 'open')
+                ->where('end_date', '<', $cutoffDate)
+                ->update(['status' => 'closed']);
+
+            for ($year = 2027; $year <= $currentYear; $year++) {
+                $fiscalYear = FiscalYear::firstOrCreate(
+                    ['name' => (string) $year],
+                    [
+                        'start_date' => "{$year}-01-01",
+                        'end_date' => "{$year}-12-31",
+                        'status' => 'open',
+                    ],
+                );
+
+                $coaStatus = $year < $currentYear - 1 ? 'archived' : 'active';
+                $coaVersion = CoaVersion::firstOrCreate(
+                    ['name' => "COA {$year} Enhanced"],
+                    [
+                        'fiscal_year_id' => $fiscalYear->id,
+                        'status' => $coaStatus,
+                    ],
+                );
+
+                if (! Account::where('coa_version_id', $coaVersion->id)->exists()) {
+                    $this->seedAccountsRecursive($this->getAccounts2026(), $coaVersion->id);
+                }
+
+                $this->ensureModernAccounts($coaVersion->id, seedSettings: $year === $currentYear);
+            }
+        }
+    }
+
+    /**
+     * Memastikan seluruh akun fitur modern (aset, pajak, FX, payroll, proyek, POS, konsolidasi, dll.)
+     * tersedia pada versi COA terkait; setting GL hanya diisi untuk COA tahun berjalan bila kosong.
+     */
+    private function ensureModernAccounts(int $coaVersionId, bool $seedSettings = true): void
+    {
+        // Akun laba/rugi pelepasan aset (#442).
+        $this->ensureAssetDisposalAccounts($coaVersionId, $seedSettings);
+
+        // Akun persediaan dalam perjalanan (#495).
+        $this->ensureInventoryInTransitAccount($coaVersionId, $seedSettings);
+
+        // Akun selisih kurs (T2A-PR4, #1020).
+        $this->ensureFxGainLossAccounts($coaVersionId, $seedSettings);
+
+        // Akun payroll (T3A-PR1, #1035).
+        $this->ensurePayrollAccounts($coaVersionId, $seedSettings);
+
+        // Akun Treasury: uang muka karyawan (11350) dan utang klaim beban (21250) (T3B-PR1, #1036).
+        $this->ensureTreasuryAccounts($coaVersionId, $seedSettings);
+
+        // Akun Proyek: 11410 (contract asset), 41300 (pendapatan), 51300 (biaya langsung) (T4C-PR1, #1073).
+        $this->ensureProjectAccounts($coaVersionId, $seedSettings);
+
+        // Akun langganan berulang: pendapatan (41200) dan pendapatan diterima di muka (21310) (T4A-PR1, #1075).
+        $this->ensureSubscriptionAccounts($coaVersionId, $seedSettings);
+
+        // Akun pajak PPN/PPh 23 untuk TaxRuleSeeder (#1159).
+        $this->ensureTaxAccounts($coaVersionId, $seedSettings);
+
+        // Akun konsolidasi & antar perusahaan (T4D-PR1, #1069).
+        $this->ensureConsolidationAccounts($coaVersionId, $seedSettings);
+
+        // Akun Manufaktur: WIP (11320), overhead dibebankan (51100), selisih biaya produksi (51200) (T4B-PR1, #1071).
+        $this->ensureManufacturingAccounts($coaVersionId, $seedSettings);
+
+        // Rincian varians biaya produksi standar-vs-aktual (T6B-PR7, #1345).
+        $this->ensureProductionCostVarianceAccounts($coaVersionId, $seedSettings);
+
+        // Akun Payment Gateway: kliring (11130) dan beban biaya merchant (52210) (T5B-PG-PR1, #1195).
+        $this->ensurePaymentGatewayAccounts($coaVersionId, $seedSettings);
+
+        // Akun POS native: kas laci (11140), kliring selisih stok (21160), selisih lebih (41850) dan kurang (52220) kas (T6C-POS-PR1, #1244).
+        $this->ensurePosAccounts($coaVersionId, $seedSettings);
+
+        // Akun kliring saldo awal cutover migrasi data (T7A-PR1, #1577).
+        $this->ensureMigrationOpeningClearingAccount($coaVersionId, $seedSettings);
+
+        // Akun Giro Mundur: piutang giro (11150) dan utang giro (21170), non-kas (T7B1-PR4, #1585).
+        $this->ensurePostDatedCheckAccounts($coaVersionId, $seedSettings);
+
+        // Akun uang muka pelanggan (21320), liabilitas kontrak PSAK 115 (#2096).
+        $this->ensureCustomerDownPaymentAccount($coaVersionId, $seedSettings);
+
+        // Akun sewa PSAK 73 / IFRS 16: aset hak-guna, akumulasi penyusutan, dan liabilitas sewa.
+        $this->ensureLeaseAccounts($coaVersionId);
     }
 
     /**
@@ -216,60 +268,34 @@ class CoaSeeder extends Seeder
      * Akun laba dan rugi pelepasan aset (#442), dipasang sebagai anak grup
      * Revenue (laba, kredit) dan Expense (rugi, debit) lalu diset ke Setting.
      */
-    private function ensureAssetDisposalAccounts(int $coaVersionId): void
+    private function ensureAssetDisposalAccounts(int $coaVersionId, bool $seedSettings = true): void
     {
-        $gain = $this->firstOrCreateAccount($coaVersionId, '40000', [
-            'code' => '41800',
-            'name' => 'Gain on Asset Disposal',
-            'type' => 'revenue',
-            'normal_balance' => 'credit',
-            'level' => 2,
-        ]);
+        $accounts = [
+            'asset_disposal_gain_account_id' => ['40000', ['code' => '41800', 'name' => 'Gain on Asset Disposal', 'type' => 'revenue', 'normal_balance' => 'credit', 'level' => 2]],
+            'asset_disposal_loss_account_id' => ['50000', ['code' => '53100', 'name' => 'Loss on Asset Disposal', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
+        ];
 
-        $loss = $this->firstOrCreateAccount($coaVersionId, '50000', [
-            'code' => '53100',
-            'name' => 'Loss on Asset Disposal',
-            'type' => 'expense',
-            'normal_balance' => 'debit',
-            'level' => 2,
-        ]);
-
-        Setting::updateOrCreate(
-            ['key' => 'asset_disposal_gain_account_id'],
-            ['group' => 'accounting', 'value' => (string) $gain->id, 'type' => 'string'],
-        );
-        Setting::updateOrCreate(
-            ['key' => 'asset_disposal_loss_account_id'],
-            ['group' => 'accounting', 'value' => (string) $loss->id, 'type' => 'string'],
-        );
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts, $seedSettings);
     }
 
     /**
      * Akun persediaan dalam perjalanan (#495), dipasang sebagai anak grup
      * Current Assets (11000) di sebelah Inventory (11300) lalu diset ke Setting.
      */
-    private function ensureInventoryInTransitAccount(int $coaVersionId): void
+    private function ensureInventoryInTransitAccount(int $coaVersionId, bool $seedSettings = true): void
     {
-        $inTransit = $this->firstOrCreateAccount($coaVersionId, '11000', [
-            'code' => '11310',
-            'name' => 'Inventory in Transit',
-            'type' => 'asset',
-            'sub_type' => 'current_asset',
-            'normal_balance' => 'debit',
-            'level' => 3,
-        ]);
+        $accounts = [
+            'inventory_in_transit_account_id' => ['11000', ['code' => '11310', 'name' => 'Inventory in Transit', 'type' => 'asset', 'sub_type' => 'current_asset', 'normal_balance' => 'debit', 'level' => 3]],
+        ];
 
-        Setting::updateOrCreate(
-            ['key' => 'inventory_in_transit_account_id'],
-            ['group' => 'accounting', 'value' => (string) $inTransit->id, 'type' => 'string'],
-        );
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts, $seedSettings);
     }
 
     /**
      * Akun selisih kurs terealisasi & belum terealisasi (T2A-PR4, #1020). Idempoten.
      * Setting FX diisi hanya bila belum ada atau kosong, agar konfigurasi admin tidak tertimpa.
      */
-    private function ensureFxGainLossAccounts(int $coaVersionId): void
+    private function ensureFxGainLossAccounts(int $coaVersionId, bool $seedSettings = true): void
     {
         $accounts = [
             'fx_realized_gain_account_id' => ['40000', ['code' => '71100', 'name' => 'Realized Foreign Exchange Gain', 'type' => 'revenue', 'normal_balance' => 'credit', 'level' => 2]],
@@ -278,14 +304,14 @@ class CoaSeeder extends Seeder
             'fx_unrealized_loss_account_id' => ['50000', ['code' => '81200', 'name' => 'Unrealized Foreign Exchange Loss', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
         ];
 
-        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts, $seedSettings);
     }
 
     /**
      * Akun kewajiban & beban payroll (T3A-PR1, #1035). Idempoten: akun dibuat lewat
      * firstOrCreate dan setting hanya diisi bila masih kosong, agar mapping admin tidak tertimpa.
      */
-    private function ensurePayrollAccounts(int $coaVersionId): void
+    private function ensurePayrollAccounts(int $coaVersionId, bool $seedSettings = true): void
     {
         $accounts = [
             'payroll_payable_account_id' => ['21000', ['code' => '21210', 'name' => 'Payroll Payable', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3]],
@@ -299,7 +325,7 @@ class CoaSeeder extends Seeder
             'payroll_thr_expense_account_id' => ['50000', ['code' => '52130', 'name' => 'THR & Bonus Expense', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
         ];
 
-        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts, $seedSettings);
     }
 
     /**
@@ -307,7 +333,7 @@ class CoaSeeder extends Seeder
      * (di bawah 40000), 51300 biaya langsung proyek (di bawah 50000). Bukan di bawah akun leaf (41000/51000/52000).
      * Idempoten. Setting `project_*` hanya diisi bila masih kosong, agar konfigurasi admin tidak tertimpa.
      */
-    private function ensureProjectAccounts(int $coaVersionId): void
+    private function ensureProjectAccounts(int $coaVersionId, bool $seedSettings = true): void
     {
         $unbilled = $this->firstOrCreateAccount($coaVersionId, '11000', [
             'code' => '11410',
@@ -347,14 +373,16 @@ class CoaSeeder extends Seeder
                 ->value('id'),
         ];
 
-        foreach ($settings as $settingKey => $accountId) {
-            $current = Setting::query()->where('key', $settingKey)->value('value');
+        if ($seedSettings) {
+            foreach ($settings as $settingKey => $accountId) {
+                $current = Setting::query()->where('key', $settingKey)->value('value');
 
-            if ($accountId !== null && ($current === null || trim((string) $current) === '')) {
-                Setting::updateOrCreate(
-                    ['key' => $settingKey],
-                    ['group' => 'accounting', 'value' => (string) $accountId, 'type' => 'string'],
-                );
+                if ($accountId !== null && ($current === null || trim((string) $current) === '')) {
+                    Setting::updateOrCreate(
+                        ['key' => $settingKey],
+                        ['group' => 'accounting', 'value' => (string) $accountId, 'type' => 'string'],
+                    );
+                }
             }
         }
     }
@@ -363,7 +391,7 @@ class CoaSeeder extends Seeder
      * Akun Treasury (T3B-PR1, #1036): uang muka karyawan (11350) dan utang klaim beban (21250).
      * Idempoten. Setting `treasury_*` hanya diisi bila masih kosong, agar konfigurasi admin tidak tertimpa.
      */
-    private function ensureTreasuryAccounts(int $coaVersionId): void
+    private function ensureTreasuryAccounts(int $coaVersionId, bool $seedSettings = true): void
     {
         $advance = $this->firstOrCreateAccount($coaVersionId, '11000', [
             'code' => '11350',
@@ -394,24 +422,26 @@ class CoaSeeder extends Seeder
             'treasury_expense_payable_account_id' => $payable->id,
         ];
 
-        foreach ($settings as $settingKey => $accountId) {
-            $current = Setting::query()->where('key', $settingKey)->value('value');
+        if ($seedSettings) {
+            foreach ($settings as $settingKey => $accountId) {
+                $current = Setting::query()->where('key', $settingKey)->value('value');
 
-            if ($accountId !== null && ($current === null || trim((string) $current) === '')) {
-                Setting::updateOrCreate(
-                    ['key' => $settingKey],
-                    ['group' => 'accounting', 'value' => (string) $accountId, 'type' => 'string'],
-                );
+                if ($accountId !== null && ($current === null || trim((string) $current) === '')) {
+                    Setting::updateOrCreate(
+                        ['key' => $settingKey],
+                        ['group' => 'accounting', 'value' => (string) $accountId, 'type' => 'string'],
+                    );
+                }
             }
         }
     }
 
     /**
      * Akun antar perusahaan & konsolidasi (T4D-PR1, #1069). Idempoten; setting GL hanya diisi bila
-     * masih kosong, dan hanya dari COA 2026 Enhanced. Parent selalu akun grup (11000/21000/30000/
+     * masih kosong, dan hanya dari COA tahun berjalan. Parent selalu akun grup (11000/21000/30000/
      * 40000/50000), BUKAN akun daun aktif seperti 11110, 41000, atau 52000.
      */
-    private function ensureConsolidationAccounts(int $coaVersionId): void
+    private function ensureConsolidationAccounts(int $coaVersionId, bool $seedSettings = true): void
     {
         $accounts = [
             'intercompany_receivable_account_id' => ['11000', ['code' => '11900', 'name' => 'Intercompany Receivable', 'type' => 'asset', 'sub_type' => 'current_asset', 'normal_balance' => 'debit', 'level' => 3]],
@@ -422,7 +452,7 @@ class CoaSeeder extends Seeder
             'intercompany_expense_account_id' => ['50000', ['code' => '51950', 'name' => 'Intercompany Expense', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
         ];
 
-        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts, $seedSettings);
     }
 
     /**
@@ -430,7 +460,7 @@ class CoaSeeder extends Seeder
      * dibebankan (51100) dan selisih biaya produksi (51200) di bawah grup beban (50000) — BUKAN di
      * bawah daun aktif seperti 51000/52000. Idempoten; setting hanya diisi bila masih kosong.
      */
-    private function ensureManufacturingAccounts(int $coaVersionId): void
+    private function ensureManufacturingAccounts(int $coaVersionId, bool $seedSettings = true): void
     {
         $accounts = [
             'manufacturing_wip_account_id' => ['11000', ['code' => '11320', 'name' => 'Work in Process Inventory', 'type' => 'asset', 'sub_type' => 'current_asset', 'normal_balance' => 'debit', 'level' => 3]],
@@ -438,7 +468,7 @@ class CoaSeeder extends Seeder
             'manufacturing_variance_account_id' => ['50000', ['code' => '51200', 'name' => 'Production Cost Variance', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2]],
         ];
 
-        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts, $seedSettings);
     }
 
     /**
@@ -447,7 +477,7 @@ class CoaSeeder extends Seeder
      * (51410/51420/51430) di bawah grup tersebut — BUKAN di bawah daun aktif 51000/52000/51200.
      * Idempoten; setting hanya diisi bila masih kosong.
      */
-    private function ensureProductionCostVarianceAccounts(int $coaVersionId): void
+    private function ensureProductionCostVarianceAccounts(int $coaVersionId, bool $seedSettings = true): void
     {
         $this->firstOrCreateAccount($coaVersionId, '50000', [
             'code' => '51400',
@@ -464,7 +494,7 @@ class CoaSeeder extends Seeder
             'manufacturing_overhead_cost_variance_account_id' => ['51400', ['code' => '51430', 'name' => 'Overhead Cost Variance', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 3, 'is_cash_flow' => false]],
         ];
 
-        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts, $seedSettings);
     }
 
     /**
@@ -472,14 +502,14 @@ class CoaSeeder extends Seeder
      * beban biaya merchant (52210) di bawah grup beban (50000) — BUKAN di bawah daun aktif 52000.
      * Idempoten; setting hanya diisi bila masih kosong.
      */
-    private function ensurePaymentGatewayAccounts(int $coaVersionId): void
+    private function ensurePaymentGatewayAccounts(int $coaVersionId, bool $seedSettings = true): void
     {
         $accounts = [
             'payment_gateway_clearing_account_id' => ['11000', ['code' => '11130', 'name' => 'Payment Gateway Clearing', 'type' => 'asset', 'sub_type' => 'current_asset', 'normal_balance' => 'debit', 'level' => 3, 'is_cash_flow' => true]],
             'payment_gateway_fee_expense_account_id' => ['50000', ['code' => '52210', 'name' => 'Payment Gateway & Merchant Fee Expense', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2, 'is_cash_flow' => false]],
         ];
 
-        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts, $seedSettings);
     }
 
     /**
@@ -489,7 +519,7 @@ class CoaSeeder extends Seeder
      * daun aktif 41000/52000. Idempoten; setting GL hanya diisi bila masih kosong, dan ambang persetujuan
      * selisih shift hanya dibuat bila belum ada.
      */
-    private function ensurePosAccounts(int $coaVersionId): void
+    private function ensurePosAccounts(int $coaVersionId, bool $seedSettings = true): void
     {
         $accounts = [
             'pos_cash_register_default_account_id' => ['11000', ['code' => '11140', 'name' => 'Cash on Hand - POS Register', 'type' => 'asset', 'sub_type' => 'current_asset', 'normal_balance' => 'debit', 'level' => 3, 'is_cash_flow' => true]],
@@ -498,7 +528,7 @@ class CoaSeeder extends Seeder
             'pos_cash_shortage_account_id' => ['50000', ['code' => '52220', 'name' => 'POS Cash Shortage & Rounding Loss', 'type' => 'expense', 'normal_balance' => 'debit', 'level' => 2, 'is_cash_flow' => false]],
         ];
 
-        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts, $seedSettings);
 
         Setting::query()->firstOrCreate(
             ['key' => 'pos_shift_variance_approval_threshold'],
@@ -512,7 +542,7 @@ class CoaSeeder extends Seeder
      * 31000/32000. Idempoten; setting `migration_opening_clearing_account_id` hanya diisi
      * bila masih kosong agar konfigurasi admin tidak tertimpa.
      */
-    private function ensureMigrationOpeningClearingAccount(int $coaVersionId): void
+    private function ensureMigrationOpeningClearingAccount(int $coaVersionId, bool $seedSettings = true): void
     {
         $accounts = [
             'migration_opening_clearing_account_id' => ['30000', [
@@ -525,7 +555,7 @@ class CoaSeeder extends Seeder
             ]],
         ];
 
-        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts, $seedSettings);
     }
 
     /**
@@ -534,27 +564,27 @@ class CoaSeeder extends Seeder
      * (is_cash_flow = false) karena penerimaan/penerbitan giro adalah reklasifikasi AR/AP (PSAK 2);
      * arus kas baru timbul saat giro cair ke bank. Idempoten; setting GL hanya diisi bila masih kosong.
      */
-    private function ensurePostDatedCheckAccounts(int $coaVersionId): void
+    private function ensurePostDatedCheckAccounts(int $coaVersionId, bool $seedSettings = true): void
     {
         $accounts = [
             'giro_receivable_account_id' => ['11000', ['code' => '11150', 'name' => 'Post-Dated Checks Receivable', 'type' => 'asset', 'sub_type' => 'current_asset', 'normal_balance' => 'debit', 'level' => 3, 'is_cash_flow' => false]],
             'giro_payable_account_id' => ['21000', ['code' => '21170', 'name' => 'Post-Dated Checks Payable', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3, 'is_cash_flow' => false]],
         ];
 
-        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts, $seedSettings);
     }
 
     /**
      * Akun uang muka pelanggan (#2096): liabilitas kontrak (21320) di bawah Current Liabilities (21000).
      * Non-kas: kasnya tercatat di akun bank. Idempoten; setting GL hanya diisi bila masih kosong.
      */
-    private function ensureCustomerDownPaymentAccount(int $coaVersionId): void
+    private function ensureCustomerDownPaymentAccount(int $coaVersionId, bool $seedSettings = true): void
     {
         $accounts = [
             'customer_down_payment_account_id' => ['21000', ['code' => '21320', 'name' => 'Customer Down Payments', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3, 'is_cash_flow' => false]],
         ];
 
-        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts, $seedSettings);
     }
 
     /**
@@ -600,14 +630,14 @@ class CoaSeeder extends Seeder
      * diterima di muka (21310). Idempoten. Setting hanya diisi bila masih kosong; kedua akun
      * dipasang di bawah induk grup (40000 / 21000), bukan di bawah akun leaf (41000 / 21100).
      */
-    private function ensureSubscriptionAccounts(int $coaVersionId): void
+    private function ensureSubscriptionAccounts(int $coaVersionId, bool $seedSettings = true): void
     {
         $accounts = [
             'subscription_revenue_account_id' => ['40000', ['code' => '41200', 'name' => 'Subscription & Recurring Revenue', 'type' => 'revenue', 'normal_balance' => 'credit', 'level' => 2]],
             'subscription_deferred_revenue_account_id' => ['21000', ['code' => '21310', 'name' => 'Deferred Subscription Revenue', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3, 'is_cash_flow' => false]],
         ];
 
-        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts, $seedSettings);
     }
 
     /**
@@ -615,7 +645,7 @@ class CoaSeeder extends Seeder
      * Dipasang di bawah grup 11000/21000 (bukan akun leaf aktif); setting default pajak hanya
      * diisi bila masih kosong, agar konfigurasi admin tidak tertimpa.
      */
-    private function ensureTaxAccounts(int $coaVersionId): void
+    private function ensureTaxAccounts(int $coaVersionId, bool $seedSettings = true): void
     {
         $accounts = [
             'tax_ppn_output_default_account_id' => ['21000', ['code' => '21300', 'name' => 'VAT Output Payable', 'type' => 'liability', 'sub_type' => 'current_liability', 'normal_balance' => 'credit', 'level' => 3, 'is_cash_flow' => false]],
@@ -624,7 +654,7 @@ class CoaSeeder extends Seeder
             'tax_pph_prepaid_default_account_id' => ['11000', ['code' => '11500', 'name' => 'Prepaid Income Tax Article 23', 'type' => 'asset', 'sub_type' => 'current_asset', 'normal_balance' => 'debit', 'level' => 3, 'is_cash_flow' => false]],
         ];
 
-        $this->ensureAccountsWithSettings($coaVersionId, $accounts);
+        $this->ensureAccountsWithSettings($coaVersionId, $accounts, $seedSettings);
     }
 
     /**
@@ -632,10 +662,14 @@ class CoaSeeder extends Seeder
      *
      * @param  array<string, array{0: string, 1: array<string, mixed>}>  $accounts  setting key => [kode parent, atribut akun]
      */
-    private function ensureAccountsWithSettings(int $coaVersionId, array $accounts): void
+    private function ensureAccountsWithSettings(int $coaVersionId, array $accounts, bool $seedSettings = true): void
     {
         foreach ($accounts as $settingKey => [$parentCode, $attributes]) {
             $account = $this->firstOrCreateAccount($coaVersionId, $parentCode, $attributes);
+
+            if (! $seedSettings) {
+                continue;
+            }
 
             $current = Setting::query()->where('key', $settingKey)->value('value');
 

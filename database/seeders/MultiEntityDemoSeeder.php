@@ -91,27 +91,51 @@ class MultiEntityDemoSeeder extends Seeder
             ->where('start_date', '<=', self::DEMO_YEAR . '-01-01')
             ->where('end_date', '>=', self::DEMO_YEAR . '-12-31')
             ->first();
+        $coa = CoaVersion::query()->where('name', 'COA 2026 Enhanced')->first();
 
-        if ($fiscalYear === null || ! $fiscalYear->isOpen() || ! $this->hasRequiredAccounts()) {
-            $this->command?->warn('MultiEntityDemoSeeder dilewati: tahun fiskal ' . self::DEMO_YEAR . ' harus terbuka dan COA 2026 harus memuat akun konsolidasi.');
+        if ($fiscalYear === null || $coa === null || ! $this->hasRequiredAccounts()) {
+            $this->command?->warn('MultiEntityDemoSeeder dilewati: tahun fiskal ' . self::DEMO_YEAR . ' harus tersedia dan COA 2026 harus memuat akun konsolidasi.');
 
             return;
         }
 
-        $currencies = $this->seedCurrencies();
-        $this->seedCompanies($currencies);
-        $this->seedExchangeRates();
-        $this->seedOperationalJournals();
-        $this->seedIntercompanyTransactions($currencies);
-        $this->seedEliminationRules();
+        // Bila DatabaseSeeder sudah menutup FY 2026 pada pergantian tahun (>= 2027),
+        // buka sementara FY 2026 + COA 2026 untuk entitas grup demo terpisah lalu pulihkan.
+        $originalFiscalYearStatus = $fiscalYear->status;
+        $originalCoaStatus = $coa->status;
 
-        // Urutan kronologis: ConsolidationController::index mengurutkan created_at DESC, id DESC, sehingga
-        // run Juni (completed) dibuat paling akhir agar menjadi run default yang terbuka di UI.
-        $this->seedConsolidationRun($fiscalYear, $currencies['IDR'], self::LOCKED_AS_OF_DATE, 'Konsolidasi grup triwulan I 2026', ConsolidationRun::STATUS_LOCKED);
-        $this->seedConsolidationRun($fiscalYear, $currencies['IDR'], self::DRAFT_AS_OF_DATE, 'Simulasi konsolidasi grup posisi akhir Mei 2026', ConsolidationRun::STATUS_DRAFT);
+        if ($originalFiscalYearStatus !== 'open') {
+            $fiscalYear->update(['status' => 'open']);
+        }
 
-        $run = $this->seedConsolidationRun($fiscalYear, $currencies['IDR'], self::AS_OF_DATE, 'Konsolidasi grup semester I 2026');
-        $this->seedManualElimination($run);
+        if ($originalCoaStatus !== 'active') {
+            $coa->update(['status' => 'active']);
+        }
+
+        try {
+            $currencies = $this->seedCurrencies();
+            $this->seedCompanies($currencies);
+            $this->seedExchangeRates();
+            $this->seedOperationalJournals();
+            $this->seedIntercompanyTransactions($currencies);
+            $this->seedEliminationRules();
+
+            // Urutan kronologis: ConsolidationController::index mengurutkan created_at DESC, id DESC, sehingga
+            // run Juni (completed) dibuat paling akhir agar menjadi run default yang terbuka di UI.
+            $this->seedConsolidationRun($fiscalYear, $currencies['IDR'], self::LOCKED_AS_OF_DATE, 'Konsolidasi grup triwulan I 2026', ConsolidationRun::STATUS_LOCKED);
+            $this->seedConsolidationRun($fiscalYear, $currencies['IDR'], self::DRAFT_AS_OF_DATE, 'Simulasi konsolidasi grup posisi akhir Mei 2026', ConsolidationRun::STATUS_DRAFT);
+
+            $run = $this->seedConsolidationRun($fiscalYear, $currencies['IDR'], self::AS_OF_DATE, 'Konsolidasi grup semester I 2026');
+            $this->seedManualElimination($run);
+        } finally {
+            if ($fiscalYear->fresh()?->status !== $originalFiscalYearStatus) {
+                $fiscalYear->update(['status' => $originalFiscalYearStatus]);
+            }
+
+            if ($coa->fresh()?->status !== $originalCoaStatus) {
+                $coa->update(['status' => $originalCoaStatus]);
+            }
+        }
     }
 
     private function ensurePrerequisites(): void

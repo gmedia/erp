@@ -34,9 +34,14 @@ class DemoPeriodClosingSeeder extends Seeder
 
     public function run(): void
     {
-        $fiscalYear = FiscalYear::query()->where('name', (string) (now()->year - 1))->first();
+        $currentYearStart = now()->startOfYear()->toDateString();
 
-        if ($fiscalYear === null) {
+        $fiscalYears = FiscalYear::query()
+            ->where('end_date', '<', $currentYearStart)
+            ->orderBy('start_date')
+            ->get();
+
+        if ($fiscalYears->isEmpty()) {
             return;
         }
 
@@ -47,6 +52,15 @@ class DemoPeriodClosingSeeder extends Seeder
             return;
         }
 
+        Auth::setUser($user);
+
+        foreach ($fiscalYears as $fiscalYear) {
+            $this->closeFiscalYear($fiscalYear, $user->id);
+        }
+    }
+
+    private function closeFiscalYear(FiscalYear $fiscalYear, int $userId): void
+    {
         $periodYear = (int) $fiscalYear->start_date->format('Y');
         $retainedEarningsAccountId = $this->retainedEarningsAccountId($fiscalYear);
 
@@ -54,13 +68,11 @@ class DemoPeriodClosingSeeder extends Seeder
             return;
         }
 
-        Auth::setUser($user);
-
         foreach (range(1, 12) as $month) {
-            $this->closeMonth($fiscalYear, $periodYear, $month, $user->id, $retainedEarningsAccountId);
+            $this->closeMonth($fiscalYear, $periodYear, $month, $userId, $retainedEarningsAccountId);
         }
 
-        $this->closeYear($fiscalYear, $periodYear, $user->id, $retainedEarningsAccountId);
+        $this->closeYear($fiscalYear, $periodYear, $userId, $retainedEarningsAccountId);
 
         // Jurnal demo diposting pada tanggal dokumennya, bukan saat seeder berjalan,
         // agar posted_at tidak melewati closed_at periode (#494, W9-494).
