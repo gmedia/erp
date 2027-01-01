@@ -330,7 +330,7 @@ class CoaSeeder extends Seeder
     }
 
     /**
-     * Akun Proyek (T4C-PR1, #1073): 11410 aset kontrak PSAK 72 (di bawah 11000), 41300 pendapatan jasa proyek
+     * Akun Proyek (T4C-PR1, #1073): 11410 aset kontrak PSAK 115 (di bawah 11000), 41300 pendapatan jasa proyek
      * (di bawah 40000), 51300 biaya langsung proyek (di bawah 50000). Bukan di bawah akun leaf (41000/51000/52000).
      * Idempoten. Setting `project_*` hanya diisi bila masih kosong, agar konfigurasi admin tidak tertimpa.
      */
@@ -589,7 +589,7 @@ class CoaSeeder extends Seeder
     }
 
     /**
-     * Akun sewa PSAK 73 / IFRS 16 lengkap (8 akun) agar COA setiap versi siap dipakai
+     * Akun sewa PSAK 116 / IFRS 16 lengkap (8 akun) agar COA setiap versi siap dipakai
      * jurnal sewa tanpa menunggu seeder demo: aset hak-guna (12500) dan akumulasi
      * penyusutannya (12510), liabilitas sewa (22500), kliring pembayaran/utang sewa
      * (21450), provisi restorasi (21460), beban bunga (52300), beban penyusutan (52310),
