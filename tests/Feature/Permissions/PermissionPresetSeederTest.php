@@ -91,8 +91,12 @@ test('paket bawaan tidak memuat persetujuan, pengesampingan batas, penghapusan, 
 
 test('paket eksekutif tidak membuka aksi tulis', function () {
     // Pembatalan surat jalan memeriksa `delivery_order.edit` atau `.dispatch` lagi di dalam aksinya.
+    // Simulasi anggaran memakai POST untuk mengirim baris, tetapi hanya membaca data tanpa menulis DB.
     expect(pprsOpenWriteRoutes(PermissionPresetSeeder::permissionNames('executive_readonly')))
-        ->toBe(['api/delivery-orders/{delivery_order}/cancel'])
+        ->toBe([
+            'api/budgets/check-commitment',
+            'api/delivery-orders/{delivery_order}/cancel',
+        ])
         // Pembanding: pemeriksaan di atas memang bisa menemukan route tulis.
         ->and(pprsOpenWriteRoutes(PermissionPresetSeeder::permissionNames('sales')))->toContain('api/sales-orders');
 });
