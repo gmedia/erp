@@ -1,4 +1,8 @@
 {
     "supplier_bills.po_item": "Item PO",
-    "supplier_bills.po_item_placeholder": "Pilih item PO"
+    "supplier_bills.po_item_placeholder": "Pilih item PO",
+    "supplier_bills.tax_rule": "Aturan Pajak",
+    "supplier_bills.tax_rule_placeholder": "Pilih aturan pajak (opsional)",
+    "supplier_bills.tax_rule_manual": "Tanpa aturan (% pajak manual)",
+    "supplier_bills.dpp_amount": "DPP"
 }

@@ -32,6 +32,15 @@ final class Psak118IncomeStatementBuilder
         private readonly IncomeStatementCategoryResolver $categories,
     ) {}
 
+    public static function profitEffect(Account $account): string
+    {
+        return bcsub(
+            (string) ($account->getAttribute('posted_credit_sum') ?? '0'),
+            (string) ($account->getAttribute('posted_debit_sum') ?? '0'),
+            self::SCALE,
+        );
+    }
+
     /**
      * @return array{
      *     sections: list<array{category: string, subtotal: string, accounts: array<int, array<string, mixed>>}>,
@@ -39,6 +48,38 @@ final class Psak118IncomeStatementBuilder
      * }
      */
     public function build(
+        int $fiscalYearId,
+        ?int $comparisonFiscalYearId = null,
+        ?int $branchId = null,
+        ?int $departmentId = null,
+        bool $withoutDepartment = false,
+        ?int $companyId = null,
+    ): array {
+        return $this->buildDetailed(
+            $fiscalYearId,
+            $comparisonFiscalYearId,
+            $branchId,
+            $departmentId,
+            $withoutDepartment,
+            $companyId,
+        )['report'];
+    }
+
+    /**
+     * Mengembalikan laporan beserta subtotal presisi BCMath dan koleksi akun yang sudah dimuat
+     * agar kalkulator rekonsiliasi MPM tidak menjalankan query ulang atau kehilangan presisi float.
+     *
+     * @return array{
+     *     report: array{
+     *         sections: list<array{category: string, subtotal: string, accounts: array<int, array<string, mixed>>}>,
+     *         totals: array<string, float|int>
+     *     },
+     *     decimal_totals: array<string, string>,
+     *     current_accounts: Collection<int, Account>,
+     *     comparison_accounts: Collection<int, Account>
+     * }
+     */
+    public function buildDetailed(
         int $fiscalYearId,
         ?int $comparisonFiscalYearId = null,
         ?int $branchId = null,
@@ -63,7 +104,7 @@ final class Psak118IncomeStatementBuilder
 
         foreach ($current as $account) {
             $category = $this->categories->resolve($account);
-            $amount = $this->profitEffect($account);
+            $amount = self::profitEffect($account);
 
             $rows[$category][$account->id] = $this->row($account, $account->parent_id, $amount);
             $sums[$category] = bcadd($sums[$category], $amount, self::SCALE);
@@ -75,7 +116,7 @@ final class Psak118IncomeStatementBuilder
         // mendapat baris sendiri, supaya jumlah baris selalu sama dengan subtotalnya.
         foreach ($comparison as $account) {
             $category = $this->categories->resolve($account);
-            $amount = $this->profitEffect($account);
+            $amount = self::profitEffect($account);
             $comparisonSums[$category] = bcadd($comparisonSums[$category], $amount, self::SCALE);
 
             $rowId = $counterparts[$account->id] ?? $account->id;
@@ -100,7 +141,14 @@ final class Psak118IncomeStatementBuilder
             );
         }
 
-        return $this->statement($rows, $sums, $comparisonSums);
+        ['report' => $report, 'decimal_totals' => $decimalTotals] = $this->statement($rows, $sums, $comparisonSums);
+
+        return [
+            'report' => $report,
+            'decimal_totals' => $decimalTotals,
+            'current_accounts' => $current,
+            'comparison_accounts' => $comparison,
+        ];
     }
 
     /**
@@ -108,20 +156,29 @@ final class Psak118IncomeStatementBuilder
      * @param  array<string, string>  $sums
      * @param  array<string, string>  $comparisonSums
      * @return array{
-     *     sections: list<array{category: string, subtotal: string, accounts: array<int, array<string, mixed>>}>,
-     *     totals: array<string, float|int>
+     *     report: array{
+     *         sections: list<array{category: string, subtotal: string, accounts: array<int, array<string, mixed>>}>,
+     *         totals: array<string, float|int>
+     *     },
+     *     decimal_totals: array<string, string>
      * }
      */
     private function statement(array $rows, array $sums, array $comparisonSums): array
     {
         $sections = [];
         $totals = [];
+        $decimalTotals = [];
         $running = '0';
         $comparisonRunning = '0';
 
         foreach (self::SUBTOTALS as $category => $subtotal) {
             $running = bcadd($running, $sums[$category], self::SCALE);
             $comparisonRunning = bcadd($comparisonRunning, $comparisonSums[$category], self::SCALE);
+
+            $decimalTotals[$category] = $sums[$category];
+            $decimalTotals["comparison_{$category}"] = $comparisonSums[$category];
+            $decimalTotals[$subtotal] = $running;
+            $decimalTotals["comparison_{$subtotal}"] = $comparisonRunning;
 
             $totals[$category] = (float) $sums[$category];
             $totals["comparison_{$category}"] = (float) $comparisonSums[$category];
@@ -137,7 +194,10 @@ final class Psak118IncomeStatementBuilder
 
         $this->reports->appendChangeMetrics($totals, [...array_keys(self::SUBTOTALS), ...array_values(self::SUBTOTALS)]);
 
-        return ['sections' => $sections, 'totals' => $totals];
+        return [
+            'report' => ['sections' => $sections, 'totals' => $totals],
+            'decimal_totals' => $decimalTotals,
+        ];
     }
 
     /**
@@ -177,15 +237,6 @@ final class Psak118IncomeStatementBuilder
             'balance' => $balance,
             'comparison_balance' => '0',
         ];
-    }
-
-    private function profitEffect(Account $account): string
-    {
-        return bcsub(
-            (string) ($account->getAttribute('posted_credit_sum') ?? '0'),
-            (string) ($account->getAttribute('posted_debit_sum') ?? '0'),
-            self::SCALE,
-        );
     }
 
     /**

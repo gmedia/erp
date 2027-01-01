@@ -3,6 +3,7 @@
 namespace App\Http\Resources\SupplierBills;
 
 use App\Http\Resources\Concerns\BuildsAuditStampResourceData;
+use App\Http\Resources\Concerns\BuildsTaxRuleItemResourceData;
 use App\Models\Branch;
 use App\Models\Department;
 use App\Models\FiscalYear;
@@ -20,6 +21,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class SupplierBillResource extends JsonResource
 {
     use BuildsAuditStampResourceData;
+    use BuildsTaxRuleItemResourceData;
 
     public function toArray($request): array
     {
@@ -55,6 +57,7 @@ class SupplierBillResource extends JsonResource
                     'unit_price' => (string) $item->unit_price,
                     'discount_percent' => (string) $item->discount_percent,
                     'tax_percent' => (string) $item->tax_percent,
+                    ...$this->taxRuleItemResourceData($item),
                     'line_total' => (string) $item->line_total,
                     'goods_receipt_item_id' => $item->goods_receipt_item_id,
                     'project_id' => $item->project_id,

@@ -77,11 +77,14 @@ final class FinancialReportPdfMapper
     {
         $number = ReportNumberFormatter::fromSettings();
         $showComparison = $filters->comparisonYearId !== null;
+        $departmentSelection = $report === self::PROFIT_LOSS_BY_DEPARTMENT
+            ? $this->selectedProfitLossDepartments($data['report'], $filters->departmentKeys)
+            : null;
         $tables = match ($report) {
             self::TRIAL_BALANCE => $this->trialBalance($number, $data),
             self::BALANCE_SHEET => $this->balanceSheet($number, $data, $showComparison),
             self::INCOME_STATEMENT => $this->incomeStatement($number, $data, $showComparison),
-            self::INCOME_STATEMENT_PSAK118 => $this->psak118($number, $data['report'], $showComparison),
+            self::INCOME_STATEMENT_PSAK118 => $this->psak118($number, $data['report'], $showComparison, $data['management_performance_measures'] ?? []),
             self::CASH_FLOW => $this->cashFlow($number, $data),
             self::COMPARATIVE => $this->statementSections($number, $data['report'], $showComparison, [
                 'assets' => 'assets',
@@ -90,7 +93,12 @@ final class FinancialReportPdfMapper
                 'revenue' => 'revenues',
                 'expense' => 'expenses',
             ]),
-            self::PROFIT_LOSS_BY_DEPARTMENT => $this->profitLossByDepartment($number, $data['report']),
+            self::PROFIT_LOSS_BY_DEPARTMENT => $this->profitLossByDepartment(
+                $number,
+                $data['report'],
+                $departmentSelection['departments'],
+                $departmentSelection['isSubset'],
+            ),
         };
         ['tables' => $tables, 'orientation' => $orientation] = $this->layout->fit($tables);
         $fiscalYear = FiscalYear::query()->findOrFail($filters->fiscalYearId);
@@ -98,7 +106,7 @@ final class FinancialReportPdfMapper
         return new FinancialReportDocument(
             title: $this->t(self::TITLES[$report]),
             number: $fiscalYear->name,
-            details: $this->details($report, $filters, $fiscalYear),
+            details: $this->details($report, $filters, $fiscalYear, $departmentSelection),
             note: $report === self::INCOME_STATEMENT_PSAK118 ? $this->t('psak118.note') : null,
             tables: $tables,
             orientation: $orientation,
@@ -106,14 +114,27 @@ final class FinancialReportPdfMapper
     }
 
     /**
+     * @param  array{departments: list<array{key: string, id: int|null, name: string|null}>, isSubset: bool}|null  $departmentSelection
      * @return list<PdfField>
      */
-    private function details(string $report, FinancialReportFilters $filters, FiscalYear $fiscalYear): array
-    {
+    private function details(
+        string $report,
+        FinancialReportFilters $filters,
+        FiscalYear $fiscalYear,
+        ?array $departmentSelection = null,
+    ): array {
         $isIncomeStatement = in_array($report, [self::INCOME_STATEMENT, self::INCOME_STATEMENT_PSAK118], true);
         $comparisonYear = $filters->comparisonYearId !== null ? FiscalYear::query()->find($filters->comparisonYearId) : null;
         $currency = trim((string) (Setting::getManyCached()['currency'] ?? ''));
         $printedAt = now();
+        $selectedDepartmentSummary = $departmentSelection !== null && $departmentSelection['isSubset']
+            ? ($departmentSelection['departments'] !== []
+                ? implode(', ', array_map(
+                    fn (array $department): string => $department['name'] ?? $this->t('column.without_department'),
+                    $departmentSelection['departments'],
+                ))
+                : $this->t('reports.financial.none'))
+            : null;
 
         return [
             $this->field('column.fiscal_year', $this->fiscalYear($fiscalYear)),
@@ -134,6 +155,7 @@ final class FinancialReportPdfMapper
                     'psak118.presentation.' . ($report === self::INCOME_STATEMENT_PSAK118 ? 'psak118' : 'standard'),
                 )),
             ] : []),
+            ...($selectedDepartmentSummary !== null ? [$this->field('column.department', $selectedDepartmentSummary)] : []),
             ...($currency !== '' ? [$this->field('document_pdf.label.currency', $currency)] : []),
             // Zona waktu ikut dicetak karena jam server belum tentu sama dengan jam pengguna.
             $this->field('financial_reports.pdf.printed_at', $this->format->date($printedAt) . ' ' . $printedAt->format('H:i T')),
@@ -197,9 +219,10 @@ final class FinancialReportPdfMapper
 
     /**
      * @param  array<string, mixed>  $report
+     * @param  list<array<string, mixed>>  $measures
      * @return list<ReportTable>
      */
-    private function psak118(ReportNumberFormatter $number, array $report, bool $showComparison): array
+    private function psak118(ReportNumberFormatter $number, array $report, bool $showComparison, array $measures = []): array
     {
         $tables = [];
 
@@ -210,6 +233,92 @@ final class FinancialReportPdfMapper
                 $this->totalsRow($number, "{$this->t('column.total')} {$title}", $report['totals'], $category, $showComparison, 'total'),
                 $this->totalsRow($number, $this->t("psak118.subtotal.{$subtotal}"), $report['totals'], $subtotal, $showComparison, 'grand'),
             ], $accounts === [] ? $this->t('reports.financial.no_accounts') : null);
+        }
+
+        if ($measures !== []) {
+            array_push($tables, ...$this->psak118MpmTables($number, $measures, $showComparison));
+        }
+
+        return $tables;
+    }
+
+    /**
+     * Tabel rekonsiliasi opsional UKTM / MPM di bawah laporan PSAK 118. Tidak ditambahkan bila perusahaan belum
+     * memiliki MPM aktif sehingga hasil PDF bawaan tetap identik.
+     *
+     * @param  list<array<string, mixed>>  $measures
+     * @return list<ReportTable>
+     */
+    private function psak118MpmTables(ReportNumberFormatter $number, array $measures, bool $showComparison): array
+    {
+        $tables = [];
+        $sectionTitle = $this->t('psak118.mpm.section_title');
+
+        foreach ($measures as $measure) {
+            $rows = [
+                $this->row([
+                    '',
+                    $this->t("psak118.subtotal.{$measure['base_subtotal']}"),
+                    ...$this->comparedAmounts(
+                        $number,
+                        $measure['base_amount'],
+                        $measure['comparison_base_amount'] ?? '0.00',
+                        $measure['change_base_amount'] ?? '0.00',
+                        $measure['change_percentage_base_amount'] ?? 0,
+                        $showComparison,
+                    ),
+                ], style: 'group'),
+            ];
+
+            foreach ($measure['adjustments'] ?? [] as $adjustment) {
+                $prefix = ($adjustment['sign'] ?? 'add') === 'subtract' ? '-' : '+';
+                $codes = implode(', ', $adjustment['account_codes'] ?? []);
+
+                $rows[] = $this->row([
+                    $codes,
+                    "{$prefix} {$adjustment['label']}",
+                    ...$this->comparedAmounts(
+                        $number,
+                        $adjustment['signed_amount'],
+                        $adjustment['comparison_signed_amount'] ?? '0.00',
+                        $adjustment['change_signed_amount'] ?? '0.00',
+                        $adjustment['change_percentage_signed_amount'] ?? 0,
+                        $showComparison,
+                    ),
+                ], depth: 1);
+            }
+
+            $rows[] = $this->row([
+                '',
+                $this->t('psak118.mpm.total_adjustments'),
+                ...$this->comparedAmounts(
+                    $number,
+                    $measure['adjustments_total'],
+                    $measure['comparison_adjustments_total'] ?? '0.00',
+                    $measure['change_adjustments_total'] ?? '0.00',
+                    $measure['change_percentage_adjustments_total'] ?? 0,
+                    $showComparison,
+                ),
+            ], style: 'total');
+
+            $rows[] = $this->row([
+                $measure['code'],
+                $measure['name'],
+                ...$this->comparedAmounts(
+                    $number,
+                    $measure['mpm_amount'],
+                    $measure['comparison_mpm_amount'] ?? '0.00',
+                    $measure['change_mpm_amount'] ?? '0.00',
+                    $measure['change_percentage_mpm_amount'] ?? 0,
+                    $showComparison,
+                ),
+            ], style: 'grand');
+
+            $tables[] = $this->table(
+                "{$sectionTitle} — {$measure['code']} {$measure['name']}",
+                $this->statementColumns($showComparison),
+                $rows,
+            );
         }
 
         return $tables;
@@ -311,22 +420,27 @@ final class FinancialReportPdfMapper
 
     /**
      * Departemen yang tidak muat di satu halaman mendatar dilanjutkan di halaman baru yang mengulang kolom kode dan nama.
-     * Kolom Total selalu yang terakhir, seperti di layar.
+     * Kolom Total (atau Total Keseluruhan saat sebagian kolom dipilih) selalu yang terakhir, seperti di layar.
      *
      * @param  array<string, mixed>  $report
+     * @param  list<array{key: string, id: int|null, name: string|null}>  $departments
      * @return list<ReportTable>
      */
-    private function profitLossByDepartment(ReportNumberFormatter $number, array $report): array
-    {
+    private function profitLossByDepartment(
+        ReportNumberFormatter $number,
+        array $report,
+        array $departments,
+        bool $isSubset,
+    ): array {
         $label = fn (string $key): string => $this->t("reports.financial.profit_loss_by_department.{$key}");
         $columns = [
             ...array_map(fn (array $department): array => [
                 'label' => $department['name'] ?? $this->t('column.without_department'),
                 'kind' => 'amount',
-            ], $report['departments']),
-            $this->column('column.total', 'amount'),
+            ], $departments),
+            $this->column($isSubset ? 'financial_reports.pdf.overall_total' : 'column.total', 'amount'),
         ];
-        $keys = array_column($report['departments'], 'key');
+        $keys = array_column($departments, 'key');
         $amounts = fn (array $source): array => [
             ...array_map(fn (string $key): string => $number->amountOrDash($source['by_department'][$key] ?? 0), $keys),
             $number->amountOrDash($source['total']),
@@ -390,6 +504,31 @@ final class FinancialReportPdfMapper
         }
 
         return $tables;
+    }
+
+    /**
+     * @param  array<string, mixed>  $report
+     * @param  list<string>|null  $selectedKeys
+     * @return array{departments: list<array{key: string, id: int|null, name: string|null}>, isSubset: bool}
+     */
+    private function selectedProfitLossDepartments(array $report, ?array $selectedKeys): array
+    {
+        /** @var list<array{key: string, id: int|null, name: string|null}> $all */
+        $all = array_values($report['departments']);
+
+        if ($selectedKeys === null || $selectedKeys === []) {
+            return ['departments' => $all, 'isSubset' => false];
+        }
+
+        $filtered = array_values(array_filter(
+            $all,
+            fn (array $department): bool => in_array($department['key'], $selectedKeys, true),
+        ));
+
+        return [
+            'departments' => $filtered,
+            'isSubset' => count($filtered) < count($all),
+        ];
     }
 
     /**
@@ -481,10 +620,10 @@ final class FinancialReportPdfMapper
      */
     private function comparedAmounts(
         ReportNumberFormatter $number,
-        float|int $balance,
-        float|int $comparison,
-        float|int $change,
-        float|int $percentage,
+        float|int|string $balance,
+        float|int|string $comparison,
+        float|int|string $change,
+        float|int|string $percentage,
         bool $showComparison,
     ): array {
         return $showComparison ? [

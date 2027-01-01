@@ -1,8 +1,12 @@
 {
     "sales_backorder.delivery_exceeds_available": "Untuk saat ini, :product hanya bisa dikirim :available. Kurangi jumlahnya atau tunggu stok masuk.",
+    "sales_backorder.ui.company_hint": "Timpa pengaturan pesanan melebihi stok tingkat instalasi untuk perusahaan ini, atau ikuti pengaturan global.",
     "sales_backorder.ui.description": "Atur apa yang terjadi bila pesanan dikonfirmasi melebihi stok yang tersedia.",
     "sales_backorder.ui.enabled": "Terima pesanan melebihi stok",
     "sales_backorder.ui.enabled_hint": "Stok yang ada langsung dipesankan dan sisanya dicatat sebagai kekurangan. Saat stok masuk, pesanan paling lama diisi lebih dulu. Bila dimatikan, pesanan seperti itu tidak bisa dikonfirmasi.",
+    "sales_backorder.ui.mode_disabled": "Nonaktif (wajib tersedia stok)",
+    "sales_backorder.ui.mode_enabled": "Aktif (terima melebihi stok)",
+    "sales_backorder.ui.mode_inherit": "Ikuti pengaturan global",
     "sales_backorder.ui.save_failed": "Pengaturan penjualan gagal disimpan. Coba lagi.",
     "sales_backorder.ui.shortage": "Kurang",
     "sales_backorder.ui.tab": "Penjualan",

@@ -8,6 +8,7 @@ use App\Models\CustomerInvoice;
 use App\Models\FiscalYear;
 use App\Models\JournalEntryLine;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\getJson;
@@ -21,6 +22,9 @@ uses(RefreshDatabase::class)->group('issue-437');
  * dengan sisa subledger.
  */
 beforeEach(function () {
+    // Pembatalan receipt memakai now(); patok ke 2026 agar tetap di FY 2026 fixtur.
+    Carbon::setTestNow('2026-03-15 09:00:00');
+
     Sanctum::actingAs(createTestUserWithPermissions([
         'ar_receipt', 'ar_receipt.edit', 'ar_receipt.create',
         'account',
@@ -48,6 +52,8 @@ beforeEach(function () {
     $make('41000', 'Sales Revenue', 'revenue', 'credit');
     $make('41900', 'Sales Discount', 'revenue', 'debit');
 });
+
+afterEach(fn () => Carbon::setTestNow());
 
 /** Saldo akun piutang (11200) dari jurnal posted: debit - kredit. */
 function issue437ArGlBalance(): float

@@ -1,4 +1,8 @@
 {
     "supplier_bills.po_item": "PO Item",
-    "supplier_bills.po_item_placeholder": "Select PO item"
+    "supplier_bills.po_item_placeholder": "Select PO item",
+    "supplier_bills.tax_rule": "Tax Rule",
+    "supplier_bills.tax_rule_placeholder": "Select tax rule (optional)",
+    "supplier_bills.tax_rule_manual": "None (manual Tax %)",
+    "supplier_bills.dpp_amount": "DPP"
 }

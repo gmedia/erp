@@ -14,6 +14,7 @@ import {
     ItemSourceLineSelectField,
     type SourceLineOption,
 } from '@/components/common/ItemSourceLineSelectField';
+import { PurchaseTaxRuleSelectField } from '@/components/common/PurchaseTaxRuleSelectField';
 import { TextareaField } from '@/components/common/TextareaField';
 import { useTranslation } from '@/contexts/i18n-context';
 import { useResetFormOnDefaultValues } from '@/hooks/useResetFormOnDefaultValues';
@@ -83,6 +84,7 @@ export function SupplierBillItemFormDialog({
     });
 
     useResetFormOnDefaultValues(form, defaultValues, { enabled: open });
+    const selectedTaxRuleId = form.watch('tax_rule_id');
 
     const applyPurchaseOrderLine = (line: SourceLineOption) => {
         const { description, product_label: previousProduct } =
@@ -104,6 +106,18 @@ export function SupplierBillItemFormDialog({
             options,
         );
         form.setValue('tax_percent', Number(line.tax_percent ?? 0), options);
+        form.setValue(
+            'tax_rule_id',
+            line.tax_rule_id ? String(line.tax_rule_id) : '',
+            options,
+        );
+        form.setValue(
+            'tax_rule_label',
+            line.tax_rule_name
+                ? `${line.tax_rule_code ?? ''} - ${line.tax_rule_name}`
+                : '',
+            options,
+        );
         // Baris GR dialokasikan ulang oleh 3-way match sesuai baris PO yang baru.
         form.setValue('goods_receipt_item_id', '', options);
     };
@@ -162,7 +176,12 @@ export function SupplierBillItemFormDialog({
                     initialId={defaultValues.account_id}
                     initialLabel={defaultValues.account_label}
                 />
-                <ItemPricingFields />
+                <PurchaseTaxRuleSelectField
+                    initialLabel={defaultValues.tax_rule_label}
+                />
+                <ItemPricingFields
+                    disableTaxPercent={Boolean(selectedTaxRuleId)}
+                />
             </div>
 
             <TextareaField

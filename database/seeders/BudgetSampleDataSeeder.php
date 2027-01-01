@@ -30,14 +30,16 @@ class BudgetSampleDataSeeder extends Seeder
      *
      * Tiap akun memakai rasio berbeda agar alokasi tidak tampak sebagai pembagian
      * balik dari realisasi (persis 50%/90%/120%). Nilai tetap menghasilkan status
-     * within_budget (< 0,8), warning (0,8–1,0), dan over_budget (> 1,0).
+     * within_budget (< 0,8), warning (0,8–1,0), dan over_budget (> 1,0). Rotasi
+     * antar-akun memastikan ketiga status tetap terisi walau hanya satu periode
+     * fiskal berjalan yang sudah punya realisasi.
      *
      * @var array<int, list<float>>
      */
     private const VARIANCE_RATIOS = [
         [0.62, 0.88, 1.15],
-        [0.55, 0.92, 1.22],
-        [0.71, 0.85, 1.08],
+        [0.88, 1.15, 0.62],
+        [1.15, 0.62, 0.88],
     ];
 
     /** Pembulatan alokasi anggaran agar terlihat seperti rencana, bukan hasil hitung mundur. */

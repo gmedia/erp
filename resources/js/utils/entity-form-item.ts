@@ -43,6 +43,7 @@ export const omitItemDisplayLabels = <
         unit_label?: string;
         purchase_order_item_label?: string;
         goods_receipt_item_label?: string;
+        tax_rule_label?: string;
     },
 >(
     item: T,
@@ -52,6 +53,7 @@ export const omitItemDisplayLabels = <
     delete nextItem.unit_label;
     delete nextItem.purchase_order_item_label;
     delete nextItem.goods_receipt_item_label;
+    delete nextItem.tax_rule_label;
 
     return nextItem;
 };
