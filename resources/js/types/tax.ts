@@ -39,6 +39,17 @@ export interface AccountRef {
     name: string;
 }
 
+export interface PurchaseTaxRuleSummary {
+    id: number;
+    code: string;
+    name: string;
+    rate_percent: string;
+    dpp_multiplier: string;
+    tax_type: string;
+    is_inclusive: boolean;
+    is_creditable: boolean;
+}
+
 export interface TaxRule extends BaseEntity {
     ulid: string;
     company_id: number | null;
