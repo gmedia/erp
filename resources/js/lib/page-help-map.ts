@@ -69,6 +69,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/reports/business-health-check': 'business-health-check',
     '/reports/cash-flow': 'financial-reports#laporan-arus-kas',
     '/reports/cash-flow-forecast': 'treasury-expense#proyeksi-arus-kas',
+    '/reports/demand-forecast': 'demand-forecast',
     '/reports/comparative': 'financial-reports#laporan-perbandingan',
     '/reports/income-statement': 'financial-reports#laporan-laba-rugi',
     '/reports/trial-balance': 'financial-reports#laporan-neraca-saldo',
