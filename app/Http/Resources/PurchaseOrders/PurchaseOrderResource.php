@@ -3,6 +3,7 @@
 namespace App\Http\Resources\PurchaseOrders;
 
 use App\Http\Resources\Concerns\BuildsProductUnitItemResourceData;
+use App\Http\Resources\Concerns\BuildsTaxRuleItemResourceData;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\Supplier;
@@ -17,6 +18,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class PurchaseOrderResource extends JsonResource
 {
     use BuildsProductUnitItemResourceData;
+    use BuildsTaxRuleItemResourceData;
 
     public function toArray($request): array
     {
@@ -44,20 +46,7 @@ class PurchaseOrderResource extends JsonResource
                     'unit_price' => (string) $item->unit_price,
                     'discount_percent' => (string) $item->discount_percent,
                     'tax_percent' => (string) $item->tax_percent,
-                    'tax_rule_id' => $item->tax_rule_id,
-                    'tax_rule' => $item->relationLoaded('taxRule') && $item->taxRule !== null ? [
-                        'id' => $item->taxRule->id,
-                        'code' => $item->taxRule->code,
-                        'name' => $item->taxRule->name,
-                        'rate_percent' => (string) $item->taxRule->rate_percent,
-                        'dpp_multiplier' => (string) $item->taxRule->dpp_multiplier,
-                        'tax_type' => $item->taxRule->tax_type,
-                        'is_inclusive' => (bool) $item->taxRule->is_inclusive,
-                        'is_creditable' => (bool) $item->taxRule->is_creditable,
-                    ] : null,
-                    'dpp_multiplier_snapshot' => $item->dpp_multiplier_snapshot === null ? null : (string) $item->dpp_multiplier_snapshot,
-                    'dpp_amount' => $item->dpp_amount === null ? null : (string) $item->dpp_amount,
-                    'tax_amount' => $item->tax_amount === null ? null : (string) $item->tax_amount,
+                    ...$this->taxRuleItemResourceData($item),
                     'line_total' => (string) $item->line_total,
                     'notes' => $item->notes,
                 ]))
