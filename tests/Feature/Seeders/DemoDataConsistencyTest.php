@@ -22,23 +22,22 @@ function glBalance(string $code): float
     // sebanding dengan subledger yang juga tidak dibatasi FY. Hanya akun CoA aktif
     // yang dihitung: CoA tahun lalu yang diarsipkan sudah dipindahkan ke CoA aktif
     // lewat saldo awal saat penutupan tahun, sehingga menghitung keduanya membuat
-    // akun neraca terhitung dua kali.
+    // akun neraca terhitung dua kali. Saat rollover ada lebih dari satu CoA aktif
+    // (tahun basis demo + tahun berjalan), jadi saldo dijumlahkan lintas CoA aktif.
     $fiscalYearIds = FiscalYear::query()
         ->whereIn('name', array_map('strval', DemoCalendar::fiscalYears()))
         ->pluck('id');
 
-    $coaVersionId = CoaVersion::query()
+    $coaVersionIds = CoaVersion::query()
         ->where('status', 'active')
-        ->orderByDesc('fiscal_year_id')
-        ->firstOrFail()
-        ->id;
+        ->pluck('id');
 
     $row = DB::table('journal_entry_lines')
         ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
         ->join('accounts', 'accounts.id', '=', 'journal_entry_lines.account_id')
         ->whereIn('journal_entries.fiscal_year_id', $fiscalYearIds)
         ->where('journal_entries.status', 'posted')
-        ->where('accounts.coa_version_id', $coaVersionId)
+        ->whereIn('accounts.coa_version_id', $coaVersionIds)
         ->where('accounts.code', $code)
         ->selectRaw('COALESCE(SUM(journal_entry_lines.debit),0) as debit, COALESCE(SUM(journal_entry_lines.credit),0) as credit')
         ->first();

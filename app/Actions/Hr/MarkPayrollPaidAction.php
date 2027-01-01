@@ -38,7 +38,7 @@ class MarkPayrollPaidAction
                 throw ApiErrorException::translated(422, 'hr.payroll_no_payable_amount', 'hr.payroll_no_payable_amount');
             }
 
-            $this->assertBankAccount($bankAccountId, $paymentDate);
+            $bankAccount = $this->resolveBankAccount($bankAccountId, $paymentDate);
 
             $payable = $this->resolver->resolveEntryDateSettingAccount(
                 PayrollJournalLines::PAYABLE,
@@ -67,7 +67,7 @@ class MarkPayrollPaidAction
                         'memo' => $locked->document_number,
                     ],
                     [
-                        'account_id' => $bankAccountId,
+                        'account_id' => (int) $bankAccount->id,
                         'branch_id' => $branchId,
                         'department_id' => null,
                         'debit' => '0.00',
@@ -80,7 +80,7 @@ class MarkPayrollPaidAction
             $locked->update([
                 'status' => PayrollRun::STATUS_PAID,
                 'payment_journal_entry_id' => $journal->id,
-                'payment_bank_account_id' => $bankAccountId,
+                'payment_bank_account_id' => $bankAccount->id,
                 'paid_at' => now(),
                 'paid_by' => $userId,
             ]);
@@ -104,23 +104,26 @@ class MarkPayrollPaidAction
     }
 
     /**
-     * Validasi ulang di dalam transaksi: akun bank aktif, daun, aset, kas/bank, dan di COA berlaku.
+     * Validasi ulang di dalam transaksi: akun bank aktif, daun, aset, kas/bank, dan dipetakan
+     * ke COA yang berlaku pada tanggal pembayaran (akun COA aktif lain dengan kode sama boleh
+     * dipakai saat rollover). Mengembalikan akun hasil pemetaan untuk baris jurnal.
      */
-    private function assertBankAccount(int $bankAccountId, string $paymentDate): void
+    private function resolveBankAccount(int $bankAccountId, string $paymentDate): Account
     {
-        $coaVersion = $this->resolver->resolveVersion($paymentDate);
+        $account = Account::query()
+            ->with('coaVersion:id,status')
+            ->find($bankAccountId);
 
-        $valid = Account::query()
-            ->whereKey($bankAccountId)
-            ->where('coa_version_id', $coaVersion->id)
-            ->where('is_active', true)
-            ->where('type', 'asset')
-            ->where('is_cash_flow', true)
-            ->whereDoesntHave('children')
-            ->exists();
-
-        if (! $valid) {
+        if ($account === null || ! $account->is_active || $account->coaVersion->status !== 'active') {
             throw ApiErrorException::translated(422, 'hr.payroll_bank_account_invalid', 'hr.payroll_bank_account_invalid');
         }
+
+        $resolved = $this->resolver->resolveLeafCounterpart($account, $paymentDate);
+
+        if ($resolved === null || $resolved->type !== 'asset' || ! $resolved->is_cash_flow) {
+            throw ApiErrorException::translated(422, 'hr.payroll_bank_account_invalid', 'hr.payroll_bank_account_invalid');
+        }
+
+        return $resolved;
     }
 }
