@@ -1087,6 +1087,27 @@ Insiden milik perusahaan atau cabang lain dijawab 404. Kesalahan isian lain (min
 
 Kunci pesan ada di `lang/{en,id}/personal_data_incidents.json` (`personal_data_incident.error.*`).
 
+## Promosi penjualan & kupon (#2302)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `sales_promotion.inactive` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | This sales promotion is inactive. |
+| `sales_promotion.not_started` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | This sales promotion has not started yet. |
+| `sales_promotion.expired` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | This sales promotion has expired. |
+| `sales_promotion.branch_mismatch` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | This sales promotion does not apply to this branch. |
+| `sales_promotion.usage_limit_reached` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | This sales promotion has reached its usage limit. |
+| `sales_promotion.customer_required` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | A customer is required to redeem this sales promotion. |
+| `sales_promotion.customer_limit_reached` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | This customer has reached the redemption limit for this sales promotion. |
+| `sales_promotion.coupon_required` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | A coupon code is required for this sales promotion. |
+| `sales_promotion.coupon_invalid` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | The coupon code is not valid for this sales promotion. |
+| `sales_promotion.coupon_inactive` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | This coupon is inactive. |
+| `sales_promotion.coupon_expired` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | This coupon has expired. |
+| `sales_promotion.coupon_usage_limit_reached` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | This coupon has reached its usage limit. |
+| `sales_promotion.not_applicable` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | This sales promotion does not apply to the selected items. |
+| `sales_promotion.min_subtotal_not_met` | 422 | `POST /api/sales-promotions/{salesPromotion}/redeem` | The subtotal does not meet the minimum requirement for this sales promotion. |
+
+Evaluasi promosi (`POST /api/sales-promotions/evaluate`) mengembalikan alasan penolakan pada `data.rejected[].reason` dengan nilai `inactive`, `not_started`, `expired`, `branch_mismatch`, `max_total_uses_reached`, `customer_required`, `max_uses_per_customer_reached`, `coupon_required`, `coupon_invalid`, `coupon_inactive`, `coupon_expired`, `coupon_usage_limit_reached`, `no_eligible_items`, `min_subtotal_not_met`, `no_discount`, `not_selected`, atau `subtotal_exhausted` (bukan error HTTP). Kunci pesan ada di `lang/{en,id}/sales_promotions.json`.
+
 ## Blanket Purchase Agreements (#2304)
 
 Berlaku untuk `/api/blanket-agreements` dan aksi `activate`, `release`, `close`. Record perusahaan lain ditolak 403 `company.scope_forbidden` sebelum validasi; record cabang lain 404.
