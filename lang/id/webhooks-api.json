@@ -1,6 +1,11 @@
 {
     "external_api.branch_forbidden": "Kunci API ini tidak diizinkan mengakses cabang yang diminta.",
     "external_api.reference_not_found": "Pelanggan atau produk yang dirujuk tidak ditemukan.",
+    "external_api.validation.after_or_equal": "Kolom :attribute harus berupa tanggal setelah atau sama dengan :date.",
+    "external_api.validation.exists": "Nilai :attribute yang dipilih tidak valid.",
+    "external_api.validation.numeric": "Kolom :attribute harus berupa angka.",
+    "external_api.validation.required": "Kolom :attribute wajib diisi.",
+    "external_api.validation.unique": ":attribute sudah digunakan.",
     "webhooks_api.integrator_pack_postman": "Postman v2.1",
     "webhooks_api.integrator_pack_typescript": "SDK TypeScript",
     "webhooks_api.integrator_pack_postman_downloaded": "Koleksi Postman v2.1 diunduh.",

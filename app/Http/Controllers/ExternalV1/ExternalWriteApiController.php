@@ -137,7 +137,7 @@ class ExternalWriteApiController extends Controller
 
         if ($expectedDelivery !== null && $expectedDelivery->lt($orderDate)) {
             throw ValidationException::withMessages([
-                'expected_delivery_date' => [__('validation.after_or_equal', [
+                'expected_delivery_date' => [__('external_api.validation.after_or_equal', [
                     'attribute' => 'expected_delivery_date',
                     'date' => $orderDate->toDateString(),
                 ])],
@@ -224,7 +224,7 @@ class ExternalWriteApiController extends Controller
             }
 
             throw ValidationException::withMessages([
-                'branch_id' => [__('validation.required', ['attribute' => 'branch_id'])],
+                'branch_id' => [__('external_api.validation.required', ['attribute' => 'branch_id'])],
             ]);
         }
 
@@ -243,7 +243,7 @@ class ExternalWriteApiController extends Controller
 
         if ($branch === null) {
             throw ValidationException::withMessages([
-                'branch_id' => [__('validation.exists', ['attribute' => 'branch_id'])],
+                'branch_id' => [__('external_api.validation.exists', ['attribute' => 'branch_id'])],
             ]);
         }
 
@@ -266,7 +266,7 @@ class ExternalWriteApiController extends Controller
 
             if ($category === null) {
                 throw ValidationException::withMessages([
-                    'product_category_id' => [__('validation.exists', ['attribute' => 'product_category_id'])],
+                    'product_category_id' => [__('external_api.validation.exists', ['attribute' => 'product_category_id'])],
                 ]);
             }
 
@@ -288,7 +288,7 @@ class ExternalWriteApiController extends Controller
 
         if ($candidates->isEmpty()) {
             throw ValidationException::withMessages([
-                'category_code' => [__('validation.exists', ['attribute' => 'category_code'])],
+                'category_code' => [__('external_api.validation.exists', ['attribute' => 'category_code'])],
             ]);
         }
 
@@ -314,7 +314,7 @@ class ExternalWriteApiController extends Controller
 
             if ($unit === null) {
                 throw ValidationException::withMessages([
-                    'unit_id' => [__('validation.exists', ['attribute' => 'unit_id'])],
+                    'unit_id' => [__('external_api.validation.exists', ['attribute' => 'unit_id'])],
                 ]);
             }
 
@@ -340,7 +340,7 @@ class ExternalWriteApiController extends Controller
 
         if ($candidates->isEmpty()) {
             throw ValidationException::withMessages([
-                'unit_code' => [__('validation.exists', ['attribute' => 'unit_code'])],
+                'unit_code' => [__('external_api.validation.exists', ['attribute' => 'unit_code'])],
             ]);
         }
 
@@ -370,7 +370,7 @@ class ExternalWriteApiController extends Controller
 
         if ($exists) {
             throw ValidationException::withMessages([
-                'code' => [__('validation.unique', ['attribute' => 'code'])],
+                'code' => [__('external_api.validation.unique', ['attribute' => 'code'])],
             ]);
         }
     }
@@ -483,7 +483,7 @@ class ExternalWriteApiController extends Controller
 
         if ($normalized === null) {
             throw ValidationException::withMessages([
-                'amount' => [__('validation.numeric', ['attribute' => 'amount'])],
+                'amount' => [__('external_api.validation.numeric', ['attribute' => 'amount'])],
             ]);
         }
 

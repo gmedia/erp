@@ -79,14 +79,14 @@ Respons error domain menyertakan `error_code` yang stabil di samping `message`.
 | `company.has_warehouse_locations` | 422 | `DELETE /api/companies/{company}` | This company still has warehouse zones, racks, or bins and cannot be deleted. |
 | `company.logo_upload_failed` | 422 | `POST/PUT /api/companies` | Failed to store the company logo. Please upload it again. |
 | `company.signature_upload_failed` | 422 | `POST/PUT /api/companies` | Failed to store the signature image. Please upload it again. |
-| `api_key.invalid` | 401 | `/api/external/v1/*` | The API key is missing or invalid. |
-| `api_key.revoked` | 401 | `/api/external/v1/*` | This API key has been revoked. |
-| `api_key.expired` | 401 | `/api/external/v1/*` | This API key has expired. |
-| `api_key.company_inactive` | 401 | `/api/external/v1/*` | The company for this API key is not active. |
-| `api_key.ip_not_allowed` | 403 | `/api/external/v1/*` (di luar `allowed_ips` CIDR) | Requests from this IP address are not allowed for this API key. |
-| `api_key.insufficient_scope` | 403 | `/api/external/v1/*` | This API key does not have the scope required for this endpoint. |
-| `api_key.rate_limited` | 429 | `/api/external/v1/*` (limiter per-key; header `Retry-After`) | Rate limit exceeded for this API key. Retry later. |
-| `api_key.method_not_allowed` | 405 | `/api/external/v1/*` (scope `*:read` dengan method selain GET/HEAD; header `Allow`) | This API key can only be used with read-only methods (GET, HEAD). |
+| `api_key.invalid` | 401 | `/api/external/v1/*`, `POST /api/mcp` | The API key is missing or invalid. |
+| `api_key.revoked` | 401 | `/api/external/v1/*`, `POST /api/mcp` | This API key has been revoked. |
+| `api_key.expired` | 401 | `/api/external/v1/*`, `POST /api/mcp` | This API key has expired. |
+| `api_key.company_inactive` | 401 | `/api/external/v1/*`, `POST /api/mcp` | The company for this API key is not active. |
+| `api_key.ip_not_allowed` | 403 | `/api/external/v1/*`, `POST /api/mcp` (di luar `allowed_ips` CIDR) | Requests from this IP address are not allowed for this API key. |
+| `api_key.insufficient_scope` | 403 | `/api/external/v1/*`, `POST /api/mcp` | This API key does not have the scope required for this endpoint. |
+| `api_key.rate_limited` | 429 | `/api/external/v1/*`, `POST /api/mcp` (limiter per-key; header `Retry-After`) | Rate limit exceeded for this API key. Retry later. |
+| `api_key.method_not_allowed` | 405 | `/api/external/v1/*` (GET/HEAD) dan `POST /api/mcp` (POST saja); header `Allow` | This API key can only be used with read-only methods (GET, HEAD). |
 | `api_key.already_revoked` | 422 | `POST /api/api-keys/{apiKey}/revoke`, `.../rotate` | This API key has already been revoked. |
 | `external_api.branch_forbidden` | 403 | `POST/PATCH /api/external/v1/products*`, `POST /api/external/v1/sales-orders` (API key terikat cabang lain) | This API key is not allowed to access the requested branch. |
 | `external_api.reference_not_found` | 404 | `POST /api/external/v1/sales-orders` (pelanggan/produk tidak ditemukan) | The referenced customer or product was not found. |

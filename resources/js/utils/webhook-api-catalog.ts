@@ -13,6 +13,7 @@ export const API_KEY_SCOPE_VALUES = [
     'projects:read',
     'products:write',
     'sales_orders:write',
+    'mcp:read',
 ] as const;
 
 /** Resource ber-allowlist field => scope yang membukanya. */

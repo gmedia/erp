@@ -1,6 +1,11 @@
 {
     "external_api.branch_forbidden": "This API key is not allowed to access the requested branch.",
     "external_api.reference_not_found": "The referenced customer or product was not found.",
+    "external_api.validation.after_or_equal": "The :attribute field must be a date after or equal to :date.",
+    "external_api.validation.exists": "The selected :attribute is invalid.",
+    "external_api.validation.numeric": "The :attribute field must be a number.",
+    "external_api.validation.required": "The :attribute field is required.",
+    "external_api.validation.unique": "The :attribute has already been taken.",
     "webhooks_api.integrator_pack_postman": "Postman v2.1",
     "webhooks_api.integrator_pack_typescript": "TypeScript SDK",
     "webhooks_api.integrator_pack_postman_downloaded": "Postman v2.1 collection downloaded.",
