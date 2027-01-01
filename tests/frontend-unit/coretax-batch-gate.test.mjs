@@ -17,12 +17,14 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const outDir = mkdtempSync(join(tmpdir(), 'coretax-batch-gate-'));
 
 let gate;
+let taxTypes;
 
 before(async () => {
     await build({
         absWorkingDir: root,
         entryPoints: {
             'coretax-batch-gate': 'resources/js/components/coretax/coretaxBatchGate.ts',
+            'tax-types': 'resources/js/types/tax.ts',
         },
         outdir: outDir,
         bundle: true,
@@ -34,6 +36,7 @@ before(async () => {
     });
 
     gate = await import(pathToFileURL(join(outDir, 'coretax-batch-gate.js')).href);
+    taxTypes = await import(pathToFileURL(join(outDir, 'tax-types.js')).href);
 });
 
 after(() => {
@@ -124,6 +127,50 @@ describe('canDownloadCoretaxBatch (tombol unduh)', () => {
         assert.equal(
             gate.canDownloadCoretaxBatch(
                 completedProduction({ consultant_signoff_ref: null }),
+            ),
+            false,
+        );
+    });
+});
+
+describe('canValidateCoretaxBatch & CORETAX_EXPORT_TYPES (termasuk PPN Digunggung)', () => {
+    it('menyertakan vat_digunggung_xml dan vat_digunggung_csv di CORETAX_EXPORT_TYPES', () => {
+        assert.ok(taxTypes.CORETAX_EXPORT_TYPES.includes('vat_digunggung_xml'));
+        assert.ok(taxTypes.CORETAX_EXPORT_TYPES.includes('vat_digunggung_csv'));
+    });
+
+    it('mengaktifkan validasi XML untuk vat_digunggung_xml selesai yang lolos gerbang U6', () => {
+        assert.equal(
+            gate.canValidateCoretaxBatch(
+                completedProduction({ export_type: 'vat_digunggung_xml' }),
+            ),
+            true,
+        );
+        assert.equal(
+            gate.canValidateCoretaxBatch(
+                completedProduction({
+                    export_type: 'vat_digunggung_xml',
+                    is_simulation: true,
+                    consultant_signoff_ref: null,
+                }),
+            ),
+            true,
+        );
+    });
+
+    it('menonaktifkan validasi XML untuk vat_digunggung_csv atau batch produksi tanpa signoff U6', () => {
+        assert.equal(
+            gate.canValidateCoretaxBatch(
+                completedProduction({ export_type: 'vat_digunggung_csv' }),
+            ),
+            false,
+        );
+        assert.equal(
+            gate.canValidateCoretaxBatch(
+                completedProduction({
+                    export_type: 'vat_digunggung_xml',
+                    consultant_signoff_ref: null,
+                }),
             ),
             false,
         );

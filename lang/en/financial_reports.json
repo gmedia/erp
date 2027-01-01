@@ -1,7 +1,9 @@
 {
+    "financial_reports.department_invalid": "The selected department is not valid for the active company.",
     "financial_reports.pdf.button": "PDF",
     "financial_reports.pdf.comparison_year": "Comparison Year",
     "financial_reports.pdf.departments": "Departments {from}-{to} of {total}",
+    "financial_reports.pdf.overall_total": "Overall Total",
     "financial_reports.pdf.printed_at": "Printed At",
     "financial_reports.pdf.too_large": "This report is too large for a PDF. Use Export to download it as an Excel file.",
     "financial_reports.pdf.trial_balance_summary": "Trial Balance Summary",

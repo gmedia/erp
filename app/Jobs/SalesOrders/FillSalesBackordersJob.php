@@ -29,6 +29,7 @@ class FillSalesBackordersJob implements ShouldBeUniqueUntilProcessing, ShouldQue
     public function __construct(
         public readonly int $productId,
         public readonly int $warehouseId,
+        public readonly ?int $companyId = null,
     ) {}
 
     public function uniqueId(): string
@@ -38,6 +39,6 @@ class FillSalesBackordersJob implements ShouldBeUniqueUntilProcessing, ShouldQue
 
     public function handle(FillSalesBackordersAction $action): void
     {
-        $action->execute($this->productId, $this->warehouseId);
+        $action->execute($this->productId, $this->warehouseId, $this->companyId);
     }
 }

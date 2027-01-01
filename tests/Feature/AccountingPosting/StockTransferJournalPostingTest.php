@@ -14,12 +14,17 @@ use App\Models\Unit;
 use App\Models\Warehouse;
 use App\Services\StockPostingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 
 use function Pest\Laravel\putJson;
 
 uses(RefreshDatabase::class)->group('stock-transfer-journal-posting');
+
+// Pembalikan/pembatalan transfer memakai now(); patok ke 2026 agar tetap di FY 2026 fixtur.
+beforeEach(fn () => Carbon::setTestNow('2026-03-15 09:00:00'));
+afterEach(fn () => Carbon::setTestNow());
 
 /**
  * Akun yang dipakai jurnal transfer (issue #495).

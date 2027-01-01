@@ -7,6 +7,7 @@ use App\Models\Branch;
 use App\Models\CoaVersion;
 use App\Models\Employee;
 use App\Models\PettyCashFund;
+use App\Support\Demo\DemoCalendar;
 use Illuminate\Database\Seeder;
 
 /**
@@ -25,8 +26,9 @@ class PettyCashSeeder extends Seeder
 
     public function run(): void
     {
-        // COA tahun berjalan (2026). COA 2025 juga active, jadi dipilih lewat nama (sama dengan CoaSeeder).
-        $coaVersionId = CoaVersion::query()->where('name', 'COA 2026 Enhanced')->value('id');
+        // COA tahun berjalan, fallback ke COA 2026 Enhanced bila belum tersedia.
+        $coaVersionId = DemoCalendar::currentCoaVersionId()
+            ?? CoaVersion::query()->where('name', 'COA 2026 Enhanced')->value('id');
 
         if ($coaVersionId === null) {
             return;

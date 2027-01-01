@@ -136,10 +136,16 @@ export default function AccountIndex() {
             const data = response.data.data;
             setCoaVersions(data);
             if (data.length > 0 && !selectedVersionId) {
-                // Select active version if exists, otherwise first one
-                const activeVersion = data.find(
+                // Pilih COA aktif tahun berjalan (fiscal year = tahun ini) saat rollover
+                // ketika tahun lalu juga masih aktif; fallback ke COA aktif pertama.
+                const currentYear = String(new Date().getFullYear());
+                const activeVersions = data.filter(
                     (v: CoaVersion) => v.status === 'active',
                 );
+                const activeVersion =
+                    activeVersions.find(
+                        (v: CoaVersion) => v.fiscal_year?.name === currentYear,
+                    ) ?? activeVersions[0];
                 setSelectedVersionId((activeVersion || data[0]).id.toString());
             }
         } catch {

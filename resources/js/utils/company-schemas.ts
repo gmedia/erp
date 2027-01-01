@@ -2,6 +2,14 @@ import { z } from 'zod';
 
 import { CONSOLIDATION_METHODS } from '@/types/company';
 
+export const SALES_BACKORDER_MODES = [
+    'inherit',
+    'enabled',
+    'disabled',
+] as const;
+
+export type SalesBackorderMode = (typeof SALES_BACKORDER_MODES)[number];
+
 /** Dicetak sebagai teks di kop PDF, jadi skema `http(s)://` opsional. */
 const WEBSITE_PATTERN =
     /^(?:https?:\/\/)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d{1,5})?(?:\/\S*)?$/i;
@@ -48,6 +56,7 @@ export const companyFormSchema = z.object({
         }),
     is_active: z.boolean(),
     portal_enabled: z.boolean(),
+    sales_backorder_enabled: z.enum(SALES_BACKORDER_MODES),
     logo_upload_id: z.string(),
     address: z.string().trim().max(1000),
     phone: z.string().trim().max(50),

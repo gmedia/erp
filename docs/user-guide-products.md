@@ -118,7 +118,8 @@ status, dan catatan. Untuk produk yang punya varian, detail juga menampilkan kom
 ## Ekspor
 
 Klik **Ekspor** untuk mengunduh hasil sesuai filter ke Excel. Kolom yang diekspor: ID, Kode, Nama,
-Jenis, Kategori, Satuan, Harga Pokok, Harga Jual, Status, dan Dibuat Pada.
+Jenis, Kategori, Satuan, Harga Pokok, Harga Jual, Status, Dibuat Pada, Grup Varian, Kode Grup Varian,
+dan Atribut Varian. Tiga kolom varian terakhir kosong untuk produk biasa.
 
 ## Impor
 
@@ -143,9 +144,16 @@ Klik **Impor** untuk menambah banyak produk sekaligus dari berkas Excel (.xlsx) 
 | billing_model | Ya | `one_time`, `subscription`, atau `both` |
 | status | Ya | `active`, `inactive`, atau `discontinued` |
 | notes | Tidak | Catatan |
+| variant_group | Tidak | Nama grup varian di perusahaan aktif (atau ULID grup yang sudah ada) |
+| variant_group_code | Tidak | Kode awalan grup varian; bila kosong pada grup baru, memakai `code` baris pertama |
+| variant_attributes | Tidak | Pasangan opsi dan nilai, mis. `Ukuran: S \| Warna: Hitam` atau JSON `{"Ukuran":"S","Warna":"Hitam"}` |
 
 - Impor hanya menambah produk baru di perusahaan yang sedang aktif. Produk yang sudah ada tidak
   diubah: kode yang sudah dipakai dilaporkan sebagai galat.
+- Untuk produk tanpa varian, kosongkan ketiga kolom varian (berkas lama tanpa kolom varian tetap
+  diterima). Untuk produk varian, `variant_group` dan `variant_attributes` wajib diisi bersamaan
+  dengan daftar opsi yang konsisten di dalam satu grup (maksimal 3 opsi, 20 nilai per opsi, dan
+  100 kombinasi).
 - Setelah memperbaiki baris yang ditolak, berkas yang sama boleh diimpor lagi. Baris yang sudah masuk
   dilaporkan sebagai duplikat dan tidak digandakan.
 - Tulis angka tanpa `Rp` dan tanpa pemisah ribuan, mis. `45000`. Rumus Excel tidak dihitung; tempel
