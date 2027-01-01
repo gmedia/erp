@@ -5,14 +5,11 @@ namespace App\Http\Middleware;
 use App\Exceptions\ApiErrorException;
 use App\Models\ApiKey;
 use App\Models\IdempotencyKey;
+use App\Support\Idempotency\IdempotencyKeyStore;
 use Closure;
-use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
-use Throwable;
 
 /**
  * Idempotensi endpoint tulis API eksternal v1 (Issue #2306).
@@ -39,16 +36,13 @@ class EnsureExternalApiIdempotency
 {
     public const HEADER = 'Idempotency-Key';
 
-    public const REPLAY_HEADER = 'Idempotent-Replayed';
+    public const REPLAY_HEADER = IdempotencyKeyStore::REPLAY_HEADER;
 
     public const MAX_KEY_LENGTH = 128;
 
-    public const LOCK_TTL_SECONDS = 300;
+    public const LOCK_TTL_SECONDS = IdempotencyKeyStore::LOCK_TTL_SECONDS;
 
-    /** SQLSTATE integrity constraint violation; MySQL/MariaDB duplicate-key = 1062. */
-    private const SQLSTATE_INTEGRITY = '23000';
-
-    private const MYSQL_DUPLICATE_KEY = 1062;
+    public function __construct(private readonly IdempotencyKeyStore $store) {}
 
     /**
      * @param  Closure(Request): (Response)  $next
@@ -84,201 +78,25 @@ class EnsureExternalApiIdempotency
         $scope = "api_key:{$apiKey->id}|company:{$companyId}|{$method} {$path}";
         $mutationId = substr(hash('sha256', $scope . '|' . $key), 0, 26);
         $endpoint = Str::limit("external:{$apiKey->id} {$method} {$path}", 120, '');
-        $hash = $this->requestHash($scope, $request);
+        $hash = $this->store->requestHash($scope, $request);
 
-        $claim = $this->claimOrReplay($companyId, $mutationId, $endpoint, $hash);
+        $claim = $this->store->claim(
+            $companyId,
+            null,
+            $mutationId,
+            $endpoint,
+            $hash,
+            function (IdempotencyKey $existing) use ($endpoint, $hash): void {
+                if ($existing->endpoint !== $endpoint || ! hash_equals($existing->request_hash, $hash)) {
+                    throw ApiErrorException::translated(409, 'idempotency.key_reused', 'idempotency.key_reused');
+                }
+            },
+        );
 
         if ($claim instanceof Response) {
             return $claim;
         }
 
-        $token = $claim->claim_token;
-
-        try {
-            $response = $next($request);
-        } catch (Throwable $exception) {
-            $this->releaseClaim($claim->id, $token);
-
-            throw $exception;
-        }
-
-        if ($response->isSuccessful()) {
-            $body = $this->isJsonBody($response) ? $this->decodeBody($response) : null;
-
-            DB::table('idempotency_keys')
-                ->where('id', $claim->id)
-                ->where('claim_token', $token)
-                ->where('status', 'processing')
-                ->update([
-                    'status' => 'completed',
-                    'response_code' => $response->getStatusCode(),
-                    'response_body' => $body === null ? null : json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-                    'response_content_type' => $response->headers->get('Content-Type') ?: null,
-                    'locked_at' => null,
-                    'updated_at' => Carbon::now(),
-                ]);
-
-            $response->headers->set(self::REPLAY_HEADER, 'false');
-
-            return $response;
-        }
-
-        $this->releaseClaim($claim->id, $token);
-
-        return $response;
-    }
-
-    private function claimOrReplay(int $companyId, string $mutationId, string $endpoint, string $hash): Response|IdempotencyKey
-    {
-        $token = (string) Str::ulid();
-
-        try {
-            return IdempotencyKey::query()->create([
-                'company_id' => $companyId,
-                'user_id' => null,
-                'client_mutation_id' => $mutationId,
-                'endpoint' => $endpoint,
-                'request_hash' => $hash,
-                'status' => 'processing',
-                'claim_token' => $token,
-                'locked_at' => Carbon::now(),
-            ]);
-        } catch (QueryException $exception) {
-            if (! $this->isDuplicateKey($exception)) {
-                throw $exception;
-            }
-        }
-
-        $existing = IdempotencyKey::query()
-            ->where('company_id', $companyId)
-            ->where('client_mutation_id', $mutationId)
-            ->first();
-
-        if ($existing === null) {
-            return $this->inProgress();
-        }
-
-        if ($existing->endpoint !== $endpoint || ! hash_equals($existing->request_hash, $hash)) {
-            throw ApiErrorException::translated(409, 'idempotency.key_reused', 'idempotency.key_reused');
-        }
-
-        if ($existing->status === 'completed') {
-            return $this->replay($existing);
-        }
-
-        $cutoff = Carbon::now()->subSeconds(self::LOCK_TTL_SECONDS);
-        $taken = DB::table('idempotency_keys')
-            ->where('id', $existing->id)
-            ->where('status', 'processing')
-            ->where(fn ($query) => $query->whereNull('locked_at')->orWhere('locked_at', '<', $cutoff))
-            ->update([
-                'claim_token' => $token,
-                'locked_at' => Carbon::now(),
-                'updated_at' => Carbon::now(),
-            ]);
-
-        if ($taken !== 1) {
-            return $this->inProgress();
-        }
-
-        $existing->forceFill(['claim_token' => $token]);
-
-        return $existing;
-    }
-
-    private function replay(IdempotencyKey $existing): Response
-    {
-        $status = (int) $existing->response_code;
-
-        if ($existing->response_body === null) {
-            $response = response('', $status);
-
-            if ($existing->response_content_type !== null) {
-                $response->headers->set('Content-Type', $existing->response_content_type);
-            }
-        } else {
-            $response = response()->json($existing->response_body, $status);
-        }
-
-        $response->headers->set(self::REPLAY_HEADER, 'true');
-
-        return $response;
-    }
-
-    private function releaseClaim(int $id, string $token): void
-    {
-        DB::table('idempotency_keys')
-            ->where('id', $id)
-            ->where('claim_token', $token)
-            ->where('status', 'processing')
-            ->delete();
-    }
-
-    private function isDuplicateKey(QueryException $exception): bool
-    {
-        $sqlState = (string) ($exception->errorInfo[0] ?? $exception->getCode());
-        $driverCode = (int) ($exception->errorInfo[1] ?? 0);
-
-        return $sqlState === self::SQLSTATE_INTEGRITY && $driverCode === self::MYSQL_DUPLICATE_KEY;
-    }
-
-    private function isJsonBody(Response $response): bool
-    {
-        if ($response->getStatusCode() === 204) {
-            return false;
-        }
-
-        $contentType = (string) $response->headers->get('Content-Type');
-
-        if (! str_contains(strtolower($contentType), 'json')) {
-            return false;
-        }
-
-        return is_array($this->decodeBody($response));
-    }
-
-    private function inProgress(int $retryAfter = 1): Response
-    {
-        $error = ApiErrorException::translated(409, 'idempotency.in_progress', 'idempotency.in_progress');
-
-        return $error->render()->header('Retry-After', (string) max($retryAfter, 1));
-    }
-
-    private function requestHash(string $scope, Request $request): string
-    {
-        $payload = $this->canonicalize($request->except(['_token']));
-
-        return hash('sha256', $scope . ' ' . json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-    }
-
-    private function canonicalize(mixed $value): mixed
-    {
-        if (! is_array($value)) {
-            return $value;
-        }
-
-        $normalized = array_map(fn ($item) => $this->canonicalize($item), $value);
-
-        if (! array_is_list($normalized)) {
-            ksort($normalized);
-        }
-
-        return $normalized;
-    }
-
-    /**
-     * @return array<mixed>|null
-     */
-    private function decodeBody(Response $response): ?array
-    {
-        $content = $response->getContent();
-
-        if ($content === false || $content === '') {
-            return null;
-        }
-
-        $decoded = json_decode($content, true);
-
-        return is_array($decoded) ? $decoded : null;
+        return $this->store->execute($claim, $request, $next);
     }
 }
