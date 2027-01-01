@@ -67,6 +67,99 @@ test('it returns the preferred report filters from seeded data', function () {
         ->assertJsonPath('labels.customer_id', $customer->name);
 });
 
+test('it uses the open-invoice fiscal year for the default period on rollover', function () {
+    $fy2026 = FiscalYear::factory()->create([
+        'name' => '2026',
+        'start_date' => '2026-01-01',
+        'end_date' => '2026-12-31',
+        'status' => 'open',
+    ]);
+    $fy2027 = FiscalYear::factory()->create([
+        'name' => '2027',
+        'start_date' => '2027-01-01',
+        'end_date' => '2027-12-31',
+        'status' => 'open',
+    ]);
+
+    JournalEntry::factory()->create([
+        'fiscal_year_id' => $fy2027->id,
+        'entry_date' => '2027-01-05',
+        'status' => 'posted',
+    ]);
+
+    $customer = Customer::factory()->create();
+    CustomerInvoice::factory()->sent()->create([
+        'customer_id' => $customer->id,
+        'fiscal_year_id' => $fy2026->id,
+        'invoice_date' => '2026-12-20',
+        'due_date' => '2027-01-19',
+        'grand_total' => 100,
+        'amount_due' => 100,
+    ]);
+
+    Sanctum::actingAs($this->user, ['*']);
+
+    getJson('/api/reports/default-filters')
+        ->assertOk()
+        ->assertJsonPath('fiscal_year_id', $fy2027->id)
+        ->assertJsonPath('start_date', '2026-01-01')
+        ->assertJsonPath('end_date', '2026-12-31');
+});
+
+test('it scopes the default period to the preferred customer on rollover', function () {
+    $fy2026 = FiscalYear::factory()->create([
+        'name' => '2026',
+        'start_date' => '2026-01-01',
+        'end_date' => '2026-12-31',
+        'status' => 'open',
+    ]);
+    $fy2027 = FiscalYear::factory()->create([
+        'name' => '2027',
+        'start_date' => '2027-01-01',
+        'end_date' => '2027-12-31',
+        'status' => 'open',
+    ]);
+
+    JournalEntry::factory()->create([
+        'fiscal_year_id' => $fy2027->id,
+        'entry_date' => '2027-01-05',
+        'status' => 'posted',
+    ]);
+
+    $preferredCustomer = Customer::factory()->create();
+    foreach (['2026-11-20', '2026-12-20'] as $index => $invoiceDate) {
+        CustomerInvoice::factory()->sent()->create([
+            'customer_id' => $preferredCustomer->id,
+            'fiscal_year_id' => $fy2026->id,
+            'invoice_number' => 'INV-ROLLOVER-A-' . $index,
+            'invoice_date' => $invoiceDate,
+            'due_date' => '2027-01-19',
+            'grand_total' => 100,
+            'amount_due' => 100,
+        ]);
+    }
+
+    $otherCustomer = Customer::factory()->create();
+    CustomerInvoice::factory()->sent()->create([
+        'customer_id' => $otherCustomer->id,
+        'fiscal_year_id' => $fy2027->id,
+        'invoice_number' => 'INV-ROLLOVER-B-0',
+        'invoice_date' => '2027-01-05',
+        'due_date' => '2027-02-04',
+        'grand_total' => 100,
+        'amount_due' => 100,
+    ]);
+
+    Sanctum::actingAs($this->user, ['*']);
+
+    getJson('/api/reports/default-filters')
+        ->assertOk()
+        ->assertJsonPath('fiscal_year_id', $fy2027->id)
+        ->assertJsonPath('customer_id', $preferredCustomer->id)
+        ->assertJsonPath('start_date', '2026-01-01')
+        ->assertJsonPath('end_date', '2026-12-31');
+});
+
 test('it returns null defaults when no report data exists', function () {
     Sanctum::actingAs($this->user, ['*']);
 

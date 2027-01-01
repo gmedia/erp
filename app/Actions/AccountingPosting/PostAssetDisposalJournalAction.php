@@ -119,9 +119,9 @@ class PostAssetDisposalJournalAction
             $lines = [];
 
             if ($sale > 0) {
-                $this->assertLeafReceiptAccount((int) $saleAccountId, $entryDate);
+                $saleAccount = $this->assertLeafReceiptAccount((int) $saleAccountId, $entryDate);
                 $lines[] = [
-                    'account_id' => $saleAccountId,
+                    'account_id' => $saleAccount->id,
                     'branch_id' => $asset->branch_id,
                     'debit' => $sale,
                     'credit' => 0,
@@ -191,16 +191,22 @@ class PostAssetDisposalJournalAction
 
     /**
      * Akun penerimaan hasil penjualan wajib akun daun aktif dari COA yang berlaku (#442).
+     * Akun dari COA aktif lain (mis. COA tahun lalu saat rollover) dipetakan lewat kode sama /
+     * account_mappings; akun COA archived tetap ditolak.
      */
-    private function assertLeafReceiptAccount(int $accountId, string $entryDate): void
+    private function assertLeafReceiptAccount(int $accountId, string $entryDate): Account
     {
-        $coaVersionId = $this->resolveControlAccount->resolveVersion($entryDate)->id;
+        $primary = Account::query()
+            ->with('coaVersion:id,status')
+            ->find($accountId);
 
-        $account = Account::query()
-            ->where('id', $accountId)
-            ->where('coa_version_id', $coaVersionId)
-            ->where('is_active', true)
-            ->first();
+        if ($primary === null || ! $primary->is_active || $primary->coaVersion->status !== 'active') {
+            throw ValidationException::withMessages([
+                'sale_account_id' => __('accounting_posting.disposal_sale_account_invalid'),
+            ]);
+        }
+
+        $account = $this->resolveControlAccount->resolveLeafCounterpart($primary, $entryDate);
 
         if ($account === null) {
             throw ValidationException::withMessages([
@@ -213,6 +219,8 @@ class PostAssetDisposalJournalAction
                 'sale_account_id' => __('accounting_posting.disposal_sale_account_group'),
             ]);
         }
+
+        return $account;
     }
 
     private function configuredAccountId(string $settingKey): int

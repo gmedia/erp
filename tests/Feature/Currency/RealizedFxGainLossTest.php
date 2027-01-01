@@ -704,8 +704,10 @@ test('CoaSeeder idempoten: 71100, 71200, 81100, 81200 ada satu kali dan setting 
     expect(Setting::get('fx_realized_gain_account_id'))->toBe('999999')
         ->and(Account::count())->toBe($accountCount);
 
+    $coa = CoaVersion::query()->where('name', 'COA 2026 Enhanced')->firstOrFail();
+
     foreach (['71100', '71200', '81100', '81200'] as $code) {
-        expect(Account::query()->where('code', $code)->count())->toBe(1);
+        expect(Account::query()->where('coa_version_id', $coa->id)->where('code', $code)->count())->toBe(1);
     }
 });
 

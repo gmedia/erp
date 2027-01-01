@@ -161,7 +161,7 @@ class LandedCostDemoSeeder extends Seeder
     private function replaceLines(LandedCost $landedCost, array $lines, string $rate, GoodsReceipt $receipt): void
     {
         $landedCost->lines()->delete();
-        $creditAccountId = $this->demoAccountId('21100');
+        $creditAccountId = $this->demoAccountId('21100', $landedCost->cost_date?->toDateString());
 
         foreach ($lines as [$type, $description, $amount]) {
             $landedCost->lines()->create([
