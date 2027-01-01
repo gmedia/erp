@@ -49,6 +49,10 @@ return [
             'label' => 'Scheduled backup failed',
             'channels' => ['database', 'mail'],
         ],
+        'asset_maintenance.scheduled' => [
+            'label' => 'Preventive asset maintenance scheduled',
+            'channels' => ['database'],
+        ],
     ],
 
     'push' => [

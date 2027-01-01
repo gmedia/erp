@@ -1049,3 +1049,14 @@ Kunci pesan ada di `lang/{en,id}/personal_data.json` (`personal_data.error.*`).
 | `sales_backorder.delivery_exceeds_available` | 422 | `POST /api/delivery-orders/{delivery_order}/dispatch`, `POST /api/warehouse-pick-waves` (baris pesanan yang stoknya kurang) | Only :available of :product can be sent for now. Reduce the quantity or wait for more stock. |
 
 Kunci pesan ada di `lang/{en,id}/sales_backorder.json`.
+
+## Jadwal pemeliharaan aset (#2293)
+
+| error_code | HTTP | Endpoint | Pesan (en) |
+|---|---|---|---|
+| `asset_maintenance_schedule.inactive` | 422 | `POST /api/asset-maintenance-schedules/{schedule}/generate` | Inactive maintenance schedules cannot generate records. |
+| `asset_maintenance_schedule.not_due` | 422 | `POST /api/asset-maintenance-schedules/{schedule}/generate` | This maintenance schedule is not due yet. |
+| `asset_maintenance_schedule.already_generated` | 422 | `POST /api/asset-maintenance-schedules/{schedule}/generate` | Maintenance has already been generated for this due date. |
+| `asset_maintenance_schedule.asset_unavailable` | 422 | `POST /api/asset-maintenance-schedules/{schedule}/generate` | The asset for this schedule is no longer available. |
+
+Jadwal perusahaan atau cabang lain dijawab 404. Rujukan `asset_id` atau `assigned_to_employee_id` milik perusahaan lain pada payload tulis dijawab 403 `company.scope_forbidden`. Kunci pesan ada di `lang/{en,id}/asset_maintenance_schedules.json` (`asset_maintenance_schedule.error.*`).
