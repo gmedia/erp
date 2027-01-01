@@ -7,6 +7,8 @@ use App\Actions\Concerns\RecreatesItems;
 use App\Actions\Concerns\SnapshotsDocumentFx;
 use App\Models\CustomerInvoice;
 use App\Models\CustomerInvoiceItem;
+use App\Models\TaxRule;
+use App\Services\Tax\LineTaxSnapshotCalculator;
 use App\Support\Validation\StrictPositiveInt;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Arr;
@@ -22,6 +24,7 @@ class SyncCustomerInvoiceItemsAction
 
     public function __construct(
         private readonly SyncCustomerInvoiceTaxLinesAction $syncTaxLines,
+        private readonly LineTaxSnapshotCalculator $lineTax,
     ) {}
 
     /**
@@ -38,13 +41,53 @@ class SyncCustomerInvoiceItemsAction
 
         $items = $this->withSourceLinks($customerInvoice, $items);
 
-        $normalized = $this->recreateItems($customerInvoice->items(), $items, function (array $item): array {
+        $taxRules = $this->loadTaxRules($items);
+        $lineSummaries = [];
+        $hasTaxRule = false;
+
+        $normalized = $this->recreateItems($customerInvoice->items(), $items, function (array $item, int|string $index) use ($customerInvoice, $taxRules, &$lineSummaries, &$hasTaxRule): array {
             $quantity = (float) $item['quantity'];
             $unitPrice = (float) $item['unit_price'];
             $discountPercent = (float) ($item['discount_percent'] ?? 0);
-            $taxPercent = (float) ($item['tax_percent'] ?? 0);
+            $taxRuleId = isset($item['tax_rule_id']) && $item['tax_rule_id'] !== '' ? (int) $item['tax_rule_id'] : null;
+            $taxRule = $taxRuleId !== null ? $taxRules->get($taxRuleId) : null;
 
-            $lineTotal = $this->calculateLineTotal($quantity, $unitPrice, $discountPercent, $taxPercent);
+            if ($taxRuleId !== null) {
+                $this->assertUsableTaxRule($taxRule, $customerInvoice, $index);
+            }
+
+            if ($taxRule instanceof TaxRule) {
+                $hasTaxRule = true;
+                $taxCalc = $this->lineTax->calculate(
+                    $item['quantity'],
+                    $item['unit_price'],
+                    $item['discount_percent'] ?? '0',
+                    $taxRule,
+                );
+                $lineSummaries[] = $taxCalc;
+                $taxPercent = $taxCalc['tax_percent'];
+                $taxRuleId = $taxCalc['tax_rule_id'];
+                $dppMultiplierSnapshot = $taxCalc['dpp_multiplier_snapshot'];
+                $dppAmount = $taxCalc['dpp_amount'];
+                $taxAmount = $taxCalc['tax_amount'];
+                $lineTotal = $taxCalc['line_total'];
+            } else {
+                $taxPercent = (float) ($item['tax_percent'] ?? 0);
+                $taxRuleId = null;
+                $dppMultiplierSnapshot = null;
+                $dppAmount = null;
+                $taxAmount = null;
+                $lineTotal = $this->calculateLineTotal($quantity, $unitPrice, $discountPercent, $taxPercent);
+
+                if ($taxRules->isNotEmpty()) {
+                    $lineSummaries[] = $this->lineTax->summarizeLegacyLine(
+                        $item['quantity'],
+                        $item['unit_price'],
+                        $item['discount_percent'] ?? '0',
+                        $lineTotal,
+                    );
+                }
+            }
 
             return [
                 'product_id' => $item['product_id'] ?? null,
@@ -55,6 +98,10 @@ class SyncCustomerInvoiceItemsAction
                 'unit_price' => $unitPrice,
                 'discount_percent' => $discountPercent,
                 'tax_percent' => $taxPercent,
+                'tax_rule_id' => $taxRuleId,
+                'dpp_multiplier_snapshot' => $dppMultiplierSnapshot,
+                'dpp_amount' => $dppAmount,
+                'tax_amount' => $taxAmount,
                 'line_total' => $lineTotal,
                 'sales_order_item_id' => $item['sales_order_item_id'],
                 'delivery_order_item_id' => $item['delivery_order_item_id'],
@@ -62,16 +109,24 @@ class SyncCustomerInvoiceItemsAction
             ];
         });
 
-        $subtotal = $this->calculateSubtotal($normalized);
-        $discountAmount = $this->calculateDiscountAmount($normalized);
-        $taxAmount = $this->calculateTaxAmount($normalized);
-        $grandTotal = $this->calculateGrandTotal($normalized);
+        if ($hasTaxRule) {
+            $totals = $this->lineTax->sumHeaderTotals($lineSummaries);
+            $subtotal = $totals['subtotal'];
+            $discountAmount = $totals['discount_amount'];
+            $taxAmount = $totals['tax_amount'];
+            $grandTotal = $totals['grand_total'];
+        } else {
+            $subtotal = (string) $this->calculateSubtotal($normalized);
+            $discountAmount = (string) $this->calculateDiscountAmount($normalized);
+            $taxAmount = (string) $this->calculateTaxAmount($normalized);
+            $grandTotal = (string) $this->calculateGrandTotal($normalized);
+        }
 
         $customerInvoice->fill([
-            'subtotal' => (string) $subtotal,
-            'discount_amount' => (string) $discountAmount,
-            'tax_amount' => (string) $taxAmount,
-            'grand_total' => (string) $grandTotal,
+            'subtotal' => $subtotal,
+            'discount_amount' => $discountAmount,
+            'tax_amount' => $taxAmount,
+            'grand_total' => $grandTotal,
             ...$this->fxSnapshot($customerInvoice, $subtotal, $taxAmount, $grandTotal),
         ]);
         $customerInvoice->update(['amount_due' => $customerInvoice->balanceBeforeWithholding()]);
@@ -88,6 +143,53 @@ class SyncCustomerInvoiceItemsAction
     public function refreshHeaderFx(CustomerInvoice $customerInvoice, array $changes, bool $currencyChanged): void
     {
         $this->refreshInvoiceLikeFx($customerInvoice, $changes, 'invoice_date', $currencyChanged);
+    }
+
+    /**
+     * @throws ValidationException 422 bila aturan yang dipilih tidak berlaku untuk baris penjualan
+     */
+    private function assertUsableTaxRule(?TaxRule $taxRule, CustomerInvoice $invoice, int|string $index): void
+    {
+        if (! $taxRule instanceof TaxRule) {
+            throw ValidationException::withMessages([
+                "items.{$index}.tax_rule_id" => [__('customer_invoices.tax_rule_not_effective', [
+                    'date' => $invoice->invoice_date->toDateString(),
+                ])],
+            ]);
+        }
+
+        if (! $this->lineTax->supportsDirection($taxRule, LineTaxSnapshotCalculator::OUTPUT_VAT_TYPE)) {
+            throw ValidationException::withMessages([
+                "items.{$index}.tax_rule_id" => [__('customer_invoices.tax_rule_direction_invalid')],
+            ]);
+        }
+
+        if (! $taxRule->isConsultantApproved()) {
+            throw ValidationException::withMessages([
+                "items.{$index}.tax_rule_id" => [__('customer_invoices.tax_rule_u6_required')],
+            ]);
+        }
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $items
+     * @return EloquentCollection<int, TaxRule>
+     */
+    private function loadTaxRules(array $items): EloquentCollection
+    {
+        $ids = [];
+
+        foreach ($items as $item) {
+            if (isset($item['tax_rule_id']) && $item['tax_rule_id'] !== '') {
+                $ids[] = (int) $item['tax_rule_id'];
+            }
+        }
+
+        if ($ids === []) {
+            return new EloquentCollection;
+        }
+
+        return TaxRule::query()->whereKey(array_values(array_unique($ids)))->get()->keyBy('id');
     }
 
     /**

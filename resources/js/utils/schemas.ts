@@ -1787,6 +1787,8 @@ export const customerInvoiceItemSchema = salesDocumentItemBaseSchema(
     unit_id: z.string().optional(),
     unit_label: z.string().optional(),
     discount_percent: percentField(),
+    tax_rule_id: z.string().optional(),
+    tax_rule_label: z.string().optional(),
     sales_order_item_id: z.string().optional(),
     delivery_order_item_id: z.string().optional(),
 });

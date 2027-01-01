@@ -20,6 +20,10 @@ use Illuminate\Support\Carbon;
  * @property numeric $unit_price
  * @property numeric $discount_percent
  * @property numeric $tax_percent
+ * @property int|null $tax_rule_id
+ * @property numeric|null $dpp_multiplier_snapshot
+ * @property numeric|null $dpp_amount
+ * @property numeric|null $tax_amount
  * @property numeric $line_total
  * @property string|null $notes
  * @property int|null $sales_order_item_id
@@ -31,6 +35,7 @@ use Illuminate\Support\Carbon;
  * @property-read Account $account
  * @property-read CustomerInvoice $customerInvoice
  * @property-read Product|null $product
+ * @property-read TaxRule|null $taxRule
  * @property-read Unit|null $unit
  *
  * @method static \Database\Factories\CustomerInvoiceItemFactory factory($count = null, $state = [])
@@ -74,6 +79,10 @@ class CustomerInvoiceItem extends Model
         'unit_price',
         'discount_percent',
         'tax_percent',
+        'tax_rule_id',
+        'dpp_multiplier_snapshot',
+        'dpp_amount',
+        'tax_amount',
         'line_total',
         'notes',
         'sales_order_item_id',
@@ -100,6 +109,11 @@ class CustomerInvoiceItem extends Model
         return $this->belongsTo(Unit::class);
     }
 
+    public function taxRule(): BelongsTo
+    {
+        return $this->belongsTo(TaxRule::class);
+    }
+
     /**
      * Baris pesanan penjualan asal (null untuk baris faktur standalone).
      */
@@ -121,11 +135,15 @@ class CustomerInvoiceItem extends Model
         return [
             'sales_order_item_id' => 'integer',
             'delivery_order_item_id' => 'integer',
+            ...$this->integerCasts(['tax_rule_id']),
+            'dpp_multiplier_snapshot' => 'decimal:8',
             ...$this->decimalCasts([
                 'quantity',
                 'unit_price',
                 'discount_percent',
                 'tax_percent',
+                'dpp_amount',
+                'tax_amount',
                 'line_total',
             ]),
         ];
