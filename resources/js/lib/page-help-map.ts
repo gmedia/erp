@@ -48,6 +48,7 @@ const ROUTE_HELP_SLUGS: Record<string, string> = {
     '/finance/post-dated-checks': 'kontrabon-giro#giro-mundur-post-dated-check',
     '/admin-settings': 'admin-settings',
     '/personal-data-requests': 'personal-data-requests',
+    '/purchase-rfqs': 'purchase-rfqs',
     '/settings/custom-fields': 'custom-fields-pivot#definisi-field-kustom',
     '/settings/data-migration': 'data-migration',
     '/system-health': 'system-health',
