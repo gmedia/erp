@@ -68,6 +68,7 @@ trait InteractsWithFinancialReportRequest
             branchId: $this->resolveBranchId($request),
             departmentId: $this->resolveDepartmentId($request),
             withoutDepartment: $this->resolveWithoutDepartment($request),
+            departmentKeys: $this->resolveDepartmentKeys($request),
         ) : null;
     }
 
@@ -110,6 +111,30 @@ trait InteractsWithFinancialReportRequest
     protected function resolveWithoutDepartment(Request $request): bool
     {
         return FinancialReportDepartmentFilter::withoutDepartment($request->input('department_id'));
+    }
+
+    /**
+     * @return list<string>|null
+     */
+    protected function resolveDepartmentKeys(Request $request): ?array
+    {
+        $raw = $request->input('department_ids');
+
+        if (! is_array($raw) || $raw === []) {
+            return null;
+        }
+
+        $keys = [];
+
+        foreach ($raw as $value) {
+            if (is_int($value) || is_string($value)) {
+                $keys[] = (string) $value;
+            }
+        }
+
+        $keys = array_values(array_unique($keys));
+
+        return $keys === [] ? null : $keys;
     }
 
     /**
