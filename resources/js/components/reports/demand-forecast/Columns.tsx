@@ -8,6 +8,7 @@ import {
 import { LabelText } from '@/components/common/TranslatedText';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { useTranslation } from '@/contexts/i18n-context';
+import type { MobileColumnRole } from '@/types/table';
 import { createNumberColumn } from '@/utils/columns';
 import type { ColumnDef } from '@tanstack/react-table';
 
@@ -45,6 +46,33 @@ const confidenceHeader = {
     key: 'demand_forecast.column.confidence',
     fallback: 'Confidence',
 } as const;
+
+type NumericAccessorKey =
+    | 'available_stock'
+    | 'reorder_point'
+    | 'avg_daily_demand'
+    | 'seasonal_index'
+    | 'forecast_demand'
+    | 'suggested_reorder_qty';
+
+function numberColumn(
+    accessorKey: NumericAccessorKey,
+    fallback: string,
+    mobile: MobileColumnRole = 'detail',
+    minimumFractionDigits = 0,
+    maximumFractionDigits = 2,
+): ColumnDef<DemandForecastReportItem> {
+    return createNumberColumn<DemandForecastReportItem>({
+        accessorKey,
+        label: {
+            key: `demand_forecast.column.${accessorKey}`,
+            fallback,
+        },
+        minimumFractionDigits,
+        maximumFractionDigits,
+        mobile,
+    });
+}
 
 function confidenceVariant(value: string): BadgeVariant {
     switch (value) {
@@ -103,66 +131,16 @@ export const demandForecastReportColumns: ColumnDef<DemandForecastReportItem>[] 
             getWarehouse: (item) => item.warehouse,
             sortable: true,
         }),
-        createNumberColumn<DemandForecastReportItem>({
-            accessorKey: 'available_stock',
-            label: {
-                key: 'demand_forecast.column.available_stock',
-                fallback: 'Available Stock',
-            },
-            minimumFractionDigits: 0,
-            maximumFractionDigits: 2,
-            mobile: 'detail',
-        }),
-        createNumberColumn<DemandForecastReportItem>({
-            accessorKey: 'reorder_point',
-            label: {
-                key: 'demand_forecast.column.reorder_point',
-                fallback: 'Reorder Point',
-            },
-            minimumFractionDigits: 0,
-            maximumFractionDigits: 2,
-            mobile: 'detail',
-        }),
-        createNumberColumn<DemandForecastReportItem>({
-            accessorKey: 'avg_daily_demand',
-            label: {
-                key: 'demand_forecast.column.avg_daily_demand',
-                fallback: 'Avg Daily Demand',
-            },
-            minimumFractionDigits: 0,
-            maximumFractionDigits: 2,
-            mobile: 'detail',
-        }),
-        createNumberColumn<DemandForecastReportItem>({
-            accessorKey: 'seasonal_index',
-            label: {
-                key: 'demand_forecast.column.seasonal_index',
-                fallback: 'Seasonal Index',
-            },
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 4,
-            mobile: 'detail',
-        }),
-        createNumberColumn<DemandForecastReportItem>({
-            accessorKey: 'forecast_demand',
-            label: {
-                key: 'demand_forecast.column.forecast_demand',
-                fallback: 'Forecast Demand',
-            },
-            minimumFractionDigits: 0,
-            maximumFractionDigits: 2,
-            mobile: 'amount',
-        }),
-        createNumberColumn<DemandForecastReportItem>({
-            accessorKey: 'suggested_reorder_qty',
-            label: {
-                key: 'demand_forecast.column.suggested_reorder_qty',
-                fallback: 'Suggested Reorder Qty',
-            },
-            minimumFractionDigits: 0,
-            maximumFractionDigits: 2,
-            mobile: 'amount',
-        }),
+        numberColumn('available_stock', 'Available Stock'),
+        numberColumn('reorder_point', 'Reorder Point'),
+        numberColumn('avg_daily_demand', 'Avg Daily Demand'),
+        numberColumn('seasonal_index', 'Seasonal Index', 'detail', 2, 4),
+        numberColumn('forecast_demand', 'Forecast Demand', 'amount'),
+        numberColumn(
+            'suggested_reorder_qty',
+            'Suggested Reorder Qty',
+            'amount',
+        ),
         {
             id: 'confidence',
             accessorKey: 'confidence',

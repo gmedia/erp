@@ -344,41 +344,7 @@ class DemandForecastService
      */
     private function stockMovementPairs(array $params): Collection
     {
-        $query = DB::table('stock_movements as sm')
-            ->join('products as p', 'p.id', '=', 'sm.product_id')
-            ->leftJoin('product_categories as pc', 'pc.id', '=', 'p.product_category_id')
-            ->join('warehouses as w', 'w.id', '=', 'sm.warehouse_id')
-            ->leftJoin('branches as b', 'b.id', '=', 'w.branch_id')
-            ->select([
-                'sm.product_id',
-                'sm.warehouse_id',
-                'p.code as product_code',
-                'p.name as product_name',
-                'p.product_category_id as category_id',
-                'pc.name as category_name',
-                'w.code as warehouse_code',
-                'w.name as warehouse_name',
-                'w.branch_id as branch_id',
-                'b.name as branch_name',
-            ])
-            ->groupBy([
-                'sm.product_id',
-                'sm.warehouse_id',
-                'p.code',
-                'p.name',
-                'p.product_category_id',
-                'pc.name',
-                'w.code',
-                'w.name',
-                'w.branch_id',
-                'b.name',
-            ]);
-
-        CompanyQueryScope::applyColumn($query, 'sm.company_id', $params['company_id']);
-        CompanyQueryScope::applyColumn($query, 'w.company_id', $params['company_id']);
-        $this->applyPairFilters($query, $params, 'sm.warehouse_id', 'sm.product_id');
-
-        return $query->get();
+        return $this->pairQuery('stock_movements', 'sm', $params)->get();
     }
 
     /**
@@ -387,15 +353,26 @@ class DemandForecastService
      */
     private function reorderPointPairs(array $params): Collection
     {
-        $query = DB::table('warehouse_reorder_points as wrp')
-            ->join('products as p', 'p.id', '=', 'wrp.product_id')
-            ->leftJoin('product_categories as pc', 'pc.id', '=', 'p.product_category_id')
-            ->join('warehouses as w', 'w.id', '=', 'wrp.warehouse_id')
-            ->leftJoin('branches as b', 'b.id', '=', 'w.branch_id')
+        return $this->pairQuery('warehouse_reorder_points', 'wrp', $params)
             ->where('wrp.is_active', true)
+            ->get();
+    }
+
+    /**
+     * Query pasangan produk-gudang dengan kolom, pengelompokan, dan filter yang sama.
+     *
+     * @param  array<string, mixed>  $params
+     */
+    private function pairQuery(string $table, string $alias, array $params): Builder
+    {
+        $query = DB::table($table . ' as ' . $alias)
+            ->join('products as p', 'p.id', '=', $alias . '.product_id')
+            ->leftJoin('product_categories as pc', 'pc.id', '=', 'p.product_category_id')
+            ->join('warehouses as w', 'w.id', '=', $alias . '.warehouse_id')
+            ->leftJoin('branches as b', 'b.id', '=', 'w.branch_id')
             ->select([
-                'wrp.product_id',
-                'wrp.warehouse_id',
+                $alias . '.product_id',
+                $alias . '.warehouse_id',
                 'p.code as product_code',
                 'p.name as product_name',
                 'p.product_category_id as category_id',
@@ -406,8 +383,8 @@ class DemandForecastService
                 'b.name as branch_name',
             ])
             ->groupBy([
-                'wrp.product_id',
-                'wrp.warehouse_id',
+                $alias . '.product_id',
+                $alias . '.warehouse_id',
                 'p.code',
                 'p.name',
                 'p.product_category_id',
@@ -418,11 +395,11 @@ class DemandForecastService
                 'b.name',
             ]);
 
-        CompanyQueryScope::applyColumn($query, 'wrp.company_id', $params['company_id']);
+        CompanyQueryScope::applyColumn($query, $alias . '.company_id', $params['company_id']);
         CompanyQueryScope::applyColumn($query, 'w.company_id', $params['company_id']);
-        $this->applyPairFilters($query, $params, 'wrp.warehouse_id', 'wrp.product_id');
+        $this->applyPairFilters($query, $params, $alias . '.warehouse_id', $alias . '.product_id');
 
-        return $query->get();
+        return $query;
     }
 
     /**
