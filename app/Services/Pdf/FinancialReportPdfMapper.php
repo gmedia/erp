@@ -84,7 +84,7 @@ final class FinancialReportPdfMapper
             self::TRIAL_BALANCE => $this->trialBalance($number, $data),
             self::BALANCE_SHEET => $this->balanceSheet($number, $data, $showComparison),
             self::INCOME_STATEMENT => $this->incomeStatement($number, $data, $showComparison),
-            self::INCOME_STATEMENT_PSAK118 => $this->psak118($number, $data['report'], $showComparison),
+            self::INCOME_STATEMENT_PSAK118 => $this->psak118($number, $data['report'], $showComparison, $data['management_performance_measures'] ?? []),
             self::CASH_FLOW => $this->cashFlow($number, $data),
             self::COMPARATIVE => $this->statementSections($number, $data['report'], $showComparison, [
                 'assets' => 'assets',
@@ -219,9 +219,10 @@ final class FinancialReportPdfMapper
 
     /**
      * @param  array<string, mixed>  $report
+     * @param  list<array<string, mixed>>  $measures
      * @return list<ReportTable>
      */
-    private function psak118(ReportNumberFormatter $number, array $report, bool $showComparison): array
+    private function psak118(ReportNumberFormatter $number, array $report, bool $showComparison, array $measures = []): array
     {
         $tables = [];
 
@@ -232,6 +233,92 @@ final class FinancialReportPdfMapper
                 $this->totalsRow($number, "{$this->t('column.total')} {$title}", $report['totals'], $category, $showComparison, 'total'),
                 $this->totalsRow($number, $this->t("psak118.subtotal.{$subtotal}"), $report['totals'], $subtotal, $showComparison, 'grand'),
             ], $accounts === [] ? $this->t('reports.financial.no_accounts') : null);
+        }
+
+        if ($measures !== []) {
+            array_push($tables, ...$this->psak118MpmTables($number, $measures, $showComparison));
+        }
+
+        return $tables;
+    }
+
+    /**
+     * Tabel rekonsiliasi opsional UKTM / MPM di bawah laporan PSAK 118. Tidak ditambahkan bila perusahaan belum
+     * memiliki MPM aktif sehingga hasil PDF bawaan tetap identik.
+     *
+     * @param  list<array<string, mixed>>  $measures
+     * @return list<ReportTable>
+     */
+    private function psak118MpmTables(ReportNumberFormatter $number, array $measures, bool $showComparison): array
+    {
+        $tables = [];
+        $sectionTitle = $this->t('psak118.mpm.section_title');
+
+        foreach ($measures as $measure) {
+            $rows = [
+                $this->row([
+                    '',
+                    $this->t("psak118.subtotal.{$measure['base_subtotal']}"),
+                    ...$this->comparedAmounts(
+                        $number,
+                        $measure['base_amount'],
+                        $measure['comparison_base_amount'] ?? '0.00',
+                        $measure['change_base_amount'] ?? '0.00',
+                        $measure['change_percentage_base_amount'] ?? 0,
+                        $showComparison,
+                    ),
+                ], style: 'group'),
+            ];
+
+            foreach ($measure['adjustments'] ?? [] as $adjustment) {
+                $prefix = ($adjustment['sign'] ?? 'add') === 'subtract' ? '-' : '+';
+                $codes = implode(', ', $adjustment['account_codes'] ?? []);
+
+                $rows[] = $this->row([
+                    $codes,
+                    "{$prefix} {$adjustment['label']}",
+                    ...$this->comparedAmounts(
+                        $number,
+                        $adjustment['signed_amount'],
+                        $adjustment['comparison_signed_amount'] ?? '0.00',
+                        $adjustment['change_signed_amount'] ?? '0.00',
+                        $adjustment['change_percentage_signed_amount'] ?? 0,
+                        $showComparison,
+                    ),
+                ], depth: 1);
+            }
+
+            $rows[] = $this->row([
+                '',
+                $this->t('psak118.mpm.total_adjustments'),
+                ...$this->comparedAmounts(
+                    $number,
+                    $measure['adjustments_total'],
+                    $measure['comparison_adjustments_total'] ?? '0.00',
+                    $measure['change_adjustments_total'] ?? '0.00',
+                    $measure['change_percentage_adjustments_total'] ?? 0,
+                    $showComparison,
+                ),
+            ], style: 'total');
+
+            $rows[] = $this->row([
+                $measure['code'],
+                $measure['name'],
+                ...$this->comparedAmounts(
+                    $number,
+                    $measure['mpm_amount'],
+                    $measure['comparison_mpm_amount'] ?? '0.00',
+                    $measure['change_mpm_amount'] ?? '0.00',
+                    $measure['change_percentage_mpm_amount'] ?? 0,
+                    $showComparison,
+                ),
+            ], style: 'grand');
+
+            $tables[] = $this->table(
+                "{$sectionTitle} — {$measure['code']} {$measure['name']}",
+                $this->statementColumns($showComparison),
+                $rows,
+            );
         }
 
         return $tables;
@@ -533,10 +620,10 @@ final class FinancialReportPdfMapper
      */
     private function comparedAmounts(
         ReportNumberFormatter $number,
-        float|int $balance,
-        float|int $comparison,
-        float|int $change,
-        float|int $percentage,
+        float|int|string $balance,
+        float|int|string $comparison,
+        float|int|string $change,
+        float|int|string $percentage,
         bool $showComparison,
     ): array {
         return $showComparison ? [
